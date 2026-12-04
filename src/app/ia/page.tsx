@@ -17,13 +17,20 @@ export const metadata: Metadata = {
 // src/app/api/mcp). Pública perquè es pugui compartir i perquè els clients hi
 // enllacin; amb sessió, porta de tornada al perfil.
 
-// L'adreça del connector al domini on es mira la pàgina (o el canònic, si n'hi ha).
+// L'adreça del connector al mateix domini on es mira la pàgina (a
+// www.escenari.app, la de www). No NEXT_PUBLIC_APP_URL: si apuntés a un domini
+// que redirigeix (escenari.app → www), alguns clients no seguirien la
+// redirecció en connectar-s'hi.
+function firstValue(v: string | null): string | undefined {
+  return v?.split(",")[0]?.trim() || undefined;
+}
+
 async function connectorUrl(): Promise<string> {
-  const canonical = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "");
-  if (canonical) return canonical + MCP_PATH;
   const h = await headers();
-  const host = h.get("x-forwarded-host") || h.get("host") || "localhost:3000";
-  const proto = h.get("x-forwarded-proto") || (host.startsWith("localhost") ? "http" : "https");
+  const host = firstValue(h.get("x-forwarded-host")) || firstValue(h.get("host"));
+  if (!host) return (process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") || "http://localhost:3000") + MCP_PATH;
+  const local = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host);
+  const proto = firstValue(h.get("x-forwarded-proto")) || (local ? "http" : "https");
   return `${proto}://${host}${MCP_PATH}`;
 }
 
