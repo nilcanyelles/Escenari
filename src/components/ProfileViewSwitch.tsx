@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { SignOutButton } from "@clerk/nextjs";
@@ -22,6 +23,8 @@ export default function ProfileViewSwitch({ switchView }: {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8, maxWidth: 320 }}>
+      {/* La guia per fer servir Escenari des de Claude o ChatGPT (src/app/ia). */}
+      <Link href="/ia" className="btn-outline ia-profile-link">✨ Connecta amb Claude o ChatGPT</Link>
       {switchView && (
         <button type="button" className="btn-outline" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 7 }} onClick={go}>
           <IconSwap /> {switchView.label}

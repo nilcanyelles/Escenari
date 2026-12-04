@@ -7670,3 +7670,37 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
 .acd-money-name { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 3px; }
 .acd-money-amt { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bento-gig-att .cd-att-btn { padding: 3px 9px; font-size: 11.5px; }
+
+/* ---------- /ia: CONNECTAR A CLAUDE I CHATGPT ---------- */
+.ia-url { display: flex; align-items: center; gap: 10px; }
+.ia-url-text {
+  flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap;
+  background: oklch(1 0 0 / 0.05); border: 1px solid var(--border-input); border-radius: 10px;
+  padding: 11px 12px; font-size: 13.5px; color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  user-select: all;
+}
+.ia-url-btn { flex: none; padding: 11px 18px; min-width: 96px; }
+.ia-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.ia-steps li { display: flex; align-items: flex-start; gap: 12px; font-size: 14px; line-height: 1.5; color: var(--text-dim); }
+.ia-steps b { color: var(--text); font-weight: 600; }
+.ia-step-n {
+  flex: none; width: 24px; height: 24px; border-radius: 999px; margin-top: -1px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: oklch(0.68 0.19 290 / 0.15); color: var(--accent-text); font-size: 12.5px; font-weight: 700;
+}
+.ia-note { margin: 14px 0 0; font-size: 12.5px; color: var(--text-faint); }
+.ia-examples { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ia-examples li {
+  align-self: flex-start; max-width: 100%;
+  background: oklch(0.68 0.19 290 / 0.1); border: 1px solid oklch(0.68 0.19 290 / 0.18);
+  border-radius: 14px 14px 14px 4px; padding: 8px 13px; font-size: 13.5px; line-height: 1.45; color: var(--text-dim);
+}
+.ia-points { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.5; color: var(--text-dim); }
+.ia-points li::marker { color: var(--accent-text); }
+.ia-footer { text-align: center; font-size: 13px; color: var(--text-faint); margin: 4px 0 0; }
+.ia-profile-link { display: flex; align-items: center; justify-content: center; gap: 7px; text-align: center; }
+@media (max-width: 520px) {
+  .ia-url { flex-direction: column; align-items: stretch; }
+  .ia-page .pf-card { padding: 18px 16px; }
+}
