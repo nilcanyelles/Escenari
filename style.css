@@ -973,7 +973,12 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
   .modal-overlay { position: static !important; background: none !important; padding: 0 !important; display: block !important; }
   .modal.rs-doc-modal { position: static !important; width: auto !important; max-width: none !important; max-height: none !important; box-shadow: none !important; border: none !important; }
   .rs-doc-scroll { position: static !important; overflow: visible !important; background: none !important; padding: 0 !important; }
-  #rs-doc-print, #invoice-doc-print, #contract-doc-print { position: static !important; width: 210mm !important; min-height: 297mm !important; box-shadow: none !important; margin: 0 !important; }
+  /* Full sense marges (@page margin 0): així el navegador no hi imprimeix la
+     seva data, títol ni adreça (ux-ui-comun 3.14). El marge és el padding del
+     document, i "clone" el repeteix a cada full quan n'ocupa més d'un.
+     296 mm i no 297: amb l'alçada exacta del full, Chrome passava el peu
+     (dades de pagament, "contracte generat el…") tot sol a un segon full. */
+  #rs-doc-print, #invoice-doc-print, #contract-doc-print { position: static !important; width: 210mm !important; min-height: 296mm !important; box-shadow: none !important; margin: 0 !important; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
   .rs-doc-top-toolbar { display: none !important; }
 }
 .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
@@ -3366,6 +3371,8 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
     border-radius: 0; box-shadow: none;
     width: 210mm; max-width: none; min-height: 297mm;
     margin: 0 auto; padding: 14mm 16mm; box-sizing: border-box;
+    /* el padding es repeteix a cada full, no només al primer i a l'últim (ux-ui-comun 3.14) */
+    box-decoration-break: clone; -webkit-box-decoration-break: clone;
     background-image: none; /* fora la guia de límits de pàgina */
     orphans: 3; widows: 3;
     -webkit-print-color-adjust: exact; print-color-adjust: exact;
