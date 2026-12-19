@@ -1,8 +1,9 @@
 import { cache } from "react";
-import { auth, currentUser } from "@clerk/nextjs/server";
+import { auth, clerkClient, currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import { db } from "./db";
 import { getViewMode } from "./view-mode";
+import { actingUserId } from "./acting-user";
 
 export type Profile = {
   clerkUserId: string;
@@ -30,8 +31,10 @@ export type Profile = {
 };
 
 // cache(): una sola consulta per petició encara que la cridin layout i pàgina.
+// Dins d'una crida del connector de ChatGPT / Claude (lib/acting-user) no hi
+// ha sessió: l'usuari és el del token OAuth verificat, i va primer.
 export const getProfile = cache(async (): Promise<Profile | null> => {
-  const { userId } = await auth();
+  const userId = actingUserId() ?? (await auth()).userId;
   if (!userId) return null;
   const { rows } = await db().query(
     `select clerk_user_id, email, role, name, username, instruments, workspace_id,
@@ -75,7 +78,8 @@ export const visibleBandIds = cache(async (): Promise<Set<string> | null> => {
 
 // Email principal del compte de Clerk (per casar invitacions).
 export const getClerkEmail = cache(async (): Promise<string> => {
-  const user = await currentUser();
+  const acting = actingUserId();
+  const user = acting ? await (await clerkClient()).users.getUser(acting) : await currentUser();
   return user?.primaryEmailAddress?.emailAddress || user?.emailAddresses?.[0]?.emailAddress || "";
 });
 
