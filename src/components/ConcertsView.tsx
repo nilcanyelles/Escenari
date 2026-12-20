@@ -37,51 +37,41 @@ function AttTooltipPortal() {
     document.body
   );
 }
-// Quan el grup encara no té cap esdeveniment: fletxa des del mig de la
-// pantalla fins al botó "+ Nou esdeveniment" (mesurat amb getBoundingClientRect
-// perquè apunti de veres al botó sigui quina sigui la mida de la finestra),
-// perquè no passi desapercebut en una pantalla pràcticament buida.
-function EmptyCtaArrow({ targetRef }: { targetRef: React.RefObject<HTMLElement | null> }) {
-  const [target, setTarget] = useState<{ x: number; y: number } | null>(null);
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => { setMounted(true); }, []);
+// Quan el grup encara no té cap esdeveniment: tota la pàgina queda a les fosques
+// menys el botó "+ Nou esdeveniment" (mesurat amb getBoundingClientRect, perquè
+// la llum hi caigui de veres sigui quina sigui la mida de la finestra). No tapa
+// res: tot es pot clicar, i al primer clic o tecla la pàgina s'il·lumina.
+const SPOT_MARGIN = 14;
+function EmptySpotlight({ targetRef }: { targetRef: React.RefObject<HTMLElement | null> }) {
+  const [box, setBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
+  const [lit, setLit] = useState(false);
   useEffect(() => {
+    const el = targetRef.current;
+    if (!el) return;
     function measure() {
-      const el = targetRef.current;
-      if (!el) return;
-      const r = el.getBoundingClientRect();
-      // Just a sota del botó, amb un marge perquè la fletxa no el toqui.
-      setTarget({ x: r.left + r.width / 2, y: r.bottom + 16 });
+      const r = el!.getBoundingClientRect();
+      setBox(r.width ? { left: r.left - SPOT_MARGIN, top: r.top - SPOT_MARGIN, width: r.width + 2 * SPOT_MARGIN, height: r.height + 2 * SPOT_MARGIN } : null);
     }
+    const light = () => setLit(true);
     measure();
+    // El botó també es pot moure sense canviar la finestra (tipografia, avisos).
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    ro.observe(document.body);
     window.addEventListener("resize", measure);
     window.addEventListener("scroll", measure, true);
-    return () => { window.removeEventListener("resize", measure); window.removeEventListener("scroll", measure, true); };
+    window.addEventListener("pointerdown", light, true);
+    window.addEventListener("keydown", light, true);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", measure, true);
+      window.removeEventListener("pointerdown", light, true);
+      window.removeEventListener("keydown", light, true);
+    };
   }, [targetRef]);
-  if (!mounted || !target || typeof document === "undefined") return null;
-  const startX = window.innerWidth / 2;
-  const startY = window.innerHeight / 2;
-  const dx = target.x - startX;
-  const dy = target.y - startY;
-  // Corba pronunciada en forma de ganxo: puja gairebé vertical a prop de
-  // l'inici i després avança quasi pla fins just a sobre del punt final.
-  const c1x = startX + dx * 0.12;
-  const c1y = startY + dy * 0.85;
-  const c2x = startX + dx * 0.92;
-  const c2y = startY + dy * 0.08;
-  const path = `M ${startX} ${startY} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${target.x} ${target.y}`;
-  return createPortal(
-    <svg className="empty-cta-arrow-svg" aria-hidden="true">
-      <defs>
-        <marker id="empty-cta-arrowhead" markerWidth="9" markerHeight="9" refX="5" refY="4.5" orient="auto">
-          <path d="M0,0 L9,4.5 L0,9 Z" className="empty-cta-arrow-head" />
-        </marker>
-      </defs>
-      <text x={startX} y={startY - 16} textAnchor="middle" className="empty-cta-arrow-label">Crea el primer esdeveniment aquí dalt!</text>
-      <path d={path} className="empty-cta-arrow-path" markerEnd="url(#empty-cta-arrowhead)" />
-    </svg>,
-    document.body
-  );
+  if (!box) return null;
+  return createPortal(<div className={"empty-spotlight" + (lit ? " lit" : "")} style={box} aria-hidden="true" />, document.body);
 }
 function kindCounts(list: { kind?: string | null; status?: string }[]): Record<string, number> {
   const out: Record<string, number> = { bolo: 0, assaig: 0, reunio: 0, altre: 0 };
@@ -587,7 +577,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
             <NewEventButton bands={creatableBands ?? bands} selectedBandId={selectedBandId} allowBolo={allowBolo ?? isMgr} defaultDate={today} detailBase={detailBase} />
           </span>
         )}
-        {canCreate && concerts.length === 0 && <EmptyCtaArrow targetRef={newEventBtnRef} />}
+        {canCreate && concerts.length === 0 && <EmptySpotlight targetRef={newEventBtnRef} />}
       </div>
 
       {showMineToggle && (

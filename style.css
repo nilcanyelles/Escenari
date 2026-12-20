@@ -565,25 +565,19 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
 
 /* ---------- FILTER BARS ---------- */
 .filter-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-/* Quan el grup encara no té cap esdeveniment: fletxa des del mig de la
-   pantalla fins al botó "+ Nou esdeveniment" perquè no passi desapercebut
-   (vegeu EmptyCtaArrow a ConcertsView.tsx). */
-.empty-cta-arrow-svg {
-  position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 40;
+/* Quan el grup encara no té cap esdeveniment, només queda il·luminat el botó
+   "+ Nou esdeveniment" (vegeu EmptySpotlight a ConcertsView.tsx): la foscor és
+   l'ombra, enorme, d'un requadre invisible a sobre del botó. Va per damunt de
+   la navegació i per sota de les finestres (z-index 40). */
+.empty-spotlight {
+  --dark: oklch(0.08 0.01 270 / 0.82);
+  position: fixed; z-index: 39; pointer-events: none; border-radius: 999px;
+  box-shadow: 0 0 0 200vmax var(--dark), inset 0 0 12px 4px var(--dark);
+  animation: empty-spotlight-in 0.5s ease-out; transition: opacity 0.25s;
 }
-.empty-cta-arrow-path {
-  fill: none; stroke: var(--accent-text); stroke-width: 3; stroke-linecap: round;
-  animation: empty-cta-pulse 1.6s ease-in-out infinite;
-}
-.empty-cta-arrow-head { fill: var(--accent-text); animation: empty-cta-pulse 1.6s ease-in-out infinite; }
-.empty-cta-arrow-label {
-  fill: var(--accent-text); font-family: "Space Grotesk", sans-serif; font-size: 16px; font-weight: 700;
-  animation: empty-cta-pulse 1.6s ease-in-out infinite;
-}
-@keyframes empty-cta-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.55; }
-}
+.empty-spotlight.lit { opacity: 0; }
+@keyframes empty-spotlight-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .empty-spotlight { animation: none; transition: none; } }
 .concerts-list, .contactes-list { display: flex; flex-direction: column; gap: 16px; }
 .t-head.concerts-cols, .t-head.contactes-cols, .t-head.ccols {
   position: sticky; top: 75px; z-index: 2; background: var(--bg-card);
