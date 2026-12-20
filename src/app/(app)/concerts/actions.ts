@@ -8,6 +8,7 @@ import { requireBandAccess, requireConcertAccess } from "@/lib/band-access";
 import { syncRouteSheetContactsToContacts } from "@/app/(app)/contactes/actions";
 import { getCompanyInfo } from "@/lib/data";
 import { googlePlacesAutocomplete, googlePlaceDetails, photonSearch, photonReverseGeocode, resolveVenueFromDetails, geocodePlace } from "@/lib/geo-search";
+import { addressFromMapsLink } from "@/lib/maps-link";
 import type { ImportedConcert } from "@/lib/concert-import";
 import { geocodeCitiesCached, normalizeForMatch } from "@/lib/geocode";
 import { autoCreateShareLinkForConcert } from "@/app/(app)/concerts/share-actions";
@@ -601,6 +602,12 @@ export async function getPlaceDetailsAction(placeId: string): Promise<{ name: st
 // la mateixa API gratuïta que la de poblacions. Aquí no es filtra per
 // type="city" perquè un recinte és un punt d'interès concret, no una
 // població — es descarten només els resultats sense nom.
+// L'adreça d'un enllaç de Google Maps enganxat al full de ruta.
+export async function addressFromMapsLinkAction(link: string) {
+  await requireSignedIn();
+  return addressFromMapsLink(String(link || "").slice(0, 2000));
+}
+
 export async function searchVenuesAction(query: string): Promise<{ description: string; name: string; city: string; street: string; housenumber: string; lat: number | null; lon: number | null; placeId: string }[]> {
   await requireSignedIn();
   return photonSearch(query);
