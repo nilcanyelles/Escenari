@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Dropdown from "@/components/Dropdown";
+import { CONCERT_TABS } from "@/lib/event-preview";
 import type { Band, Concert, CompanyInfo, ClientDetails, Contact, Formation } from "@/lib/types";
 import { formatCurrency, formatDate, formatDateFull, formatDateLong, capitalize, statusColors, pad2, formatConcertTime, formatConcertTimePhrase } from "@/lib/format";
 import { bandColor, personPhotoDataUri, instrumentsFor, instrumentIconFor } from "@/lib/tags";
@@ -1541,7 +1542,7 @@ export default function ConcertDetailView({
 
       {/* Subpestanyes */}
       <div className="stats-tabs cd-tabs">
-        {([["info", "Informació"], ["ruta", "Full de ruta"], ["viatges", "Viatges"], ["assistencia", "Convocatòria"], ["facturacio", "Despeses i facturació"]] as const).map(([k, label]) => (
+        {CONCERT_TABS.map(([k, label]) => (
           <button key={k} type="button" className={"stats-tab" + (tab === k ? " active" : "")} onClick={() => setTab(k)}>{label}</button>
         ))}
       </div>

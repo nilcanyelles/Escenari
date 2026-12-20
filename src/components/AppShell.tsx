@@ -8,6 +8,7 @@ import { NavIcon, initialsOf, type NavPage } from "@/lib/nav";
 import { bandPhotoDataUri } from "@/lib/tags";
 import ManagerProfileModal from "@/components/ManagerProfileModal";
 import { IconSwap } from "@/components/RailIcons";
+import EventPreviewLayer from "@/components/EventPreviewLayer";
 
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
@@ -72,6 +73,11 @@ export default function AppShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  // La fitxa d'un esdeveniment s'obre per sobre de la pantalla on ets: la de
+  // sota no s'ha de tornar a construir (ni animar) en obrir-la o tancar-la,
+  // i així conserva els filtres i el lloc on eres.
+  const pageKeyRef = useRef(pathname);
+  if (!pathname.startsWith(routeBase + "/concerts/") || pathname.endsWith("/dia")) pageKeyRef.current = pathname;
   const [, startTransition] = useTransition();
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileEditOpen, setProfileEditOpen] = useState(false);
@@ -347,8 +353,9 @@ export default function AppShell({
         </div>
 
         <main className="content">
-          <div key={pathname} className="page-transition">{children}</div>
+          <div key={pageKeyRef.current} className="page-transition">{children}</div>
         </main>
+        <EventPreviewLayer bands={bands} isArtist={routeBase === "/artista"} />
       </div>
 
       <div className="bottom-nav mobile-only">

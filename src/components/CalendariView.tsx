@@ -4,6 +4,7 @@ import Icon from "@/components/Icon";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Band, Concert, Contact } from "@/lib/types";
+import { openEvent } from "@/lib/event-preview";
 import { MONTH_ABBR, MONTH_FULL, WEEKDAY_FULL, WEEKDAY_SHORT, pad2, capitalize, formatDateFull, monthWithPrep, timePeriodFor, addDays } from "@/lib/format";
 import { normalize } from "@/lib/text";
 import { rsIsComplete } from "@/lib/route-sheet";
@@ -192,7 +193,7 @@ export default function CalendariView({ bands, concerts, selectedBandId = "", ic
                 className="calx-ev"
                 style={{ background: ec.bg, color: ec.color, ["--calx-bar" as string]: ec.color }}
                 title={`${c.bandName} · ${c.city || c.venue || "—"}${c.time ? ` · ${c.time}h` : ""}`}
-                onClick={(e) => { e.stopPropagation(); router.push(`${detailBase}/${c.id}`); }}
+                onClick={(e) => { e.stopPropagation(); openEvent(router, `${detailBase}/${c.id}`, c); }}
               >
                 <span className="calx-ev-text">
                   {kindOf(c) === "reunio"
@@ -266,7 +267,7 @@ export default function CalendariView({ bands, concerts, selectedBandId = "", ic
           <div className="upcoming-day-card-concerts">
             {(byDate[date] || []).map((c) => {
               return (
-                <div key={c.id} className="upcoming-concert-row clickable" onClick={() => router.push(`${detailBase}/${c.id}`)}>
+                <div key={c.id} className="upcoming-concert-row clickable" onClick={() => openEvent(router, `${detailBase}/${c.id}`, c)}>
                   <div className="upcoming-concert-text">
                     <span className="upcoming-concert-band">
                       <span className="cal-day-dot" style={{ background: colorOf(c).color, marginRight: 6, display: "inline-block" }}></span>

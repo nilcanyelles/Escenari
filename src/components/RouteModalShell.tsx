@@ -1,7 +1,10 @@
 "use client";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useLayoutEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { takeCancelledEvent } from "@/lib/event-preview";
+
+const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 // Embolcall per a una ruta interceptada (p. ex. /concerts/[id] obert des
 // de la llista): mostra exactament el mateix contingut que la pàgina
@@ -10,6 +13,15 @@ import { useRouter } from "next/navigation";
 // llista tal com estava, sense recarregar-la.
 export default function RouteModalShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const [hidden, setHidden] = useState(false);
+
+  // S'havia tancat la finestra provisional abans que arribés la fitxa:
+  // es torna enrere sense arribar a ensenyar-la.
+  useIsomorphicLayoutEffect(() => {
+    if (takeCancelledEvent(pathname)) { setHidden(true); router.back(); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function close() {
     router.back();
@@ -27,6 +39,8 @@ export default function RouteModalShell({ children }: { children: React.ReactNod
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  if (hidden) return null;
 
   // Sense ✕ propi: la pròpia fitxa ja té la fletxa de tornar (a dalt a
   // l'esquerra) i el tick de desar i sortir (a dalt a la dreta) — un ✕ a

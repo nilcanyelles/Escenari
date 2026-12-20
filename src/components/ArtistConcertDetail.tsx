@@ -178,7 +178,7 @@ export default function ArtistConcertDetail({ concert, band, myName, myAmount, s
 
       <div className="stats-tabs cd-tabs">
         {tab === "info" && isAdmin && savingInfo && <span className="t-dim" style={{ fontSize: 11 }}>Desant…</span>}
-        {[["info", "Informació"], ...(isAdmin ? ([["ruta", "Full de ruta"]] as [Tab, string][]) : []), ["viatges", "Viatges"], ["assistencia", "Assistència"], ["diners", isAdmin ? "Diners" : "El meu caixet"]].map(([k, label]) => (
+        {[["info", "Informació"], ...(isAdmin ? ([["ruta", "Full de ruta"]] as [Tab, string][]) : []), ["assistencia", "Assistència"], ["viatges", "Viatges"], ["diners", isAdmin ? "Diners" : "El meu caixet"]].map(([k, label]) => (
           <button key={k} type="button" className={"stats-tab" + (tab === k ? " active" : "")} onClick={() => setTab(k as Tab)}>{label}</button>
         ))}
       </div>
