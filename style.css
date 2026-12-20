@@ -6770,6 +6770,17 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .trip-map-box { border: 1px solid var(--border-soft); border-radius: 14px; overflow: hidden; background: oklch(0.15 0.03 250); }
 .trip-map-box svg { display: block; width: 100%; height: auto; }
 .trip-map-wait { aspect-ratio: 400 / 236; display: flex; align-items: center; justify-content: center; color: var(--text-faint); font-size: 12.5px; }
+.trip-map-live { position: relative; height: 300px; }
+.trip-map-live > .trip-map-wait { position: absolute; inset: 0; aspect-ratio: auto; background: #141a24; transition: opacity 0.25s; pointer-events: none; }
+.trip-map-live.ready > .trip-map-wait { opacity: 0; }
+.trip-map-live > .trip-map-canvas { position: absolute; inset: 0; font: inherit; }
+.trip-map-live .maplibregl-ctrl-group { background: oklch(0.22 0.02 260 / 0.92); border: 1px solid var(--border-input); box-shadow: none; }
+.trip-map-live .maplibregl-ctrl-group button + button { border-top-color: var(--border-input); }
+.trip-map-live .maplibregl-ctrl-group .maplibregl-ctrl-icon { filter: invert(1); opacity: 0.8; }
+.trip-map-live .maplibregl-ctrl-attrib { background: oklch(0.15 0.02 260 / 0.75); color: var(--text-faint); font-size: 10px; }
+.trip-map-live .maplibregl-ctrl-attrib.maplibregl-compact { background: oklch(0.22 0.02 260 / 0.92); color: var(--text-dim); }
+.trip-map-live .maplibregl-ctrl-attrib a { color: inherit; }
+.trip-map-live .maplibregl-ctrl-attrib-button { filter: invert(1); opacity: 0.7; }
 .trip-map-land { fill: color-mix(in oklab, var(--band-accent, #8b7bff) 12%, oklch(0.22 0.02 260)); stroke: oklch(1 0 0 / 0.14); }
 .trip-map-line { fill: none; stroke: var(--accent-text); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
 .trip-map-line.guess { stroke-dasharray: 2 7; }
@@ -7751,6 +7762,11 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
 .trip-dest > summary::-webkit-details-marker { display: none; }
 .trip-dest > summary::after { content: "›"; align-self: center; padding: 0 4px; color: var(--text-muted); font-size: 20px; line-height: 1; transform: rotate(90deg); transition: transform .15s; }
 .trip-dest[open] > summary::after { transform: rotate(-90deg); }
+.trip-gig { display: flex; flex-direction: column; gap: 10px; padding: 0 16px; }
+.trip-gig > .trip-dest { padding: 14px 0; margin: 0 -16px; padding-inline: 16px; border: 1px solid oklch(0.68 0.19 290 / 0.35); border-radius: var(--radius); background: oklch(0.68 0.19 290 / 0.1); }
+.trip-leg { display: grid; grid-template-columns: 52px 18px 1fr; gap: 10px; align-items: center; font-size: 15px; color: var(--text-dim); }
+.trip-leg svg { width: 18px; height: 18px; color: var(--accent-text); }
+.trip-leg > svg:first-child { grid-column: 2; }
 .trip-dest-place { display: flex; flex-direction: column; min-width: 0; }
 .trip-schedule { display: flex; flex-direction: column; gap: 6px; margin: 12px 0 0 62px; font-size: 13.5px; }
 .trip-phase { display: flex; flex-wrap: wrap; gap: 2px 12px; overflow-wrap: anywhere; }

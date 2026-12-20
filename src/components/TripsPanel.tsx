@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import TripCard from "@/components/TripCard";
+import TripList from "@/components/TripList";
 import TripEditor, { newTripInput } from "@/components/TripEditor";
 import { getConcertTripsAction } from "@/app/(app)/rutes/actions";
 import { readNavAppCookie, type NavApp } from "@/lib/nav-app";
@@ -47,10 +47,8 @@ export default function TripsPanel({ concertId, base = "" }: { concertId: string
       ) : (
         <div className="trip-list">
           {trips.length === 0 && <div className="t-dim">{data.canEdit ? "Encara no hi ha cap viatge per a aquest esdeveniment." : "Encara no hi ha cap viatge publicat per a tu."}</div>}
-          {trips.map((t) => (
-            <TripCard key={t.id} trip={t} concerts={data.concerts} everyone={data.people} myName={data.myName} canEdit={data.canEdit} navApp={navApp} allTrips={data.trips}
-              actions={data.canEdit && <button type="button" className="btn-outline trip-btn" onClick={() => setEditing(t)}>Edita</button>} />
-          ))}
+          <TripList trips={trips} data={data} navApp={navApp}
+            actions={(t) => data.canEdit && <button type="button" className="btn-outline trip-btn" onClick={() => setEditing(t)}>Edita</button>} />
           {data.canEdit && concert && (
             <div className="trip-add-modes">
               {!hasArrival && <button type="button" className="btn-save" onClick={() => setEditing(newTripInput(data, { date: concert.date, toConcertId: concertId }))}>+ Anada</button>}

@@ -1,4 +1,4 @@
-import TripCard from "@/components/TripCard";
+import TripList from "@/components/TripList";
 import { requireConcertAccess } from "@/lib/band-access";
 import { getBandTrips } from "@/lib/trips-data";
 
@@ -12,7 +12,7 @@ export default async function DiaTrips({ concertId, navApp }: { concertId: strin
   return (
     <div className="dia-card">
       <div className="dia-card-title">Viatges</div>
-      {trips.map((t) => <TripCard key={t.id} trip={t} concerts={data.concerts} everyone={data.people} myName={data.myName} canEdit={data.canEdit} navApp={navApp} allTrips={data.trips} />)}
+      <TripList trips={trips} data={data} navApp={navApp} />
     </div>
   );
 }

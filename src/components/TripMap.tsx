@@ -1,73 +1,111 @@
 "use client";
 
-import { useMemo } from "react";
-import { MAP_REGIONS, type MapRegionKey } from "@/lib/map-regions";
-import { arrivalPoint, meetingPoint, modeMeta, placeLabel, type Trip, type TripConcert } from "@/lib/trips";
+import { useEffect, useRef, useState } from "react";
+import type { FilterSpecification, Map as LiveMap } from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+import TripSketch, { shortPlace } from "@/components/TripSketch";
+import { DARK_MAP } from "@/lib/map-style";
+import { arrivalPoint, meetingPoint, placeLabel, type Trip, type TripConcert } from "@/lib/trips";
 import type { TripLine } from "@/lib/trips-data";
 
-const W = 400, H = 236, PAD = 34;
-const REGIONS = (Object.keys(MAP_REGIONS) as MapRegionKey[]).filter((k) => k !== "paisos_catalans" && k !== "espanya");
+// Camí de cada vehicle i els llocs on comença i acaba. Un lloc comú a uns
+// quants vehicles només hi surt un cop, i el de l'esdeveniment mana.
+function tripGeo(lines: TripLine[], trips: Trip[], concerts: TripConcert[]) {
+  const pins = new Map<string, { at: [number, number]; label: string; gig: boolean }>();
+  const pin = (p: { lat: number; lon: number }, label: string, gig: boolean) => {
+    const key = p.lat.toFixed(3) + "," + p.lon.toFixed(3), old = pins.get(key);
+    if (!old || (gig && !old.gig)) pins.set(key, { at: [p.lon, p.lat], label: shortPlace(label), gig });
+  };
+  for (const l of lines) {
+    const t = trips.find((v) => v.id === l.tripId), x = t?.transports.find((v) => v.id === l.transportId);
+    if (!t || !x) continue;
+    pin(l.from, placeLabel(meetingPoint(t, x, concerts)), !!t.fromConcertId);
+    pin(l.to, placeLabel(arrivalPoint(t, x, concerts)), !!t.toConcertId);
+  }
+  const lons = lines.flatMap((l) => l.line.map((p) => p[0])), mid = (Math.min(...lons) + Math.max(...lons)) / 2;
+  return {
+    labels: [...pins.values()].map((p) => p.label),
+    roads: { type: "FeatureCollection" as const, features: lines.map((l) => ({ type: "Feature" as const, properties: { road: l.road }, geometry: { type: "LineString" as const, coordinates: l.line } })) },
+    places: { type: "FeatureCollection" as const, features: [...pins.values()].map((p) => ({ type: "Feature" as const, properties: { label: p.label, gig: p.gig, east: p.at[0] > mid }, geometry: { type: "Point" as const, coordinates: p.at } })) },
+  };
+}
 
-type Pin = { key: string; x: number; y: number; label: string; end: boolean };
-
-// Mapa d'uns viatges, dibuixat amb l'estil de l'app i sense rajoles de cap
-// servei extern: la terra, el camí de cada vehicle (la carretera real; una
-// recta puntejada si va per un altre mitjà o no se'n sap el traçat) i els llocs.
+// Mapa d'uns viatges: el camí de cada vehicle (la carretera real; puntejat si
+// va per un altre mitjà o no se'n sap el traçat) sobre un mapa amb carreteres i
+// poblacions. La biblioteca de mapes només es descarrega quan se n'obre un.
 export default function TripMap({ lines, trips, concerts }: { lines: TripLine[]; trips: Trip[]; concerts: TripConcert[] }) {
-  const view = useMemo(() => {
-    const all = lines.flatMap((l) => l.line);
-    const lons = all.map((p) => p[0]), lats = all.map((p) => p[1]);
-    const midLon = (Math.min(...lons) + Math.max(...lons)) / 2, midLat = (Math.min(...lats) + Math.max(...lats)) / 2;
-    const cos = Math.cos((midLat * Math.PI) / 180);
-    // Un viatge molt curt no s'amplia més enllà d'uns 6 km d'ample.
-    const scale = Math.min(
-      (W - PAD * 2) / Math.max((Math.max(...lons) - Math.min(...lons)) * cos, 0.05),
-      (H - PAD * 2) / Math.max(Math.max(...lats) - Math.min(...lats), 0.025),
-    );
-    const at = ([lon, lat]: [number, number]): [number, number] => [W / 2 + (lon - midLon) * cos * scale, H / 2 - (lat - midLat) * scale];
-    const path = (pts: [number, number][]) => pts.map((p, i) => (i ? "L" : "M") + at(p).map((n) => n.toFixed(1)).join(" ")).join("");
-    const halfLon = W / 2 / cos / scale, halfLat = H / 2 / scale;
-    const land = REGIONS.filter((k) => {
-      const b = MAP_REGIONS[k].bbox;
-      return b[0] < midLon + halfLon && b[2] > midLon - halfLon && b[1] < midLat + halfLat && b[3] > midLat - halfLat;
-    }).map((k) => ({ key: k, d: MAP_REGIONS[k].rings.map((r) => path(r) + "Z").join("") }));
+  const box = useRef<HTMLDivElement>(null);
+  const [state, setState] = useState<"wait" | "ready" | "failed">("wait");
+  const geo = tripGeo(lines, trips, concerts);
 
-    const pins: Pin[] = [];
-    const pin = (lat: number, lon: number, label: string, end: boolean) => {
-      const [x, y] = at([lon, lat]);
-      const same = pins.find((p) => Math.hypot(p.x - x, p.y - y) < 5);
-      if (!same) pins.push({ key: `${x},${y}`, x, y, label, end });
-      else if (end && !same.end) { same.end = true; same.label = label; }
-    };
-    const paths = lines.flatMap((l) => {
-      const t = trips.find((v) => v.id === l.tripId), x = t?.transports.find((v) => v.id === l.transportId);
-      if (!t || !x) return [];
-      pin(l.from.lat, l.from.lon, placeLabel(meetingPoint(t, x, concerts)), !!t.fromConcertId);
-      pin(l.to.lat, l.to.lon, placeLabel(arrivalPoint(t, x, concerts)), !!t.toConcertId);
-      return [{ key: l.tripId + l.transportId, d: path(l.line), road: l.road, name: modeMeta(x.mode).label }];
-    });
-    // Els noms van cap a dins del mapa i, si dos es trepitgen, el segon baixa.
-    const placed: { x1: number; x2: number; y: number }[] = [];
-    const labels = [...pins].sort((a, b) => Number(b.end) - Number(a.end)).map((p) => {
-      const short = p.label.split(",")[0].trim(), text = short.length > 24 ? short.slice(0, 23) + "…" : short;
-      const left = p.x > W / 2, w = text.length * 7.8;
-      const x = left ? p.x - 11 : p.x + 11, x1 = left ? x - w : x;
-      let y = p.y + 4;
-      while (placed.some((o) => Math.abs(o.y - y) < 15 && o.x1 < x1 + w && o.x2 > x1)) y += 15;
-      placed.push({ x1, x2: x1 + w, y });
-      return { ...p, text, left, lx: x, ly: y };
-    });
-    return { land, paths, labels };
-  }, [lines, trips, concerts]);
+  useEffect(() => {
+    let map: LiveMap | null = null, alive = true;
+    const fail = () => { if (alive) setState("failed"); };
+    // Si en 12 segons no hi ha mapa de fons, val més el croquis que esperar.
+    const timer = window.setTimeout(fail, 12000);
+    import("maplibre-gl").then(({ default: gl }) => {
+      if (!alive || !box.current) return;
+      const bounds = new gl.LngLatBounds();
+      lines.forEach((l) => l.line.forEach((p) => bounds.extend(p)));
+      const m = map = new gl.Map({
+        container: box.current, style: DARK_MAP, bounds, attributionControl: false,
+        fitBoundsOptions: { padding: { top: 34, bottom: 40, left: 46, right: 46 }, maxZoom: 13 },
+        dragRotate: false, pitchWithRotate: false, touchPitch: false,
+        // Passar-hi el dit o la roda mou la pàgina, no el mapa.
+        cooperativeGestures: true,
+        locale: {
+          "CooperativeGesturesHandler.WindowsHelpText": "Ctrl + roda per ampliar el mapa",
+          "CooperativeGesturesHandler.MacHelpText": "⌘ + desplaçament per ampliar el mapa",
+          "CooperativeGesturesHandler.MobileHelpText": "Mou el mapa amb dos dits",
+          "NavigationControl.ZoomIn": "Amplia", "NavigationControl.ZoomOut": "Redueix",
+          "AttributionControl.ToggleAttribution": "Crèdits del mapa",
+        },
+      });
+      m.touchZoomRotate.disableRotation();
+      m.addControl(new gl.NavigationControl({ showCompass: false }), "top-right");
+      m.addControl(new gl.AttributionControl({ compact: true, customAttribution: "Rutes: CartoCiudad CC-BY 4.0 ign.es" }), "bottom-right");
+      m.on("load", () => {
+        if (!alive) return;
+        window.clearTimeout(timer);
+        // Els crèdits comencen plegats (la «i» els desplega): en un mapa petit taparien la ruta.
+        box.current?.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
+        m.addSource("trip", { type: "geojson", data: geo.roads });
+        m.addSource("places", { type: "geojson", data: geo.places });
+        const line = { "line-cap": "round", "line-join": "round" } as const;
+        // La ruta va per sota dels noms de les poblacions.
+        m.addLayer({ id: "trip-edge", type: "line", source: "trip", filter: ["get", "road"] as FilterSpecification, layout: line, paint: { "line-color": "#12101f", "line-width": 8 } }, "road-ref");
+        m.addLayer({ id: "trip-road", type: "line", source: "trip", filter: ["get", "road"] as FilterSpecification, layout: line, paint: { "line-color": "#b3a1ff", "line-width": 4 } }, "road-ref");
+        m.addLayer({ id: "trip-guess", type: "line", source: "trip", filter: ["!", ["get", "road"]] as FilterSpecification, layout: line, paint: { "line-color": "#b3a1ff", "line-width": 3, "line-dasharray": [0.5, 2.2] } }, "road-ref");
+        m.addLayer({ id: "pins", type: "circle", source: "places", paint: { "circle-radius": ["case", ["get", "gig"], 7, 5], "circle-color": ["case", ["get", "gig"], "#8b6cf0", "#151a24"], "circle-stroke-color": "#fff", "circle-stroke-width": 2.5 } });
+        // L'última capa és la que té preferència: els noms del fons li fan lloc.
+        m.addLayer({
+          id: "pin-names", type: "symbol", source: "places",
+          layout: {
+            "text-field": ["get", "label"], "text-font": ["Noto Sans Bold"], "text-size": ["case", ["get", "gig"], 14, 12.5], "text-max-width": 9,
+            // Cap a dins del mapa, perquè no es tallin a la vora.
+            "text-variable-anchor-offset": ["case", ["get", "east"],
+              ["literal", ["right", [-0.9, 0], "top", [0, 0.9], "bottom", [0, -0.9], "left", [0.9, 0]]],
+              ["literal", ["left", [0.9, 0], "top", [0, 0.9], "bottom", [0, -0.9], "right", [-0.9, 0]]]],
+            "text-justify": "auto",
+            "symbol-sort-key": ["case", ["get", "gig"], 0, 1],
+          },
+          paint: { "text-color": "#fff", "text-halo-color": "#2a1f57", "text-halo-width": 2 },
+        });
+        // Lletra invisible a sobre de cada punt, perquè cap nom no s'hi posi a sota.
+        m.addLayer({ id: "pin-room", type: "symbol", source: "places", layout: { "text-field": "O", "text-font": ["Noto Sans Bold"], "text-size": 17, "text-padding": 0, "text-allow-overlap": true }, paint: { "text-opacity": 0 } });
+        setState("ready");
+      });
+    }).catch((err) => { console.error("TripMap:", err); fail(); });
+    return () => { alive = false; window.clearTimeout(timer); map?.remove(); };
+    // "lines" només canvia en tornar a demanar els traçats.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lines]);
 
+  if (state === "failed") return <TripSketch lines={lines} trips={trips} concerts={concerts} />;
   return (
-    <div className="trip-map-box">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={"Mapa del viatge: " + view.labels.map((p) => p.label).join(", ")}>
-        {view.land.map((r) => <path key={r.key} d={r.d} className="trip-map-land" />)}
-        {view.paths.map((p) => <path key={p.key} d={p.d} className={"trip-map-line" + (p.road ? "" : " guess")}><title>{p.name}</title></path>)}
-        {view.labels.map((p) => <circle key={p.key} cx={p.x} cy={p.y} r={p.end ? 6.5 : 5} className={"trip-map-pin" + (p.end ? " end" : "")} />)}
-        {view.labels.map((p) => <text key={p.key} x={p.lx} y={p.ly} textAnchor={p.left ? "end" : "start"} className={"trip-map-label" + (p.end ? " end" : "")}>{p.text}</text>)}
-      </svg>
+    <div className={"trip-map-box trip-map-live" + (state === "ready" ? " ready" : "")} role="group" aria-label={"Mapa del viatge: " + geo.labels.join(", ")}>
+      <div ref={box} className="trip-map-canvas"></div>
+      <div className="trip-map-wait">Dibuixant el mapa…</div>
     </div>
   );
 }
