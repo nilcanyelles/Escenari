@@ -6764,6 +6764,19 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .bento-next-sched-row b { color: var(--text-dim); font-weight: 700; }
 .bento-next-actions { display: flex; justify-content: center; gap: 10px; }
 .bento-next-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; padding: 0; border-radius: 50%; text-decoration: none; }
+.bento-next-icon-btn.on { background: oklch(0.68 0.19 290 / 0.22); border-color: var(--accent); color: var(--accent-text); }
+/* Com s'hi va (GigTrips): mapa i viatges, desplegats a sota dels botons. */
+.gig-trips { display: flex; flex-direction: column; gap: 12px; margin-top: 18px; text-align: left; }
+.trip-map-box { border: 1px solid var(--border-soft); border-radius: 14px; overflow: hidden; background: oklch(0.15 0.03 250); }
+.trip-map-box svg { display: block; width: 100%; height: auto; }
+.trip-map-wait { aspect-ratio: 400 / 236; display: flex; align-items: center; justify-content: center; color: var(--text-faint); font-size: 12.5px; }
+.trip-map-land { fill: color-mix(in oklab, var(--band-accent, #8b7bff) 12%, oklch(0.22 0.02 260)); stroke: oklch(1 0 0 / 0.14); }
+.trip-map-line { fill: none; stroke: var(--accent-text); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.trip-map-line.guess { stroke-dasharray: 2 7; }
+.trip-map-pin { fill: var(--bg-card); stroke: #fff; stroke-width: 2.5; }
+.trip-map-pin.end { fill: var(--accent); }
+.trip-map-label { fill: var(--text); font-size: 13.5px; font-weight: 600; paint-order: stroke; stroke: oklch(0.15 0.02 260); stroke-width: 4px; stroke-linejoin: round; }
+.trip-map-label.end { font-size: 15px; font-weight: 700; }
 /* La targeta és la meitat d'ampla que la fitxa del concert (d'on ve
    .cd-poster-title) — mida més petita només aquí, sense tocar l'original. */
 .bento-next-poster .cd-poster-title { font-size: clamp(22px, 3.4vw, 34px); }

@@ -19,8 +19,8 @@ export const dynamic = "force-dynamic";
 // El cos (bombolles de mapa, horaris, contactes, qui ve, allotjament) viu a
 // DiaBody, compartit amb la pàgina pública de confirmació (/conf/[token]),
 // que el mostra igual en compartir per WhatsApp.
-export default async function DiaPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+export default async function DiaPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ de?: string }> }) {
+  const [{ id }, { de }] = await Promise.all([params, searchParams]);
   const profile = await requireManager();
   const [bands, concerts] = await Promise.all([getBands(profile.workspaceId), getConcerts(profile.workspaceId)]);
   const c = concerts.find((x) => x.id === id);
@@ -44,7 +44,8 @@ export default async function DiaPage({ params }: { params: Promise<{ id: string
   return (
     <div className="dia">
       <div className="dia-top">
-        <BackLink href={`/concerts/${id}`}>Concert</BackLink>
+        {/* Torna allà d'on s'ha vingut: l'inici del grup (amb el bolo desplegat) o la fitxa. */}
+        {de === "inici" ? <BackLink href={`/grup?bolo=${id}`}>Inici del grup</BackLink> : <BackLink href={`/concerts/${id}`}>Concert</BackLink>}
         <div className="dia-top-right">
           <span className="t-dim" style={{ fontSize: 12 }}>{c.bandName}</span>
           <DiaTopActions concert={c} band={band || null} />

@@ -27,6 +27,9 @@ import { SOCIAL_PLATFORMS, PLATFORM_META, FOLLOWERS_KEY, isTracked, formatNumber
 import { normalizeRouteSheet, withLiveConcertStart, type RouteSheet } from "@/lib/route-sheet";
 import GroupAppearanceModal from "@/components/GroupAppearanceModal";
 import DiaTopActions from "@/components/DiaTopActions";
+import GigTrips from "@/components/GigTrips";
+import { openEvent } from "@/lib/event-preview";
+import type { BandTrips } from "@/lib/trips";
 import ConcertPosterEditor from "@/components/ConcertPosterEditor";
 import GigLocationMap from "@/components/GigLocationMaps";
 import FormationEditor, { formationSummary } from "@/components/FormationEditor";
@@ -230,9 +233,12 @@ export function SetlistButton({ c, band, setlists, songs, canEdit, iconBtnClass 
 // fitxa del concert (.cd-poster) i uns horaris reduïts a només la primera
 // convocatòria i l'hora del concert — cadascuna amb només l'inici, mai
 // l'interval sencer.
-function NextGigPoster({ c, base, band, setlists, songs, canEditSetlists }: {
-  c: Concert; base: string; band: Band; setlists: Setlist[]; songs: Song[]; canEditSetlists: boolean;
+function NextGigPoster({ c, base, band, setlists, songs, canEditSetlists, canEdit, trips }: {
+  c: Concert; base: string; band: Band; setlists: Setlist[]; songs: Song[]; canEditSetlists: boolean; canEdit: boolean; trips: BandTrips | null;
 }) {
+  const router = useRouter();
+  const [tripOpen, setTripOpen] = useState(false);
+  const hasTrip = !!trips?.trips.some((t) => t.fromConcertId === c.id || t.toConcertId === c.id);
   const rs = normalizeRouteSheet(c.routeSheet as RouteSheet | null, c);
   const phases = withLiveConcertStart(rs.schedule, c.exactTime).filter((p) => p.phase && p.start);
   const concertPhase = phases.find((p) => p.phase.trim().toLowerCase() === "concert");
@@ -263,7 +269,7 @@ function NextGigPoster({ c, base, band, setlists, songs, canEditSetlists }: {
   return (
     <div className="cd-poster bento-next-poster" style={accentVars} onClick={(e) => e.stopPropagation()}>
       <div className="cd-poster-glow" aria-hidden="true"></div>
-      {(c.venue || c.city) && (
+      {(c.venue || c.city) && !tripOpen && (
         <GigLocationMap venue={c.venue} city={c.city} accent={band.color1 || "#8b7bff"} />
       )}
       <div className="cd-poster-kicker">{c.bandName}</div>
@@ -296,10 +302,17 @@ function NextGigPoster({ c, base, band, setlists, songs, canEditSetlists }: {
         </>
       )}
       <div className="bento-next-actions" onClick={(e) => e.stopPropagation()}>
-        {isBolo && <Link className="btn-outline bento-next-icon-btn" href={`${base}/concerts/${c.id}/dia`} title="Dia de bolo"><InfoIcon /></Link>}
+        {isBolo && <Link className="btn-outline bento-next-icon-btn" href={`${base}/concerts/${c.id}/dia?de=inici`} title="Dia de bolo"><InfoIcon /></Link>}
         <SetlistButton c={c} band={band} setlists={setlists} songs={songs} canEdit={canEditSetlists} iconBtnClass="btn-outline bento-next-icon-btn" />
-        {isBolo && <DiaTopActions concert={c} band={band} base={base} iconBtnClass="btn-outline bento-next-icon-btn" onInstagramClick={() => setPosterEditorOpen(true)} />}
+        {hasTrip && (
+          <button type="button" className={"btn-outline bento-next-icon-btn" + (tripOpen ? " on" : "")} title="Com s'hi va" aria-label="Com s'hi va" aria-expanded={tripOpen} onClick={() => setTripOpen((v) => !v)}><Icon name="map" /></button>
+        )}
+        {isBolo && <DiaTopActions concert={c} band={band} base={base} iconBtnClass="btn-outline bento-next-icon-btn" showRouteSheet={false} onInstagramClick={() => setPosterEditorOpen(true)} />}
+        {canEdit && (
+          <button type="button" className="btn-outline bento-next-icon-btn" title="Edita l'esdeveniment" aria-label="Edita l'esdeveniment" onClick={() => openEvent(router, `${base}/concerts/${c.id}`, c)}>{ICON_PENCIL}</button>
+        )}
       </div>
+      {tripOpen && hasTrip && trips && <GigTrips concertId={c.id} data={trips} />}
     </div>
   );
 }
@@ -669,7 +682,7 @@ function InstrumentChips({ items }: { items: string[] }) {
   );
 }
 
-export default function GroupHomeView({ band, allBands, concerts, linkedMembers, backupRequests, concertCountByPerson, riders, setlists, editors, songs, files, formations = [], contacts = [], contactInteractions = [], hiddenBandsByName = {}, photosByName = {}, igByName = {}, viewer = "manager", caps, myName = "", socialPrev = {}, today, agencyOwner = false }: {
+export default function GroupHomeView({ band, allBands, concerts, linkedMembers, backupRequests, concertCountByPerson, riders, setlists, editors, songs, files, formations = [], contacts = [], contactInteractions = [], hiddenBandsByName = {}, photosByName = {}, igByName = {}, viewer = "manager", caps, myName = "", socialPrev = {}, today, agencyOwner = false, trips = null }: {
   band: Band;
   allBands: Band[];
   concerts: Concert[];
@@ -698,6 +711,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   today: string;
   // Admin de l'agència: pot eliminar el grup sencer des d'"Edita el grup".
   agencyOwner?: boolean;
+  trips?: BandTrips | null; // viatges dels propers esdeveniments que pot veure qui mira
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -748,7 +762,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   }, 0);
   // Clicar un concert de la llista de "Proper concert" el fa gran (el
   // pòster), en comptes d'obrir la seva fitxa — per defecte, el més proper.
-  const [selectedGigId, setSelectedGigId] = useState<string | null>(null);
+  const [selectedGigId, setSelectedGigId] = useState<string | null>(searchParams.get("bolo"));
   // Un cop respost (sí o no), la fila mostra el resum d'assistència del grup
   // en comptes dels botons — tocar-lo torna a mostrar els botons per si es
   // vol canviar la resposta.
@@ -1045,7 +1059,6 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
               colSpan: 2,
               rowSpan: 2,
               className: "bento-next",
-              onClick: () => router.push(base + "/agenda"),
               content: (
                 <div className="bento-next-body">
                   {upcoming.length === 0 ? (
@@ -1056,7 +1069,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
                         <div key={c.id} className="bento-gig-wrap">
                           {renderGigRow(c)}
                           {heroGig?.id === c.id && (
-                            <NextGigPoster c={heroGig} base={base} band={band} setlists={setlists} songs={songs} canEditSetlists={can.setlists} />
+                            <NextGigPoster c={heroGig} base={base} band={band} setlists={setlists} songs={songs} canEditSetlists={can.setlists} canEdit={isMgr || can.events} trips={trips} />
                           )}
                         </div>
                       ))}

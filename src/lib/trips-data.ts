@@ -6,7 +6,7 @@ import { normalize } from "./text";
 import { defaultRouteSheet, withLiveConcertStart, type RouteSheet } from "./route-sheet";
 import { geocodeCitiesCached, haversineKm, type LatLon } from "./geocode";
 import {
-  canSeeTrip, cleanPlace, compareTrips, concertPeople, EMPTY_PLACE, isOwnVehicle, isVerified,
+  arrivalPoint, canSeeTrip, cleanPlace, compareTrips, concertPeople, EMPTY_PLACE, isOwnVehicle, isVerified, meetingPoint,
   type BandTrips, type KmSource, type Trip, type TripConcert, type TripPhase, type TripPlace,
 } from "./trips";
 
@@ -123,12 +123,14 @@ export async function getBandTrips(bandId: string, access: BandAccess): Promise<
 // control: si l'adreça surt massa lluny de la seva pròpia població, és que el
 // cercador s'ha equivocat i mana la població.
 const MAX_KM_FROM_CITY = 40;
+const located = new Map<string, LatLon>(); // adreces ja buscades
 async function locate(p: TripPlace): Promise<LatLon | null> {
   if (isVerified(p)) return { lat: p.lat!, lon: p.lon! };
   const city = (p.city || "").split(",")[0].trim();
   const cityCoord = city ? (await geocodeCitiesCached([city]))[city] : null;
   if (!p.address) return cityCoord;
-  const exact = await geocodePlace(p.address);
+  const exact = located.get(p.address) || await geocodePlace(p.address);
+  if (exact && located.size < 500) located.set(p.address, exact);
   if (exact && (!cityCoord || haversineKm(exact, cityCoord) <= MAX_KM_FROM_CITY)) return exact;
   return cityCoord;
 }
@@ -141,12 +143,16 @@ type Road = { km: number; minutes: number; source: KmSource };
 // CartoCiudad (IGN): rutes reals per carretera dins d'Espanya, amb llicència
 // CC-BY 4.0 (es poden desar, citant-ne l'origen). Amb un extrem fora
 // d'Espanya o sense camí per terra (les illes) respon found=false.
+async function cartoCiudad(a: LatLon, b: LatLon) {
+  const url = `https://www.cartociudad.es/services/api/route?orig=${a.lat},${a.lon}&dest=${b.lat},${b.lon}&locale=es&vehicle=CAR`;
+  const res = await fetch(url, { signal: AbortSignal.timeout(12000) });
+  if (!res.ok) throw new Error("ha respost " + res.status);
+  return res.json();
+}
+
 async function cartoCiudadRoute(a: LatLon, b: LatLon): Promise<Road | null> {
   try {
-    const url = `https://www.cartociudad.es/services/api/route?orig=${a.lat},${a.lon}&dest=${b.lat},${b.lon}&locale=es&vehicle=CAR`;
-    const res = await fetch(url, { signal: AbortSignal.timeout(12000) });
-    if (!res.ok) throw new Error("ha respost " + res.status);
-    const d = await res.json();
+    const d = await cartoCiudad(a, b);
     const meters = Number(d.distance), ms = Number(d.time);
     if (d.found !== "true" || !(meters > 0) || !(ms > 0)) return null;
     return { km: Math.round(meters / 1000), minutes: roundMinutes(ms / 60000), source: "ruta" };
@@ -182,4 +188,73 @@ export async function roadDistance(from: TripPlace, to: TripPlace): Promise<Road
   if (real) return real;
   const km = haversineKm(a, b) * ROAD_FACTOR;
   return { km: Math.round(km), minutes: roundMinutes((km / ROAD_KMH) * 60), source: "aprox" };
+}
+
+// ---- Mapa ----
+
+// Com es dibuixa un vehicle al mapa: els dos extrems i el camí entre l'un i
+// l'altre. "road": és la carretera de debò; si no, una recta.
+export type TripLine = { tripId: string; transportId: string; road: boolean; from: LatLon; to: LatLon; line: [number, number][] };
+
+// El traçat arriba comprimit (format "encoded polyline"). Com a molt uns 250
+// punts: en un mapa petit no se'n veurien més.
+export function decodeLine(s: string, max = 250): [number, number][] {
+  const pts: [number, number][] = [];
+  let i = 0, lat = 0, lon = 0;
+  const next = () => {
+    let shift = 0, n = 0, b = 0;
+    do { b = s.charCodeAt(i++) - 63; n |= (b & 31) << shift; shift += 5; } while (b >= 32 && i < s.length);
+    return n & 1 ? ~(n >> 1) : n >> 1;
+  };
+  while (i < s.length) { lat += next(); lon += next(); pts.push([lon / 1e5, lat / 1e5]); }
+  const step = Math.ceil(pts.length / max);
+  return pts.filter((_, k) => k % step === 0 || k === pts.length - 1);
+}
+
+const roadLines = new Map<string, [number, number][]>();
+async function roadLine(a: LatLon, b: LatLon): Promise<[number, number][] | null> {
+  const key = [a.lat, a.lon, b.lat, b.lon].map((n) => n.toFixed(4)).join(",");
+  const known = roadLines.get(key);
+  if (known) return known;
+  try {
+    const d = await cartoCiudad(a, b);
+    if (d.found !== "true" || typeof d.geom !== "string") return null;
+    const line = decodeLine(d.geom);
+    if (line.length < 2) return null;
+    if (roadLines.size > 300) roadLines.clear();
+    roadLines.set(key, line);
+    return line;
+  } catch (err) { console.error("roadLine:", err); return null; }
+}
+
+// Traçats de tots els vehicles d'uns viatges. Els que no tenen els dos extrems
+// localitzables no hi surten.
+export async function tripLines(trips: Trip[], concerts: TripConcert[]): Promise<TripLine[]> {
+  const found = new Map<string, Promise<LatLon | null>>();
+  const where = (p: TripPlace) => {
+    const key = JSON.stringify([p.address, p.city, p.lat, p.lon]);
+    if (!found.has(key)) found.set(key, locate(p));
+    return found.get(key)!;
+  };
+  const lines = await Promise.all(trips.flatMap((t) => t.transports.map(async (x): Promise<TripLine | null> => {
+    const [from, to] = await Promise.all([where(meetingPoint(t, x, concerts)), where(arrivalPoint(t, x, concerts))]);
+    if (!from || !to) return null;
+    const road = isOwnVehicle(x.mode) ? await roadLine(from, to) : null;
+    return { tripId: t.id, transportId: x.id, road: !!road, from, to, line: road || [[from.lon, from.lat], [to.lon, to.lat]] };
+  })));
+  return lines.filter((l): l is TripLine => !!l);
+}
+
+// Només el que cal a l'inici del grup: els viatges dels propers esdeveniments
+// i els esdeveniments, rutes i gires que hi surten.
+export async function getUpcomingTrips(bandId: string, access: BandAccess, today: string): Promise<BandTrips> {
+  const d = await getBandTrips(bandId, access);
+  const next = new Set(d.concerts.filter((c) => c.date >= today).map((c) => c.id));
+  const trips = d.trips.filter((t) => next.has(t.fromConcertId || "") || next.has(t.toConcertId || ""));
+  const ids = new Set(trips.flatMap((t) => [t.fromConcertId, t.toConcertId])), routeIds = new Set(trips.map((t) => t.routeId));
+  const routes = d.routes.filter((r) => routeIds.has(r.id));
+  return {
+    ...d, vehicles: [], places: [], defaultBase: EMPTY_PLACE, trips, routes,
+    concerts: d.concerts.filter((c) => ids.has(c.id)), tours: d.tours.filter((t) => routes.some((r) => r.tourId === t.id)),
+  };
 }
