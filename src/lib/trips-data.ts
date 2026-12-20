@@ -4,10 +4,10 @@ import { bandRoster } from "./roster";
 import { geocodePlace } from "./geo-search";
 import { linkCoords } from "./maps-link";
 import { normalize } from "./text";
-import { defaultRouteSheet, isActuacioItem, isPlaceItem, normalizeRouteSheet, withLiveConcertStart, type RouteSheet } from "./route-sheet";
+import { defaultRouteSheet, isActuacioItem, isPlaceItem, llocKind, normalizeRouteSheet, withLiveConcertStart, type RouteSheet } from "./route-sheet";
 import { geocodeCitiesCached, haversineKm, type LatLon } from "./geocode";
 import {
-  arrivalPoint, canSeeTrip, cleanPlace, compareTrips, concertPeople, concertPlace, EMPTY_PLACE, placeLabel, isOwnVehicle, isVerified, meetingPoint,
+  arrivalPoint, canSeeTrip, cleanPlace, compareTrips, concertPeople, concertPlace, EMPTY_PLACE, isOwnVehicle, isVerified, meetingPoint,
   type BandTrips, type KmSource, type Trip, type TripConcert, type TripPhase, type TripPlace,
 } from "./trips";
 
@@ -43,6 +43,21 @@ function routeSheetSchedule(rs: Partial<RouteSheet> | null, c: { time: string; e
     .map((p) => ({ phase: String(p.phase || ""), start: String(p.start), end: String(p.end || "") }));
 }
 
+// Els llocs del full de ruta amb adreça: tots els de Lloc menys l'actuació
+// (que ja és el lloc de l'esdeveniment) i l'allotjament, si n'hi ha.
+export function routeSheetSpots(raw: Partial<RouteSheet> | null): TripPlace[] {
+  if (!raw || !Array.isArray(raw.lloc)) return [];
+  const rs = normalizeRouteSheet(raw as RouteSheet, {});
+  const at = (lat?: number, lon?: number) => (typeof lat === "number" && typeof lon === "number" ? { lat, lon } : {});
+  const real = (a?: string) => !!(a || "").trim() && !/^https?:\/\//i.test((a || "").trim()); // un enllaç enganxat no és cap adreça
+  const out: TripPlace[] = rs.lloc.filter((it) => isPlaceItem(it) && real(it.address))
+    .map((it) => ({ name: (it.label || "").trim() || "Lloc", address: it.address!.trim(), city: "", ...at(it.lat, it.lon) }));
+  const hotel = rs.hospitalitat.find((h) => (h.label || "").trim().toLowerCase() === "allotjament");
+  const hotelAddress = (hotel?.location || "").trim();
+  if (hotel && hotel.included !== false && real(hotelAddress)) out.push({ name: (hotel.value || "").trim() || "Allotjament", address: hotelAddress, city: "", ...at(hotel.lat, hotel.lon) });
+  return out;
+}
+
 // Esdeveniments d'un grup, només amb el que cal per planificar viatges (mai
 // diners ni contactes: això també arriba als músics).
 export async function getTripConcerts(bandId: string): Promise<TripConcert[]> {
@@ -60,7 +75,7 @@ export async function getTripConcerts(bandId: string): Promise<TripConcert[]> {
   return concerts.rows.map((r) => ({
     id: r.id, bandId: r.band_id, date: dateStr(r.date), time: r.time || "", exactTime: r.exact_time || "",
     venue: r.venue || "", city: r.city || "", address: r.address || "", title: r.festa_entitat || "",
-    status: r.status, kind: r.kind || "bolo", arrival: routeSheetArrival(r.route_sheet),
+    status: r.status, kind: r.kind || "bolo", arrival: routeSheetArrival(r.route_sheet), spots: routeSheetSpots(r.route_sheet),
     schedule: routeSheetSchedule(r.route_sheet, { time: r.time || "", exactTime: r.exact_time || "", kind: r.kind || "bolo" }),
     people: concertPeople(b, {
       kind: r.kind || "bolo", invited: r.invited || [], attendance: r.attendance || {},
@@ -246,7 +261,8 @@ export async function tripLines(trips: Trip[], concerts: TripConcert[]): Promise
   return lines.filter((l): l is TripLine => !!l);
 }
 
-export type MapSpot = { at: [number, number]; label: string };
+// icon: la que porta el pin a dins (vegeu TripMap).
+export type MapSpot = { at: [number, number]; label: string; icon?: "gig" | "parking" | "hotel" };
 
 
 // On és un esdeveniment i els altres llocs del seu full de ruta (descàrrega,
@@ -268,19 +284,20 @@ export async function concertPlaces(id: string): Promise<{ spot: MapSpot | null;
     // Tots els llocs del full de ruta (Descàrrega, Pàrquing o els que s'hi afegeixin).
     if (!isPlaceItem(it)) return null;
     const label = (it.label || "").trim() || "Lloc";
+    const icon = llocKind(it.label) === "parking" ? "parking" as const : undefined;
     const p = typeof it.lat === "number" && typeof it.lon === "number" && it.address?.trim() ? { lat: it.lat, lon: it.lon }
       : it.address?.trim() ? await find(it.address.trim())
       : it.link ? near(await linkCoords(it.link)) : null;
-    return p ? { at: [p.lon, p.lat], label } : null;
+    return p ? { at: [p.lon, p.lat], label, ...(icon ? { icon } : {}) } : null;
   });
   const hotel = rs.hospitalitat.find((h) => (h.label || "").trim().toLowerCase() === "allotjament");
   const hotelQ = hotel && hotel.included !== false ? (hotel.location || hotel.value || "").trim() : "";
   const hotelAt = hotel && typeof hotel.lat === "number" && typeof hotel.lon === "number" && (hotel.location || "").trim() ? { lat: hotel.lat, lon: hotel.lon } : null;
-  if (hotelQ) wanted.push((hotelAt ? Promise.resolve(near(hotelAt)) : find(hotelQ)).then((p): MapSpot | null => (p ? { at: [p.lon, p.lat], label: (hotel!.value || "").trim() || "Allotjament" } : null)));
+  if (hotelQ) wanted.push((hotelAt ? Promise.resolve(near(hotelAt)) : find(hotelQ)).then((p): MapSpot | null => (p ? { at: [p.lon, p.lat], label: "Allotjament", icon: "hotel" } : null)));
   // Un lloc al mateix punt que el bolo no cal repetir-lo.
   const same = (s: MapSpot) => gig && Math.abs(s.at[0] - gig.lon) < 1e-4 && Math.abs(s.at[1] - gig.lat) < 1e-4;
   const extras = (await Promise.all(wanted)).filter((s): s is MapSpot => !!s && !same(s));
-  return { spot: gig && { at: [gig.lon, gig.lat], label: placeLabel(place) }, extras };
+  return { spot: gig && { at: [gig.lon, gig.lat], label: "Actuació", icon: "gig" }, extras };
 }
 
 // Només el que cal a l'inici del grup: els viatges dels propers esdeveniments

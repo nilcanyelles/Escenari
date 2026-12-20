@@ -17,7 +17,7 @@ import { addDays, formatDateShort } from "@/lib/format";
 import { normalize } from "@/lib/text";
 import {
   ARRIVAL_MARGIN, arrivalPoint, arrivalTime, assignmentOf, blankTransport, compareConcerts, concertPlace, concertShortName, defaultArrival, defaultSeats, EMPTY_PLACE, findConcert, hasTickets, isOwnVehicle, isReturn, isUsablePlace, kmKeyFor, meetingPoint, modeMeta, NOT_GOING, ON_OWN, outboundOf, realDate, reverseTrip, seatPlan, shiftTime, timeWithMargin, TRANSPORT_MODES,
-  tripEnds, tripPeople, type BandTrips, type TransportMode, type Trip, type TripInput, type TripPlace, type TripTicket, type TripTransport,
+  tripEnds, tripPeople, type BandTrips, type TransportMode, type Trip, type TripConcert, type TripInput, type TripPlace, type TripTicket, type TripTransport,
 } from "@/lib/trips";
 
 const newTransportId = () => "x" + crypto.randomUUID().replace(/-/g, "").slice(0, 20);
@@ -31,6 +31,11 @@ export function newTripInput(data: BandTrips, patch: Partial<TripInput>): TripIn
     from: data.defaultBase, to: data.defaultBase, departTime: "", arriveTime: due?.time || "", arriveDate: due?.date || patch.date || "",
     km: null, minutes: null, kmSource: "", kmKey: "", transports: [], assignments: {}, notes: "", published: false, ...patch,
   };
+}
+
+// Un lloc del full de ruta ja té l'adreça bona, encara que no s'hagi triat del cercador.
+function isSpot(p: TripPlace, c: TripConcert | null): boolean {
+  return !!c && !!p.address && (c.spots || []).some((s) => s.address === p.address);
 }
 
 // El destí o un punt de trobada: lloc, dia i hora. Lligat a un esdeveniment, en
@@ -51,10 +56,19 @@ function PlaceField({ label, concertId, not, place, data, date, linkEvents, chil
       key: c.id, label: `${formatDateShort(c.date)} · ${concertShortName(c)}`, sub: c.venue || undefined,
       pick: () => onChange(c.id, concertPlace(c)),
     }));
+  // En clicar el títol, primer surten el lloc de l'esdeveniment i els altres
+  // llocs del seu full de ruta (Pàrquing, Descàrrega, l'allotjament...).
+  const lead = !concert ? [] : [
+    ...(place.custom && own ? [{ key: "own", label: own.name, sub: own.address || undefined, pick: () => onChange(concertId, own) }] : []),
+    ...(concert.spots || []).map((s, i) => ({
+      key: "spot" + i, label: s.name, sub: s.address || undefined,
+      pick: () => onChange(concertId, { ...s, custom: true }),
+    })),
+  ];
   return (
     <div className="trip-place">
       <div className="trip-place-label">{label}</div>
-      <PlaceInputs place={shown} places={data.places} extra={events} known={isUsablePlace(shown, concert)}
+      <PlaceInputs place={shown} places={data.places} lead={lead} extra={events} known={isUsablePlace(shown, concert) || isSpot(shown, concert)}
         hint={concert && (place.custom
           ? <button type="button" className="trip-link" onClick={() => onChange(concertId, concertPlace(concert))}>Torna al lloc de l&apos;esdeveniment</button>
           : <span>Lloc de l&apos;esdeveniment del {formatDateShort(concert.date)}</span>)}

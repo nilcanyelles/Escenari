@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { FilterSpecification, Map as LiveMap } from "maplibre-gl";
+import type { ExpressionSpecification, FilterSpecification, Map as LiveMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import TripSketch, { shortPlace } from "@/components/TripSketch";
 import { DARK_MAP } from "@/lib/map-style";
@@ -11,7 +11,7 @@ import type { MapSpot, TripLine } from "@/lib/trips-data";
 // Camí de cada vehicle i els llocs on comença i acaba. Un lloc comú a uns
 // quants vehicles només hi surt un cop, i el de l'esdeveniment mana.
 function tripGeo(lines: TripLine[], trips: Trip[], concerts: TripConcert[]) {
-  const pins = new Map<string, { at: [number, number]; label: string; gig: boolean }>();
+  const pins = new Map<string, { at: [number, number]; label: string; gig: boolean; icon?: string }>();
   const pin = (p: { lat: number; lon: number }, label: string, gig: boolean) => {
     const key = p.lat.toFixed(3) + "," + p.lon.toFixed(3), old = pins.get(key);
     if (!old || (gig && !old.gig)) pins.set(key, { at: [p.lon, p.lat], label: shortPlace(label), gig });
@@ -22,12 +22,43 @@ function tripGeo(lines: TripLine[], trips: Trip[], concerts: TripConcert[]) {
     pin(l.from, placeLabel(meetingPoint(t, x, concerts)), !!t.fromConcertId);
     pin(l.to, placeLabel(arrivalPoint(t, x, concerts)), !!t.toConcertId);
   }
+  // Un sol esdeveniment al mapa: el seu punt és l'actuació.
+  const gigs = [...pins.values()].filter((p) => p.gig);
+  if (gigs.length === 1) Object.assign(gigs[0], { label: "Actuació", icon: "gig" });
   const lons = lines.flatMap((l) => l.line.map((p) => p[0])), mid = (Math.min(...lons) + Math.max(...lons)) / 2;
   return {
     labels: [...pins.values()].map((p) => p.label),
     roads: { type: "FeatureCollection" as const, features: lines.map((l) => ({ type: "Feature" as const, properties: { road: l.road }, geometry: { type: "LineString" as const, coordinates: l.line } })) },
-    places: { type: "FeatureCollection" as const, features: [...pins.values()].map((p) => ({ type: "Feature" as const, properties: { label: p.label, gig: p.gig, east: p.at[0] > mid }, geometry: { type: "Point" as const, coordinates: p.at } })) },
+    places: { type: "FeatureCollection" as const, features: [...pins.values()].map((p) => ({ type: "Feature" as const, properties: { label: p.label, gig: p.gig, east: p.at[0] > mid, ...(p.icon ? { icon: p.icon } : {}) }, geometry: { type: "Point" as const, coordinates: p.at } })) },
   };
+}
+
+const GIG_LILAC = "#a490ff"; // oklch(0.72 0.16 290), el color dels bolos
+
+// Icones de dins dels pins (traços de 24×24, com les de components/Icon.tsx).
+const PIN_ICONS = {
+  parking: "",
+  hotel: "M2 4v16 M2 8h18a2 2 0 0 1 2 2v10 M2 17h20 M6 8v9",
+  gig: "M5.8 11.3 2 22l10.7-3.79 M4 3h.01 M22 8h.01 M15 2h.01 M22 20h.01 M22 2l-2.24.75a2.9 2.9 0 0 0-1.96 3.12c.1.86-.57 1.63-1.45 1.63h-.38c-.86 0-1.6.6-1.76 1.44L14 10 M22 13l-.82-.33c-.86-.34-1.82.2-1.98 1.11c-.11.7-.72 1.22-1.43 1.22H17 M11 2l.33.82c.34.86-.2 1.82-1.11 1.98C9.52 4.9 9 5.52 9 6.23V7 M11 13c1.93 1.93 2.83 4.17 2 5-.83.83-3.07-.07-5-2-1.93-1.93-2.83-4.17-2-5 .83-.83 3.07.07 5 2Z",
+};
+const PIN_INK = "#1a1433";
+function pinIcon(name: keyof typeof PIN_ICONS): ImageData {
+  const c = document.createElement("canvas"); c.width = c.height = 48;
+  const g = c.getContext("2d")!;
+  g.scale(2, 2);
+  if (name === "parking") {
+    // El pàrquing, una P com la dels senyals.
+    g.fillStyle = PIN_INK; g.font = "800 19px system-ui, -apple-system, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText("P", 12, 13);
+  } else {
+    g.strokeStyle = PIN_INK; g.lineWidth = 2.4; g.lineCap = "round"; g.lineJoin = "round";
+    g.stroke(new Path2D(PIN_ICONS[name]));
+  }
+  return g.getImageData(0, 0, 48, 48);
+}
+// On pot anar el nom d'un pin, cap a dins del mapa perquè no es talli a la vora.
+function anchors(east: boolean, d: number): ExpressionSpecification {
+  return ["literal", east ? ["right", [-d, 0], "top", [0, d], "bottom", [0, -d], "left", [d, 0]] : ["left", [d, 0], "top", [0, d], "bottom", [0, -d], "right", [-d, 0]]] as unknown as ExpressionSpecification;
 }
 
 // Mapa d'uns viatges: el camí de cada vehicle (la carretera real; puntejat si
@@ -43,13 +74,13 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [] }: {
   const geo = tripGeo(lines, trips, concerts);
   if (!lines.length && spot) {
     geo.labels = [spot.label];
-    geo.places.features = [{ type: "Feature", properties: { label: spot.label, gig: true, east: false }, geometry: { type: "Point", coordinates: spot.at } }];
+    geo.places.features = [{ type: "Feature", properties: { label: spot.label, gig: true, east: false, ...(spot.icon ? { icon: spot.icon } : {}) }, geometry: { type: "Point", coordinates: spot.at } }];
   }
   // Els altres llocs del full de ruta, amb el seu nom i un punt d'un altre color.
   const center = spot?.at[0] ?? (geo.places.features[0]?.geometry.coordinates[0] || 0);
   for (const e of extras) {
     geo.labels.push(e.label);
-    geo.places.features.push({ type: "Feature", properties: { label: e.label, gig: false, extra: true, east: e.at[0] > center } as never, geometry: { type: "Point", coordinates: e.at } });
+    geo.places.features.push({ type: "Feature", properties: { label: e.label, gig: false, extra: true, east: e.at[0] > center, ...(e.icon ? { icon: e.icon } : {}) } as never, geometry: { type: "Point", coordinates: e.at } });
   }
 
   useEffect(() => {
@@ -97,23 +128,28 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [] }: {
         m.addLayer({ id: "trip-edge", type: "line", source: "trip", filter: ["get", "road"] as FilterSpecification, layout: line, paint: { "line-color": "#12101f", "line-width": 8 } }, "road-ref");
         m.addLayer({ id: "trip-road", type: "line", source: "trip", filter: ["get", "road"] as FilterSpecification, layout: line, paint: { "line-color": "#b3a1ff", "line-width": 4 } }, "road-ref");
         m.addLayer({ id: "trip-guess", type: "line", source: "trip", filter: ["!", ["get", "road"]] as FilterSpecification, layout: line, paint: { "line-color": "#b3a1ff", "line-width": 3, "line-dasharray": [0.5, 2.2] } }, "road-ref");
-        m.addLayer({ id: "pins", type: "circle", source: "places", layout: { "circle-sort-key": ["case", ["get", "gig"], 2, ["has", "extra"], 0, 1] }, paint: { "circle-radius": ["case", ["get", "gig"], 7, 5], "circle-color": ["case", ["get", "gig"], "#8b6cf0", ["has", "extra"], "#f0b45c", "#151a24"], "circle-stroke-color": "#fff", "circle-stroke-width": 2.5 } });
+        // L'actuació, en el lila dels bolos i més gran; els llocs amb icona,
+        // prou grans perquè s'hi vegi.
+        for (const name of Object.keys(PIN_ICONS) as (keyof typeof PIN_ICONS)[]) m.addImage(name, pinIcon(name), { pixelRatio: 2 });
+        m.addLayer({ id: "pins", type: "circle", source: "places", layout: { "circle-sort-key": ["case", ["get", "gig"], 2, ["has", "extra"], 0, 1] }, paint: { "circle-radius": ["case", ["get", "gig"], 12, ["has", "icon"], 10, 5], "circle-color": ["case", ["get", "gig"], GIG_LILAC, ["has", "extra"], "#f0b45c", "#151a24"], "circle-stroke-color": "#fff", "circle-stroke-width": 2.5 } });
+        m.addLayer({ id: "pin-icons", type: "symbol", source: "places", filter: ["has", "icon"] as FilterSpecification, layout: { "icon-image": ["get", "icon"], "icon-size": ["case", ["get", "gig"], 0.66, 0.56], "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-sort-key": ["case", ["get", "gig"], 2, 1] } });
         // L'última capa és la que té preferència: els noms del fons li fan lloc.
         m.addLayer({
           id: "pin-names", type: "symbol", source: "places",
           layout: {
             "text-field": ["get", "label"], "text-font": ["Noto Sans Bold"], "text-size": ["case", ["get", "gig"], 14, ["has", "extra"], 11.5, 12.5], "text-max-width": 9,
             // Cap a dins del mapa, perquè no es tallin a la vora.
-            "text-variable-anchor-offset": ["case", ["get", "east"],
-              ["literal", ["right", [-0.9, 0], "top", [0, 0.9], "bottom", [0, -0.9], "left", [0.9, 0]]],
-              ["literal", ["left", [0.9, 0], "top", [0, 0.9], "bottom", [0, -0.9], "right", [-0.9, 0]]]],
+            // Els pins grans (amb icona) volen el nom una mica més lluny.
+            "text-variable-anchor-offset": ["case",
+              ["all", ["get", "east"], ["has", "icon"]], anchors(true, 1.5), ["get", "east"], anchors(true, 0.9),
+              ["has", "icon"], anchors(false, 1.5), anchors(false, 0.9)],
             "text-justify": "auto",
             "symbol-sort-key": ["case", ["get", "gig"], 0, 1],
           },
           paint: { "text-color": "#fff", "text-halo-color": "#2a1f57", "text-halo-width": 2 },
         });
         // Lletra invisible a sobre de cada punt, perquè cap nom no s'hi posi a sota.
-        m.addLayer({ id: "pin-room", type: "symbol", source: "places", layout: { "text-field": "O", "text-font": ["Noto Sans Bold"], "text-size": 17, "text-padding": 0, "text-allow-overlap": true }, paint: { "text-opacity": 0 } });
+        m.addLayer({ id: "pin-room", type: "symbol", source: "places", layout: { "text-field": "O", "text-font": ["Noto Sans Bold"], "text-size": ["case", ["has", "icon"], 26, 17], "text-padding": 0, "text-allow-overlap": true }, paint: { "text-opacity": 0 } });
         setState("ready");
       });
     }).catch((err) => { console.error("TripMap:", err); fail(); });

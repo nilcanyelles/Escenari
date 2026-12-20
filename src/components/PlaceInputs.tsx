@@ -53,8 +53,9 @@ function SuggestInput({ label, placeholder, value, items: allItems, filter = fal
 // Un lloc d'un viatge: títol lliure ("Casa del Josep") i adreça real, triada
 // del cercador. "known": l'adreça ja és bona encara que no vingui del
 // cercador (la d'un esdeveniment).
-export default function PlaceInputs({ place, places, extra = [], known = false, hint, onChange }: {
+export default function PlaceInputs({ place, places, extra = [], lead = [], known = false, hint, onChange }: {
   place: TripPlace; places: TripPlace[]; extra?: Suggestion[]; known?: boolean; hint?: ReactNode; onChange: (p: TripPlace) => void;
+  lead?: Suggestion[]; // els primers de la llista (els llocs del full de ruta)
 }) {
   const [query, setQuery] = useState(""); // només el que s'ha teclejat, mai el valor inicial
   const [hits, setHits] = useState<{ label: string; lat: number; lon: number }[]>([]);
@@ -84,7 +85,7 @@ export default function PlaceInputs({ place, places, extra = [], known = false, 
   return (
     <>
       <SuggestInput label="Títol del lloc" placeholder="Títol" value={place.name}
-        items={[...saved, ...extra]} filter onText={(name) => onChange({ ...place, name })} />
+        items={[...lead, ...saved, ...extra]} filter onText={(name) => onChange({ ...place, name })} />
       <SuggestInput label="Adreça" placeholder="Adreça" value={place.address}
         items={hits.map((h) => ({ key: h.label, label: h.label, pick: () => { setQuery(""); onChange({ name: place.name, address: h.label, city: "", lat: h.lat, lon: h.lon }); } }))}
         message={state === "busy" ? "Cercant…" : state === "fail" ? "El cercador no respon. Torna-ho a provar."

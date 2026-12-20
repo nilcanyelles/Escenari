@@ -7876,6 +7876,8 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
 .trip-add-vehicle.big { margin: 18px 0; padding: 20px 36px; font-size: 17px; }
 .trip-add-vehicle.big span { font-size: 24px; line-height: 1; }
 .trip-pick-vehicle { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px; border: 1px solid var(--border-soft); border-radius: var(--radius-sm); }
+.trip-pick-head { position: relative; align-self: stretch; display: flex; justify-content: center; align-items: center; }
+.trip-pick-head .cf-head-close { position: absolute; right: -6px; top: 50%; transform: translateY(-50%); }
 .trip-pick-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .trip-pick-grid button { min-width: 130px; padding: 12px 16px; }
 .trip-tickets { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
