@@ -1,3 +1,4 @@
+import Icon from "@/components/Icon";
 import { db } from "@/lib/db";
 import { getBandPublicData } from "@/lib/band-public";
 import { getProfile } from "@/lib/current-user";
@@ -16,7 +17,7 @@ export default async function BandPublicPage({ params }: { params: Promise<{ tok
       <div className="pf-screen">
         <div className="pf-dead">
           <div className="pf-brand">ESCENARI</div>
-          <div className="pf-dead-icon">🎸</div>
+          <div className="pf-dead-icon"><Icon name="music" /></div>
           <h1>Aquest grup no existeix</h1>
           <p>L&apos;enllaç no és vàlid o el grup s&apos;ha eliminat.</p>
         </div>

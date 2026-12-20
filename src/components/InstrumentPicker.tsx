@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/Icon";
 import { useMemo, useState } from "react";
 import { INSTRUMENT_CATEGORIES, FORMATION_TYPES, InstrumentSvg, instrumentIconKey } from "@/lib/instruments";
 import { instrumentIconFor, customInstrumentList, registerCustomInstruments, INSTRUMENT_ICON_CHOICES } from "@/lib/tags";

@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/Icon";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import BackLink from "@/components/BackLink";
@@ -791,7 +792,7 @@ export default function RiderStudio({
                   onChange={(e) => set("pages", content.pages.map((x, j) => j === i ? { ...x, title: e.target.value } : x))} />
                 {pg.fileUrl && (
                   <a href={pg.fileUrl} target="_blank" rel="noreferrer" className="annex-file-chip" title="Obre el document">
-                    📄 {pg.fileName || "document"}
+                    <Icon name="file" /> {pg.fileName || "document"}
                   </a>
                 )}
                 <button type="button" className="row-delete-btn" onClick={() => set("pages", content.pages.filter((_, j) => j !== i))}>✕</button>
@@ -894,7 +895,7 @@ export default function RiderStudio({
             {s.label}
             {mode === "new" && s.id === "escenari" && (
               <span className="beta-badge" style={{ marginLeft: 8, marginRight: 0 }}>
-                <span aria-hidden="true" style={{ marginRight: 5 }}>🚧</span>Beta
+                <span aria-hidden="true" style={{ marginRight: 5 }}><Icon name="barrier" /></span>Beta
               </span>
             )}
           </button>

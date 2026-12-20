@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/Icon";
 import { useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { AgencyMember, AgencyInvitation } from "@/lib/agency";
@@ -153,13 +154,13 @@ function AgencyHeader({ agency, canEdit }: { agency: { name: string; logo: strin
     <div className="ag-head">
       {editing ? (
         <button type="button" className="ag-logo-edit" onClick={() => logoRef.current?.click()} title="Canvia el logotip de l'agència">
-          {shownLogo ? <img src={shownLogo} alt="" /> : <span>🏢</span>}
+          {shownLogo ? <img src={shownLogo} alt="" /> : <span><Icon name="building" /></span>}
           <span className="ag-logo-edit-hint">Canvia</span>
         </button>
       ) : agency.logo ? (
         <img className="ag-logo" src={agency.logo} alt="" />
       ) : (
-        <span className="ag-logo ag-logo-empty">🏢</span>
+        <span className="ag-logo ag-logo-empty"><Icon name="building" /></span>
       )}
       <input
         ref={logoRef} type="file" accept="image/*" style={{ display: "none" }}

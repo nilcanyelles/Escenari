@@ -37,8 +37,8 @@ function setViewCookie(mode: "manager" | "artist") {
   document.cookie = `${VIEW_COOKIE}=${mode}; path=/; max-age=31536000; samesite=lax`;
 }
 
-// "icon" (SVG) té preferència sobre "emoji" — vegeu RailIcons.tsx.
-export type RailLink = { href: string; label: string; emoji: string; icon?: React.ReactNode };
+// Icones SVG — vegeu RailIcons.tsx.
+export type RailLink = { href: string; label: string; icon: React.ReactNode };
 export type ShellAgency = { name: string; logo: string };
 
 export default function AppShell({
@@ -193,7 +193,7 @@ export default function AppShell({
           {railLinks.map((l) => (
             <Link key={l.href} href={l.href}
               className={"band-rail-item band-rail-link" + (pathname === l.href || pathname.startsWith(l.href + "/") ? " active" : "")}>
-              <span className="band-rail-avatar band-rail-avatar-all">{l.icon ?? l.emoji}</span>
+              <span className="band-rail-avatar band-rail-avatar-all">{l.icon}</span>
               <span className="band-rail-name">{l.label}</span>
             </Link>
           ))}
@@ -226,7 +226,7 @@ export default function AppShell({
       {(subLinks || []).map((l) => (
         <Link key={l.href} href={l.href}
           className={"band-rail-item band-rail-link" + (pathname === l.href || pathname.startsWith(l.href + "/") ? " active" : "")}>
-          <span className="band-rail-avatar band-rail-avatar-all">{l.icon ?? l.emoji}</span>
+          <span className="band-rail-avatar band-rail-avatar-all">{l.icon}</span>
           <span className="band-rail-name">{l.label}</span>
         </Link>
       ))}
@@ -241,7 +241,7 @@ export default function AppShell({
     <div className="band-chips mobile-only">
       {(railLinks || []).map((l) => (
         <Link key={l.href} href={l.href} className={"band-chip" + (pathname === l.href || pathname.startsWith(l.href + "/") ? " active" : "")}>
-          <span className="band-chip-icon">{l.icon ?? l.emoji}</span> {l.label}
+          <span className="band-chip-icon">{l.icon}</span> {l.label}
         </Link>
       ))}
       <button type="button" className={"band-chip" + (activeBand === "" || onAgenciaRoute ? " active" : "")} onClick={() => { if (agency) { goToAgencia(); } else { selectBand(""); } }}>
@@ -249,7 +249,7 @@ export default function AppShell({
       </button>
       {(subLinks || []).map((l) => (
         <Link key={l.href} href={l.href} className={"band-chip" + (pathname === l.href || pathname.startsWith(l.href + "/") ? " active" : "")}>
-          <span className="band-chip-icon">{l.icon ?? l.emoji}</span> {l.label}
+          <span className="band-chip-icon">{l.icon}</span> {l.label}
         </Link>
       ))}
       {(bands || []).map((b) => (

@@ -4,6 +4,7 @@ import { getBands, getConcerts } from "@/lib/data";
 import { requireManager } from "@/lib/current-user";
 import { formatDateFull, formatConcertTime, capitalize } from "@/lib/format";
 import DiaTopActions from "@/components/DiaTopActions";
+import DiaTrips from "@/components/DiaTrips";
 import DiaBody from "@/components/DiaBody";
 import { getLinkedMembers } from "@/lib/group-data";
 import { getFormations } from "@/lib/formation-data";
@@ -69,6 +70,8 @@ export default async function DiaPage({ params }: { params: Promise<{ id: string
           </div>
         )}
       </div>
+
+      <DiaTrips concertId={c.id} navApp={profile.navApp} />
 
       <DiaBody concert={c} band={band || null} linkedNames={linkedNames} navApp={profile.navApp} formations={formations} photosByName={teamPhotos.photosByName} />
     </div>

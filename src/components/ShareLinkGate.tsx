@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/Icon";
 import { useState } from "react";
 import { verifyShareLinkAccessCodeAction } from "@/app/(app)/concerts/share-actions";
 import PublicShareForm from "@/components/PublicShareForm";
@@ -40,7 +41,7 @@ export default function ShareLinkGate({ token, codeExpired, agency }: { token: s
             </>
           )}
         </div>
-        <div className="pf-dead-icon">🔒</div>
+        <div className="pf-dead-icon"><Icon name="lock" /></div>
         <h1>Formulari privat</h1>
         <p>
           Aquest formulari és privat i queda prohibit reenviar-lo a gent de fora de l&apos;organització de l&apos;esdeveniment.

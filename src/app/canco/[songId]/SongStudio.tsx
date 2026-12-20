@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/Icon";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import BackLink from "@/components/BackLink";
@@ -154,7 +155,7 @@ export default function SongStudio({ song, bandId, bandName, bandLogo, bandColor
     setLooking(true);
     setLookupMsg(null);
     const res = await lookupSongAction(bandId, form.title, form.artist);
-    if (!res.found) setLookupMsg("No s'ha trobat res 😕");
+    if (!res.found) setLookupMsg("No s'ha trobat res.");
     else {
       setForm((p) => ({
         ...p,
@@ -301,7 +302,7 @@ export default function SongStudio({ song, bandId, bandName, bandLogo, bandColor
   function fileRow(f: SongFile) {
     return (
       <div key={f.id} className="file-row">
-        <span className="file-icon">{f.mime.startsWith("audio") ? "🎧" : "📄"}</span>
+        <span className="file-icon">{f.mime.startsWith("audio") ? <Icon name="headphones" /> : <Icon name="file" />}</span>
         <div className="file-row-main">
           <a href={`/api/file/${f.id}`} target="_blank" rel="noreferrer" className="file-name">{f.name}</a>
           {f.mime.startsWith("audio") && <audio controls preload="none" src={`/api/file/${f.id}`} className="file-audio" />}
@@ -376,7 +377,7 @@ export default function SongStudio({ song, bandId, bandName, bandLogo, bandColor
               <div className="ss-title-row">
                 <label className="song-meta" style={{ flex: 1, minWidth: 0 }}>Títol<input className="field-input compact-field" value={form.title} placeholder="Títol de la cançó" onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
                 <SpecularButton size="md" radius={12} tint="#8b7bff" tintOpacity={0.3} baseColor="#8b7bff" lineColor="#ffffff" disabled={looking} onClick={handleLookup}>
-                  {looking ? "Cercant…" : "🔍 Autocompleta"}
+                  {looking ? "Cercant…" : <><Icon name="search" /> Autocompleta</>}
                 </SpecularButton>
               </div>
               <label className="song-meta">Artista<input className="field-input compact-field" value={form.artist} onChange={(e) => setForm({ ...form, artist: e.target.value })} /></label>
@@ -537,7 +538,7 @@ export default function SongStudio({ song, bandId, bandName, bandLogo, bandColor
             {/* Totes les veus alhora (partitura general) */}
             <div className="ss-score-block">
               <div className="ss-score-head">
-                <span className="ss-score-ins">📜 {ALL_VOICES_INS}</span>
+                <span className="ss-score-ins"><Icon name="file" /> {ALL_VOICES_INS}</span>
                 <button type="button" className="btn-outline" disabled={uploading === ALL_VOICES_INS}
                   onClick={() => openUpload(ALL_VOICES_INS)}>
                   {uploading === ALL_VOICES_INS ? "Pujant…" : "+ Partitura"}
@@ -571,7 +572,7 @@ export default function SongStudio({ song, bandId, bandName, bandLogo, bandColor
               <div className="ss-score-head">
                 <button type="button" className="ss-audios-toggle" onClick={() => setAudiosOpen((o) => !o)}>
                   <span className={"ss-audios-arrow" + (audiosOpen ? " open" : "")}>▸</span>
-                  🎚 {BACKING_TRACK_LABEL}{backingFiles.length > 0 ? ` (${backingFiles.length})` : ""}
+                  <Icon name="sliders" /> {BACKING_TRACK_LABEL}{backingFiles.length > 0 ? ` (${backingFiles.length})` : ""}
                 </button>
                 <button type="button" className={"btn-outline" + (backingProgress ? " ss-upload-btn" : "")} disabled={uploading === BACKING_TRACK_INS}
                   onClick={() => backingFileInput.current?.click()}>

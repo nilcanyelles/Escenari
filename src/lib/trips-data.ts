@@ -1,0 +1,185 @@
+import { db } from "./db";
+import type { BandAccess } from "./band-access";
+import { bandRoster } from "./roster";
+import { geocodePlace } from "./geo-search";
+import { normalize } from "./text";
+import { defaultRouteSheet, withLiveConcertStart, type RouteSheet } from "./route-sheet";
+import { geocodeCitiesCached, haversineKm, type LatLon } from "./geocode";
+import {
+  canSeeTrip, cleanPlace, compareTrips, concertPeople, EMPTY_PLACE, isOwnVehicle, isVerified,
+  type BandTrips, type KmSource, type Trip, type TripConcert, type TripPhase, type TripPlace,
+} from "./trips";
+
+function dateStr(d: Date | string): string {
+  if (typeof d === "string") return d.slice(0, 10);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function rowToTrip(r: any): Trip {
+  return {
+    id: r.id, bandId: r.band_id, routeId: r.route_id || null, date: dateStr(r.date), arriveDate: dateStr(r.arrive_date || r.date),
+    fromConcertId: r.from_concert_id || null, toConcertId: r.to_concert_id || null,
+    from: cleanPlace(r.from_place), to: cleanPlace(r.to_place),
+    departTime: r.depart_time, arriveTime: r.arrive_time,
+    km: r.km ?? null, minutes: r.minutes ?? null, kmSource: (r.km_source || "") as KmSource, kmKey: r.km_key || "",
+    transports: r.transports || [], assignments: r.assignments || {}, notes: r.notes, published: !!r.published,
+  };
+}
+
+// Hora de la fase "Arribada" del full de ruta, si s'ha omplert.
+export function routeSheetArrival(rs: { schedule?: { phase?: string; start?: string }[] } | null): string {
+  const phase = (Array.isArray(rs?.schedule) ? rs.schedule : []).find((p) => normalize(p?.phase || "").trim() === "arribada");
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(phase?.start || "") ? phase!.start! : "";
+}
+
+// Horaris que ja tenen hora, els mateixos que ensenya el "dia de bolo": la del
+// concert és sempre l'hora exacta de la fitxa.
+function routeSheetSchedule(rs: Partial<RouteSheet> | null, c: { time: string; exactTime: string; kind: string }): TripPhase[] {
+  const own = Array.isArray(rs?.schedule) && rs.schedule.length ? rs.schedule : c.kind === "bolo" ? defaultRouteSheet(c).schedule : [];
+  return withLiveConcertStart(own, c.exactTime).filter((p) => p?.start)
+    .map((p) => ({ phase: String(p.phase || ""), start: String(p.start), end: String(p.end || "") }));
+}
+
+// Esdeveniments d'un grup, només amb el que cal per planificar viatges (mai
+// diners ni contactes: això també arriba als músics).
+export async function getTripConcerts(bandId: string): Promise<TripConcert[]> {
+  const [band, concerts] = await Promise.all([
+    db().query("select members, crew from bands where id=$1", [bandId]),
+    db().query(
+      `select id, band_id, date, time, exact_time, venue, city, address, festa_entitat, status, kind,
+              invited, attendance, substitutes, convocatoria_excluded, route_sheet
+       from concerts
+       where band_id=$1 and (date >= current_date - interval '12 months'
+         or id in (select from_concert_id from trips where band_id=$1 union select to_concert_id from trips where band_id=$1))
+       order by date`, [bandId]),
+  ]);
+  const b = { members: band.rows[0]?.members || [], crew: band.rows[0]?.crew || [] };
+  return concerts.rows.map((r) => ({
+    id: r.id, bandId: r.band_id, date: dateStr(r.date), time: r.time || "", exactTime: r.exact_time || "",
+    venue: r.venue || "", city: r.city || "", address: r.address || "", title: r.festa_entitat || "",
+    status: r.status, kind: r.kind || "bolo", arrival: routeSheetArrival(r.route_sheet),
+    schedule: routeSheetSchedule(r.route_sheet, { time: r.time || "", exactTime: r.exact_time || "", kind: r.kind || "bolo" }),
+    people: concertPeople(b, {
+      kind: r.kind || "bolo", invited: r.invited || [], attendance: r.attendance || {},
+      substitutes: r.substitutes || {}, convocatoriaExcluded: r.convocatoria_excluded || {},
+    }),
+  }));
+}
+
+// Tot el que cal per pintar els viatges d'un grup, ja filtrat segons qui
+// mira: qui pot editar esdeveniments ho veu tot; la resta, només els viatges
+// publicats que fa (i els esdeveniments, rutes i gires que hi surten).
+export async function getBandTrips(bandId: string, access: BandAccess): Promise<BandTrips> {
+  const [bandRes, concerts, tripRes, routeRes, tourRes] = await Promise.all([
+    db().query("select name, members, crew, vehicles from bands where id=$1", [bandId]),
+    getTripConcerts(bandId),
+    db().query("select * from trips where band_id=$1 order by date", [bandId]),
+    db().query("select id, band_id, tour_id, name from routes where band_id=$1 order by created_at", [bandId]),
+    db().query("select id, band_id, name from tours where band_id=$1 order by created_at", [bandId]),
+  ]);
+  const band = bandRes.rows[0];
+  const people = bandRoster({ members: band?.members || [], crew: band?.crew || [] }).map((p) => p.name);
+  const canEdit = access.perms.events;
+  const all = tripRes.rows.map(rowToTrip).sort(compareTrips);
+  const trips = canEdit ? all : all.filter((t) => canSeeTrip(t, concerts, people, access.memberName));
+  let routes = routeRes.rows.map((r) => ({ id: r.id, bandId: r.band_id, tourId: r.tour_id || null, name: r.name }));
+  let tours = tourRes.rows.map((r) => ({ id: r.id, bandId: r.band_id, name: r.name }));
+  let visibleConcerts = concerts;
+  if (!canEdit) {
+    const cIds = new Set(trips.flatMap((t) => [t.fromConcertId, t.toConcertId]));
+    visibleConcerts = concerts.filter((c) => cIds.has(c.id));
+    const rIds = new Set(trips.map((t) => t.routeId));
+    routes = routes.filter((r) => rIds.has(r.id));
+    const tIds = new Set(routes.map((r) => r.tourId));
+    tours = tours.filter((t) => tIds.has(t.id));
+  }
+
+  // Llocs reals que ja s'han fet servir, del més recent al més antic. D'on se
+  // surt normalment: l'últim origen.
+  const places: TripPlace[] = [];
+  for (const t of [...all].reverse()) {
+    for (const p of [...t.transports.flatMap((x) => [x.from, x.to]), t.toConcertId && !t.to.custom ? null : t.to]) {
+      if (p && isVerified(p) && !places.some((x) => x.name === p.name && x.address === p.address)) places.push({ ...p, custom: undefined });
+    }
+  }
+  const lastBase = [...all].reverse().filter((t) => !t.fromConcertId)
+    .flatMap((t) => t.transports.filter((x) => isOwnVehicle(x.mode) && x.from && isVerified(x.from)))[0];
+  const vehicles: string[] = ((band?.vehicles || []) as { type?: string; brand?: string; color?: string; plate?: string }[])
+    .map((v) => [v.brand || v.type, v.color, v.plate].filter(Boolean).join(" · ")).filter(Boolean);
+  return {
+    bandId, bandName: band?.name || "", canEdit, myName: access.memberName, people,
+    vehicles: canEdit ? vehicles : [],
+    defaultBase: canEdit ? lastBase?.from || EMPTY_PLACE : EMPTY_PLACE, places: canEdit ? places.slice(0, 30) : [],
+    concerts: visibleConcerts, trips, routes, tours,
+  };
+}
+
+// ---- Quilòmetres ----
+
+// Coordenades d'un lloc: les de l'adreça triada al cercador o, si és la d'un
+// esdeveniment, geocodificada. La població (amb cache permanent) fa de
+// control: si l'adreça surt massa lluny de la seva pròpia població, és que el
+// cercador s'ha equivocat i mana la població.
+const MAX_KM_FROM_CITY = 40;
+async function locate(p: TripPlace): Promise<LatLon | null> {
+  if (isVerified(p)) return { lat: p.lat!, lon: p.lon! };
+  const city = (p.city || "").split(",")[0].trim();
+  const cityCoord = city ? (await geocodeCitiesCached([city]))[city] : null;
+  if (!p.address) return cityCoord;
+  const exact = await geocodePlace(p.address);
+  if (exact && (!cityCoord || haversineKm(exact, cityCoord) <= MAX_KM_FROM_CITY)) return exact;
+  return cityCoord;
+}
+
+// De 5 en 5 minuts: amb el trànsit, més precisió enganyaria.
+const roundMinutes = (min: number) => Math.max(5, Math.round(min / 5) * 5);
+
+type Road = { km: number; minutes: number; source: KmSource };
+
+// CartoCiudad (IGN): rutes reals per carretera dins d'Espanya, amb llicència
+// CC-BY 4.0 (es poden desar, citant-ne l'origen). Amb un extrem fora
+// d'Espanya o sense camí per terra (les illes) respon found=false.
+async function cartoCiudadRoute(a: LatLon, b: LatLon): Promise<Road | null> {
+  try {
+    const url = `https://www.cartociudad.es/services/api/route?orig=${a.lat},${a.lon}&dest=${b.lat},${b.lon}&locale=es&vehicle=CAR`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(12000) });
+    if (!res.ok) throw new Error("ha respost " + res.status);
+    const d = await res.json();
+    const meters = Number(d.distance), ms = Number(d.time);
+    if (d.found !== "true" || !(meters > 0) || !(ms > 0)) return null;
+    return { km: Math.round(meters / 1000), minutes: roundMinutes(ms / 60000), source: "ruta" };
+  } catch (err) { console.error("cartoCiudadRoute:", err); return null; }
+}
+
+// openrouteservice, opcional (ORS_API_KEY): cobreix també els altres països.
+async function orsRoute(a: LatLon, b: LatLon): Promise<Road | null> {
+  const key = process.env.ORS_API_KEY;
+  if (!key) return null;
+  try {
+    const res = await fetch("https://api.openrouteservice.org/v2/directions/driving-car/json", {
+      method: "POST",
+      headers: { Authorization: key, "Content-Type": "application/json" },
+      body: JSON.stringify({ coordinates: [[a.lon, a.lat], [b.lon, b.lat]] }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) throw new Error("ha respost " + res.status);
+    const s = (await res.json()).routes?.[0]?.summary;
+    if (!(s?.distance > 0)) return null;
+    return { km: Math.round(s.distance / 1000), minutes: roundMinutes(s.duration / 60), source: "ruta" };
+  } catch (err) { console.error("orsRoute:", err); return null; }
+}
+
+// Km i durada per carretera entre dos llocs. Si cap servei no en troba el
+// camí, una estimació a partir de la línia recta, marcada sempre com a tal.
+const ROAD_FACTOR = 1.3;
+const ROAD_KMH = 75;
+export async function roadDistance(from: TripPlace, to: TripPlace): Promise<Road | null> {
+  const [a, b] = await Promise.all([locate(from), locate(to)]);
+  if (!a || !b) return null;
+  const real = (await cartoCiudadRoute(a, b)) || (await orsRoute(a, b));
+  if (real) return real;
+  const km = haversineKm(a, b) * ROAD_FACTOR;
+  return { km: Math.round(km), minutes: roundMinutes((km / ROAD_KMH) * 60), source: "aprox" };
+}

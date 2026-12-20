@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/Icon";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { candidateInstruments, type SubCandidate } from "@/lib/subs";
@@ -103,8 +104,8 @@ export default function SubsBoardView({ candidates, bands, today, billing, canUp
                 {c.bands.length > 0 && <div className="t-dim" style={{ fontSize: 12 }}>Toca amb: {c.bands.join(", ")}</div>}
                 <div className="t-dim" style={{ fontSize: 12 }}>
                   {c.maxKm > 0
-                    ? <>📍 Fins a {c.maxKm} km{c.homeCity ? ` de ${c.homeCity}` : ""}</>
-                    : <>📍 Qualsevol distància</>}
+                    ? <><Icon name="pin" /> Fins a {c.maxKm} km{c.homeCity ? ` de ${c.homeCity}` : ""}</>
+                    : <><Icon name="pin" /> Qualsevol distància</>}
                   {!c.anyInstrument && c.subsInstruments.length > 0 && <> · només {c.subsInstruments.join(", ")}</>}
                 </div>
                 {c.bio && <div className="subs-bio">{c.bio}</div>}

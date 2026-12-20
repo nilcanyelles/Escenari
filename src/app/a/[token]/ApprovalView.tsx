@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/Icon";
 import { useState } from "react";
 import type { RiderContent } from "@/lib/material-types";
 import { formatDateFull, capitalize } from "@/lib/format";
@@ -72,7 +73,7 @@ export default function ApprovalView({ token, status, recipientName, counterNote
           </div>
         ) : currentStatus === "contrarider" ? (
           <div className="pf-done">
-            <div className="pf-done-icon" style={{ background: "oklch(0.78 0.15 80 / 0.18)", color: "oklch(0.82 0.15 80)" }}>✎</div>
+            <div className="pf-done-icon" style={{ background: "oklch(0.78 0.15 80 / 0.18)", color: "oklch(0.82 0.15 80)" }}><Icon name="edit" /></div>
             <h2>Contraproposta enviada</h2>
             <p>El grup revisarà els teus canvis. Pots seguir editant-la mentre no la responguin.</p>
             <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
@@ -85,18 +86,18 @@ export default function ApprovalView({ token, status, recipientName, counterNote
         ) : (
           <>
             <p className="pf-hero-text" style={{ textAlign: "center" }}>
-              Hola{recipientName ? ` ${recipientName}` : ""}! 👋 El grup us envia el seu rider tècnic perquè el reviseu.
+              Hola{recipientName ? ` ${recipientName}` : ""}! <Icon name="hand" /> El grup us envia el seu rider tècnic perquè el reviseu.
               Podeu aprovar-lo tal com està o proposar-hi canvis — el grup veurà la vostra versió i la podrà acceptar.
             </p>
             <a className="approval-doc-link" href={`/m/${publicToken}`} target="_blank" rel="noreferrer">
-              📄 Obre el rider complet (PDF)
+              <Icon name="file" /> Obre el rider complet (PDF)
             </a>
             <div className="approval-actions">
               <SpecularButton size="lg" radius={14} tint="#5aa869" tintOpacity={0.35} baseColor="#4a8a58" lineColor="#c9f2d3" disabled={busy} onClick={handleApprove}>
                 {busy ? "Un moment…" : "✓ Aprova el rider"}
               </SpecularButton>
               <SpecularButton size="lg" radius={14} tint="#e0913f" tintOpacity={0.3} baseColor="#c07a2e" lineColor="#ffe2bd" onClick={() => setMode("counter")}>
-                ✎ Proposa canvis
+                <Icon name="edit" /> Proposa canvis
               </SpecularButton>
             </div>
             <div className="pf-footer">Revisió de rider generada amb Escenari</div>

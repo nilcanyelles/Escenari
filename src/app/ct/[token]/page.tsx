@@ -1,3 +1,4 @@
+import Icon from "@/components/Icon";
 import { db } from "@/lib/db";
 import { getConcerts, getCompanyInfo, getClientDetails } from "@/lib/data";
 import { emptyContract } from "@/lib/contract";
@@ -18,7 +19,7 @@ export default async function ContractPublicPage({ params }: { params: Promise<{
       <div className="pf-screen">
         <div className="pf-dead">
           <div className="pf-brand">ESCENARI</div>
-          <div className="pf-dead-icon">📄</div>
+          <div className="pf-dead-icon"><Icon name="file" /></div>
           <h1>Aquest contracte no existeix</h1>
           <p>L&apos;enllaç no és vàlid o el contracte s&apos;ha retirat.</p>
         </div>

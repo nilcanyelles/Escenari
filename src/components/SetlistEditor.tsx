@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/Icon";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Band } from "@/lib/types";
@@ -168,7 +169,7 @@ export default function SetlistEditor({ band, setlist, librarySongs = [], onClos
             ) : (
               <span className="setlist-cover-placeholder">♪</span>
             )}
-            <span className="setlist-cover-edit">{coverUploading ? "…" : "📷"}</span>
+            <span className="setlist-cover-edit">{coverUploading ? "…" : <Icon name="camera" />}</span>
           </button>
           <input ref={coverInput} type="file" hidden accept="image/*" onChange={handleCoverChange} />
           <input className="rider-name-input" value={name} onChange={(e) => setName(e.target.value)} />

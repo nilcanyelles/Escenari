@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/Icon";
 import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -263,7 +264,7 @@ export default function ProfileView({ data, isOwner, isManager, today, navApp = 
             <img className="pv-photo" src={photoUrl} alt={data.name} />
             {(isOwner || isManager) && (
               <>
-                <button type="button" className="pv-photo-edit" title="Canvia la foto" onClick={() => photoInput.current?.click()}>📷</button>
+                <button type="button" className="pv-photo-edit" title="Canvia la foto" onClick={() => photoInput.current?.click()}><Icon name="camera" /></button>
                 <input ref={photoInput} type="file" hidden accept="image/*"
                   onChange={async (e) => {
                     const f = e.target.files?.[0];

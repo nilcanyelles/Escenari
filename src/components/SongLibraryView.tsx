@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/Icon";
 import { Fragment, useMemo, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import type { Song } from "@/lib/songs";
@@ -324,7 +325,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
                       }
                     }}
                   >
-                    ▶
+                    <Icon name="play" />
                   </button>
                   {canEdit && (
                     <>
@@ -436,7 +437,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
                 </button>
               ))}
               <button type="button" className="access-chip" style={{ justifyContent: "flex-start" }} disabled={creating} onClick={() => createSong(null)}>
-                🎵 Cançó pròpia
+                <Icon name="music" /> Cançó pròpia
               </button>
             </div>
           </div>
@@ -460,7 +461,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
                 </button>
               ))}
               <button type="button" className="access-chip" style={{ justifyContent: "flex-start" }} onClick={() => createSetlist(null)}>
-                🎵 Setlist pròpia
+                <Icon name="music" /> Setlist pròpia
               </button>
             </div>
           </div>

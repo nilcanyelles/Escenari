@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/Icon";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -18,6 +19,7 @@ import { EXPENSE_PAYER_LABELS } from "@/lib/finance";
 import { AGENCY_PAYOUT_NAME, type PayoutSummary } from "@/lib/payouts";
 import { mapsHrefFor, readNavAppCookie, type NavApp } from "@/lib/nav-app";
 import RouteSheetPreview from "@/components/RouteSheetPreview";
+import TripsPanel from "@/components/TripsPanel";
 import RouteSheetEditor from "@/components/RouteSheetEditor";
 import VenueSearchField, { resolvePlaceToVenueFields } from "@/components/VenueSearchField";
 import AttendanceButtons from "@/app/(artist)/artista/AttendanceButtons";
@@ -28,7 +30,7 @@ import DiaTopActions from "@/components/DiaTopActions";
 const KIND_LABELS: Record<string, string> = { bolo: "Bolo", assaig: "Assaig", reunio: "Reunió", altre: "Esdeveniment" };
 const STATUS_OPTIONS = ["pendent", "reservat", "confirmat", "cancel·lat"];
 
-type Tab = "info" | "ruta" | "assistencia" | "diners";
+type Tab = "info" | "ruta" | "viatges" | "assistencia" | "diners";
 
 // Fitxa del concert per al músic: la mateixa portada de pòster que el gestor
 // (amb compartir i, per als admins del grup, el full de ruta), informació,
@@ -176,7 +178,7 @@ export default function ArtistConcertDetail({ concert, band, myName, myAmount, s
 
       <div className="stats-tabs cd-tabs">
         {tab === "info" && isAdmin && savingInfo && <span className="t-dim" style={{ fontSize: 11 }}>Desant…</span>}
-        {[["info", "Informació"], ...(isAdmin ? ([["ruta", "Full de ruta"]] as [Tab, string][]) : []), ["assistencia", "Assistència"], ["diners", isAdmin ? "Diners" : "El meu caixet"]].map(([k, label]) => (
+        {[["info", "Informació"], ...(isAdmin ? ([["ruta", "Full de ruta"]] as [Tab, string][]) : []), ["viatges", "Viatges"], ["assistencia", "Assistència"], ["diners", isAdmin ? "Diners" : "El meu caixet"]].map(([k, label]) => (
           <button key={k} type="button" className={"stats-tab" + (tab === k ? " active" : "")} onClick={() => setTab(k as Tab)}>{label}</button>
         ))}
       </div>
@@ -246,7 +248,7 @@ export default function ArtistConcertDetail({ concert, band, myName, myAmount, s
             <div className="cd-material-actions" style={{ marginTop: canSetlists ? 10 : 0, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
               <span className="t-strong" style={{ fontSize: 13.5 }}>{selectedSetlist.name}</span>
               <span className="t-dim" style={{ fontSize: 12 }}>{selectedSetlist.songs.filter((x) => x.title.trim()).length} cançons</span>
-              <button type="button" className="btn-outline stage-mode-btn" onClick={() => router.push(`/escenari-mode/${selectedSetlist.id}?concert=${concert.id}`)}>▶ Escenari</button>
+              <button type="button" className="btn-outline stage-mode-btn" onClick={() => router.push(`/escenari-mode/${selectedSetlist.id}?concert=${concert.id}`)}><Icon name="play" /> Escenari</button>
               <button type="button" className="btn-outline" onClick={() => window.open(`/m/${selectedSetlist.publicToken}`, "_blank")}>Obre / PDF</button>
             </div>
           ) : (
@@ -318,6 +320,8 @@ export default function ArtistConcertDetail({ concert, band, myName, myAmount, s
           />
         </div>
       )}
+
+      {tab === "viatges" && <TripsPanel concertId={concert.id} base="/artista" />}
 
       {tab === "assistencia" && (
         <div className="panel cd-section">

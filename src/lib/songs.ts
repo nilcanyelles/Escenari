@@ -81,7 +81,7 @@ export type BandFile = SongFile & { songId: string | null; uploadedBy: string };
 
 export async function getBandFiles(bandId: string): Promise<BandFile[]> {
   const { rows } = await db().query(
-    "select id, name, mime, size, song_id, uploaded_by, instrument, created_at from files where band_id=$1 order by created_at desc",
+    "select id, name, mime, size, song_id, uploaded_by, instrument, created_at from files where band_id=$1 and id not like 'tk%' order by created_at desc",
     [bandId]
   );
   return rows.map((r) => ({

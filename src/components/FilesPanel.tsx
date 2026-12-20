@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/Icon";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Band } from "@/lib/types";
@@ -52,7 +53,7 @@ export default function FilesPanel({ band, files, canEdit }: { band: Band; files
         <div className="file-list">
           {generalFiles.map((f) => (
             <div key={f.id} className="file-row">
-              <span className="file-icon">{f.mime.startsWith("audio") ? "🎧" : f.mime.startsWith("video") ? "🎬" : f.mime.startsWith("image") ? "🖼" : f.mime.includes("pdf") ? "📄" : "📎"}</span>
+              <span className="file-icon">{f.mime.startsWith("audio") ? <Icon name="headphones" /> : f.mime.startsWith("video") ? <Icon name="film" /> : f.mime.startsWith("image") ? <Icon name="image" /> : f.mime.includes("pdf") ? <Icon name="file" /> : <Icon name="paperclip" />}</span>
               <div className="file-row-main">
                 <a href={`/api/file/${f.id}`} target="_blank" rel="noreferrer" className="file-name">{f.name}</a>
                 <span className="t-dim" style={{ fontSize: 11 }}>

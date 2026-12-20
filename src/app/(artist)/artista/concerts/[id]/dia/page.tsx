@@ -5,6 +5,7 @@ import { requireConcertAccess } from "@/lib/band-access";
 import { getBands, getConcerts } from "@/lib/data";
 import { formatDateFull, formatConcertTime, capitalize } from "@/lib/format";
 import DiaTopActions from "@/components/DiaTopActions";
+import DiaTrips from "@/components/DiaTrips";
 import DiaBody from "@/components/DiaBody";
 import { getLinkedMembers } from "@/lib/group-data";
 import { getFormations } from "@/lib/formation-data";
@@ -71,6 +72,8 @@ export default async function ArtistDiaPage({ params }: { params: Promise<{ id: 
           </div>
         )}
       </div>
+
+      <DiaTrips concertId={c.id} navApp={navApp} />
 
       <DiaBody concert={c} band={band || null} linkedNames={linkedNames} navApp={navApp} formations={formations} photosByName={teamPhotos.photosByName} />
     </div>

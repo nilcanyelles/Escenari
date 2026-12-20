@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/Icon";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { saveManagerProfileAction } from "@/app/(app)/manager-profile-actions";
@@ -71,7 +72,7 @@ export default function ManagerProfileModal({ profile, onClose }: { profile: Man
           <div className="mp-avatar-row">
             <button type="button" className="mp-avatar" onClick={() => fileRef.current?.click()} title="Canvia la foto">
               {shownPhoto ? <img src={shownPhoto} alt="" /> : <span>{initialsOf(profile.name)}</span>}
-              <span className="mp-avatar-edit">📷</span>
+              <span className="mp-avatar-edit"><Icon name="camera" /></span>
             </button>
             <div>
               <div className="t-strong" style={{ fontSize: 15 }}>{profile.name}</div>

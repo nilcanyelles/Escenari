@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/Icon";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -780,7 +781,7 @@ export default function PerformView({
           {tracks.length > 0 && (
             <button type="button" className="perform-audio-play" disabled={loadState !== "ready"}
               title={loadState !== "ready" ? "Carregant…" : playing ? "Pausa" : "Reprodueix"} onClick={togglePlay}>
-              {loadState === "loading" ? <span className="perform-audio-spinner" /> : playing ? "⏸" : "▶"}
+              {loadState === "loading" ? <span className="perform-audio-spinner" /> : playing ? <Icon name="pause" /> : <Icon name="play" />}
             </button>
           )}
           {nextBtn}

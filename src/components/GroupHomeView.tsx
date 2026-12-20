@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/Icon";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -182,7 +183,7 @@ export function SetlistButton({ c, band, setlists, songs, canEdit, iconBtnClass 
                   <button type="button" className="pv-stat-edit" title="Tria una altra setlist" onClick={() => setShowSwitch((v) => !v)}><PencilIcon /></button>
                 )}
               </div>
-              <button type="button" className="dia-share-menu-item" onClick={() => { setOpen(false); router.push(`/escenari-mode/${setlist.id}?concert=${c.id}`); }}>▶ {setlist.name}</button>
+              <button type="button" className="dia-share-menu-item" onClick={() => { setOpen(false); router.push(`/escenari-mode/${setlist.id}?concert=${c.id}`); }}><Icon name="play" /> {setlist.name}</button>
               {showSwitch && setlists.filter((s) => s.id !== setlist.id).map((s) => (
                 <button key={s.id} type="button" className="dia-share-menu-item" disabled={assigning} onClick={() => assign(s.id)}>{s.name}</button>
               ))}
@@ -1399,7 +1400,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
           Comparteix el codi o l&apos;enllaç: qui el faci servir quedarà vinculat a aquest grup, com a músic o
           com a tècnic de so segons el que triï en unir-s&apos;hi. Si ja té compte a Escenari, l&apos;enllaç
           l&apos;hi porta directament; si no, primer l&apos;hi fa crear el perfil.
-          Si la persona ja existeix aquí creada a mà, usa el botó 🔗 de la seva targeta per convidar-la a reclamar el perfil.
+          Si la persona ja existeix aquí creada a mà, usa el botó <Icon name="link" /> de la seva targeta per convidar-la a reclamar el perfil.
         </div>
         {effectiveJoinActive && effectiveJoinCode ? (
           <>

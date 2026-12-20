@@ -42,10 +42,10 @@ export default async function AppGroupLayout({ children, modal }: { children: Re
       selectedBandId={selectedBandId}
       agency={{ name: wsRow?.name || "", logo: wsRow?.logo || "" }}
       railLinks={[
-        { href: "/perfil", label: "Perfil personal", emoji: "👤", icon: <IconPerson /> },
+        { href: "/perfil", label: "Perfil personal", icon: <IconPerson /> },
       ]}
       subLinks={[
-        { href: "/suplents", label: "Suplències", emoji: "🔄", icon: <IconSwap /> },
+        { href: "/suplents", label: "Suplències", icon: <IconSwap /> },
       ]}
       showProfileButton={false}
     >

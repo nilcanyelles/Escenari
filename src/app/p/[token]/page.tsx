@@ -1,3 +1,4 @@
+import Icon from "@/components/Icon";
 import { getPersonProfileData } from "@/lib/person-profile";
 import { getProfile } from "@/lib/current-user";
 import { today } from "@/lib/format";
@@ -16,7 +17,7 @@ export default async function PersonProfilePage({ params }: { params: Promise<{ 
       <div className="pf-screen">
         <div className="pf-dead">
           <div className="pf-brand">ESCENARI</div>
-          <div className="pf-dead-icon">🎸</div>
+          <div className="pf-dead-icon"><Icon name="music" /></div>
           <h1>Aquest perfil no existeix</h1>
         </div>
       </div>

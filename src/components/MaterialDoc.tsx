@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/Icon";
 import type { Person } from "@/lib/types";
 import type { RiderContent, Song } from "@/lib/material-types";
 import { songDurationSecs, formatTotalDuration } from "@/lib/material-types";
@@ -240,7 +241,7 @@ export default function MaterialDoc({ kind, name, band, agencyLogo = "", rider, 
                 <h2>{pg.title}</h2>
                 {pg.fileUrl ? (
                   <p className="md-text no-print">
-                    📄 Document adjunt ({pg.fileName || "document"}) — surt tal qual, com a pàgines pròpies, al PDF
+                    <Icon name="file" /> Document adjunt ({pg.fileName || "document"}) — surt tal qual, com a pàgines pròpies, al PDF
                     generat amb el botó de dalt.
                   </p>
                 ) : (
