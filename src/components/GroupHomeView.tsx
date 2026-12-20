@@ -269,7 +269,7 @@ function NextGigPoster({ c, base, band, setlists, songs, canEditSetlists, canEdi
   return (
     <div className="cd-poster bento-next-poster" style={accentVars} onClick={(e) => e.stopPropagation()}>
       <div className="cd-poster-glow" aria-hidden="true"></div>
-      {(c.venue || c.city) && !tripOpen && (
+      {(c.venue || c.city) && !(tripOpen && hasTrip) && (
         <GigLocationMap venue={c.venue} city={c.city} accent={band.color1 || "#8b7bff"} />
       )}
       <div className="cd-poster-kicker">{c.bandName}</div>

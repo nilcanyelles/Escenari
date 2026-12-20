@@ -7754,6 +7754,10 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
   background: var(--bg-card-2); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 14px 16px;
 }
 .trip-head, .trip-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.trip-head-right { display: flex; align-items: center; gap: 8px; }
+.trip-edit-btn { display: grid; place-items: center; width: 34px; height: 34px; margin: -6px -6px -6px 0; border: 1px solid var(--border-input); border-radius: 50%; background: none; color: var(--text-dim); font-size: 15px; cursor: pointer; }
+.trip-edit-btn:hover { background: oklch(1 0 0 / 0.08); color: var(--text); }
+.trip-edit-btn[aria-busy="true"] { opacity: 0.5; cursor: progress; }
 .trip-date { font-size: 13px; font-weight: 600; color: var(--text-dim); }
 .trip-state { background: oklch(0.78 0.15 80 / 0.15); color: var(--amber); }
 .trip-state.on { background: oklch(0.72 0.15 155 / 0.16); color: oklch(0.78 0.15 155); }
