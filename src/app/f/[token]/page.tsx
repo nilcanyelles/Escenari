@@ -1,3 +1,4 @@
+import Icon from "@/components/Icon";
 import { db } from "@/lib/db";
 import { assemblePublicShareData } from "@/lib/public-share-data";
 import PublicShareForm from "@/components/PublicShareForm";
@@ -22,7 +23,7 @@ export default async function PublicSharePage({ params }: { params: Promise<{ to
       <div className="pf-screen">
         <div className="pf-dead">
           <div className="pf-brand"><img className="pf-logo" src="/logo-escenari.png" alt="Escenari" /></div>
-          <div className="pf-dead-icon">🔒</div>
+          <div className="pf-dead-icon"><Icon name="lock" /></div>
           <h1>Aquest enllaç ja no és actiu</h1>
           <p>
             {state === "caducat"

@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/Icon";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Band, Concert } from "@/lib/types";
@@ -289,7 +290,7 @@ export function RidersPanel({ band, riders, linkedMembers, editors, canEdit, isM
           {canEdit && (
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
               <button type="button" className="btn-outline" disabled={creating} onClick={() => fileInput.current?.click()} title="Puja un PDF ja fet: es desa com a rider tal qual">
-                ⬆ Puja un rider (PDF)
+                <Icon name="upload" /> Puja un rider (PDF)
               </button>
               <input ref={fileInput} type="file" hidden accept="application/pdf,.pdf" multiple
                 onChange={(e) => { const fs = Array.from(e.target.files || []); if (fs.length) handleDropFiles(fs); e.target.value = ""; }} />
@@ -312,7 +313,7 @@ export function RidersPanel({ band, riders, linkedMembers, editors, canEdit, isM
               const fileRider = isFileRider(r.content);
               return (
                 <div key={r.id} className="material-card">
-                  <div className="material-card-icon">{fileRider ? "📄" : "🎚"}</div>
+                  <div className="material-card-icon">{fileRider ? <Icon name="file" /> : <Icon name="sliders" />}</div>
                   <div className="material-card-main">
                     <div className="member-name">{r.name}</div>
                     <div className="t-dim" style={{ fontSize: 12 }}>
@@ -389,7 +390,7 @@ export function SetlistsPanel({ band, setlists, linkedMembers, editors, canEdit,
               return (
                 <div key={s.id} className="material-card">
                   <div className="material-card-icon">
-                    {s.coverUrl ? <img src={s.coverUrl} alt="" /> : "🎵"}
+                    {s.coverUrl ? <img src={s.coverUrl} alt="" /> : <Icon name="music" />}
                   </div>
                   <div className="material-card-main">
                     <div className="member-name">{s.name}</div>
@@ -398,7 +399,7 @@ export function SetlistsPanel({ band, setlists, linkedMembers, editors, canEdit,
                     </div>
                   </div>
                   <div className="material-card-actions">
-                    <button type="button" className="btn-outline stage-mode-btn" title="Mode escenari: lletres a pantalla completa amb auto-scroll" onClick={() => router.push(`/escenari-mode/${s.id}`)}>▶ Escenari</button>
+                    <button type="button" className="btn-outline stage-mode-btn" title="Mode escenari: lletres a pantalla completa amb auto-scroll" onClick={() => router.push(`/escenari-mode/${s.id}`)}><Icon name="play" /> Escenari</button>
                     <ShareBtns token={s.publicToken} what="Setlist" bandName={band.name} hideLink />
                     <button type="button" className="row-rs-btn" title="Imprimeix partitures" aria-label="Imprimeix partitures" onClick={() => setPrinting(s)}>
                       <PrinterIcon />

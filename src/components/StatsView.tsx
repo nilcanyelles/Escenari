@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/Icon";
 import { useEffect, useMemo, useState } from "react";
 import type { Band, Concert, Invoice } from "@/lib/types";
 import { MONTH_ABBR, WEEKDAY_SHORT, formatCurrency, isConcertOver } from "@/lib/format";
@@ -394,7 +395,7 @@ export default function StatsView({ bands, concerts, invoices, transactions = []
               <div className="panel-title" style={{ display: "flex", alignItems: "center" }}>
                 On hem tocat
                 <span className="beta-badge" style={{ marginLeft: 8, marginRight: 0 }}>
-                  <span aria-hidden="true" style={{ marginRight: 5 }}>🚧</span>Beta
+                  <span aria-hidden="true" style={{ marginRight: 5 }}><Icon name="barrier" /></span>Beta
                 </span>
               </div>
               <div className="t-dim" style={{ fontSize: 12.5 }}>

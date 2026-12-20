@@ -1,0 +1,146 @@
+"use client";
+
+import Icon from "@/components/Icon";
+import type { ReactNode } from "react";
+import { capitalize, formatDateFull, formatDateShort } from "@/lib/format";
+import { mapsHrefFor } from "@/lib/nav-app";
+import { normalize } from "@/lib/text";
+import {
+  arrivalPoint, arrivalTime, assignmentOf, formatKm, isOwnVehicle, isReturn, meetingPoint, modeMeta, NOT_GOING, ON_OWN, placeQuery, tripEnds, tripPeople, tripWarnings,
+  type Trip, type TripConcert, type TripTransport,
+} from "@/lib/trips";
+
+// Ruta completa amb l'app de mapes triada. Waze no admet origen: hi obre el destí.
+function directionsHref(navApp: string | undefined, from: string, to: string): string {
+  const a = encodeURIComponent(from), b = encodeURIComponent(to);
+  if (navApp === "waze") return mapsHrefFor("waze", to);
+  if (navApp === "apple") return `https://maps.apple.com/?saddr=${a}&daddr=${b}`;
+  return `https://www.google.com/maps/dir/?api=1&origin=${a}&destination=${b}`;
+}
+
+// Targeta d'un viatge, de només lectura i en l'ordre en què passa: el dia, els
+// vehicles (d'on i quan surten i qui hi va) i, a sota, on s'arriba i a quina
+// hora, amb els horaris del full de ruta plegats. Una tornada va al revés: a
+// dalt, d'on surt tothom, i a cada vehicle, on arriba. La mateixa a la fitxa del bolo, al "dia de bolo" i a Rutes.
+export default function TripCard({ trip: t, concerts, everyone, myName = "", canEdit = false, navApp, allTrips, actions }: {
+  trip: Trip;
+  concerts: TripConcert[];
+  everyone: string[];
+  myName?: string;
+  canEdit?: boolean; // mostra també els avisos i qui encara no té transport
+  navApp?: string;
+  allTrips?: Trip[];
+  actions?: ReactNode;
+}) {
+  const e = tripEnds(t, concerts);
+  const people = tripPeople(t, concerts, everyone);
+  // Els assignats que ja no són convocats també surten, perquè es vegi.
+  const names = [...people, ...Object.keys(t.assignments).filter((n) => !people.some((p) => normalize(p) === normalize(n)))];
+  const on = (value: string) => names.filter((n) => assignmentOf(t, n) === value);
+  const own = on(ON_OWN), pending = people.filter((n) => !assignmentOf(t, n));
+  const warnings = canEdit ? tripWarnings(t, concerts, everyone, allTrips) : [];
+  const isMe = (n: string) => !!myName && normalize(n) === normalize(myName);
+  const mine = myName ? assignmentOf(t, myName) : "";
+  // El lloc comú a tots els vehicles: on van o, en una tornada, d'on surten.
+  const back = isReturn(t), common = back ? e.from : e.to, commonLabel = back ? e.fromLabel : e.toLabel, commonQ = placeQuery(common);
+  const baseDate = back ? t.date : t.arriveDate;
+
+  const schedule = (back ? e.fromConcert : e.toConcert)?.schedule || [];
+  const destination = (
+    <>
+      <span className="trip-time"><span className="sr-only">{back ? "Sortida: " : "Arribada: "}</span>{(back ? t.departTime : arrivalTime(t, concerts)) || "--:--"}</span>
+      <span className="trip-dest-place"><b>{commonLabel}</b>{commonQ !== commonLabel && <span className="t-dim trip-address">{commonQ}</span>}</span>
+    </>
+  );
+
+  const commonRow = schedule.length ? (
+    <details className="trip-dest">
+      <summary className="trip-end">{destination}</summary>
+      <div className="trip-schedule">
+        {schedule.map((p, i) => (
+          <div key={i} className="trip-phase"><span>{p.start}{p.end ? ` – ${p.end}` : ""}</span><b>{p.phase}</b></div>
+        ))}
+      </div>
+    </details>
+  ) : <div className="trip-dest trip-end">{destination}</div>;
+
+  const person = (n: string, drives = false) => (
+    <span key={n} className={"trip-person" + (isMe(n) ? " me" : "")} title={drives ? "Condueix" : undefined}>
+      {drives && <><Icon name="wheel" /><span className="sr-only">Condueix: </span> </>}{n}{isMe(n) ? " (tu)" : ""}
+    </span>
+  );
+
+  const transportRow = (x: TripTransport) => {
+    const m = modeMeta(x.mode);
+    const own = isOwnVehicle(x.mode), riders = on(x.id), passengers = own ? riders.filter((n) => normalize(n) !== normalize(x.driver)) : riders;
+    const from = meetingPoint(t, x, concerts), to = arrivalPoint(t, x, concerts), fromQ = placeQuery(from), toQ = placeQuery(to), km = formatKm(x);
+    const place = back ? to : from, placeQ = back ? toQ : fromQ, placeName = back ? "Punt d'arribada" : "Punt de trobada";
+    // El dia només cal dir-lo si no és el de la capçalera.
+    const day = x.departDate !== baseDate ? formatDateShort(x.departDate) : "";
+    // En un cotxe o una furgoneta l'hora de sortida va en gran, a l'esquerra del
+    // lloc. En una tornada ja és a dalt: només es diu si en té una de diferent.
+    const at = own && (!back || (x.departTime === t.departTime && !day)) ? "" : x.departTime;
+    const when = [(day || at) && ["surt", day && `el ${day}`, at && `a les ${at}`].filter(Boolean).join(" "), x.arriveTime && `arriba a les ${x.arriveTime}`].filter(Boolean).join(" · ");
+    return (
+      <div key={x.id} className={"trip-transport" + (mine === x.id ? " mine" : "")}>
+        <span className="trip-transport-icon" aria-hidden="true"><Icon name={m.icon} /></span>
+        <div className="trip-transport-name">{m.label}{x.name ? <span className="t-dim"> · {x.name}</span> : null}{x.seats ? <span className="t-dim"> · {riders.length} de {x.seats} places</span> : null}</div>
+        {own && !back && <span className="trip-time"><span className="sr-only">Sortida: </span>{x.departTime || "--:--"}</span>}
+        <div className="trip-transport-main">
+          <div className="trip-meeting">
+            <div className={"trip-meeting-place" + (place.name || placeQ ? "" : " t-dim")}>
+              <Icon name="pin" /><span className="sr-only">{placeName}: </span>
+              {place.name || placeQ ? <b>{place.name || placeQ}</b> : <span>{placeName} per decidir</span>}
+            </div>
+            {place.name && placeQ && placeQ !== place.name && <div className="t-dim trip-address">{placeQ}</div>}
+            {when && <div className="trip-transport-when">{when.charAt(0).toUpperCase() + when.slice(1)}</div>}
+            {km && <div className="trip-km" title={x.kmSource === "aprox" ? "Estimació a partir de la distància en línia recta" : undefined}>{km}</div>}
+          </div>
+          <div className="trip-people">
+            {own && x.driver ? person(x.driver, true)
+              : own && riders.length ? <span className="trip-person t-dim"><Icon name="wheel" /> Per decidir</span> : null}
+            {passengers.map((n) => person(n))}
+            {!riders.length && !x.driver && <span className="t-dim">Encara no hi va ningú</span>}
+          </div>
+          {x.notes && <div className="t-dim trip-note">{x.notes}</div>}
+          {!!x.tickets?.length && (
+            <div className="trip-ticket-links">
+              {x.tickets.map((k) => <a key={k.id} href={`/api/file/${k.id}`} target="_blank" rel="noreferrer"><Icon name="file" /> {k.name}</a>)}
+            </div>
+          )}
+          {own && fromQ && toQ && (
+            <div><a className="btn-outline trip-btn trip-map" href={directionsHref(navApp, fromQ, toQ)} target="_blank" rel="noreferrer">Obre la ruta al navegador</a></div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="trip-card">
+      <div className="trip-head">
+        <div className="trip-date">{capitalize(formatDateFull(baseDate))}</div>
+        {canEdit && <span className={"badge sm trip-state" + (t.published ? " on" : "")}>{t.published ? "Publicat" : "Esborrany"}</span>}
+      </div>
+      {back && commonRow}
+      {mine === ON_OWN && <div className="trip-mine">Hi vas pel teu compte.</div>}
+      {t.transports.map(transportRow)}
+      {own.length > 0 && (
+        <div className="trip-transport">
+          <span className="trip-transport-icon" aria-hidden="true"><Icon name="user" /></span>
+          <div className="trip-transport-name">Pel seu compte</div><div className="trip-transport-main"><div className="trip-people">{own.map((n) => person(n))}</div></div>
+        </div>
+      )}
+      {!back && commonRow}
+      {!canEdit && pending.some(isMe) && <div className="trip-mine">Encara no tens transport assignat.</div>}
+      {canEdit && on(NOT_GOING).length > 0 && <div className="t-dim trip-note">No fan aquest viatge: {on(NOT_GOING).join(", ")}</div>}
+      {t.notes && <div className="trip-note">{t.notes}</div>}
+
+      {warnings.length > 0 && (
+        <ul className="trip-warnings">{warnings.map((w) => <li key={w}>{w}</li>)}</ul>
+      )}
+
+      {actions && <div className="trip-foot"><span className="trip-actions">{actions}</span></div>}
+    </div>
+  );
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/Icon";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import * as XLSX from "xlsx";
@@ -160,7 +161,7 @@ export default function ImportConcertsModal({ bands = [], onClose }: { bands?: B
                 <div><strong>2.</strong> Puja el fitxer omplert aquí sota — es crearan tots els concerts de cop, i els grups que encara no existeixin.</div>
               </div>
               <button type="button" className="btn-outline" style={{ alignSelf: "flex-start" }} onClick={downloadTemplate}>
-                ⬇ Descarrega la plantilla (.xlsx)
+                <Icon name="download" /> Descarrega la plantilla (.xlsx)
               </button>
 
               <div

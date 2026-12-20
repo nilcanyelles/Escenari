@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/Icon";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import InstrumentPicker from "@/components/InstrumentPicker";
@@ -24,7 +25,7 @@ export default function SubstituteApplyView({ token, bandName, defaultName, defa
   const [done, setDone] = useState(false);
 
   if (existingStatus === "acceptada") {
-    return <div className="cfm-done yes" style={{ marginTop: 16 }}>El gestor de {bandName} t&apos;ha acceptat com a suplent. 🎉 Ho veuràs a la teva agenda d&apos;Escenari.</div>;
+    return <div className="cfm-done yes" style={{ marginTop: 16 }}>El gestor de {bandName} t&apos;ha acceptat com a suplent. <Icon name="sparkles" /> Ho veuràs a la teva agenda d&apos;Escenari.</div>;
   }
   if (existingStatus === "rebutjada") {
     return <p className="onboarding-sub" style={{ marginTop: 16 }}>Aquest cop el gestor ha triat una altra persona. Gràcies igualment!</p>;

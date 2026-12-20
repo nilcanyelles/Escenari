@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/Icon";
 import { useEffect, useRef, useState } from "react";
 import type { BandPublicData } from "@/lib/band-public";
 import type { SocialPlatform } from "@/lib/types";
@@ -326,7 +327,7 @@ export default function BandShareModal({ data, logoUrl, onClose }: {
                 setCopied(true);
                 window.setTimeout(() => setCopied(false), 1600);
               }}
-            >🔗 {copied ? "Enllaç copiat ✓" : "Copia també l'enllaç de la pàgina"}</button>
+            ><Icon name="link" /> {copied ? "Enllaç copiat ✓" : "Copia també l'enllaç de la pàgina"}</button>
           </div>
         </div>
       </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/Icon";
 import { useState } from "react";
 
 // Copia l'URL del feed iCal personal (Google/Apple Calendar).
@@ -14,6 +15,6 @@ export default function FeedSubscribe({ token }: { token: string }) {
         setCopied(true);
         window.setTimeout(() => setCopied(false), 1800);
       }}
-    >📅 {copied ? "Enllaç copiat ✓" : "Els meus bolos al calendari"}</button>
+    ><Icon name="calendar" /> {copied ? "Enllaç copiat ✓" : "Els meus bolos al calendari"}</button>
   );
 }

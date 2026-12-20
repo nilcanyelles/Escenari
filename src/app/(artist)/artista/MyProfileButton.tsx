@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/Icon";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { openMyProfileAction } from "@/app/p/profile-actions";
@@ -18,6 +19,6 @@ export default function MyProfileButton() {
         else alert("Uneix-te a un grup per tenir perfil públic.");
         setBusy(false);
       }}
-    >👤 {busy ? "Obrint…" : "El meu perfil"}</button>
+    ><Icon name="user" /> {busy ? "Obrint…" : "El meu perfil"}</button>
   );
 }

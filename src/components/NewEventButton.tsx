@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/Icon";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Dropdown from "@/components/Dropdown";
@@ -14,11 +15,11 @@ import InlineDatePicker from "@/components/InlineDatePicker";
 import TimePeriodBubble from "@/components/TimePeriodBubble";
 import VenueSearchField from "@/components/VenueSearchField";
 
-const KINDS: { kind: "bolo" | "assaig" | "reunio" | "altre"; label: string; icon: string; desc: string }[] = [
-  { kind: "bolo", label: "Bolo", icon: "🎤", desc: "Concert amb tota la fitxa: caixet, full de ruta, factura…" },
-  { kind: "assaig", label: "Assaig", icon: "🥁", desc: "Assaig del grup, amb qui hi és convidat" },
-  { kind: "reunio", label: "Reunió", icon: "🗓", desc: "Reunió de grup o de feina" },
-  { kind: "altre", label: "Altre", icon: "✨", desc: "Qualsevol altre esdeveniment" },
+const KINDS: { kind: "bolo" | "assaig" | "reunio" | "altre"; label: string; icon: React.ReactNode; desc: string }[] = [
+  { kind: "bolo", label: "Bolo", icon: <Icon name="mic" />, desc: "Concert amb tota la fitxa: caixet, full de ruta, factura…" },
+  { kind: "assaig", label: "Assaig", icon: <Icon name="drum" />, desc: "Assaig del grup, amb qui hi és convidat" },
+  { kind: "reunio", label: "Reunió", icon: <Icon name="calendar" />, desc: "Reunió de grup o de feina" },
+  { kind: "altre", label: "Altre", icon: <Icon name="sparkles" />, desc: "Qualsevol altre esdeveniment" },
 ];
 
 // "+ Nou esdeveniment": primer es tria el tipus. Un bolo obre la fitxa

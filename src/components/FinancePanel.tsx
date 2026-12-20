@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/Icon";
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Dropdown from "@/components/Dropdown";
@@ -198,10 +199,10 @@ export default function FinancePanel({ transactions, bands, concerts, invoices =
                       </span>
                     </div>
                     {t.receiptFileId ? (
-                      <a className="btn-outline" style={{ fontSize: 11.5, textDecoration: "none" }} href={`/api/file/${t.receiptFileId}`} target="_blank" rel="noreferrer" title="Obre el rebut">🧾</a>
+                      <a className="btn-outline" style={{ fontSize: 11.5, textDecoration: "none" }} href={`/api/file/${t.receiptFileId}`} target="_blank" rel="noreferrer" title="Obre el rebut"><Icon name="receipt" /></a>
                     ) : (
                       <button type="button" className="btn-outline" style={{ fontSize: 11.5 }} title="Adjunta el rebut (foto del tiquet, PDF)"
-                        onClick={() => { receiptForRef.current = t.id; receiptInput.current?.click(); }}>+🧾</button>
+                        onClick={() => { receiptForRef.current = t.id; receiptInput.current?.click(); }}>+<Icon name="receipt" /></button>
                     )}
                     <button type="button" className="row-delete-btn" onClick={async () => { await deleteTransactionAction(t.id); router.refresh(); }}>✕</button>
                   </div>

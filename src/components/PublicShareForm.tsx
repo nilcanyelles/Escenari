@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/Icon";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Vehicle, Contact } from "@/lib/types";
 import type { RouteSheet } from "@/lib/route-sheet";
@@ -718,7 +719,7 @@ export default function PublicShareForm({ token, sections, recipientName, alread
           {concert.festaEntitat && <div className="pf-hero-title">{concert.festaEntitat}</div>}
           <div className="pf-hero-date">{capitalize(formatDateFull(concert.date))}{concert.city ? ` · ${concert.city}` : ""}</div>
           <p className="pf-hero-text">
-            Hola{recipientName ? ` ${recipientName}` : ""}! 👋 Ens ajudes a completar les dades d&apos;aquesta actuació?
+            Hola{recipientName ? ` ${recipientName}` : ""}! <Icon name="hand" /> Ens ajudes a completar les dades d&apos;aquesta actuació?
             Tot es desa sol a mesura que ho omples — pots tancar i tornar-hi més tard mentre l&apos;enllaç sigui vàlid.
           </p>
           <p className="pf-hero-privacy">

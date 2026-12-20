@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Dropdown from "@/components/Dropdown";
@@ -579,6 +580,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
           <option value="tots">Totes les etiquetes</option>
           {tagOpts.map((t) => <option key={t} value={t}>{t}</option>)}
         </Dropdown>
+        <Link href={isMgr ? "/rutes" : "/artista/rutes"} className="btn-outline" title="Viatges, rutes i gires">Rutes i gires</Link>
         {isMgr && <button className="btn-outline" onClick={() => setImportOpen(true)} title="Importa concerts des d'un Excel (amb plantilla)">Importa</button>}
         {canCreate && (
           <span ref={newEventBtnRef} style={{ position: "relative", display: "inline-block" }}>

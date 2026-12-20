@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/Icon";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Contact } from "@/lib/types";
@@ -77,7 +78,7 @@ export default function ContactFollowups({ contacts, interactions }: { contacts:
         <div className="followup-list">
           {due.map((i) => (
             <div key={i.id} className="followup-row due">
-              <span className="followup-date">⚠ {formatDate(i.nextDate!)}</span>
+              <span className="followup-date"><Icon name="alert" /> {formatDate(i.nextDate!)}</span>
               <span className="t-strong" style={{ fontSize: 13 }}>{byId[i.contactId]?.name || "—"}</span>
               <span className="t-dim" style={{ fontSize: 12.5, flex: 1 }}>{i.nextNote || i.note}</span>
               <button type="button" className="btn-outline" onClick={async () => { await markInteractionDoneAction(i.id, true); router.refresh(); }}>Fet ✓</button>

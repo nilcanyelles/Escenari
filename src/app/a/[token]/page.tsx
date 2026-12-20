@@ -1,3 +1,4 @@
+import Icon from "@/components/Icon";
 import { db } from "@/lib/db";
 import { normalizeRiderContent } from "@/lib/material-types";
 import ApprovalView from "./ApprovalView";
@@ -32,7 +33,7 @@ export default async function ApprovalPage({ params }: { params: Promise<{ token
       <div className="pf-screen">
         <div className="pf-dead">
           <div className="pf-brand">ESCENARI</div>
-          <div className="pf-dead-icon">🔒</div>
+          <div className="pf-dead-icon"><Icon name="lock" /></div>
           <h1>Aquest enllaç no és vàlid</h1>
           <p>Demana un enllaç nou a qui te l&apos;ha enviat.</p>
         </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/Icon";
 import { useEffect, useRef, useState } from "react";
 import type { PersonProfileData } from "@/lib/person-profile";
 
@@ -218,7 +219,7 @@ export default function ProfileShareModal({ data, photoUrl, onClose }: {
                 setCopied(true);
                 window.setTimeout(() => setCopied(false), 1600);
               }}
-            >🔗 {copied ? "Enllaç copiat ✓" : "Copia també l'enllaç de la pàgina"}</button>
+            ><Icon name="link" /> {copied ? "Enllaç copiat ✓" : "Copia també l'enllaç de la pàgina"}</button>
           </div>
         </div>
       </div>

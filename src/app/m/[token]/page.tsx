@@ -1,3 +1,4 @@
+import Icon from "@/components/Icon";
 import { db } from "@/lib/db";
 import { normalizeRiderContent, isFileRider } from "@/lib/material-types";
 import MaterialDoc from "@/components/MaterialDoc";
@@ -75,7 +76,7 @@ export default async function PublicMaterialPage({ params }: { params: Promise<{
     <div className="pf-screen">
       <div className="pf-dead">
         <div className="pf-brand">ESCENARI</div>
-        <div className="pf-dead-icon">🔒</div>
+        <div className="pf-dead-icon"><Icon name="lock" /></div>
         <h1>Aquest document no existeix</h1>
         <p>L&apos;enllaç no és vàlid o el document s&apos;ha eliminat.</p>
       </div>

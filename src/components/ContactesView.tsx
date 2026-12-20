@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/Icon";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Band, Contact, ContactKind } from "@/lib/types";
@@ -226,7 +227,7 @@ export default function ContactesView({ contacts, allBands, concertCountByPerson
                   <div onClick={(e) => e.stopPropagation()} style={{ display: "flex", alignItems: "center", gap: 4 }}>
                     {c.address && (
                       <a className="row-rs-btn" style={{ textDecoration: "none" }} title={`Mapa: ${c.address}`}
-                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.address)}`} target="_blank" rel="noreferrer">🗺</a>
+                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.address)}`} target="_blank" rel="noreferrer"><Icon name="map" /></a>
                     )}
                     {c.kinds.includes("grup") && info?.inBands && (
                       <button type="button" className="row-rs-btn" title="Edita el telèfon, el correu… d'aquest contacte" onClick={() => setOpenId(c.id)}>

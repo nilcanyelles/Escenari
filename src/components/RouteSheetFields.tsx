@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/Icon";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Vehicle, Contact } from "@/lib/types";
@@ -608,9 +609,9 @@ export function FieldRow({ section, item, ctx, onChange, onRemove, dragProps }: 
               regidor és només informatiu (no hi tindria accés). */}
           {(item as TecnicItem).counterFileName && (
             ctx.contraRiderEditable === false ? (
-              <span className="rs-counter-file-badge">📎 {(item as TecnicItem).counterFileName}</span>
+              <span className="rs-counter-file-badge"><Icon name="paperclip" /> {(item as TecnicItem).counterFileName}</span>
             ) : (
-              <a className="rs-counter-file-badge" href={(item as TecnicItem).counterFileUrl} target="_blank" rel="noreferrer">📎 {(item as TecnicItem).counterFileName}</a>
+              <a className="rs-counter-file-badge" href={(item as TecnicItem).counterFileUrl} target="_blank" rel="noreferrer"><Icon name="paperclip" /> {(item as TecnicItem).counterFileName}</a>
             )
           )}
         </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/Icon";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Band, Concert, Contact } from "@/lib/types";
@@ -347,7 +348,7 @@ export default function CalendariView({ bands, concerts, selectedBandId = "", ic
                 const feed = `webcal://${window.location.host}/api/ics/${icsToken}`;
                 window.open(`https://calendar.google.com/calendar/render?cid=${encodeURIComponent(feed)}`, "_blank");
               }}
-            >📅 Afegeix-ho tot a Google Calendar</button>
+            ><Icon name="calendar" /> Afegeix-ho tot a Google Calendar</button>
           )}
         </div>
         <div className="stats-tabs">

@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/Icon";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { SignInButton, SignOutButton, useAuth } from "@clerk/nextjs";
@@ -311,7 +312,7 @@ export default function OnboardingFlow({ defaultName, next }: { defaultName: str
 
       {step === "agency-done" && (
         <div className="onboarding-form">
-          <h1 className="onboarding-title">Agència creada 🎉</h1>
+          <h1 className="onboarding-title">Agència creada <Icon name="sparkles" /></h1>
           {inviteLinks.length > 0 ? (
             <>
               <p className="onboarding-sub">

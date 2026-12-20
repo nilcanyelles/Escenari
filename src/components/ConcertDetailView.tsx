@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/Icon";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -29,6 +30,7 @@ import type { AttendanceLinkConcert } from "@/app/conf/actions";
 import { publishBackupRequestAction, setBackupRequestStatusAction, saveDefaultPayoutSplitAction, respondBackupApplicationAction } from "@/app/(app)/grup/actions";
 import { EXPENSE_PAYER_LABELS, type Transaction, type ExpensePayer } from "@/lib/finance";
 import { saveTransactionAction, deleteTransactionAction, setTransactionPayerAction } from "@/app/(app)/estadistiques/finance-actions";
+import TripsPanel from "@/components/TripsPanel";
 import RouteSheetEditor from "@/components/RouteSheetEditor";
 import FoldPanel from "@/components/FoldPanel";
 import ContractPanel from "@/components/ContractPanel";
@@ -638,7 +640,7 @@ export default function ConcertDetailView({
   }
   const [rsPreviewOpen, setRsPreviewOpen] = useState(false);
   const [posterOpen, setPosterOpen] = useState(false);
-  const [tab, setTab] = useState<"info" | "assistencia" | "ruta" | "facturacio">("info");
+  const [tab, setTab] = useState<"info" | "assistencia" | "ruta" | "viatges" | "facturacio">("info");
   // Res no es desa sol: cada canvi (informació, assistència, convocatòria,
   // suplents) només queda apuntat aquí fins que es clica "Guarda" — vegeu
   // schedulePersist/saveNow.
@@ -1486,7 +1488,7 @@ export default function ConcertDetailView({
 
       {clashes.length > 0 && (
         <div className="clash-banner">
-          <strong>⚠ Possible conflicte de dates</strong>
+          <strong><Icon name="alert" /> Possible conflicte de dates</strong>
           {clashes.map((c, i) => <div key={i}>{c}</div>)}
         </div>
       )}
@@ -1539,7 +1541,7 @@ export default function ConcertDetailView({
 
       {/* Subpestanyes */}
       <div className="stats-tabs cd-tabs">
-        {([["info", "Informació"], ["ruta", "Full de ruta"], ["assistencia", "Convocatòria"], ["facturacio", "Despeses i facturació"]] as const).map(([k, label]) => (
+        {([["info", "Informació"], ["ruta", "Full de ruta"], ["viatges", "Viatges"], ["assistencia", "Convocatòria"], ["facturacio", "Despeses i facturació"]] as const).map(([k, label]) => (
           <button key={k} type="button" className={"stats-tab" + (tab === k ? " active" : "")} onClick={() => setTab(k)}>{label}</button>
         ))}
       </div>
@@ -2006,6 +2008,9 @@ export default function ConcertDetailView({
       </div>
       )}
 
+      {/* Viatges */}
+      {tab === "viatges" && <TripsPanel concertId={concert.id} base={base} />}
+
       {/* Rider i setlist */}
       {tab === "info" && (
       <FoldPanel id="cd-material" title="Documents" summary={`${selectedRider ? selectedRider.name : "sense rider"} · ${selectedSetlist ? selectedSetlist.name : "sense setlist"}`} defaultOpen={!!(selectedRider || selectedSetlist)}>
@@ -2310,7 +2315,7 @@ export default function ConcertDetailView({
         <FoldPanel title="Comissió de l'agència" summary={`${formatCurrency(agencyAmt || 0)}${agencyPct != null ? ` · ${round2(agencyPct)} %` : ""}${payoutsSaving ? " · desant…" : ""}`} defaultOpen={false}>
         <div className="cd-payout-list" style={{ maxWidth: 400 }}>
           <div className="cd-payout-row cd-payout-row-agency">
-            <span className="cd-payout-agency-icon" aria-hidden="true">🏢</span>
+            <span className="cd-payout-agency-icon" aria-hidden="true"><Icon name="building" /></span>
             <span className="cd-payout-name">{AGENCY_PAYOUT_NAME}</span>
             <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
               <input
@@ -2451,7 +2456,7 @@ export default function ConcertDetailView({
         {/* Contracte d'actuació: amb les dades del concert, per enviar al client */}
         <FoldPanel title="Contracte" summary={<><span className="beta-badge">Beta</span>{!billing.caps.contracts ? "Pla Grup" : concert.contract ? (concert.contractToken ? "Generat · amb enllaç" : "Redactat") : "Properament"}</>} defaultOpen={false}>
           <div className="beta-note">
-            <span aria-hidden="true">🚧</span>
+            <span aria-hidden="true"><Icon name="barrier" /></span>
             <div>
               <strong>En fase beta — properament.</strong> El contracte d&apos;actuació encara l&apos;estem acabant: ja es pot redactar, previsualitzar i
               compartir, però revisa&apos;l bé abans d&apos;enviar-lo a un client.

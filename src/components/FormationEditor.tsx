@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "@/components/Icon";
 import { useMemo, useRef, useState } from "react";
 import type { Band, Formation, FormationSlot } from "@/lib/types";
 import { instrumentsFor } from "@/lib/tags";
