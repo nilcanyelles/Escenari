@@ -2,21 +2,24 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import TripEditor from "@/components/TripEditor";
+import TripEditor, { newTripInput, withFirstCar } from "@/components/TripEditor";
 import TripList from "@/components/TripList";
 import TripMap from "@/components/TripMap";
 import { readNavAppCookie, type NavApp } from "@/lib/nav-app";
-import type { BandTrips, Trip } from "@/lib/trips";
+import { realDate, type BandTrips, type TripInput } from "@/lib/trips";
 import type { TripLine } from "@/lib/trips-data";
 
 // Com s'hi va a un bolo, desplegat a l'inici del grup: el mapa i, a sota, cada
 // viatge. D'una ruta o una gira, només els trams que hi arriben o en surten.
+// Sense cap viatge, el mapa marca on és el bolo i s'hi pot afegir l'anada o la
+// tornada.
 export default function GigTrips({ concertId, data }: { concertId: string; data: BandTrips }) {
   const router = useRouter();
   const [lines, setLines] = useState<TripLine[] | null>(null);
+  const [spot, setSpot] = useState<{ at: [number, number]; label: string } | null>(null);
   const [navApp, setNavApp] = useState<NavApp>("google");
   const [opening, setOpening] = useState(""); // viatge que s'està a punt d'editar
-  const [editing, setEditing] = useState<{ data: BandTrips; trip: Trip } | null>(null);
+  const [editing, setEditing] = useState<{ data: BandTrips; trip: TripInput } | null>(null);
   const [error, setError] = useState("");
   const trips = data.trips.filter((t) => t.fromConcertId === concertId || t.toConcertId === concertId);
   const routes = data.routes.filter((r) => trips.some((t) => t.routeId === r.id));
@@ -28,32 +31,47 @@ export default function GigTrips({ concertId, data }: { concertId: string; data:
   useEffect(() => { setNavApp(readNavAppCookie()); }, []);
   useEffect(() => {
     let alive = true;
-    fetch(`/api/trip-lines/${concertId}`).then((r) => (r.ok ? r.json() : []))
-      .then((l: TripLine[]) => { if (alive) setLines(l); }).catch(() => { if (alive) setLines([]); });
+    fetch(`/api/trip-lines/${concertId}`).then((r) => (r.ok ? r.json() : null))
+      .then((d: { lines: TripLine[]; spot: typeof spot } | null) => { if (alive) { setLines(d?.lines || []); setSpot(d?.spot || null); } })
+      .catch(() => { if (alive) setLines([]); });
     return () => { alive = false; };
   }, [concertId, shape]);
 
-  // Aquí només hi ha un resum dels viatges: per editar-ne un es demana sencer,
-  // i així s'obre sempre l'última versió desada.
-  async function edit(id: string) {
+  // Aquí només hi ha un resum dels viatges: per editar-ne un, o afegir-ne un,
+  // es demanen sencers, i així s'obre sempre l'última versió desada.
+  async function open(key: string, make: (full: BandTrips) => TripInput | null, gone: string) {
     if (opening) return;
-    setOpening(id); setError("");
+    setOpening(key); setError("");
     try {
       const r = await fetch(`/api/trips/${concertId}`);
       if (!r.ok) throw new Error(String(r.status));
-      const full = (await r.json()) as BandTrips, trip = full.trips.find((t) => t.id === id);
+      const full = (await r.json()) as BandTrips, trip = make(full);
       if (trip) setEditing({ data: full, trip });
-      else { setError("Aquest viatge ja no existeix."); router.refresh(); }
+      else { setError(gone); router.refresh(); }
     } catch { setError("No s'ha pogut obrir el viatge. Torna-ho a provar."); } finally { setOpening(""); }
   }
+  const edit = (id: string) => open(id, (full) => full.trips.find((t) => t.id === id) || null, "Aquest viatge ja no existeix.");
+  const add = (back: boolean) => open(back ? "+tornada" : "+anada", (full) => {
+    const c = full.concerts.find((x) => x.id === concertId);
+    return c ? withFirstCar(newTripInput(full, back ? { date: realDate(c), fromConcertId: concertId } : { date: c.date, toConcertId: concertId })) : null;
+  }, "No s'ha trobat el bolo.");
+  const hasArrival = trips.some((t) => t.toConcertId === concertId);
+  const hasDeparture = trips.some((t) => t.fromConcertId === concertId);
 
   return (
     <div className="gig-trips">
       {part.length > 0 && <div className="t-dim trip-note">Forma part de {part.join(" i de ")}</div>}
       {lines === null ? <div className="trip-map-box trip-map-wait">Dibuixant el mapa…</div>
-        : lines.length > 0 && <TripMap lines={lines} trips={trips} concerts={data.concerts} />}
+        : (lines.length > 0 || spot) && <TripMap lines={lines} trips={trips} concerts={data.concerts} spot={spot} />}
       {error && <div className="trip-error" role="alert">{error}</div>}
-      <TripList trips={trips} data={data} navApp={navApp} onEdit={data.canEdit ? (t) => edit(t.id) : undefined} opening={opening} />
+      {trips.length === 0 && <div className="t-dim trip-none">No hi ha cap viatge programat.</div>}
+      <TripList trips={trips} data={data} navApp={navApp} onEdit={data.canEdit ? (t) => edit(t.id) : undefined} opening={opening} fold />
+      {data.canEdit && (!hasArrival || !hasDeparture) && (
+        <div className="trip-add-modes">
+          {!hasArrival && <button type="button" className="btn-outline trip-btn" disabled={!!opening} onClick={() => add(false)}>{opening === "+anada" ? "Obrint…" : "+ Afegeix un vehicle a l'anada"}</button>}
+          {!hasDeparture && <button type="button" className="btn-outline trip-btn" disabled={!!opening} onClick={() => add(true)}>{opening === "+tornada" ? "Obrint…" : "+ Afegeix un vehicle a la tornada"}</button>}
+        </div>
+      )}
       {editing && <TripEditor data={editing.data} initial={editing.trip} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); router.refresh(); }} />}
     </div>
   );

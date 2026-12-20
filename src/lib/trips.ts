@@ -45,17 +45,6 @@ export function defaultSeats(mode: string): number | null {
   return mode === "cotxe" ? 5 : mode === "furgoneta" ? 9 : null;
 }
 
-// Com es reparteixen les places en files, de davant a darrere. Un cotxe en té
-// dues a davant i la resta a darrere; una furgoneta de 3, 6 o 9, tres a davant.
-// Amb més de nou places, files de quatre com en un microbús.
-export function seatRows(mode: string, seats: number): number[][] {
-  const front = mode === "furgoneta" && seats <= 9 && seats % 3 === 0 ? 3 : Math.min(2, seats);
-  const rest = seats - front, rows = Math.ceil(rest / (seats > 9 ? 4 : 3));
-  const sizes = [front, ...Array.from({ length: rows }, (_, i) => Math.ceil((rest - i) / rows))];
-  let next = 0;
-  return sizes.map((n) => Array.from({ length: n }, () => next++));
-}
-
 // Qui va a cada plaça. Es respecten les posicions triades i la resta de gent
 // del vehicle omple les que queden, però mai la de qui condueix: això s'ha de
 // dir. "left" són els que no hi tenen plaça.

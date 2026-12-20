@@ -33,7 +33,7 @@ export default function PassengerPicker({ id, passengers, candidates, free, wher
     <>
       <span id={id + "-p"}>Passatgers</span>
       <button type="button" className={"field-input compact-field form-field trip-passengers" + (open ? " open" : "")} aria-expanded={open} aria-labelledby={id + "-p"} aria-describedby={id + "-n"} onClick={() => setOpen((o) => !o)}>
-        <span id={id + "-n"}>{passengers.length ? passengers.join(", ") : "Tria els passatgers"}</span><span aria-hidden="true">{open ? "▴" : "▾"}</span>
+        <span id={id + "-n"}>{passengers.length === 1 ? "1 passatger" : passengers.length ? `${passengers.length} passatgers` : "Tria els passatgers"}</span><span aria-hidden="true">{open ? "▴" : "▾"}</span>
       </button>
       {open && (
         <div ref={listRef} tabIndex={-1} onKeyDown={onKeyDown} className="trip-passenger-list" role="group" aria-label="Passatgers">

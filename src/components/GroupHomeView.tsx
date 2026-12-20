@@ -269,7 +269,8 @@ function NextGigPoster({ c, base, band, setlists, songs, canEditSetlists, canEdi
   return (
     <div className="cd-poster bento-next-poster" style={accentVars} onClick={(e) => e.stopPropagation()}>
       <div className="cd-poster-glow" aria-hidden="true"></div>
-      {(c.venue || c.city) && !(tripOpen && hasTrip) && (
+      {/* Amb viatge, el lloc ja surt al mapa del viatge: sense els mapets de decoració. */}
+      {(c.venue || c.city) && !hasTrip && (
         <GigLocationMap venue={c.venue} city={c.city} accent={band.color1 || "#8b7bff"} />
       )}
       <div className="cd-poster-kicker">{c.bandName}</div>
@@ -304,7 +305,7 @@ function NextGigPoster({ c, base, band, setlists, songs, canEditSetlists, canEdi
       <div className="bento-next-actions" onClick={(e) => e.stopPropagation()}>
         {isBolo && <Link className="btn-outline bento-next-icon-btn" href={`${base}/concerts/${c.id}/dia?de=inici`} title="Dia de bolo"><InfoIcon /></Link>}
         <SetlistButton c={c} band={band} setlists={setlists} songs={songs} canEdit={canEditSetlists} iconBtnClass="btn-outline bento-next-icon-btn" />
-        {hasTrip && (
+        {isBolo && trips && (
           <button type="button" className={"btn-outline bento-next-icon-btn" + (tripOpen ? " on" : "")} title="Com s'hi va" aria-label="Com s'hi va" aria-expanded={tripOpen} onClick={() => setTripOpen((v) => !v)}><Icon name="map" /></button>
         )}
         {isBolo && <DiaTopActions concert={c} band={band} base={base} iconBtnClass="btn-outline bento-next-icon-btn" showRouteSheet={false} onInstagramClick={() => setPosterEditorOpen(true)} />}
@@ -312,7 +313,7 @@ function NextGigPoster({ c, base, band, setlists, songs, canEditSetlists, canEdi
           <button type="button" className="btn-outline bento-next-icon-btn" title="Edita l'esdeveniment" aria-label="Edita l'esdeveniment" onClick={() => openEvent(router, `${base}/concerts/${c.id}`, c)}>{ICON_PENCIL}</button>
         )}
       </div>
-      {tripOpen && hasTrip && trips && <GigTrips concertId={c.id} data={trips} />}
+      {tripOpen && trips && <GigTrips concertId={c.id} data={trips} />}
     </div>
   );
 }

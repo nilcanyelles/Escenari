@@ -10,13 +10,13 @@ const Down = () => (
 
 // Llista de viatges en l'ordre en què passen. Entre una anada i la seva
 // tornada, l'esdeveniment surt un sol cop i a fora de totes dues targetes.
-export default function TripList({ trips, data, navApp, actions, onEdit, opening }: {
+export default function TripList({ trips, data, navApp, actions, onEdit, opening, fold = false }: {
   trips: Trip[]; data: BandTrips; navApp?: string; actions?: (t: Trip) => ReactNode;
-  onEdit?: (t: Trip) => void; opening?: string; // llapis a la capçalera; id del viatge que s'està obrint
+  onEdit?: (t: Trip) => void; opening?: string; fold?: boolean; // llapis a la capçalera; id del viatge que s'està obrint
 }) {
   const card = (t: Trip, hideGig: boolean) => (
     <TripCard key={t.id} trip={t} concerts={data.concerts} everyone={data.people} myName={data.myName} canEdit={data.canEdit} navApp={navApp} allTrips={data.trips}
-      actions={actions?.(t)} onEdit={onEdit && (() => onEdit(t))} opening={opening === t.id} hideGig={hideGig} />
+      actions={actions?.(t)} onEdit={onEdit && (() => onEdit(t))} opening={opening === t.id} hideGig={hideGig} fold={fold} />
   );
   return pairByGig(trips, data.concerts).map(({ there, back }) => {
     if (!back.length) return card(there[0], false);

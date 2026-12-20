@@ -1,5 +1,5 @@
 import { requireConcertAccess } from "@/lib/band-access";
-import { getBandTrips, tripLines } from "@/lib/trips-data";
+import { concertSpot, getBandTrips, tripLines } from "@/lib/trips-data";
 
 export const dynamic = "force-dynamic";
 
@@ -12,5 +12,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!access) return Response.json({ error: "Sense accés" }, { status: 403 });
   const d = await getBandTrips(access.bandId, access);
   const lines = await tripLines(d.trips.filter((t) => t.fromConcertId === id || t.toConcertId === id), d.concerts);
-  return Response.json(lines, { headers: { "Cache-Control": "private, no-store" } });
+  // Sense cap traçat, el mapa mostra on és l'esdeveniment.
+  const spot = lines.length ? null : await concertSpot(id);
+  return Response.json({ lines, spot }, { headers: { "Cache-Control": "private, no-store" } });
 }
