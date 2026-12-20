@@ -9,6 +9,7 @@ import type { Band } from "@/lib/types";
 import { saveConcertAction, createEventAction } from "@/app/(app)/concerts/actions";
 import { personPhotoDataUri, bandPhotoDataUri } from "@/lib/tags";
 import { normalize } from "@/lib/text";
+import { openEvent } from "@/lib/event-preview";
 import { listLinkedMemberNamesAction } from "@/app/(app)/grup/actions";
 import VerifiedTick from "@/components/VerifiedTick";
 import InlineDatePicker from "@/components/InlineDatePicker";
@@ -82,7 +83,7 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
     });
     setBusy(false);
     setStep("closed");
-    if (created) router.push(`${detailBase}/${created.id}`);
+    if (created) openEvent(router, `${detailBase}/${created.id}`, created);
   }
 
   async function chooseKind(k: "bolo" | "assaig" | "reunio" | "altre") {

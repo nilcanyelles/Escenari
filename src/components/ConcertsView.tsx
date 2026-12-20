@@ -83,6 +83,7 @@ function kindCounts(list: { kind?: string | null; status?: string }[]): Record<s
   return out;
 }
 import { uniqueTags } from "@/lib/tags";
+import { openEvent } from "@/lib/event-preview";
 import { normalize } from "@/lib/text";
 import { rsCompletionPercent } from "@/lib/route-sheet";
 import { memberPerms } from "@/lib/perms";
@@ -387,7 +388,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
       <div
         ref={(el) => { rowRefs.current[c.id] = el; }}
         className={"t-row " + colsClass + " clickable" + (isSelected ? " selected" : "") + (notConvoked ? " t-row-not-convoked" : "")}
-        onClick={() => router.push(`${detailBase}/${c.id}`)}
+        onClick={() => openEvent(router, `${detailBase}/${c.id}`, c)}
         onClickCapture={guardScroll}
       >
         <div className="t-dim">{formatDate(c.date)}{c.time ? <span className="cc-time"> · {c.time}</span> : ""}</div>
@@ -542,7 +543,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
       skipDefaults: true,
     });
     if (!created) return;
-    router.push(`/concerts/${created.id}`);
+    openEvent(router, `/concerts/${created.id}`, created);
   }
 
   async function discardDraftAndClose() {

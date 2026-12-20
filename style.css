@@ -819,6 +819,16 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
   .route-modal-overlay { padding: 0; }
   .route-modal-panel { max-width: 100%; min-height: 100vh; border-radius: 0; }
 }
+/* Finestra provisional mentre arriba la fitxa (EventPreviewLayer): buits
+   grisos que s'omplen quan hi ha les dades. */
+body:has(.event-preview) { overflow: hidden; }
+.event-preview { animation: event-preview-in 0.12s ease-out; cursor: progress; }
+@keyframes event-preview-in { from { opacity: 0; } }
+.ep-bone { display: block; max-width: 100%; border-radius: 10px; background: oklch(1 0 0 / 0.06); animation: ep-pulse 1.4s ease-in-out infinite; }
+@keyframes ep-pulse { 50% { opacity: 0.45; } }
+.ep-panel { display: flex; flex-direction: column; gap: 16px; }
+.ep-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (prefers-reduced-motion: reduce) { .event-preview, .ep-bone { animation: none; } }
 .cf-confirm-overlay { z-index: 55; }
 .cf-confirm-modal { width: 320px; text-align: center; }
 .cf-confirm-message { font-size: 14px; color: var(--text); margin-bottom: 18px; }
