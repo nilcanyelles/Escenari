@@ -32,12 +32,18 @@ export function llocKind(label?: string | null): LlocKind {
 // "address", "lat" i "lon": l'adreça triada del cercador (comprovada) d'un
 // lloc fix. A l'Actuació, l'adreça és la del concert: les coordenades només
 // valen mentre "address" hi coincideixi.
-export type LlocItem = { label: string; value: string; plates?: string; link?: string; address?: string; lat?: number; lon?: number };
+export type LlocItem = {
+  label: string; value: string; plates?: string; link?: string; address?: string; lat?: number; lon?: number;
+  // La fila de l'actuació (l'adreça del concert): es reconeix per aquesta
+  // marca, no pel nom, que es pot canviar.
+  actuacio?: boolean;
+};
 export type ContactItem = { role: string; name: string; phone: string; company: string };
 export type ScheduleItem = { phase: string; start: string; end: string };
 export type HospitalitatItem = {
   label: string; value: string; included?: boolean;
-  phone?: string; location?: string; parkingAvailable?: boolean; parkingPlates?: string;
+  // location: l'adreça; lat/lon, si s'ha triat del cercador o d'un enllaç.
+  phone?: string; location?: string; lat?: number; lon?: number; parkingAvailable?: boolean; parkingPlates?: string;
   checkIn?: string; checkOut?: string; breakfastAvailable?: boolean; breakfastTime?: string;
   // Qui gestiona l'allotjament — al formulari públic de regidor, si és el
   // grup, només se'n veu el nom (vegeu HotelBlock a RouteSheetFields.tsx).
@@ -162,16 +168,24 @@ export function normalizeRouteSheet(rs: RouteSheet | null | undefined, c: { venu
   out.lloc = out.lloc && out.lloc.length ? out.lloc : def.lloc;
   // Noms d'abans: "Adreça" ara és "Actuació" i "Parking", "Pàrquing".
   out.lloc.forEach((it) => { const k = llocKind(it.label); if (k === "actuacio") it.label = "Actuació"; else if (k === "parking") it.label = "Pàrquing"; });
-  // Abans, la Descàrrega i el Pàrquing tenien cadascun els seus detalls; ara
-  // van tots a la casella de Detalls del Lloc (un enllaç antic es queda on era).
-  if (out.llocNotes === undefined) {
-    const moved: string[] = [];
-    out.lloc.forEach((it) => {
-      const k = llocKind(it.label), v = (it.value || "").trim();
-      if ((k === "descarrega" || k === "parking") && v && !/^https?:\/\//i.test(v)) { moved.push(`${it.label}: ${v}`); it.value = ""; }
-    });
-    out.llocNotes = moved.join("\n");
-  }
+  // Una sola fila és l'actuació, i ho continua sent encara que se li canviï el nom.
+  const act = out.lloc.findIndex((it) => it.actuacio === true) >= 0 ? out.lloc.findIndex((it) => it.actuacio === true)
+    : out.lloc.findIndex((it) => it.actuacio === undefined && llocKind(it.label) === "actuacio");
+  out.lloc.forEach((it, i) => { it.actuacio = i === act; });
+  // La resta de files són llocs amb adreça (vegeu isPlaceItem). El text que hi
+  // hagués d'abans: un enllaç va a l'enllaç; a la Descàrrega i el Pàrquing, als
+  // Detalls del Lloc; a qualsevol altra fila, és la seva adreça.
+  const notes = out.llocNotes ? [out.llocNotes] : [];
+  out.lloc.forEach((it) => {
+    const v = (it.value || "").trim();
+    if (!isPlaceItem(it) || !v) return;
+    const k = llocKind(it.label);
+    if (/^https?:\/\//i.test(v)) { if (!it.link) it.link = v; }
+    else if (k !== "descarrega" && k !== "parking" && !(it.address || "").trim()) it.address = v;
+    else notes.push(`${it.label}: ${v}`);
+    it.value = "";
+  });
+  out.llocNotes = notes.join("\n");
   out.contacts = out.contacts && out.contacts.length ? out.contacts : def.contacts;
   out.schedule = out.schedule && out.schedule.length ? out.schedule : def.schedule;
   out.hospitalitat = out.hospitalitat && out.hospitalitat.length ? out.hospitalitat : def.hospitalitat;
@@ -229,8 +243,20 @@ export function normalizeRouteSheet(rs: RouteSheet | null | undefined, c: { venu
 // quedaria congelat).
 export function withLiveAddress(lloc: LlocItem[] | undefined, address: string): LlocItem[] {
   return (lloc || []).map((it) =>
-    llocKind(it.label) === "actuacio" ? { ...it, value: address || it.value } : it
+    isActuacioItem(it) ? { ...it, value: address || it.value } : it
   );
+}
+
+// La fila de l'actuació: la que en porta la marca; en un full de ruta que
+// encara no s'ha normalitzat, la que es diu Actuació/Adreça.
+export function isActuacioItem(it: LlocItem): boolean {
+  return it.actuacio === true || (it.actuacio === undefined && llocKind(it.label) === "actuacio");
+}
+// Una fila de Lloc amb adreça (Descàrrega, Pàrquing o qualsevol altra, es digui
+// com es digui): totes menys l'actuació, el Número de vehicles i el Recinte.
+export function isPlaceItem(it: LlocItem): boolean {
+  const l = (it.label || "").trim().toLowerCase();
+  return !isActuacioItem(it) && l !== "número de vehicles" && l !== "recinte";
 }
 
 // Enllaç de Google Maps d'un camp de Lloc (Descàrrega/Parking): l'"Enllaç"
@@ -346,7 +372,7 @@ export function rsItemHasContent(section: keyof RouteSheet, item: unknown, live?
   const it = item as Record<string, unknown>;
   const has = (v: unknown) => v !== undefined && v !== null && String(v).trim() !== "";
   const label = String(it.label || it.phase || "").trim().toLowerCase();
-  if (section === "lloc") return has(it.value) || has(it.link) || has(it.plates) || has(it.address) || (llocKind(label) === "actuacio" && has(live?.address));
+  if (section === "lloc") return has(it.value) || has(it.link) || has(it.plates) || has(it.address) || (isActuacioItem(it as unknown as LlocItem) && has(live?.address));
   if (section === "contacts") return has(it.name) || has(it.phone) || has(it.company);
   if (section === "schedule") return has(it.end) || (label === "concert" ? has(live?.exactTime) : has(it.start));
   if (section === "hospitalitat") {

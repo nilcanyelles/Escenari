@@ -4,8 +4,7 @@ import Icon from "@/components/Icon";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Vehicle, Contact } from "@/lib/types";
-import { RS_SECTION_ICONS, llocKind, rsBlankItem, type RouteSheet, type LlocItem, type TecnicItem, type HospitalitatItem } from "@/lib/route-sheet";
-import { resolvePlaceToVenueFields } from "@/components/VenueSearchField";
+import { RS_SECTION_ICONS, llocKind, isActuacioItem, isPlaceItem, rsBlankItem, type RouteSheet, type LlocItem, type TecnicItem, type HospitalitatItem } from "@/lib/route-sheet";
 import ContactAutocomplete from "@/components/ContactAutocomplete";
 
 export type RsSection = "lloc" | "contacts" | "schedule" | "hospitalitat" | "tecnic";
@@ -202,21 +201,39 @@ export function VehiclePickerButton({ vehicles, selectedPlates, onToggle }: {
 // omple el formulari des de fora.
 export function VehicleChips({ vehicles, plates, onChange, readOnly }: { vehicles: Vehicle[]; plates: string; onChange: (plates: string) => void; readOnly?: boolean }) {
   const currentPlates = (plates || "").split(",").map((p) => p.trim()).filter(Boolean);
-  const selectedVehicles = currentPlates.map((plate) => vehicles.find((v) => v.plate === plate)).filter((v): v is Vehicle => !!v);
+  const registered = vehicles.filter((v) => v.plate);
+  // Sense cap vehicle registrat al grup, "+ Vehicle" deixa escriure la matrícula.
+  const [typing, setTyping] = useState(false);
+  const [draft, setDraft] = useState("");
   function toggle(plate: string) {
     const set = new Set(currentPlates);
     if (set.has(plate)) set.delete(plate); else set.add(plate);
     onChange(Array.from(set).join(", "));
   }
+  function addTyped() {
+    const plate = draft.replace(/[,;]+/g, " ").trim().toUpperCase();
+    if (plate && !currentPlates.includes(plate)) onChange([...currentPlates, plate].join(", "));
+    setDraft(""); setTyping(false);
+  }
   return (
     <>
-      {selectedVehicles.map((v) => (
-        <span key={v.plate} className="rs-vehicle-chip active">
-          {readOnly ? v.plate : [[v.type, v.brand, v.color].filter(Boolean).join(" "), v.plate].filter(Boolean).join(" · ")}
-          {!readOnly && <button type="button" className="rs-vehicle-chip-remove" title="Treu aquest vehicle" onClick={() => toggle(v.plate)}><XIcon /></button>}
-        </span>
-      ))}
-      {!readOnly && <VehiclePickerButton vehicles={vehicles} selectedPlates={currentPlates} onToggle={toggle} />}
+      {currentPlates.map((plate) => {
+        const v = vehicles.find((x) => x.plate === plate);
+        return (
+          <span key={plate} className="rs-vehicle-chip active">
+            {readOnly || !v ? plate : [[v.type, v.brand, v.color].filter(Boolean).join(" "), v.plate].filter(Boolean).join(" · ")}
+            {!readOnly && <button type="button" className="rs-vehicle-chip-remove" title="Treu aquest vehicle" onClick={() => toggle(plate)}><XIcon /></button>}
+          </span>
+        );
+      })}
+      {!readOnly && (registered.length ? <VehiclePickerButton vehicles={vehicles} selectedPlates={currentPlates} onToggle={toggle} />
+        : typing ? (
+          <input className="field-input rs-plate-input" type="text" autoFocus placeholder="Matrícula" aria-label="Matrícula del vehicle" value={draft}
+            onChange={(e) => setDraft(e.target.value)} onBlur={addTyped}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addTyped(); } else if (e.key === "Escape") { setDraft(""); setTyping(false); } }} />
+        ) : (
+          <button type="button" className="rs-vehicle-add-btn" title="Escriu la matrícula d'un vehicle" onClick={() => setTyping(true)}>+ Vehicle</button>
+        ))}
     </>
   );
 }
@@ -292,13 +309,14 @@ export function RecinteSearchField({ venue, onVenueCityChange, searchAction, det
 // Un enllaç de Google Maps enganxat a la casella (vegeu src/lib/maps-link.ts).
 const MAPS_LINK_TEXT = /^https?:\/\/(\S+\.)?(google\.[a-z.]+\/maps|maps\.google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl\/maps)\S*$/i;
 
-export function CheckedAddressField({ value, verified, placeholder = "Adreça", searchAction, linkAction, onText, onPick, after }: {
+export function CheckedAddressField({ value, verified, placeholder = "Adreça", searchAction, linkAction, onText, onPick, after, okText = "Adreça comprovada" }: {
   value: string; verified: boolean; placeholder?: string; after?: React.ReactNode; // al costat de la casella (el botó del mapa)
+  okText?: string; // l'avís quan està comprovada
   searchAction: (query: string) => Promise<VenueResult[]>;
   // Si s'hi enganxa un enllaç de Google Maps, en treu l'adreça i el punt.
-  linkAction?: (link: string) => Promise<{ address: string; lat: number; lon: number } | null>;
+  linkAction?: (link: string) => Promise<{ address: string; lat: number; lon: number; name?: string } | null>;
   onText: (v: string) => void;
-  onPick: (v: { address: string; lat?: number; lon?: number }) => void;
+  onPick: (v: { address: string; lat?: number; lon?: number; name?: string }) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -347,7 +365,7 @@ export function CheckedAddressField({ value, verified, placeholder = "Adreça", 
               : state === "fail" ? <div className="cf-band-noresults">El cercador no respon. Torna-ho a provar.</div>
               : results.length ? results.map((v) => (
                 <button key={v.placeId} type="button" className="year-option" onClick={() => {
-                  onPick({ address: v.description, ...(v.lat != null && v.lon != null ? { lat: v.lat, lon: v.lon } : {}) });
+                  onPick({ address: v.description, name: v.name, ...(v.lat != null && v.lon != null ? { lat: v.lat, lon: v.lon } : {}) });
                   setSearch(""); setOpen(false);
                 }}>{v.description}</button>
               )) : <div className="cf-band-noresults">Cap adreça hi coincideix. Prova-ho amb el carrer i la població.</div>}
@@ -359,7 +377,7 @@ export function CheckedAddressField({ value, verified, placeholder = "Adreça", 
       {link === "busy" ? <div className="rs-address-hint">Llegint l&apos;enllaç de Google Maps…</div>
         : link === "fail" ? <div className="rs-address-hint warn">No s&apos;ha pogut treure l&apos;adreça de l&apos;enllaç. Escriu-la i tria-la de la llista.</div>
         : value.trim() && (verified
-        ? <div className="rs-address-hint ok">Adreça comprovada</div>
+        ? <div className="rs-address-hint ok">{okText}</div>
         : <div className="rs-address-hint warn">Tria l&apos;adreça de la llista per comprovar-la.</div>)}
     </div>
   );
@@ -457,13 +475,13 @@ function ArrangedByToggle({ value, onChange, locked }: { value: "grup" | "promot
   );
 }
 
-export function HotelBlock({ item, vehicles, onUpdate, searchAction, detailsAction, reverseGeocodeAction, showParking = true, parkingVehiclesEditable = true, restrictToNameForGroup = false, phoneNextToAddress = false, locked = false }: {
+export function HotelBlock({ item, vehicles, onUpdate, addressSearchAction, mapsLinkAction, showParking = true, parkingVehiclesEditable = true, restrictToNameForGroup = false, phoneNextToAddress = false, locked = false }: {
   item: HospitalitatItem;
   vehicles: Vehicle[];
   onUpdate: (patch: Partial<HospitalitatItem>) => void;
-  searchAction: (query: string) => Promise<GeoResult[]>;
-  detailsAction: (placeId: string) => Promise<PlaceDetails | null>;
-  reverseGeocodeAction: ReverseGeocodeFn;
+  // La mateixa cerca que els llocs de Lloc: nom, adreça o enllaç de Google Maps.
+  addressSearchAction: (query: string) => Promise<VenueResult[]>;
+  mapsLinkAction?: (link: string) => Promise<{ address: string; lat: number; lon: number; name?: string } | null>;
   showParking?: boolean;
   // false només al formulari públic de regidor — es veu si hi ha
   // pàrquing (Sí/No), però no quins vehicles concrets hi van ni es pot
@@ -482,39 +500,10 @@ export function HotelBlock({ item, vehicles, onUpdate, searchAction, detailsActi
   // guionet.
   locked?: boolean;
 }) {
-  const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  const [results, setResults] = useState<GeoResult[]>([]);
-  const [searching, setSearching] = useState(false);
-  const [resolving, setResolving] = useState<string | null>(null);
-  // Avís que l'adreça de "Enllaç Google Maps" s'ha omplert sola (no ve del
-  // buscador de Google el número de pis/porta, així que val la pena que
-  // l'usuari la revisi) — desapareix en el moment que s'edita a mà.
-  const [addressAutofilled, setAddressAutofilled] = useState(false);
-  const timer = useRef<number | null>(null);
-  useEffect(() => {
-    if (timer.current) window.clearTimeout(timer.current);
-    const q = search.trim();
-    if (q.length < 2) { setResults([]); setSearching(false); return; }
-    setSearching(true);
-    timer.current = window.setTimeout(async () => {
-      const r = await searchAction(q);
-      setResults(r);
-      setSearching(false);
-    }, 300);
-    return () => { if (timer.current) window.clearTimeout(timer.current); };
-  }, [search, searchAction]);
-
-  async function selectHotel(placeId: string, description: string) {
-    setResolving(placeId);
-    const details = await detailsAction(placeId);
-    setResolving(null);
-    setDropdownOpen(false);
-    if (!details) { onUpdate({ value: description }); return; }
-    const resolved = await resolvePlaceToVenueFields(details, reverseGeocodeAction);
-    onUpdate({ value: resolved.venue || description, location: resolved.address || "" });
-    if (resolved.address) setAddressAutofilled(true);
-  }
+  // Comprovat: triat del cercador o d'un enllaç (amb el punt), i el nom no
+  // s'ha tocat després.
+  const verified = typeof item.lat === "number" && typeof item.lon === "number" && !!(item.location || "").trim();
+  const address = (item.location || "").trim();
 
   const included = item.included === true;
   const breakfastAvailable = item.breakfastAvailable === true;
@@ -525,34 +514,23 @@ export function HotelBlock({ item, vehicles, onUpdate, searchAction, detailsActi
 
   return (
     <div className="rs-hotel-subgroup">
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+      {/* Alineats per dalt: sota el nom hi pot haver l'avís de l'adreça. */}
+      <div className="rs-hotel-head" style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
         <span className="rs-hosp-fixed-label" style={{ flex: "none" }}>{item.label}</span>
         <TickCrossButtons value={item.included} onChange={(v) => onUpdate({ included: v })} locked={locked} />
         {restricted ? (
           <div className="field-input" style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center" }}>{item.value || "—"}</div>
         ) : (
-          <div style={{ position: "relative", flex: 1, minWidth: 0 }}>
-            <input
-              className="field-input" style={{ width: "100%" }} type="text" autoComplete="off" placeholder="Cerca un allotjament…"
-              value={dropdownOpen ? search : item.value}
-              onFocus={() => { setSearch(item.value); setDropdownOpen(true); }}
-              onChange={(e) => setSearch(e.target.value)}
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <CheckedAddressField
+              value={item.value} verified={verified} placeholder="Nom, adreça o enllaç de Google Maps"
+              searchAction={addressSearchAction} linkAction={mapsLinkAction}
+              okText={address && address !== item.value.trim() ? `Adreça comprovada: ${address}` : "Adreça comprovada"}
+              // Escrit a mà: és el nom, però ja no té cap adreça comprovada.
+              onText={(v) => onUpdate({ value: v, location: "", lat: undefined, lon: undefined })}
+              onPick={(p) => onUpdate({ value: (p.name || "").trim() || p.address, location: p.address, lat: p.lat, lon: p.lon })}
+              after={<MapsCheckButton query={address || item.value.trim()} />}
             />
-            {dropdownOpen && (
-              <>
-                <div className="year-picker-overlay" onClick={() => { if (!search.trim() && item.value) onUpdate({ value: "" }); setDropdownOpen(false); }}></div>
-                <div className="year-dropdown cf-band-dropdown" onClick={(e) => e.stopPropagation()}>
-                  {search.trim().length < 2 ? (
-                    <div className="cf-band-noresults">Escriu almenys 2 lletres… (o deixa-ho buit i tanca per esborrar)</div>
-                  ) : searching ? (
-                    <div className="cf-band-noresults">Cercant…</div>
-                  ) : results.length ? results.map((v) => (
-                    <button key={v.placeId} type="button" className="year-option" disabled={resolving === v.placeId}
-                      onClick={() => selectHotel(v.placeId, v.description)}>{resolving === v.placeId ? "Carregant…" : v.description}</button>
-                  )) : <div className="cf-band-noresults">Cap resultat</div>}
-                </div>
-              </>
-            )}
           </div>
         )}
         {included && !restricted && !phoneNextToAddress && (
@@ -568,30 +546,23 @@ export function HotelBlock({ item, vehicles, onUpdate, searchAction, detailsActi
           </div>
           {!restricted && (
             <>
-              <div className="rs-hotel-subgroup-row">
-                <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0, flex: phoneNextToAddress ? 2 : 1 }}>
-                  <input className="field-input" type="text" placeholder="Enllaç Google Maps" value={item.location || ""}
-                    onChange={(e) => { onUpdate({ location: e.target.value }); setAddressAutofilled(false); }} />
-                  {addressAutofilled && (
-                    <div className="rs-autofill-note"><WarnIcon />Adreça generada automàticament, comprova que sigui correcta</div>
-                  )}
-                </div>
-                {phoneNextToAddress ? (
+              {phoneNextToAddress ? (
+                <div className="rs-hotel-subgroup-row">
                   <input className="field-input" style={{ flex: 1, minWidth: 0 }} type="text" placeholder="Telèfon de l'allotjament" value={item.phone || ""}
                     onChange={(e) => onUpdate({ phone: e.target.value })} />
-                ) : (
-                  <div className="rs-hotel-specs-row" style={{ margin: 0 }}>
-                    <div className="rs-hotel-checkinout-item">
-                      <span className="rs-col-label" style={{ textAlign: "left" }}>Check-in</span>
-                      <TimePairInput value={item.checkIn || ""} onChange={(v) => onUpdate({ checkIn: v })} />
-                    </div>
-                    <div className="rs-hotel-checkinout-item">
-                      <span className="rs-col-label" style={{ textAlign: "left" }}>Check-out</span>
-                      <TimePairInput value={item.checkOut || ""} onChange={(v) => onUpdate({ checkOut: v })} />
-                    </div>
+                </div>
+              ) : (
+                <div className="rs-hotel-specs-row">
+                  <div className="rs-hotel-checkinout-item">
+                    <span className="rs-col-label" style={{ textAlign: "left" }}>Check-in</span>
+                    <TimePairInput value={item.checkIn || ""} onChange={(v) => onUpdate({ checkIn: v })} />
                   </div>
-                )}
-              </div>
+                  <div className="rs-hotel-checkinout-item">
+                    <span className="rs-col-label" style={{ textAlign: "left" }}>Check-out</span>
+                    <TimePairInput value={item.checkOut || ""} onChange={(v) => onUpdate({ checkOut: v })} />
+                  </div>
+                </div>
+              )}
               {phoneNextToAddress && (
                 <div className="rs-hotel-specs-row">
                   <div className="rs-hotel-checkinout-item">
@@ -643,7 +614,7 @@ type FieldRowContext = {
   venueSearchAction: (query: string) => Promise<GeoResult[]>;
   venueDetailsAction: (placeId: string) => Promise<PlaceDetails | null>;
   addressSearchAction: (query: string) => Promise<VenueResult[]>;
-  mapsLinkAction?: (link: string) => Promise<{ address: string; lat: number; lon: number } | null>;
+  mapsLinkAction?: (link: string) => Promise<{ address: string; lat: number; lon: number; name?: string } | null>;
 };
 
 // Una fila de Lloc/Detalls tècnics — la mateixa lògica (Recinte i Adreça
@@ -690,11 +661,12 @@ export function FieldRow({ section, item, ctx, onChange, onRemove, dragProps, ve
   // recintes, en aquesta mateixa fila (no se n'afegeix cap de nova).
   const isRecinte = section === "lloc" && item.label && item.label.trim().toLowerCase() === "recinte";
   const kind = section === "lloc" ? llocKind(item.label) : "";
-  const isAdreça = kind === "actuacio";
+  const isAdreça = section === "lloc" && isActuacioItem(item as LlocItem);
   const isVehicleCount = section === "lloc" && item.label && item.label.trim().toLowerCase() === "número de vehicles";
   // Descàrrega/Pàrquing: adreça comprovada i, a sota, detalls de text lliure.
   // L'enllaç de Google Maps d'abans es conserva per al botó del mapa.
-  const isLinkField = kind === "descarrega" || kind === "parking";
+  // Totes les files de Lloc són llocs amb adreça, es diguin com es diguin.
+  const isLinkField = section === "lloc" && !isRecinte && isPlaceItem(item as LlocItem);
   const lloc = item as LlocItem;
   const coords = (a: string | undefined) => !!a && a.trim() === (lloc.address || "").trim() && typeof lloc.lat === "number" && typeof lloc.lon === "number";
   return (
@@ -761,7 +733,7 @@ export function FieldRow({ section, item, ctx, onChange, onRemove, dragProps, ve
       ) : isLinkField ? (
         <div className="rs-place-cell">
           <div className="rs-place-fields">
-            <CheckedAddressField value={lloc.address || ""} verified={coords(lloc.address)} placeholder={kind === "parking" ? "Adreça del pàrquing" : "Adreça de la descàrrega"}
+            <CheckedAddressField value={lloc.address || ""} verified={coords(lloc.address)} placeholder={kind === "parking" ? "Adreça del pàrquing" : kind === "descarrega" ? "Adreça de la descàrrega" : "Adreça, nom del lloc o enllaç de Google Maps"}
               searchAction={ctx.addressSearchAction} linkAction={ctx.mapsLinkAction}
               onText={(v) => onChange({ address: v, lat: undefined, lon: undefined })}
               onPick={(v) => onChange({ address: v.address, lat: v.lat, lon: v.lon })}

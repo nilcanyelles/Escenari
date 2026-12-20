@@ -1085,6 +1085,10 @@ body:has(.event-preview) { overflow: hidden; }
 .rs-address-hint.warn { color: var(--amber, #e0a84a); }
 .rs-address-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .rs-maps-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; color: var(--text-dim); }
+.rs-hotel-head > .rs-hosp-fixed-label { margin-top: 11px; }
+.rs-hotel-head > :nth-child(2) { margin-top: 7px; }
+.rs-hotel-head .rs-maps-btn { align-self: center; }
+.rs-plate-input { width: 130px; flex: none; height: 32px; padding: 4px 12px; border-radius: 999px; text-transform: uppercase; }
 .rs-parking-vehicles { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 13px; color: var(--text-dim); }
 .rs-lloc-notes { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 2px 26px; font-size: 13px; color: var(--text-dim); }
 .rs-lloc-notes textarea { resize: vertical; min-height: 60px; font: inherit; color: var(--text); }

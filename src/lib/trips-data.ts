@@ -4,7 +4,7 @@ import { bandRoster } from "./roster";
 import { geocodePlace } from "./geo-search";
 import { linkCoords } from "./maps-link";
 import { normalize } from "./text";
-import { defaultRouteSheet, llocKind, normalizeRouteSheet, withLiveConcertStart, type RouteSheet } from "./route-sheet";
+import { defaultRouteSheet, isActuacioItem, isPlaceItem, normalizeRouteSheet, withLiveConcertStart, type RouteSheet } from "./route-sheet";
 import { geocodeCitiesCached, haversineKm, type LatLon } from "./geocode";
 import {
   arrivalPoint, canSeeTrip, cleanPlace, compareTrips, concertPeople, concertPlace, EMPTY_PLACE, placeLabel, isOwnVehicle, isVerified, meetingPoint,
@@ -259,15 +259,15 @@ export async function concertPlaces(id: string): Promise<{ spot: MapSpot | null;
   const rs = normalizeRouteSheet(c.route_sheet as RouteSheet | null, { venue: c.venue, time: c.time });
   const place = concertPlace(c);
   // L'adreça de l'actuació triada al full de ruta és més exacta que buscar-la.
-  const act = rs.lloc.find((it) => llocKind(it.label) === "actuacio");
+  const act = rs.lloc.find(isActuacioItem);
   const actOk = act && typeof act.lat === "number" && typeof act.lon === "number" && (act.address || "").trim() === (c.address || "").trim();
   const gig = actOk ? { lat: act!.lat!, lon: act!.lon! } : await locate(place).catch(() => null);
   const near = (p: LatLon | null) => (p && (!gig || haversineKm(p, gig) <= MAX_KM_FROM_GIG) ? p : null);
   const find = async (address: string) => near(await geocodePlace(address).catch(() => null));
   const wanted: Promise<MapSpot | null>[] = rs.lloc.map(async (it): Promise<MapSpot | null> => {
-    const kind = llocKind(it.label);
-    if (kind !== "descarrega" && kind !== "parking") return null;
-    const label = kind === "parking" ? "Pàrquing" : "Descàrrega";
+    // Tots els llocs del full de ruta (Descàrrega, Pàrquing o els que s'hi afegeixin).
+    if (!isPlaceItem(it)) return null;
+    const label = (it.label || "").trim() || "Lloc";
     const p = typeof it.lat === "number" && typeof it.lon === "number" && it.address?.trim() ? { lat: it.lat, lon: it.lon }
       : it.address?.trim() ? await find(it.address.trim())
       : it.link ? near(await linkCoords(it.link)) : null;
@@ -275,7 +275,8 @@ export async function concertPlaces(id: string): Promise<{ spot: MapSpot | null;
   });
   const hotel = rs.hospitalitat.find((h) => (h.label || "").trim().toLowerCase() === "allotjament");
   const hotelQ = hotel && hotel.included !== false ? (hotel.location || hotel.value || "").trim() : "";
-  if (hotelQ) wanted.push(find(hotelQ).then((p): MapSpot | null => (p ? { at: [p.lon, p.lat], label: (hotel!.value || "").trim() || "Allotjament" } : null)));
+  const hotelAt = hotel && typeof hotel.lat === "number" && typeof hotel.lon === "number" && (hotel.location || "").trim() ? { lat: hotel.lat, lon: hotel.lon } : null;
+  if (hotelQ) wanted.push((hotelAt ? Promise.resolve(near(hotelAt)) : find(hotelQ)).then((p): MapSpot | null => (p ? { at: [p.lon, p.lat], label: (hotel!.value || "").trim() || "Allotjament" } : null)));
   // Un lloc al mateix punt que el bolo no cal repetir-lo.
   const same = (s: MapSpot) => gig && Math.abs(s.at[0] - gig.lon) < 1e-4 && Math.abs(s.at[1] - gig.lat) < 1e-4;
   const extras = (await Promise.all(wanted)).filter((s): s is MapSpot => !!s && !same(s));

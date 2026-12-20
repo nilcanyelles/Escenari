@@ -1,7 +1,7 @@
 // Enllaços de Google Maps: on apunten i quina adreça hi ha.
 import { geocodePlace } from "./geo-search";
 
-export type LinkPlace = { address: string; lat: number; lon: number };
+export type LinkPlace = { address: string; lat: number; lon: number; name?: string }; // name: el nom del lloc, si l'enllaç el porta
 
 const SHORT_LINK = /^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps)\//i;
 const MAPS_LINK = /^https?:\/\/(\S+\.)?(google\.[a-z.]+\/maps|maps\.google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl\/maps)/i;
@@ -72,8 +72,9 @@ export async function addressFromMapsLink(link: string): Promise<LinkPlace | nul
   if (!at) return null;
   // Un nom sol ("Bar Centre") es completa amb el carrer d'on és el punt.
   const named = text && /,/.test(text) ? text : "";
-  if (named) return { address: named, ...at };
+  const name = text ? text.split(",")[0].trim() : "";
+  if (named) return { address: named, name, ...at };
   const street = await streetAt(at.lat, at.lon);
   const address = [text, street].filter(Boolean).join(", ") || `${at.lat.toFixed(6)}, ${at.lon.toFixed(6)}`;
-  return { address, ...at };
+  return { address, name, ...at };
 }
