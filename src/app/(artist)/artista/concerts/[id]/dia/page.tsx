@@ -47,7 +47,7 @@ export default async function ArtistDiaPage({ params, searchParams }: { params: 
     <div className="dia">
       <div className="dia-top">
         {/* Torna allà d'on s'ha vingut: l'inici del grup (amb el bolo desplegat) o la fitxa. */}
-        {de === "inici" ? <BackLink href={`/artista/grup?bolo=${id}`}>Inici del grup</BackLink> : <BackLink href={`/artista/concerts/${id}`}>Concert</BackLink>}
+        {de === "inici" ? <BackLink href={`/artista/grup?bolo=${id}`}>Grup</BackLink> : <BackLink href={`/artista/concerts/${id}`}>Concert</BackLink>}
         <div className="dia-top-right">
           <span className="t-dim" style={{ fontSize: 12 }}>{c.bandName}</span>
           <DiaTopActions concert={c} band={band || null} base="/artista" />
