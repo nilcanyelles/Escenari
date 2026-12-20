@@ -231,6 +231,25 @@ export function tripEnds(t: Pick<Trip, "fromConcertId" | "toConcertId" | "from" 
   };
 }
 
+// Agrupa uns viatges (en ordre) perquè un esdeveniment surti un sol cop: les
+// anades que hi van i, tot seguit, les tornades que en surten. Si no diuen el
+// mateix lloc i la mateixa hora d'arribada, cada viatge va sol i ho diu ell.
+export function pairByGig(trips: Trip[], concerts: TripConcert[]): { there: Trip[]; back: Trip[] }[] {
+  const out: { there: Trip[]; back: Trip[] }[] = [];
+  for (let i = 0; i < trips.length;) {
+    const gig = trips[i].toConcertId;
+    let j = i, k;
+    while (gig && j < trips.length && trips[j].toConcertId === gig) j++;
+    for (k = j; gig && k < trips.length && isReturn(trips[k]) && trips[k].fromConcertId === gig;) k++;
+    const there = trips.slice(i, j), back = trips.slice(j, k);
+    const places = new Set([...there.map((t) => tripEnds(t, concerts).to), ...back.map((t) => tripEnds(t, concerts).from)].map((p) => placeLabel(p) + "|" + placeQuery(p)));
+    const same = places.size === 1 && new Set(there.map((t) => arrivalTime(t, concerts))).size === 1 && new Set(back.map((t) => t.departTime)).size === 1;
+    if (there.length && back.length && same) { out.push({ there, back }); i = k; }
+    else { out.push({ there: [trips[i]], back: [] }); i++; }
+  }
+  return out;
+}
+
 export function kmKeyFor(from: TripPlace, to: TripPlace): string {
   return normalize(placeQuery(from)) + " → " + normalize(placeQuery(to));
 }
@@ -257,6 +276,20 @@ export function formatMinutes(min: number): string {
   const h = Math.floor(min / 60), m = min % 60;
   const hours = `${h} ${h === 1 ? "hora" : "hores"}`;
   return h ? (m ? `${hours} i ${m} min` : hours) : `${m} min`;
+}
+
+// Temps que es compta per a un trajecte: la durada aproximada més 10 minuts de
+// marge per cada mitja hora començada (15 min són 25; 30, 40; una hora, 1 h 20).
+export function timeWithMargin(minutes: number): number {
+  return minutes + Math.max(1, Math.ceil(minutes / 30)) * 10;
+}
+
+// Un dia i una hora, moguts uns minuts endavant o enrere (pot canviar de dia).
+export function shiftTime(date: string, time: string, minutes: number): { date: string; time: string } | null {
+  const at = Date.parse(`${date}T${time}:00Z`);
+  if (!Number.isFinite(at)) return null;
+  const iso = new Date(at + minutes * 60000).toISOString();
+  return { date: iso.slice(0, 10), time: iso.slice(11, 16) };
 }
 
 export function formatKm(t: Pick<Trip, "km" | "minutes" | "kmSource">): string {

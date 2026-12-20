@@ -196,9 +196,9 @@ export async function roadDistance(from: TripPlace, to: TripPlace): Promise<Road
 // l'altre. "road": és la carretera de debò; si no, una recta.
 export type TripLine = { tripId: string; transportId: string; road: boolean; from: LatLon; to: LatLon; line: [number, number][] };
 
-// El traçat arriba comprimit (format "encoded polyline"). Com a molt uns 250
-// punts: en un mapa petit no se'n veurien més.
-export function decodeLine(s: string, max = 250): [number, number][] {
+// El traçat arriba comprimit (format "encoded polyline"). Com a molt uns 1.200
+// punts: n'hi ha prou per seguir la carretera encara que s'ampliï el mapa.
+export function decodeLine(s: string, max = 1200): [number, number][] {
   const pts: [number, number][] = [];
   let i = 0, lat = 0, lon = 0;
   const next = () => {

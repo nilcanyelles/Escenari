@@ -16,7 +16,7 @@ import { deleteTripAction, discardTicketsAction, saveTripAction } from "@/app/(a
 import { addDays, formatDateShort } from "@/lib/format";
 import { normalize } from "@/lib/text";
 import {
-  arrivalPoint, arrivalTime, assignmentOf, blankTransport, compareConcerts, concertPlace, concertShortName, defaultArrival, defaultSeats, EMPTY_PLACE, findConcert, hasTickets, isOwnVehicle, isReturn, isUsablePlace, kmKeyFor, meetingPoint, modeMeta, NOT_GOING, ON_OWN, outboundOf, realDate, reverseTrip, seatPlan, TRANSPORT_MODES,
+  arrivalPoint, arrivalTime, assignmentOf, blankTransport, compareConcerts, concertPlace, concertShortName, defaultArrival, defaultSeats, EMPTY_PLACE, findConcert, hasTickets, isOwnVehicle, isReturn, isUsablePlace, kmKeyFor, meetingPoint, modeMeta, NOT_GOING, ON_OWN, outboundOf, realDate, reverseTrip, seatPlan, shiftTime, timeWithMargin, TRANSPORT_MODES,
   tripEnds, tripPeople, type BandTrips, type TransportMode, type Trip, type TripInput, type TripPlace, type TripTicket, type TripTransport,
 } from "@/lib/trips";
 
@@ -93,6 +93,25 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
   const goal = (x: TripTransport) => arrivalPoint(t, x, data.concerts);
   const point = (x: TripTransport) => meetingPoint(t, x, data.concerts);
   const pointReady = (x: TripTransport) => isUsablePlace(goal(x), ends.toConcert) && isUsablePlace(point(x), ends.fromConcert);
+  // Minuts d'un vehicle amb el marge, si ja s'han calculat per a aquest trajecte.
+  const travel = (x: TripTransport) => (isOwnVehicle(x.mode) && pointReady(x) && x.minutes != null && x.kmKey === kmKeyFor(point(x), goal(x)) ? timeWithMargin(x.minutes) : null);
+  // Anada: hora de sortida suggerida per ser a lloc a l'hora. Tornada: hora
+  // estimada d'arribada, a partir de la de sortida.
+  function timeHint(x: TripTransport): ReactNode {
+    const min = travel(x);
+    if (min == null) return null;
+    if (back) {
+      const at = shiftTime(x.departDate, x.departTime, min);
+      return at && <div className="trip-place-hint">Hora estimada d&apos;arribada: <b className="trip-time">{at.time}</b>{at.date !== x.departDate && ` (${formatDateShort(at.date)})`}</div>;
+    }
+    const at = shiftTime(t.arriveDate, t.arriveTime, -min);
+    if (!at) return <div className="trip-place-hint">Posa l&apos;hora d&apos;arribada al destí i et suggerirem l&apos;hora de sortida.</div>;
+    if (x.departTime === at.time && x.departDate === at.date) return <div className="trip-place-hint">És l&apos;hora suggerida per arribar a temps.</div>;
+    return (
+      <div className="trip-place-hint">Hora suggerida: <button type="button" className="trip-link" onClick={() => setTransport(x.id, { departDate: at.date, departTime: at.time })}>
+        Posa {at.time}{at.date !== (x.departDate || t.arriveDate) && ` del ${formatDateShort(at.date)}`}</button></div>
+    );
+  }
   const calculating = t.transports.some((x) => isOwnVehicle(x.mode) && pointReady(x) && x.kmKey !== kmKeyFor(point(x), goal(x)));
 
   // Canviar el dia d'arribada arrossega les sortides que eren el mateix dia.
@@ -351,6 +370,7 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
                   <div><label className="form-label" htmlFor={"h-" + x.id}>Hora de sortida</label><input id={"h-" + x.id} type="time" className="field-input form-field" value={x.departTime} onChange={(e) => setTransport(x.id, { departTime: e.target.value })} /></div>
                   {!own && <div><label className="form-label" htmlFor={"a-" + x.id}>Hora d&apos;arribada</label><input id={"a-" + x.id} type="time" className="field-input form-field" value={x.arriveTime} onChange={(e) => setTransport(x.id, { arriveTime: e.target.value })} /></div>}
                 </div>
+                {timeHint(x)}
               </PlaceField>
               {own && (
                 <>

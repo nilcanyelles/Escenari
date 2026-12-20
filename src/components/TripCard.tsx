@@ -6,8 +6,8 @@ import { capitalize, formatDateFull, formatDateShort } from "@/lib/format";
 import { mapsHrefFor } from "@/lib/nav-app";
 import { normalize } from "@/lib/text";
 import {
-  arrivalPoint, arrivalTime, assignmentOf, formatKm, isOwnVehicle, isReturn, meetingPoint, modeMeta, NOT_GOING, ON_OWN, placeQuery, tripEnds, tripPeople, tripWarnings,
-  type Trip, type TripConcert, type TripTransport,
+  arrivalPoint, arrivalTime, assignmentOf, formatKm, isOwnVehicle, isReturn, meetingPoint, modeMeta, NOT_GOING, ON_OWN, placeLabel, placeQuery, tripEnds, tripPeople, tripWarnings,
+  type Trip, type TripConcert, type TripPhase, type TripPlace, type TripTransport,
 } from "@/lib/trips";
 
 // Ruta completa amb l'app de mapes triada. Waze no admet origen: hi obre el destí.
@@ -18,11 +18,34 @@ function directionsHref(navApp: string | undefined, from: string, to: string): s
   return `https://www.google.com/maps/dir/?api=1&origin=${a}&destination=${b}`;
 }
 
+// El lloc comú d'un viatge (el bolo, normalment): l'hora, el nom i l'adreça,
+// amb els horaris del full de ruta plegats.
+export function TripStop({ label, time, place, schedule = [] }: { label: string; time: string; place: TripPlace; schedule?: TripPhase[] }) {
+  const name = placeLabel(place), address = placeQuery(place);
+  const row = (
+    <>
+      <span className="trip-time"><span className="sr-only">{label}: </span>{time || "--:--"}</span>
+      <span className="trip-dest-place"><b>{name}</b>{address !== name && <span className="t-dim trip-address">{address}</span>}</span>
+    </>
+  );
+  if (!schedule.length) return <div className="trip-dest trip-end">{row}</div>;
+  return (
+    <details className="trip-dest">
+      <summary className="trip-end">{row}</summary>
+      <div className="trip-schedule">
+        {schedule.map((p, i) => (
+          <div key={i} className="trip-phase"><span>{p.start}{p.end ? ` – ${p.end}` : ""}</span><b>{p.phase}</b></div>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 // Targeta d'un viatge, de només lectura i en l'ordre en què passa: el dia, els
 // vehicles (d'on i quan surten i qui hi va) i, a sota, on s'arriba i a quina
 // hora, amb els horaris del full de ruta plegats. Una tornada va al revés: a
 // dalt, d'on surt tothom, i a cada vehicle, on arriba. La mateixa a la fitxa del bolo, al "dia de bolo" i a Rutes.
-export default function TripCard({ trip: t, concerts, everyone, myName = "", canEdit = false, navApp, allTrips, actions }: {
+export default function TripCard({ trip: t, concerts, everyone, myName = "", canEdit = false, navApp, allTrips, actions, hideGig = false }: {
   trip: Trip;
   concerts: TripConcert[];
   everyone: string[];
@@ -31,6 +54,7 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
   navApp?: string;
   allTrips?: Trip[];
   actions?: ReactNode;
+  hideGig?: boolean; // el bolo ja surt a fora, entre l'anada i la tornada (TripList)
 }) {
   const e = tripEnds(t, concerts);
   const people = tripPeople(t, concerts, everyone);
@@ -42,27 +66,13 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
   const isMe = (n: string) => !!myName && normalize(n) === normalize(myName);
   const mine = myName ? assignmentOf(t, myName) : "";
   // El lloc comú a tots els vehicles: on van o, en una tornada, d'on surten.
-  const back = isReturn(t), common = back ? e.from : e.to, commonLabel = back ? e.fromLabel : e.toLabel, commonQ = placeQuery(common);
+  const back = isReturn(t), common = back ? e.from : e.to;
   const baseDate = back ? t.date : t.arriveDate;
 
-  const schedule = (back ? e.fromConcert : e.toConcert)?.schedule || [];
-  const destination = (
-    <>
-      <span className="trip-time"><span className="sr-only">{back ? "Sortida: " : "Arribada: "}</span>{(back ? t.departTime : arrivalTime(t, concerts)) || "--:--"}</span>
-      <span className="trip-dest-place"><b>{commonLabel}</b>{commonQ !== commonLabel && <span className="t-dim trip-address">{commonQ}</span>}</span>
-    </>
+  const commonRow = !hideGig && (
+    <TripStop label={back ? "Sortida" : "Arribada"} time={back ? t.departTime : arrivalTime(t, concerts)} place={common}
+      schedule={(back ? e.fromConcert : e.toConcert)?.schedule} />
   );
-
-  const commonRow = schedule.length ? (
-    <details className="trip-dest">
-      <summary className="trip-end">{destination}</summary>
-      <div className="trip-schedule">
-        {schedule.map((p, i) => (
-          <div key={i} className="trip-phase"><span>{p.start}{p.end ? ` – ${p.end}` : ""}</span><b>{p.phase}</b></div>
-        ))}
-      </div>
-    </details>
-  ) : <div className="trip-dest trip-end">{destination}</div>;
 
   const person = (n: string, drives = false) => (
     <span key={n} className={"trip-person" + (isMe(n) ? " me" : "")} title={drives ? "Condueix" : undefined}>

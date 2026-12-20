@@ -7,8 +7,8 @@ import Link from "next/link";
 import BackLink from "@/components/BackLink";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import Dropdown from "@/components/Dropdown";
-import TripCard from "@/components/TripCard";
 import TripEditor, { newTripInput } from "@/components/TripEditor";
+import TripList from "@/components/TripList";
 import PlaceInputs from "@/components/PlaceInputs";
 import {
   createFromConcertsAction, createTourAction, deleteGroupingAction, renameGroupingAction, setRouteTourAction, setTripsPublishedAction,
@@ -177,17 +177,17 @@ export default function RoutesView({ bands, today, base = "", navApp }: { bands:
 
   const isPast = (trips: Trip[]) => trips.length > 0 && trips[trips.length - 1].date < today;
 
-  function tripCard(t: Trip, data: BandTrips) {
+  function tripActions(t: Trip, data: BandTrips) {
     const gig = findConcert(data.concerts, t.toConcertId);
     const needsReturn = gig && !data.trips.some((o) => o.fromConcertId === gig.id);
-    return (
-      <TripCard key={t.id} trip={t} concerts={data.concerts} everyone={data.people} myName={data.myName} canEdit={data.canEdit} navApp={navApp} allTrips={data.trips}
-        actions={data.canEdit && <>
-          <button type="button" className="btn-outline trip-btn" onClick={() => setEditing({ data, trip: t })}>Edita</button>
-          {needsReturn && <button type="button" className="btn-outline trip-btn" onClick={() => setEditing({ data, trip: newTripInput(data, { routeId: t.routeId, date: realDate(gig), fromConcertId: gig.id }) })}>+ Tornada</button>}
-        </>} />
-    );
+    return data.canEdit && <>
+      <button type="button" className="btn-outline trip-btn" onClick={() => setEditing({ data, trip: t })}>Edita</button>
+      {needsReturn && <button type="button" className="btn-outline trip-btn" onClick={() => setEditing({ data, trip: newTripInput(data, { routeId: t.routeId, date: realDate(gig), fromConcertId: gig.id }) })}>+ Tornada</button>}
+    </>;
   }
+  const tripList = (trips: Trip[], data: BandTrips) => (
+    <div className="trip-list"><TripList trips={trips} data={data} navApp={navApp} actions={(t) => tripActions(t, data)} /></div>
+  );
 
   function stops(trips: Trip[], data: BandTrips) {
     const gigs = concertsOfTrips(trips, data.concerts);
@@ -211,7 +211,7 @@ export default function RoutesView({ bands, today, base = "", navApp }: { bands:
           <span className="t-dim route-summary">{summary(trips, data)}</span>
         </summary>
         {stops(trips, data)}
-        <div className="trip-list">{trips.map((t) => tripCard(t, data))}</div>
+        {tripList(trips, data)}
         {data.canEdit && (
           <div className="route-tools">
             {trips.length > 0 && (
@@ -268,7 +268,7 @@ export default function RoutesView({ bands, today, base = "", navApp }: { bands:
     });
     const loose = data.trips.filter((t) => !t.routeId);
     const looseNext = loose.filter((t) => t.date >= today), loosePast = loose.filter((t) => t.date < today);
-    const looseBlock = (title: string, list: Trip[]) => <section key={"solts" + list[0].id} className="panel tour-block"><div className="panel-title">{title}</div><div className="trip-list">{list.map((t) => tripCard(t, data))}</div></section>;
+    const looseBlock = (title: string, list: Trip[]) => <section key={"solts" + list[0].id} className="panel tour-block"><div className="panel-title">{title}</div>{tripList(list, data)}</section>;
     if (looseNext.length) next.push(looseBlock("Viatges programats", looseNext));
     if (loosePast.length) past.push(looseBlock("Viatges passats", loosePast));
     if (!next.length && !past.length) return null;
