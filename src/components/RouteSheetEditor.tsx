@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Concert, Vehicle, Contact } from "@/lib/types";
 import {
   type RouteSheet, type HospitalitatItem, type RouteSheetDefaults,
-  normalizeRouteSheet, rsIsComplete, rsCompletionPercent, stripSectionForDefault, rsItemHasContent,
+  normalizeRouteSheet, rsIsComplete, rsCompletionPercent, stripSectionForDefault, rsItemHasContent, llocKind,
 } from "@/lib/route-sheet";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { saveRouteSheetAction, searchVenuesAction, searchVenuesGoogleAction, getPlaceDetailsAction, reverseGeocodeAction } from "@/app/(app)/concerts/actions";
@@ -93,7 +93,7 @@ export default function RouteSheetEditor({ concert, venue, city, onVenueCityChan
     // general (vegeu més avall) — es comprova sempre el valor en directe,
     // mai el que hi hagués desat abans de vincular-los.
     if (section === "lloc") rsf.lloc.forEach((it) => {
-      const isAdreça = it.label && it.label.trim().toLowerCase() === "adreça";
+      const isAdreça = llocKind(it.label) === "actuacio";
       check(isAdreça ? address : it.value);
     });
     else if (section === "contacts") rsf.contacts.forEach((it) => {

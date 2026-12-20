@@ -7,7 +7,7 @@ import TripList from "@/components/TripList";
 import TripMap from "@/components/TripMap";
 import { readNavAppCookie, type NavApp } from "@/lib/nav-app";
 import { realDate, type BandTrips, type TripInput } from "@/lib/trips";
-import type { TripLine } from "@/lib/trips-data";
+import type { MapSpot, TripLine } from "@/lib/trips-data";
 
 // Com s'hi va a un bolo, desplegat a l'inici del grup: el mapa i, a sota, cada
 // viatge. D'una ruta o una gira, només els trams que hi arriben o en surten.
@@ -16,7 +16,8 @@ import type { TripLine } from "@/lib/trips-data";
 export default function GigTrips({ concertId, data }: { concertId: string; data: BandTrips }) {
   const router = useRouter();
   const [lines, setLines] = useState<TripLine[] | null>(null);
-  const [spot, setSpot] = useState<{ at: [number, number]; label: string } | null>(null);
+  const [spot, setSpot] = useState<MapSpot | null>(null);
+  const [extras, setExtras] = useState<MapSpot[]>([]);
   const [navApp, setNavApp] = useState<NavApp>("google");
   const [opening, setOpening] = useState(""); // viatge que s'està a punt d'editar
   const [editing, setEditing] = useState<{ data: BandTrips; trip: TripInput } | null>(null);
@@ -32,7 +33,7 @@ export default function GigTrips({ concertId, data }: { concertId: string; data:
   useEffect(() => {
     let alive = true;
     fetch(`/api/trip-lines/${concertId}`).then((r) => (r.ok ? r.json() : null))
-      .then((d: { lines: TripLine[]; spot: typeof spot } | null) => { if (alive) { setLines(d?.lines || []); setSpot(d?.spot || null); } })
+      .then((d: { lines: TripLine[]; spot: MapSpot | null; extras?: MapSpot[] } | null) => { if (alive) { setLines(d?.lines || []); setSpot(d?.spot || null); setExtras(d?.extras || []); } })
       .catch(() => { if (alive) setLines([]); });
     return () => { alive = false; };
   }, [concertId, shape]);
@@ -62,7 +63,7 @@ export default function GigTrips({ concertId, data }: { concertId: string; data:
     <div className="gig-trips">
       {part.length > 0 && <div className="t-dim trip-note">Forma part de {part.join(" i de ")}</div>}
       {lines === null ? <div className="trip-map-box trip-map-wait">Dibuixant el mapa…</div>
-        : (lines.length > 0 || spot) && <TripMap lines={lines} trips={trips} concerts={data.concerts} spot={spot} />}
+        : (lines.length > 0 || spot) && <TripMap lines={lines} trips={trips} concerts={data.concerts} spot={spot} extras={extras} />}
       {error && <div className="trip-error" role="alert">{error}</div>}
       {trips.length === 0 && <div className="t-dim trip-none">No hi ha cap viatge programat.</div>}
       <TripList trips={trips} data={data} navApp={navApp} onEdit={data.canEdit ? (t) => edit(t.id) : undefined} opening={opening} fold />

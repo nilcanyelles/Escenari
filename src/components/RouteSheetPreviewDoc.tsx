@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { Concert } from "@/lib/types";
 import {
   type RouteSheet, type LlocItem, type ContactItem, type HospitalitatItem, type TecnicItem,
-  normalizeRouteSheet, rsIsComplete, withLiveAddress, withLiveConcertStart, formatPhoneDisplay, rsFormatDuration, RS_SECTION_ICONS, RS_LLOC_ICONS,
+  normalizeRouteSheet, rsIsComplete, withLiveAddress, withLiveConcertStart, formatPhoneDisplay, rsFormatDuration, RS_SECTION_ICONS, RS_LLOC_ICONS, llocKind,
 } from "@/lib/route-sheet";
 import { capitalize, formatDateFull } from "@/lib/format";
 import { getAgencyNameAction } from "@/app/(app)/concerts/actions";
@@ -77,8 +77,8 @@ function MapLinkBtn({ href, title, iconPath }: { href: string; title: string; ic
 
 function LlocLine({ item, navApp }: { item: LlocItem; navApp: NavApp }) {
   const label = item.label, value = item.value;
-  const isParking = label && label.trim().toLowerCase() === "parking";
-  const isAdreça = label && label.trim().toLowerCase() === "adreça";
+  const isParking = llocKind(label) === "parking";
+  const isAdreça = llocKind(label) === "actuacio";
   const plateList = isParking && item.plates ? item.plates.split(/[,;\n]+/).map((p) => p.trim()).filter((p) => p) : [];
   // L'enllaç ara és una casella pròpia ("link"), separada dels detalls de
   // text lliure ("value") — abans era tot junt a "value", així que un full
@@ -86,13 +86,17 @@ function LlocLine({ item, navApp }: { item: LlocItem; navApp: NavApp }) {
   // continua mostrant igual (com a enllaç, no com a text).
   const legacyValueIsLink = !item.link && !!value && /^https?:\/\//i.test(value.trim());
   const link = item.link && item.link.trim() ? item.link.trim() : legacyValueIsLink ? value.trim() : "";
-  const shownValue = legacyValueIsLink ? "" : value;
+  // Descàrrega/Pàrquing amb adreça triada del cercador: es mostra l'adreça
+  // (enllaçada al mapa) i, darrere, els detalls si n'hi ha.
+  const picked = !isAdreça && item.address?.trim() ? item.address.trim() : "";
+  const details = legacyValueIsLink ? "" : value;
+  const shownValue = picked ? [picked, details].filter((x) => x.trim()).join(" · ") : details;
   if (!shownValue && !link && !plateList.length) return null;
   const iconPath = RS_LLOC_ICONS[(label || "").trim().toLowerCase()];
   // L'adreça no és un enllaç guardat com Descàrrega/Parking — el mapa
   // s'obté sempre a partir del propi text, amb l'app triada al perfil.
   const mapsHref = isAdreça && shownValue ? mapsHrefFor(navApp, shownValue) : "";
-  const primaryHref = isAdreça ? mapsHref : (shownValue ? link : "");
+  const primaryHref = isAdreça ? mapsHref : picked ? mapsHrefFor(navApp, picked) : (shownValue ? link : "");
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
       <span style={{ color: RS_LABEL_COLOR, fontWeight: 600, minWidth: 66, flex: "none" }}>{label}</span>

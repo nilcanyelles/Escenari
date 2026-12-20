@@ -4,7 +4,7 @@ import Icon from "@/components/Icon";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Vehicle, Contact } from "@/lib/types";
-import { RS_SECTION_ICONS, rsBlankItem, type RouteSheet, type LlocItem, type TecnicItem, type HospitalitatItem } from "@/lib/route-sheet";
+import { RS_SECTION_ICONS, llocKind, rsBlankItem, type RouteSheet, type LlocItem, type TecnicItem, type HospitalitatItem } from "@/lib/route-sheet";
 import { resolvePlaceToVenueFields } from "@/components/VenueSearchField";
 import ContactAutocomplete from "@/components/ContactAutocomplete";
 
@@ -286,6 +286,69 @@ export function RecinteSearchField({ venue, onVenueCityChange, searchAction, det
 
 // Cerca d'"Adreça" (Photon) — ajuda per validar, no substitueix el text
 // lliure (mai obliga a triar-ne un resultat).
+// Adreça d'un lloc fix del full de ruta (Actuació, Descàrrega, Pàrquing): el
+// que s'hi escriu val, però només és "comprovada" (amb coordenades, i surt al
+// mapa del viatge) si es tria de la llista del cercador.
+export function CheckedAddressField({ value, verified, placeholder = "Adreça", searchAction, onText, onPick }: {
+  value: string; verified: boolean; placeholder?: string;
+  searchAction: (query: string) => Promise<VenueResult[]>;
+  onText: (v: string) => void;
+  onPick: (v: { address: string; lat?: number; lon?: number }) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [results, setResults] = useState<VenueResult[]>([]);
+  const [state, setState] = useState<"" | "busy" | "fail">("");
+  const seq = useRef(0);
+  useEffect(() => {
+    const n = ++seq.current, q = search.trim();
+    if (q.length < 3) { setResults([]); setState(""); return; }
+    setState("busy");
+    const timer = window.setTimeout(async () => {
+      try { const r = await searchAction(q); if (n === seq.current) { setResults(r); setState(""); } }
+      catch { if (n === seq.current) setState("fail"); }
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [search, searchAction]);
+  const shown = open && search.trim().length >= 3;
+  return (
+    <div className="rs-checked-address">
+      <div style={{ position: "relative" }}>
+        <input className="field-input" type="text" autoComplete="off" placeholder={placeholder} value={value} aria-label={placeholder}
+          onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
+          onChange={(e) => { setSearch(e.target.value); setOpen(true); onText(e.target.value); }} />
+        {shown && (
+          // Sense el preventDefault, clicar un resultat faria perdre el focus i
+          // la llista es tancaria abans de triar-lo.
+          <div className="year-dropdown cf-band-dropdown" onMouseDown={(e) => e.preventDefault()}>
+            {state === "busy" ? <div className="cf-band-noresults">Cercant…</div>
+              : state === "fail" ? <div className="cf-band-noresults">El cercador no respon. Torna-ho a provar.</div>
+              : results.length ? results.map((v) => (
+                <button key={v.placeId} type="button" className="year-option" onClick={() => {
+                  onPick({ address: v.description, ...(v.lat != null && v.lon != null ? { lat: v.lat, lon: v.lon } : {}) });
+                  setSearch(""); setOpen(false);
+                }}>{v.description}</button>
+              )) : <div className="cf-band-noresults">Cap adreça hi coincideix. Prova-ho amb el carrer i la població.</div>}
+          </div>
+        )}
+      </div>
+      {value.trim() && (verified
+        ? <div className="rs-address-hint ok">Adreça comprovada</div>
+        : <div className="rs-address-hint warn">Tria l&apos;adreça de la llista per comprovar-la.</div>)}
+    </div>
+  );
+}
+
+// Obre el lloc a Google Maps, per comprovar que l'adreça és la bona.
+function MapsCheckButton({ query }: { query: string }) {
+  const q = query.trim();
+  if (!q) return <span className="rs-mini-btn rs-maps-btn off" title="Encara no hi ha cap adreça" aria-hidden="true"><Icon name="map" /></span>;
+  return (
+    <a className="rs-mini-btn rs-maps-btn" href={/^https?:\/\//i.test(q) ? q : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`}
+      target="_blank" rel="noreferrer" title="Obre-ho a Google Maps" aria-label="Obre-ho a Google Maps"><Icon name="map" /></a>
+  );
+}
+
 export function AdreçaSearchField({ address, onAddressChange, searchAction }: {
   address: string;
   onAddressChange: (v: string) => void;
@@ -562,11 +625,14 @@ export function FieldRow({ section, item, ctx, onChange, onRemove, dragProps }: 
   // un camp de text lliure com la resta, sinó la mateixa cerca de
   // recintes, en aquesta mateixa fila (no se n'afegeix cap de nova).
   const isRecinte = section === "lloc" && item.label && item.label.trim().toLowerCase() === "recinte";
-  const isAdreça = section === "lloc" && item.label && item.label.trim().toLowerCase() === "adreça";
+  const kind = section === "lloc" ? llocKind(item.label) : "";
+  const isAdreça = kind === "actuacio";
   const isVehicleCount = section === "lloc" && item.label && item.label.trim().toLowerCase() === "número de vehicles";
-  // Descàrrega/Parking: detalls de text lliure + enllaç de Google Maps, en
-  // dues caselles separades (abans era un sol camp fent totes dues).
-  const isLinkField = section === "lloc" && item.label && ["descàrrega", "parking"].includes(item.label.trim().toLowerCase());
+  // Descàrrega/Pàrquing: adreça comprovada i, a sota, detalls de text lliure.
+  // L'enllaç de Google Maps d'abans es conserva per al botó del mapa.
+  const isLinkField = kind === "descarrega" || kind === "parking";
+  const lloc = item as LlocItem;
+  const coords = (a: string | undefined) => !!a && a.trim() === (lloc.address || "").trim() && typeof lloc.lat === "number" && typeof lloc.lon === "number";
   return (
     <div className="rs-field-row" {...dragProps}>
       <DragHandle onDragStart={dragProps.onDragStart} />
@@ -628,13 +694,25 @@ export function FieldRow({ section, item, ctx, onChange, onRemove, dragProps }: 
       ) : isRecinte ? (
         <RecinteSearchField venue={ctx.venue} onVenueCityChange={ctx.onVenueCityChange} searchAction={ctx.venueSearchAction} detailsAction={ctx.venueDetailsAction} />
       ) : isAdreça ? (
-        <AdreçaSearchField address={ctx.address} onAddressChange={ctx.onAddressChange} searchAction={ctx.addressSearchAction} />
+        <div className="rs-place-cell">
+          {/* L'adreça és la del concert (Informació general); aquí només s'hi
+              guarden les coordenades de l'adreça triada. */}
+          <CheckedAddressField value={ctx.address} verified={coords(ctx.address)} placeholder="Adreça de l'actuació" searchAction={ctx.addressSearchAction}
+            onText={ctx.onAddressChange}
+            onPick={(v) => { ctx.onAddressChange(v.address); onChange({ address: v.address, lat: v.lat, lon: v.lon }); }} />
+          <MapsCheckButton query={ctx.address} />
+        </div>
       ) : isLinkField ? (
-        <div style={{ display: "flex", gap: 6, minWidth: 0 }}>
-          <input className="field-input" style={{ flex: 1, minWidth: 0 }} type="text" placeholder="Detalls" value={item.value}
-            onChange={(e) => onChange({ value: e.target.value })} />
-          <input className="field-input" style={{ flex: 1, minWidth: 0 }} type="text" placeholder="Enllaç Google Maps" value={(item as LlocItem).link || ""}
-            onChange={(e) => onChange({ link: e.target.value })} />
+        <div className="rs-place-cell">
+          <div className="rs-place-fields">
+            <CheckedAddressField value={lloc.address || ""} verified={coords(lloc.address)} placeholder={kind === "parking" ? "Adreça del pàrquing" : "Adreça de la descàrrega"}
+              searchAction={ctx.addressSearchAction}
+              onText={(v) => onChange({ address: v, lat: undefined, lon: undefined })}
+              onPick={(v) => onChange({ address: v.address, lat: v.lat, lon: v.lon })} />
+            <input className="field-input" type="text" placeholder="Detalls (opcional)" value={item.value}
+              onChange={(e) => onChange({ value: e.target.value })} />
+          </div>
+          <MapsCheckButton query={(lloc.address || "").trim() || (lloc.link || "").trim()} />
         </div>
       ) : (
         <input className="field-input" type="text" value={item.value}

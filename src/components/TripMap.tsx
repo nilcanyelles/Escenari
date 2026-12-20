@@ -6,7 +6,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import TripSketch, { shortPlace } from "@/components/TripSketch";
 import { DARK_MAP } from "@/lib/map-style";
 import { arrivalPoint, meetingPoint, placeLabel, type Trip, type TripConcert } from "@/lib/trips";
-import type { TripLine } from "@/lib/trips-data";
+import type { MapSpot, TripLine } from "@/lib/trips-data";
 
 // Camí de cada vehicle i els llocs on comença i acaba. Un lloc comú a uns
 // quants vehicles només hi surt un cop, i el de l'esdeveniment mana.
@@ -33,9 +33,10 @@ function tripGeo(lines: TripLine[], trips: Trip[], concerts: TripConcert[]) {
 // Mapa d'uns viatges: el camí de cada vehicle (la carretera real; puntejat si
 // va per un altre mitjà o no se'n sap el traçat) sobre un mapa amb carreteres i
 // poblacions. La biblioteca de mapes només es descarrega quan se n'obre un.
-export default function TripMap({ lines, trips, concerts, spot }: {
+export default function TripMap({ lines, trips, concerts, spot, extras = [] }: {
   lines: TripLine[]; trips: Trip[]; concerts: TripConcert[];
-  spot?: { at: [number, number]; label: string } | null; // sense cap traçat: on és l'esdeveniment
+  spot?: MapSpot | null; // sense cap traçat: on és l'esdeveniment
+  extras?: MapSpot[]; // altres llocs del full de ruta: descàrrega, pàrquing, allotjament
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<"wait" | "ready" | "failed">("wait");
@@ -43,6 +44,12 @@ export default function TripMap({ lines, trips, concerts, spot }: {
   if (!lines.length && spot) {
     geo.labels = [spot.label];
     geo.places.features = [{ type: "Feature", properties: { label: spot.label, gig: true, east: false }, geometry: { type: "Point", coordinates: spot.at } }];
+  }
+  // Els altres llocs del full de ruta, amb el seu nom i un punt d'un altre color.
+  const center = spot?.at[0] ?? (geo.places.features[0]?.geometry.coordinates[0] || 0);
+  for (const e of extras) {
+    geo.labels.push(e.label);
+    geo.places.features.push({ type: "Feature", properties: { label: e.label, gig: false, extra: true, east: e.at[0] > center } as never, geometry: { type: "Point", coordinates: e.at } });
   }
 
   useEffect(() => {
@@ -54,11 +61,12 @@ export default function TripMap({ lines, trips, concerts, spot }: {
       if (!alive || !box.current) return;
       const bounds = new gl.LngLatBounds();
       lines.forEach((l) => l.line.forEach((p) => bounds.extend(p)));
-      // Un sol lloc: uns 200 metres d'un cantó a l'altre, per veure-hi els carrers.
+      // Sense viatge: uns 200 km d'un cantó a l'altre, per situar el bolo.
       if (!lines.length) {
-        const [lon, lat] = spot!.at, dx = 100 / (111320 * Math.cos((lat * Math.PI) / 180));
+        const [lon, lat] = spot!.at, dx = 100000 / (111320 * Math.cos((lat * Math.PI) / 180));
         bounds.extend([lon - dx, lat]).extend([lon + dx, lat]);
       }
+      extras.forEach((e) => bounds.extend(e.at));
       const fit = lines.length ? { padding: { top: 34, bottom: 40, left: 46, right: 46 }, maxZoom: 13 } : { padding: 0, maxZoom: 18 };
       const m = map = new gl.Map({
         container: box.current, style: DARK_MAP, bounds, attributionControl: false,
@@ -89,12 +97,12 @@ export default function TripMap({ lines, trips, concerts, spot }: {
         m.addLayer({ id: "trip-edge", type: "line", source: "trip", filter: ["get", "road"] as FilterSpecification, layout: line, paint: { "line-color": "#12101f", "line-width": 8 } }, "road-ref");
         m.addLayer({ id: "trip-road", type: "line", source: "trip", filter: ["get", "road"] as FilterSpecification, layout: line, paint: { "line-color": "#b3a1ff", "line-width": 4 } }, "road-ref");
         m.addLayer({ id: "trip-guess", type: "line", source: "trip", filter: ["!", ["get", "road"]] as FilterSpecification, layout: line, paint: { "line-color": "#b3a1ff", "line-width": 3, "line-dasharray": [0.5, 2.2] } }, "road-ref");
-        m.addLayer({ id: "pins", type: "circle", source: "places", paint: { "circle-radius": ["case", ["get", "gig"], 7, 5], "circle-color": ["case", ["get", "gig"], "#8b6cf0", "#151a24"], "circle-stroke-color": "#fff", "circle-stroke-width": 2.5 } });
+        m.addLayer({ id: "pins", type: "circle", source: "places", layout: { "circle-sort-key": ["case", ["get", "gig"], 2, ["has", "extra"], 0, 1] }, paint: { "circle-radius": ["case", ["get", "gig"], 7, 5], "circle-color": ["case", ["get", "gig"], "#8b6cf0", ["has", "extra"], "#f0b45c", "#151a24"], "circle-stroke-color": "#fff", "circle-stroke-width": 2.5 } });
         // L'última capa és la que té preferència: els noms del fons li fan lloc.
         m.addLayer({
           id: "pin-names", type: "symbol", source: "places",
           layout: {
-            "text-field": ["get", "label"], "text-font": ["Noto Sans Bold"], "text-size": ["case", ["get", "gig"], 14, 12.5], "text-max-width": 9,
+            "text-field": ["get", "label"], "text-font": ["Noto Sans Bold"], "text-size": ["case", ["get", "gig"], 14, ["has", "extra"], 11.5, 12.5], "text-max-width": 9,
             // Cap a dins del mapa, perquè no es tallin a la vora.
             "text-variable-anchor-offset": ["case", ["get", "east"],
               ["literal", ["right", [-0.9, 0], "top", [0, 0.9], "bottom", [0, -0.9], "left", [0.9, 0]]],
@@ -112,7 +120,7 @@ export default function TripMap({ lines, trips, concerts, spot }: {
     return () => { alive = false; window.clearTimeout(timer); map?.remove(); };
     // "lines" només canvia en tornar a demanar els traçats.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lines, spot]);
+  }, [lines, spot, extras]);
 
   if (state === "failed") return <TripSketch lines={lines} trips={trips} concerts={concerts} />;
   return (

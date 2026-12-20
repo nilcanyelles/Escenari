@@ -3,7 +3,7 @@
 import Icon from "@/components/Icon";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Vehicle, Contact } from "@/lib/types";
-import type { RouteSheet } from "@/lib/route-sheet";
+import { llocKind, type RouteSheet } from "@/lib/route-sheet";
 import { formatDateFull, capitalize, today } from "@/lib/format";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import {
@@ -200,7 +200,7 @@ export default function PublicShareForm({ token, sections, recipientName, alread
     let total = 0, filled = 0;
     const check = (v: unknown) => { total++; if (v && String(v).trim()) filled++; };
     if (section === "lloc") rs.lloc.forEach((it) => {
-      const isAdreça = it.label && it.label.trim().toLowerCase() === "adreça";
+      const isAdreça = llocKind(it.label) === "actuacio";
       check(isAdreça ? address : it.value);
     });
     else if (section === "contacts") rs.contacts.forEach((it) => {

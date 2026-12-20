@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { Concert, Contact } from "@/lib/types";
 import {
   type RouteSheet, type LlocItem, type ContactItem, type ScheduleItem, type HospitalitatItem, type TecnicItem,
-  normalizeRouteSheet, rsBlankItem, rsIsComplete, RS_SECTION_ICONS,
+  normalizeRouteSheet, rsBlankItem, rsIsComplete, RS_SECTION_ICONS, llocKind,
 } from "@/lib/route-sheet";
 import { saveRouteSheetAction } from "@/app/(app)/concerts/actions";
 import ContactAutocomplete from "@/components/ContactAutocomplete";
@@ -123,14 +123,13 @@ export default function RouteSheetModal({ concert, onClose, onOpenPreview, conta
   const complete = rsIsComplete({ ...concert, routeSheet: rsf });
 
   // ---- Lloc ----
-  const RS_LINK_FIELDS: Record<string, boolean> = { "adreça": true, "descàrrega": true, "parking": true };
   function llocValuePlaceholder(label: string) {
-    return RS_LINK_FIELDS[(label || "").trim().toLowerCase()] ? "Enllaç Google Maps" : "";
+    return llocKind(label) ? "Enllaç Google Maps" : "";
   }
 
   function fieldRows(section: "lloc" | "tecnic", items: (LlocItem | TecnicItem)[]) {
     return items.map((it, i) => {
-      const isParking = section === "lloc" && it.label && it.label.trim().toLowerCase() === "parking";
+      const isParking = section === "lloc" && llocKind(it.label) === "parking";
       const isPantallaLed = section === "tecnic" && it.label && it.label.trim().toLowerCase() === "pantalla led";
       return (
         <div key={i}>
