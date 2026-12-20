@@ -8,7 +8,7 @@ import {
   normalizeRouteSheet, rsIsComplete, rsCompletionPercent, stripSectionForDefault, rsItemHasContent, llocKind,
 } from "@/lib/route-sheet";
 import ConfirmDialog from "@/components/ConfirmDialog";
-import { saveRouteSheetAction, searchVenuesAction, searchVenuesGoogleAction, getPlaceDetailsAction, reverseGeocodeAction } from "@/app/(app)/concerts/actions";
+import { saveRouteSheetAction, searchVenuesAction, addressFromMapsLinkAction, searchVenuesGoogleAction, getPlaceDetailsAction, reverseGeocodeAction } from "@/app/(app)/concerts/actions";
 import { saveDefaultRouteSheetSectionAction } from "@/app/(app)/grup/actions";
 import { createRouteSheetContactAction } from "@/app/(app)/contactes/actions";
 import {
@@ -177,7 +177,7 @@ export default function RouteSheetEditor({ concert, venue, city, onVenueCityChan
 
   const fieldRowCtx = {
     venue, onVenueCityChange, address, onAddressChange, vehicles,
-    venueSearchAction: searchVenuesGoogleAction, venueDetailsAction: getPlaceDetailsAction, addressSearchAction: searchVenuesAction,
+    venueSearchAction: searchVenuesGoogleAction, venueDetailsAction: getPlaceDetailsAction, addressSearchAction: searchVenuesAction, mapsLinkAction: addressFromMapsLinkAction,
   };
   function fieldRows(section: "lloc" | "tecnic", items: RouteSheet["lloc"] | RouteSheet["tecnic"]) {
     const set = (i: number) => (patch: object) => updateSection(section, (arr) => arr.map((x, xi) => xi === i ? { ...x, ...patch } : x) as never);

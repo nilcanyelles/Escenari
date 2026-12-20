@@ -289,9 +289,14 @@ export function RecinteSearchField({ venue, onVenueCityChange, searchAction, det
 // Adreça d'un lloc fix del full de ruta (Actuació, Descàrrega, Pàrquing): el
 // que s'hi escriu val, però només és "comprovada" (amb coordenades, i surt al
 // mapa del viatge) si es tria de la llista del cercador.
-export function CheckedAddressField({ value, verified, placeholder = "Adreça", searchAction, onText, onPick, after }: {
+// Un enllaç de Google Maps enganxat a la casella (vegeu src/lib/maps-link.ts).
+const MAPS_LINK_TEXT = /^https?:\/\/(\S+\.)?(google\.[a-z.]+\/maps|maps\.google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl\/maps)\S*$/i;
+
+export function CheckedAddressField({ value, verified, placeholder = "Adreça", searchAction, linkAction, onText, onPick, after }: {
   value: string; verified: boolean; placeholder?: string; after?: React.ReactNode; // al costat de la casella (el botó del mapa)
   searchAction: (query: string) => Promise<VenueResult[]>;
+  // Si s'hi enganxa un enllaç de Google Maps, en treu l'adreça i el punt.
+  linkAction?: (link: string) => Promise<{ address: string; lat: number; lon: number } | null>;
   onText: (v: string) => void;
   onPick: (v: { address: string; lat?: number; lon?: number }) => void;
 }) {
@@ -299,10 +304,12 @@ export function CheckedAddressField({ value, verified, placeholder = "Adreça", 
   const [search, setSearch] = useState("");
   const [results, setResults] = useState<VenueResult[]>([]);
   const [state, setState] = useState<"" | "busy" | "fail">("");
+  const [link, setLink] = useState<"" | "busy" | "fail">("");
   const seq = useRef(0);
+  const isLink = MAPS_LINK_TEXT.test(search.trim());
   useEffect(() => {
     const n = ++seq.current, q = search.trim();
-    if (q.length < 3) { setResults([]); setState(""); return; }
+    if (q.length < 3 || MAPS_LINK_TEXT.test(q)) { setResults([]); setState(""); return; }
     setState("busy");
     const timer = window.setTimeout(async () => {
       try { const r = await searchAction(q); if (n === seq.current) { setResults(r); setState(""); } }
@@ -310,7 +317,21 @@ export function CheckedAddressField({ value, verified, placeholder = "Adreça", 
     }, 300);
     return () => window.clearTimeout(timer);
   }, [search, searchAction]);
-  const shown = open && search.trim().length >= 3;
+  // Un enllaç enganxat no es busca com a text: se'n llegeix el lloc.
+  useEffect(() => {
+    const q = search.trim();
+    if (!linkAction || !MAPS_LINK_TEXT.test(q)) { setLink(""); return; }
+    let alive = true;
+    setLink("busy");
+    const timer = window.setTimeout(() => linkAction(q).then((p) => {
+      if (!alive) return;
+      if (p) { onPick(p); setSearch(""); setLink(""); setOpen(false); } else setLink("fail");
+    }).catch(() => { if (alive) setLink("fail"); }), 300);
+    return () => { alive = false; window.clearTimeout(timer); };
+    // onPick canvia a cada render; només cal tornar-hi quan canvia el text.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, linkAction]);
+  const shown = open && search.trim().length >= 3 && !isLink;
   return (
     <div className="rs-checked-address">
       <div className="rs-address-line">
@@ -335,7 +356,9 @@ export function CheckedAddressField({ value, verified, placeholder = "Adreça", 
       </div>
       {after}
       </div>
-      {value.trim() && (verified
+      {link === "busy" ? <div className="rs-address-hint">Llegint l&apos;enllaç de Google Maps…</div>
+        : link === "fail" ? <div className="rs-address-hint warn">No s&apos;ha pogut treure l&apos;adreça de l&apos;enllaç. Escriu-la i tria-la de la llista.</div>
+        : value.trim() && (verified
         ? <div className="rs-address-hint ok">Adreça comprovada</div>
         : <div className="rs-address-hint warn">Tria l&apos;adreça de la llista per comprovar-la.</div>)}
     </div>
@@ -620,6 +643,7 @@ type FieldRowContext = {
   venueSearchAction: (query: string) => Promise<GeoResult[]>;
   venueDetailsAction: (placeId: string) => Promise<PlaceDetails | null>;
   addressSearchAction: (query: string) => Promise<VenueResult[]>;
+  mapsLinkAction?: (link: string) => Promise<{ address: string; lat: number; lon: number } | null>;
 };
 
 // Una fila de Lloc/Detalls tècnics — la mateixa lògica (Recinte i Adreça
@@ -729,7 +753,7 @@ export function FieldRow({ section, item, ctx, onChange, onRemove, dragProps, ve
         <div className="rs-place-cell">
           {/* L'adreça és la del concert (Informació general); aquí només s'hi
               guarden les coordenades de l'adreça triada. */}
-          <CheckedAddressField value={ctx.address} verified={coords(ctx.address)} placeholder="Adreça de l'actuació" searchAction={ctx.addressSearchAction}
+          <CheckedAddressField value={ctx.address} verified={coords(ctx.address)} placeholder="Adreça de l'actuació" searchAction={ctx.addressSearchAction} linkAction={ctx.mapsLinkAction}
             onText={ctx.onAddressChange}
             onPick={(v) => { ctx.onAddressChange(v.address); onChange({ address: v.address, lat: v.lat, lon: v.lon }); }}
             after={<MapsCheckButton query={ctx.address} />} />
@@ -738,7 +762,7 @@ export function FieldRow({ section, item, ctx, onChange, onRemove, dragProps, ve
         <div className="rs-place-cell">
           <div className="rs-place-fields">
             <CheckedAddressField value={lloc.address || ""} verified={coords(lloc.address)} placeholder={kind === "parking" ? "Adreça del pàrquing" : "Adreça de la descàrrega"}
-              searchAction={ctx.addressSearchAction}
+              searchAction={ctx.addressSearchAction} linkAction={ctx.mapsLinkAction}
               onText={(v) => onChange({ address: v, lat: undefined, lon: undefined })}
               onPick={(v) => onChange({ address: v.address, lat: v.lat, lon: v.lon })}
               after={<MapsCheckButton query={(lloc.address || "").trim() || (lloc.link || "").trim()} />} />

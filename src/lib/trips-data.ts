@@ -2,6 +2,7 @@ import { db } from "./db";
 import type { BandAccess } from "./band-access";
 import { bandRoster } from "./roster";
 import { geocodePlace } from "./geo-search";
+import { linkCoords } from "./maps-link";
 import { normalize } from "./text";
 import { defaultRouteSheet, llocKind, normalizeRouteSheet, withLiveConcertStart, type RouteSheet } from "./route-sheet";
 import { geocodeCitiesCached, haversineKm, type LatLon } from "./geocode";
@@ -247,24 +248,6 @@ export async function tripLines(trips: Trip[], concerts: TripConcert[]): Promise
 
 export type MapSpot = { at: [number, number]; label: string };
 
-// Coordenades d'un enllaç de Google Maps (…/@41.5,2.1,…, …/search/41.5,+2.1
-// o ?query=41.5,2.1). Un enllaç curt (maps.app.goo.gl) primer es desplega: el
-// lloc de debò és on redirigeix.
-function coordsIn(link: string): LatLon | null {
-  const m = link.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || link.match(/\/search\/(-?\d+\.\d+),(?:\+|%20)?(-?\d+\.\d+)/)
-    || link.match(/[?&](?:q|query|ll)=(-?\d+\.\d+)(?:,|%2C)(?:\+|%20)?(-?\d+\.\d+)/i);
-  return m ? { lat: Number(m[1]), lon: Number(m[2]) } : null;
-}
-async function linkCoords(link: string): Promise<LatLon | null> {
-  let url = link.trim();
-  for (let hop = 0; hop < 3 && !coordsIn(url) && /^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps)\//i.test(url); hop++) {
-    const r = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(5000) }).catch(() => null);
-    const next = r?.headers.get("location");
-    if (!next) break;
-    url = next;
-  }
-  return coordsIn(url);
-}
 
 // On és un esdeveniment i els altres llocs del seu full de ruta (descàrrega,
 // pàrquing, allotjament), per al mapa del viatge. Un lloc que no es troba, o

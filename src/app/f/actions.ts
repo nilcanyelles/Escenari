@@ -6,6 +6,7 @@ import type { RouteSheet } from "@/lib/route-sheet";
 import { syncRouteSheetContactsToContacts } from "@/app/(app)/contactes/actions";
 import { validShareLink } from "@/lib/share-link";
 import { googlePlacesAutocomplete, googlePlaceDetails, photonSearch, photonReverseGeocode } from "@/lib/geo-search";
+import { addressFromMapsLink } from "@/lib/maps-link";
 
 export type ShareInfoPayload = {
   date: string;
@@ -101,6 +102,11 @@ export async function getPlaceDetailsPublicAction(token: string, placeId: string
 export async function searchVenuesPublicAction(token: string, query: string): Promise<{ description: string; name: string; city: string; street: string; housenumber: string; lat: number | null; lon: number | null; placeId: string }[]> {
   if (!(await validShareLink(token))) return [];
   return photonSearch(query);
+}
+
+export async function addressFromMapsLinkPublicAction(token: string, link: string) {
+  if (!(await validShareLink(token))) return null;
+  return addressFromMapsLink(String(link || "").slice(0, 2000));
 }
 
 export async function reverseGeocodePublicAction(token: string, lat: number, lon: number): Promise<{ street: string; housenumber: string; city: string } | null> {

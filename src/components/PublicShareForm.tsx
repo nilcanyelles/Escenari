@@ -8,7 +8,7 @@ import { formatDateFull, capitalize, today } from "@/lib/format";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import {
   submitShareFormAction, searchVenuesGooglePublicAction, getPlaceDetailsPublicAction,
-  searchVenuesPublicAction, reverseGeocodePublicAction, type ShareInfoPayload,
+  searchVenuesPublicAction, reverseGeocodePublicAction, addressFromMapsLinkPublicAction, type ShareInfoPayload,
 } from "@/app/f/actions";
 import {
   type RsSection, useRouteSheetOps, SectionIcon, WarnIcon, XIcon, FieldRow, ContactRow, PhaseRow, HospRow, HotelBlock, LlocNotesField, llocPack,
@@ -185,12 +185,13 @@ export default function PublicShareForm({ token, sections, recipientName, alread
   const searchAction = useMemo(() => (q: string) => searchVenuesGooglePublicAction(token, q), [token]);
   const detailsAction = useMemo(() => (id: string) => getPlaceDetailsPublicAction(token, id), [token]);
   const addressSearchAction = useMemo(() => (q: string) => searchVenuesPublicAction(token, q), [token]);
+  const mapsLinkAction = useMemo(() => (link: string) => addressFromMapsLinkPublicAction(token, link), [token]);
   const reverseGeocodeAction = useMemo(() => (lat: number, lon: number) => reverseGeocodePublicAction(token, lat, lon), [token]);
   const contactSearchAction = useMemo(() => (q: string) => searchContactsPublicAction(token, q), [token]);
   const fieldRowCtx = {
     venue: info.venue, onVenueCityChange: handleVenueCityChange, address, onAddressChange: setAddress, vehicles,
     vehiclesEditable: false, contraRiderEditable: false,
-    venueSearchAction: searchAction, venueDetailsAction: detailsAction, addressSearchAction,
+    venueSearchAction: searchAction, venueDetailsAction: detailsAction, addressSearchAction, mapsLinkAction,
   };
 
   // Camps omplerts / a omplir de cada secció — mateix criteri que
