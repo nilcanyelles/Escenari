@@ -12,6 +12,8 @@ import { requireManager } from "@/lib/current-user";
 import { getSelectedBandId, resolveBandScope } from "@/lib/band-scope";
 import { ensureManagerCrew, getTeamPhotosAndIg, getHiddenBandsByName } from "@/lib/person-profile";
 import { getSocialPrevMonth } from "@/lib/social-sync";
+import { requireBandAccess } from "@/lib/band-access";
+import { getUpcomingTrips } from "@/lib/trips-data";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +46,7 @@ export default async function GrupPage() {
   if (!bandId) redirect("/agenda");
 
   const band = bands.find((b) => b.id === bandId)!;
-  const [linkedMembers, backupRequests, riders, setlists, editors, songs, files, socialPrev, formations, contacts, contactInteractions] = await Promise.all([
+  const [linkedMembers, backupRequests, riders, setlists, editors, songs, files, socialPrev, formations, contacts, contactInteractions, trips] = await Promise.all([
     getLinkedMembers(bandId),
     getBackupRequests(workspaceId, { bandId }),
     getRiders(bandId),
@@ -57,6 +59,8 @@ export default async function GrupPage() {
     getFormations(bandId),
     getContacts(workspaceId),
     getContactInteractions(workspaceId),
+    // Sense els viatges, la resta de la pàgina ha de sortir igualment.
+    requireBandAccess(bandId).then((a) => getUpcomingTrips(bandId, a, today())).catch((err) => { console.error("getUpcomingTrips:", err); return null; }),
   ]);
 
   // Fotos de perfil i Instagram reals (perquè les targetes de l'equip els
@@ -89,6 +93,7 @@ export default async function GrupPage() {
         photosByName={photosByName}
         igByName={igByName}
         socialPrev={socialPrev}
+        trips={trips}
         today={today()}
         agencyOwner={profile.agencyOwner}
       />
