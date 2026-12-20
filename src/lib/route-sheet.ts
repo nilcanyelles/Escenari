@@ -15,10 +15,24 @@ export const RS_LLOC_ICONS: Record<string, string> = {
   "descàrrega": '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line>',
   "parking": '<circle cx="12" cy="12" r="9.5"></circle><text x="12" y="16.3" text-anchor="middle" font-size="12.5" font-weight="700" font-family="Inter,sans-serif" stroke="none" fill="currentColor">P</text>',
 };
+RS_LLOC_ICONS["actuació"] = RS_LLOC_ICONS["adreça"];
+RS_LLOC_ICONS["pàrquing"] = RS_LLOC_ICONS["parking"];
+
+// Els tres llocs fixos del full de ruta. "Adreça" i "Parking" són els noms
+// d'abans d'"Actuació" i "Pàrquing": es reconeixen igual.
+export type LlocKind = "actuacio" | "descarrega" | "parking" | "";
+export function llocKind(label?: string | null): LlocKind {
+  const l = (label || "").trim().toLowerCase();
+  return l === "actuació" || l === "adreça" ? "actuacio" : l === "descàrrega" ? "descarrega" : l === "pàrquing" || l === "parking" ? "parking" : "";
+}
+
 
 // "link" és propi de Descàrrega/Parking (l'enllaç de Google Maps, separat
 // dels detalls de text lliure que ja hi havia a "value").
-export type LlocItem = { label: string; value: string; plates?: string; link?: string };
+// "address", "lat" i "lon": l'adreça triada del cercador (comprovada) d'un
+// lloc fix. A l'Actuació, l'adreça és la del concert: les coordenades només
+// valen mentre "address" hi coincideixi.
+export type LlocItem = { label: string; value: string; plates?: string; link?: string; address?: string; lat?: number; lon?: number };
 export type ContactItem = { role: string; name: string; phone: string; company: string };
 export type ScheduleItem = { phase: string; start: string; end: string };
 export type HospitalitatItem = {
@@ -66,9 +80,9 @@ export function defaultRouteSheet(c: { venue?: string; time?: string }, bandDefa
     // pugui desincronitzar) — aquí només queden els detalls que sí que són
     // propis del full de ruta.
     lloc: [
-      { label: "Adreça", value: "" },
+      { label: "Actuació", value: "" },
       { label: "Descàrrega", value: "" },
-      { label: "Parking", value: "", plates: "" },
+      { label: "Pàrquing", value: "", plates: "" },
       { label: "Número de vehicles", value: "", plates: "" },
     ],
     contacts: [{ role: "", name: "", phone: "", company: "" }],
@@ -144,6 +158,8 @@ export function normalizeRouteSheet(rs: RouteSheet | null | undefined, c: { venu
   const def = defaultRouteSheet(c, bandDefault);
   const out: RouteSheet = JSON.parse(JSON.stringify(rs));
   out.lloc = out.lloc && out.lloc.length ? out.lloc : def.lloc;
+  // Noms d'abans: "Adreça" ara és "Actuació" i "Parking", "Pàrquing".
+  out.lloc.forEach((it) => { const k = llocKind(it.label); if (k === "actuacio") it.label = "Actuació"; else if (k === "parking") it.label = "Pàrquing"; });
   out.contacts = out.contacts && out.contacts.length ? out.contacts : def.contacts;
   out.schedule = out.schedule && out.schedule.length ? out.schedule : def.schedule;
   out.hospitalitat = out.hospitalitat && out.hospitalitat.length ? out.hospitalitat : def.hospitalitat;
@@ -201,7 +217,7 @@ export function normalizeRouteSheet(rs: RouteSheet | null | undefined, c: { venu
 // quedaria congelat).
 export function withLiveAddress(lloc: LlocItem[] | undefined, address: string): LlocItem[] {
   return (lloc || []).map((it) =>
-    it.label && it.label.trim().toLowerCase() === "adreça" ? { ...it, value: address || it.value } : it
+    llocKind(it.label) === "actuacio" ? { ...it, value: address || it.value } : it
   );
 }
 
@@ -211,6 +227,8 @@ export function withLiveAddress(lloc: LlocItem[] | undefined, address: string): 
 // (com la vista del dia de bolo). Retorna "" si no hi ha res d'aprofitable.
 export function llocItemMapsHref(item: LlocItem | undefined, navApp?: string): string {
   if (!item) return "";
+  // Una adreça triada del cercador mana: és la comprovada.
+  if (item.address && item.address.trim()) return mapsHrefFor(navApp, item.address.trim());
   const value = item.value || "";
   const legacyValueIsLink = !item.link && !!value && /^https?:\/\//i.test(value.trim());
   const link = item.link && item.link.trim() ? item.link.trim() : legacyValueIsLink ? value.trim() : "";
@@ -316,7 +334,7 @@ export function rsItemHasContent(section: keyof RouteSheet, item: unknown, live?
   const it = item as Record<string, unknown>;
   const has = (v: unknown) => v !== undefined && v !== null && String(v).trim() !== "";
   const label = String(it.label || it.phase || "").trim().toLowerCase();
-  if (section === "lloc") return has(it.value) || has(it.link) || has(it.plates) || (label === "adreça" && has(live?.address));
+  if (section === "lloc") return has(it.value) || has(it.link) || has(it.plates) || has(it.address) || (llocKind(label) === "actuacio" && has(live?.address));
   if (section === "contacts") return has(it.name) || has(it.phone) || has(it.company);
   if (section === "schedule") return has(it.end) || (label === "concert" ? has(live?.exactTime) : has(it.start));
   if (section === "hospitalitat") {

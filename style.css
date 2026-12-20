@@ -1073,6 +1073,20 @@ body:has(.event-preview) { overflow: hidden; }
 .rs-repeater { display: flex; flex-direction: column; gap: 8px; }
 .rs-field-row { display: grid; grid-template-columns: 18px 1fr 1fr 22px; gap: 8px; align-items: center; }
 .rs-repeater[data-rs-section="lloc"] .rs-field-row { grid-template-columns: 18px 0.6fr 1.4fr 22px; }
+/* Files amb adreça comprovada: tot alineat amb la primera casella, perquè
+   a sota hi pot haver l'avís i els detalls. */
+.rs-field-row:has(> .rs-place-cell) { align-items: start; }
+.rs-field-row:has(> .rs-place-cell) > :is(.rs-drag-handle, .rs-mini-btn) { margin-top: 9px; }
+.rs-place-cell { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
+.rs-place-cell > .rs-checked-address, .rs-place-fields { flex: 1; min-width: 0; }
+.rs-place-fields { display: flex; flex-direction: column; gap: 6px; }
+.rs-address-hint { margin-top: 4px; font-size: 12px; color: var(--text-dim); }
+.rs-address-hint.ok { color: var(--green); }
+.rs-address-hint.warn { color: var(--amber, #e0a84a); }
+.rs-maps-btn { flex: none; margin-top: 9px; display: inline-flex; align-items: center; justify-content: center; color: var(--text-dim); }
+.rs-maps-btn:hover { color: var(--accent-text); }
+.rs-maps-btn.off { opacity: .35; pointer-events: none; }
+.rs-maps-btn svg { width: 15px; height: 15px; }
 /* Hospitalitat: el tick/creu s'enganxa al títol del camp (Dietes,
    Catering…) en comptes de quedar a l'altra punta d'una columna a mitges
    amb Detalls — la casella de Detalls s'emporta tot l'espai que sobra.

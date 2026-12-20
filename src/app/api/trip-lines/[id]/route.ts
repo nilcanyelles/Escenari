@@ -1,5 +1,5 @@
 import { requireConcertAccess } from "@/lib/band-access";
-import { concertSpot, getBandTrips, tripLines } from "@/lib/trips-data";
+import { concertPlaces, getBandTrips, tripLines } from "@/lib/trips-data";
 
 export const dynamic = "force-dynamic";
 
@@ -11,8 +11,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const access = await requireConcertAccess(id).catch(() => null);
   if (!access) return Response.json({ error: "Sense accés" }, { status: 403 });
   const d = await getBandTrips(access.bandId, access);
-  const lines = await tripLines(d.trips.filter((t) => t.fromConcertId === id || t.toConcertId === id), d.concerts);
-  // Sense cap traçat, el mapa mostra on és l'esdeveniment.
-  const spot = lines.length ? null : await concertSpot(id);
-  return Response.json({ lines, spot }, { headers: { "Cache-Control": "private, no-store" } });
+  // També els llocs del full de ruta (descàrrega, pàrquing, allotjament) i, si
+  // no hi ha cap traçat, on és l'esdeveniment.
+  const [lines, places] = await Promise.all([
+    tripLines(d.trips.filter((t) => t.fromConcertId === id || t.toConcertId === id), d.concerts),
+    concertPlaces(id).catch((err) => { console.error("concertPlaces:", err); return { spot: null, extras: [] }; }),
+  ]);
+  return Response.json({ lines, spot: lines.length ? null : places.spot, extras: places.extras }, { headers: { "Cache-Control": "private, no-store" } });
 }
