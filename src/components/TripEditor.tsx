@@ -16,7 +16,7 @@ import { deleteTripAction, discardTicketsAction, saveTripAction } from "@/app/(a
 import { addDays, formatDateShort } from "@/lib/format";
 import { normalize } from "@/lib/text";
 import {
-  arrivalPoint, arrivalTime, assignmentOf, blankTransport, compareConcerts, concertPlace, concertShortName, defaultArrival, defaultSeats, EMPTY_PLACE, findConcert, hasTickets, isOwnVehicle, isReturn, isUsablePlace, kmKeyFor, meetingPoint, modeMeta, NOT_GOING, ON_OWN, outboundOf, realDate, reverseTrip, seatPlan, shiftTime, timeWithMargin, TRANSPORT_MODES,
+  ARRIVAL_MARGIN, arrivalPoint, arrivalTime, assignmentOf, blankTransport, compareConcerts, concertPlace, concertShortName, defaultArrival, defaultSeats, EMPTY_PLACE, findConcert, hasTickets, isOwnVehicle, isReturn, isUsablePlace, kmKeyFor, meetingPoint, modeMeta, NOT_GOING, ON_OWN, outboundOf, realDate, reverseTrip, seatPlan, shiftTime, timeWithMargin, TRANSPORT_MODES,
   tripEnds, tripPeople, type BandTrips, type TransportMode, type Trip, type TripInput, type TripPlace, type TripTicket, type TripTransport,
 } from "@/lib/trips";
 
@@ -31,13 +31,6 @@ export function newTripInput(data: BandTrips, patch: Partial<TripInput>): TripIn
     from: data.defaultBase, to: data.defaultBase, departTime: "", arriveTime: due?.time || "", arriveDate: due?.date || patch.date || "",
     km: null, minutes: null, kmSource: "", kmKey: "", transports: [], assignments: {}, notes: "", published: false, ...patch,
   };
-}
-
-// Un viatge nou que ja porta un cotxe per omplir, com en afegir-lo a mà.
-export function withFirstCar(t: TripInput): TripInput {
-  const back = !!t.fromConcertId;
-  const x: TripTransport = { ...blankTransport(newTransportId(), "cotxe", t.arriveDate || t.date), ...(back ? { to: t.to, departTime: t.departTime } : { from: t.from }) };
-  return { ...t, transports: [x] };
 }
 
 // El destí o un punt de trobada: lloc, dia i hora. Lligat a un esdeveniment, en
@@ -339,9 +332,17 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
           </div>
           {ends.toConcert && (
             <div className="trip-place-hint">
-              {!ends.toConcert.arrival ? "El full de ruta encara no té hora d'arribada."
-                : t.arriveTime === ends.toConcert.arrival ? "Hora d'arribada del full de ruta."
-                : <button type="button" className="trip-link" onClick={() => { const d = defaultArrival(ends.toConcert!); set({ arriveDate: d.date, arriveTime: d.time }); }}>Posa la del full de ruta ({ends.toConcert.arrival})</button>}
+              {(() => {
+                // Sense hora d'arribada al full de ruta, se'n proposa una: 30
+                // minuts abans del primer que hi ha programat.
+                const due = defaultArrival(ends.toConcert), c = ends.toConcert;
+                const why = due.before ? `${ARRIVAL_MARGIN} minuts abans de «${due.before.phase}» (${due.before.start})` : "";
+                if (!due.time) return "El full de ruta encara no té hora d'arribada.";
+                if (t.arriveTime === due.time && t.arriveDate === due.date) return c.arrival ? "Hora d'arribada del full de ruta." : `El full de ruta no té hora d'arribada: ${why}.`;
+                return <button type="button" className="trip-link" onClick={() => set({ arriveDate: due.date, arriveTime: due.time, transports: moveDeparts(t.arriveDate, due.date) })}>
+                  {c.arrival ? `Posa la del full de ruta (${c.arrival})` : `Posa ${due.time}, ${why}`}
+                </button>;
+              })()}
             </div>
           )}
         </PlaceField>}

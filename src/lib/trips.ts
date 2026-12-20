@@ -340,9 +340,21 @@ export function realDate(c: Pick<TripConcert, "date" | "time" | "exactTime">): s
 }
 
 // Quan s'ha de ser a un esdeveniment: la data i l'hora d'arribada del full de
-// ruta (una arribada de matinada cau l'endemà de la data desada).
-export function defaultArrival(c: Pick<TripConcert, "date" | "arrival">): { date: string; time: string } {
-  return { date: c.arrival && c.arrival < "06:00" ? addDays(c.date, 1) : c.date, time: c.arrival };
+// ruta (una arribada de matinada cau l'endemà de la data desada). Si el full no
+// en té, 30 minuts abans del primer que hi ha programat (proves de so, concert...);
+// "before" diu llavors de què.
+export const ARRIVAL_MARGIN = 30;
+export function defaultArrival(c: Pick<TripConcert, "date" | "arrival"> & Partial<Pick<TripConcert, "schedule" | "exactTime">>): { date: string; time: string; before?: TripPhase } {
+  const day = (time: string) => (time < "06:00" ? addDays(c.date, 1) : c.date);
+  if (c.arrival) return { date: day(c.arrival), time: c.arrival };
+  const ok = (time: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
+  // De matinada compta com a l'últim del dia, no com el primer.
+  const key = (time: string) => (time < "06:00" ? "1" : "0") + time;
+  const phases: TripPhase[] = (c.schedule || []).filter((p) => ok(p.start));
+  if (!phases.length && c.exactTime && ok(c.exactTime)) phases.push({ phase: "Concert", start: c.exactTime, end: "" });
+  const first = phases.sort((a, b) => key(a.start).localeCompare(key(b.start)))[0];
+  const at = first && shiftTime(day(first.start), first.start, -ARRIVAL_MARGIN);
+  return at ? { ...at, before: first } : { date: c.date, time: "" };
 }
 
 // Hora d'arribada d'un viatge: la que s'hi ha posat o, si no n'hi ha cap, la
@@ -403,7 +415,7 @@ export function tripWarnings(t: Trip, concerts: TripConcert[], everyone: string[
     const at = latest ? `${t.arriveDate} ${latest}` : "";
     const due = defaultArrival(c);
     if (at && c.exactTime && at > `${realDate(c)} ${c.exactTime}`) out.push(`S'arriba més tard de l'hora de l'esdeveniment (${c.exactTime}).`);
-    else if (at && due.time && at > `${due.date} ${due.time}`) out.push(`S'arriba més tard de l'hora d'arribada del full de ruta (${due.time}).`);
+    else if (at && c.arrival && at > `${due.date} ${due.time}`) out.push(`S'arriba més tard de l'hora d'arribada del full de ruta (${due.time}).`);
   }
   const arrive = arrivalTime(t, concerts);
   for (const x of t.transports) {
