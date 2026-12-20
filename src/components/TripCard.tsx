@@ -45,7 +45,7 @@ export function TripStop({ label, time, place, schedule = [] }: { label: string;
 // vehicles (d'on i quan surten i qui hi va) i, a sota, on s'arriba i a quina
 // hora, amb els horaris del full de ruta plegats. Una tornada va al revés: a
 // dalt, d'on surt tothom, i a cada vehicle, on arriba. La mateixa a la fitxa del bolo, al "dia de bolo" i a Rutes.
-export default function TripCard({ trip: t, concerts, everyone, myName = "", canEdit = false, navApp, allTrips, actions, hideGig = false }: {
+export default function TripCard({ trip: t, concerts, everyone, myName = "", canEdit = false, navApp, allTrips, actions, onEdit, opening = false, hideGig = false }: {
   trip: Trip;
   concerts: TripConcert[];
   everyone: string[];
@@ -54,6 +54,8 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
   navApp?: string;
   allTrips?: Trip[];
   actions?: ReactNode;
+  onEdit?: () => void; // llapis al costat de l'estat
+  opening?: boolean;
   hideGig?: boolean; // el bolo ja surt a fora, entre l'anada i la tornada (TripList)
 }) {
   const e = tripEnds(t, concerts);
@@ -130,7 +132,12 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
     <div className="trip-card">
       <div className="trip-head">
         <div className="trip-date">{capitalize(formatDateFull(baseDate))}</div>
-        {canEdit && <span className={"badge sm trip-state" + (t.published ? " on" : "")}>{t.published ? "Publicat" : "Esborrany"}</span>}
+        {canEdit && (
+          <div className="trip-head-right">
+            <span className={"badge sm trip-state" + (t.published ? " on" : "")}>{t.published ? "Publicat" : "Esborrany"}</span>
+            {onEdit && <button type="button" className="trip-edit-btn" title="Edita el viatge" aria-label={`Edita el viatge ${back ? "de tornada" : "d'anada"}`} aria-busy={opening} onClick={onEdit}><Icon name="pencil" /></button>}
+          </div>
+        )}
       </div>
       {back && commonRow}
       {mine === ON_OWN && <div className="trip-mine">Hi vas pel teu compte.</div>}

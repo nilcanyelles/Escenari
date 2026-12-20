@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { geocodePosterVenueAction, getStreetWaysAction } from "@/app/(app)/concerts/actions";
+import { geocodePosterVenueAction } from "@/app/(app)/concerts/actions";
 import { MAP_REGIONS, type MapRegionKey } from "@/lib/map-regions";
 
 // Decoració del banner del proper esdeveniment (NextGigPoster): a la dreta,
@@ -30,7 +30,7 @@ function cachedGeocode(q: string): Promise<Coord> {
 function cachedStreetWays(lat: number, lon: number, radius: number): Promise<Way[]> {
   const key = lat.toFixed(3) + "," + lon.toFixed(3) + "@" + radius;
   let p = streetCache.get(key);
-  if (!p) { p = getStreetWaysAction(lat, lon, radius).then((r) => r.ways).catch(() => []); streetCache.set(key, p); }
+  if (!p) { p = fetch(`/api/street-ways?lat=${lat}&lon=${lon}&r=${radius}`).then(async (r) => (r.ok ? (await r.json()).ways : [])).catch(() => []); streetCache.set(key, p); }
   return p;
 }
 
