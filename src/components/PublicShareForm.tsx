@@ -11,7 +11,7 @@ import {
   searchVenuesPublicAction, reverseGeocodePublicAction, type ShareInfoPayload,
 } from "@/app/f/actions";
 import {
-  type RsSection, useRouteSheetOps, SectionIcon, WarnIcon, XIcon, FieldRow, ContactRow, PhaseRow, HospRow, HotelBlock,
+  type RsSection, useRouteSheetOps, SectionIcon, WarnIcon, XIcon, FieldRow, ContactRow, PhaseRow, HospRow, HotelBlock, LlocNotesField, llocPack,
 } from "@/components/RouteSheetFields";
 import { searchContactsPublicAction, createContactPublicAction } from "@/app/f/contact-actions";
 import VenueSearchField from "@/components/VenueSearchField";
@@ -546,15 +546,26 @@ export default function PublicShareForm({ token, sections, recipientName, alread
       return (
         <fieldset disabled={locked.lloc} className={"pf-section-fieldset" + (locked.lloc ? " pf-locked-body" : "")}>
           <div className="rs-repeater" data-rs-section="lloc">
-            {rs.lloc.map((it, i) => (
-              <FieldRow
-                key={i} section="lloc" item={it} ctx={{ ...fieldRowCtx, locked: locked.lloc }}
-                onChange={(patch) => updateSection("lloc", (arr) => arr.map((x, xi) => xi === i ? { ...x, ...patch } : x) as never)}
-                onRemove={() => confirmedRemove("lloc", i)}
-                dragProps={dragHandlers("lloc", i)}
-              />
-            ))}
+            {(() => {
+              // El Número de vehicles va dins del Pàrquing.
+              const pack = llocPack(rs.lloc);
+              const set = (i: number) => (patch: object) => updateSection("lloc", (arr) => arr.map((x, xi) => xi === i ? { ...x, ...patch } : x) as never);
+              return rs.lloc.map((it, i) => {
+                if (pack.skip.has(i)) return null;
+                const vi = pack.inside.get(i);
+                return (
+                  <FieldRow
+                    key={i} section="lloc" item={it} ctx={{ ...fieldRowCtx, locked: locked.lloc }}
+                    onChange={set(i)}
+                    onRemove={() => confirmedRemove("lloc", i)}
+                    dragProps={dragHandlers("lloc", i)}
+                    vehicles={vi != null ? { item: rs.lloc[vi], onChange: set(vi) } : undefined}
+                  />
+                );
+              });
+            })()}
             <button type="button" className="rs-add-btn" onClick={() => addItem("lloc")}>+ Afegeix camp</button>
+            <LlocNotesField value={rs.llocNotes || ""} onChange={(v) => setRs((r) => ({ ...r, llocNotes: v }))} />
           </div>
         </fieldset>
       );

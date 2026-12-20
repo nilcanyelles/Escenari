@@ -65,6 +65,8 @@ export type RouteSheet = {
   // aquest concert — sense això, normalizeRouteSheet els tornaria a afegir
   // cada cop que es torna a carregar la pàgina (vegeu més avall).
   removedDefaults?: Partial<Record<"lloc" | "contacts" | "schedule" | "hospitalitat" | "tecnic", string[]>>;
+  // Detalls de tot el Lloc, en una sola casella al final de la secció.
+  llocNotes?: string;
 };
 
 // Plantilla de "només opcions" que un grup pot desar per secció (etiquetes,
@@ -160,6 +162,16 @@ export function normalizeRouteSheet(rs: RouteSheet | null | undefined, c: { venu
   out.lloc = out.lloc && out.lloc.length ? out.lloc : def.lloc;
   // Noms d'abans: "Adreça" ara és "Actuació" i "Parking", "Pàrquing".
   out.lloc.forEach((it) => { const k = llocKind(it.label); if (k === "actuacio") it.label = "Actuació"; else if (k === "parking") it.label = "Pàrquing"; });
+  // Abans, la Descàrrega i el Pàrquing tenien cadascun els seus detalls; ara
+  // van tots a la casella de Detalls del Lloc (un enllaç antic es queda on era).
+  if (out.llocNotes === undefined) {
+    const moved: string[] = [];
+    out.lloc.forEach((it) => {
+      const k = llocKind(it.label), v = (it.value || "").trim();
+      if ((k === "descarrega" || k === "parking") && v && !/^https?:\/\//i.test(v)) { moved.push(`${it.label}: ${v}`); it.value = ""; }
+    });
+    out.llocNotes = moved.join("\n");
+  }
   out.contacts = out.contacts && out.contacts.length ? out.contacts : def.contacts;
   out.schedule = out.schedule && out.schedule.length ? out.schedule : def.schedule;
   out.hospitalitat = out.hospitalitat && out.hospitalitat.length ? out.hospitalitat : def.hospitalitat;

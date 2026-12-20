@@ -211,6 +211,7 @@ export default function RouteSheetPreviewDoc({ concert }: { concert: Concert }) 
     concert.date.split("-")[0],
   ].filter(Boolean);
 
+  const llocNotes = (rs.llocNotes || "").trim();
   const llocLines = withLiveAddress(rs.lloc, concert.address).map((f, i) => <LlocLine key={i} item={f} navApp={navApp} />);
   const contacts = rs.contacts.filter((ct) => ct.role || ct.name);
   const contactsHtml = contacts.length ? (
@@ -264,9 +265,14 @@ export default function RouteSheetPreviewDoc({ concert }: { concert: Concert }) 
         </div>
       </div>
 
-      {(llocLines.some(Boolean) || contactsHtml) && (
+      {(llocLines.some(Boolean) || llocNotes || contactsHtml) && (
         <div style={{ display: "flex", alignItems: "flex-start", gap: 14, marginBottom: 11 }}>
-          {llocLines.some(Boolean) && <Box title="Lloc" flexStyle={{ flex: "4 1 0" }}>{llocLines}</Box>}
+          {(llocLines.some(Boolean) || llocNotes) && (
+            <Box title="Lloc" flexStyle={{ flex: "4 1 0" }}>
+              {llocLines}
+              {llocNotes && <div style={{ whiteSpace: "pre-line", marginTop: 4 }}>{llocNotes}</div>}
+            </Box>
+          )}
           {contactsHtml && <Box title="Contactes" flexStyle={{ flex: "6 1 0" }}>{contactsHtml}</Box>}
         </div>
       )}

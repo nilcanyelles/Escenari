@@ -12,7 +12,7 @@ import { saveRouteSheetAction, searchVenuesAction, searchVenuesGoogleAction, get
 import { saveDefaultRouteSheetSectionAction } from "@/app/(app)/grup/actions";
 import { createRouteSheetContactAction } from "@/app/(app)/contactes/actions";
 import {
-  type RsSection, useRouteSheetOps, SectionIcon, FieldRow, ContactRow, PhaseRow, HospRow, HotelBlock,
+  type RsSection, useRouteSheetOps, SectionIcon, FieldRow, ContactRow, PhaseRow, HospRow, HotelBlock, LlocNotesField, llocPack,
 } from "@/components/RouteSheetFields";
 
 type Section = RsSection;
@@ -180,14 +180,22 @@ export default function RouteSheetEditor({ concert, venue, city, onVenueCityChan
     venueSearchAction: searchVenuesGoogleAction, venueDetailsAction: getPlaceDetailsAction, addressSearchAction: searchVenuesAction,
   };
   function fieldRows(section: "lloc" | "tecnic", items: RouteSheet["lloc"] | RouteSheet["tecnic"]) {
-    return items.map((it, i) => (
-      <FieldRow
-        key={i} section={section} item={it} ctx={fieldRowCtx}
-        onChange={(patch) => updateSection(section, (arr) => arr.map((x, xi) => xi === i ? { ...x, ...patch } : x) as never)}
-        onRemove={() => confirmRemove(section, i)}
-        dragProps={dragHandlers(section, i)}
-      />
-    ));
+    const set = (i: number) => (patch: object) => updateSection(section, (arr) => arr.map((x, xi) => xi === i ? { ...x, ...patch } : x) as never);
+    // El Número de vehicles va dins del Pàrquing.
+    const pack = section === "lloc" ? llocPack(items as RouteSheet["lloc"]) : { inside: new Map<number, number>(), skip: new Set<number>() };
+    return items.map((it, i) => {
+      if (pack.skip.has(i)) return null;
+      const vi = pack.inside.get(i);
+      return (
+        <FieldRow
+          key={i} section={section} item={it} ctx={fieldRowCtx}
+          onChange={set(i)}
+          onRemove={() => confirmRemove(section, i)}
+          dragProps={dragHandlers(section, i)}
+          vehicles={vi != null ? { item: items[vi] as RouteSheet["lloc"][number], onChange: set(vi) } : undefined}
+        />
+      );
+    });
   }
 
   // ---- Contacts ----
@@ -239,9 +247,11 @@ export default function RouteSheetEditor({ concert, venue, city, onVenueCityChan
   // Cada secció és un desplegable amb la seva icona, el títol i quants camps
   // hi ha omplerts: es veu d'un cop d'ull què falta sense haver-ho d'obrir.
   // Per defecte s'obre la primera secció incompleta; la resta, plegades.
-  const sections: { key: Section; title: string; stats: { filled: number; total: number }; body: React.ReactNode; addLabel: string }[] = [
+  const sections: { key: Section; title: string; stats: { filled: number; total: number }; body: React.ReactNode; addLabel: string; footer?: React.ReactNode }[] = [
     { key: "lloc", title: "Lloc", stats: sectionStats("lloc"), addLabel: "+ Afegeix camp",
-      body: <div className="rs-repeater" data-rs-section="lloc">{fieldRows("lloc", rsf.lloc)}</div> },
+      body: <div className="rs-repeater" data-rs-section="lloc">{fieldRows("lloc", rsf.lloc)}</div>,
+      // A baix de tot del Lloc, els detalls de tots els llocs junts.
+      footer: <LlocNotesField value={rsf.llocNotes || ""} onChange={(v) => setRsf((r) => ({ ...r, llocNotes: v }))} /> },
     { key: "contacts", title: "Contactes", stats: sectionStats("contacts"), addLabel: "+ Afegeix contacte",
       body: <div className="rs-repeater" data-rs-section="contacts">{contactRows}</div> },
     { key: "schedule", title: "Horaris", stats: sectionStats("schedule"), addLabel: "+ Afegeix fase",
@@ -308,6 +318,7 @@ export default function RouteSheetEditor({ concert, venue, city, onVenueCityChan
                 <div className="rs-fold-toolbar"><SectionDefaultBtn section={s.key} /></div>
                 {s.body}
                 <button type="button" className="rs-add-btn" onClick={() => addItem(s.key)}>{s.addLabel}</button>
+                {s.footer}
               </div>
             )}
           </div>

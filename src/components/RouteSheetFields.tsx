@@ -289,8 +289,8 @@ export function RecinteSearchField({ venue, onVenueCityChange, searchAction, det
 // Adreça d'un lloc fix del full de ruta (Actuació, Descàrrega, Pàrquing): el
 // que s'hi escriu val, però només és "comprovada" (amb coordenades, i surt al
 // mapa del viatge) si es tria de la llista del cercador.
-export function CheckedAddressField({ value, verified, placeholder = "Adreça", searchAction, onText, onPick }: {
-  value: string; verified: boolean; placeholder?: string;
+export function CheckedAddressField({ value, verified, placeholder = "Adreça", searchAction, onText, onPick, after }: {
+  value: string; verified: boolean; placeholder?: string; after?: React.ReactNode; // al costat de la casella (el botó del mapa)
   searchAction: (query: string) => Promise<VenueResult[]>;
   onText: (v: string) => void;
   onPick: (v: { address: string; lat?: number; lon?: number }) => void;
@@ -313,7 +313,8 @@ export function CheckedAddressField({ value, verified, placeholder = "Adreça", 
   const shown = open && search.trim().length >= 3;
   return (
     <div className="rs-checked-address">
-      <div style={{ position: "relative" }}>
+      <div className="rs-address-line">
+      <div style={{ position: "relative", flex: 1, minWidth: 0 }}>
         <input className="field-input" type="text" autoComplete="off" placeholder={placeholder} value={value} aria-label={placeholder}
           onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
           onChange={(e) => { setSearch(e.target.value); setOpen(true); onText(e.target.value); }} />
@@ -332,10 +333,24 @@ export function CheckedAddressField({ value, verified, placeholder = "Adreça", 
           </div>
         )}
       </div>
+      {after}
+      </div>
       {value.trim() && (verified
         ? <div className="rs-address-hint ok">Adreça comprovada</div>
         : <div className="rs-address-hint warn">Tria l&apos;adreça de la llista per comprovar-la.</div>)}
     </div>
+  );
+}
+
+// Detalls de tot el Lloc (com s'hi entra, on es descarrega, on es deixen els
+// cotxes...): una sola casella al final de la secció.
+export function LlocNotesField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <label className="rs-lloc-notes">
+      <span>Detalls</span>
+      <textarea className="field-input" rows={2} placeholder="Com s'hi entra, on es descarrega, on es deixen els cotxes…" value={value}
+        onChange={(e) => onChange(e.target.value)} />
+    </label>
   );
 }
 
@@ -611,10 +626,35 @@ type FieldRowContext = {
 // amb cerca en directe, Número de vehicles amb el picker, Descàrrega/
 // Parking amb enllaç de Maps a part, Pantalla LED i Contra rider amb els
 // seus controls propis) tant a RouteSheetEditor com a PublicShareForm.
-export function FieldRow({ section, item, ctx, onChange, onRemove, dragProps }: {
+// Quants vehicles calen i quins: va sol o dins del Pàrquing (vegeu llocPack).
+function VehicleCountField({ item, ctx, onChange }: { item: LlocItem; ctx: FieldRowContext; onChange: (patch: Partial<LlocItem>) => void }) {
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0, flexWrap: "wrap" }}>
+      <input
+        className="field-input rs-vehicle-count-input" type="number" min={0} placeholder="N."
+        title="Quants vehicles calen (normalment entre 1 i 5)" aria-label="Número de vehicles"
+        value={item.value}
+        onChange={(e) => onChange({ value: e.target.value })}
+      />
+      <VehicleChips vehicles={ctx.vehicles} plates={item.plates || ""} onChange={(plates) => onChange({ plates })} readOnly={ctx.vehiclesEditable === false} />
+    </div>
+  );
+}
+
+// El Pàrquing i el Número de vehicles van junts: els vehicles són els detalls
+// del pàrquing. "inside" diu quina fila de vehicles va dins de cada pàrquing, i
+// "skip", les que llavors no es pinten soles.
+export function llocPack(items: LlocItem[]): { inside: Map<number, number>; skip: Set<number> } {
+  const parking = items.findIndex((it) => llocKind(it.label) === "parking");
+  const count = items.findIndex((it) => (it.label || "").trim().toLowerCase() === "número de vehicles");
+  return parking >= 0 && count >= 0 ? { inside: new Map([[parking, count]]), skip: new Set([count]) } : { inside: new Map(), skip: new Set() };
+}
+
+export function FieldRow({ section, item, ctx, onChange, onRemove, dragProps, vehicles }: {
   section: "lloc" | "tecnic";
   item: LlocItem | TecnicItem;
   ctx: FieldRowContext;
+  vehicles?: { item: LlocItem; onChange: (patch: Partial<LlocItem>) => void }; // només al Pàrquing
   onChange: (patch: Partial<LlocItem & TecnicItem>) => void;
   onRemove: () => void;
   dragProps: { onDragStart: () => void; onDragOver: (e: React.DragEvent) => void; onDrop: (e: React.DragEvent) => void; onDragEnd: () => void };
@@ -682,15 +722,7 @@ export function FieldRow({ section, item, ctx, onChange, onRemove, dragProps }: 
           )}
         </div>
       ) : isVehicleCount ? (
-        <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0, flexWrap: "wrap" }}>
-          <input
-            className="field-input rs-vehicle-count-input" type="number" min={0} placeholder="N."
-            title="Quants vehicles calen (normalment entre 1 i 5)"
-            value={item.value}
-            onChange={(e) => onChange({ value: e.target.value })}
-          />
-          <VehicleChips vehicles={ctx.vehicles} plates={(item as LlocItem).plates || ""} onChange={(plates) => onChange({ plates })} readOnly={ctx.vehiclesEditable === false} />
-        </div>
+        <VehicleCountField item={item as LlocItem} ctx={ctx} onChange={onChange} />
       ) : isRecinte ? (
         <RecinteSearchField venue={ctx.venue} onVenueCityChange={ctx.onVenueCityChange} searchAction={ctx.venueSearchAction} detailsAction={ctx.venueDetailsAction} />
       ) : isAdreça ? (
@@ -699,8 +731,8 @@ export function FieldRow({ section, item, ctx, onChange, onRemove, dragProps }: 
               guarden les coordenades de l'adreça triada. */}
           <CheckedAddressField value={ctx.address} verified={coords(ctx.address)} placeholder="Adreça de l'actuació" searchAction={ctx.addressSearchAction}
             onText={ctx.onAddressChange}
-            onPick={(v) => { ctx.onAddressChange(v.address); onChange({ address: v.address, lat: v.lat, lon: v.lon }); }} />
-          <MapsCheckButton query={ctx.address} />
+            onPick={(v) => { ctx.onAddressChange(v.address); onChange({ address: v.address, lat: v.lat, lon: v.lon }); }}
+            after={<MapsCheckButton query={ctx.address} />} />
         </div>
       ) : isLinkField ? (
         <div className="rs-place-cell">
@@ -708,11 +740,15 @@ export function FieldRow({ section, item, ctx, onChange, onRemove, dragProps }: 
             <CheckedAddressField value={lloc.address || ""} verified={coords(lloc.address)} placeholder={kind === "parking" ? "Adreça del pàrquing" : "Adreça de la descàrrega"}
               searchAction={ctx.addressSearchAction}
               onText={(v) => onChange({ address: v, lat: undefined, lon: undefined })}
-              onPick={(v) => onChange({ address: v.address, lat: v.lat, lon: v.lon })} />
-            <input className="field-input" type="text" placeholder="Detalls (opcional)" value={item.value}
-              onChange={(e) => onChange({ value: e.target.value })} />
+              onPick={(v) => onChange({ address: v.address, lat: v.lat, lon: v.lon })}
+              after={<MapsCheckButton query={(lloc.address || "").trim() || (lloc.link || "").trim()} />} />
+            {vehicles && (
+              <div className="rs-parking-vehicles">
+                <span>Vehicles</span>
+                <VehicleCountField item={vehicles.item} ctx={ctx} onChange={vehicles.onChange} />
+              </div>
+            )}
           </div>
-          <MapsCheckButton query={(lloc.address || "").trim() || (lloc.link || "").trim()} />
         </div>
       ) : (
         <input className="field-input" type="text" value={item.value}
