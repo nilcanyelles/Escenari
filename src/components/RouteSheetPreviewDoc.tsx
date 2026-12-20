@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { Concert } from "@/lib/types";
 import {
   type RouteSheet, type LlocItem, type ContactItem, type HospitalitatItem, type TecnicItem,
-  normalizeRouteSheet, rsIsComplete, withLiveAddress, withLiveConcertStart, formatPhoneDisplay, rsFormatDuration, RS_SECTION_ICONS, RS_LLOC_ICONS, llocKind,
+  normalizeRouteSheet, rsIsComplete, withLiveAddress, withLiveConcertStart, formatPhoneDisplay, rsFormatDuration, RS_SECTION_ICONS, RS_LLOC_ICONS, llocKind, isActuacioItem,
 } from "@/lib/route-sheet";
 import { capitalize, formatDateFull } from "@/lib/format";
 import { getAgencyNameAction } from "@/app/(app)/concerts/actions";
@@ -78,7 +78,7 @@ function MapLinkBtn({ href, title, iconPath }: { href: string; title: string; ic
 function LlocLine({ item, navApp }: { item: LlocItem; navApp: NavApp }) {
   const label = item.label, value = item.value;
   const isParking = llocKind(label) === "parking";
-  const isAdreça = llocKind(label) === "actuacio";
+  const isAdreça = isActuacioItem(item);
   const plateList = isParking && item.plates ? item.plates.split(/[,;\n]+/).map((p) => p.trim()).filter((p) => p) : [];
   // L'enllaç ara és una casella pròpia ("link"), separada dels detalls de
   // text lliure ("value") — abans era tot junt a "value", així que un full
@@ -92,7 +92,8 @@ function LlocLine({ item, navApp }: { item: LlocItem; navApp: NavApp }) {
   const details = legacyValueIsLink ? "" : value;
   const shownValue = picked ? [picked, details].filter((x) => x.trim()).join(" · ") : details;
   if (!shownValue && !link && !plateList.length) return null;
-  const iconPath = RS_LLOC_ICONS[(label || "").trim().toLowerCase()];
+  // Un lloc amb un nom propi ("Plantada") porta la icona de l'adreça.
+  const iconPath = RS_LLOC_ICONS[(label || "").trim().toLowerCase()] || (picked || link ? RS_LLOC_ICONS["actuació"] : undefined);
   // L'adreça no és un enllaç guardat com Descàrrega/Parking — el mapa
   // s'obté sempre a partir del propi text, amb l'app triada al perfil.
   const mapsHref = isAdreça && shownValue ? mapsHrefFor(navApp, shownValue) : "";

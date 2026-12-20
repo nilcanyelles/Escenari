@@ -5,10 +5,10 @@ import { useEffect, useRef, useState } from "react";
 import type { Concert, Vehicle, Contact } from "@/lib/types";
 import {
   type RouteSheet, type HospitalitatItem, type RouteSheetDefaults,
-  normalizeRouteSheet, rsIsComplete, rsCompletionPercent, stripSectionForDefault, rsItemHasContent, llocKind,
+  normalizeRouteSheet, rsIsComplete, rsCompletionPercent, stripSectionForDefault, rsItemHasContent, isActuacioItem, isPlaceItem,
 } from "@/lib/route-sheet";
 import ConfirmDialog from "@/components/ConfirmDialog";
-import { saveRouteSheetAction, searchVenuesAction, addressFromMapsLinkAction, searchVenuesGoogleAction, getPlaceDetailsAction, reverseGeocodeAction } from "@/app/(app)/concerts/actions";
+import { saveRouteSheetAction, searchVenuesAction, addressFromMapsLinkAction, searchVenuesGoogleAction, getPlaceDetailsAction } from "@/app/(app)/concerts/actions";
 import { saveDefaultRouteSheetSectionAction } from "@/app/(app)/grup/actions";
 import { createRouteSheetContactAction } from "@/app/(app)/contactes/actions";
 import {
@@ -93,8 +93,8 @@ export default function RouteSheetEditor({ concert, venue, city, onVenueCityChan
     // general (vegeu més avall) — es comprova sempre el valor en directe,
     // mai el que hi hagués desat abans de vincular-los.
     if (section === "lloc") rsf.lloc.forEach((it) => {
-      const isAdreça = llocKind(it.label) === "actuacio";
-      check(isAdreça ? address : it.value);
+      // L'actuació és l'adreça del concert; un lloc, la seva adreça triada.
+      check(isActuacioItem(it) ? address : isPlaceItem(it) ? (it.address || it.link) : it.value);
     });
     else if (section === "contacts") rsf.contacts.forEach((it) => {
       total++;
@@ -238,8 +238,7 @@ export default function RouteSheetEditor({ concert, venue, city, onVenueCityChan
     hotelBlock = (
       <HotelBlock
         key={i} item={it} vehicles={vehicles} onUpdate={(patch) => updateHosp(i, patch)}
-        searchAction={searchVenuesGoogleAction} detailsAction={getPlaceDetailsAction}
-        reverseGeocodeAction={reverseGeocodeAction}
+        addressSearchAction={searchVenuesAction} mapsLinkAction={addressFromMapsLinkAction}
       />
     );
   });

@@ -3,7 +3,7 @@
 import Icon from "@/components/Icon";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Vehicle, Contact } from "@/lib/types";
-import { llocKind, type RouteSheet } from "@/lib/route-sheet";
+import { isActuacioItem, isPlaceItem, type RouteSheet } from "@/lib/route-sheet";
 import { formatDateFull, capitalize, today } from "@/lib/format";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import {
@@ -201,8 +201,8 @@ export default function PublicShareForm({ token, sections, recipientName, alread
     let total = 0, filled = 0;
     const check = (v: unknown) => { total++; if (v && String(v).trim()) filled++; };
     if (section === "lloc") rs.lloc.forEach((it) => {
-      const isAdreça = llocKind(it.label) === "actuacio";
-      check(isAdreça ? address : it.value);
+      // L'actuació és l'adreça del concert; un lloc, la seva adreça triada.
+      check(isActuacioItem(it) ? address : isPlaceItem(it) ? (it.address || it.link) : it.value);
     });
     else if (section === "contacts") rs.contacts.forEach((it) => {
       total++;
@@ -631,7 +631,7 @@ export default function PublicShareForm({ token, sections, recipientName, alread
                     <HotelBlock
                       item={it} vehicles={vehicles} parkingVehiclesEditable={false} restrictToNameForGroup phoneNextToAddress locked={locked.hospitalitat}
                       onUpdate={(patch) => updateSection("hospitalitat", (arr) => arr.map((x, xi) => xi === i ? { ...x, ...patch } : x))}
-                      searchAction={searchAction} detailsAction={detailsAction} reverseGeocodeAction={reverseGeocodeAction}
+                      addressSearchAction={addressSearchAction} mapsLinkAction={mapsLinkAction}
                     />
                   </div>
                 );
