@@ -54,11 +54,15 @@ export default function TripMap({ lines, trips, concerts, spot }: {
       if (!alive || !box.current) return;
       const bounds = new gl.LngLatBounds();
       lines.forEach((l) => l.line.forEach((p) => bounds.extend(p)));
-      // Un sol lloc: prou a prop per veure-hi els pobles i les carreteres del voltant.
-      const view = lines.length ? { bounds } : { center: spot!.at, zoom: 11 };
+      // Un sol lloc: uns 200 metres d'un cantó a l'altre, per veure-hi els carrers.
+      if (!lines.length) {
+        const [lon, lat] = spot!.at, dx = 100 / (111320 * Math.cos((lat * Math.PI) / 180));
+        bounds.extend([lon - dx, lat]).extend([lon + dx, lat]);
+      }
+      const fit = lines.length ? { padding: { top: 34, bottom: 40, left: 46, right: 46 }, maxZoom: 13 } : { padding: 0, maxZoom: 18 };
       const m = map = new gl.Map({
-        container: box.current, style: DARK_MAP, ...view, attributionControl: false,
-        fitBoundsOptions: { padding: { top: 34, bottom: 40, left: 46, right: 46 }, maxZoom: 13 },
+        container: box.current, style: DARK_MAP, bounds, attributionControl: false,
+        fitBoundsOptions: fit,
         dragRotate: false, pitchWithRotate: false, touchPitch: false,
         // Passar-hi el dit o la roda mou la pàgina, no el mapa.
         cooperativeGestures: true,
