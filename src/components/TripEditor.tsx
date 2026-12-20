@@ -8,7 +8,7 @@ import AddVehicle from "@/components/AddVehicle";
 import RoadInfo from "@/components/RoadInfo";
 import { TripUnassigned } from "@/components/TripPeople";
 import PassengerPicker from "@/components/PassengerPicker";
-import TripSeats from "@/components/TripSeats";
+import TripSeats, { TripRiders } from "@/components/TripSeats";
 import TripTickets from "@/components/TripTickets";
 import PlaceInputs from "@/components/PlaceInputs";
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -31,6 +31,13 @@ export function newTripInput(data: BandTrips, patch: Partial<TripInput>): TripIn
     from: data.defaultBase, to: data.defaultBase, departTime: "", arriveTime: due?.time || "", arriveDate: due?.date || patch.date || "",
     km: null, minutes: null, kmSource: "", kmKey: "", transports: [], assignments: {}, notes: "", published: false, ...patch,
   };
+}
+
+// Un viatge nou que ja porta un cotxe per omplir, com en afegir-lo a mà.
+export function withFirstCar(t: TripInput): TripInput {
+  const back = !!t.fromConcertId;
+  const x: TripTransport = { ...blankTransport(newTransportId(), "cotxe", t.arriveDate || t.date), ...(back ? { to: t.to, departTime: t.departTime } : { from: t.from }) };
+  return { ...t, transports: [x] };
 }
 
 // El destí o un punt de trobada: lloc, dia i hora. Lligat a un esdeveniment, en
@@ -101,8 +108,10 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
     const min = travel(x);
     if (min == null) return null;
     if (back) {
-      const at = shiftTime(x.departDate, x.departTime, min);
-      return at && <div className="trip-place-hint">Hora estimada d&apos;arribada: <b className="trip-time">{at.time}</b>{at.date !== x.departDate && ` (${formatDateShort(at.date)})`}</div>;
+      // Una hora de matinada sol ser la nit després del bolo, l'endemà.
+      return gig && x.departTime && x.departTime < "06:00" && x.departDate === gig.date && realDate(gig) === gig.date && (
+        <div className="trip-place-hint"><button type="button" className="trip-link" onClick={() => setTransport(x.id, { departDate: addDays(gig.date, 1) })}>És la matinada després del bolo? Posa el {formatDateShort(addDays(gig.date, 1))}</button></div>
+      );
     }
     const at = shiftTime(t.arriveDate, t.arriveTime, -min);
     if (!at) return <div className="trip-place-hint">Posa l&apos;hora d&apos;arribada al destí i et suggerirem l&apos;hora de sortida.</div>;
@@ -112,23 +121,15 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
         Posa {at.time}{at.date !== (x.departDate || t.arriveDate) && ` del ${formatDateShort(at.date)}`}</button></div>
     );
   }
+  // Tornada: quan arribarà cada vehicle, amb el mateix marge.
+  function estimate(x: TripTransport): ReactNode {
+    const min = travel(x), at = back && min != null && x.departTime ? shiftTime(x.departDate, x.departTime, min) : null;
+    return at && <div className="trip-road-row"><span>Hora estimada d&apos;arribada</span><b>{at.time}{at.date !== x.departDate && ` (${formatDateShort(at.date)})`}</b></div>;
+  }
   const calculating = t.transports.some((x) => isOwnVehicle(x.mode) && pointReady(x) && x.kmKey !== kmKeyFor(point(x), goal(x)));
 
   // Canviar el dia d'arribada arrossega les sortides que eren el mateix dia.
   const moveDeparts = (was: string, now: string) => t.transports.map((x) => (!x.departDate || x.departDate === was || (now && x.departDate > now) ? { ...x, departDate: now } : x));
-  // Sortida comuna d'una tornada: val per a tots els vehicles, menys els que ja
-  // en tenen una de diferent.
-  function setStart(patch: { date?: string; departTime?: string }) {
-    const date = patch.date ?? t.date, departTime = patch.departTime ?? t.departTime;
-    set({
-      date, arriveDate: date, departTime,
-      transports: t.transports.map((x) => ({
-        ...x,
-        departDate: !x.departDate || x.departDate === t.date ? date : x.departDate,
-        departTime: !x.departTime || x.departTime === t.departTime ? departTime : x.departTime,
-      })),
-    });
-  }
   function setDestination(id: string | null, to: TripPlace) {
     const patch: Partial<TripInput> = { toConcertId: id, to };
     const c = findConcert(data.concerts, id);
@@ -292,6 +293,21 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
     return a === ON_OWN ? "pel seu compte" : a === NOT_GOING ? "no fa el viatge" : x ? transportName(x) : "";
   };
 
+  // Dia i hora de sortida d'un vehicle, amb el suggeriment o l'avís que toqui.
+  const when = (x: TripTransport) => {
+    const own = isOwnVehicle(x.mode);
+    return (
+      <>
+        <div className={"trip-grid " + (own ? "when" : "three")}>
+          <div><label className="form-label" htmlFor={"d-" + x.id}>Dia</label><input id={"d-" + x.id} type="date" className="field-input form-field" value={x.departDate} max={back ? undefined : t.arriveDate || undefined} onChange={(e) => setTransport(x.id, { departDate: e.target.value })} /></div>
+          <div><label className="form-label" htmlFor={"h-" + x.id}>Hora de sortida</label><input id={"h-" + x.id} type="time" className="field-input form-field" value={x.departTime} onChange={(e) => setTransport(x.id, { departTime: e.target.value })} /></div>
+          {!own && <div><label className="form-label" htmlFor={"a-" + x.id}>Hora d&apos;arribada</label><input id={"a-" + x.id} type="time" className="field-input form-field" value={x.arriveTime} onChange={(e) => setTransport(x.id, { arriveTime: e.target.value })} /></div>}
+        </div>
+        {timeHint(x)}
+      </>
+    );
+  };
+
   return createPortal(
     <div className="modal-overlay trip-overlay" onClick={(e) => e.stopPropagation()}>
       <div className="modal trip-modal" role="dialog" aria-modal="true" aria-label={t.id ? "Edita el viatge" : "Nou viatge"}>
@@ -313,15 +329,8 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
         )}
 
         {back ? (
-          <PlaceField label="Punt de partida" concertId={t.fromConcertId} place={t.from} data={data} date={t.date} linkEvents={false} onChange={(_, from) => set({ from })}>
-            <div className="trip-grid when">
-              <div><label className="form-label" htmlFor="trip-d1">Dia</label><input id="trip-d1" type="date" className="field-input form-field" value={t.date} onChange={(e) => setStart({ date: e.target.value })} /></div>
-              <div><label className="form-label" htmlFor="trip-h1">Hora de sortida</label><input id="trip-h1" type="time" className="field-input form-field" value={t.departTime} onChange={(e) => setStart({ departTime: e.target.value })} /></div>
-            </div>
-            {gig && t.departTime && t.departTime < "06:00" && t.date === gig.date && realDate(gig) === gig.date && (
-              <div className="trip-place-hint"><button type="button" className="trip-link" onClick={() => setStart({ date: addDays(gig.date, 1) })}>És la matinada després del bolo? Posa el {formatDateShort(addDays(gig.date, 1))}</button></div>
-            )}
-          </PlaceField>
+          // Cada vehicle diu quan surt: a dalt només hi ha d'on surt tothom.
+          <PlaceField label="Punt de partida" concertId={t.fromConcertId} place={t.from} data={data} date={t.date} linkEvents={false} onChange={(_, from) => set({ from })}>{null}</PlaceField>
         ) : <PlaceField label="Destí" concertId={t.toConcertId} place={t.to} data={data} date={t.arriveDate} linkEvents={!!t.routeId} onChange={setDestination}>
           <div className="trip-grid when">
             <div><label className="form-label" htmlFor="trip-d2">Dia</label><input id="trip-d2" type="date" className="field-input form-field" value={t.arriveDate}
@@ -356,6 +365,7 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
                 {m.road && <datalist id={listId}>{data.vehicles.map((v) => <option key={v} value={v} />)}</datalist>}
                 <button type="button" className="cf-head-close" title="Treu aquest transport" aria-label={`Treu ${m.label}`} onClick={() => removeTransport(x.id)}>✕</button>
               </div>
+              {back && <div className="trip-place">{when(x)}</div>}
               <PlaceField label={back ? "Punt d'arribada" : "Punt de trobada"} concertId={back ? null : t.fromConcertId} not={back ? t.fromConcertId : null} data={data} date={x.departDate || t.arriveDate} linkEvents={!!t.routeId}
                 place={back ? goal(x) : x.from ? { ...x.from, custom: true } : ends.from}
                 onChange={(id, p) => {
@@ -365,24 +375,22 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
                   if (id !== t.fromConcertId) set({ fromConcertId: id, transports: t.transports.map((v) => (v.id === x.id ? { ...v, from: undefined } : v)) });
                   else setTransport(x.id, { from: id && !p.custom ? undefined : { ...p, custom: undefined } });
                 }}>
-                <div className={"trip-grid " + (own ? "when" : "three")}>
-                  <div><label className="form-label" htmlFor={"d-" + x.id}>Dia</label><input id={"d-" + x.id} type="date" className="field-input form-field" value={x.departDate} max={back ? undefined : t.arriveDate || undefined} onChange={(e) => setTransport(x.id, { departDate: e.target.value })} /></div>
-                  <div><label className="form-label" htmlFor={"h-" + x.id}>Hora de sortida</label><input id={"h-" + x.id} type="time" className="field-input form-field" value={x.departTime} onChange={(e) => setTransport(x.id, { departTime: e.target.value })} /></div>
-                  {!own && <div><label className="form-label" htmlFor={"a-" + x.id}>Hora d&apos;arribada</label><input id={"a-" + x.id} type="time" className="field-input form-field" value={x.arriveTime} onChange={(e) => setTransport(x.id, { arriveTime: e.target.value })} /></div>}
-                </div>
-                {timeHint(x)}
+                {!back && when(x)}
               </PlaceField>
               {own && (
                 <>
-                  <RoadInfo from={point(x)} to={goal(x)} ready={pointReady(x)} value={x} onChange={(v) => setTransport(x.id, v)} />
+                  <RoadInfo from={point(x)} to={goal(x)} ready={pointReady(x)} value={x} onChange={(v) => setTransport(x.id, v)}>{estimate(x)}</RoadInfo>
                   <TripSeats vehicle={x} riders={riders} people={people} whereIs={whereIs}
                     onSeats={(n) => setTransport(x.id, { seats: n })} onDriver={(n) => seat(x, 0, n)} onPassengers={(l) => setPassengers(x, l)} />
                 </>
               )}
               {!own && (
-                <div className="trip-car-people">
-                  <PassengerPicker id={"p-" + x.id} passengers={riders} candidates={people} free={Infinity} where={(n) => (riders.includes(n) ? "" : whereIs(n))} onChange={(l) => setPassengers(x, l)} />
-                </div>
+                <>
+                  <div className="trip-car-people">
+                    <PassengerPicker id={"p-" + x.id} passengers={riders} candidates={people} free={Infinity} where={(n) => (riders.includes(n) ? "" : whereIs(n))} onChange={(l) => setPassengers(x, l)} />
+                  </div>
+                  <TripRiders passengers={riders} />
+                </>
               )}
               {hasTickets(x.mode) && (
                 <TripTickets bandId={data.bandId} tickets={x.tickets || []} onBusy={(d) => setUploading((n) => n + d)}

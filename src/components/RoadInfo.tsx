@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { calcDistanceAction } from "@/app/(app)/rutes/actions";
 import { formatMinutes, kmKeyFor, type TripPlace, type TripTransport } from "@/lib/trips";
 
@@ -8,8 +8,9 @@ export type RoadValue = Pick<TripTransport, "km" | "minutes" | "kmSource" | "kmK
 
 // Km i durada d'un vehicle, orientatius: es calculen sols quan hi ha les dues
 // adreces i cada cop que en canvia una.
-export default function RoadInfo({ from, to, ready, value, onChange }: {
+export default function RoadInfo({ from, to, ready, value, onChange, children }: {
   from: TripPlace; to: TripPlace; ready: boolean; value: RoadValue; onChange: (v: RoadValue) => void;
+  children?: ReactNode; // una fila més, sota la durada (l'hora estimada d'una tornada)
 }) {
   const key = kmKeyFor(from, to);
   const [attempt, setAttempt] = useState(0);
@@ -40,6 +41,7 @@ export default function RoadInfo({ from, to, ready, value, onChange }: {
           <>
             <div className="trip-road-row"><span>Quilòmetres</span><b>{value.kmSource === "aprox" ? "≈ " : ""}{value.km} km</b></div>
             {value.minutes != null && <div className="trip-road-row"><span>Durada aproximada per carretera</span><b>{formatMinutes(value.minutes)}</b></div>}
+            {children}
             <div className="t-dim trip-road-note">{value.kmSource === "aprox" && "És una estimació: no s'ha trobat la ruta exacta. "}Amb trànsit o parades pot ser més.</div>
           </>
         )}

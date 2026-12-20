@@ -45,7 +45,7 @@ export function TripStop({ label, time, place, schedule = [] }: { label: string;
 // vehicles (d'on i quan surten i qui hi va) i, a sota, on s'arriba i a quina
 // hora, amb els horaris del full de ruta plegats. Una tornada va al revés: a
 // dalt, d'on surt tothom, i a cada vehicle, on arriba. La mateixa a la fitxa del bolo, al "dia de bolo" i a Rutes.
-export default function TripCard({ trip: t, concerts, everyone, myName = "", canEdit = false, navApp, allTrips, actions, onEdit, opening = false, hideGig = false }: {
+export default function TripCard({ trip: t, concerts, everyone, myName = "", canEdit = false, navApp, allTrips, actions, onEdit, opening = false, hideGig = false, fold = false }: {
   trip: Trip;
   concerts: TripConcert[];
   everyone: string[];
@@ -56,7 +56,8 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
   actions?: ReactNode;
   onEdit?: () => void; // llapis al costat de l'estat
   opening?: boolean;
-  hideGig?: boolean; // el bolo ja surt a fora, entre l'anada i la tornada (TripList)
+  hideGig?: boolean;
+  fold?: boolean; // cada vehicle plegat: icona, hora, lloc i nom; la resta, en desplegar-lo // el bolo ja surt a fora, entre l'anada i la tornada (TripList)
 }) {
   const e = tripEnds(t, concerts);
   const people = tripPeople(t, concerts, everyone);
@@ -93,36 +94,62 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
     // lloc. En una tornada ja és a dalt: només es diu si en té una de diferent.
     const at = own && (!back || (x.departTime === t.departTime && !day)) ? "" : x.departTime;
     const when = [(day || at) && ["surt", day && `el ${day}`, at && `a les ${at}`].filter(Boolean).join(" "), x.arriveTime && `arriba a les ${x.arriveTime}`].filter(Boolean).join(" · ");
+    const placeLine = (
+      <div className={"trip-meeting-place" + (place.name || placeQ ? "" : " t-dim")}>
+        <Icon name="pin" /><span className="sr-only">{placeName}: </span>
+        {place.name || placeQ ? <b>{place.name || placeQ}</b> : <span>{placeName} per decidir</span>}
+      </div>
+    );
+    const details = (
+      <>
+        {place.name && placeQ && placeQ !== place.name && <div className="t-dim trip-address">{placeQ}</div>}
+        {when && <div className="trip-transport-when">{when.charAt(0).toUpperCase() + when.slice(1)}</div>}
+        {km && <div className="trip-km" title={x.kmSource === "aprox" ? "Estimació a partir de la distància en línia recta" : undefined}>{km}</div>}
+      </>
+    );
+    const rest = (
+      <>
+        <div className="trip-people">
+          {own && x.driver ? person(x.driver, true)
+            : own && riders.length ? <span className="trip-person t-dim"><Icon name="wheel" /> Per decidir</span> : null}
+          {passengers.map((n) => person(n))}
+          {!riders.length && !x.driver && <span className="t-dim">Encara no hi va ningú</span>}
+        </div>
+        {x.notes && <div className="t-dim trip-note">{x.notes}</div>}
+        {!!x.tickets?.length && (
+          <div className="trip-ticket-links">
+            {x.tickets.map((k) => <a key={k.id} href={`/api/file/${k.id}`} target="_blank" rel="noreferrer"><Icon name="file" /> {k.name}</a>)}
+          </div>
+        )}
+        {own && fromQ && toQ && (
+          <div><a className="btn-outline trip-btn trip-map" href={directionsHref(navApp, fromQ, toQ)} target="_blank" rel="noreferrer">Obre la ruta al navegador</a></div>
+        )}
+      </>
+    );
+    const seatsNote = x.seats ? `${riders.length} de ${x.seats} places` : "";
+    // Plegat: icona, hora, lloc i nom del vehicle. La resta, en desplegar-lo.
+    if (fold) return (
+      <details key={x.id} className={"trip-transport trip-fold" + (mine === x.id ? " mine" : "")}>
+        <summary className="trip-fold-head">
+          <span className="trip-transport-icon" aria-hidden="true"><Icon name={m.icon} /></span>
+          <span className="trip-time"><span className="sr-only">Sortida: </span>{x.departTime || "--:--"}</span>
+          <span className="trip-fold-what">{placeLine}<span className="trip-transport-name">{x.name || m.label}</span></span>
+        </summary>
+        <div className="trip-transport-main trip-fold-body">
+          {(x.name || seatsNote) && <div className="trip-transport-name">{m.label}{seatsNote && <span className="t-dim"> · {seatsNote}</span>}</div>}
+          {details}
+          {rest}
+        </div>
+      </details>
+    );
     return (
       <div key={x.id} className={"trip-transport" + (mine === x.id ? " mine" : "")}>
         <span className="trip-transport-icon" aria-hidden="true"><Icon name={m.icon} /></span>
-        <div className="trip-transport-name">{m.label}{x.name ? <span className="t-dim"> · {x.name}</span> : null}{x.seats ? <span className="t-dim"> · {riders.length} de {x.seats} places</span> : null}</div>
+        <div className="trip-transport-name">{m.label}{x.name ? <span className="t-dim"> · {x.name}</span> : null}{seatsNote ? <span className="t-dim"> · {seatsNote}</span> : null}</div>
         {own && !back && <span className="trip-time"><span className="sr-only">Sortida: </span>{x.departTime || "--:--"}</span>}
         <div className="trip-transport-main">
-          <div className="trip-meeting">
-            <div className={"trip-meeting-place" + (place.name || placeQ ? "" : " t-dim")}>
-              <Icon name="pin" /><span className="sr-only">{placeName}: </span>
-              {place.name || placeQ ? <b>{place.name || placeQ}</b> : <span>{placeName} per decidir</span>}
-            </div>
-            {place.name && placeQ && placeQ !== place.name && <div className="t-dim trip-address">{placeQ}</div>}
-            {when && <div className="trip-transport-when">{when.charAt(0).toUpperCase() + when.slice(1)}</div>}
-            {km && <div className="trip-km" title={x.kmSource === "aprox" ? "Estimació a partir de la distància en línia recta" : undefined}>{km}</div>}
-          </div>
-          <div className="trip-people">
-            {own && x.driver ? person(x.driver, true)
-              : own && riders.length ? <span className="trip-person t-dim"><Icon name="wheel" /> Per decidir</span> : null}
-            {passengers.map((n) => person(n))}
-            {!riders.length && !x.driver && <span className="t-dim">Encara no hi va ningú</span>}
-          </div>
-          {x.notes && <div className="t-dim trip-note">{x.notes}</div>}
-          {!!x.tickets?.length && (
-            <div className="trip-ticket-links">
-              {x.tickets.map((k) => <a key={k.id} href={`/api/file/${k.id}`} target="_blank" rel="noreferrer"><Icon name="file" /> {k.name}</a>)}
-            </div>
-          )}
-          {own && fromQ && toQ && (
-            <div><a className="btn-outline trip-btn trip-map" href={directionsHref(navApp, fromQ, toQ)} target="_blank" rel="noreferrer">Obre la ruta al navegador</a></div>
-          )}
+          <div className="trip-meeting">{placeLine}{details}</div>
+          {rest}
         </div>
       </div>
     );

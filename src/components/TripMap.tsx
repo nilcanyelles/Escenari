@@ -33,10 +33,17 @@ function tripGeo(lines: TripLine[], trips: Trip[], concerts: TripConcert[]) {
 // Mapa d'uns viatges: el camí de cada vehicle (la carretera real; puntejat si
 // va per un altre mitjà o no se'n sap el traçat) sobre un mapa amb carreteres i
 // poblacions. La biblioteca de mapes només es descarrega quan se n'obre un.
-export default function TripMap({ lines, trips, concerts }: { lines: TripLine[]; trips: Trip[]; concerts: TripConcert[] }) {
+export default function TripMap({ lines, trips, concerts, spot }: {
+  lines: TripLine[]; trips: Trip[]; concerts: TripConcert[];
+  spot?: { at: [number, number]; label: string } | null; // sense cap traçat: on és l'esdeveniment
+}) {
   const box = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<"wait" | "ready" | "failed">("wait");
   const geo = tripGeo(lines, trips, concerts);
+  if (!lines.length && spot) {
+    geo.labels = [spot.label];
+    geo.places.features = [{ type: "Feature", properties: { label: spot.label, gig: true, east: false }, geometry: { type: "Point", coordinates: spot.at } }];
+  }
 
   useEffect(() => {
     let map: LiveMap | null = null, alive = true;
@@ -47,8 +54,10 @@ export default function TripMap({ lines, trips, concerts }: { lines: TripLine[];
       if (!alive || !box.current) return;
       const bounds = new gl.LngLatBounds();
       lines.forEach((l) => l.line.forEach((p) => bounds.extend(p)));
+      // Un sol lloc: prou a prop per veure-hi els pobles i les carreteres del voltant.
+      const view = lines.length ? { bounds } : { center: spot!.at, zoom: 11 };
       const m = map = new gl.Map({
-        container: box.current, style: DARK_MAP, bounds, attributionControl: false,
+        container: box.current, style: DARK_MAP, ...view, attributionControl: false,
         fitBoundsOptions: { padding: { top: 34, bottom: 40, left: 46, right: 46 }, maxZoom: 13 },
         dragRotate: false, pitchWithRotate: false, touchPitch: false,
         // Passar-hi el dit o la roda mou la pàgina, no el mapa.
@@ -99,7 +108,7 @@ export default function TripMap({ lines, trips, concerts }: { lines: TripLine[];
     return () => { alive = false; window.clearTimeout(timer); map?.remove(); };
     // "lines" només canvia en tornar a demanar els traçats.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lines]);
+  }, [lines, spot]);
 
   if (state === "failed") return <TripSketch lines={lines} trips={trips} concerts={concerts} />;
   return (

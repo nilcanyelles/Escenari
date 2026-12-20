@@ -3,11 +3,11 @@
 import Dropdown from "@/components/Dropdown";
 import Icon from "@/components/Icon";
 import PassengerPicker from "@/components/PassengerPicker";
-import { MAX_SEATS, seatPlan, seatRows, type TripTransport } from "@/lib/trips";
+import { MAX_SEATS, seatPlan, type TripTransport } from "@/lib/trips";
 
-// Places d'un cotxe o furgoneta, dibuixades vistes des de dalt (la part de
-// davant, a dalt). El dibuix només ho mostra: qui condueix i els passatgers es
-// trien a sota. El primer seient, davant a l'esquerra, és el de qui condueix.
+// Places d'un cotxe o furgoneta: quantes n'hi ha, qui condueix i qui hi va. A
+// sota, en bombolles, qui ja hi va: qui condueix, amb el volant. La primera
+// plaça és la de qui condueix.
 export default function TripSeats({ vehicle: x, riders, people, whereIs, onSeats, onDriver, onPassengers }: {
   vehicle: TripTransport; riders: string[]; people: string[];
   whereIs: (name: string) => string; // on va ara qui no és en aquest vehicle, o ""
@@ -20,13 +20,6 @@ export default function TripSeats({ vehicle: x, riders, people, whereIs, onSeats
   // On va ara qui no és passatger d'aquest vehicle, per saber si el mous d'un altre.
   const where = (n: string) => (riders.includes(n) ? "" : whereIs(n));
 
-  // Al seient hi cap el nom de pila; amb dos d'iguals, també la inicial del cognom.
-  const shortName = (name: string) => {
-    const [first, ...more] = name.trim().split(/\s+/);
-    const twin = people.some((n) => n !== name && n.trim().split(/\s+/)[0].toLowerCase() === first.toLowerCase());
-    return twin && more.length ? `${first} ${more[more.length - 1][0]}.` : first;
-  };
-
   return (
     <div className="trip-seats">
       <div className="trip-seats-count">
@@ -34,21 +27,6 @@ export default function TripSeats({ vehicle: x, riders, people, whereIs, onSeats
         <input id={id} type="number" min="1" max={MAX_SEATS} inputMode="numeric" className="field-input form-field" value={x.seats ?? ""}
           onChange={(e) => { const n = Math.round(Number(e.target.value)); onSeats(n >= 1 ? Math.min(n, MAX_SEATS) : null); }} />
         <span className="t-dim trip-road-note">Comptant qui condueix. {x.seats != null && `${seats.filter(Boolean).length} de ${x.seats} ocupades.`}</span>
-      </div>
-
-      <div className={"trip-car" + (x.mode === "furgoneta" ? " van" : "")} role="img" aria-label={`Vehicle amb ${seats.length} places, ${seats.filter(Boolean).length} d'ocupades`}>
-        <span className="trip-car-glass" />
-        {seatRows(x.mode, seats.length).map((row) => (
-          <div key={row[0]} className="trip-car-row">
-            {row.map((i) => (
-              <div key={i} className={"trip-car-seat" + (seats[i] ? " taken" : "")} title={seats[i] || undefined}>
-                {i === 0 && <Icon name="wheel" />}
-                {seats[i] ? <span className="trip-car-name">{shortName(seats[i])}</span> : i > 0 && <span>{i}</span>}
-              </div>
-            ))}
-          </div>
-        ))}
-        <span className="trip-car-glass back" />
       </div>
 
       <div className="trip-car-people">
@@ -59,7 +37,19 @@ export default function TripSeats({ vehicle: x, riders, people, whereIs, onSeats
         </Dropdown>
         <PassengerPicker id={id} passengers={passengers} candidates={people.filter((n) => n !== seats[0])} free={free} where={where} onChange={onPassengers} />
       </div>
+      <TripRiders driver={seats[0]} passengers={passengers} />
       {left.length > 0 && <div className="trip-place-hint warn">Sense plaça: {left.join(", ")}.</div>}
+    </div>
+  );
+}
+
+// Qui va en un vehicle, en bombolles: qui condueix (si n'hi ha) amb el volant.
+export function TripRiders({ driver = "", passengers }: { driver?: string; passengers: string[] }) {
+  if (!driver && !passengers.length) return null;
+  return (
+    <div className="trip-people trip-riders">
+      {driver && <span className="trip-person" title="Condueix"><Icon name="wheel" /><span className="sr-only">Condueix: </span> {driver}</span>}
+      {passengers.map((n) => <span key={n} className="trip-person">{n}</span>)}
     </div>
   );
 }

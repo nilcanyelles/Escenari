@@ -6,7 +6,7 @@ import { normalize } from "./text";
 import { defaultRouteSheet, withLiveConcertStart, type RouteSheet } from "./route-sheet";
 import { geocodeCitiesCached, haversineKm, type LatLon } from "./geocode";
 import {
-  arrivalPoint, canSeeTrip, cleanPlace, compareTrips, concertPeople, EMPTY_PLACE, isOwnVehicle, isVerified, meetingPoint,
+  arrivalPoint, canSeeTrip, cleanPlace, compareTrips, concertPeople, concertPlace, EMPTY_PLACE, placeLabel, isOwnVehicle, isVerified, meetingPoint,
   type BandTrips, type KmSource, type Trip, type TripConcert, type TripPhase, type TripPlace,
 } from "./trips";
 
@@ -124,7 +124,7 @@ export async function getBandTrips(bandId: string, access: BandAccess): Promise<
 // cercador s'ha equivocat i mana la població.
 const MAX_KM_FROM_CITY = 40;
 const located = new Map<string, LatLon>(); // adreces ja buscades
-async function locate(p: TripPlace): Promise<LatLon | null> {
+export async function locate(p: TripPlace): Promise<LatLon | null> {
   if (isVerified(p)) return { lat: p.lat!, lon: p.lon! };
   const city = (p.city || "").split(",")[0].trim();
   const cityCoord = city ? (await geocodeCitiesCached([city]))[city] : null;
@@ -243,6 +243,14 @@ export async function tripLines(trips: Trip[], concerts: TripConcert[]): Promise
     return { tripId: t.id, transportId: x.id, road: !!road, from, to, line: road || [[from.lon, from.lat], [to.lon, to.lat]] };
   })));
   return lines.filter((l): l is TripLine => !!l);
+}
+
+// On és un esdeveniment, per marcar-lo al mapa quan encara no té cap viatge.
+export async function concertSpot(id: string): Promise<{ at: [number, number]; label: string } | null> {
+  const c = (await db().query("select venue, address, city, coalesce(kind, 'bolo') as kind from concerts where id=$1", [id])).rows[0];
+  if (!c) return null;
+  const place = concertPlace(c), p = await locate(place).catch(() => null);
+  return p && { at: [p.lon, p.lat], label: placeLabel(place) };
 }
 
 // Només el que cal a l'inici del grup: els viatges dels propers esdeveniments
