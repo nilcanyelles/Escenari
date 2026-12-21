@@ -8057,3 +8057,22 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
   .mobile-topnav .topnav-item .nav-icon { display: none; }
   .mobile-topnav .topnav-item { padding: 8px 6px; font-size: 12.5px; }
 }
+/* Pòster del bolo: data curta i la icona del tram del dia al costat. */
+.cd-poster-date-short { display: flex; align-items: center; justify-content: center; gap: 10px; font-variant-numeric: tabular-nums; }
+.day-part-icon { display: inline-grid; place-items: center; cursor: help; }
+.day-part-icon svg { display: block; }
+
+/* Mòbil: totes les finestres emergents aprofiten la pantalla, amb el marge
+   (per fora) i el farciment (per dins) al mínim. */
+@media (max-width: 640px) {
+  .modal-overlay { padding: 6px; gap: 6px; }
+  .modal { width: 100% !important; max-width: 100% !important; max-height: calc(100dvh - 12px); border-radius: 12px; }
+  .modal:not(.concert-modal):not(.rs-doc-modal) { padding: 14px 12px !important; }
+  .modal-head { margin-bottom: 12px; }
+  .modal-foot { margin-top: 12px; }
+  .concert-modal .modal-form { padding: 0 12px 14px; }
+  .concert-modal .cf-sticky-header { padding: 14px 12px 0; }
+  .route-modal-panel { padding: 14px 12px; }
+  .route-modal-close { top: 10px; right: 10px; }
+  .trip-map-modal-box { width: calc(100vw - 12px); height: calc(100dvh - 12px); }
+}
