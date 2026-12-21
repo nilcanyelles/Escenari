@@ -258,3 +258,21 @@ export async function deleteGroupingAction(kind: "ruta" | "gira", id: string): P
   await db().query(`delete from ${table} where id=$1`, [id]);
   revalidate();
 }
+
+// Quedar-se a dormir a l'allotjament del full de ruta d'un bolo (o deixar-ho
+// de fer): surt al recorregut dels viatges, entre el bolo i la tornada. Només
+// canvia aquesta marca de l'allotjament; la resta del full de ruta, tal com és.
+export async function setHotelStayAction(concertId: string, stay: boolean): Promise<{ error?: string }> {
+  await requireConcertAccess(concertId, "events");
+  const row = (await db().query("select route_sheet from concerts where id=$1", [concertId])).rows[0];
+  const rs = row?.route_sheet;
+  const list = Array.isArray(rs?.hospitalitat) ? rs.hospitalitat : [];
+  const i = list.findIndex((it: { label?: string }) => ["allotjament", "hotel"].includes(String(it?.label || "").trim().toLowerCase()));
+  if (i < 0) return { error: "El full de ruta d'aquest bolo no té allotjament." };
+  await db().query(
+    "update concerts set route_sheet = jsonb_set(route_sheet, array['hospitalitat', $2::text, 'stay'], to_jsonb($3::boolean)) where id=$1",
+    [concertId, String(i), !!stay]);
+  revalidate();
+  revalidatePath("/grup");
+  return {};
+}

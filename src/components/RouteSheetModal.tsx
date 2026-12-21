@@ -9,6 +9,7 @@ import {
 } from "@/lib/route-sheet";
 import { saveRouteSheetAction } from "@/app/(app)/concerts/actions";
 import ContactAutocomplete from "@/components/ContactAutocomplete";
+import { PhaseHighlight } from "@/components/RouteSheetFields";
 
 type Section = "lloc" | "contacts" | "schedule" | "hospitalitat" | "tecnic";
 type DragInfo = { section: Section; index: number };
@@ -189,11 +190,14 @@ export default function RouteSheetModal({ concert, onClose, onOpenPreview, conta
   const phaseRows = rsf.schedule.map((ph, i) => (
     <div key={i} className="rs-phase-row" {...dragHandlers("schedule", i)}>
       <DragHandle onDragStart={() => setDragInfo({ section: "schedule", index: i })} />
-      <input className="field-input" type="text" placeholder="Fase" value={ph.phase}
+      <input className={"field-input" + (ph.highlight ? " rs-phase-hl" : "")} type="text" placeholder="Fase" value={ph.phase}
         onChange={(e) => updateSection("schedule", (arr) => arr.map((x, xi) => xi === i ? { ...x, phase: e.target.value } : x))} />
       <TimePairInput value={ph.start} onChange={(v) => updateSection("schedule", (arr) => arr.map((x, xi) => xi === i ? { ...x, start: v } : x))} />
       <TimePairInput value={ph.end} onChange={(v) => updateSection("schedule", (arr) => arr.map((x, xi) => xi === i ? { ...x, end: v } : x))} />
-      <button type="button" className="rs-mini-btn danger" title="Elimina" onClick={() => removeItem("schedule", i)}><XIcon /></button>
+      <div className="rs-phase-actions">
+        <PhaseHighlight on={!!ph.highlight} phase={ph.phase} onChange={(v) => updateSection("schedule", (arr) => arr.map((x, xi) => xi === i ? { ...x, highlight: v } : x))} />
+        <button type="button" className="rs-mini-btn danger" title="Elimina" onClick={() => removeItem("schedule", i)}><XIcon /></button>
+      </div>
     </div>
   ));
 

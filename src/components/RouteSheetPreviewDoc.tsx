@@ -294,7 +294,8 @@ export default function RouteSheetPreviewDoc({ concert }: { concert: Concert }) 
               {phases.map((ph, i) => {
                 const isConcert = /concert/i.test(ph.phase);
                 const dur = rsFormatDuration(ph.start, ph.end);
-                const strong: React.CSSProperties = isConcert ? { fontWeight: 700 } : {};
+                // Les fases ressaltades, en negreta, com el concert.
+                const strong: React.CSSProperties = isConcert || ph.highlight ? { fontWeight: 700 } : {};
                 const accent: React.CSSProperties = { color: isConcert ? RS_LABEL_COLOR : RS_VALUE_COLOR };
                 const plainColor: React.CSSProperties = isConcert ? {} : { color: RS_VALUE_COLOR };
                 return (

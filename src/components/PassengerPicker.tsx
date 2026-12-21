@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { isTyped, useTypeAhead } from "@/lib/use-type-ahead";
 
 // "Passatgers" de qualsevol vehicle: es veuen els noms i, en clicar, s'obre la
@@ -13,6 +13,11 @@ export default function PassengerPicker({ id, passengers, candidates, free, wher
 }) {
   const [open, setOpen] = useState(false);
   const waiting = candidates.filter((n) => !passengers.includes(n) && !where(n));
+  // Primer qui encara no té transport (i qui ja va en aquest); a baix de tot, en
+  // gris, qui ja té un altre transport, perquè ressaltin els que falten.
+  const elsewhere = (n: string) => !passengers.includes(n) && !!where(n);
+  const free1 = candidates.filter((n) => !elsewhere(n)), taken = candidates.filter(elsewhere);
+  const list = [...free1, ...taken];
   const toggle = (n: string) => onChange(passengers.includes(n) ? passengers.filter((p) => p !== n) : [...passengers, n]);
 
   // Amb la llista oberta, escriure el començament d'un nom el tria si és
@@ -21,10 +26,10 @@ export default function PassengerPicker({ id, passengers, candidates, free, wher
   const typeAhead = useTypeAhead();
   useEffect(() => { if (open) listRef.current?.focus({ preventScroll: true }); }, [open]);
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
-    const hit = isTyped(e) ? typeAhead(e.key, candidates) : null;
+    const hit = isTyped(e) ? typeAhead(e.key, list) : null;
     if (!hit) return;
     e.preventDefault();
-    const n = candidates[hit.index];
+    const n = list[hit.index];
     e.currentTarget.querySelectorAll<HTMLButtonElement>("[aria-pressed]")[hit.index]?.focus();
     if (hit.only && !passengers.includes(n) && free > 0) toggle(n);
   }
@@ -42,9 +47,14 @@ export default function PassengerPicker({ id, passengers, candidates, free, wher
             {passengers.length > 0 && <button type="button" className="trip-link" onClick={() => onChange([])}>Desmarca&apos;ls tots</button>}
             <button type="button" className="btn-outline trip-btn trip-seat-picker-close" onClick={() => setOpen(false)}>Fet</button>
           </div>
-          {candidates.map((n) => {
+          {list.map((n, i) => {
             const on = passengers.includes(n), w = on ? "" : where(n);
-            return <button key={n} type="button" aria-pressed={on} disabled={!on && free <= 0} className={"cd-dropdown-item" + (on ? " active" : "")} onClick={() => toggle(n)}>{n}{w && <span className="t-dim"> · {w}</span>}</button>;
+            return (
+              <Fragment key={n}>
+                {i === free1.length && <div className="trip-passenger-sep">Ja tenen transport</div>}
+                <button type="button" aria-pressed={on} disabled={!on && free <= 0} className={"cd-dropdown-item" + (on ? " active" : "") + (w ? " elsewhere" : "")} onClick={() => toggle(n)}>{n}{w && <span> · {w}</span>}</button>
+              </Fragment>
+            );
           })}
           {free <= 0 && <div className="t-dim trip-road-note">No queden places de passatger.</div>}
         </div>

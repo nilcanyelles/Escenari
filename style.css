@@ -1232,6 +1232,11 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .rs-hotel-checkinout-item .rs-time-pair { width: 110px; }
 .rs-contact-row { display: grid; grid-template-columns: 18px 1fr 1fr 1fr 1fr auto; gap: 8px; align-items: center; }
 .rs-phase-row { display: grid; grid-template-columns: 18px 1.4fr 0.85fr 0.85fr auto; gap: 8px; align-items: center; }
+/* Ressaltar una fase: el botó B al costat d'eliminar, i la fase en negreta. */
+.rs-phase-actions { display: flex; align-items: center; gap: 2px; }
+.rs-phase-hl-btn { font-weight: 800; font-size: 13px; font-family: inherit; }
+.rs-phase-hl-btn.on { color: var(--accent-text); background: color-mix(in oklab, var(--accent) 22%, transparent); }
+.rs-phase-row .field-input.rs-phase-hl { font-weight: 700; }
 .rs-time-pair { display: flex; align-items: center; }
 .rs-time-box { width: 100%; min-width: 0; color-scheme: dark; font-family: inherit; }
 .rs-time-box::-webkit-calendar-picker-indicator {
@@ -4453,6 +4458,7 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
   font-weight: 700;
 }
 .dia-sched-row { display: flex; gap: 12px; align-items: baseline; font-size: 14px; flex-wrap: wrap; }
+.dia-sched-row.hl { font-weight: 700; }
 .dia-sched-time { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--accent-text); min-width: 96px; }
 .dia-contact-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .dia-contact-btns { display: flex; align-items: center; gap: 6px; }
@@ -6784,6 +6790,7 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .bento-next-sched { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 14px; }
 .bento-next-sched-row { display: flex; justify-content: center; gap: 8px; font-size: 13px; color: var(--text-muted); }
 .bento-next-sched-row b { color: var(--text-dim); font-weight: 700; }
+.bento-next-sched-row.hl span { font-weight: 700; color: var(--text-dim); }
 .bento-next-actions { display: flex; justify-content: center; gap: 10px; }
 .bento-next-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; padding: 0; border-radius: 50%; text-decoration: none; }
 .bento-next-icon-btn.on { background: oklch(0.68 0.19 290 / 0.22); border-color: var(--accent); color: var(--accent-text); }
@@ -7336,6 +7343,7 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
   .rs-field-row, .rs-repeater[data-rs-section="lloc"] .rs-field-row { grid-template-columns: 18px 1fr 22px; }
   .rs-field-row > :nth-child(3) { grid-column: 2; }
   .rs-contact-row, .rs-phase-row { grid-template-columns: 18px 1fr 22px !important; }
+  .rs-phase-row { grid-template-columns: 18px 1fr auto !important; }
   .rs-contact-row > *:not(:first-child):not(:last-child), .rs-phase-row > *:not(:first-child):not(:last-child) { grid-column: 2; }
   .rs-phase-header-inner { display: none; }
   .cd-info-grid { gap: 10px; }
@@ -7798,6 +7806,7 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
 .trip-phase { display: flex; flex-wrap: wrap; gap: 2px 12px; overflow-wrap: anywhere; }
 .trip-phase span { min-width: 92px; color: var(--accent-text); font-variant-numeric: tabular-nums; }
 .trip-phase b { font-weight: 500; }
+.trip-phase.hl, .trip-phase.hl b { font-weight: 700; }
 .trip-end { display: grid; grid-template-columns: 52px 1fr auto; gap: 10px; align-items: baseline; font-size: 15px; overflow-wrap: anywhere; }
 .trip-time { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--accent-text); }
 .trip-address, .trip-note { font-size: 12.5px; margin-top: 2px; }
@@ -7809,10 +7818,11 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
 .trip-fold-head::-webkit-details-marker { display: none; }
 .trip-fold-head::after { content: "›"; grid-column: 3; grid-row: 1 / span 2; padding: 0 4px; color: var(--text-muted); font-size: 20px; line-height: 1; transform: rotate(90deg); transition: transform .15s; }
 .trip-fold[open] > .trip-fold-head::after { transform: rotate(-90deg); }
-.trip-fold-head > .trip-transport-icon { grid-row: 1; }
-.trip-fold-head > .trip-time { grid-row: 2; grid-column: 1; font-size: 15px; }
-.trip-fold-what { grid-column: 2; grid-row: 1 / span 2; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.trip-fold-what .trip-transport-name { font-weight: 400; color: var(--text-dim); }
+/* Plegat: a dalt, l'hora al costat del lloc; a sota, la icona al costat del nom del vehicle. */
+.trip-fold-head > .trip-time { grid-row: 1; grid-column: 1; font-size: 15px; }
+.trip-fold-head > .trip-meeting-place { grid-row: 1; grid-column: 2; min-width: 0; }
+.trip-fold-head > .trip-transport-icon { grid-row: 2; grid-column: 1; }
+.trip-fold-head > .trip-transport-name { grid-row: 2; grid-column: 2; font-weight: 400; color: var(--text-dim); }
 .trip-fold-body { margin: 10px 0 0 62px; }
 .trip-transport-icon { font-size: 18px; line-height: 1; align-self: center; }
 .trip-transport .trip-time { font-size: 15px; }
@@ -7854,8 +7864,9 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
 .trip-modal input[type="date"], .trip-modal input[type="time"] { color-scheme: dark; min-width: 0; width: 100%; }
 .trip-riders { gap: 6px; }
 .trip-seats { display: flex; flex-direction: column; gap: 12px; }
-.trip-seats-count { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 4px 12px; align-items: center; }
-.trip-seats-count label { grid-column: 1 / -1; }
+.trip-seats-count { display: flex; align-items: center; gap: 10px; }
+.trip-seats-count label { margin: 0; font-size: 14px; color: var(--text-dim); }
+.trip-seats-count input { width: 64px; flex: none; text-align: center; }
 /* Rodes: dues per banda, mig amagades darrere la carrosseria. */
 /* Respatller */
 .trip-car-people { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 14px; align-items: center; font-size: 14px; }
@@ -7868,6 +7879,9 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
 .trip-passenger-list:focus { outline: none; }
 .trip-passenger-list .cd-dropdown-item { align-self: flex-start; width: auto; max-width: 100%; overflow-wrap: anywhere; }
 .trip-passenger-list .cd-dropdown-item.active { background: color-mix(in oklab, var(--accent) 18%, transparent); }
+.trip-passenger-list .cd-dropdown-item:not(.active):not(.elsewhere) { color: var(--text); font-weight: 500; }
+.trip-passenger-list .cd-dropdown-item.elsewhere, .trip-option-taken { color: var(--text-faint); opacity: 0.7; font-weight: 400; }
+.trip-passenger-sep { margin: 8px 0 2px; padding-top: 8px; border-top: 1px solid var(--border-soft); font-size: 11.5px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-faint); }
 .trip-passenger-list .cd-dropdown-item:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
 .trip-passenger-all { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding-bottom: 6px; }
 .trip-passenger-all .trip-btn { margin-left: auto; }
@@ -7876,6 +7890,8 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
 .trip-add-vehicle.big { margin: 18px 0; padding: 20px 36px; font-size: 17px; }
 .trip-add-vehicle.big span { font-size: 24px; line-height: 1; }
 .trip-pick-vehicle { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px; border: 1px solid var(--border-soft); border-radius: var(--radius-sm); }
+.trip-pick-head { position: relative; align-self: stretch; display: flex; justify-content: center; align-items: center; }
+.trip-pick-head .cf-head-close { position: absolute; right: -6px; top: 50%; transform: translateY(-50%); }
 .trip-pick-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .trip-pick-grid button { min-width: 130px; padding: 12px 16px; }
 .trip-tickets { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
@@ -7952,3 +7968,10 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
   .modal.trip-modal { padding: 18px; }
   .route-pick-note { display: none; }
 }
+
+/* La nit a l'allotjament, al recorregut dels viatges: un llit en lloc de l'hora. */
+.trip-gig > .trip-stay { padding: 12px 16px; margin: 0 -16px; border: 1px solid var(--border-soft); border-radius: var(--radius); background: var(--surface-2, rgba(255,255,255,0.03)); }
+.trip-stay-icon { display: inline-flex; align-items: center; color: var(--accent-text); }
+.trip-stay-icon svg { width: 24px; height: 24px; stroke-width: 2; }
+.trip-stay-info { display: flex; flex-direction: column; gap: 6px; }
+.trip-stay-info .trip-link { align-self: flex-start; }

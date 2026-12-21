@@ -39,7 +39,7 @@ export type LlocItem = {
   actuacio?: boolean;
 };
 export type ContactItem = { role: string; name: string; phone: string; company: string };
-export type ScheduleItem = { phase: string; start: string; end: string };
+export type ScheduleItem = { phase: string; start: string; end: string; highlight?: boolean }; // highlight: ressaltada, surt en negreta
 export type HospitalitatItem = {
   label: string; value: string; included?: boolean;
   // location: l'adreça; lat/lon, si s'ha triat del cercador o d'un enllaç.
@@ -48,6 +48,9 @@ export type HospitalitatItem = {
   // Qui gestiona l'allotjament — al formulari públic de regidor, si és el
   // grup, només se'n veu el nom (vegeu HotelBlock a RouteSheetFields.tsx).
   arrangedBy?: "grup" | "promotor";
+  // S'hi queden a dormir: la nit a l'allotjament surt al recorregut dels viatges
+  // del bolo, entre el bolo i la tornada (vegeu setHotelStayAction).
+  stay?: boolean;
 };
 // "status" només s'usa per al camp especial "Contra rider": l'estat
 // d'aprovació, en un cicle de 3 (mai desat com a opció predeterminada, és
@@ -143,7 +146,7 @@ export function stripSectionForDefault<K extends keyof RouteSheet>(section: K, i
     return (items as ContactItem[]).map((it) => ({ role: it.role, name: "", phone: "", company: "" })) as RouteSheet[K];
   }
   if (section === "schedule") {
-    return (items as ScheduleItem[]).map((it) => ({ phase: it.phase, start: "", end: "" })) as RouteSheet[K];
+    return (items as ScheduleItem[]).map((it) => ({ phase: it.phase, start: "", end: "", ...(it.highlight ? { highlight: true } : {}) })) as RouteSheet[K];
   }
   if (section === "hospitalitat") {
     return (items as HospitalitatItem[]).map((it) => ({
@@ -186,10 +189,14 @@ export function normalizeRouteSheet(rs: RouteSheet | null | undefined, c: { venu
     it.value = "";
   });
   out.llocNotes = notes.join("\n");
-  out.contacts = out.contacts && out.contacts.length ? out.contacts : def.contacts;
-  out.schedule = out.schedule && out.schedule.length ? out.schedule : def.schedule;
-  out.hospitalitat = out.hospitalitat && out.hospitalitat.length ? out.hospitalitat : def.hospitalitat;
-  out.tecnic = out.tecnic && out.tecnic.length ? out.tecnic : def.tecnic;
+  // Una secció desada sense cap camp és que s'han esborrat tots expressament
+  // (no hi ha res a dir): es queda buida, sense tornar-hi els de per defecte.
+  const cleared = (k: "contacts" | "schedule" | "hospitalitat" | "tecnic") => Array.isArray(out[k]) && out[k].length === 0;
+  const wasCleared = { hospitalitat: cleared("hospitalitat"), tecnic: cleared("tecnic") };
+  out.contacts = Array.isArray(out.contacts) ? out.contacts : def.contacts;
+  out.schedule = Array.isArray(out.schedule) ? out.schedule : def.schedule;
+  out.hospitalitat = Array.isArray(out.hospitalitat) ? out.hospitalitat : def.hospitalitat;
+  out.tecnic = Array.isArray(out.tecnic) ? out.tecnic : def.tecnic;
 
   // Abans de tornar a afegir qualsevol d'aquests camps "sempre presents per
   // defecte" que falti, es comprova que no s'hagi eliminat expressament —
@@ -207,7 +214,7 @@ export function normalizeRouteSheet(rs: RouteSheet | null | undefined, c: { venu
     seenAllotjament = true;
     return true;
   });
-  if (!seenAllotjament && !isRemoved("hospitalitat", "allotjament")) out.hospitalitat = out.hospitalitat.concat([def.hospitalitat[def.hospitalitat.length - 1]]);
+  if (!seenAllotjament && !wasCleared.hospitalitat && !isRemoved("hospitalitat", "allotjament")) out.hospitalitat = out.hospitalitat.concat([def.hospitalitat[def.hospitalitat.length - 1]]);
 
   let seenPantallaLed = false;
   out.tecnic = out.tecnic.filter((it) => {
@@ -217,7 +224,7 @@ export function normalizeRouteSheet(rs: RouteSheet | null | undefined, c: { venu
     seenPantallaLed = true;
     return true;
   });
-  if (!seenPantallaLed && !isRemoved("tecnic", "pantalla led")) out.tecnic = out.tecnic.concat([def.tecnic[def.tecnic.length - 1]]);
+  if (!seenPantallaLed && !wasCleared.tecnic && !isRemoved("tecnic", "pantalla led")) out.tecnic = out.tecnic.concat([def.tecnic[def.tecnic.length - 1]]);
 
   // Camps nous que un full de ruta ja desat abans de la seva existència no
   // té: s'afegeixen (un cop) al final, mai duplicats — tret que l'usuari ja
@@ -228,7 +235,7 @@ export function normalizeRouteSheet(rs: RouteSheet | null | undefined, c: { venu
     if (def2) out.lloc = out.lloc.concat([def2]);
   }
   const hasBackline = out.tecnic.some((it) => it.label && it.label.trim().toLowerCase() === "backline");
-  if (!hasBackline && !isRemoved("tecnic", "backline")) {
+  if (!hasBackline && !wasCleared.tecnic && !isRemoved("tecnic", "backline")) {
     const def3 = def.tecnic.find((it) => it.label.trim().toLowerCase() === "backline");
     if (def3) out.tecnic = out.tecnic.concat([def3]);
   }
@@ -284,67 +291,74 @@ export function withLiveConcertStart(schedule: ScheduleItem[] | undefined, exact
   );
 }
 
-function rsAllFilled<T extends Record<string, unknown>>(items: T[] | undefined, fields: (keyof T)[]): boolean {
-  return !!(items && items.length) && items.every((it) => fields.every((f) => it[f] && String(it[f]).trim()));
+// Què compta per tenir el full de ruta complet, secció per secció. Un sol
+// criteri per a tot arreu: el comptador de cada secció de l'editor (i del
+// formulari compartit), la barra de dalt de la fitxa ("què falta" i el %),
+// el % de la llista i la marca de complet.
+//  - Lloc: l'actuació, la seva adreça (la d'Informació general); cada lloc
+//    (Descàrrega, Pàrquing...), la seva ubicació. El número de vehicles i les
+//    matrícules són informació addicional: no compten.
+//  - Contactes: una fila feta quan té càrrec, nom, telèfon i empresa.
+//  - Horaris: una fase feta quan té alguna hora (la del Concert, l'hora exacta).
+//  - Hospitalitat: un detall escrit o el sí/no ja marcat.
+//  - Tècnic: un detall escrit; la Pantalla LED, el sí/no; el Contra rider, aprovat.
+// Una secció sense cap camp (0/0) és completa: no hi ha res a dir.
+export type RsCheck = { label: string; done: boolean };
+export function rsSectionChecks(rs: Partial<RouteSheet> | null | undefined, section: keyof RouteSheet, live: { address?: string; exactTime?: string }): RsCheck[] {
+  if (!rs) return [];
+  const has = (v: unknown) => v !== undefined && v !== null && String(v).trim() !== "";
+  if (section === "lloc") {
+    return ((rs.lloc || []) as LlocItem[])
+      .filter((it) => (it.label || "").trim().toLowerCase() !== "número de vehicles")
+      .map((it) => ({
+        label: it.label || "Lloc",
+        done: isActuacioItem(it) ? has(live.address) || has(it.address) || has(it.value)
+          : isPlaceItem(it) ? has(it.address) || has(it.link) || has(it.value) : has(it.value),
+      }));
+  }
+  if (section === "contacts") {
+    return ((rs.contacts || []) as ContactItem[]).map((it) => ({
+      label: "Contacte" + (it.role || it.name ? ": " + (it.role || it.name) : ""),
+      done: has(it.role) && has(it.name) && has(it.phone) && has(it.company),
+    }));
+  }
+  if (section === "schedule") {
+    return withLiveConcertStart(rs.schedule as ScheduleItem[] | undefined, live.exactTime || "").map((it) => ({
+      label: "Horari: " + (it.phase || "fase"), done: has(it.start) || has(it.end),
+    }));
+  }
+  if (section === "hospitalitat") {
+    return ((rs.hospitalitat || []) as HospitalitatItem[]).map((it) => ({ label: it.label || "Hospitalitat", done: has(it.value) || it.included !== undefined }));
+  }
+  if (section === "tecnic") {
+    return ((rs.tecnic || []) as TecnicItem[]).map((it) => {
+      const label = (it.label || "").trim().toLowerCase();
+      const done = label === "pantalla led" ? it.included !== undefined : has(it.value) || (label === "contra rider" && it.status === "aprovat");
+      return { label: it.label || "Detall tècnic", done };
+    });
+  }
+  return [];
 }
-function rsHospitalitatComplete(items: HospitalitatItem[] | undefined): boolean {
-  return !!(items && items.length) && items.every((it) => !!(it.label && String(it.label).trim()));
-}
-function rsTecnicComplete(items: TecnicItem[] | undefined): boolean {
-  return !!(items && items.length) && items.every((it) => {
-    if (!it.label || !String(it.label).trim()) return false;
-    const label = it.label.trim().toLowerCase();
-    if (label === "pantalla led") return it.included !== undefined;
-    if (label === "contra rider" && it.status === "aprovat") return true;
-    return !!(it.value && String(it.value).trim());
-  });
+export const RS_SECTIONS = ["lloc", "contacts", "schedule", "hospitalitat", "tecnic"] as const;
+export function rsSectionStats(rs: Partial<RouteSheet> | null | undefined, section: keyof RouteSheet, live: { address?: string; exactTime?: string }): { filled: number; total: number } {
+  const checks = rsSectionChecks(rs, section, live);
+  return { filled: checks.filter((x) => x.done).length, total: checks.length };
 }
 
-// Percentatge de camps emplenats del full de ruta (0-100). Només compta els
-// camps que l'usuari ha d'omplir de debò — l'etiqueta/fase ja ve preomplerta
-// per defecte (Recinte, Arribada, Dietes...), així que no compta com a
-// progrés; sí que compten el valor de cada camp de lloc/hospitalitat/tècnic
-// i els contactes (que no tenen cap valor per defecte). A l'horari, l'hora
-// d'inici de cada fase ja és una resposta completa per si sola — la de fi
-// és un detall opcional que no cal perquè la fase compti com a feta.
+// Percentatge del full de ruta (0-100): les mateixes comprovacions de totes
+// les seccions, sumades.
 export function rsCompletionPercent(c: Concert): number {
   const rs = c.routeSheet as RouteSheet | null | undefined;
   if (!rs) return 0;
-  let total = 0, filled = 0;
-  const check = (v: unknown) => { total++; if (v && String(v).trim()) filled++; };
-
-  withLiveAddress(rs.lloc, c.address).forEach((it) => { check(it.value); });
-  (rs.contacts || []).forEach((it) => { check(it.role); check(it.name); check(it.phone); check(it.company); });
-  withLiveConcertStart(rs.schedule, c.exactTime).forEach((it) => { check(it.start); });
-  // Un "sí" o un "no" ja és una resposta completa per si sola — no cal
-  // haver escrit també algun detall perquè el camp compti com a fet.
-  (rs.hospitalitat || []).forEach((it) => {
-    total++;
-    if ((it.value && String(it.value).trim()) || it.included !== undefined) filled++;
-  });
-  // Un contrarider "aprovat", o una pantalla LED amb el tick o la creu ja
-  // marcats, ja són una resposta completa per si soles, encara que no s'hi
-  // hagi afegit cap nota.
-  (rs.tecnic || []).forEach((it) => {
-    const label = it.label && it.label.trim().toLowerCase();
-    total++;
-    if (label === "pantalla led") { if (it.included !== undefined) filled++; return; }
-    if ((it.value && String(it.value).trim()) || (label === "contra rider" && it.status === "aprovat")) filled++;
-  });
-
-  if (!total) return 0;
-  return Math.round((filled / total) * 100);
+  const all = RS_SECTIONS.flatMap((s) => rsSectionChecks(rs, s, { address: c.address, exactTime: c.exactTime }));
+  if (!all.length) return 100;
+  return Math.round((all.filter((x) => x.done).length / all.length) * 100);
 }
 
 export function rsIsComplete(c: Concert): boolean {
   const rs = c.routeSheet as RouteSheet | null | undefined;
   if (!rs) return false;
-  const hasLloc = rsAllFilled(withLiveAddress(rs.lloc, c.address), ["label", "value"]);
-  const hasContacts = rsAllFilled(rs.contacts, ["role", "name", "phone", "company"]);
-  const hasHospitalitat = rsHospitalitatComplete(rs.hospitalitat);
-  const hasTecnic = rsTecnicComplete(rs.tecnic);
-  const hasFullSchedule = !!(rs.schedule && rs.schedule.length && withLiveConcertStart(rs.schedule, c.exactTime).every((ph) => ph.phase && ph.start));
-  return hasLloc && hasContacts && hasHospitalitat && hasTecnic && hasFullSchedule;
+  return RS_SECTIONS.every((s) => rsSectionChecks(rs, s, { address: c.address, exactTime: c.exactTime }).every((x) => x.done));
 }
 
 export function formatPhoneDisplay(phone?: string): string {
@@ -391,4 +405,20 @@ export function rsFormatDuration(start?: string, end?: string): string {
   if (diff === 0) return "";
   const h = Math.floor(diff / 60), m = diff % 60;
   return h > 0 ? h + "h " + String(m).padStart(2, "0") + "'" : m + "'";
+}
+
+// "Es queden a dormir" (HospitalitatItem.stay) només es canvia des dels viatges
+// del bolo: en desar el full de ruta sencer, l'allotjament conserva el que ja
+// hi havia desat, encara que l'editor s'hagués obert abans de canviar-ho.
+export function keepHotelStay(incoming: unknown, current: unknown): unknown {
+  const isHotel = (it: { label?: string } | null) => ["allotjament", "hotel"].includes(String(it?.label || "").trim().toLowerCase());
+  const list = (rs: unknown) => (rs && typeof rs === "object" && Array.isArray((rs as RouteSheet).hospitalitat) ? (rs as RouteSheet).hospitalitat : null);
+  const now = list(current)?.find(isHotel)?.stay === true;
+  const next = list(incoming);
+  if (!next) return incoming;
+  return { ...(incoming as object), hospitalitat: next.map((it) => {
+    if (!isHotel(it)) return it;
+    const { stay: _, ...rest } = it;
+    return now ? { ...rest, stay: true } : rest;
+  }) };
 }

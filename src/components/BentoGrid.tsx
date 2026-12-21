@@ -272,11 +272,15 @@ function GlobalSpotlight({
   disableAnimations = false,
   spotlightRadius = DEFAULT_SPOTLIGHT_RADIUS,
   glowColor = DEFAULT_GLOW_COLOR,
+  showSpotlight = false,
 }: {
   gridRef: React.RefObject<HTMLDivElement | null>;
   disableAnimations?: boolean;
   spotlightRadius?: number;
   glowColor?: string;
+  // El cercle de llum que segueix el ratolí. Per defecte no: només s'il·lumina
+  // la vora de les targetes properes.
+  showSpotlight?: boolean;
 }) {
   const spotlightRef = useRef<HTMLDivElement | null>(null);
 
@@ -304,11 +308,13 @@ function GlobalSpotlight({
       transform: translate(-50%, -50%);
       mix-blend-mode: screen;
     `;
-    document.body.appendChild(spotlight);
-    spotlightRef.current = spotlight;
+    if (showSpotlight) {
+      document.body.appendChild(spotlight);
+      spotlightRef.current = spotlight;
+    }
 
     const handleMouseMove = (e: MouseEvent) => {
-      if (!spotlightRef.current || !gridRef.current) return;
+      if (!gridRef.current) return;
 
       const section = gridRef.current.closest(".bento-section");
       const rect = section?.getBoundingClientRect();
@@ -318,7 +324,7 @@ function GlobalSpotlight({
       const cards = gridRef.current.querySelectorAll<HTMLElement>(".magic-bento-card");
 
       if (!mouseInside) {
-        gsap.to(spotlightRef.current, { opacity: 0, duration: 0.3, ease: "power2.out" });
+        if (spotlightRef.current) gsap.to(spotlightRef.current, { opacity: 0, duration: 0.3, ease: "power2.out" });
         cards.forEach(card => card.style.setProperty("--glow-intensity", "0"));
         return;
       }
@@ -346,6 +352,7 @@ function GlobalSpotlight({
         updateCardGlowProperties(card, e.clientX, e.clientY, glowIntensity, spotlightRadius);
       });
 
+      if (!spotlightRef.current) return;
       gsap.to(spotlightRef.current, { left: e.clientX, top: e.clientY, duration: 0.1, ease: "power2.out" });
 
       const targetOpacity =
@@ -377,9 +384,10 @@ function GlobalSpotlight({
     return () => {
       document.removeEventListener("mousemove", handleMouseMove);
       document.removeEventListener("mouseleave", handleMouseLeave);
-      spotlightRef.current?.parentNode?.removeChild(spotlightRef.current);
+      spotlight.parentNode?.removeChild(spotlight);
+      spotlightRef.current = null;
     };
-  }, [gridRef, disableAnimations, spotlightRadius, glowColor]);
+  }, [gridRef, disableAnimations, spotlightRadius, glowColor, showSpotlight]);
 
   return null;
 }

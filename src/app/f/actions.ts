@@ -2,7 +2,7 @@
 
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
-import type { RouteSheet } from "@/lib/route-sheet";
+import { keepHotelStay, type RouteSheet } from "@/lib/route-sheet";
 import { syncRouteSheetContactsToContacts } from "@/app/(app)/contactes/actions";
 import { validShareLink } from "@/lib/share-link";
 import { googlePlacesAutocomplete, googlePlaceDetails, photonSearch, photonReverseGeocode } from "@/lib/geo-search";
@@ -51,9 +51,10 @@ export async function submitShareFormAction(token: string, payload: {
     );
   }
   if (payload.routeSheet && (link.scope === "ruta" || link.scope === "both")) {
+    const current = (await pool.query("select route_sheet from concerts where id=$1 and workspace_id=$2", [link.concert_id, link.workspace_id])).rows[0]?.route_sheet;
     await pool.query(
       "update concerts set route_sheet=$1 where id=$2 and workspace_id=$3",
-      [JSON.stringify(payload.routeSheet), link.concert_id, link.workspace_id]
+      [JSON.stringify(keepHotelStay(payload.routeSheet, current)), link.concert_id, link.workspace_id]
     );
     // Qui omple el formulari extern no veu ni tria entre els contactes ja
     // desats de l'agència (seria una fuita de dades cap a fora), però el

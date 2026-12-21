@@ -23,17 +23,21 @@ export default function TripSeats({ vehicle: x, riders, people, whereIs, onSeats
   return (
     <div className="trip-seats">
       <div className="trip-seats-count">
-        <label className="form-label" htmlFor={id}>Quantes places hi ha?</label>
+        <label className="form-label" htmlFor={id}>Places</label>
         <input id={id} type="number" min="1" max={MAX_SEATS} inputMode="numeric" className="field-input form-field" value={x.seats ?? ""}
           onChange={(e) => { const n = Math.round(Number(e.target.value)); onSeats(n >= 1 ? Math.min(n, MAX_SEATS) : null); }} />
-        <span className="t-dim trip-road-note">Comptant qui condueix. {x.seats != null && `${seats.filter(Boolean).length} de ${x.seats} ocupades.`}</span>
+        {x.seats != null && <span className="t-dim trip-road-note" title="Places ocupades, comptant qui condueix">({seats.filter(Boolean).length}/{x.seats})</span>}
       </div>
 
       <div className="trip-car-people">
         <span>Condueix</span>
         <Dropdown className="field-input compact-field form-field" title="Qui condueix" value={seats[0]} onChange={(e) => onDriver(e.target.value)}>
           <option value="">Per decidir</option>
-          {people.map((n) => { const w = passengers.includes(n) ? "passatger" : where(n); return <option key={n} value={n}>{w ? `${n} · ${w}` : n}</option>; })}
+          {/* Primer qui encara no té transport; a sota, en gris, qui ja en té. */}
+          {[...people.filter((n) => n === seats[0] || !(passengers.includes(n) || where(n))), ...people.filter((n) => n !== seats[0] && (passengers.includes(n) || where(n)))].map((n) => {
+            const w = n === seats[0] ? "" : passengers.includes(n) ? "passatger" : where(n);
+            return <option key={n} value={n}>{w ? <span className="trip-option-taken">{n} · {w}</span> : n}</option>;
+          })}
         </Dropdown>
         <PassengerPicker id={id} passengers={passengers} candidates={people.filter((n) => n !== seats[0])} free={free} where={where} onChange={onPassengers} />
       </div>

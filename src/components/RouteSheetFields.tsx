@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import type { Vehicle, Contact } from "@/lib/types";
 import { RS_SECTION_ICONS, llocKind, isActuacioItem, isPlaceItem, rsBlankItem, type RouteSheet, type LlocItem, type TecnicItem, type HospitalitatItem } from "@/lib/route-sheet";
 import ContactAutocomplete from "@/components/ContactAutocomplete";
+import { MAPS_LINK_TEXT } from "@/lib/maps-url";
 
 export type RsSection = "lloc" | "contacts" | "schedule" | "hospitalitat" | "tecnic";
 export type RsDragInfo = { section: RsSection; index: number };
@@ -307,7 +308,6 @@ export function RecinteSearchField({ venue, onVenueCityChange, searchAction, det
 // que s'hi escriu val, però només és "comprovada" (amb coordenades, i surt al
 // mapa del viatge) si es tria de la llista del cercador.
 // Un enllaç de Google Maps enganxat a la casella (vegeu src/lib/maps-link.ts).
-const MAPS_LINK_TEXT = /^https?:\/\/(\S+\.)?(google\.[a-z.]+\/maps|maps\.google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl\/maps)\S*$/i;
 
 export function CheckedAddressField({ value, verified, placeholder = "Adreça", searchAction, linkAction, onText, onPick, after, okText = "Adreça comprovada" }: {
   value: string; verified: boolean; placeholder?: string; after?: React.ReactNode; // al costat de la casella (el botó del mapa)
@@ -792,10 +792,10 @@ export function ContactRow({ item, contacts, onChange, onRemove, dragProps, sear
 // Una fila d'Horaris — la fase "Concert" es lliga a l'hora exacta
 // d'Informació general (exactTime/onExactTimeChange), mai un valor propi.
 export function PhaseRow({ item, exactTime, onExactTimeChange, onChange, onRemove, dragProps }: {
-  item: { phase: string; start: string; end: string };
+  item: { phase: string; start: string; end: string; highlight?: boolean };
   exactTime: string;
   onExactTimeChange: (v: string) => void;
-  onChange: (patch: Partial<{ phase: string; start: string; end: string }>) => void;
+  onChange: (patch: Partial<{ phase: string; start: string; end: string; highlight: boolean }>) => void;
   onRemove?: () => void;
   dragProps?: { onDragStart: () => void; onDragOver: (e: React.DragEvent) => void; onDrop: (e: React.DragEvent) => void; onDragEnd: () => void };
 }) {
@@ -803,15 +803,27 @@ export function PhaseRow({ item, exactTime, onExactTimeChange, onChange, onRemov
   return (
     <div className="rs-phase-row" {...dragProps}>
       {dragProps && <DragHandle onDragStart={dragProps.onDragStart} />}
-      <input className="field-input" type="text" placeholder="Fase" value={item.phase} onChange={(e) => onChange({ phase: e.target.value })} />
+      <input className={"field-input" + (item.highlight ? " rs-phase-hl" : "")} type="text" placeholder="Fase" value={item.phase} onChange={(e) => onChange({ phase: e.target.value })} />
       {isConcertPhase ? (
         <TimePairInput value={exactTime} onChange={onExactTimeChange} />
       ) : (
         <TimePairInput value={item.start} onChange={(v) => onChange({ start: v })} />
       )}
       <TimePairInput value={item.end} onChange={(v) => onChange({ end: v })} />
-      {onRemove && <button type="button" className="rs-mini-btn danger" title="Elimina" onClick={onRemove}><XIcon /></button>}
+      <div className="rs-phase-actions">
+        <PhaseHighlight on={!!item.highlight} phase={item.phase} onChange={(v) => onChange({ highlight: v })} />
+        {onRemove && <button type="button" className="rs-mini-btn danger" title="Elimina" onClick={onRemove}><XIcon /></button>}
+      </div>
     </div>
+  );
+}
+
+// Ressalta una fase dels horaris: allà on es mostri, sortirà en negreta.
+export function PhaseHighlight({ on, phase, onChange }: { on: boolean; phase: string; onChange: (v: boolean) => void }) {
+  return (
+    <button type="button" className={"rs-mini-btn rs-phase-hl-btn" + (on ? " on" : "")} aria-pressed={on}
+      title={on ? "Ressaltada: surt en negreta. Clica per treure-ho." : "Ressalta aquesta fase (sortirà en negreta)"}
+      aria-label={`Ressalta ${phase || "aquesta fase"}`} onClick={() => onChange(!on)}>B</button>
   );
 }
 

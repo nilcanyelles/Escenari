@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { searchAddressesAction } from "@/app/(app)/rutes/actions";
+import { addressFromMapsLinkAction } from "@/app/(app)/concerts/actions";
+import { MAPS_LINK_TEXT } from "@/lib/maps-url";
 import { normalize } from "@/lib/text";
 import { isVerified, type TripPlace } from "@/lib/trips";
 
@@ -51,15 +53,21 @@ function SuggestInput({ label, placeholder, value, items: allItems, filter = fal
 }
 
 // Un lloc d'un viatge: títol lliure ("Casa del Josep") i adreça real, triada
-// del cercador. "known": l'adreça ja és bona encara que no vingui del
-// cercador (la d'un esdeveniment).
-export default function PlaceInputs({ place, places, extra = [], known = false, hint, onChange }: {
+// del cercador o d'un enllaç de Google Maps enganxat. "known": l'adreça ja és
+// bona encara que no vingui del cercador (la d'un esdeveniment).
+export default function PlaceInputs({ place, places, extra = [], lead = [], known = false, hint, onChange }: {
   place: TripPlace; places: TripPlace[]; extra?: Suggestion[]; known?: boolean; hint?: ReactNode; onChange: (p: TripPlace) => void;
+  lead?: Suggestion[]; // els primers de la llista (els llocs del full de ruta)
 }) {
   const [query, setQuery] = useState(""); // només el que s'ha teclejat, mai el valor inicial
   const [hits, setHits] = useState<{ label: string; lat: number; lon: number }[]>([]);
   const [state, setState] = useState<"" | "busy" | "fail">("");
+  const [link, setLink] = useState(""); // l'enllaç de Google Maps enganxat
+  const [linkState, setLinkState] = useState<"" | "busy" | "fail">("");
   const seq = useRef(0);
+  // Sempre el lloc d'ara, per si l'enllaç es llegeix després d'haver-ne canviat el títol.
+  const now = useRef({ place, onChange });
+  now.current = { place, onChange };
 
   useEffect(() => {
     const n = ++seq.current;
@@ -75,6 +83,21 @@ export default function PlaceInputs({ place, places, extra = [], known = false, 
     return () => window.clearTimeout(timer);
   }, [query]);
 
+  // Un enllaç enganxat no es busca com a text: se'n llegeix l'adreça i el punt.
+  useEffect(() => {
+    if (!link) { setLinkState(""); return; }
+    let alive = true;
+    setLinkState("busy");
+    const timer = window.setTimeout(() => addressFromMapsLinkAction(link).then((p) => {
+      if (!alive) return;
+      if (!p) { setLinkState("fail"); return; }
+      const { place: was, onChange: set } = now.current;
+      set({ name: was.name.trim() ? was.name : p.name || "", address: p.address, city: "", lat: p.lat, lon: p.lon });
+      setLink(""); setLinkState("");
+    }).catch(() => { if (alive) setLinkState("fail"); }), 300);
+    return () => { alive = false; window.clearTimeout(timer); };
+  }, [link]);
+
   const saved: Suggestion[] = places.map((p) => ({
     key: "p" + p.name + p.address, label: p.name || p.address, sub: p.name ? p.address : undefined,
     pick: () => { setQuery(""); onChange(p); },
@@ -84,14 +107,20 @@ export default function PlaceInputs({ place, places, extra = [], known = false, 
   return (
     <>
       <SuggestInput label="Títol del lloc" placeholder="Títol" value={place.name}
-        items={[...saved, ...extra]} filter onText={(name) => onChange({ ...place, name })} />
-      <SuggestInput label="Adreça" placeholder="Adreça" value={place.address}
+        items={[...lead, ...saved, ...extra]} filter onText={(name) => onChange({ ...place, name })} />
+      <SuggestInput label="Adreça" placeholder="Adreça o enllaç de Google Maps" value={place.address}
         items={hits.map((h) => ({ key: h.label, label: h.label, pick: () => { setQuery(""); onChange({ name: place.name, address: h.label, city: "", lat: h.lat, lon: h.lon }); } }))}
         message={state === "busy" ? "Cercant…" : state === "fail" ? "El cercador no respon. Torna-ho a provar."
           : query.trim().length >= 3 ? "Cap adreça hi coincideix. Prova-ho amb el carrer i la població." : undefined}
-        onText={(address) => { setQuery(address); onChange({ name: place.name, address, city: "" }); }} />
-      <div className={"trip-place-hint" + (place.address && !ok ? " warn" : "")}>
-        {place.address && !ok ? "Tria l'adreça de la llista." : isVerified(place) ? <span className="ok">Adreça comprovada</span> : null}
+        onText={(address) => {
+          const isLink = MAPS_LINK_TEXT.test(address.trim());
+          setLink(isLink ? address.trim() : ""); setQuery(isLink ? "" : address);
+          onChange({ name: place.name, address, city: "" });
+        }} />
+      <div className={"trip-place-hint" + ((place.address && !ok && linkState !== "busy") ? " warn" : "")}>
+        {linkState === "busy" ? "Llegint l'enllaç de Google Maps…"
+          : linkState === "fail" ? "No s'ha pogut treure l'adreça de l'enllaç. Escriu-la i tria-la de la llista."
+          : place.address && !ok ? "Tria l'adreça de la llista, o enganxa-hi un enllaç de Google Maps." : isVerified(place) ? <span className="ok">Adreça comprovada</span> : null}
         {hint}
       </div>
     </>

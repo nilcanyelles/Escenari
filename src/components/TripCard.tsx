@@ -6,8 +6,8 @@ import { capitalize, formatDateFull, formatDateShort } from "@/lib/format";
 import { mapsHrefFor } from "@/lib/nav-app";
 import { normalize } from "@/lib/text";
 import {
-  arrivalPoint, arrivalTime, assignmentOf, formatKm, isOwnVehicle, isReturn, meetingPoint, modeMeta, NOT_GOING, ON_OWN, placeLabel, placeQuery, tripEnds, tripPeople, tripWarnings,
-  type Trip, type TripConcert, type TripPhase, type TripPlace, type TripTransport,
+  arrivalPoint, arrivalTime, assignmentOf, formatKm, isOwnVehicle, isReturn, meetingPoint, modeMeta, NOT_GOING, ON_OWN, placeLabel, placeQuery, shiftTime, tripEnds, tripPeople, tripWarnings,
+  type Trip, type TripConcert, type TripHotel, type TripPhase, type TripPlace, type TripTransport,
 } from "@/lib/trips";
 
 // Ruta completa amb l'app de mapes triada. Waze no admet origen: hi obre el destí.
@@ -34,8 +34,33 @@ export function TripStop({ label, time, place, schedule = [] }: { label: string;
       <summary className="trip-end">{row}</summary>
       <div className="trip-schedule">
         {schedule.map((p, i) => (
-          <div key={i} className="trip-phase"><span>{p.start}{p.end ? ` – ${p.end}` : ""}</span><b>{p.phase}</b></div>
+          <div key={i} className={"trip-phase" + (p.highlight ? " hl" : "")}><span>{p.start}{p.end ? ` – ${p.end}` : ""}</span><b>{p.phase}</b></div>
         ))}
+      </div>
+    </details>
+  );
+}
+
+// La nit a l'allotjament, al recorregut dels viatges d'un bolo: sense hora (s'hi
+// va quan es pot), amb un llit; en desplegar-la, tot el que en diu el full de ruta.
+export function StayStop({ hotel: h, navApp, onRemove }: { hotel: TripHotel; navApp?: string; onRemove?: () => void }) {
+  const yesNo = (v?: boolean) => (v === true ? "Sí" : v === false ? "No" : "");
+  const rows: [string, ReactNode][] = ([
+    ["Check-in", h.checkIn], ["Check-out", h.checkOut],
+    ["Esmorzar", h.breakfast === true && h.breakfastTime ? `Sí, a les ${h.breakfastTime}` : yesNo(h.breakfast)],
+    ["Pàrquing", yesNo(h.parking)],
+    ["Telèfon", h.phone && <a href={`tel:${h.phone.replace(/\s/g, "")}`}>{h.phone}</a>],
+  ] as [string, ReactNode][]).filter(([, v]) => !!v);
+  return (
+    <details className="trip-dest trip-stay">
+      <summary className="trip-end">
+        <span className="trip-time trip-stay-icon" title="Allotjament"><Icon name="bed" /><span className="sr-only">Allotjament</span></span>
+        <span className="trip-dest-place"><b>{h.name || "Allotjament"}</b>{h.address && h.address !== h.name && <span className="t-dim trip-address">{h.address}</span>}</span>
+      </summary>
+      <div className="trip-schedule trip-stay-info">
+        {h.address && <a className="trip-link" href={mapsHrefFor(navApp, h.address)} target="_blank" rel="noreferrer"><Icon name="pin" /> {h.address}</a>}
+        {rows.map(([k, v]) => <div key={k} className="trip-phase"><span>{k}</span><b>{v}</b></div>)}
+        {onRemove && <div><button type="button" className="trip-link" onClick={onRemove}>Treu la nit a l&apos;allotjament</button></div>}
       </div>
     </details>
   );
@@ -127,13 +152,21 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
       </>
     );
     const seatsNote = x.seats ? `${riders.length} de ${x.seats} places` : "";
-    // Plegat: icona, hora, lloc i nom del vehicle. La resta, en desplegar-lo.
+    // L'hora al costat del lloc: a l'anada, quan se surt del punt de trobada; a
+    // la tornada (que ja diu a dalt quan se surt), quan s'arriba al punt
+    // d'arribada: la del bitllet o, en cotxe, la sortida més la durada per carretera.
+    const eta = back ? x.arriveTime || (x.departTime && x.minutes != null ? shiftTime(x.departDate, x.departTime, x.minutes)?.time || "" : "") : "";
+    const time = back ? eta : x.departTime;
+    const timeLabel = back ? "Arribada estimada: " : "Sortida: ";
+    // Plegat: l'hora al costat del lloc i la icona al costat del nom del
+    // vehicle. La resta, en desplegar-lo.
     if (fold) return (
       <details key={x.id} className={"trip-transport trip-fold" + (mine === x.id ? " mine" : "")}>
         <summary className="trip-fold-head">
+          <span className="trip-time" title={back && eta ? "Hora estimada d'arribada" : undefined}><span className="sr-only">{timeLabel}</span>{time || "--:--"}</span>
+          {placeLine}
           <span className="trip-transport-icon" aria-hidden="true"><Icon name={m.icon} /></span>
-          <span className="trip-time"><span className="sr-only">Sortida: </span>{x.departTime || "--:--"}</span>
-          <span className="trip-fold-what">{placeLine}<span className="trip-transport-name">{x.name || m.label}</span></span>
+          <span className="trip-transport-name">{x.name || m.label}</span>
         </summary>
         <div className="trip-transport-main trip-fold-body">
           {(x.name || seatsNote) && <div className="trip-transport-name">{m.label}{seatsNote && <span className="t-dim"> · {seatsNote}</span>}</div>}
@@ -146,7 +179,7 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
       <div key={x.id} className={"trip-transport" + (mine === x.id ? " mine" : "")}>
         <span className="trip-transport-icon" aria-hidden="true"><Icon name={m.icon} /></span>
         <div className="trip-transport-name">{m.label}{x.name ? <span className="t-dim"> · {x.name}</span> : null}{seatsNote ? <span className="t-dim"> · {seatsNote}</span> : null}</div>
-        {own && !back && <span className="trip-time"><span className="sr-only">Sortida: </span>{x.departTime || "--:--"}</span>}
+        {(back ? !!eta : own) && <span className="trip-time" title={back ? "Hora estimada d'arribada" : undefined}><span className="sr-only">{timeLabel}</span>{time || "--:--"}</span>}
         <div className="trip-transport-main">
           <div className="trip-meeting">{placeLine}{details}</div>
           {rest}

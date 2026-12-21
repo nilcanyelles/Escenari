@@ -86,7 +86,7 @@ function routeSheetOf(e: EventRow, g: GroupAccess): Record<string, unknown> | un
     ((rs[section] || []) as unknown[]).filter((it) => rsItemHasContent(section, it, live)) as Record<string, unknown>[];
   const out = nonEmpty({
     place: pick("lloc").map((i) => nonEmpty({ label: i.label, value: i.value, plates: i.plates, link: i.link })),
-    schedule: pick("schedule").map((i) => nonEmpty({ phase: i.phase, start: i.start, end: i.end })),
+    schedule: pick("schedule").map((i) => nonEmpty({ phase: i.phase, start: i.start, end: i.end, highlighted: i.highlight ? true : undefined })),
     contacts: can.contacts(g) ? pick("contacts").map((i) => nonEmpty({ role: i.role, name: i.name, phone: i.phone, company: i.company })) : undefined,
     hospitality: pick("hospitalitat").map((i) => nonEmpty({
       label: i.label, value: i.value, included: i.included, phone: i.phone, location: i.location, check_in: i.checkIn, check_out: i.checkOut,
