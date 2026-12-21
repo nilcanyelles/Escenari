@@ -143,6 +143,13 @@ export default function DiaBody({ concert: c, band, editable = false, linkedName
           )}
         </div>
       )}
+      {/* Detalls: l'apartat extra del final del full de ruta. */}
+      {(rs.llocNotes || "").trim() && (
+        <div className="dia-card">
+          <div className="dia-card-title">Detalls</div>
+          <div className="dia-notes">{rs.llocNotes!.trim()}</div>
+        </div>
+      )}
     </>
   );
 }

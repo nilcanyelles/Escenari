@@ -14,8 +14,11 @@ import type { MapSpot, TripLine } from "@/lib/trips-data";
 // viatge. D'una ruta o una gira, només els trams que hi arriben o en surten.
 // Sense cap viatge, el mapa marca on és el bolo i s'hi pot afegir el viatge
 // d'anada o el de tornada (l'editor s'obre sense vehicle: s'hi tria).
-export default function GigTrips({ concertId, data }: { concertId: string; data: BandTrips }) {
+// onChanged: qui carrega les dades (la pestanya Viatges de la fitxa) les torna
+// a demanar; si no, es refresca la pàgina (l'inici del grup).
+export default function GigTrips({ concertId, data, onChanged }: { concertId: string; data: BandTrips; onChanged?: () => void }) {
   const router = useRouter();
+  const refresh = () => (onChanged ? onChanged() : router.refresh());
   const [lines, setLines] = useState<TripLine[] | null>(null);
   const [spot, setSpot] = useState<MapSpot | null>(null);
   const [extras, setExtras] = useState<MapSpot[]>([]);
@@ -49,7 +52,7 @@ export default function GigTrips({ concertId, data }: { concertId: string; data:
       if (!r.ok) throw new Error(String(r.status));
       const full = (await r.json()) as BandTrips, trip = make(full);
       if (trip) setEditing({ data: full, trip });
-      else { setError(gone); router.refresh(); }
+      else { setError(gone); refresh(); }
     } catch { setError("No s'ha pogut obrir el viatge. Torna-ho a provar."); } finally { setOpening(""); }
   }
   const edit = (id: string) => open(id, (full) => full.trips.find((t) => t.id === id) || null, "Aquest viatge ja no existeix.");
@@ -69,7 +72,7 @@ export default function GigTrips({ concertId, data }: { concertId: string; data:
     setStay(on); setError("");
     try {
       const r = await setHotelStayAction(concertId, on);
-      if (r.error) { setStay(!on); setError(r.error); } else router.refresh();
+      if (r.error) { setStay(!on); setError(r.error); } else refresh();
     } catch { setStay(!on); setError("No s'ha pogut desar. Torna-ho a provar."); }
   }
 
@@ -89,7 +92,7 @@ export default function GigTrips({ concertId, data }: { concertId: string; data:
           {!hasDeparture && <button type="button" className="btn-outline trip-btn" disabled={!!opening} onClick={() => add(true)}>{opening === "+tornada" ? "Obrint…" : "+ Afegeix un viatge de tornada"}</button>}
         </div>
       )}
-      {editing && <TripEditor data={editing.data} initial={editing.trip} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); router.refresh(); }} />}
+      {editing && <TripEditor data={editing.data} initial={editing.trip} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); refresh(); }} />}
     </div>
   );
 }

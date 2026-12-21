@@ -390,15 +390,12 @@ export function CheckedAddressField({ value, verified, placeholder = "Adreça", 
   );
 }
 
-// Detalls de tot el Lloc (com s'hi entra, on es descarrega, on es deixen els
-// cotxes...): una sola casella al final de la secció.
+// Detalls: un apartat extra al final del full de ruta, opcional (no compta per
+// completar-lo), per a tot el que no té lloc enlloc més. Es desa com llocNotes.
 export function LlocNotesField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
-    <label className="rs-lloc-notes">
-      <span>Detalls</span>
-      <textarea className="field-input" rows={2} placeholder="Com s'hi entra, on es descarrega, on es deixen els cotxes…" value={value}
-        onChange={(e) => onChange(e.target.value)} />
-    </label>
+    <textarea className="field-input rs-notes" rows={3} aria-label="Detalls" placeholder="Qualsevol altra cosa que calgui saber: com s'hi entra, on es descarrega, on es deixen els cotxes…" value={value}
+      onChange={(e) => onChange(e.target.value)} />
   );
 }
 
@@ -829,7 +826,7 @@ export function PhaseRow({ item, exactTime, onExactTimeChange, onChange, onRemov
 export function PhaseHighlight({ on, phase, onChange }: { on: boolean; phase: string; onChange: (v: boolean) => void }) {
   return (
     <button type="button" className={"rs-mini-btn rs-phase-hl-btn" + (on ? " on" : "")} aria-pressed={on}
-      title={on ? "Ressaltada: surt en negreta i en lila. Clica per treure-ho." : "Ressalta aquesta fase (sortirà en negreta i en lila)"}
+      title="Ressaltar fase"
       aria-label={`Ressalta ${phase || "aquesta fase"}`} onClick={() => onChange(!on)}><Icon name="exclamation" size={16} /></button>
   );
 }

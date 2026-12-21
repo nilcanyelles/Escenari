@@ -1090,8 +1090,6 @@ body:has(.event-preview) { overflow: hidden; }
 .rs-hotel-head .rs-maps-btn { align-self: center; }
 .rs-plate-input { width: 130px; flex: none; height: 32px; padding: 4px 12px; border-radius: 999px; text-transform: uppercase; }
 .rs-parking-vehicles { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 13px; color: var(--text-dim); }
-.rs-lloc-notes { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 2px 26px; font-size: 13px; color: var(--text-dim); }
-.rs-lloc-notes textarea { resize: vertical; min-height: 60px; font: inherit; color: var(--text); }
 .rs-maps-btn:hover { color: var(--accent-text); }
 .rs-maps-btn.off { opacity: .35; pointer-events: none; }
 .rs-maps-btn svg { width: 15px; height: 15px; }
@@ -7984,11 +7982,9 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
 .rs-address-tick svg { flex: none; margin-left: 6px; color: var(--green); }
 .field-input.rs-address-ok { padding-right: 32px; }
 
-/* Els llocs d'un bolo (actuació, pàrquing…) i l'adreça de l'allotjament, desplegats. */
-.trip-gig-places { gap: 8px; }
+/* L'adreça de l'allotjament, desplegat. */
 .trip-gig-place { display: flex; align-items: flex-start; gap: 8px; color: var(--text); text-decoration: none; }
 .trip-gig-place > svg { flex: none; width: 17px; height: 17px; margin-top: 1px; color: var(--text-dim); }
-.trip-gig-place.gig > svg { color: var(--accent-text); }
 .trip-address-link { color: var(--text-dim); text-decoration: underline; text-decoration-color: var(--border-soft); text-underline-offset: 2px; overflow-wrap: anywhere; }
 .trip-stay > summary.trip-end { grid-template-columns: 52px minmax(0, 1fr) auto auto; }
 .trip-stay-remove { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; align-self: center; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-muted); cursor: pointer; }
@@ -8003,3 +7999,10 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
 .trip-fact { display: flex; align-items: flex-start; gap: 8px; color: var(--text-dim); overflow-wrap: anywhere; }
 .trip-fact > svg { flex: none; width: 16px; height: 16px; margin-top: 1px; color: var(--text-muted); }
 .trip-seat-count { display: inline; color: var(--text-muted); font-variant-numeric: tabular-nums; font-size: 12.5px; }
+
+/* Detalls: apartat extra i opcional al final del full de ruta. */
+.rs-notes { resize: vertical; min-height: 72px; font: inherit; font-size: 14px; color: var(--text); }
+.pf-notes { margin-top: 22px; display: flex; flex-direction: column; gap: 8px; }
+.pf-notes-title { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+.dia-notes { white-space: pre-line; font-size: 14px; line-height: 1.5; color: var(--text); }
+.trip-fact-plain { padding-left: 24px; } /* l'adreça, sense icona: la xinxeta ja és a dalt */
