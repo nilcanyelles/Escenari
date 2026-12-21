@@ -22,16 +22,18 @@ function tripGeo(lines: TripLine[], trips: Trip[], concerts: TripConcert[], spot
   const keyOf = (lon: number, lat: number) => lat.toFixed(3) + "," + lon.toFixed(3);
   const spotKey = spot ? keyOf(spot.at[0], spot.at[1]) : "";
   const taken = new Set(extras.map((e) => keyOf(e.at[0], e.at[1])));
-  const pin = (p: { lat: number; lon: number }, label: string, gig: boolean) => {
+  const pin = (p: { lat: number; lon: number }, label: string, gig: boolean, meet = false) => {
     const key = keyOf(p.lon, p.lat), old = pins.get(key);
     if (spot) gig = key === spotKey;
     if (!gig && taken.has(key)) return;
-    if (!old || (gig && !old.gig)) pins.set(key, { at: [p.lon, p.lat], label: shortPlace(label), gig });
+    // El punt de trobada, amb les fletxes que hi apunten.
+    if (!old || (gig && !old.gig)) pins.set(key, { at: [p.lon, p.lat], label: shortPlace(label), gig, ...(meet && !gig ? { icon: "meet" } : {}) });
+    else if (meet && !old.gig && !old.icon) old.icon = "meet";
   };
   for (const l of lines) {
     const t = trips.find((v) => v.id === l.tripId), x = t?.transports.find((v) => v.id === l.transportId);
     if (!t || !x) continue;
-    pin(l.from, placeLabel(meetingPoint(t, x, concerts)), !!t.fromConcertId);
+    pin(l.from, placeLabel(meetingPoint(t, x, concerts)), !!t.fromConcertId, true);
     pin(l.to, placeLabel(arrivalPoint(t, x, concerts)), !!t.toConcertId);
   }
   // Les parades del camí: un punt petit, com els altres llocs del full de ruta.
@@ -61,11 +63,11 @@ function tripGeo(lines: TripLine[], trips: Trip[], concerts: TripConcert[], spot
   let other = 0, firstOut = true, firstBack = true;
   for (const id of tripIds) {
     const k = kindOf(id);
-    if (k === 2 && firstOut) { colorOf.set(id, "#b3a1ff"); firstOut = false; }
-    else if (k === 0 && firstBack) { colorOf.set(id, "#f2c94c"); firstBack = false; }
+    if (k === 2 && firstOut) { colorOf.set(id, OUT_COLOR); firstOut = false; }
+    else if (k === 0 && firstBack) { colorOf.set(id, BACK_COLOR); firstBack = false; }
     else colorOf.set(id, OTHER[other++ % OTHER.length]);
   }
-  const look = (id: string) => ({ color: colorOf.get(id) || "#b3a1ff", rank: kindOf(id) });
+  const look = (id: string) => ({ color: colorOf.get(id) || OUT_COLOR, rank: kindOf(id) });
   return {
     labels: [...pins.values()].map((p) => p.label),
     roads: { type: "FeatureCollection" as const, features: lines.map((l) => ({ type: "Feature" as const, properties: { road: l.road, ...look(l.tripId) }, geometry: { type: "LineString" as const, coordinates: l.line } })) },
@@ -73,6 +75,7 @@ function tripGeo(lines: TripLine[], trips: Trip[], concerts: TripConcert[], spot
   };
 }
 
+const OUT_COLOR = "#b3a1ff", BACK_COLOR = "#f2c94c"; // la primera anada i la primera tornada
 const GIG_LILAC = "#a490ff"; // oklch(0.72 0.16 290), el color dels bolos
 
 const PIN_INK = "#1a1433";
@@ -84,6 +87,15 @@ function pinIcon(name: keyof typeof PIN_ICONS): ImageData {
     // El pàrquing, una P com la dels senyals.
     g.fillStyle = PIN_INK; g.font = "800 19px system-ui, -apple-system, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
     g.fillText("P", 12, 13);
+  } else if (name === "meet") {
+    // El punt de trobada: només fletxes blanques que hi apunten, sense cercle,
+    // amb una vora fosca perquè es vegin sobre qualsevol part del mapa.
+    const arrows = new Path2D(PIN_ICONS.meet);
+    g.lineCap = "round"; g.lineJoin = "round";
+    g.strokeStyle = PIN_INK; g.fillStyle = PIN_INK; g.lineWidth = 4.6; g.stroke(arrows);
+    g.beginPath(); g.arc(12, 12, 3.4, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = "#fff"; g.fillStyle = "#fff"; g.lineWidth = 2; g.stroke(arrows);
+    g.beginPath(); g.arc(12, 12, 2.2, 0, Math.PI * 2); g.fill();
   } else {
     g.strokeStyle = PIN_INK; g.lineWidth = 2.4; g.lineCap = "round"; g.lineJoin = "round";
     g.stroke(new Path2D(PIN_ICONS[name]));
@@ -106,8 +118,12 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
 }) {
   const [enlarged, setEnlarged] = useState(false);
   const live = useRef<LiveMap | null>(null);
+  // Com s'enquadra tota la ruta en obrir el mapa, per tornar-hi des de la llegenda.
+  const overview = useRef<{ bounds: [[number, number], [number, number]]; fit: object } | null>(null);
   // Ampliat: el lloc triat de la llista, on s'ha apropat el mapa.
   const [picked, setPicked] = useState<number | null>(null);
+  // La llegenda del mapa ampliat es pot amagar; cada cop que s'obre el mapa, surt oberta.
+  const [legendOpen, setLegendOpen] = useState(true);
   const box = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<"wait" | "ready" | "failed">("wait");
   const geo = tripGeo(lines, trips, concerts, spot, extras);
@@ -140,6 +156,7 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
       if (spot) bounds.extend(spot.at);
       const pad = big ? 90 : 0; // ampliat, més marge perquè els noms no quedin tallats a la vora
       const fit = lines.length ? { padding: { top: 34 + pad, bottom: 40 + pad, left: 46 + pad, right: 46 + pad }, maxZoom: 13 } : { padding: pad, maxZoom: 18 };
+      overview.current = { bounds: bounds.toArray() as [[number, number], [number, number]], fit };
       const m = map = live.current = new gl.Map({
         container: box.current, style: DARK_MAP, bounds, attributionControl: false,
         fitBoundsOptions: fit,
@@ -155,7 +172,7 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
         },
       });
       m.touchZoomRotate.disableRotation();
-      m.addControl(new gl.NavigationControl({ showCompass: false }), "top-right");
+      // Sense botons de més i menys: el zoom es fa amb els dits o amb el ratolí.
       m.addControl(new gl.AttributionControl({ compact: true, customAttribution: "Rutes: OSRM · FOSSGIS · CartoCiudad CC-BY 4.0 ign.es" }), "bottom-right");
       m.on("load", () => {
         if (!alive) return;
@@ -175,12 +192,12 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
         // L'actuació, en el lila dels bolos i més gran; els llocs amb icona,
         // prou grans perquè s'hi vegi.
         for (const name of Object.keys(PIN_ICONS) as (keyof typeof PIN_ICONS)[]) m.addImage(name, pinIcon(name), { pixelRatio: 2 });
-        m.addLayer({ id: "pins", type: "circle", source: "places", filter: ["!", ["get", "gig"]] as FilterSpecification, layout: { "circle-sort-key": ["case", ["get", "gig"], 2, ["has", "extra"], 0, 1] }, paint: { "circle-radius": ["case", ["get", "gig"], 12, ["has", "icon"], 10, 5], "circle-color": ["case", ["get", "gig"], GIG_LILAC, ["has", "extra"], "#f0b45c", "#151a24"], "circle-stroke-color": "#fff", "circle-stroke-width": 2.5 } });
-        m.addLayer({ id: "pin-icons", type: "symbol", source: "places", filter: ["all", ["has", "icon"], ["!", ["get", "gig"]]] as FilterSpecification, layout: { "icon-image": ["get", "icon"], "icon-size": ["case", ["get", "gig"], 0.66, 0.56], "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-sort-key": ["case", ["get", "gig"], 2, 1] } });
+        m.addLayer({ id: "pins", type: "circle", source: "places", filter: ["!", ["get", "gig"]] as FilterSpecification, layout: { "circle-sort-key": ["case", ["get", "gig"], 2, ["has", "extra"], 0, 1] }, paint: { "circle-radius": ["case", ["get", "gig"], 12, ["==", ["get", "icon"], "meet"], 0, ["has", "icon"], 10, 5], "circle-color": ["case", ["get", "gig"], GIG_LILAC, ["has", "extra"], "#f0b45c", "#151a24"], "circle-stroke-color": "#fff", "circle-stroke-width": ["case", ["==", ["get", "icon"], "meet"], 0, 2.5] } });
+        m.addLayer({ id: "pin-icons", type: "symbol", source: "places", filter: ["all", ["has", "icon"], ["!", ["get", "gig"]]] as FilterSpecification, layout: { "icon-image": ["get", "icon"], "icon-size": ["case", ["get", "gig"], 0.66, ["==", ["get", "icon"], "meet"], 0.8, 0.56], "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-sort-key": ["case", ["get", "gig"], 2, 1] } });
         // L'actuació, en capes a sobre de les altres: amb el mapa allunyat, si els
         // punts es tapen, mana ella; en apropar-s'hi, es veuen tots.
-        m.addLayer({ id: "pins-gig", type: "circle", source: "places", filter: ["get", "gig"] as FilterSpecification, layout: { "circle-sort-key": ["case", ["get", "gig"], 2, ["has", "extra"], 0, 1] }, paint: { "circle-radius": ["case", ["get", "gig"], 12, ["has", "icon"], 10, 5], "circle-color": ["case", ["get", "gig"], GIG_LILAC, ["has", "extra"], "#f0b45c", "#151a24"], "circle-stroke-color": "#fff", "circle-stroke-width": 2.5 } });
-        m.addLayer({ id: "pin-icons-gig", type: "symbol", source: "places", filter: ["all", ["has", "icon"], ["get", "gig"]] as FilterSpecification, layout: { "icon-image": ["get", "icon"], "icon-size": ["case", ["get", "gig"], 0.66, 0.56], "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-sort-key": ["case", ["get", "gig"], 2, 1] } });
+        m.addLayer({ id: "pins-gig", type: "circle", source: "places", filter: ["get", "gig"] as FilterSpecification, layout: { "circle-sort-key": ["case", ["get", "gig"], 2, ["has", "extra"], 0, 1] }, paint: { "circle-radius": ["case", ["get", "gig"], 12, ["==", ["get", "icon"], "meet"], 0, ["has", "icon"], 10, 5], "circle-color": ["case", ["get", "gig"], GIG_LILAC, ["has", "extra"], "#f0b45c", "#151a24"], "circle-stroke-color": "#fff", "circle-stroke-width": ["case", ["==", ["get", "icon"], "meet"], 0, 2.5] } });
+        m.addLayer({ id: "pin-icons-gig", type: "symbol", source: "places", filter: ["all", ["has", "icon"], ["get", "gig"]] as FilterSpecification, layout: { "icon-image": ["get", "icon"], "icon-size": ["case", ["get", "gig"], 0.66, ["==", ["get", "icon"], "meet"], 0.8, 0.56], "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-sort-key": ["case", ["get", "gig"], 2, 1] } });
         // L'última capa és la que té preferència: els noms del fons li fan lloc.
         m.addLayer({
           id: "pin-names", type: "symbol", source: "places",
@@ -247,6 +264,9 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
     .filter((f) => (f.properties as { stop?: boolean }).stop)
     .map((f) => ({ at: f.geometry.coordinates as [number, number], label: f.properties.label, kind: "stop" as const }));
   const placeList: Legend[] = [...(spot ? [spot] : []), ...extras, ...meets, ...stopsList];
+  // Què vol dir cada color de línia: la primera anada, lila; la primera tornada, groga.
+  const colors = new Set(geo.roads.features.map((f) => f.properties.color));
+  const lineKeys = [{ color: OUT_COLOR, label: "Anada" }, { color: BACK_COLOR, label: "Tornada" }].filter((k) => colors.has(k.color));
   const navApp = typeof document === "undefined" ? "google" : readNavAppCookie();
   const navLabel = NAV_APP_OPTIONS.find((o) => o.value === navApp)?.label || "Google Maps";
 
@@ -258,8 +278,31 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
       {big
         ? <button type="button" className="trip-map-toggle" title="Tanca" aria-label="Tanca el mapa ampliat" onClick={onClose}><Icon name="x" /></button>
         : <button type="button" className="trip-map-toggle" title="Amplia el mapa" aria-label="Amplia el mapa" onClick={() => setEnlarged(true)}><Icon name="expand" /></button>}
-      {big && placeList.length > 0 && (
-        <ul className="trip-map-places" aria-label="Llocs del full de ruta">
+      {big && (placeList.length > 0 || lineKeys.length > 0) && !legendOpen && (
+        <button type="button" className="trip-map-legend-show" aria-expanded={false} onClick={() => setLegendOpen(true)}>
+          Llegenda <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6" /></svg>
+        </button>
+      )}
+      {big && (placeList.length > 0 || lineKeys.length > 0) && legendOpen && (
+        <ul className="trip-map-places" id="trip-map-legend" aria-label="Llegenda del mapa">
+          <li className="trip-map-legend-head">
+            <button type="button" className="trip-map-legend-hide" aria-expanded={true} aria-controls="trip-map-legend" aria-label="Amaga la llegenda" title="Amaga la llegenda" onClick={() => setLegendOpen(false)}>
+              Llegenda <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </button>
+          </li>
+          <li>
+            <button type="button" className="trip-map-place trip-map-overview" title="Torna a veure tota la ruta"
+              onClick={() => { const o = overview.current; if (o) live.current?.fitBounds(o.bounds, { ...o.fit, duration: 900 }); setPicked(null); }}>
+              <span className="trip-map-overview-ic" aria-hidden="true"><Icon name="map" /></span>
+              <span className="trip-map-place-name">Tota la ruta</span>
+            </button>
+          </li>
+          {lineKeys.map((k) => (
+            <li key={k.label} className="trip-map-line-key">
+              <span className="trip-map-line-swatch" style={{ background: k.color }} aria-hidden="true" />
+              <span className="trip-map-place-name">{k.label}</span>
+            </li>
+          ))}
           {placeList.map((p, i) => {
             const on = picked === i;
             return (

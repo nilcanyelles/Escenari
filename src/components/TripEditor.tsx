@@ -742,6 +742,34 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
         : name && normalize(v.driver) === normalize(name) ? { ...v, driver: "" } : v)),
     });
   }
+  // «Tots»: de cop, tothom qui encara no té transport puja a aquest vehicle
+  // (en un cotxe o furgoneta, fins que s'omple); o, amb on=false, en baixen.
+  function rideAll(x: TripTransport, names: string[], on: boolean) {
+    const same = (a: string, b: string) => normalize(a) === normalize(b);
+    const base = settled();
+    if (!on) {
+      set({
+        assignments: Object.fromEntries(Object.entries(base).filter(([n]) => !names.some((p) => same(p, n)))),
+        transports: t.transports.map((v) => (v.id === x.id ? { ...v, seating: (v.seating || []).map((n, k) => (k > 0 && names.some((p) => same(p, n)) ? "" : n)) } : v)),
+      });
+      return;
+    }
+    const mine = ridersOf(x);
+    let add = names.filter((n) => !mine.some((m) => same(m, n)));
+    let seating: string[] | null = null;
+    if (isOwnVehicle(x.mode)) {
+      const seats = [...seatPlan(x, mine).seats], fit: string[] = [];
+      for (let k = 1; k < seats.length && fit.length < add.length; k++) {
+        if (!seats[k]) { seats[k] = add[fit.length]; fit.push(seats[k]); }
+      }
+      if (x.seats == null) for (const n of add.slice(fit.length)) { seats.push(n); fit.push(n); }
+      add = fit; seating = seats;
+    }
+    if (!add.length) return;
+    const assignments = Object.fromEntries(Object.entries(base).filter(([n]) => !add.some((p) => same(p, n))));
+    for (const n of add) assignments[n] = x.id;
+    set({ assignments, transports: seating ? t.transports.map((v) => (v.id === x.id ? { ...v, seating: seating! } : v)) : t.transports });
+  }
   // Primera plaça lliure d'un cotxe o furgoneta; la de qui condueix, l'última.
   const freeSeat = (x: TripTransport) => {
     const { seats } = seatPlan(x, people.filter((n) => assignmentOf(t, n) === x.id));
@@ -1001,12 +1029,9 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
             </div>
             {tip.arrive
               ? <TimeWheel date={t.arriveDate} time={t.arriveTime} base={t.arriveDate} onChange={(d, h) => { follow(); set({ arriveDate: d, arriveTime: h, transports: moveDeparts(t.arriveDate, d) }); }} />
-              : <TimeWheel date={x.departDate} time={x.departTime} base={back ? t.date : t.arriveDate} onChange={(d, h) => setTime(x, { departDate: d, departTime: h })} />}
+              : <TimeWheel date={x.departDate} time={x.departTime} base={back ? t.date : t.arriveDate} onChange={(d, h) => setTime(x, { departDate: back ? nightDate(x.departDate, d, h) : d, departTime: h })} />}
             {!tip.arrive && lateNote(x)}
             <div className="te-pop-links">
-              {!tip.arrive && back && gig && x.departTime && x.departTime < "06:00" && x.departDate === gig.date && realDate(gig) === gig.date && (
-                <button type="button" className="trip-link" onClick={() => setTransport(x.id, { departDate: addDays(gig.date, 1) })}>És la matinada després del bolo? Posa el {formatDateShort(addDays(gig.date, 1))}</button>
-              )}
               {!tip.arrive && at && (at.time !== x.departTime || at.date !== x.departDate) && (
                 <button type="button" className="te-reset" onClick={() => { auto.current.add(x.id); setTransport(x.id, { departDate: at.date, departTime: at.time }); }}><Icon name="clock" /><span>Torna a l&apos;hora recomanada</span><b>{at.time}</b></button>
               )}
@@ -1069,19 +1094,25 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
     );
   }
 
+  // La tornada d'un bolo: una hora de matinada (abans de les 6) és la nit
+  // després del bolo, així que el dia passa sol a l'endemà; i, si es torna a
+  // una hora de vespre, torna al dia del bolo. Si es canvia el dia a mà, mana.
+  const nightDate = (cur: string, d: string, h: string) => {
+    if (!gig || realDate(gig) !== gig.date || !h || d !== cur) return d;
+    const nx = addDays(gig.date, 1);
+    if (d !== gig.date && d !== nx) return d;
+    return h < "06:00" ? nx : gig.date;
+  };
   // El contingut de cada panell.
   function sheet(): ReactNode {
     if (!panel) return null;
     const done = <div className="te-sheet-foot"><button type="button" className="btn-save" onClick={() => setPanel(null)}>Fet</button></div>;
     const closeIt = () => setPanel(null);
     if (panel.kind === "backtime") {
-      // Una hora de matinada sol ser la nit després del bolo, l'endemà.
-      const next = gig && when.time && when.time < "06:00" && (when.date || t.date) === gig.date && realDate(gig) === gig.date;
       return (
         <Sheet title="Hora de tornada" sub="La mateixa per a tots els cotxes i furgonetes." onClose={closeIt}>
           <div className="te-big">{when.time || "--:--"}</div>
-          <TimeWheel date={when.date || t.date} time={when.time} base={t.date} onChange={(date, time) => setWhen({ date, time })} />
-          {next && gig && <div className="trip-place-hint"><button type="button" className="trip-link" onClick={() => setWhen((w) => ({ ...w, date: addDays(gig.date, 1) }))}>És la matinada després del bolo? Posa el {formatDateShort(addDays(gig.date, 1))}</button></div>}
+          <TimeWheel date={when.date || t.date} time={when.time} base={t.date} onChange={(date, time) => setWhen({ date: nightDate(when.date || t.date, date, time), time })} />
           {done}
         </Sheet>
       );
@@ -1240,6 +1271,21 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
           )}
           <div className={"te-label" + (own ? "" : " first")}>{own ? "Passatgers" : "Qui hi va"}{Number.isFinite(free) ? ` · ${free === 1 ? "1 plaça lliure" : `${free} places lliures`}` : ""}</div>
           <div className="te-chips">
+            {(() => {
+              // «Tots»: qui encara no té transport, de cop. Si ja hi són tots, en baixen.
+              const group = near.filter((n) => n !== drv), loose = group.filter((n) => !passengers.includes(n));
+              if (group.length < 2) return null;
+              // Tothom ja hi va, o el vehicle ja és ple: queda marcat i, tocant-lo, en baixen.
+              const all = loose.length === 0 || free <= 0;
+              const riding = group.filter((n) => passengers.includes(n));
+              return (
+                <button type="button" className="te-chip te-chip-all" aria-pressed={all} disabled={all && !riding.length}
+                  onClick={() => rideAll(x, all ? riding : loose, !all)}>
+                  <i aria-hidden="true"><Icon name="user" /></i>
+                  <span>Tots<small>{all ? (loose.length ? "Ple · toca per treure'ls" : "Toca per treure'ls") : Number.isFinite(free) && free < loose.length ? `Hi caben ${free} de ${loose.length}` : "Qui encara no té transport"}</small></span>
+                </button>
+              );
+            })()}
             {[...near, ...far].filter((n) => n !== drv).map((n) => {
               const on = passengers.includes(n);
               return <Chip key={n} name={n} photo={photo(n)} note={note(n)} pressed={on} disabled={!on && free <= 0} onClick={() => togglePassenger(n)} />;
@@ -1302,16 +1348,12 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
           {!back && own && min == null && <p className="te-sub">Quan hi hagi el punt de trobada, l&apos;hora es calcularà sola.</p>}
           {eta && <div className="te-calc"><div><span>Arribada aproximada</span><b>{eta.time}{eta.date !== x.departDate ? ` (${formatDateShort(eta.date)})` : ""}</b></div></div>}
           <div className="te-label first">Sortida</div>
-          <TimeWheel date={x.departDate} time={x.departTime} base={back ? t.date : t.arriveDate} onChange={(d, h) => setTime(x, { departDate: d, departTime: h })} />
+          <TimeWheel date={x.departDate} time={x.departTime} base={back ? t.date : t.arriveDate} onChange={(d, h) => setTime(x, { departDate: back ? nightDate(x.departDate, d, h) : d, departTime: h })} />
           {!own && (
             <>
               <div className="te-label">Arribada</div>
               <TimeWheel noDay date={x.departDate} time={x.arriveTime} base={back ? t.date : t.arriveDate} onChange={(_, h) => setTransport(x.id, { arriveTime: h })} />
             </>
-          )}
-          {/* Una hora de matinada sol ser la nit després del bolo, l'endemà. */}
-          {back && gig && x.departTime && x.departTime < "06:00" && x.departDate === gig.date && realDate(gig) === gig.date && (
-            <div className="trip-place-hint"><button type="button" className="trip-link" onClick={() => setTransport(x.id, { departDate: addDays(gig.date, 1) })}>És la matinada després del bolo? Posa el {formatDateShort(addDays(gig.date, 1))}</button></div>
           )}
           <div className="te-sheet-foot two">
             {at && (at.time !== x.departTime || at.date !== x.departDate)
@@ -1418,7 +1460,7 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
               <button type="button" className="te-backtime" onClick={() => setPanel({ kind: "backtime" })}>
                 <span className="te-backtime-label">Hora de tornada</span>
                 <b>{when.time || "--:--"}</b>
-                <span className="te-backtime-sub">{when.time ? capitalize(formatDateFull(when.date || t.date)) : "Toca per posar-la. També es pot desar sense hora i posar-la més endavant."}</span>
+                {when.time && <span className="te-backtime-sub">{capitalize(formatDateFull(when.date || t.date))}</span>}
               </button>
             )}
           </>

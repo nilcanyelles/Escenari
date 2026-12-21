@@ -391,15 +391,16 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
         onClick={() => openEvent(router, `${detailBase}/${c.id}`, c)}
         onClickCapture={guardScroll}
       >
-        <div className="t-dim">{formatDate(c.date)}{c.time ? <span className="cc-time"> · {c.time}</span> : ""}</div>
-        <div>
+        {/* Les classes cc-c-*: al mòbil, la fila es torna una targeta (vegeu style.css). */}
+        <div className="t-dim cc-c-date">{formatDate(c.date)}{c.time ? <span className="cc-time"> · {c.time}</span> : ""}</div>
+        <div className="cc-c-kind">
           <span className="cc-kind" style={{ background: KIND_META[kind].bg, color: KIND_META[kind].color }}>{KIND_META[kind].label}</span>
         </div>
-        {!inBand && <div className="t-strong">{c.bandName}</div>}
-        <div className="cc-bold">{c.city ? c.city.split(",")[0] : "—"}</div>
-        <div className="cc-bold">{c.venue || "—"}</div>
-        <div className="cc-bold">{c.festaEntitat || "—"}</div>
-        <div style={{ textAlign: "center" }} onClick={(e) => e.stopPropagation()}>
+        {!inBand && <div className="t-strong cc-c-band">{c.bandName}</div>}
+        <div className="cc-bold cc-c-city">{c.city ? c.city.split(",")[0] : "—"}</div>
+        <div className={"cc-bold cc-c-venue" + (c.venue ? "" : " cc-c-empty")}>{c.venue || "—"}</div>
+        <div className={"cc-bold cc-c-title" + (c.festaEntitat ? "" : " cc-c-empty")}>{c.festaEntitat || "—"}</div>
+        <div className="cc-c-att" style={{ textAlign: "center" }} onClick={(e) => e.stopPropagation()}>
           {displayStatus === "cancel·lat" ? (
             <span className="t-dim">—</span>
           ) : myIsExcluded ? (
@@ -456,7 +457,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
             </div>
           ) : <span className="t-dim">—</span>}
         </div>
-        <div onClick={(e) => e.stopPropagation()}>
+        <div className="cc-c-status" onClick={(e) => e.stopPropagation()}>
           {isMgr || canCreate ? (
             <button type="button" className="badge-btn" style={{ background: sc.bg, color: sc.color }}
               title="Canvia l'estat" aria-label="Canvia l'estat"
@@ -473,7 +474,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
             <span className="badge" style={{ background: sc.bg, color: sc.color }}>{displayStatus}</span>
           )}
         </div>
-        <div className="cc-fdr">
+        <div className="cc-fdr cc-c-fdr">
           {kind === "bolo" && (
             <>
               <span className="cc-fdr-pct" style={{ color: rsPct >= 100 ? "oklch(0.75 0.15 155)" : rsPct >= 50 ? "oklch(0.82 0.15 80)" : "var(--text-faint)" }}>{rsPct}%</span>
@@ -485,7 +486,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
             </>
           )}
         </div>
-        <div style={{ textAlign: "center" }} onClick={(e) => e.stopPropagation()}>
+        <div className="cc-c-paid" style={{ textAlign: "center" }} onClick={(e) => e.stopPropagation()}>
           {kind === "bolo" && (
             <span className="cc-paid-wrap">
               <button
@@ -505,7 +506,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
             </span>
           )}
         </div>
-        <div onClick={(e) => e.stopPropagation()}>{(isMgr || canDelete) && <DeleteConcertBtn id={c.id} kind={kind} label={`${formatDate(c.date)} · ${c.bandName}${c.city ? " · " + c.city.split(",")[0] : ""}`} />}</div>
+        <div className="cc-c-del" onClick={(e) => e.stopPropagation()}>{(isMgr || canDelete) && <DeleteConcertBtn id={c.id} kind={kind} label={`${formatDate(c.date)} · ${c.bandName}${c.city ? " · " + c.city.split(",")[0] : ""}`} />}</div>
       </div>
     );
   }

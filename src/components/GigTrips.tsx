@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import TripEditor, { newTripInput } from "@/components/TripEditor";
 import TripList from "@/components/TripList";
 import TripMap from "@/components/TripMap";
+import Icon from "@/components/Icon";
 import { readNavAppCookie, type NavApp } from "@/lib/nav-app";
 import { setHotelStayAction } from "@/app/(app)/rutes/actions";
 import type { BandTrips, TripInput } from "@/lib/trips";
@@ -82,7 +83,10 @@ export default function GigTrips({ concertId, data, onChanged }: { concertId: st
         : (lines.length > 0 || spot) && <TripMap lines={lines} trips={trips} concerts={data.concerts} spot={spot} extras={extras} />}
       {error && <div className="trip-error" role="alert">{error}</div>}
       {trips.length === 0 && (data.canEdit
-        ? <button type="button" className="btn-save trip-btn trip-plan" disabled={!!opening} onClick={plan}>{opening === "+anada" ? "Obrint…" : "Programa el viatge"}</button>
+        ? <button type="button" className="trip-plan" disabled={!!opening} onClick={plan}>
+            <Icon name="map" />
+            {opening === "+anada" ? "Obrint…" : "Programa el viatge"}
+          </button>
         : <div className="t-dim trip-none">No hi ha cap viatge programat.</div>)}
       <TripList trips={trips} data={shown} navApp={navApp} onEdit={data.canEdit ? (t) => edit(t.id) : undefined} opening={opening} fold
         gigId={concertId} onStay={data.canEdit ? (_, on) => changeStay(on) : undefined} />
