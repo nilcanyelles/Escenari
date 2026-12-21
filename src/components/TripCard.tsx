@@ -78,7 +78,7 @@ export function StayStop({ hotel: h, navApp, onRemove }: { hotel: TripHotel; nav
 // vehicles (d'on i quan surten i qui hi va) i, a sota, on s'arriba i a quina
 // hora, amb els horaris del full de ruta plegats. Una tornada va al revés: a
 // dalt, d'on surt tothom, i a cada vehicle, on arriba. La mateixa a la fitxa del bolo, al "dia de bolo" i a Rutes.
-export default function TripCard({ trip: t, concerts, everyone, myName = "", canEdit = false, navApp, allTrips, actions, onEdit, opening = false, hideGig = false, fold = false, photos }: {
+export default function TripCard({ trip: t, concerts, everyone, myName = "", canEdit = false, navApp, allTrips, actions, onEdit, opening = false, hideGig = false, hideDate = false, fold = false, photos }: {
   trip: Trip;
   photos?: Record<string, string>; // nom → fitxer de la foto de perfil
   concerts: TripConcert[];
@@ -91,6 +91,7 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
   onEdit?: () => void; // llapis al costat de l'estat
   opening?: boolean;
   hideGig?: boolean;
+  hideDate?: boolean; // la tornada del mateix dia que l'anada: sense tornar a dir el dia
   fold?: boolean; // cada vehicle plegat: icona, hora, lloc i nom; la resta, en desplegar-lo // el bolo ja surt a fora, entre l'anada i la tornada (TripList)
 }) {
   const e = tripEnds(t, concerts);
@@ -120,6 +121,20 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
     </span>
   );
 
+  const bubble = (n: string, drives = false, external = false) => {
+    const pic = external ? "" : photoOf(n);
+    return (
+      <span key={n} className={"trip-seat" + (isMe(n) ? " me" : "") + (drives ? " drv" : "")} title={drives ? (external ? "Condueix (extern)" : "Condueix") : undefined}>
+        <i aria-hidden="true">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {pic ? <img src={`/api/file/${pic}`} alt="" loading="lazy" /> : drives && !pic ? <Icon name="wheel" /> : n.trim().slice(0, 2).toUpperCase()}
+          {pic && drives && <span className="trip-seat-wheel"><Icon name="wheel" /></span>}
+        </i>
+        <small>{drives && <span className="sr-only">Condueix: </span>}{n}{isMe(n) ? " (tu)" : ""}</small>
+      </span>
+    );
+  };
+
   const transportRow = (x: TripTransport, i: number) => {
     const first = i === 0;
     const m = modeMeta(x.mode);
@@ -143,6 +158,23 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
             <span className="trip-stop-dot" aria-hidden="true" />{times[st.id] && <span className="trip-stop-time">~{times[st.id]}</span>}
             <span><b>{st.kind === "rest" || !st.people.length ? "Parada" : back ? "Deixen" : "Recullen"}{st.kind === "pickup" && st.people.length ? ` ${st.people.join(", ")}` : ""}</b>
               {placeLabel(st.place) !== "Per decidir" && <> · {placeLabel(st.place)}</>}{st.kind === "rest" && <span className="t-dim"> · {formatMinutes(st.minutes)}</span>}</span>
+          </li>
+        ))}
+      </ol>
+    ) : null;
+    // Desplegat: cada parada amb l'hora a la mateixa columna que la de sortida,
+    // el nom, l'adreça a sota i l'estona.
+    const foldStops = own && x.stops?.length ? (
+      <ol className="trip-stops-fold">
+        {x.stops.map((st) => (
+          <li key={st.id}>
+            <span className="trip-time">{times[st.id] ? "~" + times[st.id] : ""}</span>
+            <span className="trip-stop-dot" aria-hidden="true" />
+            <span className="trip-stop-txt">
+              <b>{st.place.name || placeQuery(st.place) || "Parada"}</b>
+              {st.place.name && placeQuery(st.place) && placeQuery(st.place) !== st.place.name && <span className="t-dim">{placeQuery(st.place)}</span>}
+              <span className="t-dim">{[st.minutes > 0 ? `Parada de ${formatMinutes(st.minutes)}` : "Sense aturar-se", st.people.length ? `${back ? "deixen" : "recullen"} ${st.people.join(", ")}` : ""].filter(Boolean).join(" · ")}</span>
+            </span>
           </li>
         ))}
       </ol>
@@ -171,7 +203,7 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
     const foldDetails = (
       <div className="trip-facts">
         {placeQ && placeQ !== place.name && <div className="trip-fact trip-fact-plain"><span className="sr-only">{placeName}: </span><span>{placeQ}</span></div>}
-        {stops}
+        {foldStops}
         {foldWhen && <div className="trip-fact"><Icon name="calendar" /><span>{foldWhen.charAt(0).toUpperCase() + foldWhen.slice(1)}</span></div>}
         {x.km != null && <div className="trip-fact" title={approx}><Icon name="road" /><span className="sr-only">Distància: </span><span>{x.kmSource === "aprox" ? "≈ " : ""}{x.km} km</span></div>}
         {!!x.minutes && <div className="trip-fact"><Icon name="clock" /><span className="sr-only">Durada: </span><span>aprox. {formatMinutes(x.minutes)}</span></div>}
@@ -179,10 +211,11 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
     );
     const rest = (
       <>
-        <div className="trip-people">
-          {own && x.driver ? person(x.driver, true, !!x.external)
-            : own && riders.length ? <span className="trip-person t-dim"><Icon name="wheel" /> Per decidir</span> : null}
-          {passengers.map((n) => person(n))}
+        {/* Com a l'editor: la cara (o les inicials) i el nom a sota; qui condueix, primer i amb el volant. */}
+        <div className="trip-riders">
+          {own && x.driver ? bubble(x.driver, true, !!x.external)
+            : own && riders.length ? <span className="trip-seat empty"><i aria-hidden="true"><Icon name="wheel" /></i><small>Per decidir</small></span> : null}
+          {passengers.map((n) => bubble(n))}
           {!riders.length && !x.driver && <span className="t-dim">Encara no hi va ningú</span>}
         </div>
         {x.notes && <div className="t-dim trip-note">{x.notes}</div>}
@@ -244,7 +277,7 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
   return (
     <div className="trip-block">
       <div className="trip-head">
-        <div className="trip-date">{capitalize(formatDateFull(baseDate))}</div>
+        <div className="trip-date">{hideDate ? "" : capitalize(formatDateFull(baseDate))}</div>
         {canEdit && (
           <div className="trip-head-right">
             <span className={"trip-state" + (t.published ? " on" : "")} title={t.published ? "Publicat" : "Pendent de publicar"}>

@@ -4,9 +4,8 @@ import { Fragment, type ReactNode } from "react";
 import TripCard, { StayStop, TripStop } from "@/components/TripCard";
 import { arrivalTime, concertPlace, defaultArrival, isReturn, pairByGig, tripEnds, type BandTrips, type Trip, type TripConcert } from "@/lib/trips";
 
-const Down = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v16M6 14l6 6 6-6" /></svg>
-);
+// Entre una parada i la següent del trajecte, uns puntets.
+const Down = () => <span className="trip-leg-dots" aria-hidden="true" />;
 
 // Llista de viatges en l'ordre en què passen. Entre una anada i la seva
 // tornada, l'esdeveniment surt un sol cop i a fora de totes dues targetes.
@@ -16,9 +15,12 @@ export default function TripList({ trips, data, navApp, actions, onEdit, opening
   gigId?: string; // sense cap viatge, el bolo i la nit a l'allotjament igualment, si n'hi ha
   onStay?: (gigId: string, stay: boolean) => void; // per treure la nit a l'allotjament
 }) {
-  const card = (t: Trip, hideGig: boolean) => (
+  // El dia de cada viatge, només si no és el mateix que el del viatge d'abans.
+  const dayOf = (t: Trip) => (isReturn(t) ? t.date : t.arriveDate);
+  const repeats = (t: Trip) => { const i = trips.indexOf(t); return i > 0 && dayOf(trips[i - 1]) === dayOf(t); };
+  const card = (t: Trip, hideGig: boolean, hideDate = repeats(t)) => (
     <TripCard key={t.id} trip={t} concerts={data.concerts} everyone={data.people} myName={data.myName} canEdit={data.canEdit} navApp={navApp} allTrips={data.trips} photos={data.photos}
-      actions={actions?.(t)} onEdit={onEdit && (() => onEdit(t))} opening={opening === t.id} hideGig={hideGig} fold={fold} />
+      actions={actions?.(t)} onEdit={onEdit && (() => onEdit(t))} opening={opening === t.id} hideGig={hideGig} hideDate={hideDate} fold={fold} />
   );
   // L'esdeveniment, ressaltat i amb els horaris plegats: amb la fletxa de
   // l'anada a sobre, si n'hi ha, i la de la tornada a sota, si n'hi ha.
@@ -62,6 +64,7 @@ export default function TripList({ trips, data, navApp, actions, onEdit, opening
       <Fragment key={there[0].id}>
         {there.map((t) => card(t, true))}
         {gigStop(there[0], back[0])}
+        {/* La tornada del mateix dia que l'anada no repeteix la data. */}
         {back.map((t) => card(t, true))}
       </Fragment>
     );
