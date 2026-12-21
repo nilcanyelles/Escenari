@@ -206,7 +206,7 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
         {foldStops}
         {foldWhen && <div className="trip-fact"><Icon name="calendar" /><span>{foldWhen.charAt(0).toUpperCase() + foldWhen.slice(1)}</span></div>}
         {x.km != null && <div className="trip-fact" title={approx}><Icon name="road" /><span className="sr-only">Distància: </span><span>{x.kmSource === "aprox" ? "≈ " : ""}{x.km} km</span></div>}
-        {!!x.minutes && <div className="trip-fact"><Icon name="clock" /><span className="sr-only">Durada: </span><span>aprox. {formatMinutes(x.minutes)}</span></div>}
+        {!!x.minutes && <div className="trip-fact"><Icon name="clock" /><span className="sr-only">Durada: </span><span>aprox. {formatMinutes(x.minutes + (own ? restMinutes(x) : 0))}{own && restMinutes(x) > 0 ? <span className="t-dim"> amb parades</span> : null}</span></div>}
       </div>
     );
     const rest = (
@@ -276,17 +276,21 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
   // i el llapis.
   return (
     <div className="trip-block">
+      {/* Sense data ni res a dir a la dreta, no hi ha capçalera: tot més junt. */}
+      {(!hideDate || (canEdit && (!t.published || (onEdit && !t.transports.length)))) && (
       <div className="trip-head">
         <div className="trip-date">{hideDate ? "" : capitalize(formatDateFull(baseDate))}</div>
         {canEdit && (
           <div className="trip-head-right">
-            <span className={"trip-state" + (t.published ? " on" : "")} title={t.published ? "Publicat" : "Pendent de publicar"}>
-              <Icon name={t.published ? "check" : "clock"} /><span className="sr-only">{t.published ? "Publicat" : "Pendent de publicar"}</span>
-            </span>
+            {/* Publicat no cal dir-ho; pendent de publicar, sí. */}
+            {!t.published && (
+              <span className="trip-state" title="Pendent de publicar"><Icon name="clock" /><span className="sr-only">Pendent de publicar</span></span>
+            )}
             {onEdit && !t.transports.length && <button type="button" className="trip-edit-btn" title="Edita el viatge" aria-label={`Edita el viatge ${back ? "de tornada" : "d'anada"}`} aria-busy={opening} onClick={onEdit}><Icon name="pencil" /></button>}
           </div>
         )}
       </div>
+      )}
     <div className="trip-card">
       {back && commonRow}
       {mine === ON_OWN && <div className="trip-mine">Hi vas pel teu compte.</div>}

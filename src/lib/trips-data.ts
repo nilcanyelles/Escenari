@@ -8,7 +8,7 @@ import { getTeamPhotosAndIg } from "./person-profile";
 import { defaultRouteSheet, isActuacioItem, isPlaceItem, llocKind, normalizeRouteSheet, withLiveConcertStart, type RouteSheet } from "./route-sheet";
 import { geocodeCitiesCached, haversineKm, type LatLon } from "./geocode";
 import {
-  arrivalPoint, canSeeTrip, cleanPlace, routeVia, compareTrips, concertPeople, concertPlace, EMPTY_PLACE, isOwnVehicle, isVerified, meetingPoint,
+  arrivalPoint, canSeeTrip, cityFactor, cleanPlace, routeVia, upgradeRoad, compareTrips, concertPeople, concertPlace, EMPTY_PLACE, isOwnVehicle, isVerified, meetingPoint,
   type BandTrips, type KmSource, type Trip, type TripConcert, type TripHotel, type TripPhase, type TripPlace,
 } from "./trips";
 
@@ -26,7 +26,8 @@ export function rowToTrip(r: any): Trip {
     from: cleanPlace(r.from_place), to: cleanPlace(r.to_place),
     departTime: r.depart_time, arriveTime: r.arrive_time,
     km: r.km ?? null, minutes: r.minutes ?? null, kmSource: (r.km_source || "") as KmSource, kmKey: r.km_key || "",
-    transports: r.transports || [], assignments: r.assignments || {}, notes: r.notes, published: !!r.published,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    transports: (r.transports || []).map((x: any) => upgradeRoad(x)), assignments: r.assignments || {}, notes: r.notes, published: !!r.published,
   };
 }
 
@@ -175,6 +176,8 @@ export async function locate(p: TripPlace): Promise<LatLon | null> {
 const roundMinutes = (min: number) => Math.max(5, Math.round(min / 5) * 5);
 
 type Road = { km: number; minutes: number; source: KmSource };
+// Els minuts del router, amb el que hi afegeixen els semàfors de ciutat (cityFactor).
+const driveMinutes = (meters: number, seconds: number) => roundMinutes((seconds / 60) * cityFactor(meters / 1000, seconds / 60));
 
 // Router d'OpenStreetMap (OSRM al servidor de FOSSGIS, el mateix que fa servir
 // openstreetmap.org): respecta el sentit dels carrers i les prohibicions de
@@ -194,7 +197,7 @@ async function osmRoad(a: LatLon, b: LatLon): Promise<OsmRoad | null> {
 }
 const osmRoute = async (a: LatLon, b: LatLon): Promise<Road | null> => {
   const r = await osmRoad(a, b);
-  return r && { km: Math.round(r.meters / 1000), minutes: roundMinutes(r.seconds / 60), source: "ruta" };
+  return r && { km: Math.round(r.meters / 1000), minutes: driveMinutes(r.meters, r.seconds), source: "ruta" };
 };
 
 // CartoCiudad (IGN), de reserva: rutes reals per carretera dins d'Espanya, amb llicència
@@ -212,7 +215,7 @@ async function cartoCiudadRoute(a: LatLon, b: LatLon): Promise<Road | null> {
     const d = await cartoCiudad(a, b);
     const meters = Number(d.distance), ms = Number(d.time);
     if (d.found !== "true" || !(meters > 0) || !(ms > 0)) return null;
-    return { km: Math.round(meters / 1000), minutes: roundMinutes(ms / 60000), source: "ruta" };
+    return { km: Math.round(meters / 1000), minutes: driveMinutes(meters, ms / 1000), source: "ruta" };
   } catch (err) { console.error("cartoCiudadRoute:", err); return null; }
 }
 
@@ -230,7 +233,7 @@ async function orsRoute(a: LatLon, b: LatLon): Promise<Road | null> {
     if (!res.ok) throw new Error("ha respost " + res.status);
     const s = (await res.json()).routes?.[0]?.summary;
     if (!(s?.distance > 0)) return null;
-    return { km: Math.round(s.distance / 1000), minutes: roundMinutes(s.duration / 60), source: "ruta" };
+    return { km: Math.round(s.distance / 1000), minutes: driveMinutes(s.distance, s.duration), source: "ruta" };
   } catch (err) { console.error("orsRoute:", err); return null; }
 }
 
