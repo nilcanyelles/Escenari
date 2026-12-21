@@ -247,7 +247,7 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
         <summary className={"trip-fold-head" + (editBtn ? " has-edit" : "")}>
           <span className="trip-transport-icon" aria-hidden="true"><Icon name={m.icon} /></span>
           <span className="trip-transport-name">{x.name || m.label}{seatsShort && <span className="trip-seat-count" title={seatsNote}> {seatsShort}</span>}</span>
-          <span className="trip-time" title={back ? "Hora de sortida cap a casa" : undefined}><span className="sr-only">{timeLabel}</span>{time || "--:--"}</span>
+          <span className={"trip-time" + (time ? "" : " none")} title={time ? (back ? "Hora de sortida cap a casa" : undefined) : "Hora per decidir"}><span className="sr-only">{timeLabel}</span>{time || "--:--"}</span>
           {placeLine}
           {editBtn}
         </summary>

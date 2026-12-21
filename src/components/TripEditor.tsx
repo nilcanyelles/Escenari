@@ -582,8 +582,7 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
         if (!v || !worth(v)) continue;
         const pub = publish ?? v.published;
         if (v.id && !changed(k) && pub === v.published) continue;
-        // Una tornada nova que segueix l'anada només es desa quan té hora.
-        if (k === "back" && !v.id && mirror && !when.time) continue;
+        // La tornada es desa encara que no tingui hora: l'hora es pot posar més endavant.
         const r = await saveTripAction({ ...v, published: pub, assignments: settledOf(v) });
         if (r.error) { setError((multi ? tabName(k) + ": " : "") + r.error); setTab(k); return; }
         any = true;
@@ -1419,7 +1418,7 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
               <button type="button" className="te-backtime" onClick={() => setPanel({ kind: "backtime" })}>
                 <span className="te-backtime-label">Hora de tornada</span>
                 <b>{when.time || "--:--"}</b>
-                <span className="te-backtime-sub">{when.time ? capitalize(formatDateFull(when.date || t.date)) : "Toca per posar-la. Sense hora, la tornada encara no es desa."}</span>
+                <span className="te-backtime-sub">{when.time ? capitalize(formatDateFull(when.date || t.date)) : "Toca per posar-la. També es pot desar sense hora i posar-la més endavant."}</span>
               </button>
             )}
           </>
