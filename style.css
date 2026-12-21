@@ -8498,3 +8498,15 @@ button.te-place:hover b { text-decoration: underline; text-underline-offset: 3px
 .te-shared { display: flex; justify-content: center; align-items: center; gap: 7px; margin: 4px 0 10px; font-size: 14px; color: var(--text-dim); }
 .te-shared svg { width: 16px; height: 16px; color: oklch(0.75 0.15 150); }
 .te-reset span { text-align: left; }
+
+/* Editor de viatges, tanda 7: la parada compartida es marca o es desmarca. */
+.te-share-row { display: flex; justify-content: center; margin: 20px 0 12px; }
+.te-share { display: inline-flex; align-items: center; gap: 9px; padding: 8px 14px 8px 8px; border-radius: 999px; border: 1px solid var(--border-input); background: transparent; color: var(--text-dim); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: background 0.12s, border-color 0.12s, color 0.12s; }
+.te-share:hover { border-color: oklch(0.68 0.19 290 / 0.5); color: var(--text); }
+.te-share .trip-map-place-dot { flex: none; }
+.te-share > svg { width: 16px; height: 16px; flex: none; }
+.te-share.on { background: oklch(0.68 0.19 290 / 0.2); border-color: var(--accent); color: var(--text); }
+.te-share.on > svg { color: var(--accent-text); }
+
+/* Els tres punts entre trajectes: sencers, i l'últim es difumina amb el fons. */
+.trip-leg-dots { height: 24px; background-size: 5px 8px; -webkit-mask-image: linear-gradient(to bottom, #000 45%, rgba(0,0,0,0.12) 100%); mask-image: linear-gradient(to bottom, #000 45%, rgba(0,0,0,0.12) 100%); }

@@ -6,7 +6,7 @@ import { capitalize, formatDateFull, formatDateShort } from "@/lib/format";
 import { mapsHrefFor } from "@/lib/nav-app";
 import { normalize } from "@/lib/text";
 import {
-  arrivalPoint, arrivalTime, assignmentOf, formatKm, isOwnVehicle, isReturn, meetingPoint, modeMeta, ON_OWN, formatMinutes, placeLabel, placeQuery, restMinutes, routeVia, shiftTime, stopTimes, tripEnds, tripPeople, tripWarnings,
+  shortName, arrivalPoint, arrivalTime, assignmentOf, formatKm, isOwnVehicle, isReturn, meetingPoint, modeMeta, ON_OWN, formatMinutes, placeLabel, placeQuery, restMinutes, routeVia, shiftTime, stopTimes, tripEnds, tripPeople, tripWarnings,
   type Trip, type TripConcert, type TripHotel, type TripPhase, type TripPlace, type TripTransport,
 } from "@/lib/trips";
 
@@ -130,7 +130,7 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
           {pic ? <img src={`/api/file/${pic}`} alt="" loading="lazy" /> : drives && !pic ? <Icon name="wheel" /> : n.trim().slice(0, 2).toUpperCase()}
           {pic && drives && <span className="trip-seat-wheel"><Icon name="wheel" /></span>}
         </i>
-        <small>{drives && <span className="sr-only">Condueix: </span>}{n}{isMe(n) ? " (tu)" : ""}</small>
+        <small title={n}>{drives && <span className="sr-only">Condueix: </span>}{shortName(n)}{isMe(n) ? " (tu)" : ""}</small>
       </span>
     );
   };

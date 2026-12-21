@@ -14,7 +14,7 @@ import { deleteTripAction, discardTicketsAction, saveTripAction } from "@/app/(a
 import { addDays, capitalize, formatDateFull, formatDateShort } from "@/lib/format";
 import { normalize } from "@/lib/text";
 import {
-  ARRIVAL_MARGIN, arrivalPoint, arrivalTime, assignmentOf, blankTransport, compareConcerts, concertPlace, concertShortName, defaultArrival, defaultSeats, EMPTY_PLACE, findConcert, formatMinutes, hasTickets, isOwnVehicle, MAX_SEATS, isReturn, isUsablePlace, meetingPoint, modeMeta, NOT_GOING, ON_OWN, outboundOf, placeLabel, realDate, REST_MINUTES, restMinutes, reverseTrip, routeKey, routeVia, seatPlan, tripChain, stopTimes, shiftTime, timeWithMargin, TRANSPORT_MODES,
+  ARRIVAL_MARGIN, shortName, isVerified, arrivalPoint, arrivalTime, assignmentOf, blankTransport, compareConcerts, concertPlace, concertShortName, defaultArrival, defaultSeats, EMPTY_PLACE, findConcert, formatMinutes, hasTickets, isOwnVehicle, MAX_SEATS, isReturn, isUsablePlace, meetingPoint, modeMeta, NOT_GOING, ON_OWN, outboundOf, placeLabel, realDate, REST_MINUTES, restMinutes, reverseTrip, routeKey, routeVia, seatPlan, tripChain, stopTimes, shiftTime, timeWithMargin, TRANSPORT_MODES,
   tripEnds, tripPeople, type BandTrips, type TransportMode, type Trip, type TripConcert, type TripInput, type StopKind, type TripPlace, type TripStop, type TripTicket, type TripTransport,
 } from "@/lib/trips";
 
@@ -421,18 +421,55 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
   const road = (x: TripTransport) => (isOwnVehicle(x.mode) && pointReady(x) && x.minutes != null && x.kmKey === keyOf(x) ? x.minutes : null);
   // Els mateixos minuts amb el marge (per calcular l'hora de sortida de l'anada).
   const travel = (x: TripTransport) => { const m = road(x); return m == null ? null : timeWithMargin(m); };
+  // Una parada compartida entre vehicles: l'original té l'id "<arrel>" i cada
+  // còpia "<arrel>~<vehicle>". Totes tenen el mateix lloc i la mateixa estona.
+  const rootOf = (sid: string) => sid.split("~")[0];
+  const sharedWith = (sid: string) => t.transports.filter((y) => isOwnVehicle(y.mode) && (y.stops || []).some((v) => rootOf(v.id) === rootOf(sid)));
+  // Minuts des de la sortida fins a arribar a una parada (null si no se sap).
+  const offsetTo = (x: TripTransport, sid: string): number | null => {
+    if (!x.legs?.length) return null;
+    let min = 0, leg = 0;
+    for (const v of x.stops || []) {
+      if (!isVerified(v.place)) { if (v.id === sid) return null; continue; }
+      if (x.legs[leg] == null) return null;
+      min += x.legs[leg++];
+      if (v.id === sid) return min;
+      if (v.kind === "rest") min += v.minutes;
+    }
+    return null;
+  };
+  // Si dos o més vehicles fan la mateixa parada, hi han de coincidir: es fixa
+  // l'hora de la parada perquè tots arribin a temps, i qui hi arribaria més
+  // tard surt abans. Els minuts que s'avança aquest vehicle (0 si cap).
+  const syncMinutes = (x: TripTransport): { extra: number; stop?: TripStop } => {
+    if (back) return { extra: 0 };
+    let best = { extra: 0 } as { extra: number; stop?: TripStop };
+    for (const st of x.stops || []) {
+      const group = sharedWith(st.id);
+      if (group.length < 2) continue;
+      // Respecte a l'hora d'arribada: quan arriba cadascú a la parada, sortint a l'hora recomanada.
+      const at = group.map((y) => {
+        const v = (y.stops || []).find((w) => rootOf(w.id) === rootOf(st.id))!, tr = travel(y), off = offsetTo(y, v.id);
+        return tr == null || off == null ? null : { y, rel: -(tr + restMinutes(y)) + off };
+      });
+      if (at.some((a) => !a)) continue;
+      const mine = at.find((a) => a!.y.id === x.id)!.rel, first = Math.min(...at.map((a) => a!.rel));
+      if (mine - first > best.extra) best = { extra: mine - first, stop: st };
+    }
+    return best;
+  };
   // Les parades per descansar també compten: se surt abans.
-  const suggested = (x: TripTransport) => { const m = travel(x); return m == null ? null : shiftTime(t.arriveDate, t.arriveTime, -(m + restMinutes(x))); };
+  const suggested = (x: TripTransport) => { const m = travel(x); return m == null ? null : shiftTime(t.arriveDate, t.arriveTime, -(m + restMinutes(x) + syncMinutes(x).extra)); };
   // Com d'ajustada és la sortida d'un vehicle de l'anada, comptant la carretera
-  // i les parades però no el marge: "just", si es menja el marge; "late", si ni
-  // tan sols s'arriba a l'hora.
-  const lateness = (x: TripTransport): { kind: "just" | "late"; eta: string } | null => {
+  // i les parades però no el marge: "late" si s'arriba a l'hora de la
+  // convocatòria o més tard; "just" si s'hi arriba menys de 10 minuts abans.
+  const lateness = (x: TripTransport): { kind: "just" | "late"; eta: string; before: number } | null => {
     if (back || !isOwnVehicle(x.mode) || !x.departTime || !t.arriveTime) return null;
     const m = road(x), eta = m == null ? null : shiftTime(x.departDate, x.departTime, m + restMinutes(x));
     if (!eta) return null;
-    if (`${eta.date} ${eta.time}` > `${t.arriveDate} ${t.arriveTime}`) return { kind: "late", eta: eta.time };
-    const rec = suggested(x);
-    return rec && `${x.departDate} ${x.departTime}` > `${rec.date} ${rec.time}` ? { kind: "just", eta: eta.time } : null;
+    const at = (d: string, h: string) => Date.parse(`${d}T${h}:00Z`) / 60000;
+    const before = at(t.arriveDate, t.arriveTime) - at(eta.date, eta.time);
+    return before <= 0 ? { kind: "late", eta: eta.time, before } : before < 10 ? { kind: "just", eta: eta.time, before } : null;
   };
   const lateNote = (x: TripTransport) => {
     const l = lateness(x);
@@ -440,8 +477,10 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
       <div className={"te-late " + l.kind} role="status">
         <Icon name={l.kind === "late" ? "alert" : "clock"} />
         <span>{l.kind === "late"
-          ? <>Arribada estimada <b>{l.eta}</b>, més tard de les {t.arriveTime}</>
-          : <>Sortiu amb el temps just: sense marge, arribareu a les <b>{l.eta}</b></>}</span>
+          ? l.before === 0
+            ? <>Arribada estimada <b>{l.eta}</b>, just a l&apos;hora de la convocatòria</>
+            : <>Arribada estimada <b>{l.eta}</b>, més tard de la convocatòria ({t.arriveTime})</>
+          : <>Sortiu amb el temps just. Sense caravana ni imprevistos, arribareu <b>{l.before === 1 ? "1 minut" : `${l.before} minuts`}</b> abans de la convocatòria.</>}</span>
       </div>
     );
   };
@@ -712,40 +751,63 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
     auto.current.add(id);
     setT((p) => ({ ...p, transports: p.transports.map((x) => (x.id === id ? { ...x, stops: change(x.stops || []) } : x)) }));
   }
-  // La mateixa parada (lloc i estona) als altres vehicles propis: una còpia a
-  // cadascun, amb id "<parada>~<vehicle>". Si després es canvia, el botó torna
-  // a sortir per posar-les al dia. Qui hi puja no es copia: és de cada vehicle.
+  // La mateixa parada (lloc i estona) als altres vehicles propis: es marca o
+  // es desmarca. Marcada, hi ha una còpia a cada vehicle, amb id
+  // "<parada>~<vehicle>", que segueix els canvis. Qui hi puja no es copia.
   function shareRow(x: TripTransport, st: TripStop): ReactNode {
     const others = t.transports.filter((y) => y.id !== x.id && isOwnVehicle(y.mode));
     if (!others.length) return null;
-    const copyId = (y: TripTransport) => `${st.id}~${y.id}`;
-    const copyOf = (y: TripTransport) => (y.stops || []).find((v) => v.id === copyId(y));
-    const same = (v?: TripStop) => !!v && v.minutes === st.minutes && JSON.stringify(v.place) === JSON.stringify(st.place);
-    if (others.every((y) => same(copyOf(y)))) {
-      return <div className="te-shared"><Icon name="check" /><span>{others.length === 1 ? "L'altre vehicle també hi para" : "Tots els vehicles hi paren"}</span></div>;
-    }
-    const share = () => {
-      for (const y of others) auto.current.add(y.id);
+    const root = rootOf(st.id);
+    const on = sharedWith(st.id).length > 1;
+    const toggle = () => {
+      for (const y of t.transports) if (isOwnVehicle(y.mode)) auto.current.add(y.id);
       setT((p) => ({ ...p, transports: p.transports.map((y) => {
-        if (!others.some((o) => o.id === y.id)) return y;
-        const id = copyId(y), l = y.stops || [];
-        const fields = { place: st.place, minutes: st.minutes, kind: st.kind };
-        return { ...y, stops: l.some((v) => v.id === id) ? l.map((v) => (v.id === id ? { ...v, ...fields } : v)) : [...l, { ...fields, id, people: [] }] };
+        if (!isOwnVehicle(y.mode)) return y;
+        const l = y.stops || [];
+        if (on) return y.id === x.id && st.id !== root ? y : { ...y, stops: l.filter((v) => rootOf(v.id) !== root || v.id === st.id) };
+        if (y.id === x.id) return y;
+        return { ...y, stops: [...l, { id: `${root}~${y.id}`, place: st.place, minutes: st.minutes, kind: st.kind, people: [] }] };
       }) }));
     };
     return (
-      <div className="te-pop-links">
-        <button type="button" className="te-reset" onClick={share}><Icon name="car" /><span>{others.some((y) => copyOf(y)) ? "Actualitza-la als altres vehicles" : "Fes aquesta parada també als altres vehicles"}</span></button>
+      <div className="te-share-row">
+        <button type="button" className={"te-share" + (on ? " on" : "")} aria-pressed={on} onClick={toggle}>
+          <PlaceDot icon="meet" /><span>Afegeix també als altres vehicles</span>{on && <Icon name="check" />}
+        </button>
       </div>
     );
   }
+  // Una parada nova que es tanca sense haver-hi posat res (ni lloc, ni gent, ni
+  // una altra estona, ni compartir-la) no es queda: com si no s'hagués creat.
+  const fresh = useRef(new Set<string>());
+  const lastPanel = useRef(panel);
+  useEffect(() => {
+    const was = lastPanel.current;
+    lastPanel.current = panel;
+    if (was?.kind !== "stop" || !was.stop || (panel?.kind === "stop" && panel.stop === was.stop) || !fresh.current.has(was.stop)) return;
+    fresh.current.delete(was.stop);
+    const x = t.transports.find((y) => y.id === was.id), st = x?.stops?.find((v) => v.id === was.stop);
+    if (x && st && !known(st.place) && !st.people.length && st.minutes === REST_MINUTES && sharedWith(st.id).length < 2) setStops(x.id, (l) => l.filter((v) => v.id !== st.id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [panel]);
   // Una parada nova, directament. Amb 0 minuts és passar a recollir algú.
   function addStop(x: TripTransport) {
     const st: TripStop = { id: newStopId(), kind: "rest", place: EMPTY_PLACE, minutes: REST_MINUTES, people: [] };
+    fresh.current.add(st.id);
     setStops(x.id, (l) => [...l, st]);
     setPanel({ kind: "stop", id: x.id, stop: st.id });
   }
-  const setStop = (x: TripTransport, sid: string, patch: Partial<TripStop>) => setStops(x.id, (l) => l.map((st) => (st.id === sid ? { ...st, ...patch, ...(patch.minutes != null ? { kind: (patch.minutes > 0 ? "rest" : "pickup") as StopKind } : {}) } : st)));
+  const setStop = (x: TripTransport, sid: string, patch: Partial<TripStop>) => {
+    const full = { ...patch, ...(patch.minutes != null ? { kind: (patch.minutes > 0 ? "rest" : "pickup") as StopKind } : {}) };
+    setStops(x.id, (l) => l.map((st) => (st.id === sid ? { ...st, ...full } : st)));
+    // Una parada compartida: el lloc i l'estona, iguals a tots els vehicles (qui hi puja, no).
+    const { people: _people, ...same } = full;
+    void _people;
+    const group = sharedWith(sid).filter((y) => y.id !== x.id);
+    if (!group.length || !Object.keys(same).length) return;
+    for (const y of group) auto.current.add(y.id);
+    setT((p) => ({ ...p, transports: p.transports.map((y) => (group.some((g) => g.id === y.id) ? { ...y, stops: (y.stops || []).map((v) => (rootOf(v.id) === rootOf(sid) ? { ...v, ...same } : v)) } : y)) }));
+  };
   const known = (p: TripPlace) => !!(p.name || p.address || p.city);
   // El lloc d'un bolo es diu «Actuació», com al mapa.
   const gigOf = (p: TripPlace) => [ends.toConcert, ends.fromConcert].find((c) => c && !p.custom && p.name === concertPlace(c).name && p.address === concertPlace(c).address) || null;
@@ -839,7 +901,7 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
         <button key={i} type="button" className={"te-seat" + (driverSeat(i) ? " drv" : "") + (pic ? " pic" : "")} title={driverSeat(i) ? (ext ? "Condueix (extern)" : "Condueix") : undefined}
           onClick={() => setPanel(ext ? { kind: "people", id: x.id } : { kind: "person", name: n })}>
           <i aria-hidden="true">{pic ? <Face name={n} photo={pic} /> : driverSeat(i) ? <Icon name="wheel" /> : initials(n)}{pic && driverSeat(i) && <span className="te-wheel"><Icon name="wheel" /></span>}</i>
-          <small>{n}</small>
+          <small title={n}>{shortName(n)}</small>
         </button>
       );
     };
@@ -906,7 +968,7 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
   function timeTip(): ReactNode {
     const x = tip && byId(tip.id);
     if (!tip || !x) return null;
-    const at = !back ? suggested(x) : null, min = road(x), rest = restMinutes(x);
+    const at = !back ? suggested(x) : null, min = road(x), rest = restMinutes(x), sync = syncMinutes(x);
     // Editant l'hora: una finestra al mig de la pantalla, amb les rodes.
     if (tip.edit) {
       const c = ends.toConcert, due = tip.arrive && c ? defaultArrival(c) : null;
@@ -958,12 +1020,13 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
                   {row("Carretera", formatMinutes(min))}
                   {rest > 0 && row("Parades", formatMinutes(rest))}
                   {row("Marge", formatMinutes(timeWithMargin(min) - min))}
+                  {sync.extra > 0 && row("Coincidir a la parada", formatMinutes(sync.extra))}
                 </div>
                 {at && (
                   <div className="te-tip-sum">
                     <span>Hora de sortida recomanada</span>
                     <b>{at.time}{at.date !== t.arriveDate ? ` (${formatDateShort(at.date)})` : ""}</b>
-                    <small>Arribada {t.arriveTime} − {formatMinutes(timeWithMargin(min) + rest)}</small>
+                    <small>Arribada {t.arriveTime} − {formatMinutes(timeWithMargin(min) + rest + sync.extra)}</small>
                   </div>
                 )}
               </>)}
@@ -1392,7 +1455,13 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
       {confirm === "mirror" && <ConfirmDialog title="Igual que l'anada?" message="Es refarà la tornada a partir de l'anada i es perdran els canvis que hi hagis fet." confirmLabel="Refés la tornada" danger={false}
         onConfirm={() => { setConfirm(""); setMirror(true); }} onCancel={() => setConfirm("")} />}
       {dropStop && <ConfirmDialog title="Eliminar parada?" message="La parada es treu d'aquest vehicle." confirmLabel="Sí, elimina-la" cancelLabel="No, torna enrere"
-        onConfirm={() => { setStops(dropStop.id, (l) => l.filter((v) => v.id !== dropStop.stop)); setDropStop(null); }} onCancel={() => setDropStop(null)} />}
+        onConfirm={() => {
+          // L'original d'una parada compartida se n'endú les còpies.
+          const sid = dropStop.stop, all = !sid.includes("~");
+          for (const y of sharedWith(sid)) auto.current.add(y.id);
+          setT((p) => ({ ...p, transports: p.transports.map((y) => ({ ...y, ...(y.stops ? { stops: y.stops.filter((v) => (all ? rootOf(v.id) !== sid : v.id !== sid)) } : {}) })) }));
+          setDropStop(null);
+        }} onCancel={() => setDropStop(null)} />}
       {confirm === "close" && <ConfirmDialog message="Els canvis no es desaran." confirmLabel="Surt sense desar" cancelLabel="Cancel·la" onConfirm={close} onCancel={() => setConfirm("")} />}
       {confirm === "leg" && <ConfirmDialog message={pair[tab]?.id ? "Vols treure aquest tram? S'eliminarà quan desis." : "Vols treure aquest tram?"} confirmLabel="Treu el tram" onConfirm={() => { setConfirm(""); removeLeg(tab); }} onCancel={() => setConfirm("")} />}
     </div>,

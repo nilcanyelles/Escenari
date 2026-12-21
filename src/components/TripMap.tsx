@@ -51,9 +51,24 @@ function tripGeo(lines: TripLine[], trips: Trip[], concerts: TripConcert[], spot
   const gigs = [...pins.values()].filter((p) => p.gig);
   if (gigs.length === 1) Object.assign(gigs[0], { label: "Actuació", icon: "gig" });
   const lons = lines.flatMap((l) => l.line.map((p) => p[0])), mid = (Math.min(...lons) + Math.max(...lons)) / 2;
+  // Cada viatge, d'un color: l'anada en lila, la tornada en groc i els altres
+  // (d'un bolo a un altre, a l'allotjament...) amb els colors següents. On
+  // comparteixen carretera mana l'anada, després els del mig i a sota la tornada.
+  const tripIds = [...new Set(lines.map((l) => l.tripId))];
+  const kindOf = (id: string) => { const t = trips.find((v) => v.id === id); return !t ? 1 : isReturn(t) ? 0 : t.fromConcertId ? 1 : 2; };
+  const OTHER = ["#5ad1c3", "#ff8fb1", "#ff9f5a", "#6cb6ff", "#9be15d"];
+  const colorOf = new Map<string, string>();
+  let other = 0, firstOut = true, firstBack = true;
+  for (const id of tripIds) {
+    const k = kindOf(id);
+    if (k === 2 && firstOut) { colorOf.set(id, "#b3a1ff"); firstOut = false; }
+    else if (k === 0 && firstBack) { colorOf.set(id, "#f2c94c"); firstBack = false; }
+    else colorOf.set(id, OTHER[other++ % OTHER.length]);
+  }
+  const look = (id: string) => ({ color: colorOf.get(id) || "#b3a1ff", rank: kindOf(id) });
   return {
     labels: [...pins.values()].map((p) => p.label),
-    roads: { type: "FeatureCollection" as const, features: lines.map((l) => ({ type: "Feature" as const, properties: { road: l.road, back: (() => { const t = trips.find((v) => v.id === l.tripId); return !!t && isReturn(t); })() }, geometry: { type: "LineString" as const, coordinates: l.line } })) },
+    roads: { type: "FeatureCollection" as const, features: lines.map((l) => ({ type: "Feature" as const, properties: { road: l.road, ...look(l.tripId) }, geometry: { type: "LineString" as const, coordinates: l.line } })) },
     places: { type: "FeatureCollection" as const, features: [...pins.values()].map((p) => ({ type: "Feature" as const, properties: { label: p.label, gig: p.gig, east: p.at[0] > mid, ...(p.icon ? { icon: p.icon } : {}), ...(p.extra ? { extra: true } : {}), ...(p.stop ? { stop: true } : {}) }, geometry: { type: "Point" as const, coordinates: p.at } })) },
   };
 }
@@ -150,15 +165,13 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
         m.addSource("trip", { type: "geojson", data: geo.roads });
         m.addSource("places", { type: "geojson", data: geo.places });
         const line = { "line-cap": "round", "line-join": "round" } as const;
-        // La ruta va per sota dels noms de les poblacions. L'anada, en lila; la
-        // tornada, en groc i per sota: on comparteixen carretera, mana l'anada.
-        for (const back of [true, false]) {
-          const id = back ? "-back" : "", color = back ? "#f2c94c" : "#b3a1ff";
-          const mine = ["==", ["get", "back"], back] as ExpressionSpecification;
-          m.addLayer({ id: "trip-edge" + id, type: "line", source: "trip", filter: ["all", ["get", "road"], mine] as FilterSpecification, layout: line, paint: { "line-color": "#12101f", "line-width": 8 } }, "road-ref");
-          m.addLayer({ id: "trip-road" + id, type: "line", source: "trip", filter: ["all", ["get", "road"], mine] as FilterSpecification, layout: line, paint: { "line-color": color, "line-width": 4 } }, "road-ref");
-          m.addLayer({ id: "trip-guess" + id, type: "line", source: "trip", filter: ["all", ["!", ["get", "road"]], mine] as FilterSpecification, layout: line, paint: { "line-color": color, "line-width": 3, "line-dasharray": [0.5, 2.2] } }, "road-ref");
-        }
+        // La ruta va per sota dels noms de les poblacions. Cada viatge amb el
+        // seu color; on comparteixen carretera, el de més rang (l'anada) a sobre.
+        const color = ["get", "color"] as ExpressionSpecification;
+        const sorted = { ...line, "line-sort-key": ["get", "rank"] as ExpressionSpecification };
+        m.addLayer({ id: "trip-edge", type: "line", source: "trip", filter: ["get", "road"] as FilterSpecification, layout: sorted, paint: { "line-color": "#12101f", "line-width": 8 } }, "road-ref");
+        m.addLayer({ id: "trip-road", type: "line", source: "trip", filter: ["get", "road"] as FilterSpecification, layout: sorted, paint: { "line-color": color, "line-width": 4 } }, "road-ref");
+        m.addLayer({ id: "trip-guess", type: "line", source: "trip", filter: ["!", ["get", "road"]] as FilterSpecification, layout: sorted, paint: { "line-color": color, "line-width": 3, "line-dasharray": [0.5, 2.2] } }, "road-ref");
         // L'actuació, en el lila dels bolos i més gran; els llocs amb icona,
         // prou grans perquè s'hi vegi.
         for (const name of Object.keys(PIN_ICONS) as (keyof typeof PIN_ICONS)[]) m.addImage(name, pinIcon(name), { pixelRatio: 2 });

@@ -376,8 +376,18 @@ export function formatMinutes(min: number): string {
 
 // Temps que es compta per a un trajecte: la durada aproximada més 10 minuts de
 // marge per cada mitja hora començada (15 min són 25; 30, 40; una hora, 1 h 20).
+// Als vehicles, el nom i la inicial del primer cognom: «Anna Puig Vila» → «Anna P.».
+const NAME_LINKS = new Set(["de", "del", "dels", "la", "les", "i", "y", "d'"]);
+export function shortName(full: string): string {
+  const w = full.trim().split(/\s+/);
+  const surname = w.slice(1).find((x) => !NAME_LINKS.has(x.toLowerCase()));
+  return surname ? `${w[0]} ${surname.replace(/^d'/i, "").charAt(0).toUpperCase()}.` : full.trim();
+}
+
+// 10 minuts per cada hora de carretera, proporcional (mitja hora, 5; una hora
+// i mitja, 15), de 5 en 5 i com a mínim 5.
 export function timeWithMargin(minutes: number): number {
-  return minutes + Math.max(1, Math.ceil(minutes / 30)) * 10;
+  return minutes + Math.max(5, Math.round(minutes / 6 / 5) * 5);
 }
 
 // Un dia i una hora, moguts uns minuts endavant o enrere (pot canviar de dia).
@@ -533,7 +543,6 @@ export function tripWarnings(t: Trip, concerts: TripConcert[], everyone: string[
     const to = arrivalPoint(t, x, concerts);
     if (!from.name && !placeQuery(from)) out.push(`${label}: falta el punt de trobada.`);
     else if (isReturn(t) && !to.name && !placeQuery(to)) out.push(`${label}: falta el punt d'arribada.`);
-    else if (x.km != null && x.kmKey !== routeKey(from, routeVia(x), to)) out.push(`${label}: ${isReturn(t) ? "el punt de partida o el d'arribada" : "el punt de trobada o el destí"} han canviat. Edita el viatge i desa'l per actualitzar els km.`);
   }
 
   for (const x of t.transports) {
