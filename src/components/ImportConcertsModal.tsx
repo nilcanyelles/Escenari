@@ -19,7 +19,9 @@ const TEMPLATE_EXAMPLES: (string | number)[][] = [
 // per concert i es torna a pujar aquí. Es llegeix al navegador (xlsx), es
 // mostra què s'importarà i quines files tenen error, i només en confirmar
 // es creen els concerts (i els grups que no existeixin).
-export default function ImportConcertsModal({ bands = [], onClose }: { bands?: Band[]; onClose: () => void }) {
+// asMember: des de la vista de músic. Els grups són els que administra; no
+// se'n pot crear cap de nou, només assignar-hi els noms de l'Excel.
+export default function ImportConcertsModal({ bands = [], asMember = false, onClose }: { bands?: Band[]; asMember?: boolean; onClose: () => void }) {
   const router = useRouter();
   const [fileName, setFileName] = useState("");
   const [parsed, setParsed] = useState<ParsedImport | null>(null);
@@ -86,7 +88,7 @@ export default function ImportConcertsModal({ bands = [], onClose }: { bands?: B
       const errors: string[] = [];
       for (let offset = 0; offset < rows.length; offset += BATCH_SIZE) {
         const batch = rows.slice(offset, offset + BATCH_SIZE);
-        const r = await importConcertRowsAction(batch, offset);
+        const r = await importConcertRowsAction(batch, offset, asMember);
         imported += r.imported;
         errors.push(...r.errors);
         setProgress({ done: Math.min(offset + BATCH_SIZE, total), total });
@@ -216,7 +218,8 @@ export default function ImportConcertsModal({ bands = [], onClose }: { bands?: B
                                 </span>
                               ) : (
                                 <div className="imp-band-actions">
-                                  <button type="button" className="btn-ghost-sm" onClick={() => setCreateBandName(b.name)}>+ Crea artista</button>
+                                  {!asMember && <button type="button" className="btn-ghost-sm" onClick={() => setCreateBandName(b.name)}>+ Crea artista</button>}
+                                  {asMember && <span className="t-dim">Assigna'l a un dels teus grups o aquestes files no s&apos;importaran.</span>}
                                   <button type="button" className="btn-ghost-sm" onClick={() => { setAssignBandKey(key); setAssignBandLabel(b.name); setAssignSearch(""); }}>Assigna a un grup ja existent</button>
                                 </div>
                               )

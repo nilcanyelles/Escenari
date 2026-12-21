@@ -306,12 +306,16 @@ export async function importConcertsAction(raw: string): Promise<{ imported: num
 // és la posició del primer element de "rows" dins del fitxer sencer, només
 // perquè els missatges d'error ("Fila X") numerin bé encara que arribin
 // trossejats.
-export async function importConcertRowsAction(rows: ImportedConcert[], rowOffset = 0): Promise<{ imported: number; errors: string[] }> {
-  const { workspaceId } = await requireManagerAction();
+// asMember: des de la vista de músic. Només als grups on és Admin (com crear
+// un bolo), trobats pel nom entre els seus grups; mai no se'n crea cap.
+export async function importConcertRowsAction(rows: ImportedConcert[], rowOffset = 0, asMember = false): Promise<{ imported: number; errors: string[] }> {
+  const profile = asMember ? await getProfile() : null;
+  if (asMember && !profile) throw new Error("Sessió no vàlida");
+  const workspaceId = asMember ? "" : (await requireManagerAction()).workspaceId;
   const pool = db();
   const errors: string[] = [];
   let imported = 0;
-  const bandCache: Record<string, { id: string; name: string; tags: unknown[] }> = {};
+  const bandCache: Record<string, { id: string; name: string; tags: unknown[]; workspaceId: string } | null> = {};
   // Un mateix recinte sol repetir-se a moltes files (un grup que hi torna
   // cada any, per exemple) — es valida contra Google Places només un cop
   // per cerca, no per fila, perquè un import de centenars de files no
@@ -326,15 +330,28 @@ export async function importConcertRowsAction(rows: ImportedConcert[], rowOffset
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !bandName) { errors.push(`Fila ${i + 1 + rowOffset}: falta la data o l'artista`); continue; }
     const key = bandName.toLowerCase();
     let bandRow = bandCache[key];
+    if (bandRow === undefined && asMember) {
+      const mine = (await pool.query(
+        "select b.id, b.name, b.tags from bands b join band_members m on m.band_id=b.id where lower(b.name)=$1 and m.clerk_user_id=$2",
+        [key, profile!.clerkUserId])).rows;
+      bandRow = null;
+      for (const b of mine) {
+        const access = await requireBandAccess(b.id, "admin").catch(() => null);
+        if (access) { bandRow = { ...b, workspaceId: access.workspaceId }; break; }
+      }
+      bandCache[key] = bandRow;
+    }
+    if (!bandRow && asMember) { errors.push(`Fila ${i + 1 + rowOffset}: no ets Admin de cap grup que es digui «${bandName}»`); continue; }
     if (!bandRow) {
       bandRow = (await pool.query("select id, name, tags from bands where lower(name)=$1 and workspace_id=$2", [key, workspaceId])).rows[0];
+      if (bandRow) bandRow = { ...bandRow, workspaceId };
       if (!bandRow) {
         const newId = "b" + stamp + (i + rowOffset);
         await pool.query(
           "insert into bands (id, name, city, rate, contact, phone, tags, members, crew, workspace_id, join_code) values ($1,$2,$3,0,'','','[]'::jsonb,'[]'::jsonb,'[]'::jsonb,$4,$5)",
           [newId, bandName, (r.city || "").trim() || "—", workspaceId, generateJoinCode()]
         );
-        bandRow = { id: newId, name: bandName, tags: [] };
+        bandRow = { id: newId, name: bandName, tags: [], workspaceId };
       }
       bandCache[key] = bandRow;
     }
@@ -373,12 +390,12 @@ export async function importConcertRowsAction(rows: ImportedConcert[], rowOffset
       `insert into concerts (id, date, time, exact_time, venue, city, address, festa_entitat, band_id, band_name, tags, status, amount, attendance, substitutes, no_substitute, contact, workspace_id)
        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'{}','{}','{}',$14,$15)`,
       ["c" + stamp + (i + rowOffset), date, time || "21:00", time, venue, venueCity, address, (r.title || "").trim(), bandRow.id, bandRow.name,
-        JSON.stringify(bandRow.tags || []), status, Math.max(0, Math.round(Number(r.amount) || 0)), JSON.stringify(contact), workspaceId]
+        JSON.stringify(bandRow.tags || []), status, Math.max(0, Math.round(Number(r.amount) || 0)), JSON.stringify(contact), bandRow.workspaceId]
     );
     // El contacte de cada fila entra al magatzem compartit de contactes,
     // com quan es desa des de la fitxa del concert.
     if (contact.name) {
-      await syncRouteSheetContactsToContacts(workspaceId, [{ name: contact.name, role: "", phone: contact.phone, company: contact.company, email: contact.email }]);
+      await syncRouteSheetContactsToContacts(bandRow.workspaceId, [{ name: contact.name, role: "", phone: contact.phone, company: contact.company, email: contact.email }]);
     }
     imported++;
   }

@@ -210,7 +210,7 @@ function RouteSheetBtns({ c, onEdit, onPreview }: { c: Concert; onEdit: () => vo
   );
 }
 
-export default function ConcertsView({ bands, concerts, selectedBandId = "", viewer = "manager", canCreate = true, canDelete = false, allowBolo, creatableBands, detailBase = "/concerts", contacts = [], myNames, formations = [], today, fullHistoryLoaded = true, showMineToggle = false }: { bands: Band[]; concerts: Concert[]; selectedBandId?: string; viewer?: "manager" | "artist"; canCreate?: boolean; canDelete?: boolean; allowBolo?: boolean; creatableBands?: Band[]; detailBase?: string; contacts?: Contact[]; myNames?: Record<string, string>; formations?: Formation[]; today: string; fullHistoryLoaded?: boolean; showMineToggle?: boolean }) {
+export default function ConcertsView({ bands, concerts, selectedBandId = "", viewer = "manager", canCreate = true, canDelete = false, allowBolo, creatableBands, importBands = [], detailBase = "/concerts", contacts = [], myNames, formations = [], today, fullHistoryLoaded = true, showMineToggle = false }: { bands: Band[]; concerts: Concert[]; selectedBandId?: string; viewer?: "manager" | "artist"; canCreate?: boolean; canDelete?: boolean; allowBolo?: boolean; creatableBands?: Band[]; importBands?: Band[]; detailBase?: string; contacts?: Contact[]; myNames?: Record<string, string>; formations?: Formation[]; today: string; fullHistoryLoaded?: boolean; showMineToggle?: boolean }) {
   const isMgr = viewer === "manager";
   const inBand = !!selectedBandId; // dins d'un grup, la columna Grup s'amaga
   const colsClass = "ccols" + (inBand ? " ccols-noband" : "");
@@ -572,7 +572,8 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
           {tagOpts.map((t) => <option key={t} value={t}>{t}</option>)}
         </Dropdown>
         <Link href={isMgr ? "/rutes" : "/artista/rutes"} className="btn-outline" title="Viatges, rutes i gires">Rutes i gires</Link>
-        {isMgr && <button className="btn-outline" onClick={() => setImportOpen(true)} title="Importa concerts des d'un Excel (amb plantilla)">Importa</button>}
+        {/* Al músic, només als grups on és Admin (com crear un bolo). */}
+        {(isMgr || importBands.length > 0) && <button className="btn-outline" onClick={() => setImportOpen(true)} title="Importa concerts des d'un Excel (amb plantilla)">Importa</button>}
         {canCreate && (
           <span ref={newEventBtnRef} style={{ position: "relative", display: "inline-block" }}>
             <NewEventButton bands={creatableBands ?? bands} selectedBandId={selectedBandId} allowBolo={allowBolo ?? isMgr} defaultDate={today} detailBase={detailBase} />
@@ -604,7 +605,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
         ))}
       </div>
 
-      {importOpen && <ImportConcertsModal bands={bands} onClose={() => setImportOpen(false)} />}
+      {importOpen && <ImportConcertsModal bands={isMgr ? bands : importBands} asMember={!isMgr} onClose={() => setImportOpen(false)} />}
 
       <AttTooltipPortal />
 
