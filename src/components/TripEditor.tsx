@@ -22,13 +22,14 @@ import {
 
 const newTransportId = () => "x" + crypto.randomUUID().replace(/-/g, "").slice(0, 20);
 
-// Un viatge nou comença sense cap vehicle: s'hi afegeixen un per un.
+// Un viatge nou comença sense cap vehicle: s'hi afegeixen un per un. Els llocs
+// també comencen buits: els d'altres viatges només se suggereixen en clicar.
 export function newTripInput(data: BandTrips, patch: Partial<TripInput>): TripInput {
   const dest = findConcert(data.concerts, patch.toConcertId || null);
   const due = dest ? defaultArrival(dest) : null;
   return {
     id: null, bandId: data.bandId, routeId: null, date: patch.date || "", fromConcertId: null, toConcertId: null,
-    from: data.defaultBase, to: data.defaultBase, departTime: "", arriveTime: due?.time || "", arriveDate: due?.date || patch.date || "",
+    from: EMPTY_PLACE, to: EMPTY_PLACE, departTime: "", arriveTime: due?.time || "", arriveDate: due?.date || patch.date || "",
     km: null, minutes: null, kmSource: "", kmKey: "", transports: [], assignments: {}, notes: "", published: false, ...patch,
   };
 }
@@ -40,8 +41,9 @@ function isSpot(p: TripPlace, c: TripConcert | null): boolean {
 
 // El destí o un punt de trobada: lloc, dia i hora. Lligat a un esdeveniment, en
 // suggereix el lloc i es pot canviar a mà sense perdre l'enllaç.
-function PlaceField({ label, concertId, not, place, data, date, linkEvents, children, onChange }: {
+function PlaceField({ label, concertId, not, place, data, date, linkEvents, near: here = [], children, onChange }: {
   label: string; concertId: string | null; not?: string | null; // esdeveniment que no s'ha de suggerir
+  near?: TripPlace[]; // els llocs dels altres vehicles d'aquest viatge, primer de la llista
   place: TripPlace; data: BandTrips; date: string; linkEvents: boolean; children: ReactNode;
   onChange: (concertId: string | null, place: TripPlace) => void;
 }) {
@@ -68,7 +70,7 @@ function PlaceField({ label, concertId, not, place, data, date, linkEvents, chil
   return (
     <div className="trip-place">
       <div className="trip-place-label">{label}</div>
-      <PlaceInputs place={shown} places={data.places} lead={lead} extra={events} known={isUsablePlace(shown, concert) || isSpot(shown, concert)}
+      <PlaceInputs place={shown} places={[...here.filter((p, i) => p.address && here.findIndex((q) => q.name === p.name && q.address === p.address) === i), ...data.places.filter((p) => !here.some((q) => q.name === p.name && q.address === p.address))]} lead={lead} extra={events} known={isUsablePlace(shown, concert) || isSpot(shown, concert)}
         hint={concert && (place.custom
           ? <button type="button" className="trip-link" onClick={() => onChange(concertId, concertPlace(concert))}>Torna al lloc de l&apos;esdeveniment</button>
           : <span>Lloc de l&apos;esdeveniment del {formatDateShort(concert.date)}</span>)}
@@ -210,9 +212,10 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
   function addTransport(mode: TransportMode) {
     const x: TripTransport = {
       ...blankTransport(newTransportId(), mode, t.transports[0]?.departDate || t.arriveDate),
-      // Un altre cotxe sol sortir del lloc de sempre; un tren o un avió, no.
-      ...(back ? { to: isOwnVehicle(mode) ? t.to : EMPTY_PLACE, departTime: isOwnVehicle(mode) ? t.departTime : "" }
-        : !isOwnVehicle(mode) ? { from: EMPTY_PLACE } : t.fromConcertId ? {} : { from: t.from }),
+      // Comença sense lloc: el dels altres vehicles se suggereix en clicar.
+      // Dins d'una ruta, se surt de l'esdeveniment d'abans.
+      ...(back ? { to: EMPTY_PLACE, departTime: isOwnVehicle(mode) ? t.departTime : "" }
+        : t.fromConcertId && isOwnVehicle(mode) ? {} : { from: EMPTY_PLACE }),
     };
     // Comença buit: qui hi va ho tria la persona que edita.
     set({ transports: [...t.transports, x], assignments: settled() });
@@ -382,6 +385,7 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
               </div>
               {back && <div className="trip-place">{when(x)}</div>}
               <PlaceField label={back ? "Punt d'arribada" : "Punt de trobada"} concertId={back ? null : t.fromConcertId} not={back ? t.fromConcertId : null} data={data} date={x.departDate || t.arriveDate} linkEvents={!!t.routeId}
+                near={t.transports.filter((v) => v.id !== x.id).map((v) => (back ? v.to : v.from)).filter((p): p is TripPlace => !!p).map((p) => ({ ...p, custom: undefined }))}
                 place={back ? goal(x) : x.from ? { ...x.from, custom: true } : ends.from}
                 onChange={(id, p) => {
                   // Dins d'una ruta, triar un altre esdeveniment vol dir anar-hi tothom.
