@@ -23,10 +23,10 @@ export default function TripSeats({ vehicle: x, riders, people, whereIs, onSeats
   return (
     <div className="trip-seats">
       <div className="trip-seats-count">
-        <label className="form-label" htmlFor={id}>Quantes places hi ha?</label>
+        <label className="form-label" htmlFor={id}>Places</label>
         <input id={id} type="number" min="1" max={MAX_SEATS} inputMode="numeric" className="field-input form-field" value={x.seats ?? ""}
           onChange={(e) => { const n = Math.round(Number(e.target.value)); onSeats(n >= 1 ? Math.min(n, MAX_SEATS) : null); }} />
-        <span className="t-dim trip-road-note">Comptant qui condueix. {x.seats != null && `${seats.filter(Boolean).length} de ${x.seats} ocupades.`}</span>
+        {x.seats != null && <span className="t-dim trip-road-note" title="Places ocupades, comptant qui condueix">({seats.filter(Boolean).length}/{x.seats})</span>}
       </div>
 
       <div className="trip-car-people">

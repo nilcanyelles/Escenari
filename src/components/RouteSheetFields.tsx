@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import type { Vehicle, Contact } from "@/lib/types";
 import { RS_SECTION_ICONS, llocKind, isActuacioItem, isPlaceItem, rsBlankItem, type RouteSheet, type LlocItem, type TecnicItem, type HospitalitatItem } from "@/lib/route-sheet";
 import ContactAutocomplete from "@/components/ContactAutocomplete";
+import { MAPS_LINK_TEXT } from "@/lib/maps-url";
 
 export type RsSection = "lloc" | "contacts" | "schedule" | "hospitalitat" | "tecnic";
 export type RsDragInfo = { section: RsSection; index: number };
@@ -307,7 +308,6 @@ export function RecinteSearchField({ venue, onVenueCityChange, searchAction, det
 // que s'hi escriu val, però només és "comprovada" (amb coordenades, i surt al
 // mapa del viatge) si es tria de la llista del cercador.
 // Un enllaç de Google Maps enganxat a la casella (vegeu src/lib/maps-link.ts).
-const MAPS_LINK_TEXT = /^https?:\/\/(\S+\.)?(google\.[a-z.]+\/maps|maps\.google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl\/maps)\S*$/i;
 
 export function CheckedAddressField({ value, verified, placeholder = "Adreça", searchAction, linkAction, onText, onPick, after, okText = "Adreça comprovada" }: {
   value: string; verified: boolean; placeholder?: string; after?: React.ReactNode; // al costat de la casella (el botó del mapa)

@@ -7854,8 +7854,9 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
 .trip-modal input[type="date"], .trip-modal input[type="time"] { color-scheme: dark; min-width: 0; width: 100%; }
 .trip-riders { gap: 6px; }
 .trip-seats { display: flex; flex-direction: column; gap: 12px; }
-.trip-seats-count { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 4px 12px; align-items: center; }
-.trip-seats-count label { grid-column: 1 / -1; }
+.trip-seats-count { display: flex; align-items: center; gap: 10px; }
+.trip-seats-count label { margin: 0; font-size: 14px; color: var(--text-dim); }
+.trip-seats-count input { width: 64px; flex: none; text-align: center; }
 /* Rodes: dues per banda, mig amagades darrere la carrosseria. */
 /* Respatller */
 .trip-car-people { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 14px; align-items: center; font-size: 14px; }
