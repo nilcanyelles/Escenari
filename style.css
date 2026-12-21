@@ -7968,3 +7968,10 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
   .modal.trip-modal { padding: 18px; }
   .route-pick-note { display: none; }
 }
+
+/* La nit a l'allotjament, al recorregut dels viatges: un llit en lloc de l'hora. */
+.trip-gig > .trip-stay { padding: 12px 16px; margin: 0 -16px; border: 1px solid var(--border-soft); border-radius: var(--radius); background: var(--surface-2, rgba(255,255,255,0.03)); }
+.trip-stay-icon { display: inline-flex; align-items: center; color: var(--accent-text); }
+.trip-stay-icon svg { width: 24px; height: 24px; stroke-width: 2; }
+.trip-stay-info { display: flex; flex-direction: column; gap: 6px; }
+.trip-stay-info .trip-link { align-self: flex-start; }

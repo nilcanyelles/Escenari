@@ -7,7 +7,7 @@ import { mapsHrefFor } from "@/lib/nav-app";
 import { normalize } from "@/lib/text";
 import {
   arrivalPoint, arrivalTime, assignmentOf, formatKm, isOwnVehicle, isReturn, meetingPoint, modeMeta, NOT_GOING, ON_OWN, placeLabel, placeQuery, shiftTime, tripEnds, tripPeople, tripWarnings,
-  type Trip, type TripConcert, type TripPhase, type TripPlace, type TripTransport,
+  type Trip, type TripConcert, type TripHotel, type TripPhase, type TripPlace, type TripTransport,
 } from "@/lib/trips";
 
 // Ruta completa amb l'app de mapes triada. Waze no admet origen: hi obre el destí.
@@ -36,6 +36,31 @@ export function TripStop({ label, time, place, schedule = [] }: { label: string;
         {schedule.map((p, i) => (
           <div key={i} className={"trip-phase" + (p.highlight ? " hl" : "")}><span>{p.start}{p.end ? ` – ${p.end}` : ""}</span><b>{p.phase}</b></div>
         ))}
+      </div>
+    </details>
+  );
+}
+
+// La nit a l'allotjament, al recorregut dels viatges d'un bolo: sense hora (s'hi
+// va quan es pot), amb un llit; en desplegar-la, tot el que en diu el full de ruta.
+export function StayStop({ hotel: h, navApp, onRemove }: { hotel: TripHotel; navApp?: string; onRemove?: () => void }) {
+  const yesNo = (v?: boolean) => (v === true ? "Sí" : v === false ? "No" : "");
+  const rows: [string, ReactNode][] = ([
+    ["Check-in", h.checkIn], ["Check-out", h.checkOut],
+    ["Esmorzar", h.breakfast === true && h.breakfastTime ? `Sí, a les ${h.breakfastTime}` : yesNo(h.breakfast)],
+    ["Pàrquing", yesNo(h.parking)],
+    ["Telèfon", h.phone && <a href={`tel:${h.phone.replace(/\s/g, "")}`}>{h.phone}</a>],
+  ] as [string, ReactNode][]).filter(([, v]) => !!v);
+  return (
+    <details className="trip-dest trip-stay">
+      <summary className="trip-end">
+        <span className="trip-time trip-stay-icon" title="Allotjament"><Icon name="bed" /><span className="sr-only">Allotjament</span></span>
+        <span className="trip-dest-place"><b>{h.name || "Allotjament"}</b>{h.address && h.address !== h.name && <span className="t-dim trip-address">{h.address}</span>}</span>
+      </summary>
+      <div className="trip-schedule trip-stay-info">
+        {h.address && <a className="trip-link" href={mapsHrefFor(navApp, h.address)} target="_blank" rel="noreferrer"><Icon name="pin" /> {h.address}</a>}
+        {rows.map(([k, v]) => <div key={k} className="trip-phase"><span>{k}</span><b>{v}</b></div>)}
+        {onRemove && <div><button type="button" className="trip-link" onClick={onRemove}>Treu la nit a l&apos;allotjament</button></div>}
       </div>
     </details>
   );

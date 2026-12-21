@@ -48,6 +48,9 @@ export type HospitalitatItem = {
   // Qui gestiona l'allotjament — al formulari públic de regidor, si és el
   // grup, només se'n veu el nom (vegeu HotelBlock a RouteSheetFields.tsx).
   arrangedBy?: "grup" | "promotor";
+  // S'hi queden a dormir: la nit a l'allotjament surt al recorregut dels viatges
+  // del bolo, entre el bolo i la tornada (vegeu setHotelStayAction).
+  stay?: boolean;
 };
 // "status" només s'usa per al camp especial "Contra rider": l'estat
 // d'aprovació, en un cicle de 3 (mai desat com a opció predeterminada, és
@@ -402,4 +405,20 @@ export function rsFormatDuration(start?: string, end?: string): string {
   if (diff === 0) return "";
   const h = Math.floor(diff / 60), m = diff % 60;
   return h > 0 ? h + "h " + String(m).padStart(2, "0") + "'" : m + "'";
+}
+
+// "Es queden a dormir" (HospitalitatItem.stay) només es canvia des dels viatges
+// del bolo: en desar el full de ruta sencer, l'allotjament conserva el que ja
+// hi havia desat, encara que l'editor s'hagués obert abans de canviar-ho.
+export function keepHotelStay(incoming: unknown, current: unknown): unknown {
+  const isHotel = (it: { label?: string } | null) => ["allotjament", "hotel"].includes(String(it?.label || "").trim().toLowerCase());
+  const list = (rs: unknown) => (rs && typeof rs === "object" && Array.isArray((rs as RouteSheet).hospitalitat) ? (rs as RouteSheet).hospitalitat : null);
+  const now = list(current)?.find(isHotel)?.stay === true;
+  const next = list(incoming);
+  if (!next) return incoming;
+  return { ...(incoming as object), hospitalitat: next.map((it) => {
+    if (!isHotel(it)) return it;
+    const { stay: _, ...rest } = it;
+    return now ? { ...rest, stay: true } : rest;
+  }) };
 }

@@ -9,6 +9,7 @@ import { syncRouteSheetContactsToContacts } from "@/app/(app)/contactes/actions"
 import { getCompanyInfo } from "@/lib/data";
 import { googlePlacesAutocomplete, googlePlaceDetails, photonSearch, photonReverseGeocode, resolveVenueFromDetails, geocodePlace } from "@/lib/geo-search";
 import { addressFromMapsLink } from "@/lib/maps-link";
+import { keepHotelStay } from "@/lib/route-sheet";
 import type { ImportedConcert } from "@/lib/concert-import";
 import { geocodeCitiesCached, normalizeForMatch } from "@/lib/geocode";
 import { autoCreateShareLinkForConcert } from "@/app/(app)/concerts/share-actions";
@@ -215,7 +216,8 @@ export async function saveConcertAction(data: SaveConcertInput) {
 export async function saveRouteSheetAction(concertId: string, routeSheet: unknown) {
   const { workspaceId } = await requireConcertAccess(concertId, "admin");
   const pool = db();
-  await pool.query("update concerts set route_sheet = $1 where id = $2 and workspace_id=$3", [JSON.stringify(routeSheet), concertId, workspaceId]);
+  const current = (await pool.query("select route_sheet from concerts where id=$1 and workspace_id=$2", [concertId, workspaceId])).rows[0]?.route_sheet;
+  await pool.query("update concerts set route_sheet = $1 where id = $2 and workspace_id=$3", [JSON.stringify(keepHotelStay(routeSheet, current)), concertId, workspaceId]);
   const contacts = (routeSheet as { contacts?: { name: string; role: string; phone: string; company: string }[] } | null)?.contacts;
   if (contacts) await syncRouteSheetContactsToContacts(workspaceId, contacts);
   revalidateAll();

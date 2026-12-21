@@ -6,6 +6,7 @@ import TripEditor, { newTripInput } from "@/components/TripEditor";
 import TripList from "@/components/TripList";
 import TripMap from "@/components/TripMap";
 import { readNavAppCookie, type NavApp } from "@/lib/nav-app";
+import { setHotelStayAction } from "@/app/(app)/rutes/actions";
 import { realDate, type BandTrips, type TripInput } from "@/lib/trips";
 import type { MapSpot, TripLine } from "@/lib/trips-data";
 
@@ -58,6 +59,19 @@ export default function GigTrips({ concertId, data }: { concertId: string; data:
   }, "No s'ha trobat el bolo.");
   const hasArrival = trips.some((t) => t.toConcertId === concertId);
   const hasDeparture = trips.some((t) => t.fromConcertId === concertId);
+  // La nit a l'allotjament del full de ruta: es veu de seguida i es desa a part.
+  const hotel = data.concerts.find((c) => c.id === concertId)?.hotel || null;
+  const [stay, setStay] = useState<boolean | null>(null);
+  const staying = stay ?? !!hotel?.stay;
+  const shown = stay === null || !hotel ? data
+    : { ...data, concerts: data.concerts.map((c) => (c.id === concertId && c.hotel ? { ...c, hotel: { ...c.hotel, stay } } : c)) };
+  async function changeStay(on: boolean) {
+    setStay(on); setError("");
+    try {
+      const r = await setHotelStayAction(concertId, on);
+      if (r.error) { setStay(!on); setError(r.error); } else router.refresh();
+    } catch { setStay(!on); setError("No s'ha pogut desar. Torna-ho a provar."); }
+  }
 
   return (
     <div className="gig-trips">
@@ -66,10 +80,12 @@ export default function GigTrips({ concertId, data }: { concertId: string; data:
         : (lines.length > 0 || spot) && <TripMap lines={lines} trips={trips} concerts={data.concerts} spot={spot} extras={extras} />}
       {error && <div className="trip-error" role="alert">{error}</div>}
       {trips.length === 0 && <div className="t-dim trip-none">No hi ha cap viatge programat.</div>}
-      <TripList trips={trips} data={data} navApp={navApp} onEdit={data.canEdit ? (t) => edit(t.id) : undefined} opening={opening} fold />
-      {data.canEdit && (!hasArrival || !hasDeparture) && (
+      <TripList trips={trips} data={shown} navApp={navApp} onEdit={data.canEdit ? (t) => edit(t.id) : undefined} opening={opening} fold
+        gigId={concertId} onStay={data.canEdit ? (_, on) => changeStay(on) : undefined} />
+      {data.canEdit && (!hasArrival || !hasDeparture || (hotel && !staying)) && (
         <div className="trip-add-modes">
           {!hasArrival && <button type="button" className="btn-outline trip-btn" disabled={!!opening} onClick={() => add(false)}>{opening === "+anada" ? "Obrint…" : "+ Afegeix un viatge d'anada"}</button>}
+          {hotel && !staying && <button type="button" className="btn-outline trip-btn" onClick={() => changeStay(true)}>+ Es queden a dormir a l&apos;allotjament</button>}
           {!hasDeparture && <button type="button" className="btn-outline trip-btn" disabled={!!opening} onClick={() => add(true)}>{opening === "+tornada" ? "Obrint…" : "+ Afegeix un viatge de tornada"}</button>}
         </div>
       )}
