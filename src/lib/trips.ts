@@ -268,8 +268,28 @@ export function pairByGig(trips: Trip[], concerts: TripConcert[]): { there: Trip
   return out;
 }
 
+// Els routers lliures no compten semàfors ni trànsit: per carretera encerten,
+// però dins de ciutat es queden curts (Maria Cristina → Diagonal Mar: 16 min,
+// i Google Maps en dona 23-28). Com més lenta és la ruta (més ciutat), més s'hi
+// afegeix: a 55 km/h o més, res; a 33 km/h, un 65%; com a molt, un 90%.
+export function cityFactor(km: number, minutes: number): number {
+  if (!(km > 0) || !(minutes > 0)) return 1;
+  const kmh = km / (minutes / 60);
+  return 1 + Math.min(0.9, Math.max(0, (55 - kmh) * 0.03));
+}
+// Els temps desats abans d'aquesta correcció porten la clau sense "v2": en
+// llegir-los s'hi aplica, i l'editor els torna a calcular.
+export const ROAD_KEY_V = "v2 ";
+const roundTo5 = (min: number) => Math.max(5, Math.round(min / 5) * 5);
+export function upgradeRoad<T extends Pick<TripTransport, "km" | "minutes" | "kmSource" | "kmKey" | "legs">>(x: T): T {
+  if (!x.kmKey || x.kmKey.startsWith(ROAD_KEY_V) || x.kmSource !== "ruta" || !x.km || !x.minutes) return x;
+  const f = cityFactor(x.km, x.minutes);
+  if (f === 1) return x;
+  return { ...x, minutes: roundTo5(x.minutes * f), ...(x.legs ? { legs: x.legs.map((m) => roundTo5(m * f)) } : {}) };
+}
+
 export function kmKeyFor(from: TripPlace, to: TripPlace): string {
-  return normalize(placeQuery(from)) + " → " + normalize(placeQuery(to));
+  return ROAD_KEY_V + normalize(placeQuery(from)) + " → " + normalize(placeQuery(to));
 }
 
 // Les parades d'un vehicle que tenen una adreça triada: per on passa la ruta.
@@ -279,7 +299,7 @@ export function routeVia(x: Pick<TripTransport, "stops">): TripPlace[] {
 // La clau dels km d'un vehicle: d'on surt, per on passa i on arriba. Sense
 // parades és la de sempre, i els km ja desats continuen valent.
 export function routeKey(from: TripPlace, via: TripPlace[], to: TripPlace): string {
-  return [from, ...via, to].map((p) => normalize(placeQuery(p))).join(" → ");
+  return ROAD_KEY_V + [from, ...via, to].map((p) => normalize(placeQuery(p))).join(" → ");
 }
 // Minuts aturats a les parades per descansar.
 export function restMinutes(x: Pick<TripTransport, "stops">): number {
