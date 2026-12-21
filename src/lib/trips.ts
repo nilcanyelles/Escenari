@@ -67,7 +67,9 @@ export const NOT_GOING = "no";  // no fa aquest viatge
 
 // lat/lon: només si l'adreça s'ha triat del cercador. "custom": en un extrem
 // enllaçat a un esdeveniment, s'ha canviat a mà el lloc que se'n suggeria.
-export type TripPlace = { name: string; address: string; city: string; lat?: number; lon?: number; custom?: boolean };
+// "stay": el destí d'un tram on es queden (un allotjament d'una altra ciutat
+// entre dos bolos). Un viatge així no és la tornada a casa.
+export type TripPlace = { name: string; address: string; city: string; lat?: number; lon?: number; custom?: boolean; stay?: boolean };
 
 export type TripTicket = { id: string; name: string }; // id del fitxer
 
@@ -301,8 +303,36 @@ export function stopTimes(x: Pick<TripTransport, "stops" | "legs" | "departDate"
 
 // Una tornada surt d'un esdeveniment i no va a cap altre. És l'anada girada:
 // tothom surt del mateix lloc i cada vehicle arriba allà on li convé.
-export function isReturn(t: Pick<Trip, "fromConcertId" | "toConcertId">): boolean {
-  return !!t.fromConcertId && !t.toConcertId;
+export function isReturn(t: Pick<Trip, "fromConcertId" | "toConcertId"> & { to?: Pick<TripPlace, "stay"> | null }): boolean {
+  return !!t.fromConcertId && !t.toConcertId && !t.to?.stay;
+}
+
+// Els trams seguits d'un viatge de bolos (fora de les rutes), en ordre:
+// l'anada, els que van d'un bolo a un altre (o a dormir a un allotjament i
+// d'allà al bolo següent) i, al final, la tornada.
+export function tripChain(trips: Trip[], id: string): Trip[] {
+  const free = trips.filter((t) => !t.routeId);
+  const me = free.find((t) => t.id === id);
+  if (!me) return [];
+  const at = (p?: TripPlace | null) => (p?.address ? "p:" + normalize(p.address) : "");
+  // On acaba: en un bolo, en un allotjament o (la tornada) a casa de cadascú.
+  const end = (t: Trip) => (t.toConcertId ? "c:" + t.toConcertId : t.to?.stay ? at(t.to) : "");
+  // On comença: d'un allotjament (pot ser la tornada que en surt) o d'un bolo.
+  const starts = (t: Trip) => [!t.fromConcertId || (isReturn(t) && t.from?.custom) ? at(t.from) : "", t.fromConcertId ? "c:" + t.fromConcertId : ""].filter(Boolean);
+  const used = new Set([me.id]);
+  const out = [me];
+  for (let t = me; out.length < 20;) {
+    const p = starts(t).map((k) => free.find((o) => !used.has(o.id) && end(o) === k)).find(Boolean);
+    if (!p) break;
+    used.add(p.id); out.unshift(p); t = p;
+  }
+  for (let t = me; end(t) && out.length < 20;) {
+    const k = end(t), next = free.filter((o) => !used.has(o.id) && starts(o).includes(k));
+    const n = next.find((o) => end(o)) || next.find((o) => isReturn(o));
+    if (!n) break;
+    used.add(n.id); out.push(n); t = n;
+  }
+  return out;
 }
 
 // Punt d'arribada real d'un vehicle. Les tornades desades abans que cadascun
@@ -594,7 +624,7 @@ export function cleanPlace(p: unknown): TripPlace {
   const ok = typeof o.lat === "number" && typeof o.lon === "number" && Math.abs(o.lat) <= 90 && Math.abs(o.lon) <= 180;
   return {
     name: str(o.name), address: str(o.address, 300), city: str(o.city),
-    ...(ok ? { lat: o.lat, lon: o.lon } : {}), ...(o.custom === true ? { custom: true } : {}),
+    ...(ok ? { lat: o.lat, lon: o.lon } : {}), ...(o.custom === true ? { custom: true } : {}), ...(o.stay === true ? { stay: true } : {}),
   };
 }
 
