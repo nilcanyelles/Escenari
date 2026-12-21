@@ -7,12 +7,15 @@ import { MAPS_LINK_TEXT } from "@/lib/maps-url";
 import { normalize } from "@/lib/text";
 import { isVerified, type TripPlace } from "@/lib/trips";
 
+const Tick = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>;
+
 export type Suggestion = { key: string; label: string; sub?: string; icon?: ReactNode; pick: () => void };
 
 // Camp de text lliure amb suggeriments a sota. El que s'hi escriu val sempre;
 // els suggeriments només estalvien feina.
-function SuggestInput({ label, placeholder, value, items: allItems, filter = false, message, onText }: {
+function SuggestInput({ label, placeholder, value, items: allItems, filter = false, message, ok = false, onText }: {
   label: string; placeholder: string; value: string; items: Suggestion[]; filter?: boolean; message?: string; onText: (v: string) => void;
+  ok?: boolean; // adreça comprovada: un tic verd just després del text, com a la resta de l'app
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
@@ -25,7 +28,8 @@ function SuggestInput({ label, placeholder, value, items: allItems, filter = fal
   function pick(s: Suggestion) { s.pick(); setOpen(false); setActive(-1); }
   return (
     <div className="trip-suggest">
-      <input className="field-input form-field" type="text" autoComplete="off" role="combobox" aria-expanded={shown} aria-label={label}
+      <input className={"field-input form-field" + (ok ? " rs-address-ok" : "")} type="text" autoComplete="off" role="combobox" aria-expanded={shown} aria-label={label}
+        title={ok ? "Adreça comprovada" : undefined}
         placeholder={placeholder} value={value}
         onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onBlur={() => { setOpen(false); setActive(-1); setTyped(false); }}
         onChange={(e) => { onText(e.target.value); setTyped(true); setOpen(true); setActive(-1); }}
@@ -36,6 +40,8 @@ function SuggestInput({ label, placeholder, value, items: allItems, filter = fal
             setActive((i) => (e.key === "ArrowDown" ? (i + 1) % items.length : i <= 0 ? items.length - 1 : i - 1));
           } else if (e.key === "Enter" && items[active]) { e.preventDefault(); pick(items[active]); }
         }} />
+      {ok && <span className="rs-address-tick" aria-hidden="true"><span className="rs-address-tick-text">{value}</span><Tick /></span>}
+      {ok && <span className="sr-only">Adreça comprovada</span>}
       {shown && (
         // Sense el preventDefault, clicar un suggeriment faria perdre el focus
         // i la llista es tancaria abans de triar-lo.
@@ -108,7 +114,7 @@ export default function PlaceInputs({ place, places, extra = [], lead = [], know
     <>
       <SuggestInput label="Títol del lloc" placeholder="Títol" value={place.name}
         items={[...lead, ...saved, ...extra]} filter onText={(name) => onChange({ ...place, name })} />
-      <SuggestInput label="Adreça" placeholder="Adreça o enllaç de Google Maps" value={place.address}
+      <SuggestInput label="Adreça" placeholder="Adreça o enllaç de Google Maps" value={place.address} ok={!!place.address && ok && !link}
         items={hits.map((h) => ({ key: h.label, label: h.label, pick: () => { setQuery(""); onChange({ name: place.name, address: h.label, city: "", lat: h.lat, lon: h.lon }); } }))}
         message={state === "busy" ? "Cercant…" : state === "fail" ? "El cercador no respon. Torna-ho a provar."
           : query.trim().length >= 3 ? "Cap adreça hi coincideix. Prova-ho amb el carrer i la població." : undefined}
@@ -120,7 +126,7 @@ export default function PlaceInputs({ place, places, extra = [], lead = [], know
       <div className={"trip-place-hint" + ((place.address && !ok && linkState !== "busy") ? " warn" : "")}>
         {linkState === "busy" ? "Llegint l'enllaç de Google Maps…"
           : linkState === "fail" ? "No s'ha pogut treure l'adreça de l'enllaç. Escriu-la i tria-la de la llista."
-          : place.address && !ok ? "Tria l'adreça de la llista, o enganxa-hi un enllaç de Google Maps." : isVerified(place) ? <span className="ok">Adreça comprovada</span> : null}
+          : place.address && !ok ? "Tria l'adreça de la llista, o enganxa-hi un enllaç de Google Maps." : null}
         {hint}
       </div>
     </>

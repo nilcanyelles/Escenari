@@ -13,7 +13,7 @@ import { deleteTripAction, discardTicketsAction, saveTripAction } from "@/app/(a
 import { addDays, capitalize, formatDateFull, formatDateShort } from "@/lib/format";
 import { normalize } from "@/lib/text";
 import {
-  ARRIVAL_MARGIN, arrivalPoint, arrivalTime, assignmentOf, blankTransport, compareConcerts, concertPlace, concertShortName, defaultArrival, defaultSeats, EMPTY_PLACE, findConcert, formatMinutes, hasTickets, isOwnVehicle, MAX_SEATS, isReturn, isUsablePlace, meetingPoint, modeMeta, NOT_GOING, ON_OWN, outboundOf, placeLabel, realDate, REST_MINUTES, restMinutes, reverseTrip, routeKey, routeVia, seatPlan, stopTimes, shiftTime, timeWithMargin, TRANSPORT_MODES,
+  ARRIVAL_MARGIN, arrivalPoint, arrivalTime, assignmentOf, blankTransport, compareConcerts, concertPlace, concertShortName, defaultArrival, defaultSeats, EMPTY_PLACE, findConcert, formatMinutes, hasTickets, isOwnVehicle, MAX_SEATS, isReturn, isUsablePlace, meetingPoint, modeMeta, NOT_GOING, ON_OWN, outboundOf, placeLabel, realDate, REST_MINUTES, restMinutes, reverseTrip, routeKey, routeVia, seatPlan, tripChain, stopTimes, shiftTime, timeWithMargin, TRANSPORT_MODES,
   tripEnds, tripPeople, type BandTrips, type TransportMode, type Trip, type TripConcert, type TripInput, type StopKind, type TripPlace, type TripStop, type TripTicket, type TripTransport,
 } from "@/lib/trips";
 
@@ -87,19 +87,19 @@ function PlaceField({ label, concertId, not, place, data, date, linkEvents, gigO
     <div className="trip-place">
       <div className="trip-place-label">{label}</div>
       <PlaceInputs place={shown} places={onlyGig ? [] : [...here.filter((p, i) => p.address && here.findIndex((q) => q.name === p.name && q.address === p.address) === i), ...data.places.filter((p) => !here.some((q) => q.name === p.name && q.address === p.address))]} lead={lead} extra={events} known={isUsablePlace(shown, concert) || isSpot(shown, concert)}
-        hint={concert && (place.custom
-          ? <button type="button" className="trip-link" onClick={() => onChange(concertId, concertPlace(concert))}>Torna al lloc de l&apos;esdeveniment</button>
-          : <span>Lloc de l&apos;esdeveniment del {formatDateShort(concert.date)}</span>)}
+        hint={concert && !place.custom && <span>Lloc de l&apos;esdeveniment del {formatDateShort(concert.date)}</span>}
         onChange={(p) => onChange(concertId, { ...p, ...(concert ? { custom: true } : {}) })} />
       {children}
     </div>
   );
 }
 
-type Tab = "there" | "back";
-type Pair = Record<Tab, TripInput | null>;
+// "there": l'anada; "back": la tornada; "m1", "m2"...: els trams entremig
+// (d'un bolo a un altre, o a dormir a un allotjament).
+type Tab = string;
+type Pair = Record<string, TripInput | null>;
 type Panel =
-  | { kind: "dest" } | { kind: "backtime" }
+  | { kind: "dest" } | { kind: "backtime" } | { kind: "leg" }
   | { kind: "time" | "place" | "car"; id: string }
   | { kind: "people"; id: string; next?: boolean } // qui condueix i qui hi va; "next": pas 2 d'afegir-ne un
   | { kind: "stop"; id: string; stop?: string } // sense "stop": quina mena de parada
@@ -111,15 +111,32 @@ const Plus = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" s
 const initials = (n: string) => n.trim().slice(0, 2).toUpperCase();
 
 // Un panell que puja des de baix (al mòbil) amb una sola cosa per fer.
+// En afegir un vehicle: els tres passos (transport, qui hi va, d'on surt), amb
+// un tic als que ja estan fets.
+function Steps({ at, done, mode }: { at: 1 | 2 | 3; done: boolean[]; mode?: TransportMode }) {
+  const steps = [{ icon: mode ? modeMeta(mode).icon : "car", label: "Transport" }, { icon: "user", label: "Qui hi va" }, { icon: "pin", label: "D'on surt" }];
+  return (
+    <ol className="te-progress" aria-label={`Pas ${at} de 3`}>
+      {steps.map((st, i) => (
+        <li key={i} className={(done[i] ? "done" : "") + (i + 1 === at ? " now" : "")} aria-current={i + 1 === at ? "step" : undefined}>
+          <span className="te-progress-ic"><Icon name={st.icon as Parameters<typeof Icon>[0]["name"]} />{done[i] && <span className="te-progress-ok"><Icon name="check" /></span>}</span>
+          <span className="te-progress-label">{st.label}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 function Sheet({ title, sub, step, tall, onClose, children }: {
-  title: string; sub?: ReactNode; step?: string; tall?: boolean; onClose: () => void; children: ReactNode;
+  title: string; sub?: ReactNode; step?: ReactNode; tall?: boolean; onClose: () => void; children: ReactNode;
 }) {
   return (
     <div className="te-scrim" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className={"te-sheet" + (tall ? " tall" : "")} role="dialog" aria-modal="true" aria-label={title}>
         <div className="te-grab" aria-hidden="true" />
+        {step}
         <div className="te-sheet-head">
-          <div>{step && <div className="te-stepno">{step}</div>}<h3>{title}</h3>{sub && <p className="te-sub">{sub}</p>}</div>
+          <div><h3>{title}</h3>{sub && <p className="te-sub">{sub}</p>}</div>
           <button type="button" className="cf-head-close" aria-label="Tanca" onClick={onClose}>✕</button>
         </div>
         {children}
@@ -159,18 +176,38 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
   });
   // El viatge que s'obre i, si és d'un sol bolo, el de l'altra direcció (el
   // que ja hi ha o un de nou, que només es desa si s'hi posa algú o algun vehicle).
-  const [base, setBase] = useState<Pair>(() => {
-    const me = prep(saved), isBack = isReturn(saved);
-    const c = findConcert(data.concerts, saved.routeId ? null : isBack ? saved.fromConcertId : saved.toConcertId);
-    let other: TripInput | null = null;
-    if (c) {
-      const found = data.trips.find((o) => o.id !== saved.id && !o.routeId && (isBack ? o.toConcertId === c.id : o.fromConcertId === c.id && !o.toConcertId));
-      other = prep(found || newTripInput(data, isBack ? { date: c.date, toConcertId: c.id } : { date: realDate(c), fromConcertId: c.id }));
+  // Si és d'un bolo, tots els trams seguits: l'anada, els entremig i la tornada.
+  const [start] = useState(() => {
+    const mine = isReturn(saved) ? "back" : "there";
+    if (saved.routeId || (!saved.fromConcertId && !saved.toConcertId)) return { order: [mine], legs: { [mine]: prep(saved) } as Pair, tab: mine };
+    const temp = saved.id || "_nou";
+    const list = tripChain(saved.id ? data.trips : [...data.trips, { ...saved, id: temp } as Trip], temp).map((x) => (x.id === temp ? saved : x as TripInput));
+    const order: string[] = [], legs: Pair = {};
+    let tab = mine, n = 1;
+    const first = list[0], last = list[list.length - 1];
+    const firstGig = findConcert(data.concerts, first.fromConcertId);
+    if (firstGig) { order.push("there"); legs.there = prep(newTripInput(data, { date: firstGig.date, toConcertId: firstGig.id })); }
+    list.forEach((x, i) => {
+      const k = !order.length ? "there" : i === list.length - 1 && isReturn(x) ? "back" : "m" + n++;
+      order.push(k); legs[k] = prep(x);
+      if (x === saved) tab = k;
+    });
+    if (!isReturn(last)) {
+      const g = findConcert(data.concerts, last.toConcertId);
+      const b = g ? { date: realDate(g), fromConcertId: g.id }
+        : last.to?.stay && last.fromConcertId ? { date: last.arriveDate || last.date, fromConcertId: last.fromConcertId, from: { ...last.to, stay: undefined, custom: true } } : null;
+      if (b) { order.push("back"); legs.back = prep(newTripInput(data, b)); }
     }
-    return isBack ? { there: other, back: me } : { there: me, back: other };
+    return { order, legs, tab };
   });
-  const [pair, setPair] = useState<Pair>(base);
-  const [tab, setTab] = useState<Tab>(isReturn(saved) ? "back" : "there");
+  const [order, setOrder] = useState<string[]>(start.order);
+  const [base, setBase] = useState<Pair>(start.legs);
+  const [pair, setPair] = useState<Pair>(start.legs);
+  const [tab, setTab] = useState<Tab>(start.tab);
+  const multi = order.length > 1;
+  const legNo = useRef(order.length + 1);
+  // Trams desats que s'han tret: s'eliminen en desar.
+  const [removed, setRemoved] = useState<string[]>([]);
   const t = pair[tab]!;
   const rawSetT = (v: TripInput | ((p: TripInput) => TripInput)) => setPair((p) => ({ ...p, [tab]: typeof v === "function" ? v(p[tab]!) : v }));
 
@@ -212,14 +249,18 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
   const setT = (v: TripInput | ((p: TripInput) => TripInput)) => { if (tab === "back" && mirror) setMirror(false); rawSetT(v); };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [confirm, setConfirm] = useState<"" | "delete" | "close" | "mirror">("");
+  const [confirm, setConfirm] = useState<"" | "delete" | "close" | "mirror" | "leg">("");
   const [panel, setPanelState] = useState<Panel | null>(null);
+  // El càlcul de l'hora de sortida, en una bombolla petita on s'ha tocat l'hora.
+  const [tip, setTipState] = useState<{ id: string; left: number; top: number; bottom: number; up: boolean; edit: boolean } | null>(null);
+  const tipRef = useRef(tip);
+  const setTip = (v: typeof tip) => { tipRef.current = v; setTipState(v); };
   const panelRef = useRef<Panel | null>(null);
   const setPanel = (p: Panel | null) => { panelRef.current = p; setPanelState(p); };
   // Els km calculats sols no compten com a canvi de qui edita.
   const edits = (x: TripInput) => JSON.stringify({ ...x, transports: x.transports.map((v) => ({ ...v, km: 0, minutes: 0, kmSource: "", kmKey: "", legs: undefined })) });
-  const changed = (k: Tab) => !!pair[k] && !!base[k] && edits(pair[k]!) !== edits(base[k]!);
-  const dirty = changed("there") || changed("back");
+  const changed = (k: Tab) => !!pair[k] && (!base[k] || edits(pair[k]!) !== edits(base[k]!));
+  const dirty = order.some(changed) || removed.length > 0;
   // Un viatge nou sense ningú ni cap vehicle no es desa.
   const worth = (v: TripInput | null) => !!v && (!!v.id || v.transports.length > 0 || Object.keys(v.assignments).length > 0);
   const set = (patch: Partial<TripInput>) => setT((p) => ({ ...p, ...patch }));
@@ -241,7 +282,8 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
   const ends = tripEnds(t, data.concerts);
   const peopleOf = (v: TripInput) => {
     const b = tripPeople(v, data.concerts, data.people);
-    return [...b, ...Object.keys(v.assignments).filter((n) => !b.some((p) => normalize(p) === normalize(n)))];
+    // Qui ja no és convocat només hi surt si encara té plaça en un vehicle.
+    return [...b, ...Object.keys(v.assignments).filter((n) => !b.some((p) => normalize(p) === normalize(n)) && v.transports.some((x) => x.id === v.assignments[n]))];
   };
   const people = peopleOf(t);
 
@@ -276,8 +318,14 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
 
   // Canviar el dia d'arribada arrossega les sortides que eren el mateix dia.
   const moveDeparts = (was: string, now: string) => t.transports.map((x) => (!x.departDate || x.departDate === was || (now && x.departDate > now) ? { ...x, departDate: now } : x));
+  // Si canvia l'hora d'arribada, les sortides dels cotxes es tornen a calcular.
+  const follow = () => t.transports.forEach((x) => { if (isOwnVehicle(x.mode)) auto.current.add(x.id); });
   function setDestination(id: string | null, to: TripPlace) {
-    const patch: Partial<TripInput> = { toConcertId: id, to };
+    const stay = !id && !!t.to?.stay;
+    const patch: Partial<TripInput> = { toConcertId: id, to: stay ? { ...to, stay: true } : to };
+    // La tornada surt de l'allotjament on acaba l'últim tram.
+    if (stay && order[order.indexOf("back") - 1] === tab) setPair((p) => ({ ...p, back: p.back && { ...p.back, from: { ...to, stay: undefined, custom: true } } }));
+    follow();
     const c = findConcert(data.concerts, id);
     // Un altre esdeveniment porta la seva data i hora d'arribada.
     if (c && id !== t.toConcertId) {
@@ -305,6 +353,7 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
       e.stopImmediatePropagation();
       // Amb una llista de suggeriments oberta, Esc només tanca la llista.
       if (document.querySelector(".trip-suggest-list")) { (document.activeElement as HTMLElement | null)?.blur(); return; }
+      if (tipRef.current) { tipRef.current = null; setTipState(null); return; }
       if (panelRef.current) { panelRef.current = null; setPanelState(null); return; }
       closeRef.current();
     }
@@ -327,10 +376,11 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
   // queden publicades (true) o en esborrany (false); si no, cadascuna com era.
   async function save(publish?: boolean) {
     setBusy(true); setError("");
-    const both = !!pair.there && !!pair.back;
     let last: Trip | null = null, any = false;
     try {
-      for (const k of ["there", "back"] as Tab[]) {
+      for (const id of removed) { await deleteTripAction(id); any = true; }
+      if (removed.length) setRemoved([]);
+      for (const k of order) {
         const v = pair[k];
         if (!v || !worth(v)) continue;
         const pub = publish ?? v.published;
@@ -338,7 +388,7 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
         // Una tornada nova que segueix l'anada només es desa quan té hora.
         if (k === "back" && !v.id && mirror && !when.time) continue;
         const r = await saveTripAction({ ...v, published: pub, assignments: settledOf(v) });
-        if (r.error) { setError((both ? (k === "back" ? "Tornada: " : "Anada: ") : "") + r.error); setTab(k); return; }
+        if (r.error) { setError((multi ? tabName(k) + ": " : "") + r.error); setTab(k); return; }
         any = true;
         if (r.trip) {
           // Si l'altra falla, aquesta ja consta com a desada (i no es duplica).
@@ -387,6 +437,69 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
   function copyOutbound() {
     const r = reverseTrip(there!, t, newTransportId);
     setT({ ...r, transports: r.transports.map((x) => ({ ...x, departDate: t.date, departTime: isOwnVehicle(x.mode) ? t.departTime : "" })) });
+  }
+  // El nom de cada pestanya: l'anada, la tornada i, els trams entremig, on van.
+  function tabName(k: Tab): string {
+    if (k === "there") return "Anada";
+    if (k === "back") return "Tornada";
+    const v = pair[k], c = v && findConcert(data.concerts, v.toConcertId);
+    return c ? concertShortName(c) : (v && placeLabel(v.to)) || "Tram";
+  }
+  // Un tram nou amb els mateixos vehicles i la mateixa gent que el d'abans.
+  function legFrom(prev: TripInput, patch: Partial<TripInput>, from?: TripPlace): TripInput {
+    const ids = new Map<string, string>();
+    const transports = prev.transports.filter((x) => isOwnVehicle(x.mode)).map((x): TripTransport => {
+      const id = newTransportId();
+      ids.set(x.id, id);
+      return {
+        ...blankTransport(id, x.mode, patch.arriveDate || patch.date || ""), name: x.name, driver: x.driver, ...(x.external ? { external: true } : {}),
+        seats: x.seats, seating: [...(x.seating || [])], ...(from ? { from: { ...from, stay: undefined, custom: undefined } } : {}),
+      };
+    });
+    const assignments = Object.fromEntries(Object.entries(prev.assignments)
+      .map(([n, v]) => [n, ids.get(v) || (v === ON_OWN || v === NOT_GOING ? v : "")]).filter(([, v]) => v));
+    return prep(newTripInput(data, { ...patch, transports, assignments }));
+  }
+  // Afegeix un tram just abans de la tornada: a un altre bolo o a dormir a un
+  // lloc. La tornada passa a sortir d'on acaba el tram nou.
+  function addLeg(to: { gig?: TripConcert; place?: TripPlace }) {
+    const bi = order.indexOf("back"), prev = pair[order[bi - 1]], b = pair.back;
+    if (bi < 1 || !prev || !b) return;
+    const endGig = findConcert(data.concerts, prev.toConcertId);
+    const day = endGig ? realDate(endGig) : prev.arriveDate || prev.date;
+    const patch: Partial<TripInput> = to.gig
+      ? { date: to.gig.date, toConcertId: to.gig.id, fromConcertId: endGig?.id || null }
+      : { date: day, arriveDate: day, arriveTime: "", fromConcertId: endGig?.id || null, to: { ...to.place!, stay: true } };
+    const leg = legFrom(prev, patch, endGig ? undefined : prev.to);
+    const k = "m" + legNo.current++;
+    const nb: TripInput = to.gig
+      ? { ...b, fromConcertId: to.gig.id, from: EMPTY_PLACE, date: realDate(to.gig), arriveDate: realDate(to.gig) }
+      : { ...b, fromConcertId: endGig?.id || prev.fromConcertId || b.fromConcertId, from: { ...to.place!, stay: undefined, custom: true } };
+    if (to.gig) setWhen((w) => ({ ...w, date: "" }));
+    setPair((p) => ({ ...p, [k]: leg, back: nb }));
+    setOrder((o) => [...o.slice(0, bi), k, ...o.slice(bi)]);
+    setTab(k);
+    setPanel(to.place && !to.place.address ? { kind: "dest" } : null);
+  }
+  // Treu un tram entremig: el que venia després torna a sortir d'on sortia aquest.
+  function removeLeg(k: Tab) {
+    const i = order.indexOf(k), gone = pair[k], nk = order[i + 1], next = nk ? pair[nk] : null;
+    if (i < 1 || !gone) return;
+    let n: TripInput | null = null;
+    if (next) {
+      const ret = isReturn(next);
+      const fromGig = gone.fromConcertId || (ret ? pair[order[i - 1]]?.fromConcertId || next.fromConcertId : null);
+      const g = ret && fromGig !== next.fromConcertId ? findConcert(data.concerts, fromGig) : null;
+      n = {
+        ...next, fromConcertId: fromGig, ...(g ? { date: realDate(g), arriveDate: realDate(g) } : {}),
+        from: gone.fromConcertId ? EMPTY_PLACE : ret ? { ...gone.from, custom: true } : gone.from,
+        transports: next.transports.map((x) => (x.from && gone.to.address && x.from.address === gone.to.address ? { ...x, from: gone.fromConcertId ? undefined : { ...gone.from } } : x)),
+      };
+    }
+    setPair((p) => { const c = { ...p }; delete c[k]; if (n) c[nk] = n; return c; });
+    setOrder((o) => o.filter((x) => x !== k));
+    if (gone.id) setRemoved((r) => [...r, gone.id!]);
+    setTab(order[i - 1]);
   }
   // El vehicle acabat d'afegir queda a la vista.
   const [added, setAdded] = useState("");
@@ -460,7 +573,13 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
   const known = (p: TripPlace) => !!(p.name || p.address || p.city);
   // El lloc d'un bolo es diu «Actuació», com al mapa.
   const gigOf = (p: TripPlace) => [ends.toConcert, ends.fromConcert].find((c) => c && !p.custom && p.name === concertPlace(c).name && p.address === concertPlace(c).address) || null;
-  const label = (p: TripPlace) => { const c = gigOf(p); return c ? gigPlace(c).name : placeLabel(p); };
+  // D'un bolo a un altre, totes dues són «Actuació»: s'hi afegeix el poble.
+  const label = (p: TripPlace) => {
+    const c = gigOf(p);
+    if (!c) return placeLabel(p);
+    const two = !!ends.toConcert && !!ends.fromConcert && c.kind === "bolo";
+    return gigPlace(c).name + (two && c.city ? ` · ${c.city.split(",")[0]}` : "");
+  };
   const photo = (n: string) => data.photos?.[n] || data.photos?.[Object.keys(data.photos || {}).find((k) => normalize(k) === normalize(n)) || ""] || undefined;
 
   // A un vehicle: a la primera plaça lliure, si en té.
@@ -499,8 +618,12 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
     const day = (d: string) => (d && d !== (back ? t.date : t.arriveDate) ? ` · ${formatDateShort(d)}` : "");
     const name = transportName(x), stops = own ? x.stops || [] : [], times = stopTimes(x);
     const timeBtn = (time: string, what: string) => (
-      <button type="button" className="te-time" aria-label={`${what}: ${time || "per posar"}`}
-        onClick={() => setPanel(back && mirror && isOwnVehicle(x.mode) ? { kind: "backtime" } : { kind: "time", id: x.id })}>{time || "--:--"}</button>
+      <button type="button" className="te-time" aria-label={`${what}: ${time || "per posar"}`} aria-expanded={isOwnVehicle(x.mode) ? tip?.id === x.id : undefined}
+        onClick={(e) => {
+          if (!isOwnVehicle(x.mode)) { setPanel({ kind: "time", id: x.id }); return; }
+          const r = e.currentTarget.getBoundingClientRect();
+          setTip(tip?.id === x.id ? null : { id: x.id, left: r.left, top: r.bottom + 8, up: r.bottom + 300 > window.innerHeight, bottom: window.innerHeight - r.top + 8, edit: false });
+        }}>{time || "--:--"}</button>
     );
     const placeBtn = (p: TripPlace, what: string, empty: string) => (
       <button type="button" className="te-place" onClick={() => setPanel({ kind: "place", id: x.id })}>
@@ -579,12 +702,67 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
   };
 
   // Qui encara no va enlloc, i a sota qui va pel seu compte o no fa el viatge.
-  const pending = people.filter((n) => !placeOf(n));
-  const groups = [[ON_OWN, "Pel seu compte"], [NOT_GOING, "No fan aquest viatge"]].map(([id, label]) => ({ id, label, names: people.filter((n) => placeOf(n) === id) }));
+  const loose = people.filter((n) => { const a = placeOf(n); return !a || a === ON_OWN || a === NOT_GOING; });
+  // La tornada que ve just després d'un tram a dormir surt de l'allotjament.
+  const fromStay = back && !!pair[order[order.indexOf(tab) - 1]]?.to?.stay;
   const destName = back
-    ? (ends.fromConcert ? concertShortName(ends.fromConcert) : placeLabel(ends.from)) || "Tria d'on surten"
+    ? (ends.fromConcert && !fromStay ? concertShortName(ends.fromConcert) : placeLabel(ends.from)) || "Tria d'on surten"
     : (ends.toConcert ? concertShortName(ends.toConcert) : placeLabel(ends.to)) || "Tria el destí";
-  const destTitle = back ? ends.fromConcert?.title : ends.toConcert?.title;
+  // Una tornada que surt d'un allotjament no surt del bolo.
+  const posterGig = back ? (fromStay ? null : ends.fromConcert) : ends.toConcert;
+  const posterPlace = back ? ends.from : ends.to;
+
+  // La bombolla de l'hora de sortida: el càlcul i un llapis per canviar-la.
+  function timeTip(): ReactNode {
+    const x = tip && byId(tip.id);
+    if (!tip || !x) return null;
+    const at = !back ? suggested(x) : null, min = road(x), rest = restMinutes(x);
+    const eta = back && min != null && x.departTime ? shiftTime(x.departDate, x.departTime, min + rest) : null;
+    const left = Math.max(8, Math.min(tip.left - 12, window.innerWidth - 308));
+    const row = (k: string, v: ReactNode, strong = false) => <div className={strong ? "sum" : ""}><span>{k}</span><b>{v}</b></div>;
+    return (
+      <>
+        <div className="te-tip-scrim" onClick={() => setTip(null)} />
+        <div className="te-tip" role="dialog" aria-label="Hora de sortida" style={tip.up ? { left, bottom: tip.bottom } : { left, top: tip.top }}>
+          <div className="te-tip-head">
+            <span><small>{back ? "Sortida" : "Hora de sortida"}</small><b>{x.departTime || "--:--"}</b></span>
+            <button type="button" className="te-round te-tip-edit" aria-label="Canvia l'hora" aria-pressed={tip.edit}
+              onClick={() => { if (back && mirror) { setTip(null); setPanel({ kind: "backtime" }); } else setTip({ ...tip, edit: !tip.edit }); }}><Icon name="pencil" /></button>
+          </div>
+          {!back && (min == null
+            ? <p className="te-tip-note">{pointReady(x) ? "Calculant la ruta…" : "Quan hi hagi el punt de trobada, es calcularà sola."}</p>
+            : <div className="te-calc">
+                {row("Arribada", t.arriveTime || "--:--")}
+                {row("Carretera", "− " + formatMinutes(min))}
+                {row("Marge", "− " + formatMinutes(timeWithMargin(min) - min))}
+                {rest > 0 && row("Parades", "− " + formatMinutes(rest))}
+                {at && row("Sortida calculada", at.time + (at.date !== t.arriveDate ? ` (${formatDateShort(at.date)})` : ""), true)}
+              </div>)}
+          {back && min != null && (
+            <div className="te-calc">
+              {row("Carretera", "+ " + formatMinutes(min))}
+              {rest > 0 && row("Parades", "+ " + formatMinutes(rest))}
+              {eta && row("Arribada aproximada", eta.time + (eta.date !== x.departDate ? ` (${formatDateShort(eta.date)})` : ""), true)}
+            </div>
+          )}
+          {tip.edit && (
+            <div className="te-tip-form">
+              <div className="trip-grid when">
+                <div><label className="form-label" htmlFor={"td-" + x.id}>Dia</label><input id={"td-" + x.id} type="date" className="field-input form-field" value={x.departDate} max={back ? undefined : t.arriveDate || undefined} onChange={(e) => setTime(x, { departDate: e.target.value })} /></div>
+                <div><label className="form-label" htmlFor={"th-" + x.id}>Hora</label><input id={"th-" + x.id} type="time" className="field-input form-field" value={x.departTime} onChange={(e) => setTime(x, { departTime: e.target.value })} /></div>
+              </div>
+              {back && gig && x.departTime && x.departTime < "06:00" && x.departDate === gig.date && realDate(gig) === gig.date && (
+                <button type="button" className="trip-link" onClick={() => setTransport(x.id, { departDate: addDays(gig.date, 1) })}>És la matinada després del bolo? Posa el {formatDateShort(addDays(gig.date, 1))}</button>
+              )}
+              {at && (at.time !== x.departTime || at.date !== x.departDate) && (
+                <button type="button" className="trip-link" onClick={() => { auto.current.add(x.id); setTransport(x.id, { departDate: at.date, departTime: at.time }); }}>Torna a la calculada ({at.time})</button>
+              )}
+            </div>
+          )}
+        </div>
+      </>
+    );
+  }
 
   // El contingut de cada panell.
   function sheet(): ReactNode {
@@ -606,6 +784,37 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
         </Sheet>
       );
     }
+    if (panel.kind === "leg") {
+      const bi = order.indexOf("back"), prev = pair[order[bi - 1]];
+      if (!prev) return null;
+      const endGig = findConcert(data.concerts, prev.toConcertId);
+      const day = endGig ? realDate(endGig) : prev.arriveDate || prev.date;
+      const inChain = new Set(order.map((k) => pair[k]?.toConcertId).filter(Boolean));
+      const week = (d: string) => d >= day && Date.parse(d) - Date.parse(day) <= 7 * 86400000;
+      const gigs = data.concerts.filter((c) => c.status !== "cancel·lat" && !inChain.has(c.id) && week(c.date)).sort(compareConcerts);
+      const h = (endGig || findConcert(data.concerts, prev.fromConcertId))?.hotel;
+      return (
+        <Sheet title="Afegeix un tram" sub={`Després de ${endGig ? concertShortName(endGig) : placeLabel(prev.to) || "l'últim tram"}. La tornada sortirà d'on acabi.`} onClose={closeIt}>
+          <div className="te-label">A un altre esdeveniment</div>
+          {gigs.map((c) => (
+            <button key={c.id} type="button" className="te-opt" onClick={() => addLeg({ gig: c })}>
+              <span className="te-car-ic"><PlaceDot icon="gig" /></span>
+              <span><b>{concertShortName(c)}</b><small>{capitalize(formatDateShort(c.date))}{c.venue ? " · " + c.venue : ""}</small></span>
+            </button>
+          ))}
+          {!gigs.length && <p className="te-sub">No hi ha cap altre esdeveniment fins a una setmana després.</p>}
+          <div className="te-label">A dormir</div>
+          {h?.address && (
+            <button type="button" className="te-opt" onClick={() => addLeg({ place: { name: h.name || "Allotjament", address: h.address, city: "", ...(h.lat != null && h.lon != null ? { lat: h.lat, lon: h.lon } : {}) } })}>
+              <span className="te-car-ic"><PlaceDot icon="hotel" /></span><span><b>{h.name || "Allotjament"}</b><small>{h.address}</small></span>
+            </button>
+          )}
+          <button type="button" className="te-opt" onClick={() => addLeg({ place: EMPTY_PLACE })}>
+            <span className="te-car-ic"><Icon name="pin" /></span><span><b>Un altre lloc</b><small>Un hotel d&apos;una altra ciutat, una casa…</small></span>
+          </button>
+        </Sheet>
+      );
+    }
     if (panel.kind === "dest") return (
       <Sheet title={back ? "D'on surten" : "Destí"} tall onClose={closeIt}>
         {back ? (
@@ -614,8 +823,8 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
           <PlaceField label="Destí" concertId={t.toConcertId} place={t.to} data={data} date={t.arriveDate} linkEvents={!!t.routeId} gigOnly lloc onChange={setDestination}>
             <div className="trip-grid when">
               <div><label className="form-label" htmlFor="trip-d2">Dia</label><input id="trip-d2" type="date" className="field-input form-field" value={t.arriveDate}
-                onChange={(e) => set({ arriveDate: e.target.value, transports: moveDeparts(t.arriveDate, e.target.value) })} /></div>
-              <div><label className="form-label" htmlFor="trip-h2">Hora d&apos;arribada</label><input id="trip-h2" type="time" className="field-input form-field" value={t.arriveTime} onChange={(e) => set({ arriveTime: e.target.value })} /></div>
+                onChange={(e) => { follow(); set({ arriveDate: e.target.value, transports: moveDeparts(t.arriveDate, e.target.value) }); }} /></div>
+              <div><label className="form-label" htmlFor="trip-h2">Hora d&apos;arribada</label><input id="trip-h2" type="time" className="field-input form-field" value={t.arriveTime} onChange={(e) => { follow(); set({ arriveTime: e.target.value }); }} /></div>
             </div>
             {ends.toConcert && (
               <div className="trip-place-hint">
@@ -626,7 +835,7 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
                   const why = due.before ? `${ARRIVAL_MARGIN} minuts abans de «${due.before.phase}» (${due.before.start})` : "";
                   if (!due.time) return "El full de ruta encara no té hora d'arribada.";
                   if (t.arriveTime === due.time && t.arriveDate === due.date) return c.arrival ? "Hora d'arribada del full de ruta." : `El full de ruta no té hora d'arribada: ${why}.`;
-                  return <button type="button" className="trip-link" onClick={() => set({ arriveDate: due.date, arriveTime: due.time, transports: moveDeparts(t.arriveDate, due.date) })}>
+                  return <button type="button" className="trip-link" onClick={() => { follow(); set({ arriveDate: due.date, arriveTime: due.time, transports: moveDeparts(t.arriveDate, due.date) }); }}>
                     {c.arrival ? `Posa la del full de ruta (${c.arrival})` : `Posa ${due.time}, ${why}`}
                   </button>;
                 })()}
@@ -640,7 +849,7 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
     if (panel.kind === "add") {
       const x = panel.id ? byId(panel.id) : null;
       if (panel.step === 1) return (
-        <Sheet title="Com hi aneu?" step="Pas 1 de 3" sub="Tria el tipus de transport." onClose={closeIt}>
+        <Sheet title="Com hi aneu?" step={<Steps at={1} done={[false, false, false]} />} onClose={closeIt}>
           <div className="te-modes">
             {TRANSPORT_MODES.map((m) => (
               <button key={m.mode} type="button" className="te-mode" onClick={() => { const id = addTransport(m.mode); setPanel({ kind: "people", id, next: true }); }}>
@@ -652,8 +861,8 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
       );
       if (!x) return null;
       return (
-        <Sheet title={back ? "On arriba?" : "D'on surt?"} step="Pas 3 de 3" tall
-          sub={back ? "On deixa la gent en tornar." : isOwnVehicle(x.mode) ? `El punt de trobada. L'hora de sortida es calcula sola per arribar a les ${t.arriveTime || "--:--"}.` : "On queda la gent per agafar-lo."} onClose={closeIt}>
+        <Sheet title={back ? "On arriba?" : "D'on surt?"} step={<Steps at={3} mode={x.mode} done={[true, ridersOf(x).length > 0 || !!x.driver, known(back ? goal(x) : point(x))]} />} tall
+          onClose={closeIt}>
           {vehiclePlace(x)}
           {done}
         </Sheet>
@@ -704,7 +913,7 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
         if (i > 0) seat(x, i, n);
       };
       return (
-        <Sheet title="Qui hi va?" step={panel.next ? "Pas 2 de 3" : undefined} sub={name} onClose={closeIt}>
+        <Sheet title="Qui hi va?" step={panel.next ? <Steps at={2} mode={x.mode} done={[true, ridersOf(x).length > 0 || !!x.driver, false]} /> : undefined} sub={panel.next ? undefined : name} onClose={closeIt}>
           {own && (
             <>
               <div className="te-label first">Qui condueix</div>
@@ -863,29 +1072,44 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
   const pub = t.published;
   return createPortal(
     <div className="modal-overlay trip-overlay" onClick={(e) => e.stopPropagation()}>
-      <div className="modal trip-modal te" role="dialog" aria-modal="true" aria-label={t.id ? "Edita el viatge" : "Nou viatge"}>
+      <div className="modal trip-modal te" role="dialog" aria-modal="true" aria-label={t.id ? "Edita el viatge" : "Nou viatge"} onScroll={() => { if (tipRef.current) setTip(null); }}>
         <div className="te-top">
-          <button type="button" className="te-round" aria-label="Tanca" onClick={tryClose}><Icon name="x" /></button>
-          <h2>{pair.there && pair.back ? "Viatges del bolo" : t.id ? "Edita el viatge" : "Nou viatge"}</h2>
           <span className="te-round-gap" aria-hidden="true" />
+          <h2>{multi ? "Viatges del bolo" : t.id ? "Edita el viatge" : "Nou viatge"}</h2>
+          <button type="button" className="te-round" aria-label="Tanca" onClick={tryClose}><Icon name="x" /></button>
         </div>
 
-        <button type="button" className="te-dest" onClick={() => setPanel({ kind: "dest" })}>
-          <small>{back ? "Sortida de" : "Destí"}</small>
-          <b>{destName}</b>
-          {destTitle && destTitle !== destName && <span className="te-dest-sub">{destTitle}</span>}
-          {/* L'hora d'arribada ja surt a cada vehicle. */}
-          <span className="te-dest-row"><span><Icon name="calendar" />{capitalize(formatDateFull(back ? t.date : t.arriveDate))}</span></span>
+        {/* Com la capçalera del bolo a l'inici del grup: grup, esdeveniment, població, lloc i data. */}
+        <button type="button" className="te-poster cd-poster" onClick={() => setPanel({ kind: "dest" })} aria-label={`${back ? "Sortida de" : "Destí"}: ${destName}. Canvia-ho`}>
+          <span className="cd-poster-glow" aria-hidden="true" />
+          <span className="te-poster-tag">{back ? "Sortida de" : t.to?.stay ? "A dormir" : "Destí"}</span>
+          <span className="cd-poster-kicker">{data.bandName}</span>
+          {posterGig ? (
+            <>
+              <span className="cd-poster-subtitle">{posterGig.title || (posterGig.kind === "bolo" ? "Concert" : capitalize(posterGig.kind === "reunio" ? "reunió" : posterGig.kind))}</span>
+              <span className="cd-poster-title">{(posterGig.city || posterGig.venue).split(",")[0]}</span>
+              {posterGig.venue && posterGig.city && <span className="te-poster-venue"><Icon name="pin" />{posterGig.venue}</span>}
+            </>
+          ) : (
+            <>
+              <span className="cd-poster-title">{destName}</span>
+              {posterPlace.address && <span className="te-poster-venue"><Icon name="pin" />{posterPlace.address}</span>}
+            </>
+          )}
+          <span className="cd-poster-date">{capitalize(formatDateFull(back ? t.date : t.arriveDate))}</span>
         </button>
 
-        {pair.there && pair.back && (
+        {multi && (
           <div className="te-tabs" role="tablist">
-            {(["there", "back"] as Tab[]).map((k) => (
-              <button key={k} type="button" role="tab" aria-selected={tab === k} disabled={busy || uploading > 0} onClick={() => { setTab(k); setPanel(null); setError(""); }}>
-                {k === "there" ? "Anada" : "Tornada"}
-                {pair[k]!.published && <span className="te-pub" title="Publicat"><Icon name="check" /></span>}
+            {order.map((k) => (
+              <button key={k} type="button" role="tab" aria-selected={tab === k} disabled={busy || uploading > 0} onClick={() => { setTab(k); setPanel(null); setTip(null); setError(""); }}>
+                <span className="te-tab-name">{tabName(k)}</span>
+                {pair[k]?.published && <span className="te-pub" title="Publicat"><Icon name="check" /></span>}
               </button>
             ))}
+            {order.includes("back") && (
+              <button type="button" className="te-tab-add" aria-label="Afegeix un tram" title="Afegeix un tram (un altre bolo o un allotjament)" disabled={busy || uploading > 0} onClick={() => setPanel({ kind: "leg" })}><Plus /></button>
+            )}
           </div>
         )}
 
@@ -915,27 +1139,31 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
         )}
 
         <div className="te-sec"><h4>Vehicles</h4>{t.transports.length > 0 && <span>{t.transports.length}</span>}</div>
-        <div className="te-cars">
-          {t.transports.map(card)}
-          <button type="button" className="te-add" onClick={() => setPanel({ kind: "add", step: 1 })}><Plus /> Afegeix un vehicle</button>
-        </div>
+        {t.transports.length > 0 && <div className="te-cars">{t.transports.map(card)}</div>}
+        <button type="button" className="te-add" onClick={() => setPanel({ kind: "add", step: 1 })}><Plus /> Afegeix un vehicle</button>
 
-        <div className="te-sec"><h4>Sense transport</h4>{people.length > 0 && <span>{pending.length} de {people.length}</span>}</div>
+        <div className="te-sec"><h4>Sense transport</h4>{loose.length > 0 && <span>{loose.length}</span>}</div>
         {people.length === 0 ? <div className="te-empty">No hi ha ningú convocat a aquest viatge.</div>
-          : pending.length ? <div className="te-chips">{pending.map((n) => <Chip key={n} name={n} photo={photo(n)} onClick={() => setPanel({ kind: "person", name: n })} />)}</div>
-          : <div className="te-empty">Tothom té transport.</div>}
-        {groups.filter((g) => g.names.length > 0).map((g) => (
-          <div key={g.id} className="te-group">
-            <div className="te-label">{g.label}</div>
-            <div className="te-chips">{g.names.map((n) => <Chip key={n} name={n} photo={photo(n)} onClick={() => setPanel({ kind: "person", name: n })} />)}</div>
-          </div>
-        ))}
+          : loose.length ? (
+            <div className="te-loose">
+              {loose.map((n) => {
+                const a = placeOf(n), pic = photo(n);
+                return (
+                  <button key={n} type="button" className={"te-seat" + (pic ? " pic" : "") + (a ? " set" : "")} onClick={() => setPanel({ kind: "person", name: n })}>
+                    <i aria-hidden="true">{pic ? <Face name={n} photo={pic} /> : initials(n)}</i>
+                    <small>{n}</small>
+                    {a && <em>{a === ON_OWN ? "Pel seu compte" : "No fa el viatge"}</em>}
+                  </button>
+                );
+              })}
+            </div>
+          ) : <div className="te-empty">Tothom té transport.</div>}
 
         <div className="te-sec"><h4><label htmlFor="te-notes">Comentaris</label></h4></div>
         <textarea id="te-notes" className="field-input form-field te-notes" rows={3} placeholder="Material que s'ha de carregar, on es queda la furgoneta…" value={t.notes} onChange={(e) => set({ notes: e.target.value })} />
-        {t.id && (
-          <button type="button" className="cf-delete-btn te-delete" disabled={busy} onClick={() => setConfirm("delete")}>
-            <span>Eliminar viatge {back ? "de tornada" : "d'anada"}</span>
+        {(t.id || tab.startsWith("m")) && (
+          <button type="button" className="cf-delete-btn te-delete" disabled={busy} onClick={() => setConfirm(tab.startsWith("m") ? "leg" : "delete")}>
+            <span>{tab.startsWith("m") ? "Treure aquest tram" : `Eliminar viatge ${back ? "de tornada" : "d'anada"}`}</span>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /><line x1="10" y1="11" x2="10" y2="17" /><line x1="14" y1="11" x2="14" y2="17" /></svg>
           </button>
         )}
@@ -953,11 +1181,13 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
           <div className="te-state">{pub ? "Publicat: el veuen els que fan el viatge." : "Encara no està publicat: els músics no el veuen."}</div>
         </div>
       </div>
+      {timeTip()}
       {sheet()}
       {confirm === "delete" && <ConfirmDialog message={`Vols eliminar el viatge ${back ? "de tornada" : "d'anada"}? No es pot desfer.`} busy={busy} onConfirm={remove} onCancel={() => setConfirm("")} />}
       {confirm === "mirror" && <ConfirmDialog title="Igual que l'anada?" message="Es refarà la tornada a partir de l'anada i es perdran els canvis que hi hagis fet." confirmLabel="Refés la tornada" danger={false}
         onConfirm={() => { setConfirm(""); setMirror(true); }} onCancel={() => setConfirm("")} />}
-      {confirm === "close" && <ConfirmDialog message="Tens canvis sense desar. Vols sortir igualment?" confirmLabel="Surt sense desar" cancelLabel="Continua editant" onConfirm={close} onCancel={() => setConfirm("")} />}
+      {confirm === "close" && <ConfirmDialog message="Els canvis no es desaran." confirmLabel="Surt sense desar" cancelLabel="Cancel·la" onConfirm={close} onCancel={() => setConfirm("")} />}
+      {confirm === "leg" && <ConfirmDialog message={pair[tab]?.id ? "Vols treure aquest tram? S'eliminarà quan desis." : "Vols treure aquest tram?"} confirmLabel="Treu el tram" onConfirm={() => { setConfirm(""); removeLeg(tab); }} onCancel={() => setConfirm("")} />}
     </div>,
     document.body
   );

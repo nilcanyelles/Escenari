@@ -8336,3 +8336,73 @@ button.te-place:hover b { text-decoration: underline; text-underline-offset: 3px
 .te-backtime-label { grid-column: 1 / -1; font-size: 13px; font-weight: 600; color: var(--text-muted); }
 .te-backtime b { font: 700 28px/1 'Space Grotesk', sans-serif; font-variant-numeric: tabular-nums; color: var(--accent-text); }
 .te-backtime-sub { font-size: 13.5px; color: var(--text-dim); }
+
+/* Editor de viatges, tanda 3: més estret, vehicles centrats, capçalera de pòster. */
+.modal.trip-modal.te { width: min(860px, 94vw); }
+.te-cars { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; align-items: flex-start; }
+.te-cars > .te-car { flex: 0 1 380px; min-width: 0; }
+.te > .te-add { width: min(100%, 380px); margin: 2px auto 0; min-height: 56px; }
+@media (max-width: 640px) { .te-cars > .te-car { flex-basis: 100%; } .te > .te-add { width: 100%; } }
+
+/* Les fotos de perfil, sempre rodones i sense deformar. */
+.te-seat i, .te-chip i { flex: none; aspect-ratio: 1; }
+.te-seat i img, .te-chip i img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; border-radius: 50%; object-fit: cover; }
+.trip-person-photo { max-width: none; aspect-ratio: 1; }
+
+/* Capçalera: com el pòster del bolo a l'inici del grup. */
+.te-poster.cd-poster { all: unset; box-sizing: border-box; position: relative; z-index: 0; display: block; width: 100%; cursor: pointer; text-align: center; padding: 26px 18px 18px; border-radius: 20px; border: 1px solid var(--border-soft);
+  background: radial-gradient(120% 160% at 20% 0%, color-mix(in oklab, #8b7bff 30%, transparent), transparent 55%), radial-gradient(120% 160% at 90% 100%, color-mix(in oklab, #8b7bff 18%, transparent), transparent 60%), var(--bg-card); }
+.te-poster.cd-poster:hover { border-color: oklch(0.68 0.19 290 / 0.5); }
+.te-poster.cd-poster:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.te-poster > span { display: block; }
+.te-poster .cd-poster-kicker { margin-bottom: 6px; }
+.te-poster .cd-poster-title { font-size: clamp(28px, 6vw, 44px); margin-bottom: 4px; }
+.te-poster .cd-poster-date { margin: 8px 0 0; font-size: 16px; }
+.te-poster-tag { position: absolute; top: 12px; left: 14px; font-size: 12px; font-weight: 600; color: var(--accent-text); }
+.te-poster > .te-poster-venue { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; color: var(--text-dim); }
+.te-poster-venue svg { width: 14px; height: 14px; flex: none; color: var(--accent-text); }
+
+/* Pestanyes: l'anada, els trams i la tornada, i el botó d'afegir-ne un. */
+.te-tabs { display: flex; overflow-x: auto; scrollbar-width: none; }
+.te-tabs::-webkit-scrollbar { display: none; }
+.te-tabs button[role="tab"] { flex: 1 0 auto; padding: 0 14px; min-width: 96px; }
+.te-tab-name { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.te-tabs .te-tab-add { flex: none; width: 40px; padding: 0; color: var(--accent-text) !important; }
+.te-tabs .te-tab-add:hover { background: oklch(1 0 0 / 0.06); }
+.te-tab-add svg { width: 18px; height: 18px; }
+
+/* Sense transport: tothom com als seients, i a sota de cadascú què fa. */
+.te-loose { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 6px; }
+.te-loose .te-seat { width: 84px; }
+.te-loose .te-seat small { max-width: 84px; }
+.te-loose .te-seat em { font-style: normal; font-size: 11px; line-height: 1.2; text-align: center; color: var(--text-faint); }
+.te-loose .te-seat.set i { opacity: 0.55; }
+
+/* La bombolla de l'hora de sortida. */
+.te-tip-scrim { position: fixed; inset: 0; z-index: 53; }
+.te-tip { position: fixed; z-index: 54; width: 300px; max-width: calc(100vw - 16px); padding: 12px; border-radius: 16px; background: oklch(0.21 0.02 258); border: 1px solid var(--border-input); box-shadow: 0 14px 40px rgba(0,0,0,0.45); animation: te-tip-in 0.12s ease-out; }
+@keyframes te-tip-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .te-tip { animation: none; } }
+.te-tip-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.te-tip-head small { display: block; font-size: 12.5px; color: var(--text-muted); font-weight: 600; }
+.te-tip-head b { font: 700 26px/1.1 'Space Grotesk', sans-serif; font-variant-numeric: tabular-nums; color: var(--accent-text); }
+.te-tip-edit[aria-pressed="true"] { background: var(--lilac-bg); color: var(--accent-text) !important; border-color: oklch(0.68 0.19 290 / 0.45); }
+.te-tip .te-calc { margin-bottom: 0; }
+.te-tip .te-calc .sum b { color: var(--accent-text); }
+.te-tip-note { margin: 0; font-size: 13.5px; color: var(--text-dim); }
+.te-tip-form { margin-top: 10px; display: grid; gap: 8px; }
+.te-tip-form .trip-link { justify-self: start; }
+
+/* Afegir un vehicle: tres passos amb icones i un tic als fets. */
+.te-progress { list-style: none; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); position: relative; }
+.te-progress li { display: flex; flex-direction: column; align-items: center; gap: 6px; position: relative; }
+.te-progress li + li::before { content: ""; position: absolute; top: 21px; right: calc(50% + 26px); width: calc(100% - 52px); height: 2px; border-radius: 2px; background: var(--border-input); }
+.te-progress li.done + li::before { background: var(--accent); }
+.te-progress-ic { position: relative; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--border-input); color: var(--text-faint); background: var(--bg-card-2); }
+.te-progress-ic > svg { width: 19px; height: 19px; }
+.te-progress li.now .te-progress-ic { border-color: var(--accent); color: var(--accent-text); background: var(--lilac-bg); }
+.te-progress li.done .te-progress-ic { border-color: var(--accent); color: var(--accent-text); }
+.te-progress-ok { position: absolute; right: -5px; bottom: -5px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--green, #3ecf8e); color: oklch(0.18 0.03 160); box-shadow: 0 0 0 2px oklch(0.19 0.02 258); }
+.te-progress-ok svg { width: 12px; height: 12px; stroke-width: 3; }
+.te-progress-label { font-size: 12px; font-weight: 600; color: var(--text-faint); }
+.te-progress li.now .te-progress-label, .te-progress li.done .te-progress-label { color: var(--text-dim); }
