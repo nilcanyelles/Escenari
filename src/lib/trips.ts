@@ -48,14 +48,14 @@ export function defaultSeats(mode: string): number | null {
 // Qui va a cada plaça. Es respecten les posicions triades i la resta de gent
 // del vehicle omple les que queden, però mai la de qui condueix: això s'ha de
 // dir. "left" són els que no hi tenen plaça.
-export function seatPlan(x: Pick<TripTransport, "driver" | "seats" | "seating">, riders: string[]): { seats: string[]; left: string[] } {
+export function seatPlan(x: Pick<TripTransport, "driver" | "seats" | "seating" | "external">, riders: string[]): { seats: string[]; left: string[] } {
   const rest = [...riders];
   const take = (name: string) => {
     const i = name ? rest.findIndex((n) => normalize(n) === normalize(name)) : -1;
     return i < 0 ? "" : rest.splice(i, 1)[0];
   };
-  const total = x.seats ?? Math.max(1, riders.length + (x.driver ? 0 : 1));
-  const seats = [take(x.driver)];
+  const total = x.seats ?? Math.max(1, riders.length + (x.driver && !x.external ? 0 : 1));
+  const seats = [x.external ? x.driver : take(x.driver)];
   for (let i = 1; i < total; i++) seats.push(take((x.seating || [])[i] || ""));
   for (let i = 1; i < total; i++) if (!seats[i] && rest.length) seats[i] = rest.shift()!;
   return { seats, left: rest };
@@ -76,6 +76,9 @@ export type TripTransport = {
   mode: TransportMode;
   name: string;
   driver: string;
+  // Qui condueix no és del grup (un taxi, un xofer): el nom només és aquí,
+  // ocupa la primera plaça i no té assignació.
+  external?: boolean;
   // Punt de trobada, propi de cada vehicle. Sense definir = el lloc de
   // l'esdeveniment d'on ve el viatge (una tornada, o un tram d'una ruta).
   from?: TripPlace;
@@ -97,7 +100,17 @@ export type TripTransport = {
   kmSource: KmSource;
   kmKey: string;
   tickets?: TripTicket[]; // bitllets en PDF, només en transport públic
+  // Parades pel camí, en ordre (només en furgoneta i cotxe), i els minuts de
+  // cada tram de carretera entre parades, si s'han calculat amb elles.
+  stops?: TripStop[];
+  legs?: number[];
 };
+
+// Una parada: per descansar (s'hi està uns minuts) o per recollir algú (es
+// passa a buscar i es continua, sense temps afegit).
+export type StopKind = "rest" | "pickup";
+export type TripStop = { id: string; kind: StopKind; place: TripPlace; minutes: number; people: string[] };
+export const REST_MINUTES = 20;
 
 export type KmSource = "" | "aprox" | "ruta" | "manual";
 
@@ -176,6 +189,7 @@ export type BandTrips = {
   trips: Trip[];
   routes: TripRoute[];
   tours: Tour[];
+  photos?: Record<string, string>; // nom → fitxer de la foto de perfil
 };
 
 export const EMPTY_PLACE: TripPlace = { name: "", address: "", city: "" };
@@ -253,6 +267,36 @@ export function pairByGig(trips: Trip[], concerts: TripConcert[]): { there: Trip
 
 export function kmKeyFor(from: TripPlace, to: TripPlace): string {
   return normalize(placeQuery(from)) + " → " + normalize(placeQuery(to));
+}
+
+// Les parades d'un vehicle que tenen una adreça triada: per on passa la ruta.
+export function routeVia(x: Pick<TripTransport, "stops">): TripPlace[] {
+  return (x.stops || []).map((s) => s.place).filter(isVerified);
+}
+// La clau dels km d'un vehicle: d'on surt, per on passa i on arriba. Sense
+// parades és la de sempre, i els km ja desats continuen valent.
+export function routeKey(from: TripPlace, via: TripPlace[], to: TripPlace): string {
+  return [from, ...via, to].map((p) => normalize(placeQuery(p))).join(" → ");
+}
+// Minuts aturats a les parades per descansar.
+export function restMinutes(x: Pick<TripTransport, "stops">): number {
+  return (x.stops || []).reduce((n, s) => n + (s.kind === "rest" ? s.minutes : 0), 0);
+}
+// Hora aproximada a cada parada (amb adreça) a partir de l'hora de sortida i
+// dels minuts de cada tram. Les que no tenen adreça no en tenen.
+export function stopTimes(x: Pick<TripTransport, "stops" | "legs" | "departDate" | "departTime">): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!x.departTime || !x.legs?.length) return out;
+  let min = 0, leg = 0;
+  for (const s of x.stops || []) {
+    if (!isVerified(s.place)) continue;
+    if (x.legs[leg] == null) break;
+    min += x.legs[leg++];
+    const at = shiftTime(x.departDate, x.departTime, min);
+    if (at) out[s.id] = at.time;
+    if (s.kind === "rest") min += s.minutes;
+  }
+  return out;
 }
 
 // Una tornada surt d'un esdeveniment i no va a cap altre. És l'anada girada:
@@ -394,7 +438,7 @@ export function reverseTrip(out: Trip, back: TripInput, makeId: () => string): T
     const own = isOwnVehicle(x.mode);
     return {
       ...blankTransport(ids.get(x.id)!, x.mode, back.arriveDate || back.date),
-      name: own ? x.name : "", driver: x.driver, notes: x.notes, seats: x.seats, seating: [...(x.seating || [])],
+      name: own ? x.name : "", driver: x.driver, ...(x.external ? { external: true } : {}), notes: x.notes, seats: x.seats, seating: [...(x.seating || [])],
       // Si l'anada venia d'un altre esdeveniment, la tornada no hi ha de tornar.
       to: { ...((!out.fromConcertId && x.from) || (own ? back.to : EMPTY_PLACE)), custom: undefined },
     };
@@ -436,7 +480,7 @@ export function tripWarnings(t: Trip, concerts: TripConcert[], everyone: string[
     const to = arrivalPoint(t, x, concerts);
     if (!from.name && !placeQuery(from)) out.push(`${label}: falta el punt de trobada.`);
     else if (isReturn(t) && !to.name && !placeQuery(to)) out.push(`${label}: falta el punt d'arribada.`);
-    else if (x.km != null && x.kmKey !== kmKeyFor(from, to)) out.push(`${label}: ${isReturn(t) ? "el punt de partida o el d'arribada" : "el punt de trobada o el destí"} han canviat. Edita el viatge i desa'l per actualitzar els km.`);
+    else if (x.km != null && x.kmKey !== routeKey(from, routeVia(x), to)) out.push(`${label}: ${isReturn(t) ? "el punt de partida o el d'arribada" : "el punt de trobada o el destí"} han canviat. Edita el viatge i desa'l per actualitzar els km.`);
   }
 
   for (const x of t.transports) {
@@ -563,6 +607,7 @@ export function cleanTransports(v: unknown, date: string): TripTransport[] {
     const own = isOwnVehicle(String(x.mode)), km = own ? posInt(x.km, 100000) : null;
     out.push({
       id, mode: modeMeta(str(x.mode)).mode, name: str(x.name), driver: own ? str(x.driver) : "",
+      ...(own && x.external === true && str(x.driver) ? { external: true } : {}),
       ...(x.from ? { from: { ...cleanPlace(x.from), custom: undefined } } : {}),
       ...(x.to ? { to: { ...cleanPlace(x.to), custom: undefined } } : {}),
       departDate: isoDate(x.departDate) || date, departTime: hhmm(x.departTime), arriveTime: own ? "" : hhmm(x.arriveTime),
@@ -573,9 +618,23 @@ export function cleanTransports(v: unknown, date: string): TripTransport[] {
       tickets: hasTickets(String(x.mode)) && Array.isArray(x.tickets)
         ? x.tickets.slice(0, 60).map((k: TripTicket) => ({ id: str(k?.id, 60), name: str(k?.name) })).filter((k: TripTicket) => k.id) : [],
       notes: str(x.notes, 1000),
+      ...(own && Array.isArray(x.stops) && x.stops.length ? { stops: cleanStops(x.stops) } : {}),
+      ...(km != null && Array.isArray(x.legs) && x.legs.length ? { legs: x.legs.slice(0, 21).map((n: unknown) => posInt(n, 100000) ?? 0) } : {}),
     });
   }
   return out;
+}
+
+function cleanStops(v: unknown[]): TripStop[] {
+  return v.slice(0, 20).map((s) => {
+    const o = (s && typeof s === "object" ? s : {}) as Partial<TripStop>;
+    const kind: StopKind = o.kind === "pickup" ? "pickup" : "rest";
+    return {
+      id: str(o.id, 40) || "s" + Math.random().toString(36).slice(2, 10), kind, place: { ...cleanPlace(o.place), custom: undefined },
+      minutes: kind === "rest" ? Math.min(posInt(o.minutes, 600) ?? REST_MINUTES, 600) : 0,
+      people: kind === "pickup" && Array.isArray(o.people) ? o.people.slice(0, MAX_SEATS).map((n) => str(n)).filter(Boolean) : [],
+    };
+  });
 }
 
 // Descarta assignacions a transports que ja no existeixen.

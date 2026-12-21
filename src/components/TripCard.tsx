@@ -6,16 +6,17 @@ import { capitalize, formatDateFull, formatDateShort } from "@/lib/format";
 import { mapsHrefFor } from "@/lib/nav-app";
 import { normalize } from "@/lib/text";
 import {
-  arrivalPoint, arrivalTime, assignmentOf, formatKm, isOwnVehicle, isReturn, meetingPoint, modeMeta, ON_OWN, formatMinutes, placeLabel, placeQuery, shiftTime, tripEnds, tripPeople, tripWarnings,
+  arrivalPoint, arrivalTime, assignmentOf, formatKm, isOwnVehicle, isReturn, meetingPoint, modeMeta, ON_OWN, formatMinutes, placeLabel, placeQuery, restMinutes, routeVia, shiftTime, stopTimes, tripEnds, tripPeople, tripWarnings,
   type Trip, type TripConcert, type TripHotel, type TripPhase, type TripPlace, type TripTransport,
 } from "@/lib/trips";
 
 // Ruta completa amb l'app de mapes triada. Waze no admet origen: hi obre el destí.
-function directionsHref(navApp: string | undefined, from: string, to: string): string {
+// Google Maps hi afegeix les parades del camí.
+function directionsHref(navApp: string | undefined, from: string, to: string, via: string[] = []): string {
   const a = encodeURIComponent(from), b = encodeURIComponent(to);
   if (navApp === "waze") return mapsHrefFor("waze", to);
   if (navApp === "apple") return `https://maps.apple.com/?saddr=${a}&daddr=${b}`;
-  return `https://www.google.com/maps/dir/?api=1&origin=${a}&destination=${b}`;
+  return `https://www.google.com/maps/dir/?api=1&origin=${a}&destination=${b}${via.length ? `&waypoints=${encodeURIComponent(via.join("|"))}` : ""}`;
 }
 
 // El lloc comú d'un viatge (el bolo, normalment): l'hora, el nom i l'adreça,
@@ -77,8 +78,9 @@ export function StayStop({ hotel: h, navApp, onRemove }: { hotel: TripHotel; nav
 // vehicles (d'on i quan surten i qui hi va) i, a sota, on s'arriba i a quina
 // hora, amb els horaris del full de ruta plegats. Una tornada va al revés: a
 // dalt, d'on surt tothom, i a cada vehicle, on arriba. La mateixa a la fitxa del bolo, al "dia de bolo" i a Rutes.
-export default function TripCard({ trip: t, concerts, everyone, myName = "", canEdit = false, navApp, allTrips, actions, onEdit, opening = false, hideGig = false, fold = false }: {
+export default function TripCard({ trip: t, concerts, everyone, myName = "", canEdit = false, navApp, allTrips, actions, onEdit, opening = false, hideGig = false, fold = false, photos }: {
   trip: Trip;
+  photos?: Record<string, string>; // nom → fitxer de la foto de perfil
   concerts: TripConcert[];
   everyone: string[];
   myName?: string;
@@ -109,8 +111,11 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
       schedule={(back ? e.fromConcert : e.toConcert)?.schedule} />
   );
 
-  const person = (n: string, drives = false) => (
-    <span key={n} className={"trip-person" + (isMe(n) ? " me" : "")} title={drives ? "Condueix" : undefined}>
+  const photoOf = (n: string) => photos?.[n] || photos?.[Object.keys(photos || {}).find((k) => normalize(k) === normalize(n)) || ""];
+  const person = (n: string, drives = false, external = false) => (
+    <span key={n} className={"trip-person" + (isMe(n) ? " me" : "") + (!external && photoOf(n) ? " pic" : "")} title={drives ? (external ? "Condueix (extern)" : "Condueix") : undefined}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {!external && photoOf(n) && <img className="trip-person-photo" src={`/api/file/${photoOf(n)}`} alt="" loading="lazy" />}
       {drives && <><Icon name="wheel" /><span className="sr-only">Condueix: </span> </>}{n}{isMe(n) ? " (tu)" : ""}
     </span>
   );
@@ -128,7 +133,20 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
     const leave = x.departTime || (back ? t.departTime : "");
     // A la tornada, quan s'arriba al punt d'arribada: la del bitllet o, en
     // cotxe, la sortida més la durada per carretera.
-    const eta = back ? x.arriveTime || (leave && x.minutes != null ? shiftTime(x.departDate, leave, x.minutes)?.time || "" : "") : "";
+    const eta = back ? x.arriveTime || (leave && x.minutes != null ? shiftTime(x.departDate, leave, x.minutes + restMinutes(x))?.time || "" : "") : "";
+    // Les parades del camí, amb l'hora aproximada de pas si se sap.
+    const times = stopTimes({ ...x, departTime: leave });
+    const stops = own && x.stops?.length ? (
+      <ol className="trip-stops">
+        {x.stops.map((st) => (
+          <li key={st.id} className={st.kind}>
+            <span className="trip-stop-dot" aria-hidden="true" />{times[st.id] && <span className="trip-stop-time">~{times[st.id]}</span>}
+            <span><b>{st.kind === "rest" ? "Parada" : back ? "Deixen" : "Recullen"}{st.kind === "pickup" && st.people.length ? ` ${st.people.join(", ")}` : ""}</b>
+              {placeLabel(st.place) !== "Per decidir" && <> · {placeLabel(st.place)}</>}{st.kind === "rest" && <span className="t-dim"> · {formatMinutes(st.minutes)}</span>}</span>
+          </li>
+        ))}
+      </ol>
+    ) : null;
     const at = own ? "" : x.departTime;
     const when = [(day || at) && ["surt", day && `el ${day}`, at && `a les ${at}`].filter(Boolean).join(" "), (x.arriveTime || eta) && `arriba ${x.arriveTime ? "a" : "cap a"} les ${x.arriveTime || eta}`].filter(Boolean).join(" · ");
     const placeLine = (
@@ -141,6 +159,7 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
       <>
         {place.name && placeQ && placeQ !== place.name && <div className="t-dim trip-address">{placeQ}</div>}
         {when && <div className="trip-transport-when">{when.charAt(0).toUpperCase() + when.slice(1)}</div>}
+        {stops}
         {km && <div className="trip-km" title={x.kmSource === "aprox" ? "Estimació a partir de la distància en línia recta" : undefined}>{km}</div>}
       </>
     );
@@ -153,6 +172,7 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
       <div className="trip-facts">
         {placeQ && placeQ !== place.name && <div className="trip-fact trip-fact-plain"><span className="sr-only">{placeName}: </span><span>{placeQ}</span></div>}
         {foldWhen && <div className="trip-fact"><Icon name="calendar" /><span>{foldWhen.charAt(0).toUpperCase() + foldWhen.slice(1)}</span></div>}
+        {stops}
         {x.km != null && <div className="trip-fact" title={approx}><Icon name="road" /><span className="sr-only">Distància: </span><span>{x.kmSource === "aprox" ? "≈ " : ""}{x.km} km</span></div>}
         {!!x.minutes && <div className="trip-fact"><Icon name="clock" /><span className="sr-only">Durada: </span><span>aprox. {formatMinutes(x.minutes)}</span></div>}
       </div>
@@ -160,7 +180,7 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
     const rest = (
       <>
         <div className="trip-people">
-          {own && x.driver ? person(x.driver, true)
+          {own && x.driver ? person(x.driver, true, !!x.external)
             : own && riders.length ? <span className="trip-person t-dim"><Icon name="wheel" /> Per decidir</span> : null}
           {passengers.map((n) => person(n))}
           {!riders.length && !x.driver && <span className="t-dim">Encara no hi va ningú</span>}
@@ -172,12 +192,13 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
           </div>
         )}
         {own && fromQ && toQ && (
-          <div><a className="btn-outline trip-btn trip-map" href={directionsHref(navApp, fromQ, toQ)} target="_blank" rel="noreferrer">Obre la ruta al navegador</a></div>
+          <div><a className="btn-outline trip-btn trip-map" href={directionsHref(navApp, fromQ, toQ, routeVia(x).map(placeQuery))} target="_blank" rel="noreferrer">Obre la ruta al navegador</a></div>
         )}
       </>
     );
-    const seatsNote = x.seats ? `${riders.length} de ${x.seats} places` : "";
-    const seatsShort = x.seats ? `${riders.length}/${x.seats}` : "";
+    const taken = riders.length + (x.external && x.driver ? 1 : 0); // un conductor extern també ocupa plaça
+    const seatsNote = x.seats ? `${taken} de ${x.seats} places` : "";
+    const seatsShort = x.seats ? `${taken}/${x.seats}` : "";
     // L'hora al costat del lloc: quan se surt (a la tornada, cap a casa).
     const time = leave;
     const timeLabel = back ? "Sortida de tornada: " : "Sortida: ";

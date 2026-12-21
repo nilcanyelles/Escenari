@@ -17,7 +17,7 @@ export default function TripList({ trips, data, navApp, actions, onEdit, opening
   onStay?: (gigId: string, stay: boolean) => void; // per treure la nit a l'allotjament
 }) {
   const card = (t: Trip, hideGig: boolean) => (
-    <TripCard key={t.id} trip={t} concerts={data.concerts} everyone={data.people} myName={data.myName} canEdit={data.canEdit} navApp={navApp} allTrips={data.trips}
+    <TripCard key={t.id} trip={t} concerts={data.concerts} everyone={data.people} myName={data.myName} canEdit={data.canEdit} navApp={navApp} allTrips={data.trips} photos={data.photos}
       actions={actions?.(t)} onEdit={onEdit && (() => onEdit(t))} opening={opening === t.id} hideGig={hideGig} fold={fold} />
   );
   // L'esdeveniment, ressaltat i amb els horaris plegats: amb la fletxa de

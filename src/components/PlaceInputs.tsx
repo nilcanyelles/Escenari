@@ -7,7 +7,7 @@ import { MAPS_LINK_TEXT } from "@/lib/maps-url";
 import { normalize } from "@/lib/text";
 import { isVerified, type TripPlace } from "@/lib/trips";
 
-export type Suggestion = { key: string; label: string; sub?: string; pick: () => void };
+export type Suggestion = { key: string; label: string; sub?: string; icon?: ReactNode; pick: () => void };
 
 // Camp de text lliure amb suggeriments a sota. El que s'hi escriu val sempre;
 // els suggeriments només estalvien feina.
@@ -41,8 +41,8 @@ function SuggestInput({ label, placeholder, value, items: allItems, filter = fal
         // i la llista es tancaria abans de triar-lo.
         <div className="year-dropdown cf-band-dropdown trip-suggest-list" onMouseDown={(e) => e.preventDefault()}>
           {items.map((s, i) => (
-            <button key={s.key} type="button" tabIndex={-1} className={"year-option" + (i === active ? " active" : "")} onClick={() => pick(s)}>
-              {s.label}{s.sub && <span className="t-dim trip-suggest-sub">{s.sub}</span>}
+            <button key={s.key} type="button" tabIndex={-1} className={"year-option" + (s.icon ? " trip-suggest-ic" : "") + (i === active ? " active" : "")} onClick={() => pick(s)}>
+              {s.icon}<span>{s.label}{s.sub && <span className="t-dim trip-suggest-sub">{s.sub}</span>}</span>
             </button>
           ))}
           {!items.length && <div className="cf-band-noresults">{message}</div>}

@@ -8156,7 +8156,7 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
 /* Editor de viatges: com la targeta del viatge. A dalt el destí, cada vehicle
    amb el seu recorregut i els seients, i cada cosa s'edita en un panell que
    puja des de baix. La barra de desar queda sempre a la vista. */
-.modal.trip-modal.te { width: 520px; gap: 10px; padding: 16px 20px 0 !important; --te-px: 20px; --lilac-bg: oklch(0.68 0.19 290 / 0.16); }
+.modal.trip-modal.te { width: min(1080px, 94vw); gap: 10px; padding: 16px 20px 0 !important; --te-px: 20px; --lilac-bg: oklch(0.68 0.19 290 / 0.16); }
 :where(.te, .te-sheet) button:where(:not(.btn-save):not(.btn-outline)) { font: inherit; color: inherit; }
 .te-top { display: flex; align-items: center; gap: 10px; }
 .te-top h2 { flex: 1; margin: 0; font: 700 19px/1.15 'Space Grotesk', sans-serif; text-align: center; }
@@ -8220,7 +8220,8 @@ button.te-place:hover b { text-decoration: underline; text-underline-offset: 3px
 .te-chip small { display: block; font-size: 11.5px; color: var(--text-faint); font-weight: 400; }
 .te-chip.taken { padding-block: 4px; }
 .te-empty { color: var(--text-faint); font-size: 14px; padding: 2px; }
-.te-notes { all: unset; box-sizing: border-box; cursor: pointer; font-size: 14px; color: var(--text-dim); white-space: pre-line; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border-soft); }
+.te-notes { resize: vertical; min-height: 80px; }
+.te-delete { align-self: flex-end; margin-top: 2px; }
 .te-mirror, .te-opt { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--border-input); background: var(--bg-card-2); cursor: pointer; text-align: left; }
 .te-mirror { border-color: oklch(0.68 0.19 290 / 0.45); background: var(--lilac-bg); }
 .te-mirror b, .te-opt b { display: block; font-weight: 600; }
@@ -8238,7 +8239,7 @@ button.te-place:hover b { text-decoration: underline; text-underline-offset: 3px
 .te-state { font-size: 12.5px; color: var(--text-faint); text-align: center; margin-top: 6px; }
 /* Els panells: pugen des de baix; a l'ordinador, una caixa al centre. */
 .te-scrim { position: fixed; inset: 0; z-index: 52; background: rgba(0,0,0,0.55); display: flex; align-items: center; justify-content: center; padding: 16px; overscroll-behavior: contain; }
-.te-sheet { width: 100%; max-width: 480px; max-height: 88dvh; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; background: oklch(0.19 0.02 258); border: 1px solid var(--border-input); border-radius: 18px; padding: 14px 16px 16px; color: var(--text); animation: te-up 0.18s ease-out; }
+.te-sheet { width: 100%; max-width: 560px; max-height: 88dvh; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; background: oklch(0.19 0.02 258); border: 1px solid var(--border-input); border-radius: 18px; padding: 14px 16px 16px; color: var(--text); animation: te-up 0.18s ease-out; }
 .te-sheet.tall { min-height: min(560px, 88dvh); }
 .te-sheet > * { min-width: 0; max-width: 100%; }
 @keyframes te-up { from { transform: translateY(24px); opacity: 0.6; } }
@@ -8275,4 +8276,47 @@ button.te-place:hover b { text-decoration: underline; text-underline-offset: 3px
   .te-scrim { align-items: flex-end; padding: 0; }
   .te-sheet { max-width: none; border-radius: 20px 20px 0 0; border-width: 1px 0 0; padding: 8px 14px calc(16px + env(safe-area-inset-bottom)); }
   .te-grab { display: block; }
+}
+
+/* Editor de viatges, segona tanda: a l'ordinador els vehicles en columnes,
+   les parades, les fotos i el conductor extern. */
+.te-round-gap { width: 42px; flex: none; }
+.te-cars { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; align-items: start; }
+.te-cars > .te-add { min-height: 64px; }
+.te-dot.stop { border-color: var(--amber); width: 10px; height: 10px; }
+.te-add-stop { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; margin: 0 0 4px 86px; padding: 6px 0; font-size: 14px; font-weight: 600; color: var(--accent-text); }
+.te-add-stop svg { width: 15px; height: 15px; }
+.te-add-stop:hover { text-decoration: underline; text-underline-offset: 3px; }
+.te-add-stop:focus-visible { outline: 2px solid var(--accent); border-radius: 6px; }
+.te-seat i, .te-chip i { position: relative; overflow: visible; }
+.te-seat i img, .te-chip i img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
+.te-seat.pic i { background: none; }
+.te-seat.drv.pic i { border-color: var(--accent); }
+.te-wheel { position: absolute; right: -4px; bottom: -4px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: oklch(0.18 0.05 290); box-shadow: 0 0 0 2px var(--bg-card-2); }
+.te-seat .te-wheel svg { width: 12px; height: 12px; }
+.te-chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: oklch(0.18 0.05 290) !important; }
+.te-chip[aria-pressed="true"] i { background: oklch(0 0 0 / 0.15); color: oklch(0.18 0.05 290); }
+.te-chip[aria-pressed="true"] small { color: oklch(0.25 0.05 290); }
+.te-chip:disabled { opacity: 0.45; cursor: default; }
+.te-chip.ext i { color: var(--accent-text); }
+.te-chip.ext i svg { width: 16px; height: 16px; }
+.te-chip.ext[aria-pressed="true"] i { color: oklch(0.18 0.05 290); }
+.te-ext { margin-top: 10px; }
+.te-label.first { margin-top: 0; }
+.te-sheet .te-label { color: var(--text-muted); font-weight: 600; }
+.te-sheet .trip-suggest { margin-bottom: 8px; }
+.trip-suggest-list .year-option.trip-suggest-ic { flex-direction: row; align-items: center; gap: 10px; }
+.year-option.trip-suggest-ic .trip-map-place-dot { width: 22px; height: 22px; }
+.year-option.trip-suggest-ic .trip-map-place-dot.small, .year-option.trip-suggest-ic .trip-map-place-dot.meet { width: 22px; }
+/* Les parades a la targeta del viatge. */
+.trip-stops { list-style: none; margin: 4px 0 2px; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: 13.5px; }
+.trip-stops li { display: flex; gap: 8px; align-items: baseline; }
+.trip-stop-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--amber); align-self: center; }
+.trip-stops li::before { content: none; }
+.trip-stop-time { font-variant-numeric: tabular-nums; color: var(--text-faint); font-size: 12.5px; }
+.trip-stops b { font-weight: 600; }
+.trip-person.pic { display: inline-flex; align-items: center; gap: 6px; padding-left: 3px; }
+.trip-person-photo { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; flex: none; }
+@media (max-width: 640px) {
+  .te-cars { grid-template-columns: minmax(0, 1fr); }
 }
