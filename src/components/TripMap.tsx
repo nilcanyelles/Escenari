@@ -7,6 +7,7 @@ import type { ExpressionSpecification, FilterSpecification, Map as LiveMap } fro
 import "maplibre-gl/dist/maplibre-gl.css";
 import TripSketch, { shortPlace } from "@/components/TripSketch";
 import { DARK_MAP } from "@/lib/map-style";
+import { mapsHrefFor, NAV_APP_OPTIONS, readNavAppCookie } from "@/lib/nav-app";
 import { arrivalPoint, isReturn, meetingPoint, placeLabel, type Trip, type TripConcert } from "@/lib/trips";
 import type { MapSpot, TripLine } from "@/lib/trips-data";
 
@@ -82,6 +83,10 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
   big?: boolean; onClose?: () => void; // el mateix mapa, ampliat en una finestra al centre
 }) {
   const [enlarged, setEnlarged] = useState(false);
+  const live = useRef<LiveMap | null>(null);
+  // Ampliat: el lloc triat de la llista (un clic hi apropa el mapa; un altre
+  // ofereix obrir-lo amb l'app de navegació).
+  const [picked, setPicked] = useState<{ i: number; offer: boolean } | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<"wait" | "ready" | "failed">("wait");
   const geo = tripGeo(lines, trips, concerts, spot, extras);
@@ -114,7 +119,7 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
       if (spot) bounds.extend(spot.at);
       const pad = big ? 90 : 0; // ampliat, més marge perquè els noms no quedin tallats a la vora
       const fit = lines.length ? { padding: { top: 34 + pad, bottom: 40 + pad, left: 46 + pad, right: 46 + pad }, maxZoom: 13 } : { padding: pad, maxZoom: 18 };
-      const m = map = new gl.Map({
+      const m = map = live.current = new gl.Map({
         container: box.current, style: DARK_MAP, bounds, attributionControl: false,
         fitBoundsOptions: fit,
         dragRotate: false, pitchWithRotate: false, touchPitch: false,
@@ -174,10 +179,31 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
         });
         // Lletra invisible a sobre de cada punt, perquè cap nom no s'hi posi a sota.
         m.addLayer({ id: "pin-room", type: "symbol", source: "places", layout: { "text-field": "O", "text-font": ["Noto Sans Bold"], "text-size": ["case", ["has", "icon"], 26, 17], "text-padding": 0, "text-allow-overlap": true }, paint: { "text-opacity": 0 } });
+        // Clic a un punt: una bombolla per obrir-lo amb l'app de navegació.
+        const navApp = readNavAppCookie(), navLabel = NAV_APP_OPTIONS.find((o) => o.value === navApp)?.label || "Google Maps";
+        const known = [...(spot ? [spot] : []), ...extras];
+        const pinLayers = ["pins", "pins-gig", "pin-icons", "pin-icons-gig", "pin-room"];
+        m.on("click", (ev) => {
+          const f = m.queryRenderedFeatures(ev.point, { layers: pinLayers })[0];
+          if (!f || f.geometry.type !== "Point") return;
+          const [lon, lat] = f.geometry.coordinates as [number, number];
+          const label = String(f.properties?.label || "");
+          const same = known.find((k) => Math.abs(k.at[0] - lon) < 1e-4 && Math.abs(k.at[1] - lat) < 1e-4);
+          const href = mapsHrefFor(navApp, same?.query || `${lat},${lon}`);
+          const box = document.createElement("div"); box.className = "trip-map-pop";
+          const name = document.createElement("div"); name.className = "trip-map-pop-name"; name.textContent = label;
+          const go = document.createElement("a"); go.className = "trip-map-place-go"; go.href = href; go.target = "_blank"; go.rel = "noreferrer"; go.textContent = "Obre amb " + navLabel;
+          box.append(name, go);
+          new gl.Popup({ offset: 16, closeButton: true, maxWidth: "240px", className: "trip-map-popup" }).setLngLat([lon, lat]).setDOMContent(box).addTo(m);
+        });
+        for (const l of pinLayers) {
+          m.on("mouseenter", l, () => { m.getCanvas().style.cursor = "pointer"; });
+          m.on("mouseleave", l, () => { m.getCanvas().style.cursor = ""; });
+        }
         setState("ready");
       });
     }).catch((err) => { console.error("TripMap:", err); fail(); });
-    return () => { alive = false; window.clearTimeout(timer); map?.remove(); };
+    return () => { alive = false; window.clearTimeout(timer); map?.remove(); live.current = null; };
     // "lines" només canvia en tornar a demanar els traçats.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lines, spot, extras]);
@@ -192,6 +218,11 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
     return () => { window.removeEventListener("keydown", key); document.body.style.overflow = was; };
   }, [big, onClose]);
 
+  // La llista del mapa ampliat: l'actuació i els altres llocs del full de ruta.
+  const placeList: MapSpot[] = [...(spot ? [spot] : []), ...extras];
+  const navApp = typeof document === "undefined" ? "google" : readNavAppCookie();
+  const navLabel = NAV_APP_OPTIONS.find((o) => o.value === navApp)?.label || "Google Maps";
+
   if (state === "failed") return <TripSketch lines={lines} trips={trips} concerts={concerts} />;
   return (
     <div className={"trip-map-box trip-map-live" + (big ? " big" : "") + (state === "ready" ? " ready" : "")} role="group" aria-label={"Mapa del viatge: " + geo.labels.join(", ")}>
@@ -200,6 +231,31 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
       {big
         ? <button type="button" className="trip-map-toggle" title="Tanca" aria-label="Tanca el mapa ampliat" onClick={onClose}><Icon name="x" /></button>
         : <button type="button" className="trip-map-toggle" title="Amplia el mapa" aria-label="Amplia el mapa" onClick={() => setEnlarged(true)}><Icon name="expand" /></button>}
+      {big && placeList.length > 0 && (
+        <ul className="trip-map-places" aria-label="Llocs del full de ruta">
+          {placeList.map((p, i) => {
+            const on = picked?.i === i;
+            return (
+              <li key={p.label + i}>
+                <button type="button" className={"trip-map-place" + (on ? " on" : "")} aria-pressed={on}
+                  title={on ? "Torna-hi a clicar per obrir-lo amb l'app de navegació" : "Apropa el mapa a aquest lloc"}
+                  onClick={() => {
+                    if (!on) { live.current?.flyTo({ center: p.at, zoom: 16, duration: 900 }); setPicked({ i, offer: false }); }
+                    else setPicked({ i, offer: true });
+                  }}>
+                  <span className={"trip-map-place-dot" + (p.icon === "gig" ? " gig" : "")} aria-hidden="true"><PlaceGlyph icon={p.icon} /></span>
+                  <span className="trip-map-place-name">{p.label}</span>
+                </button>
+                {on && picked.offer && (
+                  <a className="trip-map-place-go" href={mapsHrefFor(navApp, p.query || `${p.at[1]},${p.at[0]}`)} target="_blank" rel="noreferrer">
+                    Obre amb {navLabel} <Icon name="link" size={13} />
+                  </a>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
       {/* Ampliat: una finestra gran al centre de la pantalla, no pantalla completa. */}
       {enlarged && createPortal(
         <div className="trip-map-modal" onClick={(e) => { if (e.target === e.currentTarget) setEnlarged(false); }}>
@@ -209,4 +265,13 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
         </div>, document.body)}
     </div>
   );
+}
+
+// La icona de la rodoneta de cada lloc a la llista: la mateixa que el seu pin.
+function PlaceGlyph({ icon }: { icon?: MapSpot["icon"] }) {
+  if (icon === "parking") return <b>P</b>;
+  const d = icon ? PIN_ICONS[icon] : "";
+  return d
+    ? <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
+    : <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" /><circle cx="12" cy="10" r="3" /></svg>;
 }

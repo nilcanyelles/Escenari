@@ -2,15 +2,13 @@ import { notFound } from "next/navigation";
 import BackLink from "@/components/BackLink";
 import { getBands, getConcerts } from "@/lib/data";
 import { requireManager } from "@/lib/current-user";
-import { formatDateFull, formatConcertTime, capitalize } from "@/lib/format";
+import { PosterDate } from "@/components/DayPartIcon";
 import DiaTopActions from "@/components/DiaTopActions";
 import DiaTrips from "@/components/DiaTrips";
 import DiaBody from "@/components/DiaBody";
 import { getLinkedMembers } from "@/lib/group-data";
 import { getFormations } from "@/lib/formation-data";
 import { getTeamPhotosAndIg } from "@/lib/person-profile";
-import { mapsHrefFor } from "@/lib/nav-app";
-import { normalizeRouteSheet, withLiveConcertStart, type RouteSheet } from "@/lib/route-sheet";
 
 export const dynamic = "force-dynamic";
 
@@ -32,14 +30,9 @@ export default async function DiaPage({ params, searchParams }: { params: Promis
     band ? getTeamPhotosAndIg(profile.workspaceId, [band.id]) : Promise.resolve({ photosByName: {}, igByName: {} }),
   ]);
   const linkedNames = linkedMembers.map((m) => m.memberName);
-  const mapsQuery = [c.venue, c.address, c.city].filter(Boolean).join(", ");
   // Mateix càlcul que la pàgina pública de confirmació (ConfPoster), perquè
   // la convocatòria i el full de ruta mostrin la mateixa hora de trobada i
   // de concert — sempre els mateixos, sigui quina sigui la vista.
-  const rs = normalizeRouteSheet(c.routeSheet as RouteSheet | null, c);
-  const phases = withLiveConcertStart(rs.schedule, c.exactTime).filter((p) => p.phase && p.start);
-  const concertPhase = phases.find((p) => p.phase.trim().toLowerCase() === "concert");
-  const callPhase = phases.find((p) => p !== concertPhase);
 
   return (
     <div className="dia">
@@ -57,19 +50,7 @@ export default async function DiaPage({ params, searchParams }: { params: Promis
         <div className="cd-poster-kicker">{c.bandName}</div>
         <div className="cd-poster-subtitle">{c.festaEntitat || (c.kind && c.kind !== "bolo" ? (c.kind === "reunio" ? "reunió" : c.kind) : "concert")}</div>
         {c.city && <div className="cd-poster-title">{c.city.split(",")[0]}</div>}
-        {c.venue && (
-          <a className="cd-poster-place" href={mapsHrefFor(profile.navApp, mapsQuery)} target="_blank" rel="noreferrer">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-            {c.venue}
-          </a>
-        )}
-        <div className="cd-poster-date">{capitalize(formatDateFull(c.date))}{c.exactTime ? ` — ${c.exactTime}` : c.time ? ` — ${formatConcertTime(c.time)}` : ""}</div>
-        {(callPhase || concertPhase) && (
-          <div className="bento-next-sched">
-            {callPhase && <div className={"bento-next-sched-row" + (callPhase.highlight ? " hl" : "")}><span>{callPhase.phase}</span><b>{callPhase.start}</b></div>}
-            {concertPhase && <div className={"bento-next-sched-row" + (concertPhase.highlight ? " hl" : "")}><span>{concertPhase.phase}</span><b>{concertPhase.start}</b></div>}
-          </div>
-        )}
+        <PosterDate date={c.date} time={c.time} exactTime={c.exactTime} />
       </div>
 
       <DiaTrips concertId={c.id} navApp={profile.navApp} />

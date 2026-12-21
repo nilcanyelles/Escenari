@@ -1,15 +1,22 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
 import { auth } from "@clerk/nextjs/server";
 import { caES } from "@clerk/localizations";
 import { getCustomInstruments } from "@/lib/custom-instruments";
 import { resetCustomInstruments } from "@/lib/tags";
 import InstrumentRegistry from "@/components/InstrumentRegistry";
+import NoPageZoom from "@/components/NoPageZoom";
 import "../../style.css";
 
 export const metadata: Metadata = {
   title: "Escenari",
   description: "Gestió d'actuacions musicals",
+};
+
+// Pantalla fixa al mòbil, com una app: sense ampliar amb dos dits ni en tocar
+// un camp d'un formulari.
+export const viewport: Viewport = {
+  width: "device-width", initialScale: 1, maximumScale: 1, userScalable: false, viewportFit: "cover",
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -32,6 +39,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           />
         </head>
         <body>
+          <NoPageZoom />
           <InstrumentRegistry items={customInstruments} />
           {children}
         </body>

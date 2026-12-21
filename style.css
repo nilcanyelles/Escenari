@@ -8065,14 +8065,49 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
 /* Mòbil: totes les finestres emergents aprofiten la pantalla, amb el marge
    (per fora) i el farciment (per dins) al mínim. */
 @media (max-width: 640px) {
-  .modal-overlay { padding: 6px; gap: 6px; }
-  .modal { width: 100% !important; max-width: 100% !important; max-height: calc(100dvh - 12px); border-radius: 12px; }
-  .modal:not(.concert-modal):not(.rs-doc-modal) { padding: 14px 12px !important; }
-  .modal-head { margin-bottom: 12px; }
-  .modal-foot { margin-top: 12px; }
-  .concert-modal .modal-form { padding: 0 12px 14px; }
-  .concert-modal .cf-sticky-header { padding: 14px 12px 0; }
-  .route-modal-panel { padding: 14px 12px; }
-  .route-modal-close { top: 10px; right: 10px; }
-  .trip-map-modal-box { width: calc(100vw - 12px); height: calc(100dvh - 12px); }
+  /* Enganxades a les vores: sense marge per fora ni cantonades, i el
+     farciment de dins al mínim. */
+  .modal-overlay { padding: 0; gap: 0; align-items: stretch; }
+  .modal { width: 100% !important; max-width: 100% !important; max-height: 100dvh; min-height: 100dvh; border-radius: 0; border: 0; }
+  .modal:not(.concert-modal):not(.rs-doc-modal) { padding: calc(10px + env(safe-area-inset-top)) 10px calc(12px + env(safe-area-inset-bottom)) !important; }
+  .modal-head { margin-bottom: 10px; }
+  .modal-foot { margin-top: 10px; }
+  .concert-modal .modal-form { padding: 0 10px calc(12px + env(safe-area-inset-bottom)); }
+  .concert-modal .cf-sticky-header { padding: calc(10px + env(safe-area-inset-top)) 10px 0; border-radius: 0; }
+  .route-modal-panel { padding: calc(10px + env(safe-area-inset-top)) 10px calc(12px + env(safe-area-inset-bottom)); border: 0; }
+  .route-modal-close { top: calc(8px + env(safe-area-inset-top)); right: 8px; }
+  .trip-map-modal-box { width: 100vw; height: 100dvh; border-radius: 0; }
+  .trip-map-live.big { border-radius: 0; border: 0; }
+  /* Les preguntes curtes (confirmar, esborrar...) continuen sent una caixa petita al centre. */
+  .modal-overlay:has(.cf-confirm-modal) { align-items: center; padding: 10px; }
+  .modal.cf-confirm-modal { min-height: 0; border-radius: 12px; border: 1px solid var(--border-input); padding: 16px 14px !important; }
 }
+
+/* Mòbil: la pàgina no s'amplia amb el doble toc ni amb dos dits (només es
+   desplaça), i els camps fan 16 px perquè l'iPhone no s'hi apropi sol. */
+@media (max-width: 899px) {
+  html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: 16px !important; }
+}
+
+/* Mapa ampliat: a baix a l'esquerra, la llista dels llocs del full de ruta.
+   Un clic hi apropa el mapa; un altre ofereix obrir-lo amb l'app de navegació. */
+.trip-map-places { position: absolute; left: 10px; bottom: 10px; z-index: 3; list-style: none; margin: 0; padding: 6px; display: flex; flex-direction: column; gap: 2px; max-height: calc(100% - 70px); overflow-y: auto; max-width: min(260px, calc(100% - 70px)); background: oklch(0.18 0.02 260 / 0.88); border: 1px solid var(--border-input); border-radius: 12px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.trip-map-places li { display: flex; flex-direction: column; }
+.trip-map-place { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 9px; padding: 5px 8px 5px 5px; border-radius: 9px; color: var(--text); font-size: 13px; }
+.trip-map-place:hover { background: oklch(1 0 0 / 0.06); }
+.trip-map-place.on { background: oklch(0.68 0.19 290 / 0.2); }
+.trip-map-place:focus-visible { outline: 2px solid oklch(0.68 0.19 290 / 0.6); }
+.trip-map-place-dot { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #f0b45c; color: #1a1433; font-size: 14px; box-shadow: 0 0 0 2px #fff; } /* com els pins del mapa */
+.trip-map-place-dot.gig { background: #a490ff; }
+.trip-map-place-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trip-map-place-go { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 4px 40px; padding: 5px 10px; border-radius: 8px; background: var(--accent); color: #fff; font-size: 12.5px; font-weight: 600; text-decoration: none; align-self: flex-start; }
+.trip-map-place-go svg { width: 13px; height: 13px; }
+
+/* Bombolla en clicar un punt del mapa del viatge: el nom i el botó per obrir-lo. */
+.trip-map-popup .maplibregl-popup-content { background: oklch(0.2 0.02 260); color: var(--text); border: 1px solid var(--border-input); border-radius: 10px; padding: 10px 28px 10px 12px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.4); }
+.trip-map-popup .maplibregl-popup-tip { border-top-color: oklch(0.2 0.02 260); border-bottom-color: oklch(0.2 0.02 260); }
+.trip-map-popup .maplibregl-popup-close-button { color: var(--text-faint); font-size: 18px; right: 4px; top: 2px; }
+.trip-map-pop { display: flex; flex-direction: column; gap: 8px; }
+.trip-map-pop-name { font-weight: 700; font-size: 13.5px; }
+.trip-map-pop .trip-map-place-go { margin: 0; }
