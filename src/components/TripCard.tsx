@@ -115,17 +115,22 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
     </span>
   );
 
-  const transportRow = (x: TripTransport) => {
+  const transportRow = (x: TripTransport, i: number) => {
+    const first = i === 0;
     const m = modeMeta(x.mode);
     const own = isOwnVehicle(x.mode), riders = on(x.id), passengers = own ? riders.filter((n) => normalize(n) !== normalize(x.driver)) : riders;
     const from = meetingPoint(t, x, concerts), to = arrivalPoint(t, x, concerts), fromQ = placeQuery(from), toQ = placeQuery(to), km = formatKm(x);
     const place = back ? to : from, placeQ = back ? toQ : fromQ, placeName = back ? "Punt d'arribada" : "Punt de trobada";
     // El dia només cal dir-lo si no és el de la capçalera.
     const day = x.departDate !== baseDate ? formatDateShort(x.departDate) : "";
-    // En un cotxe o una furgoneta l'hora de sortida va en gran, a l'esquerra del
-    // lloc. En una tornada ja és a dalt: només es diu si en té una de diferent.
-    const at = own && (!back || (x.departTime === t.departTime && !day)) ? "" : x.departTime;
-    const when = [(day || at) && ["surt", day && `el ${day}`, at && `a les ${at}`].filter(Boolean).join(" "), x.arriveTime && `arriba a les ${x.arriveTime}`].filter(Boolean).join(" · ");
+    // L'hora de sortida va en gran, a l'esquerra del lloc (també a la tornada:
+    // quan se surt cap a casa). La d'arribada, a sota.
+    const leave = x.departTime || (back ? t.departTime : "");
+    // A la tornada, quan s'arriba al punt d'arribada: la del bitllet o, en
+    // cotxe, la sortida més la durada per carretera.
+    const eta = back ? x.arriveTime || (leave && x.minutes != null ? shiftTime(x.departDate, leave, x.minutes)?.time || "" : "") : "";
+    const at = own ? "" : x.departTime;
+    const when = [(day || at) && ["surt", day && `el ${day}`, at && `a les ${at}`].filter(Boolean).join(" "), (x.arriveTime || eta) && `arriba ${x.arriveTime ? "a" : "cap a"} les ${x.arriveTime || eta}`].filter(Boolean).join(" · ");
     const placeLine = (
       <div className={"trip-meeting-place" + (place.name || placeQ ? "" : " t-dim")}>
         <Icon name="pin" /><span className="sr-only">{placeName}: </span>
@@ -142,7 +147,7 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
     // Desplegat (a la llista plegada): cada cosa amb la seva icona, i sense l'hora
     // de sortida, que ja surt a dalt; només el dia, si no és el de la capçalera,
     // i l'arribada d'un bitllet si a dalt no hi surt.
-    const foldWhen = [day && `surt el ${day}`, !back && x.arriveTime && `arriba a les ${x.arriveTime}`].filter(Boolean).join(" · ");
+    const foldWhen = [day && `surt el ${day}`, (x.arriveTime || eta) && `arriba ${x.arriveTime ? "a" : "cap a"} les ${x.arriveTime || eta}`].filter(Boolean).join(" · ");
     const approx = x.kmSource === "aprox" ? "Estimació a partir de la distància en línia recta" : undefined;
     const foldDetails = (
       <div className="trip-facts">
@@ -173,21 +178,24 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
     );
     const seatsNote = x.seats ? `${riders.length} de ${x.seats} places` : "";
     const seatsShort = x.seats ? `${riders.length}/${x.seats}` : "";
-    // L'hora al costat del lloc: a l'anada, quan se surt del punt de trobada; a
-    // la tornada (que ja diu a dalt quan se surt), quan s'arriba al punt
-    // d'arribada: la del bitllet o, en cotxe, la sortida més la durada per carretera.
-    const eta = back ? x.arriveTime || (x.departTime && x.minutes != null ? shiftTime(x.departDate, x.departTime, x.minutes)?.time || "" : "") : "";
-    const time = back ? eta : x.departTime;
-    const timeLabel = back ? "Arribada estimada: " : "Sortida: ";
+    // L'hora al costat del lloc: quan se surt (a la tornada, cap a casa).
+    const time = leave;
+    const timeLabel = back ? "Sortida de tornada: " : "Sortida: ";
+    // El llapis per editar el viatge, dins del primer vehicle.
+    const editBtn = first && onEdit ? (
+      <button type="button" className="trip-edit-btn trip-edit-in" title="Edita el viatge" aria-label={`Edita el viatge ${back ? "de tornada" : "d'anada"}`} aria-busy={opening}
+        onClick={(ev) => { ev.preventDefault(); ev.stopPropagation(); onEdit(); }}><Icon name="pencil" /></button>
+    ) : null;
     // Plegat: a dalt, la icona i el nom del vehicle; a sota, l'hora al costat
     // del lloc. La resta, en desplegar-lo.
     if (fold) return (
       <details key={x.id} className={"trip-transport trip-fold" + (mine === x.id ? " mine" : "")}>
-        <summary className="trip-fold-head">
+        <summary className={"trip-fold-head" + (editBtn ? " has-edit" : "")}>
           <span className="trip-transport-icon" aria-hidden="true"><Icon name={m.icon} /></span>
           <span className="trip-transport-name">{x.name || m.label}{seatsShort && <span className="trip-seat-count" title={seatsNote}> {seatsShort}</span>}</span>
-          <span className="trip-time" title={back && eta ? "Hora estimada d'arribada" : undefined}><span className="sr-only">{timeLabel}</span>{time || "--:--"}</span>
+          <span className="trip-time" title={back ? "Hora de sortida cap a casa" : undefined}><span className="sr-only">{timeLabel}</span>{time || "--:--"}</span>
           {placeLine}
+          {editBtn}
         </summary>
         <div className="trip-transport-main trip-fold-body">
           {foldDetails}
@@ -196,10 +204,11 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
       </details>
     );
     return (
-      <div key={x.id} className={"trip-transport" + (mine === x.id ? " mine" : "")}>
+      <div key={x.id} className={"trip-transport" + (mine === x.id ? " mine" : "") + (editBtn ? " has-edit" : "")}>
         <span className="trip-transport-icon" aria-hidden="true"><Icon name={m.icon} /></span>
         <div className="trip-transport-name">{m.label}{x.name ? <span className="t-dim"> · {x.name}</span> : null}{seatsNote ? <span className="t-dim"> · {seatsNote}</span> : null}</div>
-        {(back ? !!eta : own) && <span className="trip-time" title={back ? "Hora estimada d'arribada" : undefined}><span className="sr-only">{timeLabel}</span>{time || "--:--"}</span>}
+        {editBtn}
+        {(own || back) && <span className="trip-time" title={back ? "Hora de sortida cap a casa" : undefined}><span className="sr-only">{timeLabel}</span>{time || "--:--"}</span>}
         <div className="trip-transport-main">
           <div className="trip-meeting">{placeLine}{details}</div>
           {rest}
@@ -220,7 +229,7 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
             <span className={"trip-state" + (t.published ? " on" : "")} title={t.published ? "Publicat" : "Pendent de publicar"}>
               <Icon name={t.published ? "check" : "clock"} /><span className="sr-only">{t.published ? "Publicat" : "Pendent de publicar"}</span>
             </span>
-            {onEdit && <button type="button" className="trip-edit-btn" title="Edita el viatge" aria-label={`Edita el viatge ${back ? "de tornada" : "d'anada"}`} aria-busy={opening} onClick={onEdit}><Icon name="pencil" /></button>}
+            {onEdit && !t.transports.length && <button type="button" className="trip-edit-btn" title="Edita el viatge" aria-label={`Edita el viatge ${back ? "de tornada" : "d'anada"}`} aria-busy={opening} onClick={onEdit}><Icon name="pencil" /></button>}
           </div>
         )}
       </div>

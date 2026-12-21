@@ -40,12 +40,13 @@ export default async function ArtistGroupLayout({ children, modal }: { children:
       bands={bands.map((b) => ({ id: b.id, name: b.name, logo: b.logo || "", color1: b.color1 || "" }))}
       selectedBandId={selectedBandId}
       railLinks={[
-        { href: "/artista/perfil", label: "Perfil personal", icon: <IconPerson /> },
+        { href: "/artista/perfil", label: "Perfil personal", icon: <IconPerson />, userPhoto: true },
         { href: "/artista/biblioteca", label: "Biblioteca de cançons", icon: <IconMusic /> },
         { href: "/suplencies", label: "Suplències", icon: <IconSwap /> },
         { href: "/els-meus-grups", label: "Uneix-te o crea un grup", icon: <IconPlus /> },
       ]}
       routeBase="/artista"
+      showProfileButton={false}
       homeHref="/artista/perfil"
     >
       {children}

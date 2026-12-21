@@ -8111,3 +8111,23 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
 .trip-map-pop { display: flex; flex-direction: column; gap: 8px; }
 .trip-map-pop-name { font-weight: 700; font-size: 13.5px; }
 .trip-map-pop .trip-map-place-go { margin: 0; }
+
+/* El llapis per editar el viatge, dins del primer vehicle, a la dreta. */
+.trip-edit-in { width: 30px; height: 30px; font-size: 14px; }
+.trip-fold-head.has-edit { grid-template-columns: 52px minmax(0, 1fr) auto auto; }
+.trip-fold-head.has-edit::after { grid-column: 4; }
+.trip-fold-head > .trip-edit-in { grid-column: 3; grid-row: 1 / span 2; align-self: center; }
+.trip-transport.has-edit { grid-template-columns: 52px minmax(0, 1fr) auto; }
+.trip-transport.has-edit > .trip-edit-in { grid-column: 3; grid-row: 1; align-self: center; }
+.trip-transport.has-edit > .trip-transport-main { grid-column: 2 / span 2; }
+
+/* «Perfil personal» al menú lateral: amb la foto de perfil, rodona. */
+.band-rail-user-photo { border-radius: 50%; object-fit: cover; }
+
+/* Mòbil: les finestres emergents no es mouen a dreta i esquerra, només amunt
+   i avall; el que sobresurt de l'amplada es talla. */
+@media (max-width: 640px) {
+  html, body { overflow-x: clip; }
+  .modal-overlay, .modal, .route-modal-overlay, .route-modal-panel, .trip-map-modal, .rs-doc-modal { overflow-x: hidden; overscroll-behavior: contain; }
+  .modal > *, .route-modal-panel > * { min-width: 0; max-width: 100%; }
+}

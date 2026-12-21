@@ -22,10 +22,6 @@ export default function TripList({ trips, data, navApp, actions, onEdit, opening
   );
   // L'esdeveniment, ressaltat i amb els horaris plegats: amb la fletxa de
   // l'anada a sobre, si n'hi ha, i la de la tornada a sota, si n'hi ha.
-  // L'hora de sortida de la tornada: la del viatge o, si no en té, la del
-  // primer vehicle que surt (cadascun pot tenir la seva).
-  const leaveTime = (t: Trip) => t.departTime || t.transports.filter((x) => x.departTime)
-    .map((x) => ({ k: `${x.departDate || t.date} ${x.departTime}`, time: x.departTime })).sort((a, b) => a.k.localeCompare(b.k))[0]?.time || "";
   // I, si s'hi queden a dormir, la nit a l'allotjament, entre el bolo i la tornada.
   const gigStop = (there: Trip | null, back: Trip | null, only?: TripConcert) => {
     const e = there || back ? tripEnds((there || back)!, data.concerts) : null;
@@ -43,7 +39,8 @@ export default function TripList({ trips, data, navApp, actions, onEdit, opening
           <div className="trip-leg"><Down /></div>
           <StayStop hotel={hotel} navApp={navApp} onRemove={onStay && (() => onStay(gig.id, false))} />
         </>}
-        {back && <div className="trip-leg"><span className="trip-time">{leaveTime(back) || "--:--"}</span><Down /><span>Tornada</span></div>}
+        {/* L'hora de tornada ja surt dins del vehicle de tornada. */}
+        {back && <div className="trip-leg"><Down /></div>}
       </div>
     );
   };
