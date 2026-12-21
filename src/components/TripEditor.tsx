@@ -99,7 +99,7 @@ function PlaceField({ label, concertId, not, place, data, date, linkEvents, gigO
 type Tab = "there" | "back";
 type Pair = Record<Tab, TripInput | null>;
 type Panel =
-  | { kind: "dest" }
+  | { kind: "dest" } | { kind: "backtime" }
   | { kind: "time" | "place" | "car"; id: string }
   | { kind: "people"; id: string; next?: boolean } // qui condueix i qui hi va; "next": pas 2 d'afegir-ne un
   | { kind: "stop"; id: string; stop?: string } // sense "stop": quina mena de parada
@@ -172,20 +172,71 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
   const [pair, setPair] = useState<Pair>(base);
   const [tab, setTab] = useState<Tab>(isReturn(saved) ? "back" : "there");
   const t = pair[tab]!;
-  const setT = (v: TripInput | ((p: TripInput) => TripInput)) => setPair((p) => ({ ...p, [tab]: typeof v === "function" ? v(p[tab]!) : v }));
+  const rawSetT = (v: TripInput | ((p: TripInput) => TripInput)) => setPair((p) => ({ ...p, [tab]: typeof v === "function" ? v(p[tab]!) : v }));
+
+  // La tornada, de sortida, és l'anada al revés: els mateixos vehicles i la
+  // mateixa gent, i només cal dir a quina hora es torna. Segueix l'anada mentre
+  // no es toqui cap vehicle de la tornada; llavors ja es fa cotxe per cotxe.
+  const mirrorIds = useRef<string[]>([]);
+  const derive = (there: TripInput, b: TripInput, when: { date: string; time: string }): TripInput => {
+    const ids = b.transports.map((x) => x.id);
+    let i = 0;
+    const r = reverseTrip({ ...there, id: there.id || "" } as Trip, b, () => { const k = i++; return ids[k] || (mirrorIds.current[k] ||= newTransportId()); });
+    const old = new Map(b.transports.map((x) => [x.id, x]));
+    return {
+      ...r, transports: r.transports.map((x) => {
+        const o = old.get(x.id), own = isOwnVehicle(x.mode);
+        // Els km ja calculats d'aquest mateix vehicle es guarden (es tornen a calcular si cal).
+        return { ...x, departDate: when.date || b.date, departTime: own ? when.time : o?.departTime || "", arriveTime: own ? "" : o?.arriveTime || "",
+          ...(o ? { km: o.km, minutes: o.minutes, kmSource: o.kmSource, kmKey: o.kmKey, legs: o.legs } : {}) };
+      }),
+    };
+  };
+  // El que fa que una tornada sigui l'anada al revés (sense els km).
+  const shape = (v: TripInput) => JSON.stringify({
+    a: Object.entries(v.assignments).sort(([x], [y]) => x.localeCompare(y)),
+    x: v.transports.map((x) => [x.id, x.mode, isOwnVehicle(x.mode) ? x.name : "", x.driver, !!x.external, x.seats, x.seating, x.to?.address || "",
+      (x.stops || []).map((st) => [st.kind, st.place.address, st.people, st.minutes]), isOwnVehicle(x.mode) ? x.departDate + x.departTime : ""]),
+  });
+  const [when, setWhen] = useState(() => {
+    const o = base.back?.transports.find((x) => isOwnVehicle(x.mode));
+    return { date: o?.departDate || base.back?.date || "", time: o?.departTime || "" };
+  });
+  const [mirror, setMirror] = useState(() => {
+    const th = base.there, b = base.back;
+    if (!th || !b || !th.transports.length) return false;
+    if (!b.transports.length && !Object.keys(b.assignments).length) return true;
+    return shape(derive(th, b, when)) === shape(b);
+  });
+  // Tocar qualsevol cosa de la tornada la deslliga de l'anada.
+  const setT = (v: TripInput | ((p: TripInput) => TripInput)) => { if (tab === "back" && mirror) setMirror(false); rawSetT(v); };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [confirm, setConfirm] = useState<"" | "delete" | "close">("");
+  const [confirm, setConfirm] = useState<"" | "delete" | "close" | "mirror">("");
   const [panel, setPanelState] = useState<Panel | null>(null);
   const panelRef = useRef<Panel | null>(null);
   const setPanel = (p: Panel | null) => { panelRef.current = p; setPanelState(p); };
   // Els km calculats sols no compten com a canvi de qui edita.
-  const edits = (x: TripInput) => JSON.stringify({ ...x, transports: x.transports.map((v) => ({ ...v, km: 0, minutes: 0, kmSource: "", kmKey: "" })) });
+  const edits = (x: TripInput) => JSON.stringify({ ...x, transports: x.transports.map((v) => ({ ...v, km: 0, minutes: 0, kmSource: "", kmKey: "", legs: undefined })) });
   const changed = (k: Tab) => !!pair[k] && !!base[k] && edits(pair[k]!) !== edits(base[k]!);
   const dirty = changed("there") || changed("back");
   // Un viatge nou sense ningú ni cap vehicle no es desa.
   const worth = (v: TripInput | null) => !!v && (!!v.id || v.transports.length > 0 || Object.keys(v.assignments).length > 0);
   const set = (patch: Partial<TripInput>) => setT((p) => ({ ...p, ...patch }));
+  // La tornada es refà cada cop que canvia l'anada o l'hora de tornada. La
+  // primera vegada no compta com a canvi de qui edita.
+  const firstMirror = useRef(true);
+  const thereNow = pair.there ? edits(pair.there) : "";
+  useEffect(() => {
+    if (!mirror || !pair.there || !pair.back) return;
+    const d = derive(pair.there, pair.back, when);
+    const first = firstMirror.current;
+    firstMirror.current = false;
+    if (edits(d) === edits(pair.back)) return;
+    setPair((p) => ({ ...p, back: d }));
+    if (first) setBase((p) => ({ ...p, back: d }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mirror, thereNow, when.date, when.time]);
 
   const ends = tripEnds(t, data.concerts);
   const peopleOf = (v: TripInput) => {
@@ -284,6 +335,8 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
         if (!v || !worth(v)) continue;
         const pub = publish ?? v.published;
         if (v.id && !changed(k) && pub === v.published) continue;
+        // Una tornada nova que segueix l'anada només es desa quan té hora.
+        if (k === "back" && !v.id && mirror && !when.time) continue;
         const r = await saveTripAction({ ...v, published: pub, assignments: settledOf(v) });
         if (r.error) { setError((both ? (k === "back" ? "Tornada: " : "Anada: ") : "") + r.error); setTab(k); return; }
         any = true;
@@ -330,7 +383,7 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
   // Una tornada encara buida es pot omplir amb l'anada a l'inversa: la que hi
   // ha a la pestanya d'anada (encara que no s'hagi desat) o la que ja hi havia.
   const there = pair.there && pair.there.transports.length > 0 ? ({ ...pair.there, id: pair.there.id || "" } as Trip) : outboundOf(t, data.trips);
-  const canCopy = back && !!there && !uploading && !t.transports.length && !Object.keys(t.assignments).length;
+  const canCopy = back && !(pair.there && pair.back) && !!there && !uploading && !t.transports.length && !Object.keys(t.assignments).length;
   function copyOutbound() {
     const r = reverseTrip(there!, t, newTransportId);
     setT({ ...r, transports: r.transports.map((x) => ({ ...x, departDate: t.date, departTime: isOwnVehicle(x.mode) ? t.departTime : "" })) });
@@ -446,7 +499,8 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
     const day = (d: string) => (d && d !== (back ? t.date : t.arriveDate) ? ` · ${formatDateShort(d)}` : "");
     const name = transportName(x), stops = own ? x.stops || [] : [], times = stopTimes(x);
     const timeBtn = (time: string, what: string) => (
-      <button type="button" className="te-time" aria-label={`${what}: ${time || "per posar"}`} onClick={() => setPanel({ kind: "time", id: x.id })}>{time || "--:--"}</button>
+      <button type="button" className="te-time" aria-label={`${what}: ${time || "per posar"}`}
+        onClick={() => setPanel(back && mirror && isOwnVehicle(x.mode) ? { kind: "backtime" } : { kind: "time", id: x.id })}>{time || "--:--"}</button>
     );
     const placeBtn = (p: TripPlace, what: string, empty: string) => (
       <button type="button" className="te-place" onClick={() => setPanel({ kind: "place", id: x.id })}>
@@ -510,7 +564,7 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
               : x.km == null ? "No s'ha pogut calcular la ruta."
               : `${x.kmSource === "aprox" ? "≈ " : ""}${x.km} km · ${x.minutes != null ? formatMinutes(x.minutes) : ""}${rest ? ` + ${formatMinutes(rest)} de parada` : ""}${x.departTime && !back && auto.current.has(x.id) ? " · hora calculada" : ""}`}
             {/* Calcula els km i la durada quan canvia un lloc o una parada. */}
-            <div hidden><RoadInfo from={from} via={routeVia(x)} to={to} ready={pointReady(x)} value={x} onChange={(v) => setTransport(x.id, v)} /></div>
+            <div hidden><RoadInfo from={from} via={routeVia(x)} to={to} ready={pointReady(x)} value={x} onChange={(v) => rawSetT((p) => ({ ...p, transports: p.transports.map((y) => (y.id === x.id ? { ...y, ...v } : y)) }))} /></div>
           </div>
         )}
         {x.notes && <div className="te-note">{x.notes}</div>}
@@ -537,6 +591,21 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
     if (!panel) return null;
     const done = <div className="te-sheet-foot"><button type="button" className="btn-save" onClick={() => setPanel(null)}>Fet</button></div>;
     const closeIt = () => setPanel(null);
+    if (panel.kind === "backtime") {
+      // Una hora de matinada sol ser la nit després del bolo, l'endemà.
+      const next = gig && when.time && when.time < "06:00" && (when.date || t.date) === gig.date && realDate(gig) === gig.date;
+      return (
+        <Sheet title="Hora de tornada" sub="La mateixa per a tots els cotxes i furgonetes." onClose={closeIt}>
+          <div className="te-big">{when.time || "--:--"}</div>
+          <div className="trip-grid when">
+            <div><label className="form-label" htmlFor="te-bd">Dia</label><input id="te-bd" type="date" className="field-input form-field" value={when.date || t.date} onChange={(e) => setWhen((w) => ({ ...w, date: e.target.value }))} /></div>
+            <div><label className="form-label" htmlFor="te-bt">Hora de sortida</label><input id="te-bt" type="time" className="field-input form-field" value={when.time} onChange={(e) => setWhen((w) => ({ ...w, time: e.target.value }))} /></div>
+          </div>
+          {next && gig && <div className="trip-place-hint"><button type="button" className="trip-link" onClick={() => setWhen((w) => ({ ...w, date: addDays(gig.date, 1) }))}>És la matinada després del bolo? Posa el {formatDateShort(addDays(gig.date, 1))}</button></div>}
+          {done}
+        </Sheet>
+      );
+    }
     if (panel.kind === "dest") return (
       <Sheet title={back ? "D'on surten" : "Destí"} tall onClose={closeIt}>
         {back ? (
@@ -820,6 +889,24 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
           </div>
         )}
 
+        {back && pair.there && pair.back && pair.there.transports.length > 0 && (
+          <>
+            <button type="button" role="switch" aria-checked={mirror} className="te-mirror te-mirror-sw"
+              onClick={() => { if (mirror) setMirror(false); else if ((t.transports.length || Object.keys(t.assignments).length) && shape(derive(pair.there!, t, when)) !== shape(t)) setConfirm("mirror"); else setMirror(true); }}>
+              <span className="te-car-ic"><Icon name="road" /></span>
+              <span><b>Igual que l&apos;anada, al revés</b>
+                <small>{mirror ? "Els mateixos vehicles i la mateixa gent. Si en canvies un, la tornada ja es fa cotxe per cotxe." : "Cada vehicle de la tornada es fa a part."}</small></span>
+              <span className="te-switch" aria-hidden="true" />
+            </button>
+            {mirror && (
+              <button type="button" className="te-backtime" onClick={() => setPanel({ kind: "backtime" })}>
+                <span className="te-backtime-label">Hora de tornada</span>
+                <b>{when.time || "--:--"}</b>
+                <span className="te-backtime-sub">{when.time ? capitalize(formatDateFull(when.date || t.date)) : "Toca per posar-la. Sense hora, la tornada encara no es desa."}</span>
+              </button>
+            )}
+          </>
+        )}
         {canCopy && (
           <button type="button" className="te-mirror" onClick={copyOutbound}>
             <span className="te-car-ic"><Icon name="road" /></span>
@@ -868,6 +955,8 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
       </div>
       {sheet()}
       {confirm === "delete" && <ConfirmDialog message={`Vols eliminar el viatge ${back ? "de tornada" : "d'anada"}? No es pot desfer.`} busy={busy} onConfirm={remove} onCancel={() => setConfirm("")} />}
+      {confirm === "mirror" && <ConfirmDialog title="Igual que l'anada?" message="Es refarà la tornada a partir de l'anada i es perdran els canvis que hi hagis fet." confirmLabel="Refés la tornada" danger={false}
+        onConfirm={() => { setConfirm(""); setMirror(true); }} onCancel={() => setConfirm("")} />}
       {confirm === "close" && <ConfirmDialog message="Tens canvis sense desar. Vols sortir igualment?" confirmLabel="Surt sense desar" cancelLabel="Continua editant" onConfirm={close} onCancel={() => setConfirm("")} />}
     </div>,
     document.body
