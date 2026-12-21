@@ -6,7 +6,8 @@ import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import type { Band, Concert } from "@/lib/types";
-import { formatCurrency, formatDate, formatDateShort, formatDateFull, capitalize, formatConcertTime } from "@/lib/format";
+import { formatCurrency, formatDate, formatDateShort, formatDateFull, capitalize, formatConcertTime, formatDateWeekdayNum, timePeriodFor } from "@/lib/format";
+import DayPartIcon from "@/components/DayPartIcon";
 import { tagColors, bandPhotoDataUri, personPhotoDataUri, personPhotoDataUriColored, instrumentsFor, instrumentIconFor } from "@/lib/tags";
 import type { LinkedMember, BackupRequest } from "@/lib/group-data";
 import type { Rider, Setlist, BandEditor } from "@/lib/material-types";
@@ -239,10 +240,6 @@ function NextGigPoster({ c, base, band, setlists, songs, canEditSetlists, canEdi
   const router = useRouter();
   const [tripOpen, setTripOpen] = useState(false);
   const hasTrip = !!trips?.trips.some((t) => t.fromConcertId === c.id || t.toConcertId === c.id);
-  const rs = normalizeRouteSheet(c.routeSheet as RouteSheet | null, c);
-  const phases = withLiveConcertStart(rs.schedule, c.exactTime).filter((p) => p.phase && p.start);
-  const concertPhase = phases.find((p) => p.phase.trim().toLowerCase() === "concert");
-  const callPhase = phases.find((p) => p !== concertPhase);
   // Dia concret aquí; l'etiqueta relativa (Avui/Demà...) surt al costat del
   // títol de la targeta.
   const dayFull = capitalize(formatDateFull(c.date));
@@ -278,22 +275,13 @@ function NextGigPoster({ c, base, band, setlists, songs, canEditSetlists, canEdi
       {isBolo ? (
         <>
           {c.city && <div className="cd-poster-title">{c.city.split(",")[0]}</div>}
-          {c.venue && (
-            <a
-              className="cd-poster-place" onClick={(e) => e.stopPropagation()} target="_blank" rel="noopener"
-              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([c.venue, c.address, c.city].filter(Boolean).join(", "))}`}
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-              {c.venue}
-            </a>
-          )}
-          <div className="cd-poster-date">{dayFull}{c.exactTime ? ` — ${c.exactTime}` : c.time ? ` — ${formatConcertTime(c.time)}` : ""}</div>
-          {(callPhase || concertPhase) && (
-            <div className="bento-next-sched">
-              {callPhase && <div className={"bento-next-sched-row" + (callPhase.highlight ? " hl" : "")}><span>{callPhase.phase}</span><b>{callPhase.start}</b></div>}
-              {concertPhase && <div className={"bento-next-sched-row" + (concertPhase.highlight ? " hl" : "")}><span>{concertPhase.phase}</span><b>{concertPhase.start}</b></div>}
-            </div>
-          )}
+          {/* Les ubicacions i l'horari ja són al mapa i al dia de bolo: aquí,
+              només la data curta i el tram del dia (o l'hora exacta). */}
+          <div className="cd-poster-date cd-poster-date-short">
+            <span>{formatDateWeekdayNum(c.date)}</span>
+            {(c.exactTime || timePeriodFor(c.time || "")) && <span aria-hidden="true">—</span>}
+            {c.exactTime ? <span>{c.exactTime}</span> : c.time && timePeriodFor(c.time) ? <DayPartIcon period={timePeriodFor(c.time)!} /> : null}
+          </div>
         </>
       ) : (
         <>

@@ -154,3 +154,11 @@ export function daysBetween(a: string, b: string): number {
   const da = new Date(pa[0], pa[1] - 1, pa[2]), dbb = new Date(pb[0], pb[1] - 1, pb[2]);
   return Math.round((dbb.getTime() - da.getTime()) / 86400000);
 }
+
+// Data curta amb el dia de la setmana abreujat: "DT 05/01/2027".
+export function formatDateWeekdayNum(date: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(date || "");
+  if (!m) return date || "";
+  const wd = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getDay();
+  return `${WEEKDAY_SHORT[(wd + 6) % 7].toUpperCase()} ${m[3]}/${m[2]}/${m[1]}`; // WEEKDAY_SHORT comença en dilluns
+}
