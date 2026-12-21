@@ -18,7 +18,7 @@ import type { MapSpot, TripLine } from "@/lib/trips-data";
 // acaba al pàrquing hi acaba, i l'actuació surt a part, al seu lloc. Un final
 // que és un dels llocs del full de ruta (extras) surt com aquell lloc.
 function tripGeo(lines: TripLine[], trips: Trip[], concerts: TripConcert[], spot?: MapSpot | null, extras: MapSpot[] = []) {
-  const pins = new Map<string, { at: [number, number]; label: string; gig: boolean; icon?: string; extra?: boolean }>();
+  const pins = new Map<string, { at: [number, number]; label: string; gig: boolean; icon?: string; extra?: boolean; stop?: boolean }>();
   const keyOf = (lon: number, lat: number) => lat.toFixed(3) + "," + lon.toFixed(3);
   const spotKey = spot ? keyOf(spot.at[0], spot.at[1]) : "";
   const taken = new Set(extras.map((e) => keyOf(e.at[0], e.at[1])));
@@ -43,7 +43,7 @@ function tripGeo(lines: TripLine[], trips: Trip[], concerts: TripConcert[], spot
     for (const st of x.stops || []) {
       if (typeof st.place.lat !== "number" || typeof st.place.lon !== "number") continue;
       const key = keyOf(st.place.lon, st.place.lat);
-      if (!pins.has(key)) pins.set(key, { at: [st.place.lon, st.place.lat], label: shortPlace(placeLabel(st.place) || "Parada"), gig: false, extra: true });
+      if (!pins.has(key)) pins.set(key, { at: [st.place.lon, st.place.lat], label: shortPlace(placeLabel(st.place) || "Parada"), gig: false, extra: true, stop: true });
     }
   }
   if (spot && lines.length && !pins.has(spotKey)) pins.set(spotKey, { at: spot.at, label: spot.label, gig: true });
@@ -54,7 +54,7 @@ function tripGeo(lines: TripLine[], trips: Trip[], concerts: TripConcert[], spot
   return {
     labels: [...pins.values()].map((p) => p.label),
     roads: { type: "FeatureCollection" as const, features: lines.map((l) => ({ type: "Feature" as const, properties: { road: l.road, back: (() => { const t = trips.find((v) => v.id === l.tripId); return !!t && isReturn(t); })() }, geometry: { type: "LineString" as const, coordinates: l.line } })) },
-    places: { type: "FeatureCollection" as const, features: [...pins.values()].map((p) => ({ type: "Feature" as const, properties: { label: p.label, gig: p.gig, east: p.at[0] > mid, ...(p.icon ? { icon: p.icon } : {}), ...(p.extra ? { extra: true } : {}) }, geometry: { type: "Point" as const, coordinates: p.at } })) },
+    places: { type: "FeatureCollection" as const, features: [...pins.values()].map((p) => ({ type: "Feature" as const, properties: { label: p.label, gig: p.gig, east: p.at[0] > mid, ...(p.icon ? { icon: p.icon } : {}), ...(p.extra ? { extra: true } : {}), ...(p.stop ? { stop: true } : {}) }, geometry: { type: "Point" as const, coordinates: p.at } })) },
   };
 }
 
@@ -229,7 +229,11 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
   const meets: Legend[] = geo.places.features
     .filter((f) => !f.properties.gig && !(f.properties as { extra?: boolean }).extra)
     .map((f) => ({ at: f.geometry.coordinates as [number, number], label: f.properties.label, kind: "meet" as const }));
-  const placeList: Legend[] = [...(spot ? [spot] : []), ...extras, ...meets];
+  // I les parades del camí.
+  const stopsList: Legend[] = geo.places.features
+    .filter((f) => (f.properties as { stop?: boolean }).stop)
+    .map((f) => ({ at: f.geometry.coordinates as [number, number], label: f.properties.label, kind: "stop" as const }));
+  const placeList: Legend[] = [...(spot ? [spot] : []), ...extras, ...meets, ...stopsList];
   const navApp = typeof document === "undefined" ? "google" : readNavAppCookie();
   const navLabel = NAV_APP_OPTIONS.find((o) => o.value === navApp)?.label || "Google Maps";
 
@@ -255,7 +259,7 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
                     live.current?.fitBounds([[lon - dx, lat - dy], [lon + dx, lat + dy]], { padding: 30, duration: 900 });
                     setPicked(i);
                   }}>
-                  <PlaceDot icon={p.kind === "meet" ? "meet" : p.icon} />
+                  {p.kind === "stop" ? <span className="trip-map-place-dot small stop" aria-hidden="true"><span /></span> : <PlaceDot icon={p.kind === "meet" ? "meet" : p.icon} />}
                   <span className="trip-map-place-name">{p.label}</span>
                 </button>
               </li>
@@ -278,4 +282,4 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
 // (lila, amb la icona), els llocs del full de ruta (taronja; amb icona, grans;
 // sense, la rodoneta petita) i els punts de trobada (un punt amb fletxes que
 // hi apunten).
-type Legend = MapSpot & { kind?: "meet" };
+type Legend = MapSpot & { kind?: "meet" | "stop" };
