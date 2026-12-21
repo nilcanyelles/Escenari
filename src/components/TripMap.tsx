@@ -244,7 +244,12 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
                 <button type="button" className={"trip-map-place" + (on ? " on" : "")} aria-pressed={on}
                   title={on ? "Torna-hi a clicar per obrir-lo amb l'app de navegació" : "Apropa el mapa a aquest lloc"}
                   onClick={() => {
-                    if (!on) { live.current?.flyTo({ center: p.at, zoom: 16, duration: 900 }); setPicked({ i, offer: false }); }
+                    if (!on) {
+                      // Uns 2 km al voltant del lloc: prou a prop per veure'l, i encara s'hi veu el barri.
+                      const [lon, lat] = p.at, dy = 1 / 111.32, dx = dy / Math.cos((lat * Math.PI) / 180);
+                      live.current?.fitBounds([[lon - dx, lat - dy], [lon + dx, lat + dy]], { padding: 30, duration: 900 });
+                      setPicked({ i, offer: false });
+                    }
                     else setPicked({ i, offer: true });
                   }}>
                   <PlaceDot p={p} />
@@ -279,7 +284,7 @@ type Legend = MapSpot & { kind?: "meet" };
 function PlaceDot({ p }: { p: Legend }) {
   if (p.kind === "meet") return (
     <span className="trip-map-place-dot meet" aria-hidden="true">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
         <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" />
         <path d="M12 2v5M9.5 4.5 12 7l2.5-2.5M12 22v-5M9.5 19.5 12 17l2.5 2.5M2 12h5M4.5 9.5 7 12l-2.5 2.5M22 12h-5M19.5 9.5 17 12l2.5 2.5" />
       </svg>
@@ -289,7 +294,7 @@ function PlaceDot({ p }: { p: Legend }) {
   if (p.icon === "parking") return <span className="trip-map-place-dot" aria-hidden="true"><b>P</b></span>;
   return (
     <span className={"trip-map-place-dot" + (p.icon === "gig" ? " gig" : "")} aria-hidden="true">
-      <svg width={p.icon === "gig" ? 11 : 13} height={p.icon === "gig" ? 11 : 13} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d={PIN_ICONS[p.icon]} /></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d={PIN_ICONS[p.icon]} /></svg>
     </span>
   );
 }
