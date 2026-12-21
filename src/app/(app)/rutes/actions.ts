@@ -9,7 +9,7 @@ import { searchAddresses, type AddressHit } from "@/lib/address-search";
 import { deleteUnusedTickets, ownTickets, ticketIds } from "@/lib/trip-tickets";
 import { getBandTrips, getTripConcerts, roadDistance, routeSheetArrival, rowToTrip } from "@/lib/trips-data";
 import {
-  blankTransport, buildLegs, cleanPlace, cleanTripFields, concertPlace, defaultArrival, EMPTY_PLACE, isReturn, isUsablePlace, isVerified, kmKeyFor, levelFor, modeMeta, placeQuery, routeName, splitIntoRoutes, tripSummary,
+  blankTransport, buildLegs, cleanPlace, cleanTripFields, concertPlace, defaultArrival, EMPTY_PLACE, isReturn, isUsablePlace, isVerified, kmKeyFor, levelFor, routeKey, routeVia, modeMeta, placeQuery, routeName, splitIntoRoutes, tripSummary,
   type BandTrips, type KmSource, type Trip, type TripInput, type TripLevel, type TripPlace, type TripTransport,
 } from "@/lib/trips";
 
@@ -48,6 +48,21 @@ export async function calcDistanceAction(from: TripPlace, to: TripPlace): Promis
   return roadDistance(a, b);
 }
 
+// Km i durada passant per unes parades: la suma de cada tram, i els minuts de
+// cadascun per saber a quina hora s'arriba a cada parada.
+export async function calcRouteAction(points: TripPlace[]): Promise<{ km: number; minutes: number; source: KmSource; legs: number[] } | null> {
+  if (!(await getProfile())) throw new Error("Sessió no vàlida");
+  const ps = (Array.isArray(points) ? points.slice(0, 22) : []).map(cleanPlace);
+  if (ps.length < 2 || ps.some((p) => !placeQuery(p))) return null;
+  const legs = await Promise.all(ps.slice(1).map((p, i) => roadDistance(ps[i], p)));
+  if (legs.some((l) => !l)) return null;
+  const ok = legs as NonNullable<(typeof legs)[number]>[];
+  return {
+    km: ok.reduce((n, l) => n + l.km, 0), minutes: ok.reduce((n, l) => n + l.minutes, 0),
+    source: ok.some((l) => l.source === "aprox") ? "aprox" : "ruta", legs: ok.map((l) => l.minutes),
+  };
+}
+
 export async function saveTripAction(input: TripInput): Promise<{ trip?: Trip; error?: string }> {
   let bandId = input.bandId;
   if (input.id) ({ bandId } = await requireOwn("trips", input.id));
@@ -78,7 +93,7 @@ export async function saveTripAction(input: TripInput): Promise<{ trip?: Trip; e
     if (x.to?.address && !isVerified(x.to)) return { error: `${label}: tria de la llista l'adreça del punt d'arribada.` };
     if (!back && `${x.departDate} ${x.departTime}` > arrival) return { error: `${label}: surt després de l'hora d'arribada.` };
     // Uns km d'un altre trajecte no s'han de desar mai.
-    if (x.kmKey !== kmKeyFor(x.from || start, x.to || to)) Object.assign(x, { km: null, minutes: null, kmSource: "", kmKey: "" });
+    if (x.kmKey !== routeKey(x.from || start, routeVia(x), x.to || to)) Object.assign(x, { km: null, minutes: null, kmSource: "", kmKey: "", legs: undefined });
   }
   // Si l'hora és la del full de ruta no es desa: així, si allà canvia, el
   // viatge la segueix. Només es desa la que s'ha posat expressament.

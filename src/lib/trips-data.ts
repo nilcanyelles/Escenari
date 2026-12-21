@@ -4,10 +4,11 @@ import { bandRoster } from "./roster";
 import { geocodePlace } from "./geo-search";
 import { linkCoords } from "./maps-link";
 import { normalize } from "./text";
+import { getTeamPhotosAndIg } from "./person-profile";
 import { defaultRouteSheet, isActuacioItem, isPlaceItem, llocKind, normalizeRouteSheet, withLiveConcertStart, type RouteSheet } from "./route-sheet";
 import { geocodeCitiesCached, haversineKm, type LatLon } from "./geocode";
 import {
-  arrivalPoint, canSeeTrip, cleanPlace, compareTrips, concertPeople, concertPlace, EMPTY_PLACE, isOwnVehicle, isVerified, meetingPoint,
+  arrivalPoint, canSeeTrip, cleanPlace, routeVia, compareTrips, concertPeople, concertPlace, EMPTY_PLACE, isOwnVehicle, isVerified, meetingPoint,
   type BandTrips, type KmSource, type Trip, type TripConcert, type TripHotel, type TripPhase, type TripPlace,
 } from "./trips";
 
@@ -104,12 +105,13 @@ export async function getTripConcerts(bandId: string): Promise<TripConcert[]> {
 // mira: qui pot editar esdeveniments ho veu tot; la resta, només els viatges
 // publicats que fa (i els esdeveniments, rutes i gires que hi surten).
 export async function getBandTrips(bandId: string, access: BandAccess): Promise<BandTrips> {
-  const [bandRes, concerts, tripRes, routeRes, tourRes] = await Promise.all([
+  const [bandRes, concerts, tripRes, routeRes, tourRes, team] = await Promise.all([
     db().query("select name, members, crew, vehicles from bands where id=$1", [bandId]),
     getTripConcerts(bandId),
     db().query("select * from trips where band_id=$1 order by date", [bandId]),
     db().query("select id, band_id, tour_id, name from routes where band_id=$1 order by created_at", [bandId]),
     db().query("select id, band_id, name from tours where band_id=$1 order by created_at", [bandId]),
+    access.workspaceId ? getTeamPhotosAndIg(access.workspaceId, [bandId]).catch(() => null) : null,
   ]);
   const band = bandRes.rows[0];
   const people = bandRoster({ members: band?.members || [], crew: band?.crew || [] }).map((p) => p.name);
@@ -145,6 +147,8 @@ export async function getBandTrips(bandId: string, access: BandAccess): Promise<
     vehicles: canEdit ? vehicles : [],
     defaultBase: canEdit ? lastBase?.from || EMPTY_PLACE : EMPTY_PLACE, places: canEdit ? places.slice(0, 30) : [],
     concerts: visibleConcerts, trips, routes, tours,
+    // La foto de perfil de cada persona del grup, per a les bombolles.
+    photos: Object.fromEntries(people.map((n) => [n, team?.photosByName[normalize(n)] || ""]).filter(([, f]) => f)),
   };
 }
 
@@ -313,7 +317,11 @@ export async function tripLines(trips: Trip[], concerts: TripConcert[]): Promise
       return true;
     });
   return Promise.all(unique.map(async ({ t, x, from, to }): Promise<TripLine> => {
-    const road = isOwnVehicle(x.mode) ? await roadLine(from, to) : null;
+    // Amb parades, la carretera passa per cadascuna: un tram rere l'altre.
+    const via = isOwnVehicle(x.mode) ? (await Promise.all(routeVia(x).map(where))).filter((p): p is LatLon => !!p) : [];
+    const pts = [from, ...via, to];
+    const parts = isOwnVehicle(x.mode) ? await Promise.all(pts.slice(1).map((p, i) => roadLine(pts[i], p))) : [];
+    const road = parts.length && parts.every(Boolean) ? (parts as [number, number][][]).flat() : null;
     return { tripId: t.id, transportId: x.id, road: !!road, from, to, line: road || [[from.lon, from.lat], [to.lon, to.lat]] };
   }));
 }

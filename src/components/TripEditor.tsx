@@ -7,12 +7,14 @@ import RoadInfo from "@/components/RoadInfo";
 import TripTickets from "@/components/TripTickets";
 import PlaceInputs from "@/components/PlaceInputs";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import PlaceDot, { type PlaceIcon } from "@/components/PlaceDot";
+import { llocKind } from "@/lib/route-sheet";
 import { deleteTripAction, discardTicketsAction, saveTripAction } from "@/app/(app)/rutes/actions";
 import { addDays, capitalize, formatDateFull, formatDateShort } from "@/lib/format";
 import { normalize } from "@/lib/text";
 import {
-  ARRIVAL_MARGIN, arrivalPoint, arrivalTime, assignmentOf, blankTransport, compareConcerts, concertPlace, concertShortName, defaultArrival, defaultSeats, EMPTY_PLACE, findConcert, formatMinutes, hasTickets, isOwnVehicle, MAX_SEATS, isReturn, isUsablePlace, kmKeyFor, meetingPoint, modeMeta, NOT_GOING, ON_OWN, outboundOf, placeLabel, realDate, reverseTrip, seatPlan, shiftTime, timeWithMargin, TRANSPORT_MODES,
-  tripEnds, tripPeople, type BandTrips, type TransportMode, type Trip, type TripConcert, type TripInput, type TripPlace, type TripTicket, type TripTransport,
+  ARRIVAL_MARGIN, arrivalPoint, arrivalTime, assignmentOf, blankTransport, compareConcerts, concertPlace, concertShortName, defaultArrival, defaultSeats, EMPTY_PLACE, findConcert, formatMinutes, hasTickets, isOwnVehicle, MAX_SEATS, isReturn, isUsablePlace, meetingPoint, modeMeta, NOT_GOING, ON_OWN, outboundOf, placeLabel, realDate, REST_MINUTES, restMinutes, reverseTrip, routeKey, routeVia, seatPlan, stopTimes, shiftTime, timeWithMargin, TRANSPORT_MODES,
+  tripEnds, tripPeople, type BandTrips, type TransportMode, type Trip, type TripConcert, type TripInput, type StopKind, type TripPlace, type TripStop, type TripTicket, type TripTransport,
 } from "@/lib/trips";
 
 const newTransportId = () => "x" + crypto.randomUUID().replace(/-/g, "").slice(0, 20);
@@ -34,6 +36,18 @@ function isSpot(p: TripPlace, c: TripConcert | null): boolean {
   return !!c && !!p.address && (c.spots || []).some((s) => s.address === p.address);
 }
 
+// El lloc d'un bolo es diu «Actuació», com al mapa; el d'un altre esdeveniment, pel seu nom.
+function gigPlace(c: TripConcert): TripPlace {
+  const p = concertPlace(c);
+  return c.kind === "bolo" ? { ...p, name: "Actuació" } : p;
+}
+// La icona de cada lloc del full de ruta, la mateixa que el seu pin al mapa.
+function spotIcon(s: TripPlace, c: TripConcert): PlaceIcon {
+  if (c.hotel && s.address === c.hotel.address) return "hotel";
+  const k = llocKind(s.name);
+  return k === "parking" ? "parking" : k === "actuacio" ? "gig" : "dot";
+}
+
 // El destí o un punt de trobada: lloc, dia i hora. Lligat a un esdeveniment, en
 // suggereix el lloc i es pot canviar a mà sense perdre l'enllaç.
 function PlaceField({ label, concertId, not, place, data, date, linkEvents, gigOnly = false, lloc = false, near: here = [], children, onChange }: {
@@ -47,7 +61,7 @@ function PlaceField({ label, concertId, not, place, data, date, linkEvents, gigO
   onChange: (concertId: string | null, place: TripPlace) => void;
 }) {
   const concert = findConcert(data.concerts, concertId);
-  const own = concert ? concertPlace(concert) : null;
+  const own = concert ? gigPlace(concert) : null;
   const shown = own && !place.custom ? own : place;
   // Només dins d'una ruta o gira se suggereixen els altres esdeveniments, per
   // enllaçar-los: el viatge d'un sol bolo no ve mai d'un altre bolo.
@@ -60,10 +74,12 @@ function PlaceField({ label, concertId, not, place, data, date, linkEvents, gigO
     }));
   // En clicar el títol, primer surten el lloc de l'esdeveniment i els altres
   // llocs del seu full de ruta (Pàrquing, Descàrrega, l'allotjament...).
-  const lead = !concert ? [] : [
-    ...(place.custom && own ? [{ key: "own", label: own.name, sub: own.address || undefined, pick: () => onChange(concertId, own) }] : []),
-    ...(concert.spots || []).filter((s) => !(lloc && concert.hotel && s.address === concert.hotel.address)).map((s, i) => ({
-      key: "spot" + i, label: s.name, sub: s.address || undefined,
+  // Cadascun amb la icona del mapa. L'actuació del full de ruta és el mateix
+  // lloc que el de l'esdeveniment: només hi surt un cop.
+  const lead = !concert || !own ? [] : [
+    { key: "own", label: own.name, sub: own.address || undefined, icon: <PlaceDot icon="gig" />, pick: () => onChange(concertId, concertPlace(concert)) },
+    ...(concert.spots || []).filter((s) => !(lloc && concert.hotel && s.address === concert.hotel.address) && spotIcon(s, concert) !== "gig").map((s, i) => ({
+      key: "spot" + i, label: s.name, sub: s.address || undefined, icon: <PlaceDot icon={spotIcon(s, concert)} />,
       pick: () => onChange(concertId, { ...s, custom: true }),
     })),
   ];
@@ -83,9 +99,10 @@ function PlaceField({ label, concertId, not, place, data, date, linkEvents, gigO
 type Tab = "there" | "back";
 type Pair = Record<Tab, TripInput | null>;
 type Panel =
-  | { kind: "dest" } | { kind: "menu" }
+  | { kind: "dest" }
   | { kind: "time" | "place" | "car"; id: string }
-  | { kind: "seat"; id: string; index: number }
+  | { kind: "people"; id: string; next?: boolean } // qui condueix i qui hi va; "next": pas 2 d'afegir-ne un
+  | { kind: "stop"; id: string; stop?: string } // sense "stop": quina mena de parada
   | { kind: "person"; name: string }
   | { kind: "add"; step: 1 | 2 | 3; id?: string };
 
@@ -111,10 +128,18 @@ function Sheet({ title, sub, step, tall, onClose, children }: {
   );
 }
 
-function Chip({ name, note, onClick }: { name: string; note?: string; onClick: () => void }) {
+// La cara d'una persona: la foto de perfil o, si no en té, les inicials.
+function Face({ name, photo }: { name: string; photo?: string }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return photo ? <img src={`/api/file/${photo}`} alt="" loading="lazy" /> : <>{initials(name)}</>;
+}
+
+function Chip({ name, note, photo, pressed, disabled, onClick }: {
+  name: string; note?: string; photo?: string; pressed?: boolean; disabled?: boolean; onClick: () => void;
+}) {
   return (
-    <button type="button" className={"te-chip" + (note ? " taken" : "")} onClick={onClick}>
-      <i aria-hidden="true">{initials(name)}</i><span>{name}{note && <small>{note}</small>}</span>
+    <button type="button" className={"te-chip" + (note ? " taken" : "")} aria-pressed={pressed} disabled={disabled} onClick={onClick}>
+      <i aria-hidden="true"><Face name={name} photo={photo} /></i><span>{name}{note && <small>{note}</small>}</span>
     </button>
   );
 }
@@ -174,11 +199,14 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
   const point = (x: TripTransport) => meetingPoint(t, x, data.concerts);
   const pointReady = (x: TripTransport) => isUsablePlace(goal(x), ends.toConcert) && isUsablePlace(point(x), ends.fromConcert);
   // Minuts per carretera d'un vehicle, si ja s'han calculat per a aquest trajecte.
-  const road = (x: TripTransport) => (isOwnVehicle(x.mode) && pointReady(x) && x.minutes != null && x.kmKey === kmKeyFor(point(x), goal(x)) ? x.minutes : null);
+  // Amb parades, la ruta hi passa.
+  const keyOf = (x: TripTransport) => routeKey(point(x), routeVia(x), goal(x));
+  const road = (x: TripTransport) => (isOwnVehicle(x.mode) && pointReady(x) && x.minutes != null && x.kmKey === keyOf(x) ? x.minutes : null);
   // Els mateixos minuts amb el marge (per calcular l'hora de sortida de l'anada).
   const travel = (x: TripTransport) => { const m = road(x); return m == null ? null : timeWithMargin(m); };
-  const suggested = (x: TripTransport) => { const m = travel(x); return m == null ? null : shiftTime(t.arriveDate, t.arriveTime, -m); };
-  const calculating = t.transports.some((x) => isOwnVehicle(x.mode) && pointReady(x) && x.kmKey !== kmKeyFor(point(x), goal(x)));
+  // Les parades per descansar també compten: se surt abans.
+  const suggested = (x: TripTransport) => { const m = travel(x); return m == null ? null : shiftTime(t.arriveDate, t.arriveTime, -(m + restMinutes(x))); };
+  const calculating = t.transports.some((x) => isOwnVehicle(x.mode) && pointReady(x) && x.kmKey !== keyOf(x));
 
   // A l'anada, l'hora de sortida es posa sola: la d'arribada menys la carretera
   // i el marge. Es torna a calcular si canvia el lloc, fins que algú la toca.
@@ -326,8 +354,12 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
   // Posa algú (o ningú, amb "") a una plaça d'un vehicle.
   function seat(x: TripTransport, index: number, name: string) {
     const seats = [...seatPlan(x, people.filter((n) => assignmentOf(t, n) === x.id)).seats];
+    // Un conductor extern no és del grup: si se'l canvia, no va enlloc. Si
+    // només es toca una altra plaça, es queda.
+    const ext = !!x.external && index !== 0;
+    if (x.external && index === 0) seats[0] = "";
     const was = seats[index] || "", at = name ? seats.indexOf(name) : -1;
-    if (was === name) return;
+    if (was === name && !(index === 0 && x.external)) return;
     seats[index] = name;
     // Si ja hi anava, canvien de plaça; si no, qui hi havia es queda sense transport.
     if (at >= 0) seats[at] = was;
@@ -336,7 +368,7 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
     if (name) assignments[name] = x.id;
     set({
       assignments,
-      transports: t.transports.map((v) => (v.id === x.id ? { ...v, driver: seats[0], seating: seats }
+      transports: t.transports.map((v) => (v.id === x.id ? { ...v, driver: ext ? v.driver : seats[0], seating: seats, external: ext || undefined }
         : name && normalize(v.driver) === normalize(name) ? { ...v, driver: "" } : v)),
     });
   }
@@ -346,6 +378,38 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
     const i = seats.findIndex((n, k) => k > 0 && !n);
     return i > 0 ? i : x.seats == null ? seats.length : seats[0] ? -1 : 0;
   };
+  // Primera plaça lliure de passatger (-1 si és ple).
+  const passengerSeat = (x: TripTransport) => {
+    const { seats } = seatPlan(x, ridersOf(x));
+    const i = seats.findIndex((n, k) => k > 0 && !n);
+    return i > 0 ? i : x.seats == null ? Math.max(1, seats.length) : -1;
+  };
+  // Qui condueix és de fora del grup (un taxi, un xofer): només se n'escriu el nom.
+  function setExternal(x: TripTransport, on: boolean) {
+    // Qui condueia passa a ser passatger, si hi cap; si no, es queda sense transport.
+    const was = on && !x.external ? x.driver : "", fits = passengerSeat(x) > 0;
+    set({
+      transports: t.transports.map((v) => (v.id === x.id ? { ...v, external: on || undefined, driver: "", seating: (v.seating || []).map((n, i) => (i === 0 ? "" : n)) } : v)),
+      ...(was && !fits ? { assignments: Object.fromEntries(Object.entries(t.assignments).filter(([n]) => normalize(n) !== normalize(was))) } : {}),
+    });
+  }
+  // Parades d'un vehicle.
+  const newStopId = () => "s" + crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+  function setStops(id: string, change: (l: TripStop[]) => TripStop[]) {
+    setT((p) => ({ ...p, transports: p.transports.map((x) => (x.id === id ? { ...x, stops: change(x.stops || []) } : x)) }));
+  }
+  function addStop(x: TripTransport, kind: StopKind) {
+    const st: TripStop = { id: newStopId(), kind, place: EMPTY_PLACE, minutes: kind === "rest" ? REST_MINUTES : 0, people: [] };
+    setStops(x.id, (l) => [...l, st]);
+    setPanel({ kind: "stop", id: x.id, stop: st.id });
+  }
+  const setStop = (x: TripTransport, sid: string, patch: Partial<TripStop>) => setStops(x.id, (l) => l.map((st) => (st.id === sid ? { ...st, ...patch } : st)));
+  const known = (p: TripPlace) => !!(p.name || p.address || p.city);
+  // El lloc d'un bolo es diu «Actuació», com al mapa.
+  const gigOf = (p: TripPlace) => [ends.toConcert, ends.fromConcert].find((c) => c && !p.custom && p.name === concertPlace(c).name && p.address === concertPlace(c).address) || null;
+  const label = (p: TripPlace) => { const c = gigOf(p); return c ? gigPlace(c).name : placeLabel(p); };
+  const photo = (n: string) => data.photos?.[n] || data.photos?.[Object.keys(data.photos || {}).find((k) => normalize(k) === normalize(n)) || ""] || undefined;
+
   // A un vehicle: a la primera plaça lliure, si en té.
   const sendTo = (name: string, x: TripTransport) => (isOwnVehicle(x.mode) ? seat(x, freeSeat(x), name) : assign(name, x.id));
   const transportName = (x: TripTransport) => {
@@ -377,26 +441,45 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
   const card = (x: TripTransport) => {
     const m = modeMeta(x.mode), own = isOwnVehicle(x.mode), riders = ridersOf(x);
     const plan = own ? seatPlan(x, riders) : null;
-    const from = point(x), to = goal(x), min = road(x);
-    const eta = back && min != null && x.departTime ? shiftTime(x.departDate, x.departTime, min) : null;
+    const from = point(x), to = goal(x), min = road(x), rest = restMinutes(x);
+    const eta = back && min != null && x.departTime ? shiftTime(x.departDate, x.departTime, min + rest) : null;
     const day = (d: string) => (d && d !== (back ? t.date : t.arriveDate) ? ` · ${formatDateShort(d)}` : "");
-    const name = transportName(x);
-    const timeBtn = (time: string, label: string) => (
-      <button type="button" className="te-time" aria-label={`${label}: ${time || "per posar"}`} onClick={() => setPanel({ kind: "time", id: x.id })}>{time || "--:--"}</button>
+    const name = transportName(x), stops = own ? x.stops || [] : [], times = stopTimes(x);
+    const timeBtn = (time: string, what: string) => (
+      <button type="button" className="te-time" aria-label={`${what}: ${time || "per posar"}`} onClick={() => setPanel({ kind: "time", id: x.id })}>{time || "--:--"}</button>
     );
     const placeBtn = (p: TripPlace, what: string, empty: string) => (
       <button type="button" className="te-place" onClick={() => setPanel({ kind: "place", id: x.id })}>
-        <b className={placeLabel(p) ? "" : "te-missing"}>{placeLabel(p) || empty}</b><span>{what}{day(x.departDate)}</span>
+        <b className={known(p) ? "" : "te-missing"}>{known(p) ? label(p) : empty}</b><span>{what}{day(x.departDate)}</span>
       </button>
     );
-    const fixed = (p: TripPlace, what: string) => <span className="te-place"><b>{placeLabel(p)}</b><span>{what}</span></span>;
-    const seatBtn = (n: string, i: number) => n
-      ? <button key={i} type="button" className={"te-seat" + (own && i === 0 ? " drv" : "")} onClick={() => setPanel({ kind: "person", name: n })} title={own && i === 0 ? "Condueix" : undefined}>
-          <i aria-hidden="true">{own && i === 0 ? <Icon name="wheel" /> : initials(n)}</i><small>{n}</small>
+    const fixed = (p: TripPlace, what: string) => <span className="te-place"><b>{label(p)}</b><span>{what}</span></span>;
+    // Les parades, entre la sortida i l'arribada.
+    const stopRows = stops.map((st) => (
+      <li key={st.id}>
+        <span className="te-time static">{times[st.id] || ""}</span><span className="te-dot stop" />
+        <button type="button" className="te-place" onClick={() => setPanel({ kind: "stop", id: x.id, stop: st.id })}>
+          <b className={known(st.place) ? "" : "te-missing"}>{known(st.place) ? label(st.place) : "Tria on és la parada"}</b>
+          <span>{st.kind === "rest" ? `Descans · ${formatMinutes(st.minutes)}` : `${back ? "Deixar" : "Recollir"} ${st.people.join(", ") || "algú"} · sense aturar-se`}</span>
         </button>
-      : <button key={i} type="button" className="te-seat free" aria-label={own && i === 0 ? "Tria qui condueix" : "Plaça lliure: tria qui hi va"} onClick={() => setPanel({ kind: "seat", id: x.id, index: i })}>
-          <i aria-hidden="true">{own && i === 0 ? <Icon name="wheel" /> : <Plus />}</i><small>{own && i === 0 ? "Conductor" : "Lliure"}</small>
-        </button>;
+      </li>
+    ));
+    const driverSeat = (i: number) => own && i === 0;
+    const seatBtn = (n: string, i: number) => {
+      if (!n) return (
+        <button key={i} type="button" className="te-seat free" aria-label={driverSeat(i) ? "Tria qui condueix" : "Plaça lliure: tria qui hi va"} onClick={() => setPanel({ kind: "people", id: x.id })}>
+          <i aria-hidden="true">{driverSeat(i) ? <Icon name="wheel" /> : <Plus />}</i><small>{driverSeat(i) ? "Conductor" : "Lliure"}</small>
+        </button>
+      );
+      const ext = driverSeat(i) && !!x.external, pic = ext ? undefined : photo(n);
+      return (
+        <button key={i} type="button" className={"te-seat" + (driverSeat(i) ? " drv" : "") + (pic ? " pic" : "")} title={driverSeat(i) ? (ext ? "Condueix (extern)" : "Condueix") : undefined}
+          onClick={() => setPanel(ext ? { kind: "people", id: x.id } : { kind: "person", name: n })}>
+          <i aria-hidden="true">{pic ? <Face name={n} photo={pic} /> : driverSeat(i) ? <Icon name="wheel" /> : initials(n)}{pic && driverSeat(i) && <span className="te-wheel"><Icon name="wheel" /></span>}</i>
+          <small>{n}</small>
+        </button>
+      );
+    };
     return (
       <article key={x.id} id={"veh-card-" + x.id} className="te-car">
         <div className="te-car-head">
@@ -408,23 +491,26 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
           {back ? (
             <>
               <li>{timeBtn(x.departTime, "Hora de sortida")}<span className="te-dot end" />{fixed(from, "Sortida cap a casa")}</li>
+              {stopRows}
               <li><span className="te-time static">{x.arriveTime || eta?.time || "--:--"}</span><span className="te-dot" />{placeBtn(to, eta ? "Arribada aproximada" : "Punt d'arribada", "Tria on arriba")}</li>
             </>
           ) : (
             <>
               <li>{timeBtn(x.departTime, "Hora de sortida")}<span className="te-dot" />{placeBtn(from, "Punt de trobada", "Tria el punt de trobada")}</li>
+              {stopRows}
               <li><span className="te-time static">{x.arriveTime || t.arriveTime || "--:--"}</span><span className="te-dot end" />{fixed(to, ends.toConcert ? "Arribada del full de ruta" : "Arribada")}</li>
             </>
           )}
         </ol>
+        {own && <button type="button" className="te-add-stop" onClick={() => setPanel({ kind: "stop", id: x.id })}><Plus /> Afegeix una parada</button>}
         {own && (
           <div className="te-road">
             {!pointReady(x) ? "Els km i la durada surten sols quan hi ha les dues adreces."
-              : x.kmKey !== kmKeyFor(from, to) ? "Calculant la ruta…"
+              : x.kmKey !== keyOf(x) ? "Calculant la ruta…"
               : x.km == null ? "No s'ha pogut calcular la ruta."
-              : `${x.kmSource === "aprox" ? "≈ " : ""}${x.km} km · ${x.minutes != null ? formatMinutes(x.minutes) : ""}${x.departTime && !back && auto.current.has(x.id) ? " · hora calculada" : ""}`}
-            {/* Calcula els km i la durada quan canvia un lloc. */}
-            <div hidden><RoadInfo from={from} to={to} ready={pointReady(x)} value={x} onChange={(v) => setTransport(x.id, v)} /></div>
+              : `${x.kmSource === "aprox" ? "≈ " : ""}${x.km} km · ${x.minutes != null ? formatMinutes(x.minutes) : ""}${rest ? ` + ${formatMinutes(rest)} de parada` : ""}${x.departTime && !back && auto.current.has(x.id) ? " · hora calculada" : ""}`}
+            {/* Calcula els km i la durada quan canvia un lloc o una parada. */}
+            <div hidden><RoadInfo from={from} via={routeVia(x)} to={to} ready={pointReady(x)} value={x} onChange={(v) => setTransport(x.id, v)} /></div>
           </div>
         )}
         {x.notes && <div className="te-note">{x.notes}</div>}
@@ -482,21 +568,13 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
         {done}
       </Sheet>
     );
-    if (panel.kind === "menu") return (
-      <Sheet title={t.id ? "Aquest viatge" : "Viatge nou"} onClose={closeIt}>
-        <label className="form-label" htmlFor="te-notes">Notes del viatge</label>
-        <textarea id="te-notes" className="field-input form-field" rows={3} placeholder="Material que s'ha de carregar, on es queda…" value={t.notes} onChange={(e) => set({ notes: e.target.value })} />
-        {t.id && <button type="button" className="te-opt danger" onClick={() => { setPanel(null); setConfirm("delete"); }}><span className="te-car-ic"><Icon name="x" /></span><span><b>Elimina el viatge {back ? "de tornada" : "d'anada"}</b><small>No es pot desfer</small></span></button>}
-        {done}
-      </Sheet>
-    );
     if (panel.kind === "add") {
       const x = panel.id ? byId(panel.id) : null;
       if (panel.step === 1) return (
         <Sheet title="Com hi aneu?" step="Pas 1 de 3" sub="Tria el tipus de transport." onClose={closeIt}>
           <div className="te-modes">
             {TRANSPORT_MODES.map((m) => (
-              <button key={m.mode} type="button" className="te-mode" onClick={() => { const id = addTransport(m.mode); setPanel({ kind: "add", step: isOwnVehicle(m.mode) ? 2 : 3, id }); }}>
+              <button key={m.mode} type="button" className="te-mode" onClick={() => { const id = addTransport(m.mode); setPanel({ kind: "people", id, next: true }); }}>
                 <Icon name={m.icon} />{m.label}
               </button>
             ))}
@@ -504,15 +582,6 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
         </Sheet>
       );
       if (!x) return null;
-      if (panel.step === 2) {
-        const free = people.filter((n) => !placeOf(n));
-        return (
-          <Sheet title="Qui condueix?" step="Pas 2 de 3" sub={free.length ? "La gent que encara no té transport." : "Tothom ja té transport: també pots triar-ho més tard."} onClose={closeIt}>
-            <div className="te-chips">{free.map((n) => <Chip key={n} name={n} onClick={() => { seat(x, 0, n); setPanel({ kind: "add", step: 3, id: x.id }); }} />)}</div>
-            <div className="te-sheet-foot"><button type="button" className="btn-outline" onClick={() => setPanel({ kind: "add", step: 3, id: x.id })}>Encara no se sap</button></div>
-          </Sheet>
-        );
-      }
       return (
         <Sheet title={back ? "On arriba?" : "D'on surt?"} step="Pas 3 de 3" tall
           sub={back ? "On deixa la gent en tornar." : isOwnVehicle(x.mode) ? `El punt de trobada. L'hora de sortida es calcula sola per arribar a les ${t.arriveTime || "--:--"}.` : "On queda la gent per agafar-lo."} onClose={closeIt}>
@@ -537,8 +606,8 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
               </button>
             );
           })}
-          {cur && isOwnVehicle(cur.mode) && normalize(cur.driver) !== normalize(n) && (
-            <button type="button" className="te-opt" onClick={pick(() => seat(cur, 0, n))}><span className="te-car-ic"><Icon name="wheel" /></span><span><b>Que condueixi</b><small>{cur.driver ? `${cur.driver} passa a una altra plaça` : ""}</small></span></button>
+          {cur && isOwnVehicle(cur.mode) && (cur.external || normalize(cur.driver) !== normalize(n)) && (
+            <button type="button" className="te-opt" onClick={pick(() => seat(cur, 0, n))}><span className="te-car-ic"><Icon name="wheel" /></span><span><b>Que condueixi</b><small>{cur.driver ? (cur.external ? `En lloc de ${cur.driver}` : `${cur.driver} passa a una altra plaça`) : ""}</small></span></button>
           )}
           {a !== ON_OWN && <button type="button" className="te-opt" onClick={pick(() => assign(n, ON_OWN))}><span className="te-car-ic"><Icon name="user" /></span><span><b>Hi va pel seu compte</b></span></button>}
           {a !== NOT_GOING && <button type="button" className="te-opt" onClick={pick(() => assign(n, NOT_GOING))}><span className="te-car-ic"><Icon name="x" /></span><span><b>No fa aquest viatge</b></span></button>}
@@ -549,26 +618,104 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
     const x = byId(panel.id);
     if (!x) return null;
     const own = isOwnVehicle(x.mode), name = transportName(x);
-    if (panel.kind === "seat") {
-      const driverSeat = own && panel.index === 0, mine = ridersOf(x);
-      const free = people.filter((n) => !placeOf(n) && !mine.includes(n));
-      const elsewhere = people.filter((n) => placeOf(n) && !mine.includes(n));
-      const pick = (n: string) => { if (own) seat(x, panel.index, n); else assign(n, x.id); setPanel(null); };
+    // Tot de cop: primer qui condueix i, a sota, qui més hi va. Primer surten
+    // qui ja hi va i qui encara no té transport; a baix, qui va en un altre.
+    if (panel.kind === "people") {
+      const mine = ridersOf(x), plan = own ? seatPlan(x, mine) : null;
+      const drv = plan && !x.external ? plan.seats[0] : "";
+      const passengers = mine.filter((n) => !drv || normalize(n) !== normalize(drv));
+      const free = !plan || x.seats == null ? Infinity : plan.seats.length - 1 - plan.seats.slice(1).filter(Boolean).length;
+      const near = people.filter((n) => !placeOf(n) || placeOf(n) === x.id), far = people.filter((n) => placeOf(n) && placeOf(n) !== x.id);
+      const note = (n: string) => (placeOf(n) && placeOf(n) !== x.id ? whereIs(n) : undefined);
+      const next = panel.next ? () => setPanel({ kind: "add", step: 3, id: x.id }) : closeIt;
+      const togglePassenger = (n: string) => {
+        if (passengers.includes(n)) { assign(n, ""); return; }
+        if (!own) { assign(n, x.id); return; }
+        const i = passengerSeat(x);
+        if (i > 0) seat(x, i, n);
+      };
       return (
-        <Sheet title={driverSeat ? "Qui condueix?" : "Qui hi va?"} sub={name} onClose={closeIt}>
-          {free.length > 0 ? <div className="te-chips">{free.map((n) => <Chip key={n} name={n} onClick={() => pick(n)} />)}</div>
-            : <p className="te-sub">Tothom ja té transport.</p>}
-          {elsewhere.length > 0 && <>
-            <div className="te-label">Ja tenen transport</div>
-            <div className="te-chips">{elsewhere.map((n) => <Chip key={n} name={n} note={whereIs(n)} onClick={() => pick(n)} />)}</div>
-          </>}
+        <Sheet title="Qui hi va?" step={panel.next ? "Pas 2 de 3" : undefined} sub={name} onClose={closeIt}>
+          {own && (
+            <>
+              <div className="te-label first">Qui condueix</div>
+              <div className="te-chips">
+                {[...near, ...far].filter((n) => !passengers.includes(n) || n === drv).map((n) => (
+                  <Chip key={n} name={n} photo={photo(n)} note={note(n)} pressed={n === drv} onClick={() => seat(x, 0, n === drv ? "" : n)} />
+                ))}
+                <button type="button" className="te-chip ext" aria-pressed={!!x.external} onClick={() => setExternal(x, !x.external)}>
+                  <i aria-hidden="true"><Icon name="wheel" /></i><span>Conductor extern<small>Un taxi, un xofer…</small></span>
+                </button>
+              </div>
+              {x.external && (
+                <input className="field-input form-field te-ext" autoFocus aria-label="Nom del conductor extern" placeholder="Nom: Taxi Vic, el xofer de l'autocar…"
+                  value={x.driver} onChange={(e) => setTransport(x.id, { driver: e.target.value })} />
+              )}
+            </>
+          )}
+          <div className={"te-label" + (own ? "" : " first")}>{own ? "Passatgers" : "Qui hi va"}{Number.isFinite(free) ? ` · ${free === 1 ? "1 plaça lliure" : `${free} places lliures`}` : ""}</div>
+          <div className="te-chips">
+            {[...near, ...far].filter((n) => n !== drv).map((n) => {
+              const on = passengers.includes(n);
+              return <Chip key={n} name={n} photo={photo(n)} note={note(n)} pressed={on} disabled={!on && free <= 0} onClick={() => togglePassenger(n)} />;
+            })}
+          </div>
+          <div className="te-sheet-foot"><button type="button" className="btn-save" onClick={next}>{panel.next ? "Següent" : "Fet"}</button></div>
+        </Sheet>
+      );
+    }
+    if (panel.kind === "stop") {
+      const st = (x.stops || []).find((v) => v.id === panel.stop);
+      if (!st) return (
+        <Sheet title="Afegeix una parada" sub={name} onClose={closeIt}>
+          <button type="button" className="te-opt" onClick={() => addStop(x, "rest")}>
+            <span className="te-car-ic"><Icon name="clock" /></span><span><b>Parada per descansar</b><small>S&apos;hi està una estona: se suma al temps del viatge</small></span>
+          </button>
+          <button type="button" className="te-opt" onClick={() => addStop(x, "pickup")}>
+            <span className="te-car-ic"><Icon name="user" /></span><span><b>{back ? "Deixar algú" : "Recollir algú"}</b><small>Es passa per allà i es continua, sense demora</small></span>
+          </button>
+        </Sheet>
+      );
+      const rest = st.kind === "rest";
+      const riders = ridersOf(x).filter((n) => x.external || !x.driver || normalize(n) !== normalize(x.driver));
+      const cands = [...riders, ...people.filter((n) => !placeOf(n))];
+      const toggle = (n: string) => {
+        const on = st.people.includes(n);
+        // Qui encara no té transport, en recollir-lo, ja va en aquest vehicle.
+        if (!on && placeOf(n) !== x.id) { const i = own ? passengerSeat(x) : 0; if (own && i < 0) return; if (own) seat(x, i, n); else assign(n, x.id); }
+        setStop(x, st.id, { people: on ? st.people.filter((p) => p !== n) : [...st.people, n] });
+      };
+      return (
+        <Sheet title={rest ? "Parada per descansar" : back ? "Deixar algú" : "Recollir algú"} sub={rest ? name : `${name} · sense aturar-se`} tall onClose={closeIt}>
+          <div className="te-label first">On és</div>
+          <PlaceInputs place={st.place} places={data.places} onChange={(p) => setStop(x, st.id, { place: { ...p, custom: undefined } })} />
+          {rest ? (
+            <>
+              <div className="te-label">Quanta estona</div>
+              <div className="te-stepper">
+                <button type="button" aria-label="5 minuts menys" onClick={() => setStop(x, st.id, { minutes: Math.max(5, st.minutes - 5) })}>−</button>
+                <output aria-live="polite">{formatMinutes(st.minutes)}</output>
+                <button type="button" aria-label="5 minuts més" onClick={() => setStop(x, st.id, { minutes: Math.min(240, st.minutes + 5) })}>+</button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="te-label">{back ? "A qui deixen" : "A qui recullen"}</div>
+              {cands.length ? <div className="te-chips">{cands.map((n) => <Chip key={n} name={n} photo={photo(n)} pressed={st.people.includes(n)} onClick={() => toggle(n)} />)}</div>
+                : <p className="te-sub">No hi ha ningú més en aquest vehicle.</p>}
+            </>
+          )}
+          <button type="button" className="te-opt danger" onClick={() => { setStops(x.id, (l) => l.filter((v) => v.id !== st.id)); setPanel(null); }}>
+            <span className="te-car-ic"><Icon name="x" /></span><span><b>Treu la parada</b></span>
+          </button>
+          {done}
         </Sheet>
       );
     }
     if (panel.kind === "place") return <Sheet title={back ? "Punt d'arribada" : "Punt de trobada"} sub={name} tall onClose={closeIt}>{vehiclePlace(x)}{done}</Sheet>;
     if (panel.kind === "time") {
       const at = !back && own ? suggested(x) : null, min = road(x);
-      const eta = back && min != null && x.departTime ? shiftTime(x.departDate, x.departTime, min) : null;
+      const eta = back && min != null && x.departTime ? shiftTime(x.departDate, x.departTime, min + restMinutes(x)) : null;
       return (
         <Sheet title={back ? "Hora de tornada" : "Hora de sortida"} sub={`${name}${placeLabel(point(x)) ? " · des de " + placeLabel(point(x)) : ""}`} onClose={closeIt}>
           <div className="te-big">{x.departTime || "--:--"}</div>
@@ -577,6 +724,7 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
               <div><span>Arribada al destí</span><b>{t.arriveTime}</b></div>
               <div><span>Carretera</span><b>{formatMinutes(min)}</b></div>
               <div><span>Marge</span><b>{formatMinutes(timeWithMargin(min) - min)}</b></div>
+              {restMinutes(x) > 0 && <div><span>Parades per descansar</span><b>{formatMinutes(restMinutes(x))}</b></div>}
               <div><span>Sortida calculada</span><b>{at.time}{at.date !== t.arriveDate ? ` (${formatDateShort(at.date)})` : ""}</b></div>
             </div>
           )}
@@ -650,17 +798,15 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
         <div className="te-top">
           <button type="button" className="te-round" aria-label="Tanca" onClick={tryClose}><Icon name="x" /></button>
           <h2>{pair.there && pair.back ? "Viatges del bolo" : t.id ? "Edita el viatge" : "Nou viatge"}</h2>
-          <button type="button" className="te-round" aria-label="Notes i més opcions" onClick={() => setPanel({ kind: "menu" })}><Dots /></button>
+          <span className="te-round-gap" aria-hidden="true" />
         </div>
 
         <button type="button" className="te-dest" onClick={() => setPanel({ kind: "dest" })}>
           <small>{back ? "Sortida de" : "Destí"}</small>
           <b>{destName}</b>
           {destTitle && destTitle !== destName && <span className="te-dest-sub">{destTitle}</span>}
-          <span className="te-dest-row">
-            <span><Icon name="calendar" />{capitalize(formatDateFull(back ? t.date : t.arriveDate))}</span>
-            {!back && <span><Icon name="clock" />Arribada {t.arriveTime || "--:--"}</span>}
-          </span>
+          {/* L'hora d'arribada ja surt a cada vehicle. */}
+          <span className="te-dest-row"><span><Icon name="calendar" />{capitalize(formatDateFull(back ? t.date : t.arriveDate))}</span></span>
         </button>
 
         {pair.there && pair.back && (
@@ -682,20 +828,30 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
         )}
 
         <div className="te-sec"><h4>Vehicles</h4>{t.transports.length > 0 && <span>{t.transports.length}</span>}</div>
-        {t.transports.map(card)}
-        <button type="button" className="te-add" onClick={() => setPanel({ kind: "add", step: 1 })}><Plus /> Afegeix un vehicle</button>
+        <div className="te-cars">
+          {t.transports.map(card)}
+          <button type="button" className="te-add" onClick={() => setPanel({ kind: "add", step: 1 })}><Plus /> Afegeix un vehicle</button>
+        </div>
 
         <div className="te-sec"><h4>Sense transport</h4>{people.length > 0 && <span>{pending.length} de {people.length}</span>}</div>
         {people.length === 0 ? <div className="te-empty">No hi ha ningú convocat a aquest viatge.</div>
-          : pending.length ? <div className="te-chips">{pending.map((n) => <Chip key={n} name={n} onClick={() => setPanel({ kind: "person", name: n })} />)}</div>
+          : pending.length ? <div className="te-chips">{pending.map((n) => <Chip key={n} name={n} photo={photo(n)} onClick={() => setPanel({ kind: "person", name: n })} />)}</div>
           : <div className="te-empty">Tothom té transport.</div>}
         {groups.filter((g) => g.names.length > 0).map((g) => (
           <div key={g.id} className="te-group">
             <div className="te-label">{g.label}</div>
-            <div className="te-chips">{g.names.map((n) => <Chip key={n} name={n} onClick={() => setPanel({ kind: "person", name: n })} />)}</div>
+            <div className="te-chips">{g.names.map((n) => <Chip key={n} name={n} photo={photo(n)} onClick={() => setPanel({ kind: "person", name: n })} />)}</div>
           </div>
         ))}
-        {t.notes && <button type="button" className="te-notes" onClick={() => setPanel({ kind: "menu" })}>{t.notes}</button>}
+
+        <div className="te-sec"><h4><label htmlFor="te-notes">Comentaris</label></h4></div>
+        <textarea id="te-notes" className="field-input form-field te-notes" rows={3} placeholder="Material que s'ha de carregar, on es queda la furgoneta…" value={t.notes} onChange={(e) => set({ notes: e.target.value })} />
+        {t.id && (
+          <button type="button" className="cf-delete-btn te-delete" disabled={busy} onClick={() => setConfirm("delete")}>
+            <span>Eliminar viatge {back ? "de tornada" : "d'anada"}</span>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /><line x1="10" y1="11" x2="10" y2="17" /><line x1="14" y1="11" x2="14" y2="17" /></svg>
+          </button>
+        )}
 
         <div className="trip-credits">Adreces i rutes: ICGC · OSRM (FOSSGIS) · CartoCiudad CC-BY 4.0 scne.es · © OpenStreetMap</div>
         {error && <div className="trip-error" role="alert">{error}</div>}
