@@ -441,6 +441,8 @@ export function reverseTrip(out: Trip, back: TripInput, makeId: () => string): T
       name: own ? x.name : "", driver: x.driver, ...(x.external ? { external: true } : {}), notes: x.notes, seats: x.seats, seating: [...(x.seating || [])],
       // Si l'anada venia d'un altre esdeveniment, la tornada no hi ha de tornar.
       to: { ...((!out.fromConcertId && x.from) || (own ? back.to : EMPTY_PLACE)), custom: undefined },
+      // Les parades, a l'inrevés: qui es recollia a l'anada es deixa a la tornada.
+      ...(own && x.stops?.length ? { stops: [...x.stops].reverse().map((st) => ({ ...st, id: st.id + "r", people: [...st.people] })) } : {}),
     };
   });
   return {
