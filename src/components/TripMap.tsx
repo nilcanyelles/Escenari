@@ -219,7 +219,11 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
   }, [big, onClose]);
 
   // La llista del mapa ampliat: l'actuació i els altres llocs del full de ruta.
-  const placeList: MapSpot[] = [...(spot ? [spot] : []), ...extras];
+  // I els punts de trobada (d'on surten els vehicles), amb la seva icona.
+  const meets: Legend[] = geo.places.features
+    .filter((f) => !f.properties.gig && !(f.properties as { extra?: boolean }).extra)
+    .map((f) => ({ at: f.geometry.coordinates as [number, number], label: f.properties.label, kind: "meet" as const }));
+  const placeList: Legend[] = [...(spot ? [spot] : []), ...extras, ...meets];
   const navApp = typeof document === "undefined" ? "google" : readNavAppCookie();
   const navLabel = NAV_APP_OPTIONS.find((o) => o.value === navApp)?.label || "Google Maps";
 
@@ -243,7 +247,7 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
                     if (!on) { live.current?.flyTo({ center: p.at, zoom: 16, duration: 900 }); setPicked({ i, offer: false }); }
                     else setPicked({ i, offer: true });
                   }}>
-                  <span className={"trip-map-place-dot" + (p.icon === "gig" ? " gig" : "")} aria-hidden="true"><PlaceGlyph icon={p.icon} /></span>
+                  <PlaceDot p={p} />
                   <span className="trip-map-place-name">{p.label}</span>
                 </button>
                 {on && picked.offer && (
@@ -267,11 +271,25 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
   );
 }
 
-// La icona de la rodoneta de cada lloc a la llista: la mateixa que el seu pin.
-function PlaceGlyph({ icon }: { icon?: MapSpot["icon"] }) {
-  if (icon === "parking") return <b>P</b>;
-  const d = icon ? PIN_ICONS[icon] : "";
-  return d
-    ? <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
-    : <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" /><circle cx="12" cy="10" r="3" /></svg>;
+// Cada lloc de la llista del mapa ampliat, tal com surt al mapa: l'actuació
+// (lila, amb la icona), els llocs del full de ruta (taronja; amb icona, grans;
+// sense, la rodoneta petita) i els punts de trobada (un punt amb fletxes que
+// hi apunten).
+type Legend = MapSpot & { kind?: "meet" };
+function PlaceDot({ p }: { p: Legend }) {
+  if (p.kind === "meet") return (
+    <span className="trip-map-place-dot meet" aria-hidden="true">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" />
+        <path d="M12 2v5M9.5 4.5 12 7l2.5-2.5M12 22v-5M9.5 19.5 12 17l2.5 2.5M2 12h5M4.5 9.5 7 12l-2.5 2.5M22 12h-5M19.5 9.5 17 12l2.5 2.5" />
+      </svg>
+    </span>
+  );
+  if (!p.icon) return <span className="trip-map-place-dot small" aria-hidden="true"><span /></span>;
+  if (p.icon === "parking") return <span className="trip-map-place-dot" aria-hidden="true"><b>P</b></span>;
+  return (
+    <span className={"trip-map-place-dot" + (p.icon === "gig" ? " gig" : "")} aria-hidden="true">
+      <svg width={p.icon === "gig" ? 11 : 13} height={p.icon === "gig" ? 11 : 13} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d={PIN_ICONS[p.icon]} /></svg>
+    </span>
+  );
 }

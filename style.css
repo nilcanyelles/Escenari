@@ -8131,3 +8131,9 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
   .modal-overlay, .modal, .route-modal-overlay, .route-modal-panel, .trip-map-modal, .rs-doc-modal { overflow-x: hidden; overscroll-behavior: contain; }
   .modal > *, .route-modal-panel > * { min-width: 0; max-width: 100%; }
 }
+
+/* La llista del mapa ampliat, igual que els punts del mapa. */
+.trip-map-place-dot.small { background: none; box-shadow: none; }
+.trip-map-place-dot.small > span { width: 10px; height: 10px; border-radius: 50%; background: #f0b45c; box-shadow: 0 0 0 2.5px #fff; }
+.trip-map-place-dot.meet { background: #151a24; color: #fff; }
+.trip-map-place-dot b { font-weight: 800; font-size: 13px; }
