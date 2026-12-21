@@ -192,6 +192,7 @@ export type BandTrips = {
   routes: TripRoute[];
   tours: Tour[];
   photos?: Record<string, string>; // nom → fitxer de la foto de perfil
+  colors?: [string, string]; // els dos colors del grup, per a la capçalera
 };
 
 export const EMPTY_PLACE: TripPlace = { name: "", address: "", city: "" };

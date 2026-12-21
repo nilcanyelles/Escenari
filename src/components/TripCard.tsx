@@ -141,7 +141,7 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
         {x.stops.map((st) => (
           <li key={st.id} className={st.kind}>
             <span className="trip-stop-dot" aria-hidden="true" />{times[st.id] && <span className="trip-stop-time">~{times[st.id]}</span>}
-            <span><b>{st.kind === "rest" ? "Parada" : back ? "Deixen" : "Recullen"}{st.kind === "pickup" && st.people.length ? ` ${st.people.join(", ")}` : ""}</b>
+            <span><b>{st.kind === "rest" || !st.people.length ? "Parada" : back ? "Deixen" : "Recullen"}{st.kind === "pickup" && st.people.length ? ` ${st.people.join(", ")}` : ""}</b>
               {placeLabel(st.place) !== "Per decidir" && <> · {placeLabel(st.place)}</>}{st.kind === "rest" && <span className="t-dim"> · {formatMinutes(st.minutes)}</span>}</span>
           </li>
         ))}
@@ -158,8 +158,8 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
     const details = (
       <>
         {place.name && placeQ && placeQ !== place.name && <div className="t-dim trip-address">{placeQ}</div>}
-        {when && <div className="trip-transport-when">{when.charAt(0).toUpperCase() + when.slice(1)}</div>}
         {stops}
+        {when && <div className="trip-transport-when">{when.charAt(0).toUpperCase() + when.slice(1)}</div>}
         {km && <div className="trip-km" title={x.kmSource === "aprox" ? "Estimació a partir de la distància en línia recta" : undefined}>{km}</div>}
       </>
     );
@@ -171,8 +171,8 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
     const foldDetails = (
       <div className="trip-facts">
         {placeQ && placeQ !== place.name && <div className="trip-fact trip-fact-plain"><span className="sr-only">{placeName}: </span><span>{placeQ}</span></div>}
-        {foldWhen && <div className="trip-fact"><Icon name="calendar" /><span>{foldWhen.charAt(0).toUpperCase() + foldWhen.slice(1)}</span></div>}
         {stops}
+        {foldWhen && <div className="trip-fact"><Icon name="calendar" /><span>{foldWhen.charAt(0).toUpperCase() + foldWhen.slice(1)}</span></div>}
         {x.km != null && <div className="trip-fact" title={approx}><Icon name="road" /><span className="sr-only">Distància: </span><span>{x.kmSource === "aprox" ? "≈ " : ""}{x.km} km</span></div>}
         {!!x.minutes && <div className="trip-fact"><Icon name="clock" /><span className="sr-only">Durada: </span><span>aprox. {formatMinutes(x.minutes)}</span></div>}
       </div>

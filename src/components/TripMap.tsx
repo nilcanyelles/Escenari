@@ -18,7 +18,7 @@ import type { MapSpot, TripLine } from "@/lib/trips-data";
 // acaba al pàrquing hi acaba, i l'actuació surt a part, al seu lloc. Un final
 // que és un dels llocs del full de ruta (extras) surt com aquell lloc.
 function tripGeo(lines: TripLine[], trips: Trip[], concerts: TripConcert[], spot?: MapSpot | null, extras: MapSpot[] = []) {
-  const pins = new Map<string, { at: [number, number]; label: string; gig: boolean; icon?: string }>();
+  const pins = new Map<string, { at: [number, number]; label: string; gig: boolean; icon?: string; extra?: boolean }>();
   const keyOf = (lon: number, lat: number) => lat.toFixed(3) + "," + lon.toFixed(3);
   const spotKey = spot ? keyOf(spot.at[0], spot.at[1]) : "";
   const taken = new Set(extras.map((e) => keyOf(e.at[0], e.at[1])));
@@ -34,6 +34,18 @@ function tripGeo(lines: TripLine[], trips: Trip[], concerts: TripConcert[], spot
     pin(l.from, placeLabel(meetingPoint(t, x, concerts)), !!t.fromConcertId);
     pin(l.to, placeLabel(arrivalPoint(t, x, concerts)), !!t.toConcertId);
   }
+  // Les parades del camí: un punt petit, com els altres llocs del full de ruta.
+  const seen = new Set<string>();
+  for (const l of lines) {
+    const t = trips.find((v) => v.id === l.tripId), x = t?.transports.find((v) => v.id === l.transportId);
+    if (!x || seen.has(x.id)) continue;
+    seen.add(x.id);
+    for (const st of x.stops || []) {
+      if (typeof st.place.lat !== "number" || typeof st.place.lon !== "number") continue;
+      const key = keyOf(st.place.lon, st.place.lat);
+      if (!pins.has(key)) pins.set(key, { at: [st.place.lon, st.place.lat], label: shortPlace(placeLabel(st.place) || "Parada"), gig: false, extra: true });
+    }
+  }
   if (spot && lines.length && !pins.has(spotKey)) pins.set(spotKey, { at: spot.at, label: spot.label, gig: true });
   // Un sol esdeveniment al mapa: el seu punt és l'actuació.
   const gigs = [...pins.values()].filter((p) => p.gig);
@@ -42,7 +54,7 @@ function tripGeo(lines: TripLine[], trips: Trip[], concerts: TripConcert[], spot
   return {
     labels: [...pins.values()].map((p) => p.label),
     roads: { type: "FeatureCollection" as const, features: lines.map((l) => ({ type: "Feature" as const, properties: { road: l.road, back: (() => { const t = trips.find((v) => v.id === l.tripId); return !!t && isReturn(t); })() }, geometry: { type: "LineString" as const, coordinates: l.line } })) },
-    places: { type: "FeatureCollection" as const, features: [...pins.values()].map((p) => ({ type: "Feature" as const, properties: { label: p.label, gig: p.gig, east: p.at[0] > mid, ...(p.icon ? { icon: p.icon } : {}) }, geometry: { type: "Point" as const, coordinates: p.at } })) },
+    places: { type: "FeatureCollection" as const, features: [...pins.values()].map((p) => ({ type: "Feature" as const, properties: { label: p.label, gig: p.gig, east: p.at[0] > mid, ...(p.icon ? { icon: p.icon } : {}), ...(p.extra ? { extra: true } : {}) }, geometry: { type: "Point" as const, coordinates: p.at } })) },
   };
 }
 
