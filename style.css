@@ -8510,3 +8510,10 @@ button.te-place:hover b { text-decoration: underline; text-underline-offset: 3px
 
 /* Els tres punts entre trajectes: sencers, i l'últim es difumina amb el fons. */
 .trip-leg-dots { height: 24px; background-size: 5px 8px; -webkit-mask-image: linear-gradient(to bottom, #000 45%, rgba(0,0,0,0.12) 100%); mask-image: linear-gradient(to bottom, #000 45%, rgba(0,0,0,0.12) 100%); }
+.trip-plan { align-self: center; padding: 11px 22px; font-size: 15px; border-radius: 999px; }
+/* Afegir un vehicle: es pot tornar enrere. */
+.te-progress-go { all: unset; display: contents; cursor: pointer; }
+.te-progress li:has(.te-progress-go) { cursor: pointer; }
+.te-progress li:has(.te-progress-go):hover .te-progress-ic { box-shadow: 0 0 0 2px oklch(0.68 0.19 290 / 0.5); }
+.te-progress-go:focus-visible .te-progress-ic { outline: 2px solid var(--accent); outline-offset: 2px; }
+.te-foot-two { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }

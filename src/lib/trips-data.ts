@@ -123,8 +123,11 @@ export async function getBandTrips(bandId: string, access: BandAccess): Promise<
   let tours = tourRes.rows.map((r) => ({ id: r.id, bandId: r.band_id, name: r.name }));
   let visibleConcerts = concerts;
   if (!canEdit) {
+    // Els esdeveniments dels seus viatges i aquells on és convocat (encara
+    // sense cap viatge: el bolo i els seus horaris es veuen igualment).
     const cIds = new Set(trips.flatMap((t) => [t.fromConcertId, t.toConcertId]));
-    visibleConcerts = concerts.filter((c) => cIds.has(c.id));
+    const me = normalize(access.memberName || ""), since = dateStr(new Date(Date.now() - 86400000));
+    visibleConcerts = concerts.filter((c) => cIds.has(c.id) || (!!me && c.date >= since && c.people.some((n) => normalize(n) === me)));
     const rIds = new Set(trips.map((t) => t.routeId));
     routes = routes.filter((r) => rIds.has(r.id));
     const tIds = new Set(routes.map((r) => r.tourId));
@@ -377,9 +380,11 @@ export async function getUpcomingTrips(bandId: string, access: BandAccess, today
   const next = new Set(d.concerts.filter((c) => c.date >= today).map((c) => c.id));
   const trips = d.trips.filter((t) => next.has(t.fromConcertId || "") || next.has(t.toConcertId || ""));
   const ids = new Set(trips.flatMap((t) => [t.fromConcertId, t.toConcertId])), routeIds = new Set(trips.map((t) => t.routeId));
+  const soon = new Set(d.concerts.filter((c) => c.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3).map((c) => c.id));
   const routes = d.routes.filter((r) => routeIds.has(r.id));
   return {
     ...d, vehicles: [], places: [], defaultBase: EMPTY_PLACE, trips, routes,
-    concerts: d.concerts.filter((c) => ids.has(c.id)), tours: d.tours.filter((t) => routes.some((r) => r.tourId === t.id)),
+    // I els propers, encara que no tinguin cap viatge: el bolo hi surt igualment.
+    concerts: d.concerts.filter((c) => ids.has(c.id) || soon.has(c.id)), tours: d.tours.filter((t) => routes.some((r) => r.tourId === t.id)),
   };
 }

@@ -7,13 +7,14 @@ import TripList from "@/components/TripList";
 import TripMap from "@/components/TripMap";
 import { readNavAppCookie, type NavApp } from "@/lib/nav-app";
 import { setHotelStayAction } from "@/app/(app)/rutes/actions";
-import { realDate, type BandTrips, type TripInput } from "@/lib/trips";
+import type { BandTrips, TripInput } from "@/lib/trips";
 import type { MapSpot, TripLine } from "@/lib/trips-data";
 
 // Com s'hi va a un bolo, desplegat a l'inici del grup: el mapa i, a sota, cada
 // viatge. D'una ruta o una gira, només els trams que hi arriben o en surten.
-// Sense cap viatge, el mapa marca on és el bolo i s'hi pot afegir el viatge
-// d'anada o el de tornada (l'editor s'obre sense vehicle: s'hi tria).
+// Sense cap viatge, el mapa marca on és el bolo, el bolo surt igualment (amb
+// els horaris) i, a sobre, «Programa el viatge»: l'editor s'obre amb l'anada i
+// la tornada. Si ja n'hi ha un, l'editor afegeix sol el tram que falti.
 // onChanged: qui carrega les dades (la pestanya Viatges de la fitxa) les torna
 // a demanar; si no, es refresca la pàgina (l'inici del grup).
 export default function GigTrips({ concertId, data, onChanged }: { concertId: string; data: BandTrips; onChanged?: () => void }) {
@@ -56,12 +57,10 @@ export default function GigTrips({ concertId, data, onChanged }: { concertId: st
     } catch { setError("No s'ha pogut obrir el viatge. Torna-ho a provar."); } finally { setOpening(""); }
   }
   const edit = (id: string) => open(id, (full) => full.trips.find((t) => t.id === id) || null, "Aquest viatge ja no existeix.");
-  const add = (back: boolean) => open(back ? "+tornada" : "+anada", (full) => {
+  const plan = () => open("+anada", (full) => {
     const c = full.concerts.find((x) => x.id === concertId);
-    return c ? newTripInput(full, back ? { date: realDate(c), fromConcertId: concertId } : { date: c.date, toConcertId: concertId }) : null;
+    return c ? newTripInput(full, { date: c.date, toConcertId: concertId }) : null;
   }, "No s'ha trobat el bolo.");
-  const hasArrival = trips.some((t) => t.toConcertId === concertId);
-  const hasDeparture = trips.some((t) => t.fromConcertId === concertId);
   // La nit a l'allotjament del full de ruta: es veu de seguida i es desa a part.
   const hotel = data.concerts.find((c) => c.id === concertId)?.hotel || null;
   const [stay, setStay] = useState<boolean | null>(null);
@@ -82,14 +81,14 @@ export default function GigTrips({ concertId, data, onChanged }: { concertId: st
       {lines === null ? <div className="trip-map-box trip-map-wait">Dibuixant el mapa…</div>
         : (lines.length > 0 || spot) && <TripMap lines={lines} trips={trips} concerts={data.concerts} spot={spot} extras={extras} />}
       {error && <div className="trip-error" role="alert">{error}</div>}
-      {trips.length === 0 && <div className="t-dim trip-none">No hi ha cap viatge programat.</div>}
+      {trips.length === 0 && (data.canEdit
+        ? <button type="button" className="btn-save trip-btn trip-plan" disabled={!!opening} onClick={plan}>{opening === "+anada" ? "Obrint…" : "Programa el viatge"}</button>
+        : <div className="t-dim trip-none">No hi ha cap viatge programat.</div>)}
       <TripList trips={trips} data={shown} navApp={navApp} onEdit={data.canEdit ? (t) => edit(t.id) : undefined} opening={opening} fold
         gigId={concertId} onStay={data.canEdit ? (_, on) => changeStay(on) : undefined} />
-      {data.canEdit && (!hasArrival || !hasDeparture || (hotel && !staying)) && (
+      {data.canEdit && hotel && !staying && (
         <div className="trip-add-modes">
-          {!hasArrival && <button type="button" className="btn-outline trip-btn" disabled={!!opening} onClick={() => add(false)}>{opening === "+anada" ? "Obrint…" : "+ Afegeix un viatge d'anada"}</button>}
-          {hotel && !staying && <button type="button" className="btn-outline trip-btn" onClick={() => changeStay(true)}>+ Es queden a dormir a l&apos;allotjament</button>}
-          {!hasDeparture && <button type="button" className="btn-outline trip-btn" disabled={!!opening} onClick={() => add(true)}>{opening === "+tornada" ? "Obrint…" : "+ Afegeix un viatge de tornada"}</button>}
+          <button type="button" className="btn-outline trip-btn" onClick={() => changeStay(true)}>+ Es queden a dormir a l&apos;allotjament</button>
         </div>
       )}
       {editing && <TripEditor data={editing.data} initial={editing.trip} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); refresh(); }} />}

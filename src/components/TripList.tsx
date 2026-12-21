@@ -47,8 +47,9 @@ export default function TripList({ trips, data, navApp, actions, onEdit, opening
     );
   };
   if (!trips.length) {
+    // Sense cap viatge, el bolo igualment, amb els horaris per desplegar.
     const gig = gigId ? data.concerts.find((c) => c.id === gigId) : undefined;
-    return gig?.hotel?.stay ? gigStop(null, null, gig) : null;
+    return gig ? gigStop(null, null, gig) : null;
   }
   return pairByGig(trips, data.concerts).map(({ there, back }) => {
     // Un viatge sol també es veu així: l'anada, la fletxa i el bolo; o el bolo,

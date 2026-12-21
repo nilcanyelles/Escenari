@@ -173,16 +173,27 @@ function TimeWheel({ date, time, base, noDay = false, onChange }: { date: string
 
 // En afegir un vehicle: els tres passos (transport, qui hi va, d'on surt), amb
 // un tic als que ja estan fets.
-function Steps({ at, done, mode }: { at: 1 | 2 | 3; done: boolean[]; mode?: TransportMode }) {
+// "go": per tornar a un pas d'abans (o anar a un de fet) tocant-lo.
+function Steps({ at, done, mode, go }: { at: 1 | 2 | 3; done: boolean[]; mode?: TransportMode; go?: (step: 1 | 2 | 3) => void }) {
   const steps = [{ icon: mode ? modeMeta(mode).icon : "car", label: "Transport" }, { icon: "user", label: "Qui hi va" }, { icon: "pin", label: "D'on surt" }];
   return (
     <ol className="te-progress" aria-label={`Pas ${at} de 3`}>
-      {steps.map((st, i) => (
-        <li key={i} className={(done[i] ? "done" : "") + (i + 1 === at ? " now" : "")} aria-current={i + 1 === at ? "step" : undefined}>
-          <span className="te-progress-ic"><Icon name={st.icon as Parameters<typeof Icon>[0]["name"]} />{done[i] && <span className="te-progress-ok"><Icon name="check" /></span>}</span>
-          <span className="te-progress-label">{st.label}</span>
-        </li>
-      ))}
+      {steps.map((st, i) => {
+        // El tic, només als passos d'abans: tornant enrere, el pas actual i els
+        // de després (d'on es ve) ja no en tenen.
+        const n = (i + 1) as 1 | 2 | 3, can = !!go && n !== at && (n < at || done[i] || done[i - 1]), tick = done[i] && n < at;
+        const inner = (
+          <>
+            <span className="te-progress-ic"><Icon name={st.icon as Parameters<typeof Icon>[0]["name"]} />{tick && <span className="te-progress-ok"><Icon name="check" /></span>}</span>
+            <span className="te-progress-label">{st.label}</span>
+          </>
+        );
+        return (
+          <li key={i} className={(tick ? "done" : "") + (n === at ? " now" : "")} aria-current={n === at ? "step" : undefined}>
+            {can ? <button type="button" className="te-progress-go" aria-label={`Torna al pas ${n}: ${st.label}`} onClick={() => go!(n)}>{inner}</button> : inner}
+          </li>
+        );
+      })}
     </ol>
   );
 }
@@ -295,7 +306,8 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
     const mine = isReturn(saved) ? "back" : "there";
     if (saved.routeId || (!saved.fromConcertId && !saved.toConcertId)) return { order: [mine], legs: { [mine]: prep(saved) } as Pair, tab: mine };
     const temp = saved.id || "_nou";
-    const list = tripChain(saved.id ? data.trips : [...data.trips, { ...saved, id: temp } as Trip], temp).map((x) => (x.id === temp ? saved : x as TripInput));
+    const found = tripChain(saved.id ? data.trips : [...data.trips, { ...saved, id: temp } as Trip], temp).map((x) => (x.id === temp ? saved : x as TripInput));
+    const list = found.length ? found : [saved]; // un viatge que no és a la llista: sol
     const order: string[] = [], legs: Pair = {};
     let tab = mine, n = 1;
     const first = list[0], last = list[list.length - 1];
@@ -603,6 +615,14 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
   function setTickets(id: string, change: (k: TripTicket[]) => TripTicket[]) {
     setT((p) => ({ ...p, transports: p.transports.map((x) => (x.id === id ? { ...x, tickets: change(x.tickets || []) } : x)) }));
   }
+  // Canviar de transport: les dades que el nou no té no s'han de quedar amagades.
+  function changeMode(x: TripTransport, mode: TransportMode) {
+    if (mode === x.mode) return;
+    const own = isOwnVehicle(x.mode);
+    setTransport(x.id, { mode, ...(hasTickets(mode) ? {} : { tickets: [] }), ...(isOwnVehicle(mode) ? { arriveTime: "", seats: own && x.seats !== defaultSeats(x.mode) ? x.seats : defaultSeats(mode) } : { driver: "", external: undefined, seats: null, seating: [], km: null, minutes: null, kmSource: "", kmKey: "" }) });
+  }
+  // Els tres passos d'afegir un vehicle: s'hi pot anar endavant i enrere.
+  const goStep = (id: string, n: 1 | 2 | 3) => setPanel(n === 2 ? { kind: "people", id, next: true } : { kind: "add", step: n, id });
   function addTransport(mode: TransportMode): string {
     const x: TripTransport = {
       ...blankTransport(newTransportId(), mode, t.transports[0]?.departDate || t.arriveDate),
@@ -1131,11 +1151,13 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
     );
     if (panel.kind === "add") {
       const x = panel.id ? byId(panel.id) : null;
+      // Tornant al pas 1, el vehicle ja existeix: triar un altre transport el canvia.
       if (panel.step === 1) return (
-        <Sheet title="Com hi aneu?" step={<Steps at={1} done={[false, false, false]} />} onClose={closeIt}>
+        <Sheet title="Com hi aneu?" step={<Steps at={1} mode={x?.mode} done={[!!x, !!x && (ridersOf(x).length > 0 || !!x.driver), !!x && known(back ? goal(x) : point(x))]} go={x ? (n) => goStep(x.id, n) : undefined} />} onClose={closeIt}>
           <div className="te-modes">
             {TRANSPORT_MODES.map((m) => (
-              <button key={m.mode} type="button" className="te-mode" onClick={() => { const id = addTransport(m.mode); setPanel({ kind: "people", id, next: true }); }}>
+              <button key={m.mode} type="button" className="te-mode" aria-pressed={x ? m.mode === x.mode : undefined}
+                onClick={() => { if (x) { changeMode(x, m.mode); goStep(x.id, 2); } else { const id = addTransport(m.mode); setPanel({ kind: "people", id, next: true }); } }}>
                 <Icon name={m.icon} />{m.label}
               </button>
             ))}
@@ -1144,10 +1166,13 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
       );
       if (!x) return null;
       return (
-        <Sheet title={back ? "On arriba?" : "D'on surt?"} step={<Steps at={3} mode={x.mode} done={[true, ridersOf(x).length > 0 || !!x.driver, known(back ? goal(x) : point(x))]} />} tall
+        <Sheet title={back ? "On arriba?" : "D'on surt?"} step={<Steps at={3} mode={x.mode} done={[true, ridersOf(x).length > 0 || !!x.driver, known(back ? goal(x) : point(x))]} go={(n) => goStep(x.id, n)} />} tall
           onClose={closeIt}>
           {vehiclePlace(x)}
-          {done}
+          <div className="te-sheet-foot te-foot-two">
+            <button type="button" className="btn-outline" onClick={() => goStep(x.id, 2)}>Enrere</button>
+            <button type="button" className="btn-save" onClick={() => setPanel(null)}>Fet</button>
+          </div>
         </Sheet>
       );
     }
@@ -1196,7 +1221,7 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
         if (i > 0) seat(x, i, n);
       };
       return (
-        <Sheet title="Qui hi va?" step={panel.next ? <Steps at={2} mode={x.mode} done={[true, ridersOf(x).length > 0 || !!x.driver, false]} /> : undefined} sub={panel.next ? undefined : name} onClose={closeIt}>
+        <Sheet title="Qui hi va?" step={panel.next ? <Steps at={2} mode={x.mode} done={[true, ridersOf(x).length > 0 || !!x.driver, known(back ? goal(x) : point(x))]} go={(n) => goStep(x.id, n)} /> : undefined} sub={panel.next ? undefined : name} onClose={closeIt}>
           {own && (
             <>
               <div className="te-label first">Qui condueix</div>
@@ -1205,11 +1230,11 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
                   <Chip key={n} name={n} photo={photo(n)} note={note(n)} pressed={n === drv} onClick={() => seat(x, 0, n === drv ? "" : n)} />
                 ))}
                 <button type="button" className="te-chip ext" aria-pressed={!!x.external} onClick={() => setExternal(x, !x.external)}>
-                  <i aria-hidden="true"><Icon name="wheel" /></i><span>Conductor extern<small>Un taxi, un xofer…</small></span>
+                  <i aria-hidden="true"><Icon name="wheel" /></i><span>Conductor extern<small>Taxi, runner, xofer…</small></span>
                 </button>
               </div>
               {x.external && (
-                <input className="field-input form-field te-ext" autoFocus aria-label="Nom del conductor extern" placeholder="Nom: Taxi Vic, el xofer de l'autocar…"
+                <input className="field-input form-field te-ext" autoFocus aria-label="Nom del conductor extern" placeholder="Nom: Taxi Vic, el runner, el xofer…"
                   value={x.driver} onChange={(e) => setTransport(x.id, { driver: e.target.value })} />
               )}
             </>
@@ -1221,7 +1246,10 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
               return <Chip key={n} name={n} photo={photo(n)} note={note(n)} pressed={on} disabled={!on && free <= 0} onClick={() => togglePassenger(n)} />;
             })}
           </div>
-          <div className="te-sheet-foot"><button type="button" className="btn-save" onClick={next}>{panel.next ? "Següent" : "Fet"}</button></div>
+          <div className={"te-sheet-foot" + (panel.next ? " te-foot-two" : "")}>
+            {panel.next && <button type="button" className="btn-outline" onClick={() => goStep(x.id, 1)}>Enrere</button>}
+            <button type="button" className="btn-save" onClick={next}>{panel.next ? "Següent" : "Fet"}</button>
+          </div>
         </Sheet>
       );
     }
@@ -1306,10 +1334,7 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
         <div className="te-modes small">
           {TRANSPORT_MODES.map((m) => (
             <button key={m.mode} type="button" className="te-mode" aria-pressed={m.mode === x.mode} onClick={() => {
-              const mode = m.mode;
-              if (mode === x.mode) return;
-              // Les dades que el nou transport no té no s'han de quedar amagades.
-              setTransport(x.id, { mode, ...(hasTickets(mode) ? {} : { tickets: [] }), ...(isOwnVehicle(mode) ? { arriveTime: "", seats: own && x.seats !== defaultSeats(x.mode) ? x.seats : defaultSeats(mode) } : { driver: "", seats: null, seating: [], km: null, minutes: null, kmSource: "", kmKey: "" }) });
+              changeMode(x, m.mode);
             }}><Icon name={m.icon} />{m.label}</button>
           ))}
         </div>
