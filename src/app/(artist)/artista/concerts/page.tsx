@@ -68,6 +68,7 @@ export default async function ArtistConcertsPage({ searchParams }: { searchParam
       canDelete={canCreate}
       allowBolo={allowBolo}
       creatableBands={creatableBands}
+      importBands={eligible.filter((b) => permsFor(b).admin)}
       detailBase="/artista/concerts"
       myNames={myNames}
       formations={formations}

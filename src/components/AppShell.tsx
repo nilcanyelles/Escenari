@@ -106,6 +106,15 @@ export default function AppShell({
   // navegador, no cal que el servidor la conegui).
   const RAIL_KEY = "escenari_rail_open";
   const [railOpen, setRailOpen] = useState(true);
+  // Mòbil: el menú de grups és un panell lateral que es tanca sol en triar.
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  useEffect(() => { setDrawerOpen(false); }, [pathname, activeBand]);
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setDrawerOpen(false); };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [drawerOpen]);
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(RAIL_KEY);
@@ -192,8 +201,10 @@ export default function AppShell({
     );
   }
 
-  const bandRail = hasRail && railOpen && (
-    <aside className="band-rail desktop-only">
+  // El contingut del menú de grups: el mateix a l'escriptori (columna fixa)
+  // i al mòbil (panell lateral que es desplega amb el botó de menú).
+  const railBody = (
+    <>
       {railLinks && railLinks.length > 0 && (
         <>
           {railLinks.map((l) => (
@@ -240,43 +251,32 @@ export default function AppShell({
       <div className="band-rail-list">
         {(bands || []).map((b) => <BandRailItem key={b.id} b={b} />)}
       </div>
-    </aside>
+    </>
   );
-
-  const bandChips = hasRail && (
-    <div className="band-chips mobile-only">
-      {(railLinks || []).map((l) => (
-        <Link key={l.href} href={l.href} className={"band-chip" + (pathname === l.href || pathname.startsWith(l.href + "/") ? " active" : "")}>
-          <span className="band-chip-icon">{l.icon}</span> {l.label}
-        </Link>
-      ))}
-      <button type="button" className={"band-chip" + (activeBand === "" || onAgenciaRoute ? " active" : "")} onClick={() => { if (agency) { goToAgencia(); } else { selectBand(""); } }}>
-        {agency?.logo && <img src={agency.logo} alt="" />}{agency?.name || "Tots"}
-      </button>
-      {(subLinks || []).map((l) => (
-        <Link key={l.href} href={l.href} className={"band-chip" + (pathname === l.href || pathname.startsWith(l.href + "/") ? " active" : "")}>
-          <span className="band-chip-icon">{l.icon}</span> {l.label}
-        </Link>
-      ))}
-      {(bands || []).map((b) => (
-        <button
-          key={b.id}
-          type="button"
-          className={"band-chip" + (activeBand === b.id && !onAgenciaRoute ? " active" : "")}
-          onClick={() => selectBand(activeBand === b.id ? "" : b.id)}
-        >
-          <img src={b.logo || bandPhotoDataUri(b)} alt="" />
-          {b.name}
+  const bandRail = hasRail && railOpen && <aside className="band-rail desktop-only">{railBody}</aside>;
+  const bandDrawer = hasRail && drawerOpen && (
+    <div className="band-drawer-overlay mobile-only" onClick={() => setDrawerOpen(false)}>
+      <aside className="band-rail band-drawer" role="dialog" aria-modal="true" aria-label="Menú de grups" onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="band-drawer-close" aria-label="Tanca el menú" onClick={() => setDrawerOpen(false)}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
         </button>
-      ))}
+        {railBody}
+      </aside>
     </div>
   );
+
 
   return (
     <div className={"app-shell" + (hasRail ? " has-rail" : "")}>
       {bandRail}
       <div className="main-col">
-        <div className="mobile-topbar mobile-only">
+        <div className="mobile-head mobile-only">
+        <div className="mobile-topbar">
+          {hasRail && (
+            <button type="button" className="mobile-menu-btn" aria-label="Obre el menú de grups" aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+            </button>
+          )}
           <Link href={homeHref} className="brand-lockup brand-link" title="Torna a l'inici">
             <img className="brand-mark" src="/logo-mark.png" alt="" />
             <span className="brand-name">ESCENARI</span>
@@ -284,7 +284,20 @@ export default function AppShell({
           <div className="spacer"></div>
           {showProfileButton && <ProfileButton />}
         </div>
-        {bandChips}
+        {/* Les pestanyes, a dalt com a l'escriptori. */}
+        <nav className="mobile-topnav" aria-label="Seccions">
+          {shownPages.map((p) => {
+            const active = pathname === p.href || pathname.startsWith(p.href + "/");
+            return (
+              <Link key={p.key} className={"topnav-item" + (active ? " active" : "")} href={p.href} aria-current={active ? "page" : undefined}>
+                <NavIcon page={p.key} color={active ? "oklch(0.99 0.01 330)" : "var(--text-muted)"} className="nav-icon" />
+                <span>{p.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+        </div>
+        {bandDrawer}
 
         <div className="page-header desktop-only">
           <div className="page-header-brand">
@@ -358,22 +371,6 @@ export default function AppShell({
         <EventPreviewLayer bands={bands} isArtist={routeBase === "/artista"} />
       </div>
 
-      <div className="bottom-nav mobile-only">
-        {shownPages.map((p) => {
-          const active = pathname === p.href || pathname.startsWith(p.href + "/");
-          return (
-            <Link
-              key={p.key}
-              className="bottom-nav-item"
-              href={p.href}
-              style={{ color: active ? "var(--accent-text)" : "var(--text-faint)" }}
-            >
-              <NavIcon page={p.key} color={active ? "var(--accent-text)" : "var(--text-faint)"} className="nav-icon" />
-              <span className="bottom-nav-label">{p.label}</span>
-            </Link>
-          );
-        })}
-      </div>
 
       {profileOpen && (
         <div className="profile-overlay" onClick={() => setProfileOpen(false)}>
