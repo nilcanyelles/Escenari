@@ -109,8 +109,10 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
   const goal = (x: TripTransport) => arrivalPoint(t, x, data.concerts);
   const point = (x: TripTransport) => meetingPoint(t, x, data.concerts);
   const pointReady = (x: TripTransport) => isUsablePlace(goal(x), ends.toConcert) && isUsablePlace(point(x), ends.fromConcert);
-  // Minuts d'un vehicle amb el marge, si ja s'han calculat per a aquest trajecte.
-  const travel = (x: TripTransport) => (isOwnVehicle(x.mode) && pointReady(x) && x.minutes != null && x.kmKey === kmKeyFor(point(x), goal(x)) ? timeWithMargin(x.minutes) : null);
+  // Minuts per carretera d'un vehicle, si ja s'han calculat per a aquest trajecte.
+  const road = (x: TripTransport) => (isOwnVehicle(x.mode) && pointReady(x) && x.minutes != null && x.kmKey === kmKeyFor(point(x), goal(x)) ? x.minutes : null);
+  // Els mateixos minuts amb el marge (per suggerir l'hora de sortida de l'anada).
+  const travel = (x: TripTransport) => { const m = road(x); return m == null ? null : timeWithMargin(m); };
   // Anada: hora de sortida suggerida per ser a lloc a l'hora. Tornada: hora
   // estimada d'arribada, a partir de la de sortida.
   function timeHint(x: TripTransport): ReactNode {
@@ -130,9 +132,10 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
         Posa {at.time}{at.date !== (x.departDate || t.arriveDate) && ` del ${formatDateShort(at.date)}`}</button></div>
     );
   }
-  // Tornada: quan arribarà cada vehicle, amb el mateix marge.
+  // Tornada: quan arribarà cada vehicle: l'hora de sortida més la durada
+  // aproximada per carretera, sense cap marge.
   function estimate(x: TripTransport): ReactNode {
-    const min = travel(x), at = back && min != null && x.departTime ? shiftTime(x.departDate, x.departTime, min) : null;
+    const min = road(x), at = back && min != null && x.departTime ? shiftTime(x.departDate, x.departTime, min) : null;
     return at && <div className="trip-road-row"><span>Hora estimada d&apos;arribada</span><b>{at.time}{at.date !== x.departDate && ` (${formatDateShort(at.date)})`}</b></div>;
   }
   const calculating = t.transports.some((x) => isOwnVehicle(x.mode) && pointReady(x) && x.kmKey !== kmKeyFor(point(x), goal(x)));
