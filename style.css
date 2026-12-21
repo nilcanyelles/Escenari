@@ -8152,3 +8152,127 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
 .trip-stay > summary.trip-end .trip-dest-place > b { line-height: 1.5; }
 .trip-stay-info .trip-gig-place { align-items: center; }
 .trip-stay-info .trip-gig-place > svg { margin-top: 0; }
+
+/* Editor de viatges: com la targeta del viatge. A dalt el destí, cada vehicle
+   amb el seu recorregut i els seients, i cada cosa s'edita en un panell que
+   puja des de baix. La barra de desar queda sempre a la vista. */
+.modal.trip-modal.te { width: 520px; gap: 10px; padding: 16px 20px 0 !important; --te-px: 20px; --lilac-bg: oklch(0.68 0.19 290 / 0.16); }
+:where(.te, .te-sheet) button:where(:not(.btn-save):not(.btn-outline)) { font: inherit; color: inherit; }
+.te-top { display: flex; align-items: center; gap: 10px; }
+.te-top h2 { flex: 1; margin: 0; font: 700 19px/1.15 'Space Grotesk', sans-serif; text-align: center; }
+.te-round { width: 42px; height: 42px; flex: none; border-radius: 50%; border: 1px solid var(--border-input); background: none; display: grid; place-items: center; cursor: pointer; color: var(--text-dim) !important; }
+.te-round:hover { background: oklch(1 0 0 / 0.05); }
+.te-round svg { width: 18px; height: 18px; }
+.te-dest { all: unset; box-sizing: border-box; cursor: pointer; display: block; width: 100%; padding: 14px; border-radius: 16px; background: linear-gradient(135deg, oklch(0.3 0.09 290), oklch(0.22 0.04 270)); border: 1px solid oklch(0.68 0.19 290 / 0.35); }
+.te-dest:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.te-dest small { display: block; color: var(--accent-text); font-size: 12.5px; font-weight: 600; }
+.te-dest b { display: block; font: 700 22px/1.15 'Space Grotesk', sans-serif; margin: 2px 0 2px; }
+.te-dest-sub { display: block; color: var(--text-dim); font-size: 14px; }
+.te-dest-row { display: flex; gap: 6px 14px; flex-wrap: wrap; margin-top: 6px; font-size: 14px; color: var(--text-dim); }
+.te-dest-row > span { display: inline-flex; align-items: center; gap: 6px; }
+.te-dest-row svg { width: 16px; height: 16px; color: var(--accent-text); }
+.te-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 999px; background: var(--bg-card-2); border: 1px solid var(--border-input); }
+.te-tabs button { border: 0; background: none; border-radius: 999px; height: 40px; font-weight: 600; color: var(--text-muted) !important; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.te-tabs button[aria-selected="true"] { background: var(--accent); color: oklch(0.18 0.05 290) !important; }
+.te-pub svg { width: 14px; height: 14px; }
+.te-sec { display: flex; align-items: baseline; justify-content: space-between; margin: 8px 2px -2px; }
+.te-sec h4 { margin: 0; font-size: 13px; font-weight: 600; color: var(--text-muted); }
+.te-sec > span, .te-label { font-size: 13px; color: var(--text-faint); }
+.te-label { margin: 8px 0 6px; }
+.te-car { background: var(--bg-card-2); border: 1px solid var(--border-input); border-radius: 16px; padding: 12px; scroll-margin: 12px; }
+.te-car-head { display: flex; align-items: center; gap: 10px; }
+.te-car-ic { width: 40px; height: 40px; flex: none; border-radius: 12px; background: var(--bg-card); display: grid; place-items: center; color: var(--accent-text); }
+.te-car-ic svg { width: 22px; height: 22px; }
+.te-car-name { flex: 1; font-weight: 600; min-width: 0; }
+.te-car-name span { display: block; font-size: 13px; font-weight: 400; color: var(--text-faint); }
+.te-car-head .te-round { width: 38px; height: 38px; }
+.te-steps { list-style: none; margin: 10px 0 2px; padding: 0; position: relative; }
+.te-steps::before { content: ""; position: absolute; left: 65px; top: 16px; bottom: 16px; width: 2px; background: var(--border-input); }
+.te-steps li { display: grid; grid-template-columns: 54px 24px minmax(0, 1fr); gap: 0 8px; align-items: center; min-height: 46px; }
+.te .te-time { all: unset; box-sizing: border-box; cursor: pointer; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 16px; color: var(--accent-text); padding: 6px 0; border-radius: 6px; }
+.te .te-time.static { cursor: default; color: var(--text-dim); }
+.te-time:not(.static):hover { text-decoration: underline; text-underline-offset: 3px; }
+.te-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--bg-card-2); border: 2.5px solid var(--text); justify-self: center; position: relative; z-index: 1; }
+.te-dot.end { width: 14px; height: 14px; background: var(--accent); border-color: #fff; }
+.te-place { all: unset; box-sizing: border-box; display: block; padding: 6px 0; border-radius: 6px; min-width: 0; }
+button.te-place { cursor: pointer; }
+button.te-place:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.te-place b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.te-place b.te-missing { color: var(--accent-text); }
+.te-place span { display: block; font-size: 13px; color: var(--text-faint); }
+.te-time:focus-visible, .te-place:focus-visible { outline: 2px solid var(--accent); }
+.te-road, .te-note { font-size: 13px; color: var(--text-faint); padding-left: 86px; }
+.te-note { color: var(--text-dim); margin-top: 4px; white-space: pre-line; }
+.te-seats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--border-soft); }
+.te-seat { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 58px; border: 0; background: none; cursor: pointer; padding: 0; }
+.te-seat i { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 700; font-size: 15px; background: var(--lilac-bg); color: var(--accent-text); border: 2px solid transparent; }
+.te-seat.drv i { background: var(--accent); color: oklch(0.18 0.05 290); }
+.te-seat.free i { background: none; border: 2px dashed var(--border-input); color: var(--text-faint); }
+.te-seat:hover i { border-color: var(--accent); }
+.te-seat small { font-size: 11.5px; color: var(--text-dim); max-width: 58px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.te-seat svg { width: 18px; height: 18px; }
+.te-add { width: 100%; min-height: 52px; border: 1.5px dashed var(--border-input); border-radius: 16px; background: none; color: var(--accent-text) !important; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.te-add:hover { border-color: var(--accent); }
+.te-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.te-chip { min-height: 40px; padding: 0 14px 0 6px; border-radius: 999px; border: 1px solid var(--border-input); background: var(--bg-card-2); display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 500; text-align: left; }
+.te-chip:hover { border-color: var(--accent); }
+.te-chip i { width: 28px; height: 28px; flex: none; border-radius: 50%; background: var(--bg-card); display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 700; color: var(--text-dim); }
+.te-chip small { display: block; font-size: 11.5px; color: var(--text-faint); font-weight: 400; }
+.te-chip.taken { padding-block: 4px; }
+.te-empty { color: var(--text-faint); font-size: 14px; padding: 2px; }
+.te-notes { all: unset; box-sizing: border-box; cursor: pointer; font-size: 14px; color: var(--text-dim); white-space: pre-line; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border-soft); }
+.te-mirror, .te-opt { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--border-input); background: var(--bg-card-2); cursor: pointer; text-align: left; }
+.te-mirror { border-color: oklch(0.68 0.19 290 / 0.45); background: var(--lilac-bg); }
+.te-mirror b, .te-opt b { display: block; font-weight: 600; }
+.te-mirror small, .te-opt small { display: block; font-size: 13px; color: var(--text-faint); }
+.te-opt { margin-bottom: 8px; }
+.te-opt .te-car-ic { width: 36px; height: 36px; }
+.te-opt:hover:not(:disabled) { border-color: var(--accent); }
+.te-opt:disabled { opacity: 0.5; cursor: default; }
+.te-opt.danger { margin-top: 8px; }
+.te-opt.danger b, .te-opt.danger .te-car-ic { color: var(--red); }
+.te .trip-credits { margin-top: 6px; }
+.te-bar { position: sticky; bottom: 0; z-index: 2; margin: 2px calc(-1 * var(--te-px)) 0; padding: 10px var(--te-px) calc(10px + env(safe-area-inset-bottom)); background: oklch(0.2 0.02 258 / 0.94); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-top: 1px solid var(--border-input); }
+.te-bar-btns { display: grid; grid-template-columns: 1fr 1.3fr; gap: 10px; }
+.te-bar-btns button { min-height: 50px; border-radius: 14px; font-weight: 700; justify-content: center; }
+.te-state { font-size: 12.5px; color: var(--text-faint); text-align: center; margin-top: 6px; }
+/* Els panells: pugen des de baix; a l'ordinador, una caixa al centre. */
+.te-scrim { position: fixed; inset: 0; z-index: 52; background: rgba(0,0,0,0.55); display: flex; align-items: center; justify-content: center; padding: 16px; overscroll-behavior: contain; }
+.te-sheet { width: 100%; max-width: 480px; max-height: 88dvh; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; background: oklch(0.19 0.02 258); border: 1px solid var(--border-input); border-radius: 18px; padding: 14px 16px 16px; color: var(--text); animation: te-up 0.18s ease-out; }
+.te-sheet.tall { min-height: min(560px, 88dvh); }
+.te-sheet > * { min-width: 0; max-width: 100%; }
+@keyframes te-up { from { transform: translateY(24px); opacity: 0.6; } }
+@media (prefers-reduced-motion: reduce) { .te-sheet { animation: none; } }
+.te-grab { display: none; width: 40px; height: 5px; border-radius: 9px; background: var(--border-input); margin: 0 auto 10px; }
+.te-sheet-head { display: flex; align-items: flex-start; gap: 10px; justify-content: space-between; margin-bottom: 12px; }
+.te-sheet h3 { font: 700 19px/1.2 'Space Grotesk', sans-serif; margin: 0; }
+.te-sub { color: var(--text-faint); font-size: 14px; margin: 4px 0 0; }
+.te-sheet > .te-sub { margin: 0 0 10px; }
+.te-stepno { font-size: 12.5px; color: var(--accent-text); font-weight: 600; margin-bottom: 4px; }
+.te-sheet .form-label { display: block; margin: 10px 0 6px; }
+.te-sheet .trip-place { display: flex; flex-direction: column; gap: 8px; }
+.te-sheet .trip-place-label { display: none; }
+.te-sheet-foot { display: grid; margin-top: 16px; }
+.te-sheet-foot.two { grid-template-columns: 1fr 1fr; gap: 10px; }
+.te-sheet-foot button { min-height: 48px; border-radius: 14px; justify-content: center; font-weight: 700; }
+.te-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.te-mode { min-height: 84px; border-radius: 14px; border: 1px solid var(--border-input); background: var(--bg-card-2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; cursor: pointer; font-weight: 600; font-size: 14px; }
+.te-mode svg { width: 26px; height: 26px; color: var(--accent-text); }
+.te-mode:hover { border-color: var(--accent); }
+.te-mode[aria-pressed="true"] { border-color: var(--accent); background: var(--lilac-bg); }
+.te-modes.small .te-mode { min-height: 64px; font-size: 13px; }
+.te-modes.small .te-mode svg { width: 22px; height: 22px; }
+.te-big { font: 700 44px/1 'Space Grotesk', sans-serif; font-variant-numeric: tabular-nums; color: var(--accent-text); margin: 0 0 12px; }
+.te-calc { background: var(--bg-card-2); border: 1px solid var(--border-input); border-radius: 14px; padding: 8px 12px; font-size: 14px; color: var(--text-dim); margin-bottom: 12px; }
+.te-calc div { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; }
+.te-calc div:last-child:not(:first-child) { border-top: 1px solid var(--border-soft); margin-top: 3px; padding-top: 6px; }
+.te-calc b { color: var(--text); font-weight: 600; }
+.te-stepper { display: flex; align-items: center; justify-content: center; gap: 24px; margin: 4px 0 8px; }
+.te-stepper button { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--border-input); background: var(--bg-card-2); font-size: 24px !important; cursor: pointer; }
+.te-stepper output { font: 700 40px/1 'Space Grotesk', sans-serif; min-width: 60px; text-align: center; }
+@media (max-width: 640px) {
+  .modal.trip-modal.te { padding: calc(10px + env(safe-area-inset-top)) 12px 0 !important; --te-px: 12px; }
+  .te-scrim { align-items: flex-end; padding: 0; }
+  .te-sheet { max-width: none; border-radius: 20px 20px 0 0; border-width: 1px 0 0; padding: 8px 14px calc(16px + env(safe-area-inset-bottom)); }
+  .te-grab { display: block; }
+}
