@@ -84,9 +84,8 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
 }) {
   const [enlarged, setEnlarged] = useState(false);
   const live = useRef<LiveMap | null>(null);
-  // Ampliat: el lloc triat de la llista (un clic hi apropa el mapa; un altre
-  // ofereix obrir-lo amb l'app de navegació).
-  const [picked, setPicked] = useState<{ i: number; offer: boolean } | null>(null);
+  // Ampliat: el lloc triat de la llista, on s'ha apropat el mapa.
+  const [picked, setPicked] = useState<number | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<"wait" | "ready" | "failed">("wait");
   const geo = tripGeo(lines, trips, concerts, spot, extras);
@@ -238,28 +237,20 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
       {big && placeList.length > 0 && (
         <ul className="trip-map-places" aria-label="Llocs del full de ruta">
           {placeList.map((p, i) => {
-            const on = picked?.i === i;
+            const on = picked === i;
             return (
               <li key={p.label + i}>
-                <button type="button" className={"trip-map-place" + (on ? " on" : "")} aria-pressed={on}
-                  title={on ? "Torna-hi a clicar per obrir-lo amb l'app de navegació" : "Apropa el mapa a aquest lloc"}
+                <button type="button" className={"trip-map-place" + (on ? " on" : "")} aria-pressed={on} title="Apropa el mapa a aquest lloc"
                   onClick={() => {
-                    if (!on) {
-                      // Uns 2 km al voltant del lloc: prou a prop per veure'l, i encara s'hi veu el barri.
-                      const [lon, lat] = p.at, dy = 1 / 111.32, dx = dy / Math.cos((lat * Math.PI) / 180);
-                      live.current?.fitBounds([[lon - dx, lat - dy], [lon + dx, lat + dy]], { padding: 30, duration: 900 });
-                      setPicked({ i, offer: false });
-                    }
-                    else setPicked({ i, offer: true });
+                    // Uns 2 km al voltant del lloc: prou a prop per veure'l, i encara s'hi veu el barri.
+                    // Per obrir-lo amb l'app de navegació, el punt del mapa.
+                    const [lon, lat] = p.at, dy = 1 / 111.32, dx = dy / Math.cos((lat * Math.PI) / 180);
+                    live.current?.fitBounds([[lon - dx, lat - dy], [lon + dx, lat + dy]], { padding: 30, duration: 900 });
+                    setPicked(i);
                   }}>
                   <PlaceDot p={p} />
                   <span className="trip-map-place-name">{p.label}</span>
                 </button>
-                {on && picked.offer && (
-                  <a className="trip-map-place-go" href={mapsHrefFor(navApp, p.query || `${p.at[1]},${p.at[0]}`)} target="_blank" rel="noreferrer">
-                    Obre amb {navLabel} <Icon name="link" size={13} />
-                  </a>
-                )}
               </li>
             );
           })}
