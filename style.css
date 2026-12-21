@@ -1234,9 +1234,9 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .rs-phase-row { display: grid; grid-template-columns: 18px 1.4fr 0.85fr 0.85fr auto; gap: 8px; align-items: center; }
 /* Ressaltar una fase: el botó B al costat d'eliminar, i la fase en negreta. */
 .rs-phase-actions { display: flex; align-items: center; gap: 2px; }
-.rs-phase-hl-btn { font-weight: 800; font-size: 13px; font-family: inherit; }
+.rs-phase-hl-btn { display: inline-flex; align-items: center; justify-content: center; }
 .rs-phase-hl-btn.on { color: var(--accent-text); background: color-mix(in oklab, var(--accent) 22%, transparent); }
-.rs-phase-row .field-input.rs-phase-hl { font-weight: 700; }
+.rs-phase-row .field-input.rs-phase-hl, .rs-phase-row.hl .rs-time-box { font-weight: 700; }
 .rs-time-pair { display: flex; align-items: center; }
 .rs-time-box { width: 100%; min-width: 0; color-scheme: dark; font-family: inherit; }
 .rs-time-box::-webkit-calendar-picker-indicator {
@@ -4458,7 +4458,7 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
   font-weight: 700;
 }
 .dia-sched-row { display: flex; gap: 12px; align-items: baseline; font-size: 14px; flex-wrap: wrap; }
-.dia-sched-row.hl { font-weight: 700; }
+.dia-sched-row.hl, .dia-sched-row.hl * { font-weight: 700; color: var(--accent-text); }
 .dia-sched-time { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--accent-text); min-width: 96px; }
 .dia-contact-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .dia-contact-btns { display: flex; align-items: center; gap: 6px; }
@@ -6790,7 +6790,7 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .bento-next-sched { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 14px; }
 .bento-next-sched-row { display: flex; justify-content: center; gap: 8px; font-size: 13px; color: var(--text-muted); }
 .bento-next-sched-row b { color: var(--text-dim); font-weight: 700; }
-.bento-next-sched-row.hl span { font-weight: 700; color: var(--text-dim); }
+.bento-next-sched-row.hl span { font-weight: 700; color: var(--accent-text); }
 .bento-next-actions { display: flex; justify-content: center; gap: 10px; }
 .bento-next-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; padding: 0; border-radius: 50%; text-decoration: none; }
 .bento-next-icon-btn.on { background: oklch(0.68 0.19 290 / 0.22); border-color: var(--accent); color: var(--accent-text); }
@@ -7804,9 +7804,10 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
 .trip-dest-place { display: flex; flex-direction: column; min-width: 0; }
 .trip-schedule { display: flex; flex-direction: column; gap: 6px; margin: 12px 0 0 62px; font-size: 13.5px; }
 .trip-phase { display: flex; flex-wrap: wrap; gap: 2px 12px; overflow-wrap: anywhere; }
-.trip-phase span { min-width: 92px; color: var(--accent-text); font-variant-numeric: tabular-nums; }
-.trip-phase b { font-weight: 500; }
-.trip-phase.hl, .trip-phase.hl b { font-weight: 700; }
+.trip-phase span { min-width: 92px; color: var(--text); font-variant-numeric: tabular-nums; }
+.trip-phase b { font-weight: 500; color: var(--text); }
+/* Les fases ressaltades del full de ruta, en negreta i en lila; la resta, en blanc. */
+.trip-phase.hl span, .trip-phase.hl b { font-weight: 700; color: var(--accent-text); }
 .trip-end { display: grid; grid-template-columns: 52px 1fr auto; gap: 10px; align-items: baseline; font-size: 15px; overflow-wrap: anywhere; }
 .trip-time { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--accent-text); }
 .trip-address, .trip-note { font-size: 12.5px; margin-top: 2px; }
@@ -7818,11 +7819,11 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
 .trip-fold-head::-webkit-details-marker { display: none; }
 .trip-fold-head::after { content: "›"; grid-column: 3; grid-row: 1 / span 2; padding: 0 4px; color: var(--text-muted); font-size: 20px; line-height: 1; transform: rotate(90deg); transition: transform .15s; }
 .trip-fold[open] > .trip-fold-head::after { transform: rotate(-90deg); }
-/* Plegat: a dalt, l'hora al costat del lloc; a sota, la icona al costat del nom del vehicle. */
-.trip-fold-head > .trip-time { grid-row: 1; grid-column: 1; font-size: 15px; }
-.trip-fold-head > .trip-meeting-place { grid-row: 1; grid-column: 2; min-width: 0; }
-.trip-fold-head > .trip-transport-icon { grid-row: 2; grid-column: 1; }
-.trip-fold-head > .trip-transport-name { grid-row: 2; grid-column: 2; font-weight: 400; color: var(--text-dim); }
+/* Plegat: a dalt, la icona al costat del nom del vehicle; a sota, l'hora al costat del lloc. */
+.trip-fold-head > .trip-transport-icon { grid-row: 1; grid-column: 1; }
+.trip-fold-head > .trip-transport-name { grid-row: 1; grid-column: 2; font-weight: 400; color: var(--text-dim); }
+.trip-fold-head > .trip-time { grid-row: 2; grid-column: 1; font-size: 15px; }
+.trip-fold-head > .trip-meeting-place { grid-row: 2; grid-column: 2; min-width: 0; }
 .trip-fold-body { margin: 10px 0 0 62px; }
 .trip-transport-icon { font-size: 18px; line-height: 1; align-self: center; }
 .trip-transport .trip-time { font-size: 15px; }
@@ -7831,7 +7832,7 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
 .trip-transport-name .t-dim { font-weight: 400; }
 .trip-transport-when { font-size: 12.5px; color: var(--text-dim); }
 .trip-people { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 12.5px; }
-.trip-person { background: oklch(1 0 0 / 0.06); color: var(--text-dim); border-radius: 999px; padding: 3px 10px; }
+.trip-person { background: oklch(1 0 0 / 0.12); color: var(--text); border: 1px solid oklch(1 0 0 / 0.1); border-radius: 999px; padding: 3px 10px; }
 .trip-person.me { background: var(--accent); color: var(--bg-deep); font-weight: 600; }
 .trip-mine { font-size: 13px; font-weight: 600; color: var(--accent-text); }
 .trip-warnings {
@@ -7972,6 +7973,33 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
 /* La nit a l'allotjament, al recorregut dels viatges: un llit en lloc de l'hora. */
 .trip-gig > .trip-stay { padding: 12px 16px; margin: 0 -16px; border: 1px solid var(--border-soft); border-radius: var(--radius); background: var(--surface-2, rgba(255,255,255,0.03)); }
 .trip-stay-icon { display: inline-flex; align-items: center; color: var(--accent-text); }
-.trip-stay-icon svg { width: 24px; height: 24px; stroke-width: 2; }
+.trip-stay-icon svg { width: 22px; height: 22px; stroke-width: 2.2; }
 .trip-stay-info { display: flex; flex-direction: column; gap: 6px; }
 .trip-stay-info .trip-link { align-self: flex-start; }
+
+/* Adreça comprovada: un tic verd just després del text, dins la casella. Una
+   còpia invisible del text (amb el mateix marge i lletra) el col·loca. */
+.rs-address-tick { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 12px; pointer-events: none; font-size: 14px; border: 1px solid transparent; overflow: hidden; }
+.rs-address-tick-text { visibility: hidden; white-space: pre; overflow: hidden; min-width: 0; flex: 0 1 auto; }
+.rs-address-tick svg { flex: none; margin-left: 6px; color: var(--green); }
+.field-input.rs-address-ok { padding-right: 32px; }
+
+/* Els llocs d'un bolo (actuació, pàrquing…) i l'adreça de l'allotjament, desplegats. */
+.trip-gig-places { gap: 8px; }
+.trip-gig-place { display: flex; align-items: flex-start; gap: 8px; color: var(--text); text-decoration: none; }
+.trip-gig-place > svg { flex: none; width: 17px; height: 17px; margin-top: 1px; color: var(--text-dim); }
+.trip-gig-place.gig > svg { color: var(--accent-text); }
+.trip-address-link { color: var(--text-dim); text-decoration: underline; text-decoration-color: var(--border-soft); text-underline-offset: 2px; overflow-wrap: anywhere; }
+.trip-stay > summary.trip-end { grid-template-columns: 52px minmax(0, 1fr) auto auto; }
+.trip-stay-remove { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; align-self: center; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-muted); cursor: pointer; }
+.trip-stay-remove:hover { color: var(--text); background: var(--border-soft); }
+.trip-stay-remove svg { width: 16px; height: 16px; }
+.trip-yes, .trip-no { display: inline-flex; align-items: center; gap: 4px; }
+.trip-yes svg { color: var(--green); width: 16px; height: 16px; }
+.trip-no svg { color: var(--red, #e5484d); width: 16px; height: 16px; }
+
+/* Viatge desplegat: cada dada amb la seva icona; les places, curtes, al costat del nom. */
+.trip-facts { display: flex; flex-direction: column; gap: 5px; font-size: 13.5px; }
+.trip-fact { display: flex; align-items: flex-start; gap: 8px; color: var(--text-dim); overflow-wrap: anywhere; }
+.trip-fact > svg { flex: none; width: 16px; height: 16px; margin-top: 1px; color: var(--text-muted); }
+.trip-seat-count { display: inline; color: var(--text-muted); font-variant-numeric: tabular-nums; font-size: 12.5px; }

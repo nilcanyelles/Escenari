@@ -9,11 +9,19 @@ import { arrivalPoint, meetingPoint, placeLabel, type Trip, type TripConcert } f
 import type { MapSpot, TripLine } from "@/lib/trips-data";
 
 // Camí de cada vehicle i els llocs on comença i acaba. Un lloc comú a uns
-// quants vehicles només hi surt un cop, i el de l'esdeveniment mana.
-function tripGeo(lines: TripLine[], trips: Trip[], concerts: TripConcert[]) {
+// quants vehicles només hi surt un cop, i el de l'esdeveniment mana. Si se sap
+// on és l'actuació (spot), només aquell punt és l'esdeveniment: un viatge que
+// acaba al pàrquing hi acaba, i l'actuació surt a part, al seu lloc. Un final
+// que és un dels llocs del full de ruta (extras) surt com aquell lloc.
+function tripGeo(lines: TripLine[], trips: Trip[], concerts: TripConcert[], spot?: MapSpot | null, extras: MapSpot[] = []) {
   const pins = new Map<string, { at: [number, number]; label: string; gig: boolean; icon?: string }>();
+  const keyOf = (lon: number, lat: number) => lat.toFixed(3) + "," + lon.toFixed(3);
+  const spotKey = spot ? keyOf(spot.at[0], spot.at[1]) : "";
+  const taken = new Set(extras.map((e) => keyOf(e.at[0], e.at[1])));
   const pin = (p: { lat: number; lon: number }, label: string, gig: boolean) => {
-    const key = p.lat.toFixed(3) + "," + p.lon.toFixed(3), old = pins.get(key);
+    const key = keyOf(p.lon, p.lat), old = pins.get(key);
+    if (spot) gig = key === spotKey;
+    if (!gig && taken.has(key)) return;
     if (!old || (gig && !old.gig)) pins.set(key, { at: [p.lon, p.lat], label: shortPlace(label), gig });
   };
   for (const l of lines) {
@@ -22,6 +30,7 @@ function tripGeo(lines: TripLine[], trips: Trip[], concerts: TripConcert[]) {
     pin(l.from, placeLabel(meetingPoint(t, x, concerts)), !!t.fromConcertId);
     pin(l.to, placeLabel(arrivalPoint(t, x, concerts)), !!t.toConcertId);
   }
+  if (spot && lines.length && !pins.has(spotKey)) pins.set(spotKey, { at: spot.at, label: spot.label, gig: true });
   // Un sol esdeveniment al mapa: el seu punt és l'actuació.
   const gigs = [...pins.values()].filter((p) => p.gig);
   if (gigs.length === 1) Object.assign(gigs[0], { label: "Actuació", icon: "gig" });
@@ -66,12 +75,12 @@ function anchors(east: boolean, d: number): ExpressionSpecification {
 // poblacions. La biblioteca de mapes només es descarrega quan se n'obre un.
 export default function TripMap({ lines, trips, concerts, spot, extras = [] }: {
   lines: TripLine[]; trips: Trip[]; concerts: TripConcert[];
-  spot?: MapSpot | null; // sense cap traçat: on és l'esdeveniment
+  spot?: MapSpot | null; // on és l'actuació (sense cap traçat, l'únic punt)
   extras?: MapSpot[]; // altres llocs del full de ruta: descàrrega, pàrquing, allotjament
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<"wait" | "ready" | "failed">("wait");
-  const geo = tripGeo(lines, trips, concerts);
+  const geo = tripGeo(lines, trips, concerts, spot, extras);
   if (!lines.length && spot) {
     geo.labels = [spot.label];
     geo.places.features = [{ type: "Feature", properties: { label: spot.label, gig: true, east: false, ...(spot.icon ? { icon: spot.icon } : {}) }, geometry: { type: "Point", coordinates: spot.at } }];
@@ -98,6 +107,7 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [] }: {
         bounds.extend([lon - dx, lat]).extend([lon + dx, lat]);
       }
       extras.forEach((e) => bounds.extend(e.at));
+      if (spot) bounds.extend(spot.at);
       const fit = lines.length ? { padding: { top: 34, bottom: 40, left: 46, right: 46 }, maxZoom: 13 } : { padding: 0, maxZoom: 18 };
       const m = map = new gl.Map({
         container: box.current, style: DARK_MAP, bounds, attributionControl: false,
