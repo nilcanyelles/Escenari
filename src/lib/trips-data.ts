@@ -40,7 +40,7 @@ export function routeSheetArrival(rs: { schedule?: { phase?: string; start?: str
 function routeSheetSchedule(rs: Partial<RouteSheet> | null, c: { time: string; exactTime: string; kind: string }): TripPhase[] {
   const own = Array.isArray(rs?.schedule) && rs.schedule.length ? rs.schedule : c.kind === "bolo" ? defaultRouteSheet(c).schedule : [];
   return withLiveConcertStart(own, c.exactTime).filter((p) => p?.start)
-    .map((p) => ({ phase: String(p.phase || ""), start: String(p.start), end: String(p.end || "") }));
+    .map((p) => ({ phase: String(p.phase || ""), start: String(p.start), end: String(p.end || ""), ...(p.highlight ? { highlight: true } : {}) }));
 }
 
 // Els llocs del full de ruta amb adreça: tots els de Lloc menys l'actuació

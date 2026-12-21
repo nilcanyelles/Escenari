@@ -34,7 +34,7 @@ export function TripStop({ label, time, place, schedule = [] }: { label: string;
       <summary className="trip-end">{row}</summary>
       <div className="trip-schedule">
         {schedule.map((p, i) => (
-          <div key={i} className="trip-phase"><span>{p.start}{p.end ? ` – ${p.end}` : ""}</span><b>{p.phase}</b></div>
+          <div key={i} className={"trip-phase" + (p.highlight ? " hl" : "")}><span>{p.start}{p.end ? ` – ${p.end}` : ""}</span><b>{p.phase}</b></div>
         ))}
       </div>
     </details>

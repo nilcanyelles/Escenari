@@ -39,7 +39,7 @@ export type LlocItem = {
   actuacio?: boolean;
 };
 export type ContactItem = { role: string; name: string; phone: string; company: string };
-export type ScheduleItem = { phase: string; start: string; end: string };
+export type ScheduleItem = { phase: string; start: string; end: string; highlight?: boolean }; // highlight: ressaltada, surt en negreta
 export type HospitalitatItem = {
   label: string; value: string; included?: boolean;
   // location: l'adreça; lat/lon, si s'ha triat del cercador o d'un enllaç.
@@ -143,7 +143,7 @@ export function stripSectionForDefault<K extends keyof RouteSheet>(section: K, i
     return (items as ContactItem[]).map((it) => ({ role: it.role, name: "", phone: "", company: "" })) as RouteSheet[K];
   }
   if (section === "schedule") {
-    return (items as ScheduleItem[]).map((it) => ({ phase: it.phase, start: "", end: "" })) as RouteSheet[K];
+    return (items as ScheduleItem[]).map((it) => ({ phase: it.phase, start: "", end: "", ...(it.highlight ? { highlight: true } : {}) })) as RouteSheet[K];
   }
   if (section === "hospitalitat") {
     return (items as HospitalitatItem[]).map((it) => ({

@@ -1232,6 +1232,11 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .rs-hotel-checkinout-item .rs-time-pair { width: 110px; }
 .rs-contact-row { display: grid; grid-template-columns: 18px 1fr 1fr 1fr 1fr auto; gap: 8px; align-items: center; }
 .rs-phase-row { display: grid; grid-template-columns: 18px 1.4fr 0.85fr 0.85fr auto; gap: 8px; align-items: center; }
+/* Ressaltar una fase: el botó B al costat d'eliminar, i la fase en negreta. */
+.rs-phase-actions { display: flex; align-items: center; gap: 2px; }
+.rs-phase-hl-btn { font-weight: 800; font-size: 13px; font-family: inherit; }
+.rs-phase-hl-btn.on { color: var(--accent-text); background: color-mix(in oklab, var(--accent) 22%, transparent); }
+.rs-phase-row .field-input.rs-phase-hl { font-weight: 700; }
 .rs-time-pair { display: flex; align-items: center; }
 .rs-time-box { width: 100%; min-width: 0; color-scheme: dark; font-family: inherit; }
 .rs-time-box::-webkit-calendar-picker-indicator {
@@ -4453,6 +4458,7 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
   font-weight: 700;
 }
 .dia-sched-row { display: flex; gap: 12px; align-items: baseline; font-size: 14px; flex-wrap: wrap; }
+.dia-sched-row.hl { font-weight: 700; }
 .dia-sched-time { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--accent-text); min-width: 96px; }
 .dia-contact-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .dia-contact-btns { display: flex; align-items: center; gap: 6px; }
@@ -6784,6 +6790,7 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .bento-next-sched { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 14px; }
 .bento-next-sched-row { display: flex; justify-content: center; gap: 8px; font-size: 13px; color: var(--text-muted); }
 .bento-next-sched-row b { color: var(--text-dim); font-weight: 700; }
+.bento-next-sched-row.hl span { font-weight: 700; color: var(--text-dim); }
 .bento-next-actions { display: flex; justify-content: center; gap: 10px; }
 .bento-next-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; padding: 0; border-radius: 50%; text-decoration: none; }
 .bento-next-icon-btn.on { background: oklch(0.68 0.19 290 / 0.22); border-color: var(--accent); color: var(--accent-text); }
@@ -7336,6 +7343,7 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
   .rs-field-row, .rs-repeater[data-rs-section="lloc"] .rs-field-row { grid-template-columns: 18px 1fr 22px; }
   .rs-field-row > :nth-child(3) { grid-column: 2; }
   .rs-contact-row, .rs-phase-row { grid-template-columns: 18px 1fr 22px !important; }
+  .rs-phase-row { grid-template-columns: 18px 1fr auto !important; }
   .rs-contact-row > *:not(:first-child):not(:last-child), .rs-phase-row > *:not(:first-child):not(:last-child) { grid-column: 2; }
   .rs-phase-header-inner { display: none; }
   .cd-info-grid { gap: 10px; }
@@ -7798,6 +7806,7 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
 .trip-phase { display: flex; flex-wrap: wrap; gap: 2px 12px; overflow-wrap: anywhere; }
 .trip-phase span { min-width: 92px; color: var(--accent-text); font-variant-numeric: tabular-nums; }
 .trip-phase b { font-weight: 500; }
+.trip-phase.hl, .trip-phase.hl b { font-weight: 700; }
 .trip-end { display: grid; grid-template-columns: 52px 1fr auto; gap: 10px; align-items: baseline; font-size: 15px; overflow-wrap: anywhere; }
 .trip-time { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--accent-text); }
 .trip-address, .trip-note { font-size: 12.5px; margin-top: 2px; }

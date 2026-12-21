@@ -58,7 +58,7 @@ export default function DiaBody({ concert: c, band, editable = false, linkedName
           <div className="t-dim" style={{ fontSize: 13 }}>Sense horaris al full de ruta{c.time ? ` — concert a les ${c.time}h` : ""}.</div>
         ) : (
           rs.schedule.filter((p) => p.start).map((p, i) => (
-            <div key={i} className="dia-sched-row">
+            <div key={i} className={"dia-sched-row" + (p.highlight ? " hl" : "")}>
               <span className="dia-sched-time">{p.start}{p.end ? ` – ${p.end}` : ""}</span>
               <span>{p.phase}</span>
               <span className="t-dim" style={{ marginLeft: "auto", fontSize: 11.5 }}>{rsFormatDuration(p.start, p.end)}</span>

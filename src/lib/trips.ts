@@ -127,7 +127,7 @@ export type Trip = {
 
 export type TripInput = Omit<Trip, "id"> & { id: string | null };
 
-export type TripPhase = { phase: string; start: string; end: string };
+export type TripPhase = { phase: string; start: string; end: string; highlight?: boolean };
 
 // El que cal saber d'un esdeveniment per planificar-hi viatges.
 export type TripConcert = {
