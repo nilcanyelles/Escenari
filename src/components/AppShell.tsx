@@ -39,7 +39,7 @@ function setViewCookie(mode: "manager" | "artist") {
 }
 
 // Icones SVG — vegeu RailIcons.tsx.
-export type RailLink = { href: string; label: string; icon: React.ReactNode };
+export type RailLink = { href: string; label: string; icon: React.ReactNode; userPhoto?: boolean }; // userPhoto: la foto de perfil en comptes de la icona
 export type ShellAgency = { name: string; logo: string };
 
 export default function AppShell({
@@ -210,7 +210,9 @@ export default function AppShell({
           {railLinks.map((l) => (
             <Link key={l.href} href={l.href}
               className={"band-rail-item band-rail-link" + (pathname === l.href || pathname.startsWith(l.href + "/") ? " active" : "")}>
-              <span className="band-rail-avatar band-rail-avatar-all">{l.icon}</span>
+              {l.userPhoto && user.photoUrl
+                ? <img className="band-rail-avatar band-rail-user-photo" src={user.photoUrl} alt="" />
+                : <span className="band-rail-avatar band-rail-avatar-all">{l.icon}</span>}
               <span className="band-rail-name">{l.label}</span>
             </Link>
           ))}

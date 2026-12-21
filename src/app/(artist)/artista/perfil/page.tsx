@@ -5,6 +5,7 @@ import { getSelectedBandId } from "@/lib/band-scope";
 import { today } from "@/lib/format";
 import ProfileView from "@/app/p/[token]/ProfileView";
 import StandaloneProfile from "./StandaloneProfile";
+import ProfileViewSwitch from "@/components/ProfileViewSwitch";
 
 export const dynamic = "force-dynamic";
 
@@ -25,17 +26,23 @@ export default async function ArtistProfilePage() {
     getSelectedBandId(),
   ]);
   const membership = memberships.find((m) => m.band_id === selectedBandId) || memberships[0];
+  // Al peu: canviar a la vista de gestor (si també ho és) i tancar la sessió,
+  // que abans eren al desplegable de la foto de dalt a la dreta.
+  const switchView = profile.role === "manager" ? { href: "/resum", label: "Vista de gestor", mode: "manager" as const } : undefined;
 
   if (!membership) {
     return (
-      <StandaloneProfile
-        name={profile.name}
-        username={profile.username}
-        initial={{
-          photoFileId: profile.photoFileId, bio: profile.bio, igHandle: profile.igHandle,
-          phone: profile.phone, whatsapp: profile.whatsapp, instruments: profile.instruments, navApp: profile.navApp,
-        }}
-      />
+      <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+        <StandaloneProfile
+          name={profile.name}
+          username={profile.username}
+          initial={{
+            photoFileId: profile.photoFileId, bio: profile.bio, igHandle: profile.igHandle,
+            phone: profile.phone, whatsapp: profile.whatsapp, instruments: profile.instruments, navApp: profile.navApp,
+          }}
+        />
+        <ProfileViewSwitch switchView={switchView} />
+      </div>
     );
   }
 
@@ -44,5 +51,10 @@ export default async function ArtistProfilePage() {
   const data = await getPersonProfileData(token);
   if (!data) return null;
 
-  return <ProfileView data={data} isOwner={true} isManager={false} today={today()} navApp={profile.navApp} accountUsername={profile.username} />;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+      <ProfileView data={data} isOwner={true} isManager={false} today={today()} navApp={profile.navApp} accountUsername={profile.username} />
+      <ProfileViewSwitch switchView={switchView} />
+    </div>
+  );
 }
