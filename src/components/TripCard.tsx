@@ -6,7 +6,7 @@ import { capitalize, formatDateFull, formatDateShort } from "@/lib/format";
 import { mapsHrefFor } from "@/lib/nav-app";
 import { normalize } from "@/lib/text";
 import {
-  arrivalPoint, arrivalTime, assignmentOf, formatKm, isOwnVehicle, isReturn, meetingPoint, modeMeta, NOT_GOING, ON_OWN, formatMinutes, placeLabel, placeQuery, shiftTime, tripEnds, tripPeople, tripWarnings,
+  arrivalPoint, arrivalTime, assignmentOf, formatKm, isOwnVehicle, isReturn, meetingPoint, modeMeta, ON_OWN, formatMinutes, placeLabel, placeQuery, shiftTime, tripEnds, tripPeople, tripWarnings,
   type Trip, type TripConcert, type TripHotel, type TripPhase, type TripPlace, type TripTransport,
 } from "@/lib/trips";
 
@@ -208,21 +208,37 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
     );
   };
 
+  // La data, a dalt i fora del bloc del viatge; al seu costat, si es pot
+  // editar, l'estat (un rellotge si encara no s'ha publicat, un tic verd si sí)
+  // i el llapis.
   return (
-    <div className="trip-card">
+    <div className="trip-block">
       <div className="trip-head">
         <div className="trip-date">{capitalize(formatDateFull(baseDate))}</div>
         {canEdit && (
           <div className="trip-head-right">
-            <span className={"badge sm trip-state" + (t.published ? " on" : "")}>{t.published ? "Publicat" : "Esborrany"}</span>
+            <span className={"trip-state" + (t.published ? " on" : "")} title={t.published ? "Publicat" : "Pendent de publicar"}>
+              <Icon name={t.published ? "check" : "clock"} /><span className="sr-only">{t.published ? "Publicat" : "Pendent de publicar"}</span>
+            </span>
             {onEdit && <button type="button" className="trip-edit-btn" title="Edita el viatge" aria-label={`Edita el viatge ${back ? "de tornada" : "d'anada"}`} aria-busy={opening} onClick={onEdit}><Icon name="pencil" /></button>}
           </div>
         )}
       </div>
+    <div className="trip-card">
       {back && commonRow}
       {mine === ON_OWN && <div className="trip-mine">Hi vas pel teu compte.</div>}
       {t.transports.map(transportRow)}
-      {own.length > 0 && (
+      {/* Qui hi va pel seu compte: a la llista plegada, només en desplegar-ho. */}
+      {own.length > 0 && fold && (
+        <details className="trip-transport trip-fold">
+          <summary className="trip-fold-head">
+            <span className="trip-transport-icon" aria-hidden="true"><Icon name="user" /></span>
+            <span className="trip-transport-name">Pel seu compte <span className="trip-seat-count">{own.length}</span></span>
+          </summary>
+          <div className="trip-transport-main trip-fold-body"><div className="trip-people">{own.map((n) => person(n))}</div></div>
+        </details>
+      )}
+      {own.length > 0 && !fold && (
         <div className="trip-transport">
           <span className="trip-transport-icon" aria-hidden="true"><Icon name="user" /></span>
           <div className="trip-transport-name">Pel seu compte</div><div className="trip-transport-main"><div className="trip-people">{own.map((n) => person(n))}</div></div>
@@ -230,7 +246,6 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
       )}
       {!back && commonRow}
       {!canEdit && pending.some(isMe) && <div className="trip-mine">Encara no tens transport assignat.</div>}
-      {canEdit && on(NOT_GOING).length > 0 && <div className="t-dim trip-note">No fan aquest viatge: {on(NOT_GOING).join(", ")}</div>}
       {t.notes && <div className="trip-note">{t.notes}</div>}
 
       {warnings.length > 0 && (
@@ -238,6 +253,7 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
       )}
 
       {actions && <div className="trip-foot"><span className="trip-actions">{actions}</span></div>}
+    </div>
     </div>
   );
 }

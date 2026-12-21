@@ -7783,12 +7783,16 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
 }
 .trip-head, .trip-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .trip-head-right { display: flex; align-items: center; gap: 8px; }
-.trip-edit-btn { display: grid; place-items: center; width: 34px; height: 34px; margin: -6px -6px -6px 0; border: 1px solid var(--border-input); border-radius: 50%; background: none; color: var(--text-dim); font-size: 15px; cursor: pointer; }
+.trip-edit-btn { display: grid; place-items: center; width: 34px; height: 34px; margin: 0; border: 1px solid var(--border-input); border-radius: 50%; background: none; color: var(--text-dim); font-size: 15px; cursor: pointer; }
 .trip-edit-btn:hover { background: oklch(1 0 0 / 0.08); color: var(--text); }
 .trip-edit-btn[aria-busy="true"] { opacity: 0.5; cursor: progress; }
-.trip-date { font-size: 13px; font-weight: 600; color: var(--text-dim); }
-.trip-state { background: oklch(0.78 0.15 80 / 0.15); color: var(--amber); }
+/* La data, a dalt i fora del bloc del viatge, amb l'estat i el llapis al costat. */
+.trip-block { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.trip-block > .trip-head { padding: 0 4px 0 2px; min-height: 34px; }
+.trip-date { font-size: 14px; font-weight: 700; color: var(--text); }
+.trip-state { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: oklch(0.78 0.15 80 / 0.15); color: var(--amber); }
 .trip-state.on { background: oklch(0.72 0.15 155 / 0.16); color: oklch(0.78 0.15 155); }
+.trip-state svg { width: 15px; height: 15px; stroke-width: 2.6; }
 .trip-dest { padding-top: 12px; border-top: 1px solid var(--border-soft); }
 .trip-dest > summary { cursor: pointer; list-style: none; border-radius: var(--radius-sm); }
 .trip-dest > summary::-webkit-details-marker { display: none; }
@@ -8006,3 +8010,13 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
 .pf-notes-title { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
 .dia-notes { white-space: pre-line; font-size: 14px; line-height: 1.5; color: var(--text); }
 .trip-fact-plain { padding-left: 24px; } /* l'adreça, sense icona: la xinxeta ja és a dalt */
+.trip-card > .trip-transport:first-child { border-top: 0; padding-top: 0; }
+.trip-gig + .trip-block { margin-top: 6px; }
+
+/* Mapa de ruta: botó per ampliar-lo en una finestra gran al centre (no pantalla completa). */
+.trip-map-toggle { position: absolute; top: 10px; left: 10px; z-index: 2; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 6px; border: 1px solid var(--border-input); background: oklch(0.22 0.02 260 / 0.92); color: var(--text); cursor: pointer; }
+.trip-map-toggle:hover { background: oklch(0.28 0.03 260 / 0.95); }
+.trip-map-toggle svg { width: 16px; height: 16px; }
+.trip-map-modal { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: oklch(0.08 0.02 260 / 0.72); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+.trip-map-modal-box { width: min(1200px, 92vw); height: min(820px, 84vh); border-radius: 16px; box-shadow: 0 24px 80px oklch(0 0 0 / 0.55); }
+.trip-map-live.big { height: 100%; border-radius: 16px; }

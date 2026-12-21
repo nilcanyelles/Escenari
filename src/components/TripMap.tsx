@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import Icon from "@/components/Icon";
 import type { ExpressionSpecification, FilterSpecification, Map as LiveMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import TripSketch, { shortPlace } from "@/components/TripSketch";
@@ -73,11 +75,13 @@ function anchors(east: boolean, d: number): ExpressionSpecification {
 // Mapa d'uns viatges: el camí de cada vehicle (la carretera real; puntejat si
 // va per un altre mitjà o no se'n sap el traçat) sobre un mapa amb carreteres i
 // poblacions. La biblioteca de mapes només es descarrega quan se n'obre un.
-export default function TripMap({ lines, trips, concerts, spot, extras = [] }: {
+export default function TripMap({ lines, trips, concerts, spot, extras = [], big = false, onClose }: {
   lines: TripLine[]; trips: Trip[]; concerts: TripConcert[];
   spot?: MapSpot | null; // on és l'actuació (sense cap traçat, l'únic punt)
   extras?: MapSpot[]; // altres llocs del full de ruta: descàrrega, pàrquing, allotjament
+  big?: boolean; onClose?: () => void; // el mateix mapa, ampliat en una finestra al centre
 }) {
+  const [enlarged, setEnlarged] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<"wait" | "ready" | "failed">("wait");
   const geo = tripGeo(lines, trips, concerts, spot, extras);
@@ -108,13 +112,14 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [] }: {
       }
       extras.forEach((e) => bounds.extend(e.at));
       if (spot) bounds.extend(spot.at);
-      const fit = lines.length ? { padding: { top: 34, bottom: 40, left: 46, right: 46 }, maxZoom: 13 } : { padding: 0, maxZoom: 18 };
+      const pad = big ? 90 : 0; // ampliat, més marge perquè els noms no quedin tallats a la vora
+      const fit = lines.length ? { padding: { top: 34 + pad, bottom: 40 + pad, left: 46 + pad, right: 46 + pad }, maxZoom: 13 } : { padding: pad, maxZoom: 18 };
       const m = map = new gl.Map({
         container: box.current, style: DARK_MAP, bounds, attributionControl: false,
         fitBoundsOptions: fit,
         dragRotate: false, pitchWithRotate: false, touchPitch: false,
-        // Passar-hi el dit o la roda mou la pàgina, no el mapa.
-        cooperativeGestures: true,
+        // Passar-hi el dit o la roda mou la pàgina, no el mapa (ampliat, sí).
+        cooperativeGestures: !big,
         locale: {
           "CooperativeGesturesHandler.WindowsHelpText": "Ctrl + roda per ampliar el mapa",
           "CooperativeGesturesHandler.MacHelpText": "⌘ + desplaçament per ampliar el mapa",
@@ -172,11 +177,31 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [] }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lines, spot, extras]);
 
+  // Ampliat: tanca amb Esc, i la pàgina de sota no es mou mentre és obert.
+  useEffect(() => {
+    if (!big) return;
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose?.(); };
+    const was = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", key);
+    return () => { window.removeEventListener("keydown", key); document.body.style.overflow = was; };
+  }, [big, onClose]);
+
   if (state === "failed") return <TripSketch lines={lines} trips={trips} concerts={concerts} />;
   return (
-    <div className={"trip-map-box trip-map-live" + (state === "ready" ? " ready" : "")} role="group" aria-label={"Mapa del viatge: " + geo.labels.join(", ")}>
+    <div className={"trip-map-box trip-map-live" + (big ? " big" : "") + (state === "ready" ? " ready" : "")} role="group" aria-label={"Mapa del viatge: " + geo.labels.join(", ")}>
       <div ref={box} className="trip-map-canvas"></div>
       <div className="trip-map-wait">Dibuixant el mapa…</div>
+      {big
+        ? <button type="button" className="trip-map-toggle" title="Tanca" aria-label="Tanca el mapa ampliat" onClick={onClose}><Icon name="x" /></button>
+        : <button type="button" className="trip-map-toggle" title="Amplia el mapa" aria-label="Amplia el mapa" onClick={() => setEnlarged(true)}><Icon name="expand" /></button>}
+      {/* Ampliat: una finestra gran al centre de la pantalla, no pantalla completa. */}
+      {enlarged && createPortal(
+        <div className="trip-map-modal" onClick={(e) => { if (e.target === e.currentTarget) setEnlarged(false); }}>
+          <div className="trip-map-modal-box" role="dialog" aria-modal="true" aria-label="Mapa ampliat">
+            <TripMap lines={lines} trips={trips} concerts={concerts} spot={spot} extras={extras} big onClose={() => setEnlarged(false)} />
+          </div>
+        </div>, document.body)}
     </div>
   );
 }

@@ -394,7 +394,7 @@ export function CheckedAddressField({ value, verified, placeholder = "Adreça", 
 // completar-lo), per a tot el que no té lloc enlloc més. Es desa com llocNotes.
 export function LlocNotesField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
-    <textarea className="field-input rs-notes" rows={3} aria-label="Detalls" placeholder="Qualsevol altra cosa que calgui saber: com s'hi entra, on es descarrega, on es deixen els cotxes…" value={value}
+    <textarea className="field-input rs-notes" rows={3} aria-label="Detalls" placeholder="Qualsevol altra cosa a tenir en compte" value={value}
       onChange={(e) => onChange(e.target.value)} />
   );
 }

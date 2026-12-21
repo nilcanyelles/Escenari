@@ -15,6 +15,7 @@ const PATHS = {
   sleep: <><path d="M13 4h7l-7 8h7" /><path d="M4 13h5l-5 6h5" /></>,
   check: <polyline points="20 6 9 17 4 12" />,
   exclamation: <><path d="M12 4v10" /><path d="M12 19.5h.01" /></>,
+  expand: <><path d="M15 3h6v6" /><path d="M9 21H3v-6" /><path d="M21 3l-7 7" /><path d="M3 21l7-7" /></>,
   clock: <><circle cx="12" cy="12" r="9.5" /><path d="M12 7v5l3 2" /></>,
   road: <><path d="M5 21 9 3" /><path d="M19 21 15 3" /><path d="M12 5v2" /><path d="M12 11v2" /><path d="M12 17v2" /></>,
   x: <><path d="M18 6 6 18" /><path d="M6 6l12 12" /></>,
