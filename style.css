@@ -7859,7 +7859,10 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
 .trip-place-hint.warn { color: var(--amber); }
 .trip-copy { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 14px; padding: 12px 14px; font-size: 13.5px; border: 1px solid color-mix(in oklab, var(--accent) 40%, transparent); border-radius: var(--radius-sm); background: color-mix(in oklab, var(--accent) 10%, transparent); }
 .trip-copy .t-dim { font-size: 12.5px; margin-top: 2px; }
-.trip-link { background: none; border: 0; padding: 0; font: inherit; color: var(--accent-text); text-decoration: underline; cursor: pointer; }
+/* Una acció dins d'un text: una píndola, mai un text subratllat. */
+.trip-link { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 0; padding: 6px 12px; border-radius: 999px; border: 1px solid oklch(0.68 0.19 290 / 0.45); background: oklch(0.68 0.19 290 / 0.12); color: var(--accent-text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; text-align: left; }
+.trip-link:hover { background: oklch(0.68 0.19 290 / 0.22); }
+.trip-link:focus-visible { outline: 2px solid oklch(0.68 0.19 290 / 0.6); outline-offset: 2px; }
 .trip-suggest { position: relative; }
 .trip-suggest-list { left: 0; right: 0; max-height: 260px; overflow-y: auto; }
 .trip-suggest-list .year-option { flex-direction: column; align-items: flex-start; gap: 1px; white-space: normal; text-align: left; overflow-wrap: anywhere; }
@@ -7990,7 +7993,8 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
 /* L'adreça de l'allotjament, desplegat. */
 .trip-gig-place { display: flex; align-items: flex-start; gap: 8px; color: var(--text); text-decoration: none; }
 .trip-gig-place > svg { flex: none; width: 17px; height: 17px; margin-top: 1px; color: var(--text-dim); }
-.trip-address-link { color: var(--text-dim); text-decoration: underline; text-decoration-color: var(--border-soft); text-underline-offset: 2px; overflow-wrap: anywhere; }
+.trip-address-link { color: var(--text-dim); text-decoration: none; overflow-wrap: anywhere; }
+.trip-address-link:hover { color: var(--accent-text); }
 .trip-stay > summary.trip-end { grid-template-columns: 52px minmax(0, 1fr) auto auto; }
 .trip-stay-remove { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; align-self: center; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-muted); cursor: pointer; }
 .trip-stay-remove:hover { color: var(--text); background: var(--border-soft); }
@@ -8191,12 +8195,12 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
 .te-steps li { display: grid; grid-template-columns: 54px 24px minmax(0, 1fr); gap: 0 8px; align-items: center; min-height: 46px; }
 .te .te-time { all: unset; box-sizing: border-box; cursor: pointer; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 16px; color: var(--accent-text); padding: 6px 0; border-radius: 6px; }
 .te .te-time.static { cursor: default; color: var(--text-dim); }
-.te-time:not(.static):hover { text-decoration: underline; text-underline-offset: 3px; }
+.te-time:not(.static):hover { color: var(--accent-text); }
 .te-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--bg-card-2); border: 2.5px solid var(--text); justify-self: center; position: relative; z-index: 1; }
 .te-dot.end { width: 14px; height: 14px; background: var(--accent); border-color: #fff; }
 .te-place { all: unset; box-sizing: border-box; display: block; padding: 6px 0; border-radius: 6px; min-width: 0; }
 button.te-place { cursor: pointer; }
-button.te-place:hover b { text-decoration: underline; text-underline-offset: 3px; }
+button.te-place:hover b { color: var(--accent-text); }
 .te-place b { display: block; font-weight: 600; overflow-wrap: anywhere; }
 .te-place b.te-missing { color: var(--accent-text); }
 .te-place span { display: block; font-size: 13px; color: var(--text-faint); }
@@ -8286,7 +8290,7 @@ button.te-place:hover b { text-decoration: underline; text-underline-offset: 3px
 .te-dot.stop { border-color: var(--amber); width: 10px; height: 10px; }
 .te-add-stop { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; margin: 0 0 4px 86px; padding: 6px 0; font-size: 14px; font-weight: 600; color: var(--accent-text); }
 .te-add-stop svg { width: 15px; height: 15px; }
-.te-add-stop:hover { text-decoration: underline; text-underline-offset: 3px; }
+.te-add-stop:hover { color: var(--accent-text); }
 .te-add-stop:focus-visible { outline: 2px solid var(--accent); border-radius: 6px; }
 .te-seat i, .te-chip i { position: relative; overflow: visible; }
 .te-seat i img, .te-chip i img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
@@ -8510,7 +8514,19 @@ button.te-place:hover b { text-decoration: underline; text-underline-offset: 3px
 
 /* Els tres punts entre trajectes: sencers, i l'últim es difumina amb el fons. */
 .trip-leg-dots { height: 24px; background-size: 5px 8px; -webkit-mask-image: linear-gradient(to bottom, #000 45%, rgba(0,0,0,0.12) 100%); mask-image: linear-gradient(to bottom, #000 45%, rgba(0,0,0,0.12) 100%); }
-.trip-plan { align-self: center; padding: 11px 22px; font-size: 15px; border-radius: 999px; }
+/* «Programa el viatge»: transparent i en gris, perquè no es confongui amb
+   el requadre del bolo (lila), amb una icona de mapa. */
+.trip-plan {
+  all: unset; box-sizing: border-box; cursor: pointer; align-self: center;
+  display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px 9px 14px;
+  font-size: 14px; font-weight: 600; color: var(--text-dim);
+  border: 1px solid var(--border-input); border-radius: 999px; background: transparent;
+  transition: border-color .15s, color .15s;
+}
+.trip-plan:hover:not(:disabled) { color: var(--text); border-color: var(--text-faint); }
+.trip-plan:focus-visible { outline: 2px solid var(--text-faint); outline-offset: 2px; }
+.trip-plan:disabled { cursor: default; opacity: 0.6; }
+.trip-plan svg { width: 18px; height: 18px; flex: none; }
 /* Afegir un vehicle: es pot tornar enrere. */
 .te-progress-go { all: unset; display: contents; cursor: pointer; }
 .te-progress li:has(.te-progress-go) { cursor: pointer; }
@@ -8518,3 +8534,64 @@ button.te-place:hover b { text-decoration: underline; text-underline-offset: 3px
 .te-progress-go:focus-visible .te-progress-ic { outline: 2px solid var(--accent); outline-offset: 2px; }
 .te-foot-two { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
 .trip-time.none { color: var(--text-faint); font-weight: 600; }
+
+/* ============ Esdeveniments al mòbil: cada fila, una targeta ============ */
+@media (max-width: 640px) {
+  .concerts-list .t-head.ccols, .glow .t-head.ccols { display: none !important; }
+  .concerts-list .table-wrap.no-clip { background: none; border: 0; display: flex; flex-direction: column; gap: 10px; }
+  .t-row.ccols {
+    min-width: 0; display: grid; gap: 2px 10px; align-items: center;
+    grid-template-columns: minmax(0, 1fr) auto auto auto auto;
+    grid-template-areas:
+      "date date date date kind"
+      "city city city city city"
+      "venue venue venue venue venue"
+      "title title title title title"
+      "band band band band band"
+      "att status fdr paid del";
+    padding: 14px 16px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-card);
+  }
+  .t-row.ccols:last-child { border-bottom: 1px solid var(--border); }
+  .t-row.ccols > div { min-width: 0; }
+  .t-row.ccols .cc-c-date { grid-area: date; font-size: 13.5px; }
+  .t-row.ccols .cc-c-kind { grid-area: kind; justify-self: end; }
+  .t-row.ccols .cc-c-city { grid-area: city; font-size: 19px; font-family: 'Space Grotesk', sans-serif; margin-top: 4px; }
+  .t-row.ccols .cc-c-venue { grid-area: venue; font-weight: 500; color: var(--text-dim); font-size: 14px; }
+  .t-row.ccols .cc-c-title { grid-area: title; font-weight: 500; color: var(--text-dim); font-size: 14px; }
+  .t-row.ccols .cc-c-band { grid-area: band; font-size: 13.5px; }
+  .t-row.ccols .cc-c-empty { display: none; }
+  .t-row.ccols .cc-c-att { grid-area: att; justify-self: start; margin-top: 10px; text-align: left !important; }
+  .t-row.ccols .cc-c-att .cc-att { margin: 0 !important; }
+  .t-row.ccols .cc-c-status { grid-area: status; margin-top: 10px; }
+  .t-row.ccols .cc-c-fdr { grid-area: fdr; margin-top: 10px; }
+  .t-row.ccols .cc-c-paid { grid-area: paid; margin-top: 10px; }
+  .t-row.ccols .cc-c-del { grid-area: del; margin-top: 10px; }
+}
+
+/* La llegenda del mapa ampliat: què vol dir cada color de línia. */
+.trip-map-places li.trip-map-line-key { flex-direction: row; align-items: center; gap: 9px; padding: 5px 8px 5px 5px; color: var(--text); font-size: 13px; }
+.trip-map-line-swatch { flex: none; width: 26px; height: 4px; border-radius: 4px; box-shadow: 0 0 0 2px #12101f; }
+.trip-map-line-key + li:not(.trip-map-line-key) { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 4px; }
+
+/* Amagar i tornar a mostrar la llegenda del mapa ampliat. */
+.trip-map-legend-hide, .trip-map-legend-show { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text-dim); }
+/* A dalt de la llegenda oberta: «Llegenda» i la fletxa per plegar-la. */
+.trip-map-legend-hide { width: 100%; justify-content: space-between; padding: 4px 8px 6px 7px; border-radius: 7px; border-bottom: 1px solid var(--border); border-bottom-left-radius: 0; border-bottom-right-radius: 0; margin-bottom: 2px; }
+.trip-map-legend-hide:hover { background: oklch(1 0 0 / 0.06); }
+.trip-map-legend-hide:hover, .trip-map-legend-show:hover { color: var(--text); }
+.trip-map-legend-hide svg, .trip-map-legend-show svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.trip-map-legend-show { position: absolute; left: 10px; bottom: 10px; z-index: 3; padding: 8px 12px; color: var(--text); background: oklch(0.18 0.02 260 / 0.88); border: 1px solid var(--border-input); border-radius: 12px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.trip-map-legend-hide:focus-visible, .trip-map-legend-show:focus-visible { outline: 2px solid oklch(0.68 0.19 290 / 0.6); }
+
+/* «Tots» a «Qui hi va»: com els altres noms, amb una icona en lloc de la cara. */
+.te-chip.te-chip-all { padding-block: 4px; }
+.te-chip.te-chip-all i svg { width: 15px; height: 15px; }
+
+/* Eliminar el viatge: vermell, però només ressaltat (vora i text), no tot ple. */
+.cf-delete-btn.te-delete { background: oklch(0.62 0.2 25 / 0.08); color: oklch(0.74 0.16 25); border: 1px solid oklch(0.62 0.2 25 / 0.5); box-shadow: none; }
+.cf-delete-btn.te-delete:hover:not(:disabled) { background: oklch(0.62 0.2 25 / 0.16); border-color: oklch(0.62 0.2 25 / 0.75); color: oklch(0.8 0.14 25); }
+
+/* «Tota la ruta» a la llegenda: torna a enquadrar el recorregut sencer. */
+.trip-map-overview-ic { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--border-input); color: var(--text); }
+.trip-map-overview-ic svg { width: 15px; height: 15px; }
+.trip-map-overview { font-weight: 600; }
