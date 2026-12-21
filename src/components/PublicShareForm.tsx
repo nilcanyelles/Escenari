@@ -3,7 +3,7 @@
 import Icon from "@/components/Icon";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Vehicle, Contact } from "@/lib/types";
-import { isActuacioItem, isPlaceItem, type RouteSheet } from "@/lib/route-sheet";
+import { rsSectionStats, type RouteSheet } from "@/lib/route-sheet";
 import { formatDateFull, capitalize, today } from "@/lib/format";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import {
@@ -197,35 +197,8 @@ export default function PublicShareForm({ token, sections, recipientName, alread
   // Camps omplerts / a omplir de cada secció — mateix criteri que
   // RouteSheetEditor (vegeu sectionStats allà): compten files senceres
   // (contactes, horaris), no camps solts.
-  function sectionStats(section: RsSection): { filled: number; total: number } {
-    let total = 0, filled = 0;
-    const check = (v: unknown) => { total++; if (v && String(v).trim()) filled++; };
-    if (section === "lloc") rs.lloc.forEach((it) => {
-      // L'actuació és l'adreça del concert; un lloc, la seva adreça triada.
-      check(isActuacioItem(it) ? address : isPlaceItem(it) ? (it.address || it.link) : it.value);
-    });
-    else if (section === "contacts") rs.contacts.forEach((it) => {
-      total++;
-      if (it.role.trim() && it.name.trim() && it.phone.trim() && it.company.trim()) filled++;
-    });
-    else if (section === "schedule") rs.schedule.forEach((it) => {
-      const isConcertPhase = it.phase && it.phase.trim().toLowerCase() === "concert";
-      const start = isConcertPhase ? exactTime : it.start;
-      total++;
-      if (start.trim() || it.end.trim()) filled++;
-    });
-    else if (section === "hospitalitat") rs.hospitalitat.forEach((it) => {
-      total++;
-      if ((it.value && it.value.trim()) || it.included !== undefined) filled++;
-    });
-    else rs.tecnic.forEach((it) => {
-      const label = it.label && it.label.trim().toLowerCase();
-      total++;
-      if (label === "pantalla led") { if (it.included !== undefined) filled++; return; }
-      if ((it.value && it.value.trim()) || (label === "contra rider" && it.status === "aprovat")) filled++;
-    });
-    return { filled, total };
-  }
+  // El mateix criteri que l'editor i la fitxa (vegeu rsSectionChecks).
+  const sectionStats = (section: RsSection) => rsSectionStats(rs, section, { address, exactTime });
   function infoStats(): { filled: number; total: number } {
     let total = 0, filled = 0;
     const check = (v: unknown) => { total++; if (v && String(v).trim()) filled++; };
@@ -250,7 +223,7 @@ export default function PublicShareForm({ token, sections, recipientName, alread
   }
   function isComplete(section: Section): boolean {
     const st = statsFor(section);
-    return st.total > 0 && st.filled >= st.total;
+    return st.filled >= st.total; // 0/0: res a dir, complet
   }
 
   // Pàgina actual — es comença per la primera que encara no estigui completa.
@@ -406,7 +379,7 @@ export default function PublicShareForm({ token, sections, recipientName, alread
   function renderHead(section: Section) {
     const meta = PAGE_META[section];
     const st = statsFor(section);
-    const complete = st.total > 0 && st.filled >= st.total;
+    const complete = st.filled >= st.total;
     return (
       <>
         <div className="pf-card-head">

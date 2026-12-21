@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Concert, Vehicle, Contact } from "@/lib/types";
 import {
   type RouteSheet, type HospitalitatItem, type RouteSheetDefaults,
-  normalizeRouteSheet, rsIsComplete, rsCompletionPercent, stripSectionForDefault, rsItemHasContent, isActuacioItem, isPlaceItem,
+  normalizeRouteSheet, rsIsComplete, rsCompletionPercent, rsSectionStats, stripSectionForDefault, rsItemHasContent,
 } from "@/lib/route-sheet";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { saveRouteSheetAction, searchVenuesAction, addressFromMapsLinkAction, searchVenuesGoogleAction, getPlaceDetailsAction } from "@/app/(app)/concerts/actions";
@@ -86,43 +86,15 @@ export default function RouteSheetEditor({ concert, venue, city, onVenueCityChan
   // a fet quan hi ha totes les seves dades, una fase quan hi ha alguna
   // hora — així el comptador reflecteix "quantes files", no "quants
   // camps solts".
-  function sectionStats(section: Section): { filled: number; total: number } {
-    let total = 0, filled = 0;
-    const check = (v: unknown) => { total++; if (v && String(v).trim()) filled++; };
-    // "Adreça" i la fase "Concert" són camps compartits amb Informació
-    // general (vegeu més avall) — es comprova sempre el valor en directe,
-    // mai el que hi hagués desat abans de vincular-los.
-    if (section === "lloc") rsf.lloc.forEach((it) => {
-      // L'actuació és l'adreça del concert; un lloc, la seva adreça triada.
-      check(isActuacioItem(it) ? address : isPlaceItem(it) ? (it.address || it.link) : it.value);
-    });
-    else if (section === "contacts") rsf.contacts.forEach((it) => {
-      total++;
-      if (it.role.trim() && it.name.trim() && it.phone.trim() && it.company.trim()) filled++;
-    });
-    else if (section === "schedule") rsf.schedule.forEach((it) => {
-      const isConcertPhase = it.phase && it.phase.trim().toLowerCase() === "concert";
-      const start = isConcertPhase ? exactTime : it.start;
-      total++;
-      if (start.trim() || it.end.trim()) filled++;
-    });
-    else if (section === "hospitalitat") rsf.hospitalitat.forEach((it) => {
-      total++;
-      if ((it.value && it.value.trim()) || it.included !== undefined) filled++;
-    });
-    else rsf.tecnic.forEach((it) => {
-      const label = it.label && it.label.trim().toLowerCase();
-      total++;
-      if (label === "pantalla led") { if (it.included !== undefined) filled++; return; }
-      if ((it.value && it.value.trim()) || (label === "contra rider" && it.status === "aprovat")) filled++;
-    });
-    return { filled, total };
-  }
+  // Camps fets / camps a omplir de cada secció: el mateix criteri que la barra
+  // de dalt de la fitxa (vegeu rsSectionChecks). "Adreça" i la fase "Concert"
+  // són camps compartits amb Informació general: es compten en directe.
+  const sectionStats = (section: Section) => rsSectionStats(rsf, section, { address, exactTime });
   const [openSections, setOpenSections] = useState<Record<Section, boolean>>(() => {
     // La primera secció incompleta, oberta; la resta, plegades.
     const order: Section[] = ["lloc", "contacts", "schedule", "hospitalitat", "tecnic"];
     const out: Record<Section, boolean> = { lloc: false, contacts: false, schedule: false, hospitalitat: false, tecnic: false };
-    const firstIncomplete = order.find((s) => { const st = sectionStats(s); return st.total === 0 || st.filled < st.total; });
+    const firstIncomplete = order.find((s) => { const st = sectionStats(s); return st.filled < st.total; });
     out[firstIncomplete || "lloc"] = true;
     return out;
   });
@@ -296,7 +268,7 @@ export default function RouteSheetEditor({ concert, venue, city, onVenueCityChan
       </div>
       {sections.map((s) => {
         const open = !!openSections[s.key];
-        const complete = s.stats.total > 0 && s.stats.filled >= s.stats.total;
+        const complete = s.stats.filled >= s.stats.total; // 0/0: res a dir, complet
         return (
           <div key={s.key} className={"rs-fold" + (open ? " open" : "") + (complete ? " done" : "")}>
             <div

@@ -11,7 +11,7 @@ import { formatCurrency, formatDate, formatDateFull, formatDateLong, capitalize,
 import { bandColor, personPhotoDataUri, instrumentsFor, instrumentIconFor } from "@/lib/tags";
 import { instrumentIconKey } from "@/lib/instruments";
 import { InstrumentIcon } from "@/components/InstrumentPicker";
-import { rsCompletionPercent, withLiveAddress, withLiveConcertStart, type RouteSheet } from "@/lib/route-sheet";
+import { rsCompletionPercent, rsSectionChecks, type RouteSheet } from "@/lib/route-sheet";
 import { normalize } from "@/lib/text";
 import type { LinkedMember, BackupRequest } from "@/lib/group-data";
 import type { Rider, Setlist, RiderApproval } from "@/lib/material-types";
@@ -184,7 +184,7 @@ function Meter({ label, percent, missing, sectionCounts, onClick }: {
                 <div key={sc.section} className="cd-meter-tip-section-row">
                   <SectionIcon title={SHARE_SECTION_ICON_TITLE[sc.section]} size={13} />
                   <span>{SHARE_SECTION_LABELS[sc.section]}</span>
-                  <span className="cd-meter-tip-count" style={sc.total > 0 && sc.filled >= sc.total ? { color: "oklch(0.78 0.15 155)" } : undefined}>{sc.filled}/{sc.total}</span>
+                  <span className="cd-meter-tip-count" style={sc.filled >= sc.total ? { color: "oklch(0.78 0.15 155)" } : undefined}>{sc.filled}/{sc.total}</span>
                 </div>
               ))}
             </div>
@@ -288,45 +288,9 @@ function AttendanceMeter({ people, attendance, excluded, substitutes = {}, onCli
 // "Comparteix" el crida per secció (només les que l'enllaç de veres dona),
 // rsMissingList/rsFilledList (el Meter general) sumen les 5.
 function rsSectionTracking(c: Concert, section: RsSection): { filled: string[]; missing: string[] } {
-  const rs = c.routeSheet as {
-    lloc?: { label: string; value: string }[]; contacts?: { name: string }[];
-    schedule?: { phase: string; start: string; end: string }[];
-    hospitalitat?: { label: string; value: string; included?: boolean }[];
-    tecnic?: { label: string; value: string; included?: boolean; status?: string }[];
-  } | null;
-  const filled: string[] = [], missing: string[] = [];
-  if (!rs) return { filled, missing };
-  if (section === "lloc") {
-    withLiveAddress(rs.lloc, c.address).forEach((it) => {
-      if (!it.label) return;
-      (String(it.value || "").trim() ? filled : missing).push(it.label);
-    });
-  } else if (section === "contacts") {
-    ((rs.contacts || []).some((ct) => ct.name && ct.name.trim()) ? filled : missing).push("Contactes");
-  } else if (section === "schedule") {
-    withLiveConcertStart(rs.schedule, c.exactTime).forEach((it) => {
-      if (!it.phase) return;
-      (it.start ? filled : missing).push("Horari: " + it.phase);
-    });
-  } else if (section === "hospitalitat") {
-    // Un "sí"/"no" ja marcat, o un contrarider "aprovat", ja compten com a
-    // fets encara que no s'hi hagi escrit cap detall — mateix criteri que
-    // la barra de progrés.
-    (rs.hospitalitat || []).forEach((it) => {
-      if (!it.label) return;
-      const done = !!(it.value && String(it.value).trim()) || it.included !== undefined;
-      (done ? filled : missing).push(it.label);
-    });
-  } else {
-    (rs.tecnic || []).forEach((it) => {
-      if (!it.label) return;
-      const label = it.label.trim().toLowerCase();
-      if (label === "pantalla led") { (it.included !== undefined ? filled : missing).push(it.label); return; }
-      const done = !!(it.value && String(it.value).trim()) || (label === "contra rider" && it.status === "aprovat");
-      (done ? filled : missing).push(it.label);
-    });
-  }
-  return { filled, missing };
+  // El mateix criteri que el comptador de cada secció de l'editor.
+  const checks = rsSectionChecks(c.routeSheet as RouteSheet | null, section, { address: c.address, exactTime: c.exactTime });
+  return { filled: checks.filter((x) => x.done).map((x) => x.label), missing: checks.filter((x) => !x.done).map((x) => x.label) };
 }
 
 const ALL_RS_SECTIONS: RsSection[] = ["lloc", "contacts", "schedule", "hospitalitat", "tecnic"];
