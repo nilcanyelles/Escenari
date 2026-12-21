@@ -291,13 +291,31 @@ export async function tripLines(trips: Trip[], concerts: TripConcert[]): Promise
     if (!found.has(key)) found.set(key, locate(p));
     return found.get(key)!;
   };
-  const lines = await Promise.all(trips.flatMap((t) => t.transports.map(async (x): Promise<TripLine | null> => {
+  // Una sola ruta per trajecte, d'exemple (per anar-hi de debò hi ha l'enllaç
+  // al navegador): dos vehicles que fan el mateix trajecte no es tornen a
+  // dibuixar, ni la tornada que surt i arriba a menys de 5 km d'on surt i
+  // arriba una anada (es solaparien). Mana l'anada.
+  const ends = await Promise.all(trips.flatMap((t) => t.transports.map(async (x) => {
     const [from, to] = await Promise.all([where(meetingPoint(t, x, concerts)), where(arrivalPoint(t, x, concerts))]);
-    if (!from || !to) return null;
+    return { t, x, from, to };
+  })));
+  const SAME_KM = 0.1, RETURN_KM = 5;
+  const kept: { from: LatLon; to: LatLon }[] = [];
+  // Els mateixos dos extrems (en qualsevol sentit), amb el marge donat.
+  const twin = (a: { from: LatLon; to: LatLon }, b: { from: LatLon; to: LatLon }, km: number) =>
+    (haversineKm(a.from, b.from) <= km && haversineKm(a.to, b.to) <= km) || (haversineKm(a.from, b.to) <= km && haversineKm(a.to, b.from) <= km);
+  const unique = ends.filter((e): e is typeof e & { from: LatLon; to: LatLon } => !!e.from && !!e.to)
+    .sort((a, b) => Number(!!a.t.fromConcertId) - Number(!!b.t.fromConcertId))
+    .filter((e) => {
+      const km = e.t.fromConcertId && !e.t.toConcertId ? RETURN_KM : SAME_KM; // una tornada: 5 km
+      if (kept.some((k) => twin(e, k, km))) return false;
+      kept.push(e);
+      return true;
+    });
+  return Promise.all(unique.map(async ({ t, x, from, to }): Promise<TripLine> => {
     const road = isOwnVehicle(x.mode) ? await roadLine(from, to) : null;
     return { tripId: t.id, transportId: x.id, road: !!road, from, to, line: road || [[from.lon, from.lat], [to.lon, to.lat]] };
-  })));
-  return lines.filter((l): l is TripLine => !!l);
+  }));
 }
 
 // icon: la que porta el pin a dins (vegeu TripMap).

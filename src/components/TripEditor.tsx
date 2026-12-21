@@ -41,8 +41,12 @@ function isSpot(p: TripPlace, c: TripConcert | null): boolean {
 
 // El destí o un punt de trobada: lloc, dia i hora. Lligat a un esdeveniment, en
 // suggereix el lloc i es pot canviar a mà sense perdre l'enllaç.
-function PlaceField({ label, concertId, not, place, data, date, linkEvents, near: here = [], children, onChange }: {
+function PlaceField({ label, concertId, not, place, data, date, linkEvents, gigOnly = false, lloc = false, near: here = [], children, onChange }: {
   label: string; concertId: string | null; not?: string | null; // esdeveniment que no s'ha de suggerir
+  // El destí (o, en una tornada, la sortida) d'un bolo: només se'n suggereixen
+  // els llocs del seu full de ruta. Ni cases, ni el local, ni altres bolos.
+  gigOnly?: boolean;
+  lloc?: boolean; // només els llocs de l'apartat «Lloc» (el destí d'anada: sense l'allotjament)
   near?: TripPlace[]; // els llocs dels altres vehicles d'aquest viatge, primer de la llista
   place: TripPlace; data: BandTrips; date: string; linkEvents: boolean; children: ReactNode;
   onChange: (concertId: string | null, place: TripPlace) => void;
@@ -53,7 +57,8 @@ function PlaceField({ label, concertId, not, place, data, date, linkEvents, near
   // Només dins d'una ruta o gira se suggereixen els altres esdeveniments, per
   // enllaçar-los: el viatge d'un sol bolo no ve mai d'un altre bolo.
   const near = (d: string) => !date || Math.abs(Date.parse(d) - Date.parse(date)) <= 45 * 86400000;
-  const events = !linkEvents ? [] : data.concerts.filter((c) => c.id !== concertId && c.id !== not && c.status !== "cancel·lat" && near(c.date)).sort(compareConcerts)
+  const onlyGig = gigOnly && !!concert;
+  const events = !linkEvents || onlyGig ? [] : data.concerts.filter((c) => c.id !== concertId && c.id !== not && c.status !== "cancel·lat" && near(c.date)).sort(compareConcerts)
     .map((c) => ({
       key: c.id, label: `${formatDateShort(c.date)} · ${concertShortName(c)}`, sub: c.venue || undefined,
       pick: () => onChange(c.id, concertPlace(c)),
@@ -62,7 +67,7 @@ function PlaceField({ label, concertId, not, place, data, date, linkEvents, near
   // llocs del seu full de ruta (Pàrquing, Descàrrega, l'allotjament...).
   const lead = !concert ? [] : [
     ...(place.custom && own ? [{ key: "own", label: own.name, sub: own.address || undefined, pick: () => onChange(concertId, own) }] : []),
-    ...(concert.spots || []).map((s, i) => ({
+    ...(concert.spots || []).filter((s) => !(lloc && concert.hotel && s.address === concert.hotel.address)).map((s, i) => ({
       key: "spot" + i, label: s.name, sub: s.address || undefined,
       pick: () => onChange(concertId, { ...s, custom: true }),
     })),
@@ -70,7 +75,7 @@ function PlaceField({ label, concertId, not, place, data, date, linkEvents, near
   return (
     <div className="trip-place">
       <div className="trip-place-label">{label}</div>
-      <PlaceInputs place={shown} places={[...here.filter((p, i) => p.address && here.findIndex((q) => q.name === p.name && q.address === p.address) === i), ...data.places.filter((p) => !here.some((q) => q.name === p.name && q.address === p.address))]} lead={lead} extra={events} known={isUsablePlace(shown, concert) || isSpot(shown, concert)}
+      <PlaceInputs place={shown} places={onlyGig ? [] : [...here.filter((p, i) => p.address && here.findIndex((q) => q.name === p.name && q.address === p.address) === i), ...data.places.filter((p) => !here.some((q) => q.name === p.name && q.address === p.address))]} lead={lead} extra={events} known={isUsablePlace(shown, concert) || isSpot(shown, concert)}
         hint={concert && (place.custom
           ? <button type="button" className="trip-link" onClick={() => onChange(concertId, concertPlace(concert))}>Torna al lloc de l&apos;esdeveniment</button>
           : <span>Lloc de l&apos;esdeveniment del {formatDateShort(concert.date)}</span>)}
@@ -343,8 +348,8 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
 
         {back ? (
           // Cada vehicle diu quan surt: a dalt només hi ha d'on surt tothom.
-          <PlaceField label="Punt de partida" concertId={t.fromConcertId} place={t.from} data={data} date={t.date} linkEvents={false} onChange={(_, from) => set({ from })}>{null}</PlaceField>
-        ) : <PlaceField label="Destí" concertId={t.toConcertId} place={t.to} data={data} date={t.arriveDate} linkEvents={!!t.routeId} onChange={setDestination}>
+          <PlaceField label="Punt de partida" concertId={t.fromConcertId} place={t.from} data={data} date={t.date} linkEvents={false} gigOnly onChange={(_, from) => set({ from })}>{null}</PlaceField>
+        ) : <PlaceField label="Destí" concertId={t.toConcertId} place={t.to} data={data} date={t.arriveDate} linkEvents={!!t.routeId} gigOnly lloc onChange={setDestination}>
           <div className="trip-grid when">
             <div><label className="form-label" htmlFor="trip-d2">Dia</label><input id="trip-d2" type="date" className="field-input form-field" value={t.arriveDate}
               onChange={(e) => set({ arriveDate: e.target.value, transports: moveDeparts(t.arriveDate, e.target.value) })} /></div>
