@@ -428,7 +428,7 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
 
 
         <div className="trip-section"><label className="form-label">Notes</label><textarea className="field-input form-field" rows={3} placeholder="Parades, material que s'ha de carregar, bitllets…" value={t.notes} onChange={(e) => set({ notes: e.target.value })} /></div>
-        <div className="trip-credits">Adreces i rutes: ICGC · CartoCiudad CC-BY 4.0 scne.es · © OpenStreetMap</div>
+        <div className="trip-credits">Adreces i rutes: ICGC · OSRM (FOSSGIS) · CartoCiudad CC-BY 4.0 scne.es · © OpenStreetMap</div>
 
         <button type="button" role="switch" aria-checked={t.published} className={"trip-publish-switch" + (t.published ? " on" : "")} onClick={() => set({ published: !t.published })}>
           <span className="trip-switch" aria-hidden="true" />

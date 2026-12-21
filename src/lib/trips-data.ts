@@ -172,7 +172,28 @@ const roundMinutes = (min: number) => Math.max(5, Math.round(min / 5) * 5);
 
 type Road = { km: number; minutes: number; source: KmSource };
 
-// CartoCiudad (IGN): rutes reals per carretera dins d'Espanya, amb llicència
+// Router d'OpenStreetMap (OSRM al servidor de FOSSGIS, el mateix que fa servir
+// openstreetmap.org): respecta el sentit dels carrers i les prohibicions de
+// girar, cosa que CartoCiudad no fa dins de les poblacions. Es demana poc (els
+// km es desen amb el viatge i els traçats queden en memòria). El traçat arriba
+// en el mateix format comprimit que el de CartoCiudad.
+type OsmRoad = { meters: number; seconds: number; geom: string };
+async function osmRoad(a: LatLon, b: LatLon): Promise<OsmRoad | null> {
+  try {
+    const url = `https://routing.openstreetmap.de/routed-car/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=full`;
+    const res = await fetch(url, { headers: { "User-Agent": "Escenari (escenari.app)" }, signal: AbortSignal.timeout(10000) });
+    if (!res.ok) throw new Error("ha respost " + res.status);
+    const r = (await res.json()).routes?.[0];
+    if (!(r?.distance > 0) || !(r?.duration > 0) || typeof r.geometry !== "string") return null;
+    return { meters: r.distance, seconds: r.duration, geom: r.geometry };
+  } catch (err) { console.error("osmRoad:", err); return null; }
+}
+const osmRoute = async (a: LatLon, b: LatLon): Promise<Road | null> => {
+  const r = await osmRoad(a, b);
+  return r && { km: Math.round(r.meters / 1000), minutes: roundMinutes(r.seconds / 60), source: "ruta" };
+};
+
+// CartoCiudad (IGN), de reserva: rutes reals per carretera dins d'Espanya, amb llicència
 // CC-BY 4.0 (es poden desar, citant-ne l'origen). Amb un extrem fora
 // d'Espanya o sense camí per terra (les illes) respon found=false.
 async function cartoCiudad(a: LatLon, b: LatLon) {
@@ -216,7 +237,7 @@ const ROAD_KMH = 75;
 export async function roadDistance(from: TripPlace, to: TripPlace): Promise<Road | null> {
   const [a, b] = await Promise.all([locate(from), locate(to)]);
   if (!a || !b) return null;
-  const real = (await cartoCiudadRoute(a, b)) || (await orsRoute(a, b));
+  const real = (await osmRoute(a, b)) || (await cartoCiudadRoute(a, b)) || (await orsRoute(a, b));
   if (real) return real;
   const km = haversineKm(a, b) * ROAD_FACTOR;
   return { km: Math.round(km), minutes: roundMinutes((km / ROAD_KMH) * 60), source: "aprox" };
@@ -249,9 +270,11 @@ async function roadLine(a: LatLon, b: LatLon): Promise<[number, number][] | null
   const known = roadLines.get(key);
   if (known) return known;
   try {
-    const d = await cartoCiudad(a, b);
-    if (d.found !== "true" || typeof d.geom !== "string") return null;
-    const line = decodeLine(d.geom);
+    const osm = await osmRoad(a, b);
+    const d = osm ? null : await cartoCiudad(a, b);
+    const geom = osm ? osm.geom : d.found === "true" && typeof d.geom === "string" ? d.geom : null;
+    if (!geom) return null;
+    const line = decodeLine(geom);
     if (line.length < 2) return null;
     if (roadLines.size > 300) roadLines.clear();
     roadLines.set(key, line);
