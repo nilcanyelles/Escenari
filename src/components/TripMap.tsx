@@ -130,7 +130,7 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
       });
       m.touchZoomRotate.disableRotation();
       m.addControl(new gl.NavigationControl({ showCompass: false }), "top-right");
-      m.addControl(new gl.AttributionControl({ compact: true, customAttribution: "Rutes: CartoCiudad CC-BY 4.0 ign.es" }), "bottom-right");
+      m.addControl(new gl.AttributionControl({ compact: true, customAttribution: "Rutes: OSRM · FOSSGIS · CartoCiudad CC-BY 4.0 ign.es" }), "bottom-right");
       m.on("load", () => {
         if (!alive) return;
         window.clearTimeout(timer);
