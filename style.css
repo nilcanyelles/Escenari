@@ -8144,3 +8144,11 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
 /* El punt de trobada: només el punt i les fletxes, sense rodona al voltant. */
 .trip-map-place-dot.meet { background: none; box-shadow: none; color: #fff; }
 .trip-map-place-dot.meet svg { width: 24px; height: 24px; }
+
+/* L'allotjament: les zetes centrades a l'alçada de «Allotjament» (no a la línia
+   de base, que les deixava enlairades), i la xinxeta centrada amb l'adreça. */
+.trip-stay > summary.trip-end > .trip-stay-icon { align-self: start; height: 1.5em; line-height: 1; }
+.trip-stay > summary.trip-end > .trip-stay-icon svg { transform: translateY(3px); } /* al centre de les lletres, no de la línia */
+.trip-stay > summary.trip-end .trip-dest-place > b { line-height: 1.5; }
+.trip-stay-info .trip-gig-place { align-items: center; }
+.trip-stay-info .trip-gig-place > svg { margin-top: 0; }
