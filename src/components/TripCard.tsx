@@ -7,7 +7,7 @@ import { mapsHrefFor } from "@/lib/nav-app";
 import { normalize } from "@/lib/text";
 import {
   arrivalPoint, arrivalTime, assignmentOf, formatKm, isOwnVehicle, isReturn, meetingPoint, modeMeta, NOT_GOING, ON_OWN, formatMinutes, placeLabel, placeQuery, shiftTime, tripEnds, tripPeople, tripWarnings,
-  type Trip, type TripConcert, type TripGigPlace, type TripHotel, type TripPhase, type TripPlace, type TripTransport,
+  type Trip, type TripConcert, type TripHotel, type TripPhase, type TripPlace, type TripTransport,
 } from "@/lib/trips";
 
 // Ruta completa amb l'app de mapes triada. Waze no admet origen: hi obre el destí.
@@ -18,15 +18,12 @@ function directionsHref(navApp: string | undefined, from: string, to: string): s
   return `https://www.google.com/maps/dir/?api=1&origin=${a}&destination=${b}`;
 }
 
-const PLACE_ICON = { gig: "confetti", parking: "parking", place: "pin" } as const;
-
 // El lloc comú d'un viatge (el bolo, normalment): l'hora, el nom i l'adreça,
 // amb els horaris del full de ruta plegats. D'un bolo, el nom és el bolo i el
-// poble (encara que s'arribi al pàrquing) i, en desplegar-lo, hi ha els llocs
-// del full de ruta: l'actuació, el pàrquing i la resta, cadascun amb la seva icona.
-export function TripStop({ label, time, place, schedule = [], places = [], sub, navApp }: {
+// poble, encara que s'arribi al pàrquing: els llocs ja surten al mapa.
+export function TripStop({ label, time, place, schedule = [], sub }: {
   label: string; time: string; place: TripPlace; schedule?: TripPhase[];
-  places?: TripGigPlace[]; sub?: string; navApp?: string; // sub: la línia de sota el nom, en lloc de l'adreça
+  sub?: string; // la línia de sota el nom, en lloc de l'adreça
 }) {
   const name = placeLabel(place), address = sub ?? placeQuery(place);
   const row = (
@@ -35,25 +32,15 @@ export function TripStop({ label, time, place, schedule = [], places = [], sub, 
       <span className="trip-dest-place"><b>{name}</b>{address && address !== name && <span className="t-dim trip-address">{address}</span>}</span>
     </>
   );
-  if (!schedule.length && !places.length) return <div className="trip-dest trip-end">{row}</div>;
+  if (!schedule.length) return <div className="trip-dest trip-end">{row}</div>;
   return (
     <details className="trip-dest">
       <summary className="trip-end">{row}</summary>
-      {places.length > 0 && (
-        <div className="trip-schedule trip-gig-places">
-          {places.map((p, i) => (
-            <div key={i} className={"trip-gig-place " + p.kind}>
-              <Icon name={PLACE_ICON[p.kind]} />
-              <span><b>{p.label}</b> <a className="trip-address-link" href={mapsHrefFor(navApp, p.address)} target="_blank" rel="noreferrer">{p.address}</a></span>
-            </div>
-          ))}
-        </div>
-      )}
-      {schedule.length > 0 && <div className="trip-schedule">
+      <div className="trip-schedule">
         {schedule.map((p, i) => (
           <div key={i} className={"trip-phase" + (p.highlight ? " hl" : "")}><span>{p.start}{p.end ? ` – ${p.end}` : ""}</span><b>{p.phase}</b></div>
         ))}
-      </div>}
+      </div>
     </details>
   );
 }
@@ -159,7 +146,7 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
     const approx = x.kmSource === "aprox" ? "Estimació a partir de la distància en línia recta" : undefined;
     const foldDetails = (
       <div className="trip-facts">
-        {placeQ && <div className="trip-fact"><Icon name="pin" /><span className="sr-only">{placeName}: </span><span>{placeQ}</span></div>}
+        {placeQ && placeQ !== place.name && <div className="trip-fact trip-fact-plain"><span className="sr-only">{placeName}: </span><span>{placeQ}</span></div>}
         {foldWhen && <div className="trip-fact"><Icon name="calendar" /><span>{foldWhen.charAt(0).toUpperCase() + foldWhen.slice(1)}</span></div>}
         {x.km != null && <div className="trip-fact" title={approx}><Icon name="road" /><span className="sr-only">Distància: </span><span>{x.kmSource === "aprox" ? "≈ " : ""}{x.km} km</span></div>}
         {!!x.minutes && <div className="trip-fact"><Icon name="clock" /><span className="sr-only">Durada: </span><span>aprox. {formatMinutes(x.minutes)}</span></div>}

@@ -539,7 +539,6 @@ export default function PublicShareForm({ token, sections, recipientName, alread
               });
             })()}
             <button type="button" className="rs-add-btn" onClick={() => addItem("lloc")}>+ Afegeix camp</button>
-            <LlocNotesField value={rs.llocNotes || ""} onChange={(v) => setRs((r) => ({ ...r, llocNotes: v }))} />
           </div>
         </fieldset>
       );
@@ -681,6 +680,11 @@ export default function PublicShareForm({ token, sections, recipientName, alread
           )}
         </div>
         {counterError && <div className="pf-error" style={{ marginTop: 8 }}>{counterError}</div>}
+        {/* Detalls: un apartat extra al final, opcional (no compta per completar). */}
+        <fieldset disabled={locked.lloc} className="pf-section-fieldset pf-notes">
+          <div className="pf-notes-title"><SectionIcon title="Detalls" /> Detalls</div>
+          <LlocNotesField value={rs.llocNotes || ""} onChange={(v) => setRs((r) => ({ ...r, llocNotes: v }))} />
+        </fieldset>
       </div>
     );
   }

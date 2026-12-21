@@ -266,12 +266,11 @@ export default function RouteSheetPreviewDoc({ concert }: { concert: Concert }) 
         </div>
       </div>
 
-      {(llocLines.some(Boolean) || llocNotes || contactsHtml) && (
+      {(llocLines.some(Boolean) || contactsHtml) && (
         <div style={{ display: "flex", alignItems: "flex-start", gap: 14, marginBottom: 11 }}>
-          {(llocLines.some(Boolean) || llocNotes) && (
+          {llocLines.some(Boolean) && (
             <Box title="Lloc" flexStyle={{ flex: "4 1 0" }}>
               {llocLines}
-              {llocNotes && <div style={{ whiteSpace: "pre-line", marginTop: 4 }}>{llocNotes}</div>}
             </Box>
           )}
           {contactsHtml && <Box title="Contactes" flexStyle={{ flex: "6 1 0" }}>{contactsHtml}</Box>}
@@ -316,6 +315,12 @@ export default function RouteSheetPreviewDoc({ concert }: { concert: Concert }) 
         <div style={{ display: "flex", alignItems: "flex-start", gap: 14, marginBottom: 11 }}>
           {hospLines.length > 0 && <Box title="Hospitalitat">{hospLines}</Box>}
           {tecLines.some(Boolean) && <Box title="Detalls tècnics">{tecLines}</Box>}
+        </div>
+      )}
+
+      {llocNotes && (
+        <div style={{ display: "flex", marginBottom: 11 }}>
+          <Box title="Detalls"><div style={{ whiteSpace: "pre-line" }}>{llocNotes}</div></Box>
         </div>
       )}
 

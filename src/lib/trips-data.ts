@@ -8,7 +8,7 @@ import { defaultRouteSheet, isActuacioItem, isPlaceItem, llocKind, normalizeRout
 import { geocodeCitiesCached, haversineKm, type LatLon } from "./geocode";
 import {
   arrivalPoint, canSeeTrip, cleanPlace, compareTrips, concertPeople, concertPlace, EMPTY_PLACE, isOwnVehicle, isVerified, meetingPoint,
-  type BandTrips, type KmSource, type Trip, type TripConcert, type TripGigPlace, type TripHotel, type TripPhase, type TripPlace,
+  type BandTrips, type KmSource, type Trip, type TripConcert, type TripHotel, type TripPhase, type TripPlace,
 } from "./trips";
 
 function dateStr(d: Date | string): string {
@@ -58,18 +58,6 @@ export function routeSheetSpots(raw: Partial<RouteSheet> | null): TripPlace[] {
   return out;
 }
 
-// Els llocs del full de ruta amb adreça, per desplegar-los al bolo dels viatges:
-// primer l'actuació (amb l'adreça del bolo), després el pàrquing i la resta.
-export function routeSheetPlaces(raw: Partial<RouteSheet> | null, gigAddress: string): TripGigPlace[] {
-  const real = (a?: string) => { const t = (a || "").trim(); return t && !/^https?:\/\//i.test(t) ? t : ""; };
-  const out: TripGigPlace[] = gigAddress.trim() ? [{ kind: "gig", label: "Actuació", address: gigAddress.trim() }] : [];
-  if (!raw || !Array.isArray(raw.lloc)) return out;
-  const rs = normalizeRouteSheet(raw as RouteSheet, {});
-  const rest = rs.lloc.filter((it) => isPlaceItem(it) && real(it.address))
-    .map((it): TripGigPlace => ({ kind: llocKind(it.label) === "parking" ? "parking" : "place", label: (it.label || "").trim() || "Lloc", address: real(it.address) }));
-  return [...out, ...rest.filter((p) => p.kind === "parking"), ...rest.filter((p) => p.kind !== "parking")];
-}
-
 // L'allotjament del full de ruta, si n'hi ha (no descartat amb la creu i amb
 // nom o adreça).
 export function routeSheetHotel(raw: Partial<RouteSheet> | null): TripHotel | null {
@@ -104,7 +92,6 @@ export async function getTripConcerts(bandId: string): Promise<TripConcert[]> {
     id: r.id, bandId: r.band_id, date: dateStr(r.date), time: r.time || "", exactTime: r.exact_time || "",
     venue: r.venue || "", city: r.city || "", address: r.address || "", title: r.festa_entitat || "",
     status: r.status, kind: r.kind || "bolo", arrival: routeSheetArrival(r.route_sheet), spots: routeSheetSpots(r.route_sheet), hotel: routeSheetHotel(r.route_sheet),
-    places: routeSheetPlaces(r.route_sheet, concertPlace({ venue: r.venue || "", address: r.address || "", city: r.city || "", kind: r.kind || "bolo" }).address),
     schedule: routeSheetSchedule(r.route_sheet, { time: r.time || "", exactTime: r.exact_time || "", kind: r.kind || "bolo" }),
     people: concertPeople(b, {
       kind: r.kind || "bolo", invited: r.invited || [], attendance: r.attendance || {},

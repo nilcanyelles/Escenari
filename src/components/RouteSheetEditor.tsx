@@ -220,9 +220,7 @@ export default function RouteSheetEditor({ concert, venue, city, onVenueCityChan
   // Per defecte s'obre la primera secció incompleta; la resta, plegades.
   const sections: { key: Section; title: string; stats: { filled: number; total: number }; body: React.ReactNode; addLabel: string; footer?: React.ReactNode }[] = [
     { key: "lloc", title: "Lloc", stats: sectionStats("lloc"), addLabel: "+ Afegeix camp",
-      body: <div className="rs-repeater" data-rs-section="lloc">{fieldRows("lloc", rsf.lloc)}</div>,
-      // A baix de tot del Lloc, els detalls de tots els llocs junts.
-      footer: <LlocNotesField value={rsf.llocNotes || ""} onChange={(v) => setRsf((r) => ({ ...r, llocNotes: v }))} /> },
+      body: <div className="rs-repeater" data-rs-section="lloc">{fieldRows("lloc", rsf.lloc)}</div> },
     { key: "contacts", title: "Contactes", stats: sectionStats("contacts"), addLabel: "+ Afegeix contacte",
       body: <div className="rs-repeater" data-rs-section="contacts">{contactRows}</div> },
     { key: "schedule", title: "Horaris", stats: sectionStats("schedule"), addLabel: "+ Afegeix fase",
@@ -243,6 +241,7 @@ export default function RouteSheetEditor({ concert, venue, city, onVenueCityChan
     { key: "tecnic", title: "Detalls tècnics", stats: sectionStats("tecnic"), addLabel: "+ Afegeix camp",
       body: <div className="rs-repeater" data-rs-section="tecnic">{fieldRows("tecnic", rsf.tecnic)}</div> },
   ];
+  const [notesOpen, setNotesOpen] = useState(() => !!(rsf.llocNotes || "").trim());
   const allOpen = sections.every((s) => openSections[s.key]);
   const sectionOrder: Section[] = ["lloc", "contacts", "schedule", "hospitalitat", "tecnic"];
   // "Desa" d'una secció: com que tot ja es desa sol en editar qualsevol
@@ -295,6 +294,24 @@ export default function RouteSheetEditor({ concert, venue, city, onVenueCityChan
           </div>
         );
       })}
+      {/* Detalls: un apartat extra a baix de tot, opcional — no compta per
+          completar el full de ruta. Es desa com llocNotes. */}
+      <div className={"rs-fold rs-fold-extra" + (notesOpen ? " open" : "")}>
+        <div className="rs-fold-head" role="button" tabIndex={0} aria-expanded={notesOpen}
+          onClick={() => setNotesOpen((v) => !v)}
+          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setNotesOpen((v) => !v); } }}>
+          <span className="rs-fold-icon"><SectionIcon title="Detalls" /></span>
+          <span className="rs-fold-title">Detalls</span>
+          <span className="rs-fold-chevron" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 6 15 12 9 18"></polyline></svg>
+          </span>
+        </div>
+        {notesOpen && (
+          <div className="rs-fold-body">
+            <LlocNotesField value={rsf.llocNotes || ""} onChange={(v) => setRsf((r) => ({ ...r, llocNotes: v }))} />
+          </div>
+        )}
+      </div>
       {pendingRemove && (
         <ConfirmDialog
           title="Eliminar aquest camp?"

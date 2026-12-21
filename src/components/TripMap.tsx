@@ -47,7 +47,7 @@ const GIG_LILAC = "#a490ff"; // oklch(0.72 0.16 290), el color dels bolos
 // Icones de dins dels pins (traços de 24×24, com les de components/Icon.tsx).
 const PIN_ICONS = {
   parking: "",
-  hotel: "M2 4v16 M2 8h18a2 2 0 0 1 2 2v10 M2 17h20 M6 8v9",
+  hotel: "M13 5h6l-6 7h6 M5 13h5l-5 6h5", // unes zetes de dormir, com al recorregut
   gig: "M5.8 11.3 2 22l10.7-3.79 M4 3h.01 M22 8h.01 M15 2h.01 M22 20h.01 M22 2l-2.24.75a2.9 2.9 0 0 0-1.96 3.12c.1.86-.57 1.63-1.45 1.63h-.38c-.86 0-1.6.6-1.76 1.44L14 10 M22 13l-.82-.33c-.86-.34-1.82.2-1.98 1.11c-.11.7-.72 1.22-1.43 1.22H17 M11 2l.33.82c.34.86-.2 1.82-1.11 1.98C9.52 4.9 9 5.52 9 6.23V7 M11 13c1.93 1.93 2.83 4.17 2 5-.83.83-3.07-.07-5-2-1.93-1.93-2.83-4.17-2-5 .83-.83 3.07.07 5 2Z",
 };
 const PIN_INK = "#1a1433";
@@ -141,8 +141,12 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [] }: {
         // L'actuació, en el lila dels bolos i més gran; els llocs amb icona,
         // prou grans perquè s'hi vegi.
         for (const name of Object.keys(PIN_ICONS) as (keyof typeof PIN_ICONS)[]) m.addImage(name, pinIcon(name), { pixelRatio: 2 });
-        m.addLayer({ id: "pins", type: "circle", source: "places", layout: { "circle-sort-key": ["case", ["get", "gig"], 2, ["has", "extra"], 0, 1] }, paint: { "circle-radius": ["case", ["get", "gig"], 12, ["has", "icon"], 10, 5], "circle-color": ["case", ["get", "gig"], GIG_LILAC, ["has", "extra"], "#f0b45c", "#151a24"], "circle-stroke-color": "#fff", "circle-stroke-width": 2.5 } });
-        m.addLayer({ id: "pin-icons", type: "symbol", source: "places", filter: ["has", "icon"] as FilterSpecification, layout: { "icon-image": ["get", "icon"], "icon-size": ["case", ["get", "gig"], 0.66, 0.56], "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-sort-key": ["case", ["get", "gig"], 2, 1] } });
+        m.addLayer({ id: "pins", type: "circle", source: "places", filter: ["!", ["get", "gig"]] as FilterSpecification, layout: { "circle-sort-key": ["case", ["get", "gig"], 2, ["has", "extra"], 0, 1] }, paint: { "circle-radius": ["case", ["get", "gig"], 12, ["has", "icon"], 10, 5], "circle-color": ["case", ["get", "gig"], GIG_LILAC, ["has", "extra"], "#f0b45c", "#151a24"], "circle-stroke-color": "#fff", "circle-stroke-width": 2.5 } });
+        m.addLayer({ id: "pin-icons", type: "symbol", source: "places", filter: ["all", ["has", "icon"], ["!", ["get", "gig"]]] as FilterSpecification, layout: { "icon-image": ["get", "icon"], "icon-size": ["case", ["get", "gig"], 0.66, 0.56], "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-sort-key": ["case", ["get", "gig"], 2, 1] } });
+        // L'actuació, en capes a sobre de les altres: amb el mapa allunyat, si els
+        // punts es tapen, mana ella; en apropar-s'hi, es veuen tots.
+        m.addLayer({ id: "pins-gig", type: "circle", source: "places", filter: ["get", "gig"] as FilterSpecification, layout: { "circle-sort-key": ["case", ["get", "gig"], 2, ["has", "extra"], 0, 1] }, paint: { "circle-radius": ["case", ["get", "gig"], 12, ["has", "icon"], 10, 5], "circle-color": ["case", ["get", "gig"], GIG_LILAC, ["has", "extra"], "#f0b45c", "#151a24"], "circle-stroke-color": "#fff", "circle-stroke-width": 2.5 } });
+        m.addLayer({ id: "pin-icons-gig", type: "symbol", source: "places", filter: ["all", ["has", "icon"], ["get", "gig"]] as FilterSpecification, layout: { "icon-image": ["get", "icon"], "icon-size": ["case", ["get", "gig"], 0.66, 0.56], "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-sort-key": ["case", ["get", "gig"], 2, 1] } });
         // L'última capa és la que té preferència: els noms del fons li fan lloc.
         m.addLayer({
           id: "pin-names", type: "symbol", source: "places",

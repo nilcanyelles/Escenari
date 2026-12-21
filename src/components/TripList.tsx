@@ -30,15 +30,15 @@ export default function TripList({ trips, data, navApp, actions, onEdit, opening
   const gigStop = (there: Trip | null, back: Trip | null, only?: TripConcert) => {
     const e = there || back ? tripEnds((there || back)!, data.concerts) : null;
     const gig = only || (there ? e!.toConcert : e!.fromConcert);
-    // D'un bolo, el nom del bolo i el poble, encara que s'arribi al pàrquing:
-    // els llocs (actuació, pàrquing…) surten en desplegar-lo.
+    // D'un bolo, el nom del bolo i el poble, encara que s'arribi al pàrquing.
+    // En desplegar-lo, només els horaris: els llocs ja són al mapa.
     const place = gig ? concertPlace(gig) : e ? (there ? e.to : e.from) : concertPlace(only!);
     const hotel = gig?.hotel?.stay ? gig.hotel : null;
     return (
       <div className="trip-gig">
         {there && <div className="trip-leg"><Down /></div>}
         <TripStop label="Arribada" time={there ? arrivalTime(there, data.concerts) : gig ? defaultArrival(gig).time : ""} place={place}
-          schedule={gig?.schedule} places={gig?.places} sub={gig ? "" : undefined} navApp={navApp} />
+          schedule={gig?.schedule} sub={gig ? "" : undefined} />
         {hotel && gig && <>
           <div className="trip-leg"><Down /></div>
           <StayStop hotel={hotel} navApp={navApp} onRemove={onStay && (() => onStay(gig.id, false))} />
