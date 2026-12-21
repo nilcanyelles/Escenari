@@ -106,7 +106,7 @@ export async function getTripConcerts(bandId: string): Promise<TripConcert[]> {
 // publicats que fa (i els esdeveniments, rutes i gires que hi surten).
 export async function getBandTrips(bandId: string, access: BandAccess): Promise<BandTrips> {
   const [bandRes, concerts, tripRes, routeRes, tourRes, team] = await Promise.all([
-    db().query("select name, members, crew, vehicles from bands where id=$1", [bandId]),
+    db().query("select name, members, crew, vehicles, color1, color2 from bands where id=$1", [bandId]),
     getTripConcerts(bandId),
     db().query("select * from trips where band_id=$1 order by date", [bandId]),
     db().query("select id, band_id, tour_id, name from routes where band_id=$1 order by created_at", [bandId]),
@@ -143,7 +143,7 @@ export async function getBandTrips(bandId: string, access: BandAccess): Promise<
   const vehicles: string[] = ((band?.vehicles || []) as { type?: string; brand?: string; color?: string; plate?: string }[])
     .map((v) => [v.brand || v.type, v.color, v.plate].filter(Boolean).join(" · ")).filter(Boolean);
   return {
-    bandId, bandName: band?.name || "", canEdit, myName: access.memberName, people,
+    bandId, bandName: band?.name || "", ...(band?.color1 ? { colors: [band.color1, band.color2 || band.color1] as [string, string] } : {}), canEdit, myName: access.memberName, people,
     vehicles: canEdit ? vehicles : [],
     defaultBase: canEdit ? lastBase?.from || EMPTY_PLACE : EMPTY_PLACE, places: canEdit ? places.slice(0, 30) : [],
     concerts: visibleConcerts, trips, routes, tours,

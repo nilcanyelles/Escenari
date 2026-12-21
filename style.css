@@ -8350,11 +8350,7 @@ button.te-place:hover b { text-decoration: underline; text-underline-offset: 3px
 .trip-person-photo { max-width: none; aspect-ratio: 1; }
 
 /* Capçalera: com el pòster del bolo a l'inici del grup. */
-.te-poster.cd-poster { all: unset; box-sizing: border-box; position: relative; z-index: 0; display: block; width: 100%; cursor: pointer; text-align: center; padding: 26px 18px 18px; border-radius: 20px; border: 1px solid var(--border-soft);
-  background: radial-gradient(120% 160% at 20% 0%, color-mix(in oklab, #8b7bff 30%, transparent), transparent 55%), radial-gradient(120% 160% at 90% 100%, color-mix(in oklab, #8b7bff 18%, transparent), transparent 60%), var(--bg-card); }
-.te-poster.cd-poster:hover { border-color: oklch(0.68 0.19 290 / 0.5); }
-.te-poster.cd-poster:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.te-poster > span { display: block; }
+.te-poster.cd-poster { margin: 0; flex: none; padding: 26px 18px 20px; border-radius: 20px; }
 .te-poster .cd-poster-kicker { margin-bottom: 6px; }
 .te-poster .cd-poster-title { font-size: clamp(28px, 6vw, 44px); margin-bottom: 4px; }
 .te-poster .cd-poster-date { margin: 8px 0 0; font-size: 16px; }
@@ -8406,3 +8402,34 @@ button.te-place:hover b { text-decoration: underline; text-underline-offset: 3px
 .te-progress-ok svg { width: 12px; height: 12px; stroke-width: 3; }
 .te-progress-label { font-size: 12px; font-weight: 600; color: var(--text-faint); }
 .te-progress li.now .te-progress-label, .te-progress li.done .te-progress-label { color: var(--text-dim); }
+
+/* Editor de viatges, tanda 4: parades, rodes per triar l'hora, la ruta clicable. */
+.te-poster .cd-poster-date-short { font-size: 18px; margin: 6px 0 0; }
+.te-steps li:has(.te-stop-x) { grid-template-columns: 54px 24px minmax(0, 1fr) 30px; }
+.te-stop-x { all: unset; box-sizing: border-box; cursor: pointer; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: var(--text-faint); }
+.te-stop-x:hover { background: oklch(1 0 0 / 0.07); color: var(--text-dim); }
+.te-stop-x:focus-visible { outline: 2px solid var(--accent); }
+.te-stop-x svg { width: 14px; height: 14px; }
+.te-stepper output { font-size: 34px; }
+.te-stepper button:disabled { opacity: 0.35; cursor: default; }
+/* La bombolla de l'hora: el resultat destacat a sota del càlcul. */
+.te-tip-sum { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: var(--lilac-bg); display: grid; gap: 2px; }
+.te-tip-sum > span { font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
+.te-tip-sum b { font: 700 24px/1.1 'Space Grotesk', sans-serif; font-variant-numeric: tabular-nums; color: var(--accent-text); }
+.te-tip-sum small { font-size: 12.5px; color: var(--text-dim); }
+/* Rodes de dia, hora i minuts. */
+.te-roll { position: relative; display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 4px; height: 180px; border-radius: 14px; background: var(--bg-card-2); border: 1px solid var(--border-input); overflow: hidden; margin-bottom: 8px; }
+.te-roll.two { grid-template-columns: 1fr 1fr; }
+.te-roll::before { content: ""; position: absolute; left: 6px; right: 6px; top: 72px; height: 36px; border-radius: 10px; background: var(--lilac-bg); pointer-events: none; }
+.te-roll::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(var(--bg-card-2), transparent 30%, transparent 70%, var(--bg-card-2)); }
+.te-roll-col { position: relative; height: 180px; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain; outline: none; }
+.te-roll-col::-webkit-scrollbar { display: none; }
+.te-roll-col:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); border-radius: 12px; }
+.te-roll-pad { height: 72px; }
+.te-roll-item { height: 36px; display: grid; place-items: center; scroll-snap-align: center; font-variant-numeric: tabular-nums; font-size: 17px; color: var(--text-faint); cursor: pointer; white-space: nowrap; }
+.te-roll-item.on { color: var(--text); font-weight: 700; }
+.te-tip .te-roll { margin: 0; }
+.te-tip { max-height: calc(100dvh - 16px); overflow-y: auto; }
+.te-tip .te-calc div:last-child:not(:first-child) { border-top: 0; margin-top: 0; padding-top: 3px; }
+/* El tic de l'adreça comprovada, a la mateixa mida de lletra que el camp. */
+.trip-suggest .rs-address-tick { font-size: 16px; font-family: inherit; }
