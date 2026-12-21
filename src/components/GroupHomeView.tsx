@@ -6,8 +6,8 @@ import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import type { Band, Concert } from "@/lib/types";
-import { formatCurrency, formatDate, formatDateShort, formatDateFull, capitalize, formatConcertTime, formatDateWeekdayNum, timePeriodFor } from "@/lib/format";
-import DayPartIcon from "@/components/DayPartIcon";
+import { formatCurrency, formatDate, formatDateShort, formatDateFull, capitalize, formatConcertTime } from "@/lib/format";
+import { PosterDate } from "@/components/DayPartIcon";
 import { tagColors, bandPhotoDataUri, personPhotoDataUri, personPhotoDataUriColored, instrumentsFor, instrumentIconFor } from "@/lib/tags";
 import type { LinkedMember, BackupRequest } from "@/lib/group-data";
 import type { Rider, Setlist, BandEditor } from "@/lib/material-types";
@@ -25,7 +25,7 @@ import type { MemberPerms, Vehicle, SocialStats, SocialPlatform, Formation, Cont
 import type { ContactInteraction } from "@/lib/contacts-data";
 import ContactesView from "@/components/ContactesView";
 import { SOCIAL_PLATFORMS, PLATFORM_META, FOLLOWERS_KEY, isTracked, formatNumber, formatHeroNumber } from "@/lib/social-history";
-import { normalizeRouteSheet, withLiveConcertStart, type RouteSheet } from "@/lib/route-sheet";
+import { normalizeRouteSheet, type RouteSheet } from "@/lib/route-sheet";
 import GroupAppearanceModal from "@/components/GroupAppearanceModal";
 import DiaTopActions from "@/components/DiaTopActions";
 import GigTrips from "@/components/GigTrips";
@@ -277,11 +277,7 @@ function NextGigPoster({ c, base, band, setlists, songs, canEditSetlists, canEdi
           {c.city && <div className="cd-poster-title">{c.city.split(",")[0]}</div>}
           {/* Les ubicacions i l'horari ja són al mapa i al dia de bolo: aquí,
               només la data curta i el tram del dia (o l'hora exacta). */}
-          <div className="cd-poster-date cd-poster-date-short">
-            <span>{formatDateWeekdayNum(c.date)}</span>
-            {(c.exactTime || timePeriodFor(c.time || "")) && <span aria-hidden="true">—</span>}
-            {c.exactTime ? <span>{c.exactTime}</span> : c.time && timePeriodFor(c.time) ? <DayPartIcon period={timePeriodFor(c.time)!} /> : null}
-          </div>
+          <PosterDate date={c.date} time={c.time} exactTime={c.exactTime} />
         </>
       ) : (
         <>

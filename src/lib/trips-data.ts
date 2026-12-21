@@ -319,7 +319,8 @@ export async function tripLines(trips: Trip[], concerts: TripConcert[]): Promise
 }
 
 // icon: la que porta el pin a dins (vegeu TripMap).
-export type MapSpot = { at: [number, number]; label: string; icon?: "gig" | "parking" | "hotel" };
+// query: l'adreça, per obrir-la amb l'app de navegació.
+export type MapSpot = { at: [number, number]; label: string; icon?: "gig" | "parking" | "hotel"; query?: string };
 
 
 // On és un esdeveniment i els altres llocs del seu full de ruta (descàrrega,
@@ -345,16 +346,18 @@ export async function concertPlaces(id: string): Promise<{ spot: MapSpot | null;
     const p = typeof it.lat === "number" && typeof it.lon === "number" && it.address?.trim() ? { lat: it.lat, lon: it.lon }
       : it.address?.trim() ? await find(it.address.trim())
       : it.link ? near(await linkCoords(it.link)) : null;
-    return p ? { at: [p.lon, p.lat], label, ...(icon ? { icon } : {}) } : null;
+    const query = it.address?.trim() || it.link || "";
+    return p ? { at: [p.lon, p.lat], label, ...(icon ? { icon } : {}), ...(query ? { query } : {}) } : null;
   });
   const hotel = rs.hospitalitat.find((h) => (h.label || "").trim().toLowerCase() === "allotjament");
   const hotelQ = hotel && hotel.included !== false ? (hotel.location || hotel.value || "").trim() : "";
   const hotelAt = hotel && typeof hotel.lat === "number" && typeof hotel.lon === "number" && (hotel.location || "").trim() ? { lat: hotel.lat, lon: hotel.lon } : null;
-  if (hotelQ) wanted.push((hotelAt ? Promise.resolve(near(hotelAt)) : find(hotelQ)).then((p): MapSpot | null => (p ? { at: [p.lon, p.lat], label: "Allotjament", icon: "hotel" } : null)));
+  if (hotelQ) wanted.push((hotelAt ? Promise.resolve(near(hotelAt)) : find(hotelQ)).then((p): MapSpot | null => (p ? { at: [p.lon, p.lat], label: "Allotjament", icon: "hotel", query: hotelQ } : null)));
   // Un lloc al mateix punt que el bolo no cal repetir-lo.
   const same = (s: MapSpot) => gig && Math.abs(s.at[0] - gig.lon) < 1e-4 && Math.abs(s.at[1] - gig.lat) < 1e-4;
   const extras = (await Promise.all(wanted)).filter((s): s is MapSpot => !!s && !same(s));
-  return { spot: gig && { at: [gig.lon, gig.lat], label: "Actuació", icon: "gig" }, extras };
+  const gigQuery = [c.venue, c.address, c.city].map((v) => String(v || "").trim()).filter(Boolean).join(", ");
+  return { spot: gig && { at: [gig.lon, gig.lat], label: "Actuació", icon: "gig", query: gigQuery }, extras };
 }
 
 // Només el que cal a l'inici del grup: els viatges dels propers esdeveniments

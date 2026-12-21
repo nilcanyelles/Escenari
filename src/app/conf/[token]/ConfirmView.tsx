@@ -8,6 +8,7 @@ import { respondConfAction, listBackupCandidatesAction, proposeSubstituteAction,
 import { logoBox } from "@/lib/logo";
 import { personPhotoDataUri } from "@/lib/tags";
 import { normalize } from "@/lib/text";
+import { PosterDate } from "@/components/DayPartIcon";
 import { formatDateFull, capitalize, formatConcertTime, timePeriodFor, WEEKDAY_FULL, MONTH_ABBR } from "@/lib/format";
 import type { Concert, Band, Formation } from "@/lib/types";
 import type { Setlist } from "@/lib/material-types";
@@ -18,7 +19,6 @@ import RouteSheetPreview from "@/components/RouteSheetPreview";
 import { KIND_META } from "@/components/CalendariView";
 import { TimePeriodIcon } from "@/components/TimePeriodBubble";
 import { SetlistButton } from "@/components/GroupHomeView";
-import { normalizeRouteSheet, withLiveConcertStart, type RouteSheet } from "@/lib/route-sheet";
 
 function kindOf(c: Concert): string {
   return c.kind && KIND_META[c.kind] ? c.kind : "bolo";
@@ -355,10 +355,6 @@ export default function ConfirmView({ token, single, allFuture, band, concerts, 
     const [rsOpen, setRsOpen] = useState(false);
     const [shareOpen, setShareOpen] = useState(false);
     const [shareCopied, setShareCopied] = useState(false);
-    const rs = normalizeRouteSheet(c.routeSheet as RouteSheet | null, c);
-    const phases = withLiveConcertStart(rs.schedule, c.exactTime).filter((p) => p.phase && p.start);
-    const concertPhase = phases.find((p) => p.phase.trim().toLowerCase() === "concert");
-    const callPhase = phases.find((p) => p !== concertPhase);
     const dayFull = capitalize(formatDateFull(c.date));
     const isBolo = !c.kind || c.kind === "bolo";
     function shareText() {
@@ -374,22 +370,7 @@ export default function ConfirmView({ token, single, allFuture, band, concerts, 
         {isBolo ? (
           <>
             {c.city && <div className="cd-poster-title">{c.city.split(",")[0]}</div>}
-            {c.venue && (
-              <a
-                className="cd-poster-place" target="_blank" rel="noopener"
-                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([c.venue, c.address, c.city].filter(Boolean).join(", "))}`}
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-                {c.venue}
-              </a>
-            )}
-            <div className="cd-poster-date">{dayFull}{c.exactTime ? ` — ${c.exactTime}` : c.time ? ` — ${formatConcertTime(c.time)}` : ""}</div>
-            {(callPhase || concertPhase) && (
-              <div className="bento-next-sched">
-                {callPhase && <div className={"bento-next-sched-row" + (callPhase.highlight ? " hl" : "")}><span>{callPhase.phase}</span><b>{callPhase.start}</b></div>}
-                {concertPhase && <div className={"bento-next-sched-row" + (concertPhase.highlight ? " hl" : "")}><span>{concertPhase.phase}</span><b>{concertPhase.start}</b></div>}
-              </div>
-            )}
+            <PosterDate date={c.date} time={c.time} exactTime={c.exactTime} />
           </>
         ) : (
           <>

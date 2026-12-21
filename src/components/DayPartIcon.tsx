@@ -22,3 +22,17 @@ export default function DayPartIcon({ period, size = 22 }: { period: string; siz
     </span>
   );
 }
+
+// La línia de la data dels pòsters del bolo: "DT 05/01/2027 — 20:30", o amb
+// la icona del tram del dia si no hi ha hora exacta.
+import { formatDateWeekdayNum, timePeriodFor } from "@/lib/format";
+export function PosterDate({ date, time, exactTime }: { date: string; time?: string; exactTime?: string }) {
+  const period = !exactTime && time ? timePeriodFor(time) : null;
+  return (
+    <div className="cd-poster-date cd-poster-date-short">
+      <span>{formatDateWeekdayNum(date)}</span>
+      {(exactTime || period) && <span aria-hidden="true">—</span>}
+      {exactTime ? <span>{exactTime}</span> : period ? <DayPartIcon period={period} /> : null}
+    </div>
+  );
+}
