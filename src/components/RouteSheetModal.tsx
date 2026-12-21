@@ -188,7 +188,7 @@ export default function RouteSheetModal({ concert, onClose, onOpenPreview, conta
 
   // ---- Schedule ----
   const phaseRows = rsf.schedule.map((ph, i) => (
-    <div key={i} className="rs-phase-row" {...dragHandlers("schedule", i)}>
+    <div key={i} className={"rs-phase-row" + (ph.highlight ? " hl" : "")} {...dragHandlers("schedule", i)}>
       <DragHandle onDragStart={() => setDragInfo({ section: "schedule", index: i })} />
       <input className={"field-input" + (ph.highlight ? " rs-phase-hl" : "")} type="text" placeholder="Fase" value={ph.phase}
         onChange={(e) => updateSection("schedule", (arr) => arr.map((x, xi) => xi === i ? { ...x, phase: e.target.value } : x))} />

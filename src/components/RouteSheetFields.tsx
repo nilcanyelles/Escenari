@@ -84,6 +84,9 @@ export function SectionIcon({ title, size = 15 }: { title: string; size?: number
       style={{ flex: "none" }} dangerouslySetInnerHTML={{ __html: path }} />
   );
 }
+export function TickIcon() {
+  return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>;
+}
 export function XIcon() {
   return <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>;
 }
@@ -350,13 +353,19 @@ export function CheckedAddressField({ value, verified, placeholder = "Adreça", 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search, linkAction]);
   const shown = open && search.trim().length >= 3 && !isLink;
+  const ok = !!value.trim() && verified && !link;
   return (
     <div className="rs-checked-address">
       <div className="rs-address-line">
       <div style={{ position: "relative", flex: 1, minWidth: 0 }}>
-        <input className="field-input" type="text" autoComplete="off" placeholder={placeholder} value={value} aria-label={placeholder}
+        <input className={"field-input" + (ok ? " rs-address-ok" : "")} type="text" autoComplete="off" placeholder={placeholder} value={value} aria-label={placeholder}
+          title={ok ? okText : undefined}
           onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
           onChange={(e) => { setSearch(e.target.value); setOpen(true); onText(e.target.value); }} />
+        {/* Comprovada: un tic verd just després del text (una còpia invisible del
+            text el col·loca al seu lloc), en comptes d'un avís a sota. */}
+        {ok && <span className="rs-address-tick" aria-hidden="true"><span className="rs-address-tick-text">{value}</span><TickIcon /></span>}
+        {ok && <span className="sr-only">{okText}</span>}
         {shown && (
           // Sense el preventDefault, clicar un resultat faria perdre el focus i
           // la llista es tancaria abans de triar-lo.
@@ -376,9 +385,7 @@ export function CheckedAddressField({ value, verified, placeholder = "Adreça", 
       </div>
       {link === "busy" ? <div className="rs-address-hint">Llegint l&apos;enllaç de Google Maps…</div>
         : link === "fail" ? <div className="rs-address-hint warn">No s&apos;ha pogut treure l&apos;adreça de l&apos;enllaç. Escriu-la i tria-la de la llista.</div>
-        : value.trim() && (verified
-        ? <div className="rs-address-hint ok">{okText}</div>
-        : <div className="rs-address-hint warn">Tria l&apos;adreça de la llista per comprovar-la.</div>)}
+        : value.trim() && !verified && <div className="rs-address-hint warn">Tria l&apos;adreça de la llista per comprovar-la.</div>}
     </div>
   );
 }
@@ -801,7 +808,7 @@ export function PhaseRow({ item, exactTime, onExactTimeChange, onChange, onRemov
 }) {
   const isConcertPhase = item.phase && item.phase.trim().toLowerCase() === "concert";
   return (
-    <div className="rs-phase-row" {...dragProps}>
+    <div className={"rs-phase-row" + (item.highlight ? " hl" : "")} {...dragProps}>
       {dragProps && <DragHandle onDragStart={dragProps.onDragStart} />}
       <input className={"field-input" + (item.highlight ? " rs-phase-hl" : "")} type="text" placeholder="Fase" value={item.phase} onChange={(e) => onChange({ phase: e.target.value })} />
       {isConcertPhase ? (
@@ -822,8 +829,8 @@ export function PhaseRow({ item, exactTime, onExactTimeChange, onChange, onRemov
 export function PhaseHighlight({ on, phase, onChange }: { on: boolean; phase: string; onChange: (v: boolean) => void }) {
   return (
     <button type="button" className={"rs-mini-btn rs-phase-hl-btn" + (on ? " on" : "")} aria-pressed={on}
-      title={on ? "Ressaltada: surt en negreta. Clica per treure-ho." : "Ressalta aquesta fase (sortirà en negreta)"}
-      aria-label={`Ressalta ${phase || "aquesta fase"}`} onClick={() => onChange(!on)}>B</button>
+      title={on ? "Ressaltada: surt en negreta i en lila. Clica per treure-ho." : "Ressalta aquesta fase (sortirà en negreta i en lila)"}
+      aria-label={`Ressalta ${phase || "aquesta fase"}`} onClick={() => onChange(!on)}><Icon name="exclamation" size={16} /></button>
   );
 }
 

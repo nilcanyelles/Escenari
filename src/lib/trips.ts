@@ -129,6 +129,10 @@ export type TripInput = Omit<Trip, "id"> & { id: string | null };
 
 export type TripPhase = { phase: string; start: string; end: string; highlight?: boolean };
 
+// Els llocs del full de ruta d'un esdeveniment, per desplegar-los al recorregut:
+// l'actuació (confeti), el pàrquing (P) i la resta (Descàrrega, Plantada…).
+export type TripGigPlace = { kind: "gig" | "parking" | "place"; label: string; address: string };
+
 // L'allotjament del full de ruta d'un esdeveniment, per al recorregut dels
 // viatges. "stay": s'hi queden a dormir (surt entre el bolo i la tornada).
 export type TripHotel = {
@@ -155,6 +159,7 @@ export type TripConcert = {
   // per triar-los com a destí d'un viatge.
   spots?: TripPlace[];
   hotel?: TripHotel | null; // l'allotjament del full de ruta, si n'hi ha
+  places?: TripGigPlace[];
   schedule: TripPhase[]; // horaris del full de ruta que ja tenen hora
   people: string[]; // convocats (i suplents)
 };

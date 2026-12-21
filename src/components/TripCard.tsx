@@ -6,8 +6,8 @@ import { capitalize, formatDateFull, formatDateShort } from "@/lib/format";
 import { mapsHrefFor } from "@/lib/nav-app";
 import { normalize } from "@/lib/text";
 import {
-  arrivalPoint, arrivalTime, assignmentOf, formatKm, isOwnVehicle, isReturn, meetingPoint, modeMeta, NOT_GOING, ON_OWN, placeLabel, placeQuery, shiftTime, tripEnds, tripPeople, tripWarnings,
-  type Trip, type TripConcert, type TripHotel, type TripPhase, type TripPlace, type TripTransport,
+  arrivalPoint, arrivalTime, assignmentOf, formatKm, isOwnVehicle, isReturn, meetingPoint, modeMeta, NOT_GOING, ON_OWN, formatMinutes, placeLabel, placeQuery, shiftTime, tripEnds, tripPeople, tripWarnings,
+  type Trip, type TripConcert, type TripGigPlace, type TripHotel, type TripPhase, type TripPlace, type TripTransport,
 } from "@/lib/trips";
 
 // Ruta completa amb l'app de mapes triada. Waze no admet origen: hi obre el destí.
@@ -18,49 +18,69 @@ function directionsHref(navApp: string | undefined, from: string, to: string): s
   return `https://www.google.com/maps/dir/?api=1&origin=${a}&destination=${b}`;
 }
 
+const PLACE_ICON = { gig: "confetti", parking: "parking", place: "pin" } as const;
+
 // El lloc comú d'un viatge (el bolo, normalment): l'hora, el nom i l'adreça,
-// amb els horaris del full de ruta plegats.
-export function TripStop({ label, time, place, schedule = [] }: { label: string; time: string; place: TripPlace; schedule?: TripPhase[] }) {
-  const name = placeLabel(place), address = placeQuery(place);
+// amb els horaris del full de ruta plegats. D'un bolo, el nom és el bolo i el
+// poble (encara que s'arribi al pàrquing) i, en desplegar-lo, hi ha els llocs
+// del full de ruta: l'actuació, el pàrquing i la resta, cadascun amb la seva icona.
+export function TripStop({ label, time, place, schedule = [], places = [], sub, navApp }: {
+  label: string; time: string; place: TripPlace; schedule?: TripPhase[];
+  places?: TripGigPlace[]; sub?: string; navApp?: string; // sub: la línia de sota el nom, en lloc de l'adreça
+}) {
+  const name = placeLabel(place), address = sub ?? placeQuery(place);
   const row = (
     <>
       <span className="trip-time"><span className="sr-only">{label}: </span>{time || "--:--"}</span>
-      <span className="trip-dest-place"><b>{name}</b>{address !== name && <span className="t-dim trip-address">{address}</span>}</span>
+      <span className="trip-dest-place"><b>{name}</b>{address && address !== name && <span className="t-dim trip-address">{address}</span>}</span>
     </>
   );
-  if (!schedule.length) return <div className="trip-dest trip-end">{row}</div>;
+  if (!schedule.length && !places.length) return <div className="trip-dest trip-end">{row}</div>;
   return (
     <details className="trip-dest">
       <summary className="trip-end">{row}</summary>
-      <div className="trip-schedule">
+      {places.length > 0 && (
+        <div className="trip-schedule trip-gig-places">
+          {places.map((p, i) => (
+            <div key={i} className={"trip-gig-place " + p.kind}>
+              <Icon name={PLACE_ICON[p.kind]} />
+              <span><b>{p.label}</b> <a className="trip-address-link" href={mapsHrefFor(navApp, p.address)} target="_blank" rel="noreferrer">{p.address}</a></span>
+            </div>
+          ))}
+        </div>
+      )}
+      {schedule.length > 0 && <div className="trip-schedule">
         {schedule.map((p, i) => (
           <div key={i} className={"trip-phase" + (p.highlight ? " hl" : "")}><span>{p.start}{p.end ? ` – ${p.end}` : ""}</span><b>{p.phase}</b></div>
         ))}
-      </div>
+      </div>}
     </details>
   );
 }
 
 // La nit a l'allotjament, al recorregut dels viatges d'un bolo: sense hora (s'hi
-// va quan es pot), amb un llit; en desplegar-la, tot el que en diu el full de ruta.
+// va quan es pot), amb unes zetes de dormir; en desplegar-la, tot el que en diu
+// el full de ruta, amb l'adreça un sol cop. La creu de la dreta la treu.
 export function StayStop({ hotel: h, navApp, onRemove }: { hotel: TripHotel; navApp?: string; onRemove?: () => void }) {
-  const yesNo = (v?: boolean) => (v === true ? "Sí" : v === false ? "No" : "");
+  const yesNo = (v?: boolean, more = "") => v === true ? <span className="trip-yes"><Icon name="check" /><span className="sr-only">Sí</span>{more && ` ${more}`}</span>
+    : v === false ? <span className="trip-no"><Icon name="x" /><span className="sr-only">No</span></span> : "";
   const rows: [string, ReactNode][] = ([
     ["Check-in", h.checkIn], ["Check-out", h.checkOut],
-    ["Esmorzar", h.breakfast === true && h.breakfastTime ? `Sí, a les ${h.breakfastTime}` : yesNo(h.breakfast)],
+    ["Esmorzar", yesNo(h.breakfast, h.breakfastTime ? `a les ${h.breakfastTime}` : "")],
     ["Pàrquing", yesNo(h.parking)],
     ["Telèfon", h.phone && <a href={`tel:${h.phone.replace(/\s/g, "")}`}>{h.phone}</a>],
   ] as [string, ReactNode][]).filter(([, v]) => !!v);
   return (
     <details className="trip-dest trip-stay">
       <summary className="trip-end">
-        <span className="trip-time trip-stay-icon" title="Allotjament"><Icon name="bed" /><span className="sr-only">Allotjament</span></span>
-        <span className="trip-dest-place"><b>{h.name || "Allotjament"}</b>{h.address && h.address !== h.name && <span className="t-dim trip-address">{h.address}</span>}</span>
+        <span className="trip-time trip-stay-icon"><Icon name="sleep" /></span>
+        <span className="trip-dest-place"><b>Allotjament</b>{h.name && <span className="t-dim trip-address">{h.name}</span>}</span>
+        {onRemove && <button type="button" className="trip-stay-remove" title="Treu la nit a l'allotjament" aria-label="Treu la nit a l'allotjament"
+          onClick={(e) => { e.preventDefault(); e.stopPropagation(); onRemove(); }}><Icon name="x" /></button>}
       </summary>
       <div className="trip-schedule trip-stay-info">
-        {h.address && <a className="trip-link" href={mapsHrefFor(navApp, h.address)} target="_blank" rel="noreferrer"><Icon name="pin" /> {h.address}</a>}
+        {h.address && <a className="trip-gig-place" href={mapsHrefFor(navApp, h.address)} target="_blank" rel="noreferrer"><Icon name="pin" /><span className="trip-address-link">{h.address}</span></a>}
         {rows.map(([k, v]) => <div key={k} className="trip-phase"><span>{k}</span><b>{v}</b></div>)}
-        {onRemove && <div><button type="button" className="trip-link" onClick={onRemove}>Treu la nit a l&apos;allotjament</button></div>}
       </div>
     </details>
   );
@@ -132,6 +152,19 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
         {km && <div className="trip-km" title={x.kmSource === "aprox" ? "Estimació a partir de la distància en línia recta" : undefined}>{km}</div>}
       </>
     );
+    // Desplegat (a la llista plegada): cada cosa amb la seva icona, i sense l'hora
+    // de sortida, que ja surt a dalt; només el dia, si no és el de la capçalera,
+    // i l'arribada d'un bitllet si a dalt no hi surt.
+    const foldWhen = [day && `surt el ${day}`, !back && x.arriveTime && `arriba a les ${x.arriveTime}`].filter(Boolean).join(" · ");
+    const approx = x.kmSource === "aprox" ? "Estimació a partir de la distància en línia recta" : undefined;
+    const foldDetails = (
+      <div className="trip-facts">
+        {placeQ && <div className="trip-fact"><Icon name="pin" /><span className="sr-only">{placeName}: </span><span>{placeQ}</span></div>}
+        {foldWhen && <div className="trip-fact"><Icon name="calendar" /><span>{foldWhen.charAt(0).toUpperCase() + foldWhen.slice(1)}</span></div>}
+        {x.km != null && <div className="trip-fact" title={approx}><Icon name="road" /><span className="sr-only">Distància: </span><span>{x.kmSource === "aprox" ? "≈ " : ""}{x.km} km</span></div>}
+        {!!x.minutes && <div className="trip-fact"><Icon name="clock" /><span className="sr-only">Durada: </span><span>aprox. {formatMinutes(x.minutes)}</span></div>}
+      </div>
+    );
     const rest = (
       <>
         <div className="trip-people">
@@ -152,25 +185,25 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
       </>
     );
     const seatsNote = x.seats ? `${riders.length} de ${x.seats} places` : "";
+    const seatsShort = x.seats ? `${riders.length}/${x.seats}` : "";
     // L'hora al costat del lloc: a l'anada, quan se surt del punt de trobada; a
     // la tornada (que ja diu a dalt quan se surt), quan s'arriba al punt
     // d'arribada: la del bitllet o, en cotxe, la sortida més la durada per carretera.
     const eta = back ? x.arriveTime || (x.departTime && x.minutes != null ? shiftTime(x.departDate, x.departTime, x.minutes)?.time || "" : "") : "";
     const time = back ? eta : x.departTime;
     const timeLabel = back ? "Arribada estimada: " : "Sortida: ";
-    // Plegat: l'hora al costat del lloc i la icona al costat del nom del
-    // vehicle. La resta, en desplegar-lo.
+    // Plegat: a dalt, la icona i el nom del vehicle; a sota, l'hora al costat
+    // del lloc. La resta, en desplegar-lo.
     if (fold) return (
       <details key={x.id} className={"trip-transport trip-fold" + (mine === x.id ? " mine" : "")}>
         <summary className="trip-fold-head">
+          <span className="trip-transport-icon" aria-hidden="true"><Icon name={m.icon} /></span>
+          <span className="trip-transport-name">{x.name || m.label}{seatsShort && <span className="trip-seat-count" title={seatsNote}> {seatsShort}</span>}</span>
           <span className="trip-time" title={back && eta ? "Hora estimada d'arribada" : undefined}><span className="sr-only">{timeLabel}</span>{time || "--:--"}</span>
           {placeLine}
-          <span className="trip-transport-icon" aria-hidden="true"><Icon name={m.icon} /></span>
-          <span className="trip-transport-name">{x.name || m.label}</span>
         </summary>
         <div className="trip-transport-main trip-fold-body">
-          {(x.name || seatsNote) && <div className="trip-transport-name">{m.label}{seatsNote && <span className="t-dim"> · {seatsNote}</span>}</div>}
-          {details}
+          {foldDetails}
           {rest}
         </div>
       </details>
