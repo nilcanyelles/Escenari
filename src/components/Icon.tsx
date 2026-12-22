@@ -35,7 +35,7 @@ const PATHS = {
   building: <><rect x="5" y="2" width="14" height="20" rx="2" /><path d="M9 22v-4h6v4" /><path d="M9 6h.01" /><path d="M15 6h.01" /><path d="M9 10h.01" /><path d="M15 10h.01" /><path d="M9 14h.01" /><path d="M15 14h.01" /></>,
   alert: <><path d="M10.290 3.860L1.820 18a2 2 0 0 0 1.710 3h16.940a2 2 0 0 0 1.710-3L13.710 3.860a2 2 0 0 0-3.420 0z" /><path d="M12 9v4" /><path d="M12 17h.01" /></>,
   barrier: <><rect x="2" y="6" width="20" height="8" rx="1" /><path d="M17 14v7" /><path d="M7 14v7" /><path d="M17 3v3" /><path d="M7 3v3" /><path d="M10 14L2.300 6.300" /><path d="M14 6l7.700 7.700" /><path d="M8 6l8 8" /></>,
-  map: <><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6" /><path d="M8 2v16" /><path d="M16 6v16" /></>,
+  map: <><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21 3 6" /><path d="M9 3v15" /><path d="M15 6v15" /></>,
   pin: <><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></>,
   film: <><rect x="2" y="2" width="20" height="20" rx="2" /><path d="M7 2v20" /><path d="M17 2v20" /><path d="M2 12h20" /><path d="M2 7h5" /><path d="M2 17h5" /><path d="M17 17h5" /><path d="M17 7h5" /></>,
   image: <><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.500" cy="8.500" r="1.500" /><path d="M21 15l-5-5L5 21" /></>,

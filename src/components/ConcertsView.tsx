@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import AttTooltipBox, { type AttTooltipState } from "@/components/AttTooltipBox";
 import { createPortal } from "react-dom";
 import Dropdown from "@/components/Dropdown";
 import { useRouter, usePathname } from "next/navigation";
@@ -20,7 +21,6 @@ const KIND_PLURAL: Record<string, string> = { bolo: "Bolos", assaig: "Assajos", 
 // perdent l'estat local de cada fila i saltant l'scroll. Amb aquest
 // mini pub/sub, mostrar/amagar el tooltip només actualitza aquest petit
 // component propi.
-type AttTooltipState = { rect: DOMRect; content: React.ReactNode } | null;
 let attTooltipListeners: ((s: AttTooltipState) => void)[] = [];
 function emitAttTooltip(s: AttTooltipState) { attTooltipListeners.forEach((l) => l(s)); }
 function AttTooltipPortal() {
@@ -29,13 +29,11 @@ function AttTooltipPortal() {
     attTooltipListeners.push(setState);
     return () => { attTooltipListeners = attTooltipListeners.filter((l) => l !== setState); };
   }, []);
-  if (!state || typeof document === "undefined") return null;
-  return createPortal(
-    <div className="cc-att-tooltip cc-att-tooltip-portal" style={{ top: state.rect.bottom + 8, left: state.rect.left + state.rect.width / 2 }}>
-      {state.content}
-    </div>,
-    document.body
-  );
+  const stateRef = useRef<AttTooltipState>(null);
+  stateRef.current = state;
+  const close = useCallback(() => { stateRef.current?.onClosed?.(); setState(null); }, []);
+  if (!state) return null;
+  return <AttTooltipBox state={state} onClose={close} />;
 }
 // Quan el grup encara no té cap esdeveniment: tota la pàgina queda a les fosques
 // menys el botó "+ Nou esdeveniment" (mesurat amb getBoundingClientRect, perquè
@@ -170,8 +168,8 @@ export function DeleteConcertBtn({ id, label, kind, onDeleted }: { id: string; l
         aria-label={`Eliminar ${kindLabel}`}
         onClick={(e) => { e.stopPropagation(); setOpen(true); }}
       >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-          <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
+        <svg className="del-trash" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 6h18" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /><path d="M10 11v6" /><path d="M14 11v6" />
         </svg>
       </button>
       {open && (
@@ -302,6 +300,12 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
     const statusSaveTimerRef = useRef<number | undefined>(undefined);
     const [attHovering, setAttHovering] = useState(false);
     const attBarRef = useRef<HTMLDivElement | null>(null);
+    // Al mòbil: primer toc obre la llista, segon toc (o el botó) canvia la resposta.
+    const attTouchRef = useRef(false);
+    function showAttTip(el: HTMLElement) {
+      setAttHovering(true);
+      emitAttTooltip({ anchor: el, content: attTooltipContentNow(), interactive: attTouchRef.current, onClosed: () => setAttHovering(false) });
+    }
     const displayStatus = statusOverride ?? c.status;
     const sc = statusColors(displayStatus);
     const isSelected = modal?.concertId === c.id;
@@ -373,6 +377,9 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
             ))}
             {attPendingNames.map((n) => <span key={n} className="cd-att-bubble pending"><HourglassIcon />{n}</span>)}
           </div>
+          {attTouchRef.current && iAmConvoked && (
+            <button type="button" className="cc-att-tooltip-change" onClick={(e) => { e.stopPropagation(); setAttHovering(false); emitAttTooltip(null); setAttEditingLocal(true); }}>Canvia la meva resposta</button>
+          )}
         </>
       );
     }
@@ -381,7 +388,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
     // comptes d'esperar un nou "mouseenter" (que no sempre arriba si el
     // cursor no es mou, p. ex. en clicar Hi seré/No hi seré).
     useEffect(() => {
-      if (attHovering && attBarRef.current) emitAttTooltip({ rect: attBarRef.current.getBoundingClientRect(), content: attTooltipContentNow() });
+      if (attHovering && attBarRef.current) showAttTip(attBarRef.current);
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [attHovering, attOverride]);
     return (
@@ -441,12 +448,15 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
               ref={attBarRef}
               className="cc-att" style={iAmConvoked ? { cursor: "pointer", margin: "0 auto" } : { margin: "0 auto" }}
               title={iAmConvoked ? "Toca per canviar la teva resposta" : undefined}
-              onClick={iAmConvoked ? (e) => { e.stopPropagation(); setAttHovering(false); emitAttTooltip(null); setAttEditingLocal(true); } : undefined}
-              onMouseEnter={(e) => {
-                setAttHovering(true);
-                emitAttTooltip({ rect: e.currentTarget.getBoundingClientRect(), content: attTooltipContentNow() });
+              onPointerDown={(e) => { attTouchRef.current = e.pointerType !== "mouse"; }}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (attTouchRef.current && !attHovering) { showAttTip(e.currentTarget); return; }
+                if (!iAmConvoked) { if (attTouchRef.current) { setAttHovering(false); emitAttTooltip(null); } return; }
+                setAttHovering(false); emitAttTooltip(null); setAttEditingLocal(true);
               }}
-              onMouseLeave={() => { setAttHovering(false); emitAttTooltip(null); }}
+              onPointerEnter={(e) => { if (e.pointerType === "mouse") { attTouchRef.current = false; showAttTip(e.currentTarget); } }}
+              onPointerLeave={(e) => { if (e.pointerType === "mouse") { setAttHovering(false); emitAttTooltip(null); } }}
             >
               <div className="cc-att-track">
                 <div className="cc-att-fill" style={{ width: attYesPct + "%", background: "oklch(0.72 0.15 155)" }}></div>
@@ -501,6 +511,8 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
                 }}
               >
                 {displayPaid ? <PaidCheckIcon /> : <PaidCrossIcon />}
+                {/* Només a les targetes del mòbil (style.css): el text al costat de la icona. */}
+                <span className="cc-paid-label">{displayPaid ? "Cobrat" : "Pendent de cobrar"}</span>
               </button>
               <span className="cc-paid-tooltip">{formatCurrency(paidAmount)}</span>
             </span>
