@@ -40,6 +40,49 @@ function AttTooltipPortal() {
 // la llum hi caigui de veres sigui quina sigui la mida de la finestra). No tapa
 // res: tot es pot clicar, i al primer clic o tecla la pàgina s'il·lumina.
 const SPOT_MARGIN = 14;
+// Botó que no es mou de la pantalla: té el seu lloc a la barra de filtres
+// (a la dreta), i en fer scroll es queda enganxat a dalt a la dreta, just
+// sota la capçalera. Es dibuixa a <body> perquè cap contenidor amb
+// transform/filtre li canviï la referència del «fixed».
+function FloatingSlot({ slotRef, children }: { slotRef: React.RefObject<HTMLSpanElement>; children: React.ReactNode }) {
+  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
+  useEffect(() => {
+    let raf = 0;
+    const place = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const slot = slotRef.current;
+        if (!slot) return;
+        const r = slot.getBoundingClientRect();
+        let headerBottom = 0;
+        for (const sel of [".page-header", ".mobile-head"]) {
+          const h = document.querySelector<HTMLElement>(sel);
+          if (h && getComputedStyle(h).display !== "none") headerBottom = Math.max(headerBottom, h.getBoundingClientRect().bottom);
+        }
+        const vw = document.documentElement.clientWidth;
+        setPos({ top: Math.max(r.top, Math.max(0, headerBottom) + 12), right: Math.max(12, vw - r.right) });
+      });
+    };
+    place();
+    window.addEventListener("scroll", place, { passive: true, capture: true });
+    window.addEventListener("resize", place);
+    const ro = new ResizeObserver(place);
+    if (slotRef.current?.parentElement) ro.observe(slotRef.current.parentElement);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", place, { capture: true });
+      window.removeEventListener("resize", place);
+      ro.disconnect();
+    };
+  }, [slotRef]);
+  return (
+    <>
+      <span ref={slotRef} className="ev-fab-slot" aria-hidden="true" />
+      {pos && createPortal(<div className="ev-fab-wrap" style={{ top: pos.top, right: pos.right }}>{children}</div>, document.body)}
+    </>
+  );
+}
+
 function EmptySpotlight({ targetRef }: { targetRef: React.RefObject<HTMLElement | null> }) {
   const [box, setBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
   const [lit, setLit] = useState(false);
@@ -632,9 +675,9 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
         {/* Al músic, només als grups on és Admin (com crear un bolo). */}
         {(isMgr || importBands.length > 0) && <button className="btn-outline" onClick={() => setImportOpen(true)} title="Importa concerts des d'un Excel (amb plantilla)">Importa</button>}
         {canCreate && (
-          <span ref={newEventBtnRef} style={{ position: "relative", display: "inline-block" }}>
-            <NewEventButton bands={creatableBands ?? bands} selectedBandId={selectedBandId} allowBolo={allowBolo ?? isMgr} defaultDate={today} detailBase={detailBase} />
-          </span>
+          <FloatingSlot slotRef={newEventBtnRef}>
+            <NewEventButton round bands={creatableBands ?? bands} selectedBandId={selectedBandId} allowBolo={allowBolo ?? isMgr} defaultDate={today} detailBase={detailBase} />
+          </FloatingSlot>
         )}
         {canCreate && concerts.length === 0 && <EmptySpotlight targetRef={newEventBtnRef} />}
       </div>

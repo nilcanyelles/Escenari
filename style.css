@@ -1397,6 +1397,14 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .glow-cta:hover { transform: translateY(-1px); box-shadow: 0 14px 34px -8px oklch(0.6 0.27 330 / 0.75); }
 .glow-cta:active { transform: translateY(0); }
 .glow-cta:focus-visible { outline: 2px solid oklch(0.75 0.2 330); outline-offset: 2px; }
+/* «+ Nou esdeveniment» a Esdeveniments: rodó i fix a dalt a la dreta
+   (vegeu FloatingSlot a ConcertsView). El forat a la barra li guarda lloc. */
+.ev-fab-slot { display: inline-block; width: 48px; height: 48px; flex: none; margin-left: auto; }
+.ev-fab-wrap { position: fixed; z-index: 15; }
+.glow-cta.ev-fab {
+  width: 48px; height: 48px; padding: 0; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+}
 
 .glow .table-wrap {
   background: oklch(1 0 0 / 0.035); border: 1px solid oklch(1 0 0 / 0.08);
