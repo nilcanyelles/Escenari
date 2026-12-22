@@ -1,7 +1,8 @@
 "use client";
 
 import Icon from "@/components/Icon";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import AttTooltipBox, { type AttTooltipState } from "@/components/AttTooltipBox";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -331,13 +332,17 @@ function GigAttendance({
   attNoSubNames: string[];
   attPendingNames: string[];
   attSubs: Record<string, string>;
-  onShowTooltip: (rect: DOMRect, content: React.ReactNode) => void;
+  onShowTooltip: (anchor: HTMLElement, content: React.ReactNode, touch: boolean, onClosed: () => void) => void;
   onHideTooltip: () => void;
 }) {
   const [override, setOverride] = useState<"yes" | "no" | null | undefined>(undefined);
   const [editing, setEditing] = useState(false);
   const [hovering, setHovering] = useState(false);
   const barRef = useRef<HTMLDivElement | null>(null);
+  // Al mòbil no hi ha "passar el cursor": el primer toc a la barra obre la
+  // llista (i un botó per canviar la resposta), el segon toc o el botó
+  // passen a triar Hi seré/No hi seré, i tocar fora o fer scroll la tanca.
+  const touchRef = useRef(false);
   const myAns = override !== undefined ? override : serverAns;
 
   // Si aquesta peça desapareix (p. ex. la llista es torna a ordenar/filtrar
@@ -373,6 +378,11 @@ function GigAttendance({
     else if (override === "no") { if (attSubs[myName]) tipNoSub = [...tipNoSub, myName]; else tipNoPlain = [...tipNoPlain, myName]; }
     else tipPending = [...tipPending, myName];
   }
+  function startEditing() { setHovering(false); onHideTooltip(); setEditing(true); }
+  function showTip(el: HTMLElement) {
+    setHovering(true);
+    onShowTooltip(el, tooltipContent(), touchRef.current, () => setHovering(false));
+  }
   function tooltipContent() {
     return (
       <>
@@ -396,6 +406,9 @@ function GigAttendance({
             </span>
           ))}
         </div>
+        {touchRef.current && myName && !myExcluded && (
+          <button type="button" className="cc-att-tooltip-change" onClick={(e) => { e.stopPropagation(); startEditing(); }}>Canvia la meva resposta</button>
+        )}
       </>
     );
   }
@@ -404,7 +417,7 @@ function GigAttendance({
   // comptes d'esperar un nou "mouseenter" (que no sempre arriba si el
   // cursor no es mou, p. ex. en clicar Hi seré/No hi seré).
   useEffect(() => {
-    if (hovering && barRef.current) onShowTooltip(barRef.current.getBoundingClientRect(), tooltipContent());
+    if (hovering && barRef.current) showTip(barRef.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hovering, override, serverAns]);
 
@@ -450,9 +463,14 @@ function GigAttendance({
     <div
       ref={barRef}
       className="cc-att bento-gig-att" style={{ cursor: "pointer" }} title="Toca per canviar la teva resposta"
-      onClick={(e) => { e.stopPropagation(); setHovering(false); onHideTooltip(); setEditing(true); }}
-      onMouseEnter={(e) => { setHovering(true); onShowTooltip(e.currentTarget.getBoundingClientRect(), tooltipContent()); }}
-      onMouseLeave={() => { setHovering(false); onHideTooltip(); }}
+      onPointerDown={(e) => { touchRef.current = e.pointerType !== "mouse"; }}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (touchRef.current && !hovering) showTip(e.currentTarget);
+        else startEditing();
+      }}
+      onPointerEnter={(e) => { if (e.pointerType === "mouse") { touchRef.current = false; showTip(e.currentTarget); } }}
+      onPointerLeave={(e) => { if (e.pointerType === "mouse") { setHovering(false); onHideTooltip(); } }}
     >
       <div className="cc-att-track">
         <div className="cc-att-fill" style={{ width: attYesPct + "%", background: "oklch(0.72 0.15 155)" }}></div>
@@ -735,7 +753,10 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   // Tooltip d'assistència d'una fila: via portal a <body> perquè el
   // "transform" que posa el hover de la targeta (.magic-bento-card) no el
   // deixi tapat per la targeta veïna (context d'apilament nou).
-  const [attTooltip, setAttTooltip] = useState<{ rect: DOMRect; content: React.ReactNode } | null>(null);
+  const [attTooltip, setAttTooltip] = useState<AttTooltipState>(null);
+  const attTooltipRef = useRef<AttTooltipState>(null);
+  attTooltipRef.current = attTooltip;
+  const closeAttTooltip = useCallback(() => { attTooltipRef.current?.onClosed?.(); setAttTooltip(null); }, []);
   // Xarxes socials (Inici): només lectura — es connecten i s'editen des de
   // la pàgina de xarxes del grup (/grup/xarxes), i el cron diari les manté
   // al dia.
@@ -899,7 +920,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
           concertId={c.id} isMgr={isMgr} myName={myName} myExcluded={myExcluded} serverAns={myAns} km={km}
           attTotal={attTotal} attYes={attYes} attNo={attNoNames.length}
           attYesNames={attYesNames} attNoPlainNames={attNoPlainNames} attNoSubNames={attNoSubNames} attPendingNames={attPendingNames} attSubs={attSubs}
-          onShowTooltip={(rect, content) => setAttTooltip({ rect, content })}
+          onShowTooltip={(anchor, content, touch, onClosed) => setAttTooltip({ anchor, content, interactive: touch, onClosed })}
           onHideTooltip={() => setAttTooltip(null)}
         />
       </div>
@@ -1009,18 +1030,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
         {(isMgr || can.perms) && <button className={"stats-tab" + (tab === "permisos" ? " active" : "")} onClick={() => setTab("permisos")}>Permisos</button>}
       </div>
 
-      {attTooltip && typeof document !== "undefined" && createPortal(
-        <div
-          className="cc-att-tooltip cc-att-tooltip-portal"
-          style={{
-            top: attTooltip.rect.bottom + 8,
-            left: attTooltip.rect.left + attTooltip.rect.width / 2,
-          }}
-        >
-          {attTooltip.content}
-        </div>,
-        document.body
-      )}
+      {attTooltip && <AttTooltipBox state={attTooltip} onClose={closeAttTooltip} />}
 
       {tab === "inici" && (
         <BentoGrid

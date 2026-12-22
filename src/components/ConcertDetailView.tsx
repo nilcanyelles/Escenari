@@ -1,7 +1,8 @@
 "use client";
 
 import Icon from "@/components/Icon";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import AttTooltipBox from "@/components/AttTooltipBox";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Dropdown from "@/components/Dropdown";
@@ -161,13 +162,31 @@ function Meter({ label, percent, missing, sectionCounts, onClick }: {
   sectionCounts?: { section: RsSection; filled: number; total: number }[];
   onClick?: () => void;
 }) {
-  const [open, setOpen] = useState(false);
   return (
-    <div
-      className={"cd-meter" + (onClick ? " clickable" : "")} onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}
-      role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined} aria-label={onClick ? `${label}: ${percent}% — obre la pestanya` : undefined}
-      onClick={onClick}
-      onKeyDown={onClick ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClick(); } } : undefined}
+    <MeterShell
+      ariaLabel={`${label}: ${percent}% — obre la pestanya`} onClick={onClick} openLabel={`Obre ${label === "Informació" ? "la informació" : "el full de ruta"}`}
+      tip={
+        sectionCounts ? (
+          <div className="cd-meter-tip-sections">
+            {sectionCounts.map((sc) => (
+              <div key={sc.section} className="cd-meter-tip-section-row">
+                <SectionIcon title={SHARE_SECTION_ICON_TITLE[sc.section]} size={13} />
+                <span>{SHARE_SECTION_LABELS[sc.section]}</span>
+                <span className="cd-meter-tip-count" style={sc.filled >= sc.total ? { color: "oklch(0.78 0.15 155)" } : undefined}>{sc.filled}/{sc.total}</span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <>
+            <div className="cd-meter-tip-title">{missing.length ? "Falta:" : label + ":"}</div>
+            <div className="cd-att-bubbles">
+              {missing.length
+                ? missing.map((m) => <span key={m} className="cd-att-bubble pending"><HourglassIcon />{m}</span>)
+                : <span className="cd-att-bubble yes">✓ Tot complet</span>}
+            </div>
+          </>
+        )
+      }
     >
       <div className="cd-meter-head">
         <span>{label}</span>
@@ -176,29 +195,56 @@ function Meter({ label, percent, missing, sectionCounts, onClick }: {
       <div className="cd-meter-track">
         <div className="cd-meter-fill" style={{ width: percent + "%", background: progressColor(percent) }}></div>
       </div>
-      {open && (
-        <div className="cd-meter-tip">
-          {sectionCounts ? (
-            <div className="cd-meter-tip-sections">
-              {sectionCounts.map((sc) => (
-                <div key={sc.section} className="cd-meter-tip-section-row">
-                  <SectionIcon title={SHARE_SECTION_ICON_TITLE[sc.section]} size={13} />
-                  <span>{SHARE_SECTION_LABELS[sc.section]}</span>
-                  <span className="cd-meter-tip-count" style={sc.filled >= sc.total ? { color: "oklch(0.78 0.15 155)" } : undefined}>{sc.filled}/{sc.total}</span>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <>
-              <div className="cd-meter-tip-title">{missing.length ? "Falta:" : label + ":"}</div>
-              <div className="cd-att-bubbles">
-                {missing.length
-                  ? missing.map((m) => <span key={m} className="cd-att-bubble pending"><HourglassIcon />{m}</span>)
-                  : <span className="cd-att-bubble yes">✓ Tot complet</span>}
-              </div>
-            </>
-          )}
-        </div>
+    </MeterShell>
+  );
+}
+
+// Carcassa comuna dels mesuradors del bànner. Amb ratolí: passar-hi per
+// sobre mostra el detall i clicar obre la pestanya. Al mòbil (no hi ha
+// "passar per sobre"): el primer toc obre el detall, amb un botó per anar
+// a la pestanya; un segon toc a la barra també hi va, i tocar fora o fer
+// scroll el tanca. El detall surt sempre dins la pantalla (AttTooltipBox).
+function MeterShell({ ariaLabel, onClick, openLabel, tip, children }: {
+  ariaLabel: string; onClick?: () => void; openLabel: string; tip: React.ReactNode | null; children: React.ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const touch = useRef(false);
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  function activate() {
+    if (touch.current && !open && tip) { setOpen(true); return; }
+    setOpen(false);
+    onClick?.();
+  }
+  return (
+    <div
+      ref={ref}
+      className={"cd-meter" + (onClick || tip ? " clickable" : "")}
+      role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined} aria-label={onClick ? ariaLabel : undefined}
+      onPointerDown={(e) => { touch.current = e.pointerType !== "mouse"; }}
+      onPointerEnter={(e) => { if (e.pointerType === "mouse") { touch.current = false; setOpen(true); } }}
+      onPointerLeave={(e) => { if (e.pointerType === "mouse") setOpen(false); }}
+      onClick={activate}
+      onKeyDown={onClick ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClick(); } } : undefined}
+    >
+      {children}
+      {open && tip && ref.current && (
+        <AttTooltipBox
+          className="cd-meter-tip-portal"
+          state={{
+            anchor: ref.current,
+            interactive: touch.current,
+            content: (
+              <>
+                {tip}
+                {touch.current && onClick && (
+                  <button type="button" className="cc-att-tooltip-change" onClick={(e) => { e.stopPropagation(); setOpen(false); onClick(); }}>{openLabel}</button>
+                )}
+              </>
+            ),
+          }}
+          onClose={close}
+        />
       )}
     </div>
   );
@@ -233,7 +279,6 @@ function HourglassIcon() {
 // tram restant (sense marcar) es veu com a fons neutre. Els exclosos de la
 // convocatòria d'aquest concert no compten enlloc (ni al total).
 function AttendanceMeter({ people, attendance, excluded, substitutes = {}, onClick }: { people: { name: string }[]; attendance: Record<string, string>; excluded: Record<string, boolean>; substitutes?: Record<string, string>; onClick?: () => void }) {
-  const [open, setOpen] = useState(false);
   const active = people.filter((p) => !excluded[p.name]);
   const yes = active.filter((p) => attendance[p.name] === "yes");
   const no = active.filter((p) => attendance[p.name] === "no");
@@ -241,13 +286,28 @@ function AttendanceMeter({ people, attendance, excluded, substitutes = {}, onCli
   const yesPct = total ? (yes.length / total) * 100 : 0;
   const noPct = total ? (no.length / total) * 100 : 0;
   const pending = active.filter((p) => attendance[p.name] !== "yes" && attendance[p.name] !== "no");
+  const tip = total > 0 ? (
+    <>
+      <div className="cd-meter-tip-title">Assistència:</div>
+      <div className="cd-att-bubbles">
+        {yes.map((p) => <span key={p.name} className="cd-att-bubble yes">✓ {p.name}</span>)}
+        {no.map((p) => {
+          const sub = substitutes[p.name];
+          return (
+            <span key={p.name} className="cd-att-bubble-group">
+              <span className="cd-att-bubble no" style={sub ? { textDecoration: "line-through" } : undefined}>✕ {p.name}</span>
+              {sub && <span className="cd-att-bubble sub"><SwapIcon />{sub}</span>}
+            </span>
+          );
+        })}
+        {pending.map((p) => (
+          <span key={p.name} className="cd-att-bubble pending"><HourglassIcon />{p.name}</span>
+        ))}
+      </div>
+    </>
+  ) : null;
   return (
-    <div
-      className={"cd-meter" + (onClick ? " clickable" : "")} onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}
-      role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined} aria-label={onClick ? "Assistència — obre la convocatòria" : undefined}
-      onClick={onClick}
-      onKeyDown={onClick ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClick(); } } : undefined}
-    >
+    <MeterShell ariaLabel="Assistència — obre la convocatòria" onClick={onClick} openLabel="Obre la convocatòria" tip={tip}>
       <div className="cd-meter-head">
         <span>Assistència</span>
         <span>
@@ -260,27 +320,7 @@ function AttendanceMeter({ people, attendance, excluded, substitutes = {}, onCli
         <div className="cd-meter-fill" style={{ width: yesPct + "%", background: "oklch(0.72 0.15 155)" }}></div>
         <div className="cd-meter-fill" style={{ width: noPct + "%", background: "var(--red)" }}></div>
       </div>
-      {open && total > 0 && (
-        <div className="cd-meter-tip">
-          <div className="cd-meter-tip-title">Assistència:</div>
-          <div className="cd-att-bubbles">
-            {yes.map((p) => <span key={p.name} className="cd-att-bubble yes">✓ {p.name}</span>)}
-            {no.map((p) => {
-              const sub = substitutes[p.name];
-              return (
-                <span key={p.name} className="cd-att-bubble-group">
-                  <span className="cd-att-bubble no" style={sub ? { textDecoration: "line-through" } : undefined}>✕ {p.name}</span>
-                  {sub && <span className="cd-att-bubble sub"><SwapIcon />{sub}</span>}
-                </span>
-              );
-            })}
-            {pending.map((p) => (
-              <span key={p.name} className="cd-att-bubble pending"><HourglassIcon />{p.name}</span>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
+    </MeterShell>
   );
 }
 

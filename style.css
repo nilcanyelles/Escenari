@@ -4323,7 +4323,27 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
    coordenades de finestra (getBoundingClientRect), no relatives a la fila
    — per sobre de qualsevol targeta veïna, sense cap context d'apilament
    pel mig que la pugui tapar. */
-.cc-att-tooltip-portal { position: fixed; top: 0; left: 0; opacity: 1; pointer-events: none; }
+.cc-att-tooltip-portal {
+  position: fixed; top: 0; left: 0; opacity: 1; pointer-events: none; transform: none;
+  /* Sempre dins la pantalla (AttTooltipBox el col·loca): mai més ample que
+     la finestra, els noms llargs fan salt de línia i, si no hi caben tots,
+     fa scroll per dins. */
+  max-width: calc(100vw - 16px); box-sizing: border-box; white-space: normal;
+  overflow-y: auto; overscroll-behavior: contain;
+}
+.cc-att-tooltip-portal.interactive { pointer-events: auto; }
+.cc-att-tooltip-portal .cd-att-bubble { overflow-wrap: anywhere; }
+/* Detall dels mesuradors de la fitxa del bolo (Informació, Full de ruta,
+   Assistència) en el mateix tooltip: lletra i color del .cd-meter-tip. */
+.cc-att-tooltip-portal.cd-meter-tip-portal { font-size: 12px; color: var(--text-dim); min-width: 160px; }
+.cd-meter-tip-portal .cd-att-bubbles { max-width: 260px; }
+.cc-att-tooltip-change {
+  all: unset; box-sizing: border-box; display: block; width: 100%; margin-top: 10px;
+  padding: 8px 12px; border-radius: 999px; text-align: center; cursor: pointer;
+  font-size: 13px; font-weight: 600; color: var(--text);
+  background: oklch(1 0 0 / 0.06); border: 1px solid var(--border-input);
+}
+.cc-att-tooltip-change:active { background: oklch(1 0 0 / 0.12); }
 .cc-att-tooltip-title { font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; }
 .cc-att-tooltip-list { display: flex; flex-direction: column; gap: 6px; }
 .cc-att-tooltip-list .cd-att-bubble { width: 100%; box-sizing: border-box; }
@@ -6405,6 +6425,7 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
   opacity: 0; pointer-events: none; transition: opacity .12s ease; z-index: 9999;
 }
 .cc-paid-wrap:hover .cc-paid-tooltip { opacity: 1; }
+.cc-paid-label { display: none; }
 .t-head.ccols {
   border-radius: var(--radius); border: 1px solid var(--border);
   position: sticky; top: 75px; z-index: 2;
@@ -8541,31 +8562,45 @@ button.te-place:hover b { color: var(--accent-text); }
   .concerts-list .table-wrap.no-clip { background: none; border: 0; display: flex; flex-direction: column; gap: 10px; }
   .t-row.ccols {
     min-width: 0; display: grid; gap: 2px 10px; align-items: center;
-    grid-template-columns: minmax(0, 1fr) auto auto auto auto;
+    /* L'assistència (botons Hi seré/No hi seré o la barra) va a la dreta
+       del tot, centrada d'alt a baix de la targeta. */
+    grid-template-columns: auto auto auto auto minmax(0, 1fr) auto;
     grid-template-areas:
-      "date date date date kind"
-      "city city city city city"
-      "venue venue venue venue venue"
-      "title title title title title"
-      "band band band band band"
-      "att status fdr paid del";
+      "date date date date date att"
+      "city city city city city att"
+      "title title title title title att"
+      "band band band band band att"
+      "status paid . . . att";
     padding: 14px 16px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-card);
+    position: relative;
   }
+  /* Les quatre cantonades arrodonides a totes les targetes (la taula
+     arrodonia només les de dalt de la primera fila i les de baix de l'última). */
+  .t-row.ccols:not(.t-head) { border-radius: var(--radius) !important; }
   .t-row.ccols:last-child { border-bottom: 1px solid var(--border); }
   .t-row.ccols > div { min-width: 0; }
   .t-row.ccols .cc-c-date { grid-area: date; font-size: 13.5px; }
-  .t-row.ccols .cc-c-kind { grid-area: kind; justify-self: end; }
+  /* El tipus (Bolo, Assaig…) a la cantonada de dalt a la dreta. */
+  .t-row.ccols .cc-c-kind { position: absolute; top: 10px; right: 10px; }
   .t-row.ccols .cc-c-city { grid-area: city; font-size: 19px; font-family: 'Space Grotesk', sans-serif; margin-top: 4px; }
-  .t-row.ccols .cc-c-venue { grid-area: venue; font-weight: 500; color: var(--text-dim); font-size: 14px; }
+  /* El recinte no hi surt: a la targeta n'hi ha prou amb la població i el títol. */
+  .t-row.ccols .cc-c-venue { display: none; }
   .t-row.ccols .cc-c-title { grid-area: title; font-weight: 500; color: var(--text-dim); font-size: 14px; }
   .t-row.ccols .cc-c-band { grid-area: band; font-size: 13.5px; }
   .t-row.ccols .cc-c-empty { display: none; }
-  .t-row.ccols .cc-c-att { grid-area: att; justify-self: start; margin-top: 10px; text-align: left !important; }
+  .t-row.ccols .cc-c-att { grid-area: att; justify-self: end; align-self: center; margin-left: 6px; text-align: right !important; }
   .t-row.ccols .cc-c-att .cc-att { margin: 0 !important; }
   .t-row.ccols .cc-c-status { grid-area: status; margin-top: 10px; }
-  .t-row.ccols .cc-c-fdr { grid-area: fdr; margin-top: 10px; }
+  /* El % del full de ruta només surt a l'ordinador. */
+  .t-row.ccols .cc-c-fdr { display: none; }
   .t-row.ccols .cc-c-paid { grid-area: paid; margin-top: 10px; }
-  .t-row.ccols .cc-c-del { grid-area: del; margin-top: 10px; }
+  /* Pagat: píndola amb text («Cobrat» / «Pendent de cobrar»). Sense el
+     tooltip de l'import, que al mòbil es quedaria enganxat en tocar. */
+  .t-row.ccols .cc-paid-btn { width: auto; height: 26px; padding: 0 10px 0 7px; gap: 5px; border-radius: 999px; }
+  .t-row.ccols .cc-paid-label { display: inline; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+  .t-row.ccols .cc-paid-tooltip { display: none; }
+  /* Eliminar: una paperera a la cantonada de baix a la dreta. */
+  .t-row.ccols .cc-c-del { position: absolute; right: 8px; bottom: 8px; }
 }
 
 /* La llegenda del mapa ampliat: què vol dir cada color de línia. */
