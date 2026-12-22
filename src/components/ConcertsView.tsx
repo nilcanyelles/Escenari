@@ -274,7 +274,8 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
   const [paidFilter, setPaidFilter] = useState<PaidFilter>("");
   // Com la llegenda del calendari: cada tipus es pot amagar/mostrar per
   // separat (no és un sol filtre d'un en un).
-  const [kindsOn, setKindsOn] = useState<Record<string, boolean>>({ bolo: true, assaig: true, reunio: true, altre: true, premsa: true });
+  // Tipus triats a «Filtres» (cap = tots).
+  const [kindFilter, setKindFilter] = useState<string[]>([]);
   const [modal, setModal] = useState<{ concertId: string } | null>(null);
   const [draftConcert, setDraftConcert] = useState<Concert | null>(null);
   const PAGE_SIZE = 50;
@@ -295,7 +296,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
   useEffect(() => {
     setUpcomingVisible(PAGE_SIZE);
     setPastVisible(PAGE_SIZE);
-  }, [search, statusFilter, tagFilter, paidFilter, onlyMine, kindsOn]);
+  }, [search, statusFilter, tagFilter, paidFilter, onlyMine, kindFilter]);
 
   // Cerca sense distingir accents ni majúscules (Sant Adrià = sant adria),
   // a tota la informació de l'esdeveniment; amb diverses paraules, han de
@@ -304,7 +305,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
   const searchWords = normalize(search).split(/\s+/).filter(Boolean);
   const list = concerts.filter((c) => {
     const kind = c.kind && KIND_META[c.kind] ? c.kind : "bolo";
-    if (!kindsOn[kind]) return false;
+    if (kindFilter.length && !kindFilter.includes(kind)) return false;
     if (statusFilter.length && !statusFilter.includes(c.status)) return false;
     if (tagFilter.length && !(c.tags || []).some((t) => tagFilter.includes(t))) return false;
     // Cobrament: només bolos. «Pendent de cobrar» són els ja fets sense cobrar
@@ -619,6 +620,8 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
         <div className="ev-search-row">
           <input className="input search" type="search" placeholder="Cerca població, sala, contacte, músic…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Cerca als esdeveniments" />
           <EventFilters
+            kinds={kindFilter} setKinds={setKindFilter}
+            kindOpts={KIND_ORDER.map((k) => ({ value: k, label: KIND_META[k].label, color: KIND_META[k].color, bg: KIND_META[k].bg }))}
             statuses={statusFilter} setStatuses={setStatusFilter}
             paid={paidFilter} setPaid={setPaidFilter}
             tags={tagFilter} setTags={setTagFilter} tagOpts={tagOpts}
@@ -634,22 +637,6 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
           </span>
         )}
         {canCreate && concerts.length === 0 && <EmptySpotlight targetRef={newEventBtnRef} />}
-      </div>
-
-      <div className="calx-legend concerts-kind-legend">
-        {KIND_ORDER.map((k) => (
-          <button
-            key={k}
-            type="button"
-            className={"calx-legend-item" + (kindsOn[k] ? " on" : "")}
-            onClick={() => setKindsOn((p) => ({ ...p, [k]: !p[k] }))}
-          >
-            <span className="calx-legend-check" style={kindsOn[k] ? { background: KIND_META[k].color, borderColor: KIND_META[k].color } : {}}>
-              {kindsOn[k] ? "✓" : ""}
-            </span>
-            <span className="calx-legend-swatch" style={{ background: KIND_META[k].bg, color: KIND_META[k].color }}>{KIND_META[k].label}</span>
-          </button>
-        ))}
       </div>
 
       {importOpen && <ImportConcertsModal bands={isMgr ? bands : importBands} asMember={!isMgr} onClose={() => setImportOpen(false)} />}
