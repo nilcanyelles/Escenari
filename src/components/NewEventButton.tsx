@@ -16,10 +16,11 @@ import InlineDatePicker from "@/components/InlineDatePicker";
 import TimePeriodBubble from "@/components/TimePeriodBubble";
 import VenueSearchField from "@/components/VenueSearchField";
 
-const KINDS: { kind: "bolo" | "assaig" | "reunio" | "altre"; label: string; icon: React.ReactNode; desc: string }[] = [
+const KINDS: { kind: "bolo" | "assaig" | "reunio" | "altre" | "premsa"; label: string; icon: React.ReactNode; desc: string }[] = [
   { kind: "bolo", label: "Bolo", icon: <Icon name="mic" />, desc: "Concert amb tota la fitxa: caixet, full de ruta, factura…" },
   { kind: "assaig", label: "Assaig", icon: <Icon name="drum" />, desc: "Assaig del grup, amb qui hi és convidat" },
   { kind: "reunio", label: "Reunió", icon: <Icon name="calendar" />, desc: "Reunió de grup o de feina" },
+  { kind: "premsa", label: "Premsa", icon: <Icon name="camera" />, desc: "Entrevista, roda de premsa, sessió de fotos…" },
   { kind: "altre", label: "Altre", icon: <Icon name="sparkles" />, desc: "Qualsevol altre esdeveniment" },
 ];
 
@@ -36,7 +37,7 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
   const router = useRouter();
   const todayStr = new Date().toISOString().slice(0, 10);
   const [step, setStep] = useState<"closed" | "kind" | "quick" | "bolo-band">("closed");
-  const [kind, setKind] = useState<"assaig" | "reunio" | "altre">("assaig");
+  const [kind, setKind] = useState<"assaig" | "reunio" | "altre" | "premsa">("assaig");
   const [bandId, setBandId] = useState(selectedBandId || bands[0]?.id || "");
   const [title, setTitle] = useState("");
   // Aquest botó viu muntat tota l'estona (no es refà en canviar de dia al
@@ -86,7 +87,7 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
     if (created) openEvent(router, `${detailBase}/${created.id}`, created);
   }
 
-  async function chooseKind(k: "bolo" | "assaig" | "reunio" | "altre") {
+  async function chooseKind(k: "bolo" | "assaig" | "reunio" | "altre" | "premsa") {
     if (k === "bolo") {
       // Amb més d'un grup i cap de preseleccionat, primer cal triar a
       // quin — abans es creava sempre al grup que ja estava actiu, sense

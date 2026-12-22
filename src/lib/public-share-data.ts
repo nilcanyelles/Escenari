@@ -23,7 +23,7 @@ export type PublicShareFormData = {
     city: string;
     festaEntitat: string;
     bandName: string;
-    kind: "bolo" | "assaig" | "reunio" | "altre";
+    kind: "bolo" | "assaig" | "reunio" | "altre" | "premsa";
     canAnnounce: "" | "yes" | "no";
     announceAfter: string;
     ticketType: "" | "gratuit" | "pagament";
@@ -67,7 +67,7 @@ export async function assemblePublicShareData(link: { id: string; concert_id: st
       city: c.city,
       festaEntitat: c.festa_entitat,
       bandName: c.band_name,
-      kind: (c.kind || "bolo") as "bolo" | "assaig" | "reunio" | "altre",
+      kind: (c.kind || "bolo") as "bolo" | "assaig" | "reunio" | "altre" | "premsa",
       canAnnounce: (c.can_announce || "") as "" | "yes" | "no",
       announceAfter: c.announce_after || "",
       ticketType: (c.ticket_type || "") as "" | "gratuit" | "pagament",

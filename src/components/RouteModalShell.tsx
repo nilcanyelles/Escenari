@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { takeCancelledEvent } from "@/lib/event-preview";
+import { canLeave } from "@/lib/leave-guard";
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
@@ -24,6 +25,8 @@ export default function RouteModalShell({ children }: { children: React.ReactNod
   }, []);
 
   function close() {
+    // Si la fitxa de dins té canvis sense desar, ella mateixa pregunta.
+    if (!canLeave()) return;
     router.back();
   }
 
@@ -43,8 +46,7 @@ export default function RouteModalShell({ children }: { children: React.ReactNod
   if (hidden) return null;
 
   // Sense ✕ propi: la pròpia fitxa ja té la fletxa de tornar (a dalt a
-  // l'esquerra) i el tick de desar i sortir (a dalt a la dreta) — un ✕ a
-  // sobre s'hi solapava.
+  // l'esquerra), que pregunta si es desen els canvis.
   return (
     <div className="route-modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div className="route-modal-panel">

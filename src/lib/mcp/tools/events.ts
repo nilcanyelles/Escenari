@@ -63,7 +63,7 @@ function sameValue(a: unknown, b: unknown): boolean {
   return JSON.stringify(canon(a)) === JSON.stringify(canon(b));
 }
 
-const KIND_LABEL: Record<EventKind, string> = { bolo: "gig", assaig: "rehearsal", reunio: "meeting", altre: "event" };
+const KIND_LABEL: Record<EventKind, string> = { bolo: "gig", assaig: "rehearsal", reunio: "meeting", altre: "event", premsa: "press" };
 
 // ── Com es mostren ──────────────────────────────────────────────────────────
 
@@ -144,7 +144,7 @@ const listArgs = z.object({
   group_id: groupId.optional().describe("Only this group; left out, every group the account can see."),
   from: isoDate.optional().describe("First date, YYYY-MM-DD. Left out: today (upcoming events), unless only `to` is given."),
   to: isoDate.optional().describe("Last date, YYYY-MM-DD. For past events give `to` (e.g. yesterday) and leave `from` out: newest first."),
-  kind: z.enum(["bolo", "assaig", "reunio", "altre"]).optional().describe('"bolo" (gig), "assaig" (rehearsal), "reunio" (meeting), "altre" (other).'),
+  kind: z.enum(["bolo", "assaig", "reunio", "altre", "premsa"]).optional().describe('"bolo" (gig), "assaig" (rehearsal), "reunio" (meeting), "altre" (other), "premsa" (press: interviews, press conferences, photo shoots).'),
   include_cancelled: z.boolean().default(false),
   search: z.string().max(80).optional().describe("Text in the title/organiser, venue, address or city."),
   limit: z.number().int().min(1).max(200).default(50),
@@ -177,7 +177,7 @@ type CreateGigArgs = z.infer<typeof createGigArgs>;
 
 const createEventArgs = z.object({
   group_id: groupId,
-  kind: z.enum(["assaig", "reunio", "altre"]).describe('"assaig" (rehearsal), "reunio" (meeting) or "altre" (anything else). For a gig use create_gig.'),
+  kind: z.enum(["assaig", "reunio", "altre", "premsa"]).describe('"assaig" (rehearsal), "reunio" (meeting), "premsa" (press: interviews, press conferences, photo shoots) or "altre" (anything else). For a gig use create_gig.'),
   title: z.string().max(200).optional(),
   date: isoDate.describe("The (first) date, YYYY-MM-DD."),
   exact_time: hhmm.optional().describe("Start time, HH:MM (24h)."),
@@ -542,7 +542,7 @@ function register(server: McpServer): void {
 export const events: ToolDomain = {
   name: "events",
   instructions:
-    'Event kinds: "bolo" is a gig; "assaig" a rehearsal; "reunio" a meeting; "altre" anything else. Status: confirmat, pendent, ' +
+    'Event kinds: "bolo" is a gig; "assaig" a rehearsal; "reunio" a meeting; "premsa" a press action (interview, press conference, photo shoot); "altre" anything else. Status: confirmat, pendent, ' +
     "reservat (on hold), cancel·lat. A time is either exact (HH:MM) or a slot of the day (Matí, Migdia, Tarda, Vespre, Matinada). " +
     "title is the gig's organiser (festival, comissió de festes, client) or the rehearsal/meeting's title. Fees are whole euros.",
   register,

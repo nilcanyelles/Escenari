@@ -198,7 +198,7 @@ export type BandTrips = {
 export const EMPTY_PLACE: TripPlace = { name: "", address: "", city: "" };
 
 // Lloc d'un esdeveniment: "Bolo Palamós" com a títol i l'adreça sencera, amb població.
-const KIND_TITLE: Record<string, string> = { bolo: "Bolo", assaig: "Assaig", reunio: "Reunió", altre: "Esdeveniment" };
+const KIND_TITLE: Record<string, string> = { bolo: "Bolo", assaig: "Assaig", reunio: "Reunió", altre: "Esdeveniment", premsa: "Premsa" };
 export function concertPlace(c: { venue: string; address: string; city: string; kind: string }): TripPlace {
   const city = (c.city || "").trim(), town = city.split(",")[0].trim();
   const first = (c.address || "").trim() || (c.venue || "").trim();

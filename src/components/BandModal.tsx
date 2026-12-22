@@ -6,6 +6,7 @@ import type { Band, Person } from "@/lib/types";
 import { bandPhotoDataUri, tagColors, bandColorHue, instrumentsFor, instrumentIconFor, splitInstruments } from "@/lib/tags";
 import { saveBandAction, searchCitiesAction, generateJoinCodeAction, revokeJoinCodeAction } from "@/app/(app)/grups/actions";
 import MemberProfileModal from "@/components/MemberProfileModal";
+import SaveChangesDialog from "@/components/SaveChangesDialog";
 import InstrumentPicker from "@/components/InstrumentPicker";
 import CrewRolePicker from "@/components/CrewRolePicker";
 import { InstrumentSvg } from "@/lib/instruments";
@@ -170,6 +171,16 @@ export default function BandModal({
     setSaving(false);
     setIsEditing(false);
   }
+  // Sense botó de desar: en tancar amb canvis es pregunta si es desen.
+  const savedRef = useRef("");
+  const [askSave, setAskSave] = useState(false);
+  function startEditingBand() { savedRef.current = JSON.stringify(bf); setIsEditing(true); }
+  const dirty = isEditing && JSON.stringify(bf) !== savedRef.current;
+  function requestClose() {
+    if (saving) return;
+    if (dirty) setAskSave(true);
+    else onClose();
+  }
 
   function startAddPerson(listName: "members" | "crew") {
     setDraftName("");
@@ -291,7 +302,7 @@ export default function BandModal({
   const modalStyle = { background: `linear-gradient(160deg, oklch(0.32 0.1 ${bandHue} / 0.55) 0%, oklch(0.2 0.02 258) 55%), oklch(0.2 0.02 258)` };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div className="modal-overlay" onClick={requestClose}>
       <div className="modal wide band-edit-modal" style={modalStyle} onClick={(e) => e.stopPropagation()}>
         <div className="band-modal-head" style={{ backgroundImage: `linear-gradient(180deg, rgba(9,7,16,0.88) 0%, rgba(9,7,16,0.55) 45%, rgba(9,7,16,0.32) 100%), url("${band.logo || bandPhotoDataUri(band)}")` }}>
           {isEditing ? (
@@ -325,11 +336,7 @@ export default function BandModal({
             </div>
           )}
           <div style={{ display: "flex", alignItems: "center", gap: 10, flex: "none" }}>
-            {isEditing ? (
-              <button type="button" className="modal-close" title="Desar i tornar" aria-label="Desar i tornar" disabled={saving} onClick={handleSave}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-              </button>
-            ) : (
+            {isEditing ? null : (
               <>
                 <div style={{ position: "relative" }}>
                   <button type="button" className="modal-close" title="Comparteix codi d'invitació" aria-label="Comparteix codi d'invitació" onClick={() => setShareOpen((v) => !v)}>
@@ -363,12 +370,12 @@ export default function BandModal({
                     </>
                   )}
                 </div>
-                <button type="button" className="modal-close" title="Editar" aria-label="Editar" onClick={() => setIsEditing(true)}>
+                <button type="button" className="modal-close" title="Editar" aria-label="Editar" onClick={startEditingBand}>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
                 </button>
               </>
             )}
-            <button className="modal-close" onClick={onClose}>✕</button>
+            <button className="modal-close" title="Tanca" aria-label="Tanca" onClick={requestClose}>✕</button>
           </div>
         </div>
         <div className="modal-form">
@@ -488,6 +495,14 @@ export default function BandModal({
           concertCountByPerson={concertCountByPerson}
           onClose={() => setProfileName(null)}
           onRenamed={(newName) => setProfileName(newName)}
+        />
+      )}
+      {askSave && (
+        <SaveChangesDialog
+          busy={saving}
+          onStay={() => setAskSave(false)}
+          onDiscard={() => { setAskSave(false); onClose(); }}
+          onSave={async () => { await handleSave(); setAskSave(false); onClose(); }}
         />
       )}
     </div>

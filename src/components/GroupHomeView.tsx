@@ -81,7 +81,7 @@ const ICON_CHECK = (
   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
 );
 
-const KIND_PLURAL: Record<string, string> = { bolo: "Bolos", assaig: "Assajos", reunio: "Reunions", altre: "Altres" };
+const KIND_PLURAL: Record<string, string> = { bolo: "Bolos", assaig: "Assajos", reunio: "Reunions", altre: "Altres", premsa: "Premsa" };
 
 const SOCIAL_ICONS: Record<SocialPlatform, React.ReactNode> = {
   instagram: <InstagramIcon />, tiktok: <TiktokIcon />, spotify: <SpotifyIcon />, youtube: <YoutubeIcon />,
@@ -866,7 +866,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   // Recompte per tipus (mateix estil de píndoles que "Propers esdeveniments"
   // a la pestanya Esdeveniments) i quants, dels propers, encara esperen la
   // teva resposta d'assistència — per al peu de la targeta.
-  const upcomingKindCounts: Record<string, number> = { bolo: 0, assaig: 0, reunio: 0, altre: 0 };
+  const upcomingKindCounts: Record<string, number> = { bolo: 0, assaig: 0, reunio: 0, altre: 0, premsa: 0 };
   upcoming.forEach((c) => { const k = c.kind && KIND_META[c.kind] ? c.kind : "bolo"; upcomingKindCounts[k] = (upcomingKindCounts[k] || 0) + 1; });
   const pendingCount = !isMgr && myName ? upcoming.filter((c) => {
     const k = c.kind && KIND_META[c.kind] ? c.kind : "bolo";

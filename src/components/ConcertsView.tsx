@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AttTooltipBox, { type AttTooltipState } from "@/components/AttTooltipBox";
+import EventFilters, { type PaidFilter, STATUS_OPTS } from "@/components/EventFilters";
 import { createPortal } from "react-dom";
-import Dropdown from "@/components/Dropdown";
 import { useRouter, usePathname } from "next/navigation";
 import type { Band, Concert, Contact, Formation } from "@/lib/types";
 import { formatDate, statusColors, isConcertOver, formatCurrency } from "@/lib/format";
@@ -12,7 +12,7 @@ import { KIND_META, KIND_ORDER } from "@/components/CalendariView";
 
 // Plural de cada tipus, per al desglossament "Bolos X, Assajos Y..." de les
 // capçaleres de secció (propers / realitzats).
-const KIND_PLURAL: Record<string, string> = { bolo: "Bolos", assaig: "Assajos", reunio: "Reunions", altre: "Altres" };
+const KIND_PLURAL: Record<string, string> = { bolo: "Bolos", assaig: "Assajos", reunio: "Reunions", altre: "Altres", premsa: "Premsa" };
 
 // El tooltip d'assistència viu fora de l'estat de ConcertsView a propòsit:
 // si en passar-hi el cursor es cridés un setState del component pare,
@@ -71,8 +71,37 @@ function EmptySpotlight({ targetRef }: { targetRef: React.RefObject<HTMLElement 
   if (!box) return null;
   return createPortal(<div className={"empty-spotlight" + (lit ? " lit" : "")} style={box} aria-hidden="true" />, document.body);
 }
+// Tot el text d'un esdeveniment, per al cercador: qualsevol cosa que hi
+// hagis escrit (lloc, adreça, títol, contacte, músics, suplents, full de
+// ruta, horaris…) i també la data, el tipus i l'estat tal com es llegeixen.
+// Es salten els identificadors interns, els enllaços secrets, les imatges
+// i el text llarg del contracte, que faria coincidir gairebé qualsevol cosa.
+const HAY_SKIP = /(^id$|Id$|Ids$|token|Token|FileId$|^contract$|^payouts$)/;
+function hayCollect(v: unknown, out: string[], depth = 0) {
+  if (v == null || depth > 8) return;
+  if (typeof v === "string") { if (v && v.length < 600 && !v.startsWith("data:")) out.push(v); return; }
+  if (typeof v === "number") { out.push(String(v)); return; }
+  if (Array.isArray(v)) { v.forEach((x) => hayCollect(x, out, depth + 1)); return; }
+  if (typeof v === "object") {
+    for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+      if (HAY_SKIP.test(k)) continue;
+      hayCollect(x, out, depth + 1);
+    }
+  }
+}
+function concertHaystack(c: Concert): string {
+  const out: string[] = [];
+  hayCollect(c, out);
+  // Noms de les persones (són les claus d'assistència, suplents i exclosos).
+  out.push(...Object.keys(c.attendance || {}), ...Object.keys(c.substitutes || {}), ...Object.keys(c.convocatoriaExcluded || {}));
+  const kind = c.kind && KIND_META[c.kind] ? c.kind : "bolo";
+  out.push(formatDate(c.date), KIND_META[kind].label, STATUS_OPTS.find((s) => s.value === c.status)?.label || c.status);
+  if (c.amount) out.push(formatCurrency(c.amount));
+  return normalize(out.join(" \n "));
+}
+
 function kindCounts(list: { kind?: string | null; status?: string }[]): Record<string, number> {
-  const out: Record<string, number> = { bolo: 0, assaig: 0, reunio: 0, altre: 0 };
+  const out: Record<string, number> = { bolo: 0, assaig: 0, reunio: 0, altre: 0, premsa: 0 };
   list.forEach((c) => {
     if (c.status === "cancel·lat") return;
     const k = c.kind && KIND_META[c.kind] ? c.kind : "bolo";
@@ -156,7 +185,7 @@ export function DeleteConcertBtn({ id, label, kind, onDeleted }: { id: string; l
   const [busy, setBusy] = useState(false);
   // "Bolo" surt com a "concert"; la resta (assaig, reunió, altre) amb el
   // seu propi nom en comptes del genèric "concert".
-  const kindArticle: Record<string, string> = { concert: "el concert", assaig: "l'assaig", reunio: "la reunió", altre: "l'altre" };
+  const kindArticle: Record<string, string> = { concert: "el concert", assaig: "l'assaig", reunio: "la reunió", altre: "l'altre", premsa: "l'acció de premsa" };
   const kindKey = kind && KIND_META[kind] && kind !== "bolo" ? kind : "concert";
   const kindLabel = kindKey === "concert" ? "concert" : KIND_META[kindKey].label.toLowerCase();
   const kindPhrase = kindArticle[kindKey] || `el ${kindLabel}`;
@@ -239,11 +268,13 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
     return invited.length === 0 || invited.includes(myName);
   }
   const [importOpen, setImportOpen] = useState(false);
-  const [statusFilter, setStatusFilter] = useState("tots");
-  const [tagFilter, setTagFilter] = useState("tots");
+  // Filtres (botó «Filtres»): cada grup de fitxes es pot combinar; buit = tots.
+  const [statusFilter, setStatusFilter] = useState<string[]>([]);
+  const [tagFilter, setTagFilter] = useState<string[]>([]);
+  const [paidFilter, setPaidFilter] = useState<PaidFilter>("");
   // Com la llegenda del calendari: cada tipus es pot amagar/mostrar per
   // separat (no és un sol filtre d'un en un).
-  const [kindsOn, setKindsOn] = useState<Record<string, boolean>>({ bolo: true, assaig: true, reunio: true, altre: true });
+  const [kindsOn, setKindsOn] = useState<Record<string, boolean>>({ bolo: true, assaig: true, reunio: true, altre: true, premsa: true });
   const [modal, setModal] = useState<{ concertId: string } | null>(null);
   const [draftConcert, setDraftConcert] = useState<Concert | null>(null);
   const PAGE_SIZE = 50;
@@ -264,17 +295,29 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
   useEffect(() => {
     setUpcomingVisible(PAGE_SIZE);
     setPastVisible(PAGE_SIZE);
-  }, [search, statusFilter, tagFilter, kindsOn]);
+  }, [search, statusFilter, tagFilter, paidFilter, onlyMine, kindsOn]);
 
-  // Cerca sense distingir accents ni majúscules (Sant Adrià = sant adria).
-  const searchL = normalize(search);
-  const list = concerts.filter((c) =>
-    (statusFilter === "tots" || c.status === statusFilter) &&
-    (tagFilter === "tots" || (c.tags && c.tags.indexOf(tagFilter) !== -1)) &&
-    kindsOn[c.kind && KIND_META[c.kind] ? c.kind : "bolo"] &&
-    (!showMineToggle || !onlyMine || amIConvoked(c)) &&
-    (!searchL || normalize(c.bandName).includes(searchL) || normalize(c.venue).includes(searchL) || normalize(c.city).includes(searchL) || normalize(c.festaEntitat || "").includes(searchL))
-  );
+  // Cerca sense distingir accents ni majúscules (Sant Adrià = sant adria),
+  // a tota la informació de l'esdeveniment; amb diverses paraules, han de
+  // sortir-hi totes (en qualsevol ordre i camp).
+  const haystacks = useMemo(() => new Map(concerts.map((c) => [c.id, concertHaystack(c)])), [concerts]);
+  const searchWords = normalize(search).split(/\s+/).filter(Boolean);
+  const list = concerts.filter((c) => {
+    const kind = c.kind && KIND_META[c.kind] ? c.kind : "bolo";
+    if (!kindsOn[kind]) return false;
+    if (statusFilter.length && !statusFilter.includes(c.status)) return false;
+    if (tagFilter.length && !(c.tags || []).some((t) => tagFilter.includes(t))) return false;
+    // Cobrament: només bolos. «Pendent de cobrar» són els ja fets sense cobrar
+    // (els que encara han de venir no es cobren fins després).
+    if (paidFilter === "paid" && !(kind === "bolo" && c.paid)) return false;
+    if (paidFilter === "pending" && !(kind === "bolo" && !c.paid && isConcertOver(c.date, c.time))) return false;
+    if (showMineToggle && onlyMine && !amIConvoked(c)) return false;
+    if (searchWords.length) {
+      const hay = haystacks.get(c.id) || "";
+      if (!searchWords.every((w) => hay.includes(w))) return false;
+    }
+    return true;
+  });
   // "Realitzat" mira si el concert ja s'ha acabat del tot (data i hora
   // exactes, amb un marge prudent — vegeu isConcertOver) — no es dona per
   // fet només perquè ja hagi començat, ni perquè el calendari ja hagi
@@ -496,7 +539,8 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
             </>
           )}
         </div>
-        <div className="cc-c-paid" style={{ textAlign: "center" }} onClick={(e) => e.stopPropagation()}>
+        {/* cc-c-paid-upcoming: al mòbil, el cobrament no surt fins que el bolo ja s'ha fet (style.css). */}
+        <div className={"cc-c-paid" + (isConcertOver(c.date, c.time) ? "" : " cc-c-paid-upcoming")} style={{ textAlign: "center" }} onClick={(e) => e.stopPropagation()}>
           {kind === "bolo" && (
             <span className="cc-paid-wrap">
               <button
@@ -572,18 +616,15 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
     <div className="glow" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <div className="glow-blooms" aria-hidden="true"></div>
       <div className="filter-bar concerts-filterbar">
-        <input className="input search" type="text" placeholder="Cercar grup, sala, ciutat…" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <Dropdown className="input" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-          <option value="tots">Tots els estats</option>
-          <option value="confirmat">Confirmat</option>
-          <option value="reservat">Reservat</option>
-          <option value="pendent">Pendent</option>
-          <option value="cancel·lat">Cancel·lat</option>
-        </Dropdown>
-        <Dropdown className="input" value={tagFilter} onChange={(e) => setTagFilter(e.target.value)}>
-          <option value="tots">Totes les etiquetes</option>
-          {tagOpts.map((t) => <option key={t} value={t}>{t}</option>)}
-        </Dropdown>
+        <div className="ev-search-row">
+          <input className="input search" type="search" placeholder="Cerca població, sala, contacte, músic…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Cerca als esdeveniments" />
+          <EventFilters
+            statuses={statusFilter} setStatuses={setStatusFilter}
+            paid={paidFilter} setPaid={setPaidFilter}
+            tags={tagFilter} setTags={setTagFilter} tagOpts={tagOpts}
+            showMine={showMineToggle} onlyMine={onlyMine} setOnlyMine={setOnlyMine}
+          />
+        </div>
         <Link href={isMgr ? "/rutes" : "/artista/rutes"} className="btn-outline" title="Viatges, rutes i gires">Rutes i gires</Link>
         {/* Al músic, només als grups on és Admin (com crear un bolo). */}
         {(isMgr || importBands.length > 0) && <button className="btn-outline" onClick={() => setImportOpen(true)} title="Importa concerts des d'un Excel (amb plantilla)">Importa</button>}
@@ -594,13 +635,6 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
         )}
         {canCreate && concerts.length === 0 && <EmptySpotlight targetRef={newEventBtnRef} />}
       </div>
-
-      {showMineToggle && (
-        <div className="mine-toggle">
-          <button type="button" className={"mine-toggle-item" + (!onlyMine ? " active" : "")} onClick={() => setOnlyMine(false)}>Tots els esdeveniments</button>
-          <button type="button" className={"mine-toggle-item" + (onlyMine ? " active" : "")} onClick={() => setOnlyMine(true)}>Meus</button>
-        </div>
-      )}
 
       <div className="calx-legend concerts-kind-legend">
         {KIND_ORDER.map((k) => (

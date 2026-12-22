@@ -277,7 +277,7 @@ export default function ShareMonthModal({ bands, concerts, today, onClose }: { b
   // reunions ni altres tipus d'esdeveniment — només bolos de veritat.
   const monthConcerts = concerts
     .filter((c) => {
-      if (c.kind === "assaig" || c.kind === "reunio" || c.kind === "altre") return false;
+      if (c.kind === "assaig" || c.kind === "reunio" || c.kind === "altre" || c.kind === "premsa") return false;
       if (c.status !== "confirmat") return false;
       if (period === "all") return true;
       if (period === "upcoming") return c.date >= today;
