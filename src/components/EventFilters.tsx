@@ -6,8 +6,9 @@ import Icon from "@/components/Icon";
 import { statusColors } from "@/lib/format";
 
 // Botó únic «Filtres» de la pestanya Esdeveniments (substitueix els
-// desplegables d'estat i d'etiquetes). Obre un panell amb fitxes que es
-// poden combinar: estat, cobrament, etiquetes i —si tens el permís de
+// desplegables d'estat i d'etiquetes, i les caselles de tipus que hi havia
+// a sobre la llista). Obre un panell amb fitxes que es poden combinar:
+// tipus, estat, cobrament, etiquetes i —si tens el permís de
 // veure-ho tot— tots els esdeveniments o només els teus. A l'ordinador surt
 // sota el botó; al mòbil, com un full que puja des de baix.
 export type PaidFilter = "" | "pending" | "paid";
@@ -19,9 +20,12 @@ export const STATUS_OPTS: { value: string; label: string }[] = [
   { value: "cancel·lat", label: "Cancel·lat" },
 ];
 
+export type KindOpt = { value: string; label: string; color: string; bg: string };
+
 export default function EventFilters({
-  statuses, setStatuses, paid, setPaid, tags, setTags, tagOpts, showMine, onlyMine, setOnlyMine,
+  kinds, setKinds, kindOpts, statuses, setStatuses, paid, setPaid, tags, setTags, tagOpts, showMine, onlyMine, setOnlyMine,
 }: {
+  kinds: string[]; setKinds: (v: string[]) => void; kindOpts: KindOpt[];
   statuses: string[]; setStatuses: (v: string[]) => void;
   paid: PaidFilter; setPaid: (v: PaidFilter) => void;
   tags: string[]; setTags: (v: string[]) => void; tagOpts: string[];
@@ -32,7 +36,7 @@ export default function EventFilters({
   const popRef = useRef<HTMLDivElement | null>(null);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const [sheet, setSheet] = useState(false);
-  const count = statuses.length + (paid ? 1 : 0) + tags.length + (showMine && onlyMine ? 1 : 0);
+  const count = kinds.length + statuses.length + (paid ? 1 : 0) + tags.length + (showMine && onlyMine ? 1 : 0);
 
   function place() {
     const b = btnRef.current, p = popRef.current;
@@ -68,7 +72,7 @@ export default function EventFilters({
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
-  function clearAll() { setStatuses([]); setPaid(""); setTags([]); if (showMine) setOnlyMine(false); }
+  function clearAll() { setKinds([]); setStatuses([]); setPaid(""); setTags([]); if (showMine) setOnlyMine(false); }
 
   return (
     <>
@@ -90,6 +94,21 @@ export default function EventFilters({
             className={"ev-filters-pop" + (sheet ? " sheet" : "")}
             style={sheet ? undefined : pos ? { top: pos.top, left: pos.left } : { visibility: "hidden" }}
           >
+            <div className="ev-filters-sec">
+              <div className="ev-filters-title">Tipus</div>
+              <div className="ev-filters-chips one-line">
+                {kindOpts.map((k) => {
+                  const on = kinds.includes(k.value);
+                  return (
+                    <button key={k.value} type="button" className={"ev-chip" + (on ? " on" : "")} aria-pressed={on}
+                      style={on ? { background: k.bg, color: k.color, borderColor: k.color } : undefined}
+                      onClick={() => setKinds(toggle(kinds, k.value))}>
+                      {k.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
             <div className="ev-filters-sec">
               <div className="ev-filters-title">Estat</div>
               <div className="ev-filters-chips one-line">

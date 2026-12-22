@@ -5979,7 +5979,6 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .calx-legend { display: flex; flex-direction: column; gap: 5px; }
 /* Mateixa llegenda, però en fila (per a la barra de filtres de la pestanya
    d'esdeveniments, en comptes de la columna lateral del calendari). */
-.concerts-kind-legend { flex-direction: row; flex-wrap: wrap; gap: 8px; }
 .calx-legend-item {
   display: flex;
   align-items: center;
