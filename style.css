@@ -8686,6 +8686,15 @@ button.te-place:hover b { color: var(--accent-text); }
 .ev-chip:hover { color: var(--text); border-color: oklch(1 0 0 / 0.25); }
 .ev-chip.on { color: var(--text); background: oklch(0.66 0.25 330 / 0.16); border-color: oklch(0.66 0.25 330 / 0.6); }
 .ev-chip svg { width: 14px; height: 14px; margin-left: -3px; }
+/* Estat: els quatre en una sola línia, també al mòbil — botons que es
+   reparteixen l'amplada, amb lletra i marges més petits; el color ja diu
+   quin està triat, així que no hi cal el ✓. */
+.ev-filters-chips.one-line { flex-wrap: nowrap; gap: 6px; }
+.ev-filters-chips.one-line .ev-chip {
+  flex: 1 1 auto; min-width: 0; justify-content: center; padding: 0 6px;
+  font-size: clamp(11px, 3.4vw, 12.5px); white-space: nowrap;
+}
+.ev-filters-chips.one-line .ev-chip svg { display: none; }
 .ev-filters-foot { display: flex; justify-content: space-between; gap: 10px; padding-top: 4px; border-top: 1px solid var(--border); padding-top: 14px; }
 .ev-filters-clear, .ev-filters-done {
   all: unset; box-sizing: border-box; cursor: pointer; height: 36px; padding: 0 16px; border-radius: 999px;
@@ -8698,5 +8707,6 @@ button.te-place:hover b { color: var(--accent-text); }
 @media (max-width: 640px) {
   .ev-search-row { flex-basis: 100%; }
   .ev-filters-pop.sheet .ev-chip { min-height: 40px; font-size: 14px; }
+  .ev-filters-pop.sheet .ev-filters-chips.one-line .ev-chip { font-size: clamp(11px, 3.4vw, 13px); }
   .ev-filters-pop.sheet .ev-filters-foot button { height: 44px; flex: 1; justify-content: center; }
 }
