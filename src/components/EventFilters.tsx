@@ -92,7 +92,7 @@ export default function EventFilters({
           >
             <div className="ev-filters-sec">
               <div className="ev-filters-title">Estat</div>
-              <div className="ev-filters-chips">
+              <div className="ev-filters-chips one-line">
                 {STATUS_OPTS.map((s) => {
                   const on = statuses.includes(s.value);
                   const col = statusColors(s.value);
