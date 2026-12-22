@@ -27,8 +27,9 @@ const KINDS: { kind: "bolo" | "assaig" | "reunio" | "altre" | "premsa"; label: s
 // "+ Nou esdeveniment": primer es tria el tipus. Un bolo obre la fitxa
 // completa; assaig/reunió/altre es creen en un moment des d'un popup amb
 // data, convidats i repetició estil Google Calendar.
-export default function NewEventButton({ bands, selectedBandId = "", allowBolo = true, defaultDate, detailBase = "/concerts" }: {
+export default function NewEventButton({ bands, selectedBandId = "", allowBolo = true, defaultDate, detailBase = "/concerts", round = false }: {
   bands: Band[];
+  round?: boolean; // botó rodó només amb el «+» (pestanya Esdeveniments)
   selectedBandId?: string;
   allowBolo?: boolean; // els músics amb permís creen assajos/reunions, no bolos
   defaultDate?: string;
@@ -118,7 +119,14 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
 
   return (
     <>
-      <button className="glow-cta" onClick={() => { setDate(defaultDate || todayStr); setStep("kind"); }}>+ Nou esdeveniment</button>
+      {round ? (
+        <button className="glow-cta ev-fab" aria-label="Nou esdeveniment" title="Nou esdeveniment"
+          onClick={() => { setDate(defaultDate || todayStr); setStep("kind"); }}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        </button>
+      ) : (
+        <button className="glow-cta" onClick={() => { setDate(defaultDate || todayStr); setStep("kind"); }}>+ Nou esdeveniment</button>
+      )}
 
       {step === "kind" && portal(
         <div className="modal-overlay" onClick={() => setStep("closed")}>
