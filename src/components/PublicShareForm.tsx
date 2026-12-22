@@ -58,7 +58,7 @@ type ConcertLite = {
   city: string;
   festaEntitat: string;
   bandName: string;
-  kind: "bolo" | "assaig" | "reunio" | "altre";
+  kind: "bolo" | "assaig" | "reunio" | "altre" | "premsa";
   canAnnounce: "" | "yes" | "no";
   announceAfter: string;
   ticketType: "" | "gratuit" | "pagament";

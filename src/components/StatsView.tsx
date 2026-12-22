@@ -176,7 +176,7 @@ export default function StatsView({ bands, concerts, invoices, transactions = []
   // l'app) i, a partir d'elles, comarca / regió / país amb els contorns
   // locals — sense cap API més.
   const allCityNames = useMemo(
-    () => Array.from(new Set(concerts.filter((c) => c.kind !== "assaig" && c.kind !== "reunio" && c.kind !== "altre").map((c) => (c.city || "").split(",")[0].trim()).filter(Boolean))),
+    () => Array.from(new Set(concerts.filter((c) => c.kind !== "assaig" && c.kind !== "reunio" && c.kind !== "altre" && c.kind !== "premsa").map((c) => (c.city || "").split(",")[0].trim()).filter(Boolean))),
     [concerts]
   );
   const [geo, setGeo] = useState<Record<string, { lat: number; lon: number; place: GeoPlace } | null>>({});
@@ -205,7 +205,7 @@ export default function StatsView({ bands, concerts, invoices, transactions = []
   // i altres tipus d'esdeveniment no hi compten (la pestanya "Diners" sí
   // que els inclou, perquè un pagament és un pagament independentment del
   // tipus d'esdeveniment que el va generar).
-  const boloConcerts = concerts.filter((c) => c.kind !== "assaig" && c.kind !== "reunio" && c.kind !== "altre");
+  const boloConcerts = concerts.filter((c) => c.kind !== "assaig" && c.kind !== "reunio" && c.kind !== "altre" && c.kind !== "premsa");
 
   const concertsById: Record<string, Concert> = {};
   concerts.forEach((c) => { concertsById[c.id] = c; });
@@ -286,7 +286,7 @@ export default function StatsView({ bands, concerts, invoices, transactions = []
   let kpis: React.ReactNode, ranks: React.ReactNode, donut: React.ReactNode;
 
   if (tab === "concerts") {
-    const concertsPool = pool.filter((c) => c.kind !== "assaig" && c.kind !== "reunio" && c.kind !== "altre");
+    const concertsPool = pool.filter((c) => c.kind !== "assaig" && c.kind !== "reunio" && c.kind !== "altre" && c.kind !== "premsa");
     const done = concertsPool.filter((c) => c.status !== "pendent" && isConcertOver(c.date, c.time)).length;
     const pending = concertsPool.filter((c) => c.status === "pendent" || c.status === "reservat").length;
     const future = concertsPool.length - done - pending;

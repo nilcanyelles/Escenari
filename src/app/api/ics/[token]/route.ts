@@ -17,7 +17,7 @@ function buildIcs(rows: IcsRow[], calName: string): string {
     "CALSCALE:GREGORIAN",
     `X-WR-CALNAME:${icsEscape(calName)}`,
   ];
-  const kindLabel: Record<string, string> = { bolo: "", assaig: "Assaig — ", reunio: "Reunió — ", altre: "" };
+  const kindLabel: Record<string, string> = { bolo: "", assaig: "Assaig — ", reunio: "Reunió — ", altre: "", premsa: "Premsa — " };
   for (const c of rows) {
     const dateStr = (typeof c.date === "string" ? c.date : c.date.toISOString()).slice(0, 10).replace(/-/g, "");
     const timeStr = /^\d{2}:\d{2}/.test(c.time || "") ? c.time.slice(0, 5).replace(":", "") + "00" : "210000";

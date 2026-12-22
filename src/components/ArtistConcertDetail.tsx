@@ -27,7 +27,7 @@ import VerifiedTick from "@/components/VerifiedTick";
 import BackLink from "@/components/BackLink";
 import DiaTopActions from "@/components/DiaTopActions";
 
-const KIND_LABELS: Record<string, string> = { bolo: "Bolo", assaig: "Assaig", reunio: "Reunió", altre: "Esdeveniment" };
+const KIND_LABELS: Record<string, string> = { bolo: "Bolo", assaig: "Assaig", reunio: "Reunió", altre: "Esdeveniment", premsa: "Premsa" };
 const STATUS_OPTIONS = ["pendent", "reservat", "confirmat", "cancel·lat"];
 
 type Tab = "info" | "ruta" | "viatges" | "assistencia" | "diners";

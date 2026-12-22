@@ -23,8 +23,10 @@ export const KIND_META: Record<string, { label: string; color: string; bg: strin
   assaig: { label: "Assaig", color: "oklch(0.72 0.15 155)", bg: "oklch(0.72 0.15 155 / 0.16)" },
   reunio: { label: "Reunió", color: "oklch(0.78 0.14 70)", bg: "oklch(0.78 0.14 70 / 0.16)" },
   altre: { label: "Altre", color: "oklch(0.72 0.12 230)", bg: "oklch(0.72 0.12 230 / 0.16)" },
+  // Accions de premsa: entrevistes, rodes de premsa, sessions de fotos…
+  premsa: { label: "Premsa", color: "oklch(0.74 0.16 10)", bg: "oklch(0.74 0.16 10 / 0.16)" },
 };
-export const KIND_ORDER = ["bolo", "assaig", "reunio", "altre"];
+export const KIND_ORDER = ["bolo", "assaig", "reunio", "premsa", "altre"];
 
 function kindOf(c: Concert): string {
   return c.kind && KIND_META[c.kind] ? c.kind : "bolo";
@@ -96,7 +98,7 @@ export default function CalendariView({ bands, concerts, selectedBandId = "", ic
   const [calSelectedDate, setCalSelectedDate] = useState<string | null>(null);
   const [calBandFilter, setCalBandFilter] = useState<string[]>([]);
   const [calBandFilterOpen, setCalBandFilterOpen] = useState(false);
-  const [kindsOn, setKindsOn] = useState<Record<string, boolean>>({ bolo: true, assaig: true, reunio: true, altre: true });
+  const [kindsOn, setKindsOn] = useState<Record<string, boolean>>({ bolo: true, assaig: true, reunio: true, altre: true, premsa: true });
   const [rsModalConcertId, setRsModalConcertId] = useState<string | null>(null);
   const [rsPreviewConcertId, setRsPreviewConcertId] = useState<string | null>(null);
   const dayCardRefs = useRef<Record<string, HTMLDivElement | null>>({});

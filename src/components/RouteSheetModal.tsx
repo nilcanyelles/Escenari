@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import SaveChangesDialog from "@/components/SaveChangesDialog";
 import type { Concert, Contact } from "@/lib/types";
 import {
   type RouteSheet, type LlocItem, type ContactItem, type ScheduleItem, type HospitalitatItem, type TecnicItem,
@@ -71,6 +72,15 @@ export default function RouteSheetModal({ concert, onClose, onOpenPreview, conta
   const router = useRouter();
   const [rsf, setRsf] = useState<RouteSheet>(() => normalizeRouteSheet(concert.routeSheet as RouteSheet | null, concert));
   const [saving, setSaving] = useState(false);
+  // Sense botó de desar: en tancar amb canvis es pregunta si es desen.
+  const savedRef = useRef(JSON.stringify(rsf));
+  const [askSave, setAskSave] = useState(false);
+  const dirty = JSON.stringify(rsf) !== savedRef.current;
+  function requestClose() {
+    if (saving) return;
+    if (dirty) setAskSave(true);
+    else onClose();
+  }
   const [dragInfo, setDragInfo] = useState<DragInfo | null>(null);
 
   function updateSection<K extends Section>(section: K, updater: (items: RouteSheet[K]) => RouteSheet[K]) {
@@ -117,6 +127,7 @@ export default function RouteSheetModal({ concert, onClose, onOpenPreview, conta
   async function handleSave() {
     setSaving(true);
     await saveRouteSheetAction(concert.id, rsf);
+    savedRef.current = JSON.stringify(rsf);
     router.refresh();
     setSaving(false);
   }
@@ -300,7 +311,7 @@ export default function RouteSheetModal({ concert, onClose, onOpenPreview, conta
   });
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div className="modal-overlay" onClick={requestClose}>
       <div className="modal wide rs-modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
           <div className="modal-title">{concert.bandName} - {concert.city} - {concert.date.slice(8, 10)}/{concert.date.slice(5, 7)}/{concert.date.slice(2, 4)}</div>
@@ -308,10 +319,7 @@ export default function RouteSheetModal({ concert, onClose, onOpenPreview, conta
             <button type="button" className={"row-rs-btn" + (complete ? " rs-complete" : "")} title="Visualitza el PDF" aria-label="Visualitza el PDF" onClick={onOpenPreview}>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"></path><circle cx="12" cy="12" r="3"></circle></svg>
             </button>
-            <button type="button" className="row-rs-btn" title="Desar full de ruta" aria-label="Desar full de ruta" disabled={saving} onClick={handleSave}>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
-            </button>
-            <button className="modal-close" onClick={onClose}>✕</button>
+            <button className="modal-close" title="Tanca" aria-label="Tanca" onClick={requestClose}>✕</button>
           </div>
         </div>
         <div className="modal-form">
@@ -345,13 +353,18 @@ export default function RouteSheetModal({ concert, onClose, onOpenPreview, conta
             <button type="button" className={"row-rs-btn" + (complete ? " rs-complete" : "")} title="Visualitza el PDF" aria-label="Visualitza el PDF" onClick={onOpenPreview}>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"></path><circle cx="12" cy="12" r="3"></circle></svg>
             </button>
-            <button type="button" className="row-rs-btn" title="Desar full de ruta" aria-label="Desar full de ruta" disabled={saving} onClick={handleSave}>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
-            </button>
-            <button type="button" className="row-rs-btn" title="Cancel·lar" aria-label="Cancel·lar" onClick={onClose}>✕</button>
+            <button type="button" className="row-rs-btn" title="Tanca" aria-label="Tanca" onClick={requestClose}>✕</button>
           </div>
         </div>
       </div>
+      {askSave && (
+        <SaveChangesDialog
+          busy={saving}
+          onStay={() => setAskSave(false)}
+          onDiscard={() => { setAskSave(false); onClose(); }}
+          onSave={async () => { await handleSave(); setAskSave(false); onClose(); }}
+        />
+      )}
     </div>
   );
 }

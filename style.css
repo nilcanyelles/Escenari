@@ -631,8 +631,8 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
 .t-head button { all: unset; cursor: pointer; }
 .t-head button:hover { color: var(--text); }
 .concerts-section-divider {
-  display: flex; align-items: center; gap: 10px;
-  width: fit-content; margin: 4px 0 4px 4px;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; row-gap: 8px;
+  width: fit-content; max-width: calc(100% - 4px); margin: 4px 0 4px 4px;
   font-size: 13px; font-weight: 800; color: var(--text-muted);
   text-transform: uppercase; letter-spacing: 0.07em;
 }
@@ -648,6 +648,13 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
    especificitat al padding de .cc-kind — si no, amb el mateix pes, la regla
    de sota (.cc-kind, més avall al full) hi guanyaria igualment. */
 .cc-kind.concerts-kind-count { display: inline-flex; align-items: center; gap: 6px; text-transform: none; letter-spacing: 0; padding: 3px 4px 3px 9px; }
+/* Amb molts tipus (bolos, assajos, reunions…) els comptadors fan salt de
+   línia en comptes de sortir de la pantalla; al mòbil, el títol va sol a
+   dalt i els comptadors s'apilen a sota. */
+.concerts-kind-count { white-space: nowrap; flex: none; }
+@media (max-width: 640px) {
+  .concerts-section-divider > span:first-child { flex-basis: 100%; }
+}
 /* Rodona perfecta, amb la bombolla gran sobresortint-ne una mica (un filet
    del seu color visible a la vora), en comptes de tapar-la del tot. */
 .concerts-kind-count .concerts-section-divider-count {
@@ -8599,6 +8606,8 @@ button.te-place:hover b { color: var(--accent-text); }
   .t-row.ccols .cc-paid-btn { width: auto; height: 26px; padding: 0 10px 0 7px; gap: 5px; border-radius: 999px; }
   .t-row.ccols .cc-paid-label { display: inline; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
   .t-row.ccols .cc-paid-tooltip { display: none; }
+  /* Els bolos es cobren un cop fets: als que encara han de venir no hi surt. */
+  .t-row.ccols .cc-c-paid-upcoming { display: none; }
   /* Eliminar: una paperera a la cantonada de baix a la dreta. */
   .t-row.ccols .cc-c-del { position: absolute; right: 8px; bottom: 8px; }
 }
@@ -8630,3 +8639,64 @@ button.te-place:hover b { color: var(--accent-text); }
 .trip-map-overview-ic { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--border-input); color: var(--text); }
 .trip-map-overview-ic svg { width: 15px; height: 15px; }
 .trip-map-overview { font-weight: 600; }
+
+/* ============ Esdeveniments: cercador + botó «Filtres» ============ */
+.ev-search-row { display: flex; align-items: center; gap: 8px; flex: 1 1 320px; min-width: 0; }
+.ev-search-row .input.search { flex: 1; min-width: 0 !important; }
+.ev-search-row .input.search::-webkit-search-cancel-button { filter: invert(0.7); cursor: pointer; }
+.ev-filters-btn {
+  all: unset; box-sizing: border-box; cursor: pointer; flex: none;
+  display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px 0 12px;
+  border-radius: 999px; font-size: 13.5px; font-weight: 600; color: var(--text-dim);
+  background: oklch(1 0 0 / 0.05); border: 1px solid oklch(1 0 0 / 0.1);
+  transition: background .12s, color .12s, border-color .12s;
+}
+.ev-filters-btn:hover, .ev-filters-btn.open { color: var(--text); background: oklch(1 0 0 / 0.09); }
+.ev-filters-btn.on { color: var(--text); border-color: oklch(0.66 0.25 330 / 0.6); }
+.ev-filters-btn svg { width: 16px; height: 16px; }
+.ev-filters-count {
+  min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 11.5px; font-weight: 700;
+  color: oklch(0.99 0.01 330); background: linear-gradient(135deg, oklch(0.66 0.25 330), oklch(0.58 0.23 295));
+}
+.ev-filters-pop {
+  position: fixed; z-index: 1000; width: 340px; max-width: calc(100vw - 16px); box-sizing: border-box;
+  max-height: calc(100vh - 120px); overflow-y: auto; overscroll-behavior: contain;
+  background: var(--bg-card-2); border: 1px solid var(--border); border-radius: 16px;
+  box-shadow: 0 18px 50px oklch(0 0 0 / 0.5); padding: 16px;
+  display: flex; flex-direction: column; gap: 16px;
+}
+/* Al mòbil: full que puja des de baix, amb fons enfosquit. */
+.ev-filters-backdrop { position: fixed; inset: 0; z-index: 999; background: oklch(0 0 0 / 0.5); }
+.ev-filters-pop.sheet {
+  left: 0; right: 0; bottom: 0; top: auto; width: auto; max-width: none; max-height: 80vh;
+  border-radius: 20px 20px 0 0; border-bottom: 0; padding: 20px 16px calc(16px + env(safe-area-inset-bottom));
+  animation: ev-sheet-up .22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes ev-sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+.ev-filters-title { font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-faint); margin-bottom: 8px; }
+.ev-filters-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ev-chip {
+  all: unset; box-sizing: border-box; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 13px;
+  border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--text-dim);
+  background: oklch(1 0 0 / 0.04); border: 1px solid var(--border-input);
+  transition: background .12s, color .12s, border-color .12s;
+}
+.ev-chip:hover { color: var(--text); border-color: oklch(1 0 0 / 0.25); }
+.ev-chip.on { color: var(--text); background: oklch(0.66 0.25 330 / 0.16); border-color: oklch(0.66 0.25 330 / 0.6); }
+.ev-chip svg { width: 14px; height: 14px; margin-left: -3px; }
+.ev-filters-foot { display: flex; justify-content: space-between; gap: 10px; padding-top: 4px; border-top: 1px solid var(--border); padding-top: 14px; }
+.ev-filters-clear, .ev-filters-done {
+  all: unset; box-sizing: border-box; cursor: pointer; height: 36px; padding: 0 16px; border-radius: 999px;
+  display: inline-flex; align-items: center; font-size: 13.5px; font-weight: 600;
+}
+.ev-filters-clear { color: var(--text-dim); border: 1px solid var(--border-input); }
+.ev-filters-clear:hover:not(:disabled) { color: var(--text); }
+.ev-filters-clear:disabled { opacity: 0.4; cursor: default; }
+.ev-filters-done { color: oklch(0.99 0.01 330); background: linear-gradient(135deg, oklch(0.66 0.25 330), oklch(0.58 0.23 295)); }
+@media (max-width: 640px) {
+  .ev-search-row { flex-basis: 100%; }
+  .ev-filters-pop.sheet .ev-chip { min-height: 40px; font-size: 14px; }
+  .ev-filters-pop.sheet .ev-filters-foot button { height: 44px; flex: 1; justify-content: center; }
+}

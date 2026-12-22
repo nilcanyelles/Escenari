@@ -3,6 +3,8 @@
 import Icon from "@/components/Icon";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AttTooltipBox from "@/components/AttTooltipBox";
+import SaveChangesDialog from "@/components/SaveChangesDialog";
+import { setLeaveGuard, clearLeaveGuard } from "@/lib/leave-guard";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Dropdown from "@/components/Dropdown";
@@ -608,7 +610,7 @@ export default function ConcertDetailView({
   const [nudgeResult, setNudgeResult] = useState<string | null>(null);
   const [kind, setKind] = useState<string>(concert.kind || "bolo");
   // "Bolo" surt com a "concert"; la resta amb el seu propi nom.
-  const kindArticle: Record<string, string> = { bolo: "el concert", assaig: "l'assaig", reunio: "la reunió", altre: "l'altre" };
+  const kindArticle: Record<string, string> = { bolo: "el concert", assaig: "l'assaig", reunio: "la reunió", altre: "l'altre", premsa: "l'acció de premsa" };
   // Repetició d'assajos: no és cap dada del concert (cada ocurrència creada
   // és un concert independent i propi), és només l'acció puntual de
   // generar-los fins a la data triada.
@@ -631,7 +633,7 @@ export default function ConcertDetailView({
     }
     return set;
   }, [cf.date, repeatFreq]);
-  const REPEAT_KIND_PLURAL: Record<string, string> = { assaig: "assajos", reunio: "reunions", altre: "esdeveniments" };
+  const REPEAT_KIND_PLURAL: Record<string, string> = { assaig: "assajos", reunio: "reunions", altre: "esdeveniments", premsa: "accions de premsa" };
   // Triar el dia de "Fins al dia" ja dispara la repetició tota sola (com la
   // resta del panell, que es desa sol) — no cal cap botó a part per confirmar.
   async function handleRepeat(untilDate: string) {
@@ -660,6 +662,15 @@ export default function ConcertDetailView({
     if (dirty) setConfirmBackOpen(true);
     else router.back();
   }
+  // Tancar la finestra emergent (Esc o tocar el fons) també pregunta si hi
+  // ha canvis sense desar, igual que la fletxa de tornar.
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
+  useEffect(() => {
+    const guard = () => { if (dirtyRef.current) { setConfirmBackOpen(true); return false; } return true; };
+    setLeaveGuard(guard);
+    return () => clearLeaveGuard(guard);
+  }, []);
   // Última versió de "cf", sempre al dia — cal per als llocs que combinen
   // "cf" amb una resolució asíncrona (cerca de recinte/allotjament): si
   // s'agafés "cf" directament (capturat en el moment de cridar la funció),
@@ -845,10 +856,10 @@ export default function ConcertDetailView({
 
   function attWaText(url: string, multi: boolean): string {
     if (multi) {
-      const what = concert.kind === "assaig" ? "propers assajos" : concert.kind === "reunio" ? "properes reunions" : "propers bolos";
+      const what = concert.kind === "assaig" ? "propers assajos" : concert.kind === "reunio" ? "properes reunions" : concert.kind === "premsa" ? "properes accions de premsa" : "propers bolos";
       return `Hola! Confirmeu si sereu als ${what} de ${concert.bandName}: ${url}`;
     }
-    return `Hola! Confirmeu si sereu al ${concert.kind === "assaig" ? "assaig" : concert.kind === "reunio" ? "la reunió" : "bolo"} de ${concert.bandName} el ${capitalize(formatDateFull(concert.date))}${concert.city ? " a " + concert.city.split(",")[0] : ""}: ${url}`;
+    return `Hola! Confirmeu si sereu al ${concert.kind === "assaig" ? "assaig" : concert.kind === "reunio" ? "la reunió" : concert.kind === "premsa" ? "l'acció de premsa" : "bolo"} de ${concert.bandName} el ${capitalize(formatDateFull(concert.date))}${concert.city ? " a " + concert.city.split(",")[0] : ""}: ${url}`;
   }
 
   async function runAttIntent(intent: AttendanceLinkIntent, token: string, multi: boolean) {
@@ -1465,29 +1476,17 @@ export default function ConcertDetailView({
       <div className="cd-topbar">
         <BackLink onClick={handleBack} />
         <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
+          {/* Sense botó de desar: en tirar enrere amb canvis, es pregunta si es desen. */}
           {dirty && !saving && <span className="t-dim" style={{ fontSize: 12 }}>Canvis sense desar</span>}
-          <button
-            type="button" className="icon-round-btn cd-save-btn" disabled={saving}
-            title="Guarda i surt" aria-label="Guarda i surt" onClick={saveNow}
-          >
-            {saving ? (
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="cd-save-spinner">
-                <path d="M21 12a9 9 0 1 1-9-9"></path>
-              </svg>
-            ) : (
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-            )}
-          </button>
         </div>
       </div>
 
       {confirmBackOpen && (
-        <ConfirmDialog
-          title="Els canvis no es desaran"
-          message="Si continues, es perdran els canvis que has fet des de l'última vegada que vas desar."
-          confirmLabel="Continua" cancelLabel="Torna a l'edició" danger
-          onCancel={() => setConfirmBackOpen(false)}
-          onConfirm={() => { setConfirmBackOpen(false); router.back(); }}
+        <SaveChangesDialog
+          busy={saving}
+          onStay={() => setConfirmBackOpen(false)}
+          onDiscard={() => { setConfirmBackOpen(false); router.back(); }}
+          onSave={() => { void saveNow(); }}
         />
       )}
 
@@ -1570,8 +1569,8 @@ export default function ConcertDetailView({
             <button
               type="button" className="cd-kind-bubble" style={{ background: KIND_META[kind]?.bg, color: KIND_META[kind]?.color }}
               onClick={async () => {
-                const order = ["bolo", "assaig", "reunio", "altre"];
-                const v = order[(order.indexOf(kind) + 1) % order.length] as "bolo" | "assaig" | "reunio" | "altre";
+                const order = ["bolo", "assaig", "reunio", "altre", "premsa"];
+                const v = order[(order.indexOf(kind) + 1) % order.length] as "bolo" | "assaig" | "reunio" | "altre" | "premsa";
                 setKind(v);
                 await setConcertKindAction(concert.id, v);
                 router.refresh();
@@ -1654,7 +1653,7 @@ export default function ConcertDetailView({
               </div>
             </>
           )}
-          {(kind === "assaig" || kind === "reunio" || kind === "altre") && (
+          {(kind === "assaig" || kind === "reunio" || kind === "altre" || kind === "premsa") && (
             <div className="cd-field cd-time-pair-field">
               <div className="cd-time-pair-row">
                 <div className="cd-time-pair-col">

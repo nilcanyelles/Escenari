@@ -115,7 +115,7 @@ export async function groupFor(profile: Profile, groupId: string): Promise<Group
 
 // ── Esdeveniments ───────────────────────────────────────────────────────────
 
-export type EventKind = "bolo" | "assaig" | "reunio" | "altre";
+export type EventKind = "bolo" | "assaig" | "reunio" | "altre" | "premsa";
 
 export type EventRow = {
   id: string;
@@ -157,7 +157,7 @@ function toDateStr(d: Date | string): string {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function mapEvent(r: any): EventRow {
-  const kind = r.kind === "assaig" || r.kind === "reunio" || r.kind === "altre" ? r.kind : "bolo";
+  const kind = r.kind === "assaig" || r.kind === "reunio" || r.kind === "altre" || r.kind === "premsa" ? r.kind : "bolo";
   return {
     id: r.id,
     workspaceId: r.workspace_id,

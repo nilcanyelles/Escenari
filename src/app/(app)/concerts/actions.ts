@@ -408,7 +408,7 @@ export async function importConcertRowsAction(rows: ImportedConcert[], rowOffset
 // repetició estil Google Calendar. Torna els ids creats.
 export async function createEventAction(input: {
   bandId: string;
-  kind: "assaig" | "reunio" | "altre";
+  kind: "assaig" | "reunio" | "altre" | "premsa";
   title: string;
   date: string;
   time: string;
@@ -454,7 +454,7 @@ export async function createEventAction(input: {
 }
 
 // Tipus d'esdeveniment del calendari (bolo, assaig, reunió, altre).
-export async function setConcertKindAction(id: string, kind: "bolo" | "assaig" | "reunio" | "altre") {
+export async function setConcertKindAction(id: string, kind: "bolo" | "assaig" | "reunio" | "altre" | "premsa") {
   const { workspaceId } = await requireConcertAccess(id, "admin");
   await db().query("update concerts set kind=$1 where id=$2 and workspace_id=$3", [kind, id, workspaceId]);
   revalidateAll();

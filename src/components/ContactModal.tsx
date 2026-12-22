@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import SaveChangesDialog from "@/components/SaveChangesDialog";
 import type { Contact } from "@/lib/types";
 import { personPhotoDataUri, personColorHue } from "@/lib/tags";
 import { saveContactAction, deleteContactAction } from "@/app/(app)/contactes/actions";
@@ -28,15 +29,24 @@ export default function ContactModal({ contact, onClose, defaults }: { contact: 
   const [isEditing, setIsEditing] = useState(isNew);
   const [saving, setSaving] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  // Sense botó de desar: en tancar amb canvis es pregunta si es desen.
+  const savedRef = useRef(cf);
+  const [askSave, setAskSave] = useState(false);
+  const dirty = isEditing && JSON.stringify(cf) !== JSON.stringify(savedRef.current);
+  function requestClose() {
+    if (saving) return;
+    if (dirty) setAskSave(true);
+    else onClose();
+  }
 
-  async function handleSave() {
-    if (!cf.name.trim()) return;
+  async function handleSave(): Promise<boolean> {
+    if (!cf.name.trim()) return false;
     setSaving(true);
     await saveContactAction({ id: contact?.id || null, ...cf });
     router.refresh();
+    savedRef.current = cf;
     setSaving(false);
-    if (isNew) onClose();
-    else setIsEditing(false);
+    return true;
   }
 
   async function handleDelete() {
@@ -53,7 +63,7 @@ export default function ContactModal({ contact, onClose, defaults }: { contact: 
   const modalStyle = { background: `linear-gradient(160deg, oklch(0.32 0.1 ${hue} / 0.5) 0%, oklch(0.2 0.02 258) 55%), oklch(0.2 0.02 258)` };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div className="modal-overlay" onClick={requestClose}>
       <div className="modal member-profile-modal" style={modalStyle} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: "flex", alignItems: "flex-start", gap: 18, marginBottom: 24 }}>
           {!isNew && <img className="member-avatar" src={personPhotoDataUri(cf.name || contact!.name)} alt="" />}
@@ -74,16 +84,12 @@ export default function ContactModal({ contact, onClose, defaults }: { contact: 
             )}
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 6, flex: "none" }}>
-            {isEditing ? (
-              <button type="button" className="modal-close" title="Desar" aria-label="Desar" disabled={saving} onClick={handleSave}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-              </button>
-            ) : (
-              <button type="button" className="modal-close" title="Editar" aria-label="Editar" onClick={() => setIsEditing(true)}>
+            {!isEditing && (
+              <button type="button" className="modal-close" title="Editar" aria-label="Editar" onClick={() => { savedRef.current = cf; setIsEditing(true); }}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
               </button>
             )}
-            <button className="modal-close" onClick={onClose}>✕</button>
+            <button className="modal-close" title="Tanca" aria-label="Tanca" onClick={requestClose}>✕</button>
           </div>
         </div>
 
@@ -151,6 +157,14 @@ export default function ContactModal({ contact, onClose, defaults }: { contact: 
             </div>
           </div>
         </div>
+      )}
+      {askSave && (
+        <SaveChangesDialog
+          busy={saving}
+          onStay={() => setAskSave(false)}
+          onDiscard={() => { setAskSave(false); onClose(); }}
+          onSave={async () => { if (await handleSave()) { setAskSave(false); onClose(); } else setAskSave(false); }}
+        />
       )}
     </div>
   );

@@ -2,7 +2,8 @@
 
 import Icon from "@/components/Icon";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import SaveChangesDialog from "@/components/SaveChangesDialog";
 import type { Band } from "@/lib/types";
 import { personPhotoDataUri, personColorHue, bandColor, splitInstruments } from "@/lib/tags";
 import { instrumentIconKey } from "@/lib/instruments";
@@ -161,7 +162,17 @@ export default function MemberProfileModal({
     setRoleEdits(seed);
     setMembershipInstrumentEdits(instrSeed);
     setShowErrors(false);
+    savedRef.current = JSON.stringify([editName, phone, email, instruments, seed, instrSeed]);
     setIsEditing(true);
+  }
+  // Sense botó de desar: en tancar amb canvis es pregunta si es desen.
+  const savedRef = useRef("");
+  const [askSave, setAskSave] = useState(false);
+  const dirty = isEditing && JSON.stringify([editName, phone, email, instruments, roleEdits, membershipInstrumentEdits]) !== savedRef.current;
+  function requestClose() {
+    if (saving) return;
+    if (dirty) setAskSave(true);
+    else onClose();
   }
 
   function toggleMembershipInstrument(key: string, instr: string) {
@@ -176,10 +187,10 @@ export default function MemberProfileModal({
   const hue = personColorHue(name);
   const modalStyle = { background: `linear-gradient(160deg, oklch(0.32 0.1 ${hue} / 0.5) 0%, oklch(0.2 0.02 258) 55%), oklch(0.2 0.02 258)` };
 
-  async function handleSave() {
+  async function handleSave(): Promise<boolean> {
     const newName = editName.trim();
-    if (!newName) { setEditName(name); return; }
-    if (!phoneValid || !emailValid) { setShowErrors(true); return; }
+    if (!newName) { setEditName(name); return false; }
+    if (!phoneValid || !emailValid) { setShowErrors(true); return false; }
     setSaving(true);
     await updatePersonContactAction({ name, newName, phone, email });
     await updatePersonInstrumentsAction(newName, instruments);
@@ -201,10 +212,11 @@ export default function MemberProfileModal({
     setSaving(false);
     setIsEditing(false);
     if (newName !== name) onRenamed?.(newName);
+    return true;
   }
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div className="modal-overlay" onClick={requestClose}>
       <div className="modal member-profile-modal" style={modalStyle} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: "flex", alignItems: "flex-start", gap: 18, marginBottom: 24 }}>
           <img className="member-avatar" src={personPhotoDataUri(name)} alt={name} />
@@ -218,16 +230,12 @@ export default function MemberProfileModal({
             <div style={{ fontSize: 13.5, color: "var(--text-faint)", marginTop: 6 }}>{concertCount} {concertCount === 1 ? "concert" : "concerts"} fets</div>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 6, flex: "none" }}>
-            {isEditing ? (
-              <button type="button" className="modal-close" title="Desar" aria-label="Desar" disabled={saving} onClick={handleSave}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-              </button>
-            ) : (
+            {!isEditing && (
               <button type="button" className="modal-close" title="Editar contacte" aria-label="Editar contacte" onClick={startEditing}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
               </button>
             )}
-            <button className="modal-close" onClick={onClose}>✕</button>
+            <button className="modal-close" title="Tanca" aria-label="Tanca" onClick={requestClose}>✕</button>
           </div>
         </div>
 
@@ -379,6 +387,14 @@ export default function MemberProfileModal({
           </div>
         </div>
       </div>
+      {askSave && (
+        <SaveChangesDialog
+          busy={saving}
+          onStay={() => setAskSave(false)}
+          onDiscard={() => { setAskSave(false); onClose(); }}
+          onSave={async () => { const ok = await handleSave(); setAskSave(false); if (ok) onClose(); }}
+        />
+      )}
     </div>
   );
 }

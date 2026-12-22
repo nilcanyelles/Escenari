@@ -155,7 +155,7 @@ export type Concert = {
   posterSchedule?: { time: string; label: string; isOwn?: boolean }[];
   riderId?: string | null;
   setlistId?: string | null;
-  kind?: "bolo" | "assaig" | "reunio" | "altre";
+  kind?: "bolo" | "assaig" | "reunio" | "altre" | "premsa";
   // Cançons destacades de la setlist assignada, per a aquest concert en
   // concret (clau = títol de la cançó) — mateixa setlist, assaigs diferents,
   // cada un amb les seves pròpies destacades.

@@ -64,7 +64,7 @@ function ShareBtns({ token, what, bandName, hideLink = false }: { token: string;
   );
 }
 
-const EVENT_KIND_LABELS: Record<string, string> = { bolo: "Bolo", assaig: "Assaig", reunio: "Reunió", altre: "Esdeveniment" };
+const EVENT_KIND_LABELS: Record<string, string> = { bolo: "Bolo", assaig: "Assaig", reunio: "Reunió", altre: "Esdeveniment", premsa: "Premsa" };
 
 // Calendari mensual per assignar una setlist a qualsevol esdeveniment (bolo,
 // assaig, reunió…): cada dia amb un esdeveniment és clicable, i el que ja
