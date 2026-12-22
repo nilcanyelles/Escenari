@@ -1401,6 +1401,14 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
    (vegeu FloatingSlot a ConcertsView). El forat a la barra li guarda lloc. */
 .ev-fab-slot { display: inline-block; width: 48px; height: 48px; flex: none; margin-left: auto; }
 .ev-fab-wrap { position: fixed; z-index: 15; }
+/* Selector «Esdeveniments | Rutes i gires», a dalt de les dues vistes. */
+.ev-switch { display: inline-flex; align-self: flex-start; gap: 2px; padding: 4px; border-radius: 13px; background: var(--bg-panel); border: 1px solid var(--border); }
+.ev-switch-item { padding: 7px 14px; border-radius: 9px; font-size: 13.5px; font-weight: 600; color: var(--text-muted); text-decoration: none; white-space: nowrap; }
+.ev-switch-item:hover { color: var(--text); }
+.ev-switch-item.on { color: oklch(0.99 0.01 330); background: linear-gradient(135deg, oklch(0.66 0.25 330), oklch(0.58 0.23 295)); }
+/* «Importa Excel» al menú del «+»: com les altres fitxes, però vora puntejada. */
+.te-mode.ne-import { border-style: dashed; color: var(--text-dim); }
+.te-mode:disabled { opacity: 0.5; cursor: default; }
 .glow-cta.ev-fab {
   width: 48px; height: 48px; padding: 0; border-radius: 50%;
   display: inline-flex; align-items: center; justify-content: center;
@@ -6193,30 +6201,6 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 /* Detall de contacte al perfil */
 
 /* ============ Nou esdeveniment (selector de tipus + popup ràpid) ============ */
-.ne-kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.ne-kind {
-  display: flex; align-items: center; gap: 12px;
-  background: var(--bg-inset);
-  border: 1px solid var(--border-soft);
-  border-radius: 14px;
-  padding: 14px;
-  cursor: pointer;
-  font-family: inherit;
-  color: var(--text);
-  text-align: left;
-  transition: border-color 0.15s, transform 0.15s, background 0.15s;
-}
-.ne-kind:hover { border-color: var(--kc, var(--accent)); background: oklch(1 0 0 / 0.04); transform: translateY(-1px); }
-.ne-kind-icon {
-  width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0;
-  display: inline-flex; align-items: center; justify-content: center;
-  font-size: 19px;
-  background: color-mix(in oklab, var(--kc, var(--accent)) 18%, transparent);
-}
-.ne-kind-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.ne-kind-label { font-weight: 700; font-size: 14px; }
-.ne-kind-desc { font-size: 11.5px; color: var(--text-faint); line-height: 1.35; }
-@media (max-width: 560px) { .ne-kinds { grid-template-columns: 1fr; } }
 
 .ne-invite-grid { display: flex; flex-wrap: wrap; gap: 8px; }
 .ne-invitee {
@@ -8713,6 +8697,9 @@ button.te-place:hover b { color: var(--accent-text); }
 .ev-filters-done { color: oklch(0.99 0.01 330); background: linear-gradient(135deg, oklch(0.66 0.25 330), oklch(0.58 0.23 295)); }
 @media (max-width: 640px) {
   .ev-search-row { flex-basis: 100%; }
+  /* Al mòbil, tot en una fila: cercador, «Filtres» i el «+» a la dreta. */
+  .concerts-filterbar { flex-wrap: nowrap; }
+  .concerts-filterbar .ev-search-row { flex: 1 1 0; }
   .ev-filters-pop.sheet .ev-chip { min-height: 40px; font-size: 14px; }
   .ev-filters-pop.sheet .ev-filters-chips.one-line .ev-chip { font-size: clamp(11px, 3.4vw, 13px); }
   .ev-filters-pop.sheet .ev-filters-foot button { height: 44px; flex: 1; justify-content: center; }

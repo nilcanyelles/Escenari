@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AttTooltipBox, { type AttTooltipState } from "@/components/AttTooltipBox";
 import EventFilters, { type PaidFilter, STATUS_OPTS } from "@/components/EventFilters";
@@ -159,6 +158,7 @@ import { rsCompletionPercent } from "@/lib/route-sheet";
 import { memberPerms } from "@/lib/perms";
 import { bandRoster } from "@/lib/roster";
 import NewEventButton from "@/components/NewEventButton";
+import EventsSwitch from "@/components/EventsSwitch";
 import ImportConcertsModal from "@/components/ImportConcertsModal";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { rsIsComplete } from "@/lib/route-sheet";
@@ -659,6 +659,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
   return (
     <div className="glow" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <div className="glow-blooms" aria-hidden="true"></div>
+      <EventsSwitch base={isMgr ? "" : "/artista"} active="events" />
       <div className="filter-bar concerts-filterbar">
         <div className="ev-search-row">
           <input className="input search" type="search" placeholder="Cerca població, sala, contacte, músic…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Cerca als esdeveniments" />
@@ -671,12 +672,12 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
             showMine={showMineToggle} onlyMine={onlyMine} setOnlyMine={setOnlyMine}
           />
         </div>
-        <Link href={isMgr ? "/rutes" : "/artista/rutes"} className="btn-outline" title="Viatges, rutes i gires">Rutes i gires</Link>
-        {/* Al músic, només als grups on és Admin (com crear un bolo). */}
-        {(isMgr || importBands.length > 0) && <button className="btn-outline" onClick={() => setImportOpen(true)} title="Importa concerts des d'un Excel (amb plantilla)">Importa</button>}
         {canCreate && (
           <FloatingSlot slotRef={newEventBtnRef}>
-            <NewEventButton round bands={creatableBands ?? bands} selectedBandId={selectedBandId} allowBolo={allowBolo ?? isMgr} defaultDate={today} detailBase={detailBase} />
+            <NewEventButton round
+              // Importar, dins del menú del «+». Al músic, només als grups on és Admin.
+              onImport={isMgr || importBands.length > 0 ? () => setImportOpen(true) : undefined}
+              bands={creatableBands ?? bands} selectedBandId={selectedBandId} allowBolo={allowBolo ?? isMgr} defaultDate={today} detailBase={detailBase} />
           </FloatingSlot>
         )}
         {canCreate && concerts.length === 0 && <EmptySpotlight targetRef={newEventBtnRef} />}
