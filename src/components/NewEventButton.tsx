@@ -16,19 +16,20 @@ import InlineDatePicker from "@/components/InlineDatePicker";
 import TimePeriodBubble from "@/components/TimePeriodBubble";
 import VenueSearchField from "@/components/VenueSearchField";
 
-const KINDS: { kind: "bolo" | "assaig" | "reunio" | "altre" | "premsa"; label: string; icon: React.ReactNode; desc: string }[] = [
-  { kind: "bolo", label: "Bolo", icon: <Icon name="mic" />, desc: "Concert amb tota la fitxa: caixet, full de ruta, factura…" },
-  { kind: "assaig", label: "Assaig", icon: <Icon name="drum" />, desc: "Assaig del grup, amb qui hi és convidat" },
-  { kind: "reunio", label: "Reunió", icon: <Icon name="calendar" />, desc: "Reunió de grup o de feina" },
-  { kind: "premsa", label: "Premsa", icon: <Icon name="camera" />, desc: "Entrevista, roda de premsa, sessió de fotos…" },
-  { kind: "altre", label: "Altre", icon: <Icon name="sparkles" />, desc: "Qualsevol altre esdeveniment" },
+const KINDS: { kind: "bolo" | "assaig" | "reunio" | "altre" | "premsa"; label: string; icon: React.ReactNode }[] = [
+  { kind: "bolo", label: "Bolo", icon: <Icon name="mic" /> },
+  { kind: "assaig", label: "Assaig", icon: <Icon name="drum" /> },
+  { kind: "reunio", label: "Reunió", icon: <Icon name="calendar" /> },
+  { kind: "premsa", label: "Premsa", icon: <Icon name="camera" /> },
+  { kind: "altre", label: "Altre", icon: <Icon name="sparkles" /> },
 ];
 
 // "+ Nou esdeveniment": primer es tria el tipus. Un bolo obre la fitxa
 // completa; assaig/reunió/altre es creen en un moment des d'un popup amb
 // data, convidats i repetició estil Google Calendar.
-export default function NewEventButton({ bands, selectedBandId = "", allowBolo = true, defaultDate, detailBase = "/concerts", round = false }: {
+export default function NewEventButton({ bands, selectedBandId = "", allowBolo = true, defaultDate, detailBase = "/concerts", round = false, onImport }: {
   bands: Band[];
+  onImport?: () => void; // afegeix «Importa Excel» al final del menú
   round?: boolean; // botó rodó només amb el «+» (pestanya Esdeveniments)
   selectedBandId?: string;
   allowBolo?: boolean; // els músics amb permís creen assajos/reunions, no bolos
@@ -128,23 +129,26 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
         <button className="glow-cta" onClick={() => { setDate(defaultDate || todayStr); setStep("kind"); }}>+ Nou esdeveniment</button>
       )}
 
+      {/* «Nou esdeveniment»: mateix format que triar el transport d'un
+          vehicle nou a una ruta — fitxes amb icona i nom, sense explicacions. */}
       {step === "kind" && portal(
-        <div className="modal-overlay" onClick={() => setStep("closed")}>
-          <div className="modal narrow" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-head">
-              <div className="modal-title">Quin tipus d&apos;esdeveniment?</div>
-              <button className="cf-head-close" onClick={() => setStep("closed")}>✕</button>
+        <div className="te-scrim" onClick={(e) => { if (e.target === e.currentTarget) setStep("closed"); }}>
+          <div className="te-sheet" role="dialog" aria-modal="true" aria-label="Nou esdeveniment">
+            <div className="te-sheet-head">
+              <div><h3>Nou esdeveniment</h3></div>
+              <button type="button" className="cf-head-close" aria-label="Tanca" onClick={() => setStep("closed")}>✕</button>
             </div>
-            <div className="ne-kinds">
+            <div className="te-modes">
               {KINDS.filter((k) => allowBolo || k.kind !== "bolo").map((k) => (
-                <button key={k.kind} type="button" className="ne-kind" disabled={busy} onClick={() => chooseKind(k.kind)}>
-                  <span className="ne-kind-icon">{k.icon}</span>
-                  <span className="ne-kind-main">
-                    <span className="ne-kind-label">{k.label}</span>
-                    <span className="ne-kind-desc">{k.desc}</span>
-                  </span>
+                <button key={k.kind} type="button" className="te-mode" disabled={busy} onClick={() => chooseKind(k.kind)}>
+                  {k.icon}{k.label}
                 </button>
               ))}
+              {onImport && (
+                <button type="button" className="te-mode ne-import" onClick={() => { setStep("closed"); onImport(); }}>
+                  <Icon name="upload" />Importa Excel
+                </button>
+              )}
             </div>
           </div>
         </div>

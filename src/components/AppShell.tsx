@@ -42,6 +42,14 @@ function setViewCookie(mode: "manager" | "artist") {
 export type RailLink = { href: string; label: string; icon: React.ReactNode; userPhoto?: boolean }; // userPhoto: la foto de perfil en comptes de la icona
 export type ShellAgency = { name: string; logo: string };
 
+// Pestanya activa de dalt. Rutes i gires és una vista d'Esdeveniments
+// (selector a dalt de les dues), així que hi manté marcada «Esdeveniments».
+function isTabActive(pathname: string, href: string) {
+  if (pathname === href || pathname.startsWith(href + "/")) return true;
+  const rutes = href.replace(/concerts$/, "rutes");
+  return rutes !== href && (pathname === rutes || pathname.startsWith(rutes + "/"));
+}
+
 export default function AppShell({
   todayLabel,
   pages,
@@ -289,7 +297,7 @@ export default function AppShell({
         {/* Les pestanyes, a dalt com a l'escriptori. */}
         <nav className="mobile-topnav" aria-label="Seccions">
           {shownPages.map((p) => {
-            const active = pathname === p.href || pathname.startsWith(p.href + "/");
+            const active = isTabActive(pathname, p.href);
             return (
               <Link key={p.key} className={"topnav-item" + (active ? " active" : "")} href={p.href} aria-current={active ? "page" : undefined}>
                 <NavIcon page={p.key} color={active ? "oklch(0.99 0.01 330)" : "var(--text-muted)"} className="nav-icon" />
@@ -347,7 +355,7 @@ export default function AppShell({
               aria-hidden="true"
             ></div>
             {shownPages.map((p) => {
-              const active = pathname === p.href || pathname.startsWith(p.href + "/");
+              const active = isTabActive(pathname, p.href);
               return (
                 <Link
                   key={p.key}
