@@ -9,7 +9,7 @@ import { syncRouteSheetContactsToContacts } from "@/app/(app)/contactes/actions"
 import { getCompanyInfo } from "@/lib/data";
 import { googlePlacesAutocomplete, googlePlaceDetails, photonSearch, photonReverseGeocode, resolveVenueFromDetails, geocodePlace } from "@/lib/geo-search";
 import { addressFromMapsLink } from "@/lib/maps-link";
-import { keepHotelStay } from "@/lib/route-sheet";
+import { cleanVenuePoint, keepHotelStay, type VenuePoint } from "@/lib/route-sheet";
 import type { ImportedConcert } from "@/lib/concert-import";
 import { geocodeCitiesCached, normalizeForMatch } from "@/lib/geocode";
 import { autoCreateShareLinkForConcert } from "@/app/(app)/concerts/share-actions";
@@ -211,6 +211,16 @@ export async function saveConcertAction(data: SaveConcertInput) {
     ticketType,
     routeSheet: null,
   } as Concert;
+}
+
+// El punt exacte del recinte triat, amb l'adreça a què correspon (vegeu
+// venuePointOf). Va a part del full de ruta, que l'editor desa sencer.
+export async function setVenuePointAction(concertId: string, point: VenuePoint) {
+  const { workspaceId } = await requireConcertAccess(concertId, "admin");
+  const clean = cleanVenuePoint(point);
+  if (!clean) return;
+  await db().query("update concerts set route_sheet = coalesce(route_sheet, '{}'::jsonb) || jsonb_build_object('venuePoint', $1::jsonb) where id=$2 and workspace_id=$3", [JSON.stringify(clean), concertId, workspaceId]);
+  revalidateAll();
 }
 
 export async function saveRouteSheetAction(concertId: string, routeSheet: unknown) {
@@ -416,6 +426,7 @@ export async function createEventAction(input: {
   city: string;
   venue: string;
   address?: string;
+  venuePoint?: VenuePoint | null; // el punt del recinte, si s'ha triat
   invited: string[];
   repeat: { freq: "cap" | "setmanal" | "quinzenal" | "mensual"; count: number };
 }): Promise<{ created: number; firstId: string | null }> {
@@ -425,6 +436,7 @@ export async function createEventAction(input: {
   const band = (await pool.query("select id, name, tags, city from bands where id=$1 and workspace_id=$2", [input.bandId, workspaceId])).rows[0];
   if (!band) return { created: 0, firstId: null };
 
+  const venuePoint = cleanVenuePoint(input.venuePoint);
   const occurrences = input.repeat.freq === "cap" ? 1 : Math.min(Math.max(input.repeat.count, 1), 30);
   const p0 = input.date.split("-").map(Number);
   let created = 0;
@@ -441,11 +453,11 @@ export async function createEventAction(input: {
     if (!firstId) firstId = id;
     await pool.query(
       `insert into concerts (id, date, time, exact_time, venue, city, address, festa_entitat, band_id, band_name, tags, status, amount,
-                             attendance, substitutes, no_substitute, workspace_id, kind, invited)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'confirmat',0,'{}','{}','{}',$12,$13,$14)`,
+                             attendance, substitutes, no_substitute, workspace_id, kind, invited, route_sheet)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'confirmat',0,'{}','{}','{}',$12,$13,$14,$15)`,
       [id, dateStr, input.time || "20:00", input.exactTime || "", (input.venue || "").trim(), (input.city || "").trim() || band.city || "",
         (input.address || "").trim(), (input.title || "").trim(), band.id, band.name,
-        JSON.stringify(band.tags || []), workspaceId, input.kind, JSON.stringify(input.invited || [])]
+        JSON.stringify(band.tags || []), workspaceId, input.kind, JSON.stringify(input.invited || []), venuePoint ? JSON.stringify({ venuePoint }) : null]
     );
     created++;
   }

@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { searchAddressesAction } from "@/app/(app)/rutes/actions";
 import { addressFromMapsLinkAction } from "@/app/(app)/concerts/actions";
-import { MAPS_LINK_TEXT } from "@/lib/maps-url";
+import { useMapsLink } from "@/components/useMapsLink";
+import { mapsLinkIn } from "@/lib/maps-url";
 import { normalize } from "@/lib/text";
 import { isVerified, type TripPlace } from "@/lib/trips";
 
@@ -69,12 +70,7 @@ export default function PlaceInputs({ place, places, extra = [], lead = [], know
   const [hits, setHits] = useState<{ label: string; lat: number; lon: number }[]>([]);
   const [state, setState] = useState<"" | "busy" | "fail">("");
   const [link, setLink] = useState(""); // l'enllaç de Google Maps enganxat
-  const [linkState, setLinkState] = useState<"" | "busy" | "fail">("");
   const seq = useRef(0);
-  // Sempre el lloc d'ara, per si l'enllaç es llegeix després d'haver-ne canviat el títol.
-  const now = useRef({ place, onChange });
-  now.current = { place, onChange };
-
   useEffect(() => {
     const n = ++seq.current;
     setHits([]);
@@ -90,19 +86,10 @@ export default function PlaceInputs({ place, places, extra = [], lead = [], know
   }, [query]);
 
   // Un enllaç enganxat no es busca com a text: se'n llegeix l'adreça i el punt.
-  useEffect(() => {
-    if (!link) { setLinkState(""); return; }
-    let alive = true;
-    setLinkState("busy");
-    const timer = window.setTimeout(() => addressFromMapsLinkAction(link).then((p) => {
-      if (!alive) return;
-      if (!p) { setLinkState("fail"); return; }
-      const { place: was, onChange: set } = now.current;
-      set({ name: was.name.trim() ? was.name : p.name || "", address: p.address, city: "", lat: p.lat, lon: p.lon });
-      setLink(""); setLinkState("");
-    }).catch(() => { if (alive) setLinkState("fail"); }), 300);
-    return () => { alive = false; window.clearTimeout(timer); };
-  }, [link]);
+  const linkState = useMapsLink(link, addressFromMapsLinkAction, (p) => {
+    onChange({ name: place.name.trim() ? place.name : p.name || "", address: p.address, city: "", lat: p.lat, lon: p.lon });
+    setLink("");
+  });
 
   const saved: Suggestion[] = places.map((p) => ({
     key: "p" + p.name + p.address, label: p.name || p.address, sub: p.name ? p.address : undefined,
@@ -119,8 +106,8 @@ export default function PlaceInputs({ place, places, extra = [], lead = [], know
         message={state === "busy" ? "Cercant…" : state === "fail" ? "El cercador no respon. Torna-ho a provar."
           : query.trim().length >= 3 ? "Cap adreça hi coincideix. Prova-ho amb el carrer i la població." : undefined}
         onText={(address) => {
-          const isLink = MAPS_LINK_TEXT.test(address.trim());
-          setLink(isLink ? address.trim() : ""); setQuery(isLink ? "" : address);
+          const isLink = !!mapsLinkIn(address);
+          setLink(isLink ? address : ""); setQuery(isLink ? "" : address);
           onChange({ name: place.name, address, city: "" });
         }} />
       <div className={"trip-place-hint" + ((place.address && !ok && linkState !== "busy") ? " warn" : "")}>

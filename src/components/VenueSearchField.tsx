@@ -1,7 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { searchVenuesGoogleAction, getPlaceDetailsAction, reverseGeocodeAction } from "@/app/(app)/concerts/actions";
+import { searchVenuesGoogleAction, getPlaceDetailsAction, reverseGeocodeAction, addressFromMapsLinkAction } from "@/app/(app)/concerts/actions";
+import { useMapsLink, type ReadMapsLink } from "@/components/useMapsLink";
+import type { LinkPlace } from "@/lib/maps-link";
+import { mapsLinkIn } from "@/lib/maps-url";
+
+export type VenuePick = { venue: string; city?: string; address?: string; lat?: number; lon?: number; placeId?: string };
+
+// El lloc d'un enllaç de Google Maps ja porta l'adreça: no cal buscar-la.
+export function linkToVenue(p: LinkPlace): VenuePick {
+  // Un nom sol que no se sap on és no és cap adreça: queda per comprovar.
+  const address = p.street ? [p.street, p.city].filter(Boolean).join(", ") : p.lat != null ? p.address : "";
+  return { venue: p.name || p.street || p.address, ...(p.city ? { city: p.city } : {}), ...(address ? { address } : {}), ...(p.lat != null && p.lon != null ? { lat: p.lat, lon: p.lon, placeId: p.placeId } : {}) };
+}
 
 // Resol una predicció de cerca de Google (o qualsevol recinte amb lat/lon)
 // en {venue, city, address} — molts recintes no tenen número de carrer
@@ -13,7 +25,7 @@ export async function resolvePlaceToVenueFields(
   // passa la seva pròpia acció, validada per l'enllaç compartit en comptes
   // de requireManagerAction.
   reverseGeocode: (lat: number, lon: number) => Promise<{ street: string; housenumber: string; city: string } | null> = reverseGeocodeAction
-): Promise<{ venue: string; city?: string; address?: string }> {
+): Promise<VenuePick> {
   let street = v.street || "", housenumber = v.housenumber || "", city = v.city;
   if (!housenumber && v.lat != null && v.lon != null) {
     const rev = await reverseGeocode(v.lat, v.lon);
@@ -28,6 +40,7 @@ export async function resolvePlaceToVenueFields(
     venue: v.name,
     ...(city ? { city } : {}),
     ...(addressParts.length ? { address: addressParts.join(", ") } : {}),
+    ...(v.lat != null && v.lon != null ? { lat: v.lat, lon: v.lon } : {}),
   };
 }
 
@@ -37,9 +50,10 @@ export async function resolvePlaceToVenueFields(
 // concert, el modal ràpid de "Nou esdeveniment" i el formulari públic de
 // regidor (que hi passa les seves pròpies accions, validades per l'enllaç
 // compartit en comptes de requireManagerAction).
-export default function VenueSearchField({ venue, onCommit, searchAction = searchVenuesGoogleAction, detailsAction = getPlaceDetailsAction, reverseGeocodeAction: reverseGeocode = reverseGeocodeAction }: {
+export default function VenueSearchField({ venue, onCommit, searchAction = searchVenuesGoogleAction, detailsAction = getPlaceDetailsAction, reverseGeocodeAction: reverseGeocode = reverseGeocodeAction, linkAction = addressFromMapsLinkAction }: {
+  linkAction?: ReadMapsLink;
   venue: string;
-  onCommit: (v: { venue: string; city?: string; address?: string }) => void;
+  onCommit: (v: VenuePick) => void;
   searchAction?: (query: string) => Promise<{ description: string; placeId: string }[]>;
   detailsAction?: (placeId: string) => Promise<{ name: string; city: string; street: string; housenumber: string; lat: number | null; lon: number | null } | null>;
   reverseGeocodeAction?: (lat: number, lon: number) => Promise<{ street: string; housenumber: string; city: string } | null>;
@@ -54,7 +68,7 @@ export default function VenueSearchField({ venue, onCommit, searchAction = searc
   useEffect(() => {
     if (searchTimer.current) window.clearTimeout(searchTimer.current);
     const q = search.trim();
-    if (q.length < 2) { setResults([]); setSearching(false); return; }
+    if (q.length < 2 || mapsLinkIn(q)) { setResults([]); setSearching(false); return; }
     setSearching(true);
     searchTimer.current = window.setTimeout(async () => {
       const r = await searchAction(q);
@@ -63,6 +77,8 @@ export default function VenueSearchField({ venue, onCommit, searchAction = searc
     }, 300);
     return () => { if (searchTimer.current) window.clearTimeout(searchTimer.current); };
   }, [search, searchAction]);
+
+  const link = useMapsLink(dropdownOpen ? search : "", linkAction, (p) => { onCommit(linkToVenue(p)); setDropdownOpen(false); });
 
   async function selectVenue(placeId: string) {
     setResolving(placeId);
@@ -76,7 +92,7 @@ export default function VenueSearchField({ venue, onCommit, searchAction = searc
   return (
     <div style={{ position: "relative" }}>
       <input
-        className="field-input form-field" type="text" autoComplete="off" placeholder="Cerca un recinte…"
+        className="field-input form-field" type="text" autoComplete="off" placeholder="Nom o enllaç de Google Maps"
         value={dropdownOpen ? search : venue}
         onFocus={() => { setSearch(venue); setDropdownOpen(true); }}
         onChange={(e) => setSearch(e.target.value)}
@@ -87,6 +103,8 @@ export default function VenueSearchField({ venue, onCommit, searchAction = searc
           <div className="year-dropdown cf-band-dropdown" onClick={(e) => e.stopPropagation()}>
             {search.trim().length < 2 ? (
               <div className="cf-band-noresults">Escriu almenys 2 lletres… (o deixa-ho buit i tanca per esborrar)</div>
+            ) : link ? (
+              <div className="cf-band-noresults">{link === "busy" ? "Llegint l'enllaç de Google Maps…" : "No s'ha pogut treure el lloc de l'enllaç."}</div>
             ) : searching ? (
               <div className="cf-band-noresults">Cercant…</div>
             ) : results.length ? results.map((v) => (

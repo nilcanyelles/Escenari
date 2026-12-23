@@ -34,7 +34,7 @@ export function llocKind(label?: string | null): LlocKind {
 // lloc fix. A l'Actuació, l'adreça és la del concert: les coordenades només
 // valen mentre "address" hi coincideixi.
 export type LlocItem = {
-  label: string; value: string; plates?: string; link?: string; address?: string; lat?: number; lon?: number;
+  label: string; value: string; plates?: string; link?: string; address?: string; lat?: number; lon?: number; placeId?: string;
   // La fila de l'actuació (l'adreça del concert): es reconeix per aquesta
   // marca, no pel nom, que es pot canviar.
   actuacio?: boolean;
@@ -44,7 +44,7 @@ export type ScheduleItem = { phase: string; start: string; end: string; highligh
 export type HospitalitatItem = {
   label: string; value: string; included?: boolean;
   // location: l'adreça; lat/lon, si s'ha triat del cercador o d'un enllaç.
-  phone?: string; location?: string; lat?: number; lon?: number; parkingAvailable?: boolean; parkingPlates?: string;
+  phone?: string; location?: string; lat?: number; lon?: number; placeId?: string; parkingAvailable?: boolean; parkingPlates?: string;
   checkIn?: string; checkOut?: string; breakfastAvailable?: boolean; breakfastTime?: string;
   // Qui gestiona l'allotjament — al formulari públic de regidor, si és el
   // grup, només se'n veu el nom (vegeu HotelBlock a RouteSheetFields.tsx).
@@ -65,6 +65,7 @@ export type TecnicItem = {
 };
 
 export type RouteSheet = {
+  venuePoint?: VenuePoint; // el punt del recinte (vegeu venuePointOf)
   lloc: LlocItem[];
   contacts: ContactItem[];
   schedule: ScheduleItem[];
@@ -260,6 +261,21 @@ export function withLiveAddress(lloc: LlocItem[] | undefined, address: string): 
 export function isActuacioItem(it: LlocItem): boolean {
   return it.actuacio === true || (it.actuacio === undefined && llocKind(it.label) === "actuacio");
 }
+// El punt exacte del recinte, desat en triar-lo d'una llista o d'un enllaç. Va
+// lligat a l'adreça: si s'ha canviat després, ja no val. És el que obren els
+// mapes, que buscant-lo pel nom en poden sortir uns quants.
+export type VenuePoint = { address: string; lat: number; lon: number; placeId?: string };
+export function cleanVenuePoint(p: unknown): VenuePoint | null {
+  const v = p as Partial<VenuePoint> | null | undefined, address = String(v?.address || "").trim().slice(0, 300);
+  return address && Number.isFinite(v?.lat) && Number.isFinite(v?.lon) && Math.abs(v!.lat!) <= 90 && Math.abs(v!.lon!) <= 180 ? { address, lat: v!.lat!, lon: v!.lon!, ...(/^[\w-]{10,200}$/.test(v!.placeId || "") ? { placeId: v!.placeId } : {}) } : null;
+}
+export function venuePointOf(c: { address?: string; routeSheet?: unknown }): { lat: number; lon: number; placeId?: string } | null {
+  const rs = c.routeSheet as Partial<RouteSheet> | null | undefined, address = (c.address || "").trim();
+  if (!rs || !address) return null;
+  const act = Array.isArray(rs.lloc) ? rs.lloc.find(isActuacioItem) : undefined;
+  const p = [rs.venuePoint, act].find((x) => x && typeof x.lat === "number" && typeof x.lon === "number" && (x.address || "").trim() === address);
+  return p ? { lat: p.lat!, lon: p.lon!, ...(p.placeId ? { placeId: p.placeId } : {}) } : null;
+}
 // Una fila de Lloc amb adreça (Descàrrega, Pàrquing o qualsevol altra, es digui
 // com es digui): totes menys l'actuació, el Número de vehicles i el Recinte.
 export function isPlaceItem(it: LlocItem): boolean {
@@ -274,7 +290,7 @@ export function isPlaceItem(it: LlocItem): boolean {
 export function llocItemMapsHref(item: LlocItem | undefined, navApp?: string): string {
   if (!item) return "";
   // Una adreça triada del cercador mana: és la comprovada.
-  if (item.address && item.address.trim()) return mapsHrefFor(navApp, item.address.trim());
+  if (item.address && item.address.trim()) return mapsHrefFor(navApp, item.address.trim(), item);
   const value = item.value || "";
   const legacyValueIsLink = !item.link && !!value && /^https?:\/\//i.test(value.trim());
   const link = item.link && item.link.trim() ? item.link.trim() : legacyValueIsLink ? value.trim() : "";
@@ -350,7 +366,7 @@ export function rsSectionStats(rs: Partial<RouteSheet> | null | undefined, secti
 // les seccions, sumades.
 export function rsCompletionPercent(c: Concert): number {
   const rs = c.routeSheet as RouteSheet | null | undefined;
-  if (!rs) return 0;
+  if (!rs || !Array.isArray(rs.lloc)) return 0;
   const all = RS_SECTIONS.flatMap((s) => rsSectionChecks(rs, s, { address: c.address, exactTime: c.exactTime }));
   if (!all.length) return 100;
   return Math.round((all.filter((x) => x.done).length / all.length) * 100);
@@ -358,7 +374,7 @@ export function rsCompletionPercent(c: Concert): number {
 
 export function rsIsComplete(c: Concert): boolean {
   const rs = c.routeSheet as RouteSheet | null | undefined;
-  if (!rs) return false;
+  if (!rs || !Array.isArray(rs.lloc)) return false; // encara sense full de ruta
   return RS_SECTIONS.every((s) => rsSectionChecks(rs, s, { address: c.address, exactTime: c.exactTime }).every((x) => x.done));
 }
 
@@ -411,7 +427,10 @@ export function rsFormatDuration(start?: string, end?: string): string {
 // "Es queden a dormir" (HospitalitatItem.stay) només es canvia des dels viatges
 // del bolo: en desar el full de ruta sencer, l'allotjament conserva el que ja
 // hi havia desat, encara que l'editor s'hagués obert abans de canviar-ho.
-export function keepHotelStay(incoming: unknown, current: unknown): unknown {
+// El punt del recinte (vegeu venuePointOf) tampoc no és cosa de l'editor.
+export function keepHotelStay(sent: unknown, current: unknown): unknown {
+  const point = (current as RouteSheet | null)?.venuePoint;
+  const incoming = sent && typeof sent === "object" ? { ...sent, venuePoint: point } : sent;
   const isHotel = (it: { label?: string } | null) => ["allotjament", "hotel"].includes(String(it?.label || "").trim().toLowerCase());
   const list = (rs: unknown) => (rs && typeof rs === "object" && Array.isArray((rs as RouteSheet).hospitalitat) ? (rs as RouteSheet).hospitalitat : null);
   const now = list(current)?.find(isHotel)?.stay === true;

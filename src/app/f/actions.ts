@@ -2,7 +2,7 @@
 
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
-import { keepHotelStay, type RouteSheet } from "@/lib/route-sheet";
+import { cleanVenuePoint, keepHotelStay, type RouteSheet, type VenuePoint } from "@/lib/route-sheet";
 import { syncRouteSheetContactsToContacts } from "@/app/(app)/contactes/actions";
 import { validShareLink } from "@/lib/share-link";
 import { googlePlacesAutocomplete, googlePlaceDetails, photonSearch, photonReverseGeocode } from "@/lib/geo-search";
@@ -36,6 +36,7 @@ export async function submitShareFormAction(token: string, payload: {
   // (vegeu route-sheet.ts).
   exactTime?: string;
   address?: string;
+  venuePoint?: VenuePoint | null;
 }): Promise<{ ok: boolean; error?: string }> {
   const link = await validShareLink(token);
   if (!link) return { ok: false, error: "Aquest enllaç ja no és vàlid." };
@@ -75,6 +76,10 @@ export async function submitShareFormAction(token: string, payload: {
   }
   if (payload.address != null) {
     await pool.query("update concerts set address=$1 where id=$2 and workspace_id=$3", [payload.address, link.concert_id, link.workspace_id]);
+  }
+  const venuePoint = cleanVenuePoint(payload.venuePoint);
+  if (venuePoint) {
+    await pool.query("update concerts set route_sheet = coalesce(route_sheet, '{}'::jsonb) || jsonb_build_object('venuePoint', $1::jsonb) where id=$2 and workspace_id=$3", [JSON.stringify(venuePoint), link.concert_id, link.workspace_id]);
   }
   await pool.query("update share_links set submitted_at=now() where id=$1", [token]);
   revalidatePath(`/concerts/${link.concert_id}`);

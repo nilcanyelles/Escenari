@@ -62,18 +62,23 @@ export async function googlePlaceDetails(placeId: string): Promise<{ name: strin
 // la mateixa API gratuïta que la de poblacions. Aquí no es filtra per
 // type="city" perquè un recinte és un punt d'interès concret, no una
 // població — es descarten només els resultats sense nom.
-export async function photonSearch(query: string): Promise<{ description: string; name: string; city: string; street: string; housenumber: string; lat: number | null; lon: number | null; placeId: string }[]> {
+// near: primer els que són a prop d'aquest punt.
+export async function photonSearch(query: string, near?: { lat: number; lon: number } | null): Promise<{ description: string; name: string; city: string; street: string; housenumber: string; lat: number | null; lon: number | null; placeId: string }[]> {
   const q = (query || "").trim();
   if (!q || q.length < 2) return [];
   const url = new URL("https://photon.komoot.io/api/");
   url.searchParams.set("q", q);
   url.searchParams.set("limit", "8");
   url.searchParams.set("lang", "en");
+  if (near) { url.searchParams.set("lat", String(near.lat)); url.searchParams.set("lon", String(near.lon)); url.searchParams.set("zoom", "12"); }
   try {
     const res = await fetch(url.toString());
     if (!res.ok) return [];
     const data = await res.json();
     const features: { properties: Record<string, unknown>; geometry?: { coordinates?: [number, number] } }[] = data.features || [];
+    const labelOf = (p: Record<string, unknown>) => [p.name, p.city || p.state, p.country].map((x) => String(x || "").trim()).filter(Boolean).join(", ");
+    const times = new Map<string, number>();
+    for (const f of features) times.set(labelOf(f.properties || {}), (times.get(labelOf(f.properties || {})) || 0) + 1);
     const seen = new Set<string>();
     const out: { description: string; name: string; city: string; street: string; housenumber: string; lat: number | null; lon: number | null; placeId: string }[] = [];
     for (const f of features) {
@@ -81,8 +86,10 @@ export async function photonSearch(query: string): Promise<{ description: string
       const name = String(p.name || "").trim();
       if (!name) continue;
       const city = String(p.city || "").trim();
-      const context = [city || p.state, p.country].filter(Boolean).join(", ");
-      const description = context ? `${name}, ${context}` : name;
+      // Dos llocs amb el mateix nom a la mateixa població (el local d'una
+      // colla i una placa seva en una plaça) es distingeixen pel carrer.
+      const street = (times.get(labelOf(p)) || 0) > 1 ? [p.street, p.housenumber].filter(Boolean).join(" ") : "";
+      const description = [name, street, city || p.state, p.country].filter(Boolean).join(", ");
       const key = description.toLowerCase();
       if (seen.has(key)) continue;
       seen.add(key);

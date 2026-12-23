@@ -3,7 +3,7 @@
 import Icon from "@/components/Icon";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Vehicle, Contact } from "@/lib/types";
-import { rsSectionStats, type RouteSheet } from "@/lib/route-sheet";
+import { rsSectionStats, type RouteSheet, type VenuePoint } from "@/lib/route-sheet";
 import { formatDateFull, capitalize, today } from "@/lib/format";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import {
@@ -14,7 +14,8 @@ import {
   type RsSection, useRouteSheetOps, SectionIcon, WarnIcon, XIcon, FieldRow, ContactRow, PhaseRow, AddRowBtn, HospRow, HotelBlock, LlocNotesField, llocPack,
 } from "@/components/RouteSheetFields";
 import { searchContactsPublicAction, createContactPublicAction } from "@/app/f/contact-actions";
-import VenueSearchField from "@/components/VenueSearchField";
+import VenueSearchField, { linkToVenue, type VenuePick } from "@/components/VenueSearchField";
+import AddressInput from "@/components/AddressInput";
 import InlineDatePicker from "@/components/InlineDatePicker";
 import TimePeriodBubble from "@/components/TimePeriodBubble";
 
@@ -119,6 +120,7 @@ export default function PublicShareForm({ token, sections, recipientName, alread
   // submitShareFormAction), no només dins el JSON del full de ruta.
   const [address, setAddress] = useState(concert.address);
   const [addressAutofilled, setAddressAutofilled] = useState(false);
+  const [venuePoint, setVenuePoint] = useState<VenuePoint | null>(null); // on és el recinte triat
   const [exactTime, setExactTime] = useState(concert.exactTime);
   const [rs, setRs] = useState<RouteSheet>(routeSheet);
   const { updateSection, addItem, removeItem, dragHandlers } = useRouteSheetOps(setRs);
@@ -177,7 +179,8 @@ export default function PublicShareForm({ token, sections, recipientName, alread
     setInfo((prev) => ({ ...prev, venue: v.name, ...(v.city ? { city: v.city } : {}) }));
     if (v.street || v.housenumber) setAddress([v.street, v.housenumber].filter(Boolean).join(" "));
   }
-  function handleInfoVenueCommit(v: { venue: string; city?: string; address?: string }) {
+  function handleInfoVenueCommit(v: VenuePick) {
+    setVenuePoint(v.address && v.lat != null && v.lon != null ? { address: v.address, lat: v.lat, lon: v.lon, placeId: v.placeId } : null);
     setInfo((prev) => ({ ...prev, venue: v.venue, ...(v.city ? { city: v.city } : {}) }));
     if (v.address) { setAddress(v.address); setAddressAutofilled(true); }
   }
@@ -265,8 +268,8 @@ export default function PublicShareForm({ token, sections, recipientName, alread
   // torna a desar si de veres hi ha hagut canvis des de l'últim que ha
   // anat bé (es compara amb una foto del que es va enviar).
   const [saveState, setSaveState] = useState<SaveState>("idle");
-  const latest = useRef({ info, rs, address, exactTime });
-  latest.current = { info, rs, address, exactTime };
+  const latest = useRef({ info, rs, address, exactTime, venuePoint });
+  latest.current = { info, rs, address, exactTime, venuePoint };
   const lastSaved = useRef<string | null>(null);
   const saveTimer = useRef<number | null>(null);
   const inFlight = useRef<Promise<boolean> | null>(null);
@@ -285,6 +288,7 @@ export default function PublicShareForm({ token, sections, recipientName, alread
         // desen, independentment de l'àmbit de l'enllaç, perquè es poden
         // editar des de qualsevol pàgina que hi hagi al formulari.
         exactTime: cur.exactTime, address: cur.address,
+        venuePoint: cur.venuePoint?.address === cur.address ? cur.venuePoint : null,
       });
       if (res.ok) { lastSaved.current = snap; setSaveState("saved"); setError(null); }
       else { setSaveState("error"); setError(res.error || "No s'ha pogut desar."); }
@@ -441,15 +445,13 @@ export default function PublicShareForm({ token, sections, recipientName, alread
               <label className="form-label">Recinte</label>
               <VenueSearchField
                 venue={info.venue} onCommit={handleInfoVenueCommit}
-                searchAction={searchAction} detailsAction={detailsAction} reverseGeocodeAction={reverseGeocodeAction}
+                searchAction={searchAction} detailsAction={detailsAction} reverseGeocodeAction={reverseGeocodeAction} linkAction={mapsLinkAction}
               />
             </div>
             <div className="cd-field pf-field-wide-cd">
               <label className="form-label">Adreça</label>
-              <input
-                className="field-input form-field" type="text" placeholder="S'empleix en triar un recinte…"
-                value={address} onChange={(e) => { setAddress(e.target.value); setAddressAutofilled(false); }}
-              />
+              <AddressInput value={address} read={mapsLinkAction} onText={(v) => { setAddress(v); setAddressAutofilled(false); }}
+                onPlace={(p) => { const v = linkToVenue(p); handleInfoVenueCommit({ ...v, venue: info.venue || v.venue }); }} />
               {addressAutofilled && (
                 <div className="rs-autofill-note" style={{ marginTop: 4 }}><WarnIcon />Adreça generada automàticament, comprova que sigui correcta</div>
               )}

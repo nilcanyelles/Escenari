@@ -15,7 +15,7 @@ import { formatCurrency, formatDate, formatDateFull, formatDateLong, capitalize,
 import { bandColor, personPhotoDataUri, instrumentsFor, instrumentIconFor } from "@/lib/tags";
 import { instrumentIconKey } from "@/lib/instruments";
 import { InstrumentIcon } from "@/components/InstrumentPicker";
-import { rsCompletionPercent, rsSectionChecks, type RouteSheet } from "@/lib/route-sheet";
+import { rsCompletionPercent, rsSectionChecks, venuePointOf, type RouteSheet, type VenuePoint } from "@/lib/route-sheet";
 import { normalize } from "@/lib/text";
 import type { LinkedMember, BackupRequest } from "@/lib/group-data";
 import type { Rider, RiderApproval } from "@/lib/material-types";
@@ -25,7 +25,7 @@ import { sendApprovalEmailAction } from "@/app/a/actions";
 import RiderPicker from "@/components/RiderPicker";
 import SpecularButton from "@/components/SpecularButton";
 import { shareLinkStatus, shareLinkCodeStatus } from "@/lib/share-data";
-import { saveConcertAction, savePayoutsAction, setConcertKindAction, nudgeAttendanceAction, setAgencyPctAction, repeatConcertAction, deleteConcertAction, searchVenuesAction, addressFromMapsLinkAction, searchVenuesGoogleAction, getPlaceDetailsAction } from "@/app/(app)/concerts/actions";
+import { saveConcertAction, setVenuePointAction, savePayoutsAction, setConcertKindAction, nudgeAttendanceAction, setAgencyPctAction, repeatConcertAction, deleteConcertAction, searchVenuesAction, addressFromMapsLinkAction, searchVenuesGoogleAction, getPlaceDetailsAction } from "@/app/(app)/concerts/actions";
 import { upsertClientDetailsAction } from "@/app/(app)/base-de-dades/actions";
 import { createShareLinkAction, revokeShareLinkAction, sendShareLinkEmailAction, setShareLinkCodeAction, clearShareLinkCodeAction, updateShareLinkRecipientAction, type CodeValidity } from "@/app/(app)/concerts/share-actions";
 import { ALL_SHARE_SECTIONS, SHARE_SECTION_LABELS, SHARE_SECTION_ICON_TITLE, shareSectionsLabel, type ShareSection } from "@/lib/share-sections";
@@ -44,7 +44,8 @@ import PlanLock from "@/components/PlanLock";
 import type { BillingInfo } from "@/lib/plans";
 import RouteSheetPreview from "@/components/RouteSheetPreview";
 import InlineDatePicker from "@/components/InlineDatePicker";
-import { resolvePlaceToVenueFields } from "@/components/VenueSearchField";
+import { linkToVenue, resolvePlaceToVenueFields, type VenuePick } from "@/components/VenueSearchField";
+import type { LinkPlace } from "@/lib/maps-link";
 import { KIND_META } from "@/components/CalendariView";
 import TimePeriodBubble from "@/components/TimePeriodBubble";
 import ContactAutocomplete from "@/components/ContactAutocomplete";
@@ -840,7 +841,9 @@ export default function ConcertDetailView({
     venueHits.current = new Map(r.map((x) => [x.description, x]));
     return r;
   }, []);
-  async function pickVenue(p: { address: string; name?: string; lat?: number; lon?: number }) {
+  async function pickVenue(p: LinkPlace) {
+    // Només un enllaç porta l'adreça per parts.
+    if (p.city !== undefined) { applyVenue(linkToVenue(p)); return; }
     const r = venueHits.current.get(p.address);
     if (r?.google) {
       const d = await getPlaceDetailsAction(r.placeId);
@@ -852,10 +855,18 @@ export default function ConcertDetailView({
   }
 
   async function commitVenue(v: { name: string; city?: string; street?: string; housenumber?: string; lat?: number | null; lon?: number | null }) {
-    const resolved = await resolvePlaceToVenueFields(v);
-    const next = { ...cfRef.current, ...resolved };
+    applyVenue(await resolvePlaceToVenueFields(v));
+  }
+  // El recinte triat i, a part, el seu punt: és el que obren els mapes.
+  const [venuePoint, setVenuePoint] = useState<VenuePoint | null>(null);
+  function applyVenue({ lat, lon, placeId, ...fields }: VenuePick) {
+    const next = { ...cfRef.current, ...fields };
     setCf(next);
     schedulePersist(next);
+    if (lat == null || lon == null || !fields.address) return;
+    const point = { address: fields.address, lat, lon, placeId };
+    setVenuePoint(point);
+    setVenuePointAction(concert.id, point).catch(() => {});
   }
 
   function setAttendanceFor(name: string, val: "yes" | "no" | null) {
@@ -1285,9 +1296,9 @@ export default function ConcertDetailView({
       searchAction={searchVenueCandidates} linkAction={addressFromMapsLinkAction}
       onText={(v) => { const next = { ...cfRef.current, venue: v, address: "" }; setCf(next); schedulePersist(next); }}
       onPick={pickVenue}
-      // El mapa busca el recinte pel nom i l'adreça (com la Vista del
-      // dia): només amb un carrer sense número obriria un altre punt.
-      after={<MapsCheckButton query={venueMapsQuery} />}
+      // El mapa obre el punt triat; si no n'hi ha cap de desat, busca el
+      // recinte pel nom i l'adreça.
+      after={<MapsCheckButton query={venueMapsQuery} at={venuePoint?.address === cf.address.trim() ? venuePoint : venuePointOf({ address: cf.address, routeSheet: concert.routeSheet })} />}
     />
   );
   // En gran, la població; al costat, el grup; a sota, el títol.
