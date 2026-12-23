@@ -457,7 +457,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
             {attYesNames.map((n) => <span key={n} className="cd-att-bubble yes">✓ {n}</span>)}
             {attNoPlainNames.map((n) => <span key={n} className="cd-att-bubble no">✕ {n}</span>)}
             {attNoSubNames.map((n) => (
-              <span key={n} className="cd-att-bubble" style={{ background: "oklch(0.7 0.14 230 / 0.16)", color: "oklch(0.76 0.13 230)" }}>
+              <span key={n} className="cd-att-bubble" style={{ background: "oklch(0.7 0.14 230 / 0.16)", color: "oklch(var(--tag-l) 0.13 230)" }}>
                 ✕ {n} → {attSubs[n]}
               </span>
             ))}
@@ -480,7 +480,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
     return (
       <div
         ref={(el) => { rowRefs.current[c.id] = el; }}
-        className={"t-row " + colsClass + " clickable" + (isSelected ? " selected" : "") + (notConvoked ? " t-row-not-convoked" : "")}
+        className={"t-row " + colsClass + " clickable" + (isSelected ? " selected" : "") + (notConvoked ? " t-row-not-convoked" : "") + (kind === "assaig" ? (c.festaEntitat ? " by-title" : c.venue ? " by-venue" : "") : "")}
         onClick={() => openEvent(router, `${detailBase}/${c.id}`, c)}
         onClickCapture={guardScroll}
       >
@@ -573,7 +573,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
         <div className="cc-fdr cc-c-fdr">
           {kind === "bolo" && (
             <>
-              <span className="cc-fdr-pct" style={{ color: rsPct >= 100 ? "oklch(0.75 0.15 155)" : rsPct >= 50 ? "oklch(0.82 0.15 80)" : "var(--text-faint)" }}>{rsPct}%</span>
+              <span className="cc-fdr-pct" style={{ color: rsPct >= 100 ? "oklch(var(--tag-l) 0.15 155)" : rsPct >= 50 ? "oklch(var(--tag-l) 0.15 80)" : "var(--text-faint)" }}>{rsPct}%</span>
               <button className="row-rs-btn" title="Previsualitza el full de ruta" aria-label="Previsualitza el full de ruta" onClick={(e) => { e.stopPropagation(); setRsPreviewConcertId(c.id); }}>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"></path><circle cx="12" cy="12" r="3"></circle>

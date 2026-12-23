@@ -1,5 +1,7 @@
 "use client";
 
+import EventHead from "@/components/EventHead";
+import FoldTitle from "@/components/FoldTitle";
 import Icon from "@/components/Icon";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import SaveChangesDialog from "@/components/SaveChangesDialog";
@@ -9,17 +11,18 @@ import Link from "next/link";
 import Dropdown from "@/components/Dropdown";
 import { CONCERT_TABS } from "@/lib/event-preview";
 import type { Band, Concert, CompanyInfo, ClientDetails, Contact, Formation } from "@/lib/types";
-import { formatCurrency, formatDate, formatDateFull, formatDateLong, capitalize, statusColors, pad2, formatConcertTimePhrase, formatDateWeekdayAbbr } from "@/lib/format";
+import { formatCurrency, formatDate, formatDateFull, formatDateLong, capitalize, statusColors, pad2, formatConcertTimePhrase } from "@/lib/format";
 import { bandColor, personPhotoDataUri, instrumentsFor, instrumentIconFor } from "@/lib/tags";
 import { instrumentIconKey } from "@/lib/instruments";
 import { InstrumentIcon } from "@/components/InstrumentPicker";
 import { rsCompletionPercent, rsSectionChecks, type RouteSheet } from "@/lib/route-sheet";
 import { normalize } from "@/lib/text";
 import type { LinkedMember, BackupRequest } from "@/lib/group-data";
-import type { Rider, Setlist, RiderApproval } from "@/lib/material-types";
+import type { Rider, RiderApproval } from "@/lib/material-types";
 import type { ShareLink } from "@/lib/share-data";
-import { setConcertMaterialAction, sendRiderApprovalAction, acceptCounterRiderAction, deleteRiderApprovalAction } from "@/app/(app)/grup/material-actions";
+import { setConcertRidersAction, sendRiderApprovalAction, acceptCounterRiderAction, deleteRiderApprovalAction } from "@/app/(app)/grup/material-actions";
 import { sendApprovalEmailAction } from "@/app/a/actions";
+import RiderPicker from "@/components/RiderPicker";
 import SpecularButton from "@/components/SpecularButton";
 import { shareLinkStatus, shareLinkCodeStatus } from "@/lib/share-data";
 import { saveConcertAction, savePayoutsAction, setConcertKindAction, nudgeAttendanceAction, setAgencyPctAction, repeatConcertAction, deleteConcertAction, searchVenuesAction, addressFromMapsLinkAction, searchVenuesGoogleAction, getPlaceDetailsAction } from "@/app/(app)/concerts/actions";
@@ -40,7 +43,6 @@ import ContractPanel from "@/components/ContractPanel";
 import PlanLock from "@/components/PlanLock";
 import type { BillingInfo } from "@/lib/plans";
 import RouteSheetPreview from "@/components/RouteSheetPreview";
-import ConcertPosterModal from "@/components/ConcertPosterModal";
 import InlineDatePicker from "@/components/InlineDatePicker";
 import { resolvePlaceToVenueFields } from "@/components/VenueSearchField";
 import { KIND_META } from "@/components/CalendariView";
@@ -243,14 +245,14 @@ function toCents(x: number): number {
 const AGENCY_DEFAULT_PCT = 20;
 // Gràfic del repartiment: un tros per persona i un per a l'agència. En passar-hi
 // per sobre en diu el nom i l'import. L'anell sencer és el que es reparteix.
-const AGENCY_COLOR = "oklch(0.88 0.02 280)"; // clar i neutre: no es confon amb cap persona
+const AGENCY_COLOR = "oklch(var(--agency-l) 0.02 280)"; // neutre: no es confon amb cap persona
 const payoutColor = (i: number) => `oklch(0.7 0.14 ${(i * 47 + 250) % 360})`;
 function PayoutDonut({ segments, total }: { segments: { color: string; amount: number; label: string }[]; total: number }) {
   const r = 42, c = 2 * Math.PI * r;
   let offset = 0;
   return (
     <svg viewBox="0 0 100 100" role="img" aria-label={"Repartiment: " + segments.filter((s) => s.amount > 0).map((s) => `${s.label} ${formatCurrency(s.amount)}`).join(", ")}>
-      <circle cx="50" cy="50" r={r} fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth="13" />
+      <circle cx="50" cy="50" r={r} fill="none" style={{ stroke: "var(--border)" }} strokeWidth="13" />
       {segments.map((s, i) => {
         if (s.amount <= 0 || total <= 0) return null;
         const full = Math.min(1, s.amount / total) * c;
@@ -356,7 +358,7 @@ function BackupSuggestInput({ value, backups, placeholder, onCommit }: { value: 
 }
 
 export default function ConcertDetailView({
-  concert, band, bands, companyInfo, clientDetails, contacts = [], linkedMembers, unavailByMember = {}, shareLinks, backupRequests, riders, setlists, formations = [], riderApprovals, clashes, clientHistory, concertExpenses: expenseList, emailReady, photosByName = {}, today, managerName,
+  concert, band, bands, companyInfo, clientDetails, contacts = [], linkedMembers, unavailByMember = {}, shareLinks, backupRequests, riders, formations = [], riderApprovals, clashes, clientHistory, concertExpenses: expenseList, emailReady, photosByName = {}, today, managerName,
   billing, activeLinks, canUpgrade = true, base = "",
 }: {
   concert: Concert;
@@ -372,7 +374,6 @@ export default function ConcertDetailView({
   shareLinks: ShareLink[];
   backupRequests: BackupRequest[];
   riders: Rider[];
-  setlists: Setlist[];
   formations?: Formation[];
   riderApprovals: RiderApproval[];
   clashes: string[];
@@ -460,7 +461,6 @@ export default function ConcertDetailView({
     if (created > 0) router.refresh();
   }
   const [rsPreviewOpen, setRsPreviewOpen] = useState(false);
-  const [posterOpen, setPosterOpen] = useState(false);
   const [tab, setTab] = useState<"info" | "assistencia" | "ruta" | "viatges" | "facturacio">("info");
   // Res no es desa sol: cada canvi (informació, assistència, convocatòria,
   // suplents) només queda apuntat aquí fins que es clica "Guarda" — vegeu
@@ -681,15 +681,10 @@ export default function ConcertDetailView({
     }
   }
 
-  // ---- Rider i setlist ----
-  const [riderId, setRiderId] = useState<string>(concert.riderId || "");
-  const [setlistId, setSetlistId] = useState<string>(concert.setlistId || "");
-  const [materialCopied, setMaterialCopied] = useState<string | null>(null);
-  const [riderSearch, setRiderSearch] = useState("");
-  const [riderPickerOpen, setRiderPickerOpen] = useState(false);
-  const selectedRider = riders.find((r) => r.id === riderId) || null;
-  const selectedSetlist = setlists.find((s) => s.id === setlistId) || null;
-  const riderMatches = riders.filter((r) => !riderSearch.trim() || normalize(r.name).includes(normalize(riderSearch.trim())));
+  // ---- Riders del bolo (se'n pot triar més d'un) ----
+  const [riderIds, setRiderIds] = useState<string[]>(() => (concert.riderIds ?? (concert.riderId ? [concert.riderId] : [])).filter((id) => riders.some((r) => r.id === id)));
+  const [riderError, setRiderError] = useState("");
+  const chosenRiders = riderIds.map((id) => riders.find((r) => r.id === id)).filter((r): r is Rider => !!r);
 
   // ---- Aprovació del rider ----
   const [apName, setApName] = useState("");
@@ -697,21 +692,28 @@ export default function ConcertDetailView({
   const [apFormOpen, setApFormOpen] = useState(false);
   const [apBusy, setApBusy] = useState(false);
   const [apEmailStatus, setApEmailStatus] = useState<Record<string, string>>({});
-  const currentApprovals = riderApprovals.filter((a) => a.riderId === riderId);
-  const approvedNow = currentApprovals.some((a) => a.status === "aprovat");
+  const currentApprovals = riderApprovals.filter((a) => riderIds.includes(a.riderId));
+  // Els que encara no ha aprovat ningú són els que es poden enviar per aprovar.
+  const pendingRiders = chosenRiders.filter((r) => !currentApprovals.some((a) => a.riderId === r.id && a.status === "aprovat"));
+  const [apRider, setApRider] = useState("");
+  const apRiderId = (pendingRiders.find((r) => r.id === apRider) || pendingRiders[0])?.id || "";
 
-  async function selectRider(id: string) {
-    setRiderId(id);
-    setRiderPickerOpen(false);
-    setRiderSearch("");
-    await setConcertMaterialAction(concert.id, "rider", id || null);
-    router.refresh();
+  async function chooseRiders(ids: string[]) {
+    const before = riderIds;
+    setRiderIds(ids); setRiderError("");
+    try {
+      await setConcertRidersAction(concert.id, ids);
+      router.refresh();
+    } catch {
+      setRiderIds(before);
+      setRiderError("No s'ha pogut desar. Torna-ho a provar.");
+    }
   }
 
   async function handleSendApproval() {
-    if (!riderId) return;
+    if (!apRiderId) return;
     setApBusy(true);
-    await sendRiderApprovalAction({ concertId: concert.id, riderId, recipientName: apName, recipientEmail: apEmail });
+    await sendRiderApprovalAction({ concertId: concert.id, riderId: apRiderId, recipientName: apName, recipientEmail: apEmail });
     setApFormOpen(false);
     setApName(""); setApEmail("");
     router.refresh();
@@ -724,17 +726,6 @@ export default function ConcertDetailView({
 
   function waApproval(a: RiderApproval) {
     const text = `Hola${a.recipientName ? " " + a.recipientName : ""}! Us passem el rider tècnic de ${concert.bandName} pel ${capitalize(formatDateFull(concert.date))}${concert.city ? " a " + concert.city : ""}. Podeu aprovar-lo o proposar canvis aquí: ${approvalUrl(a.id)}`;
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
-  }
-
-  async function copyMaterial(token: string) {
-    await navigator.clipboard.writeText(`${window.location.origin}/m/${token}`);
-    setMaterialCopied(token);
-    window.setTimeout(() => setMaterialCopied((v) => (v === token ? null : v)), 1600);
-  }
-
-  function waMaterial(token: string, what: string) {
-    const text = `${what} de ${concert.bandName} pel bolo de ${capitalize(formatDateFull(concert.date))}${concert.city ? " a " + concert.city : ""}: ${window.location.origin}/m/${token}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
   }
 
@@ -1299,10 +1290,7 @@ export default function ConcertDetailView({
       after={<MapsCheckButton query={venueMapsQuery} />}
     />
   );
-  const cityShort = (cf.city || "").split(",")[0].trim();
-  const kindLabel = KIND_META[kind]?.label || "Esdeveniment";
   // En gran, la població; al costat, el grup; a sota, el títol.
-  const headTitle = cityShort || cf.venue || kindLabel;
   const convActive = [...members, ...crew].filter((p) => !convocatoriaExcluded[p.name]);
   const convYes = convActive.filter((p) => attendance[p.name] === "yes").length;
   // Tipus d'esdeveniment, com l'estat: només es veu el triat i es canvia des
@@ -1495,23 +1483,10 @@ export default function ConcertDetailView({
 
       {/* Capçalera: què és, quan i on, l'estat i les accions. Els
           percentatges d'abans (mesuradors) ara van a les pestanyes. */}
-      <div className="cd-head">
-        <div className="cd-head-main">
-          <div className="cd-head-line">
-            <h1 className="cd-head-title">{headTitle}</h1>
-            <span className="cd-head-band">{concert.bandName}</span>
-            {cf.date && <span className="cd-head-band">{formatDateWeekdayAbbr(cf.date)}</span>}
-        {kindSelect("cd-kind-desk")}
-          </div>
-          {cf.festaEntitat && <div className="cd-head-sub">{cf.festaEntitat}</div>}
-        </div>
-        <div className="cd-head-actions">
-          {/* El tipus decideix què s'hi demana: els bolos ho porten tot. */}
-          {kindSelect("cd-kind-mob")}
-          <Link href={`${base}/concerts/${concert.id}/dia`} className="btn-outline cd-head-btn" title="Tota la info del dia del bolo en una sola pantalla de mòbil">Vista del dia</Link>
-          <button type="button" className="btn-outline cd-head-btn" onClick={() => setPosterOpen(true)} title="Genera un pòster transparent per a Instagram amb el mapa i les dades del concert">Pòster</button>
-        </div>
-      </div>
+      <EventHead city={cf.city} venue={cf.venue} kind={kind} bandName={concert.bandName} date={cf.date} sub={cf.festaEntitat} beside={kindSelect("cd-kind-desk")}>
+        {/* El tipus decideix què s'hi demana: els bolos ho porten tot. */}
+        {kindSelect("cd-kind-mob")}
+      </EventHead>
 
       {/* Pestanyes, amb el que porta fet cadascuna */}
       <div className="cd-tabs" role="tablist">
@@ -1525,7 +1500,7 @@ export default function ConcertDetailView({
       {/* Informació */}
       {tab === "info" && (<>
       <section className="cd-fsec" id="cd-info">
-        <h2 className="cd-fsec-title">Informació general</h2>
+        <FoldTitle>Informació general</FoldTitle>
         <div className="cd-fbox cd-fgrid">
           <div className="cd-f span-2">
             <label className="cd-flabel" htmlFor="cd-f-title">Títol</label>
@@ -1562,7 +1537,7 @@ export default function ConcertDetailView({
           </div>
           {kind === "bolo" && (
             <>
-              <div className="cd-f">
+              <div className="cd-f half">
                 <span className="cd-flabel">Es pot anunciar?</span>
                 <div className="cd-seg compact" role="group" aria-label="Es pot anunciar?">
                   <button type="button" aria-pressed={cf.canAnnounce === "yes"} className={"cd-seg-btn yes" + (cf.canAnnounce === "yes" ? " on" : "")} onClick={() => setField("canAnnounce", cf.canAnnounce === "yes" ? "" : "yes")}>Sí</button>
@@ -1570,8 +1545,8 @@ export default function ConcertDetailView({
                 </div>
               </div>
               {/* Sempre muntat (només s'amaga) perquè en sortir no mogui res. */}
-              <div className={"cd-f" + (cf.canAnnounce === "no" ? "" : " ghost")} aria-hidden={cf.canAnnounce !== "no"}>
-                <span className="cd-flabel">No es pot anunciar fins al dia</span>
+              <div className={"cd-f half" + (cf.canAnnounce === "no" ? "" : " ghost")} aria-hidden={cf.canAnnounce !== "no"}>
+                <span className="cd-flabel"><span className="cd-wide-only">No es pot anunciar fins al dia</span><span className="cd-narrow-only">Fins al dia</span></span>
                 <InlineDatePicker value={cf.announceAfter} onChange={(v) => setField("announceAfter", v)} today={today} />
               </div>
               <div className="cd-f span-2">
@@ -1610,7 +1585,7 @@ export default function ConcertDetailView({
       </section>
 
       <section className="cd-fsec" id="cd-contact">
-        <h2 className="cd-fsec-title">Contacte</h2>
+        <FoldTitle>Contacte</FoldTitle>
         <div className="cd-fbox cd-fgrid">
           <div className="cd-f">
             <span className="cd-flabel">Nom</span>
@@ -1644,7 +1619,7 @@ export default function ConcertDetailView({
         {/* El format, a dalt de tot: es tria primer i després qui ocupa cada plaça. */}
         {formations.length === 0 && kind === "bolo" && (
           <section className="cd-fsec">
-            <h2 className="cd-fsec-title">Formació</h2>
+            <FoldTitle>Formació</FoldTitle>
             <div className="cd-fbox cd-formation-empty">
               <span className="t-dim">Aquest grup encara no té cap format creat. Quan en tingui, el podràs triar aquí i assignar qui ocupa cada plaça.</span>
               <Link href={`${base}/grup`} className="btn-outline cd-head-btn">Crea formats al grup</Link>
@@ -1653,7 +1628,7 @@ export default function ConcertDetailView({
         )}
         {formations.length > 0 && (
           <section className="cd-fsec">
-          <h2 className="cd-fsec-title">Formació</h2>
+          <FoldTitle>Formació</FoldTitle>
           <div className="cd-fbox cd-formation-picker">
             <div className="cd-formation-pick">
               <FormationSelect value={formationId || ""} formations={formations} onChange={(id) => setFormation(id || null)} />
@@ -1703,7 +1678,7 @@ export default function ConcertDetailView({
 
         <section className="cd-fsec">
         <div className="cd-fsec-head">
-          <h2 className="cd-fsec-title">Músics</h2>
+          <FoldTitle>Músics</FoldTitle>
           <div className="cd-fsec-tools">
             {linkedMembers.some((lm) => attendance[lm.memberName] !== "yes" && attendance[lm.memberName] !== "no") && (
               <button
@@ -1745,7 +1720,7 @@ export default function ConcertDetailView({
         {crew.length > 0 && (
           <section className="cd-fsec">
             <div className="cd-fsec-head">
-              <h2 className="cd-fsec-title">Crew</h2>
+              <FoldTitle>Crew</FoldTitle>
               <div className="cd-fsec-tools cd-fsec-count">
                 {crew.filter((m) => !convocatoriaExcluded[m.name] && attendance[m.name] === "yes").length}/{crew.filter((m) => !convocatoriaExcluded[m.name]).length} confirmats
               </div>
@@ -1800,53 +1775,19 @@ export default function ConcertDetailView({
       {/* Viatges */}
       {tab === "viatges" && <TripsPanel concertId={concert.id} base={base} />}
 
-      {/* Rider i setlist */}
+      {/* Riders */}
       {tab === "info" && (
       <section className="cd-fsec" id="cd-material">
-        <h2 className="cd-fsec-title">Documents</h2>
-        <div className="cd-fbox cd-material-grid">
-          <div className="cd-material-col">
-            <div className="cd-subtitle">
-              Rider tècnic del bolo
-              {approvedNow && <span className="cd-link-status activa" style={{ marginLeft: 10 }}>aprovat ✓</span>}
-            </div>
+        <FoldTitle>Riders</FoldTitle>
+        <div className="cd-fbox cd-material-col">
+            <RiderPicker
+              riders={riders} value={riderIds} onChange={chooseRiders} mailTo={contact.email}
+              subject={`${chosenRiders.length > 1 ? "Riders" : "Rider"} de ${concert.bandName}${concert.city ? " · " + concert.city : ""} · ${formatDateFull(concert.date)}`}
+              message={`Hola! Us passem ${chosenRiders.length > 1 ? "els riders" : "el rider"} de ${concert.bandName} pel ${formatDateFull(concert.date)}${concert.city ? " a " + concert.city : ""}.`}
+            />
+            {riderError && <div className="fin-neg" style={{ fontSize: 13 }}>{riderError}</div>}
 
-            {/* Cercador de riders per nom */}
-            <div className="rider-picker">
-              <input
-                className="field-input form-field"
-                placeholder={selectedRider ? selectedRider.name : "Cerca un rider pel nom…"}
-                value={riderSearch}
-                onFocus={() => setRiderPickerOpen(true)}
-                onChange={(e) => { setRiderSearch(e.target.value); setRiderPickerOpen(true); }}
-              />
-              {riderPickerOpen && (
-                <>
-                  <div className="year-picker-overlay" onClick={() => setRiderPickerOpen(false)}></div>
-                  <div className="rider-picker-dropdown">
-                    <button type="button" className="year-option" onClick={() => selectRider("")}>— Cap rider —</button>
-                    {riderMatches.map((r) => (
-                      <button key={r.id} type="button" className={"year-option" + (riderId === r.id ? " active" : "")} onClick={() => selectRider(r.id)}>
-                        {r.name}
-                        <span className="t-dim" style={{ fontSize: 11, marginLeft: 8 }}>{r.content.stage.items.length} elements</span>
-                      </button>
-                    ))}
-                    {riderMatches.length === 0 && <div className="t-dim" style={{ padding: "8px 12px", fontSize: 12 }}>Cap rider amb aquest nom.</div>}
-                  </div>
-                </>
-              )}
-            </div>
-
-            {selectedRider ? (
-              <>
-                <div className="cd-material-actions">
-                  <button type="button" className="btn-outline" onClick={() => window.open(`/m/${selectedRider.publicToken}`, "_blank")}>Obre / PDF</button>
-                  <button type="button" className="btn-outline" onClick={() => router.push(`/rider/${selectedRider.id}`)}>Edita</button>
-                  <button type="button" className="btn-outline" onClick={() => copyMaterial(selectedRider.publicToken)}>{materialCopied === selectedRider.publicToken ? "Copiat ✓" : "Copia enllaç"}</button>
-                  <button type="button" className="btn-outline cd-wa-btn" onClick={() => waMaterial(selectedRider.publicToken, "Rider tècnic")}>WhatsApp</button>
-                </div>
-
-                {/* Aprovació */}
+            {chosenRiders.length > 0 && (
                 <div className="approval-block">
                   {currentApprovals.map((a) => (
                     <div key={a.id} className="approval-row">
@@ -1855,6 +1796,7 @@ export default function ConcertDetailView({
                           {a.status === "aprovat" ? "aprovat ✓" : a.status === "contrarider" ? "contrarider rebut" : "pendent d'aprovar"}
                         </span>
                         <span className="t-dim" style={{ fontSize: 12 }}>
+                          {chosenRiders.length > 1 && `${chosenRiders.find((r) => r.id === a.riderId)?.name} · `}
                           {a.recipientName || a.recipientEmail || "Sense destinatari"}
                           {a.emailSentAt ? " · correu enviat" : ""}
                         </span>
@@ -1896,51 +1838,23 @@ export default function ConcertDetailView({
 
                   {apFormOpen ? (
                     <div className="approval-form">
+                      {pendingRiders.length > 1 && (
+                        <Dropdown className="field-input compact-field" title="Quin rider" value={apRiderId} onChange={(e) => setApRider(e.target.value)}>
+                          {pendingRiders.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                        </Dropdown>
+                      )}
                       <input className="field-input compact-field" placeholder="Nom (tècnic de la sala…)" value={apName} onChange={(e) => setApName(e.target.value)} />
                       <input className="field-input compact-field" type="email" placeholder="Correu (opcional)" value={apEmail} onChange={(e) => setApEmail(e.target.value)} />
                       <button type="button" className="btn-outline" onClick={() => setApFormOpen(false)}>Cancel·la</button>
                       <button type="button" className="btn-save" disabled={apBusy} onClick={handleSendApproval}>{apBusy ? "Creant…" : "Crea l'enllaç"}</button>
                     </div>
-                  ) : !approvedNow && (
+                  ) : pendingRiders.length > 0 && (
                     <SpecularButton size="md" radius={12} tint="#8b7bff" tintOpacity={0.3} baseColor="#8b7bff" lineColor="#ffffff" onClick={() => setApFormOpen(true)}>
                       Envia per aprovar
                     </SpecularButton>
                   )}
                 </div>
-              </>
-            ) : (
-              <div className="t-dim" style={{ fontSize: 12 }}>
-                {riders.length ? "Cerca i tria quin rider necessita aquest concert." : "Aquest grup encara no té riders — crea'ls a la pestanya Riders del grup."}
-              </div>
             )}
-          </div>
-          <div className="cd-material-col">
-            <div className="cd-subtitle">Setlist del bolo</div>
-            <Dropdown
-              className="field-input form-field"
-              value={setlistId}
-              onChange={async (e) => {
-                const v = e.target.value;
-                setSetlistId(v);
-                await setConcertMaterialAction(concert.id, "setlist", v || null);
-                router.refresh();
-              }}
-            >
-              <option value="">— Cap setlist assignada —</option>
-              {setlists.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </Dropdown>
-            {selectedSetlist ? (
-              <div className="cd-material-actions">
-                <button type="button" className="btn-outline" onClick={() => window.open(`/m/${selectedSetlist.publicToken}`, "_blank")}>Obre / PDF</button>
-                <button type="button" className="btn-outline" onClick={() => copyMaterial(selectedSetlist.publicToken)}>{materialCopied === selectedSetlist.publicToken ? "Copiat ✓" : "Copia enllaç"}</button>
-                <button type="button" className="btn-outline cd-wa-btn" onClick={() => waMaterial(selectedSetlist.publicToken, "Setlist")}>WhatsApp</button>
-              </div>
-            ) : (
-              <div className="t-dim" style={{ fontSize: 12 }}>
-                {setlists.length ? "Tria la setlist d'aquest concert per poder-la enviar." : "Aquest grup encara no té setlists — crea-les a la pestanya Setlists del grup."}
-              </div>
-            )}
-          </div>
         </div>
       </section>
       )}
@@ -1954,10 +1868,12 @@ export default function ConcertDetailView({
           <div><span>A repartir</span><strong className="fin-pos">{formatCurrency(splitTotal)}</strong></div>
         </div>
 
+        {/* De costat a l'escriptori: les despeses a l'esquerra i el repartiment a la dreta. */}
+        <div className="cd-money-cols">
         {/* Despeses: es resten del caixet abans de calcular el repartiment */}
         <section className="cd-fsec">
           <div className="cd-fsec-head">
-            <h2 className="cd-fsec-title">Despeses</h2>
+            <FoldTitle desktop>Despeses</FoldTitle>
             <span className="cd-fsec-count">{expenseSaving ? "Desant…" : visibleExpenseList.length ? `${visibleExpenseList.length} · ${formatCurrency(totalExpenses)}` : "Cap despesa"}</span>
           </div>
           {visibleExpenseList.length > 0 && (
@@ -2021,18 +1937,10 @@ export default function ConcertDetailView({
             despeses compartides), i així sumen 100. */}
         <section className="cd-fsec" id="cd-repartiment">
           <div className="cd-fsec-head">
-            <h2 className="cd-fsec-title">Repartiment</h2>
+            <FoldTitle desktop>Repartiment</FoldTitle>
             <span className={"cd-fsec-count" + (bandTotal > bandPool + 0.01 ? " cd-payout-over" : "")}>
               {payoutsSaving ? "Desant…" : `${formatCurrency(round2(agencyAmt + bandTotal))} de ${formatCurrency(splitTotal)}`}
             </span>
-            <div className="cd-fsec-tools">
-              <button type="button" className="btn-outline cd-split-btn" disabled={!bandNames.length || !bandPool} onClick={equalSplit}>A parts iguals</button>
-              {band && (
-                <button type="button" className="btn-outline cd-split-btn" disabled={savingDefaultSplit} title="Els bolos nous del grup es repartiran amb aquestes proporcions" onClick={saveAsDefaultSplit}>
-                  {defaultSplitSaved ? "Desat com a predeterminat ✓" : savingDefaultSplit ? "Desant…" : "Desa com a predeterminat"}
-                </button>
-              )}
-            </div>
           </div>
           <div className="cd-fbox cd-split">
             <div className="cd-split-chart">
@@ -2070,12 +1978,21 @@ export default function ConcertDetailView({
                 {expenseSplit.agencia > 0 && <div><span>Despeses que paga l&apos;agència: li queden nets {formatCurrency(agencyNet)}</span><span className="fin-neg">−{formatCurrency(expenseSplit.agencia)}</span></div>}
               </div>
             )}
+            <div className="cd-split-tools">
+              <button type="button" className="btn-outline cd-split-btn" disabled={!bandNames.length || !bandPool} onClick={equalSplit}>A parts iguals</button>
+              {band && (
+                <button type="button" className="btn-outline cd-split-btn" disabled={savingDefaultSplit} title="Els bolos nous del grup es repartiran amb aquestes proporcions" onClick={saveAsDefaultSplit}>
+                  {defaultSplitSaved ? "Desat com a predeterminat ✓" : savingDefaultSplit ? "Desant…" : "Desa com a predeterminat"}
+                </button>
+              )}
+            </div>
           </div>
         </section>
+        </div>
 
         {clientHistory.length > 0 && (
           <section className="cd-fsec">
-            <h2 className="cd-fsec-title">Historial del client</h2>
+            <FoldTitle desktop>Historial del client</FoldTitle>
             <div className="cd-fbox">
               {clientHistory.map((h, i) => {
                 const label = h.status === "cancel·lat" ? "cancel·lat" : h.paid ? "pagat" : "pendent de pagar";
@@ -2093,7 +2010,7 @@ export default function ConcertDetailView({
         )}
 
         {/* Contracte d'actuació: amb les dades del concert, per enviar al client */}
-        <FoldPanel variant="section" title="Contracte" summary={<><span className="beta-badge">Beta</span>{!billing.caps.contracts ? "Pla Grup" : concert.contract ? (concert.contractToken ? "Generat · amb enllaç" : "Redactat") : "Properament"}</>} defaultOpen={false}>
+        <FoldPanel variant="section" desktop title="Contracte" summary={<><span className="beta-badge">Beta</span>{!billing.caps.contracts ? "Pla Grup" : concert.contract ? (concert.contractToken ? "Generat · amb enllaç" : "Redactat") : "Properament"}</>} defaultOpen={false}>
           <div className="beta-note">
             <span aria-hidden="true"><Icon name="barrier" /></span>
             <div>
@@ -2392,9 +2309,6 @@ export default function ConcertDetailView({
 
       {rsPreviewOpen && (
         <RouteSheetPreview concert={concert} onClose={() => setRsPreviewOpen(false)} onEdit={() => setRsPreviewOpen(false)} />
-      )}
-      {posterOpen && (
-        <ConcertPosterModal concert={liveConcert} band={band} onClose={() => setPosterOpen(false)} />
       )}
       {attModal && (
         <AttendanceLinkModal

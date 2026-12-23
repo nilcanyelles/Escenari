@@ -7,8 +7,7 @@ import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import type { Band, Concert } from "@/lib/types";
-import { formatCurrency, formatDate, formatDateShort, formatDateFull, capitalize, formatConcertTime } from "@/lib/format";
-import { PosterDate } from "@/components/DayPartIcon";
+import { formatDate, formatDateShort, formatConcertTime } from "@/lib/format";
 import { tagColors, bandPhotoDataUri, personPhotoDataUri, personPhotoDataUriColored, instrumentsFor, instrumentIconFor } from "@/lib/tags";
 import type { LinkedMember, BackupRequest } from "@/lib/group-data";
 import type { Rider, Setlist, BandEditor } from "@/lib/material-types";
@@ -33,7 +32,7 @@ import GigTrips from "@/components/GigTrips";
 import { openEvent } from "@/lib/event-preview";
 import type { BandTrips } from "@/lib/trips";
 import ConcertPosterEditor from "@/components/ConcertPosterEditor";
-import GigLocationMap from "@/components/GigLocationMaps";
+import EventHead, { EventPills } from "@/components/EventHead";
 import FormationEditor, { formationSummary } from "@/components/FormationEditor";
 import { RidersPanel, SetlistsPanel } from "@/components/MaterialPanels";
 import SetlistEditor from "@/components/SetlistEditor";
@@ -230,22 +229,14 @@ export function SetlistButton({ c, band, setlists, songs, canEdit, iconBtnClass 
     </div>
   );
 }
-// Targeta "Proper concert" de la pestanya Inici: sempre hi és (no només si
-// avui hi ha bolo), amb el mateix estil de pòster que la capçalera de la
-// fitxa del concert (.cd-poster) i uns horaris reduïts a només la primera
-// convocatòria i l'hora del concert — cadascuna amb només l'inici, mai
-// l'interval sencer.
+// Un dels propers esdeveniments, desplegat a la pestanya Inici: la mateixa
+// capçalera que la fitxa i les accions ràpides.
 function NextGigPoster({ c, base, band, setlists, songs, canEditSetlists, canEdit, trips }: {
   c: Concert; base: string; band: Band; setlists: Setlist[]; songs: Song[]; canEditSetlists: boolean; canEdit: boolean; trips: BandTrips | null;
 }) {
   const router = useRouter();
   const [tripOpen, setTripOpen] = useState(false);
-  const hasTrip = !!trips?.trips.some((t) => t.fromConcertId === c.id || t.toConcertId === c.id);
-  // Dia concret aquí; l'etiqueta relativa (Avui/Demà...) surt al costat del
-  // títol de la targeta.
-  const dayFull = capitalize(formatDateFull(c.date));
-  // Fons amb els dos colors del grup (principal i complementari) — vegeu
-  // .bento-next-poster a l'estil.
+  // Els dos colors del grup, per a l'editor del pòster.
   const accentVars = { ["--band-accent" as string]: band.color1 || "#8b7bff", ["--band-accent-2" as string]: band.color2 || band.color1 || "#8b7bff" };
   // Triant "Instagram" al menú de compartir, l'editor del pòster
   // s'incrusta aquí mateix (en comptes d'obrir-se com a finestra flotant)
@@ -258,35 +249,15 @@ function NextGigPoster({ c, base, band, setlists, songs, canEditSetlists, canEdi
       </div>
     );
   }
-  // Info, full de ruta i compartir només tenen sentit per a un bolo de
-  // veritat — un assaig/reunió/altre només hi té la setlist, i en comptes
-  // del recinte + hora del concert enganxats a la data, hi surt el recinte
-  // en gran (com si fos el títol) i la data i l'hora cada una a la seva
-  // línia.
+  // Info, full de ruta i compartir només tenen sentit per a un bolo de veritat.
   const isBolo = !c.kind || c.kind === "bolo";
   return (
-    <div className="cd-poster bento-next-poster" style={accentVars} onClick={(e) => e.stopPropagation()}>
-      <div className="cd-poster-glow" aria-hidden="true"></div>
-      {/* Amb viatge, el lloc ja surt al mapa del viatge: sense els mapets de decoració. */}
-      {(c.venue || c.city) && !hasTrip && (
-        <GigLocationMap venue={c.venue} city={c.city} accent={band.color1 || "#8b7bff"} />
-      )}
-      <div className="cd-poster-kicker">{c.bandName}</div>
-      <div className="cd-poster-subtitle">{c.festaEntitat || (c.kind && c.kind !== "bolo" ? (c.kind === "reunio" ? "reunió" : c.kind) : "concert")}</div>
-      {isBolo ? (
-        <>
-          {c.city && <div className="cd-poster-title">{c.city.split(",")[0]}</div>}
-          {/* Les ubicacions i l'horari ja són al mapa i al dia de bolo: aquí,
-              només la data curta i el tram del dia (o l'hora exacta). */}
-          <PosterDate date={c.date} time={c.time} exactTime={c.exactTime} />
-        </>
-      ) : (
-        <>
-          {(c.venue || c.city) && <div className="cd-poster-title">{c.venue || c.city!.split(",")[0]}</div>}
-          <div className="cd-poster-date">{dayFull}</div>
-          {(c.exactTime || c.time) && <div className="cd-poster-time">{c.exactTime || formatConcertTime(c.time)}</div>}
-        </>
-      )}
+    <div className="bento-next-poster" onClick={(e) => e.stopPropagation()}>
+      {/* La mateixa capçalera que la fitxa, amb l'hora perquè aquí no surt enlloc més. */}
+      <EventHead city={c.city} venue={c.venue} kind={c.kind} bandName={c.bandName} date={c.date}
+        sub={[c.festaEntitat, c.exactTime || (c.time ? formatConcertTime(c.time) : "")].filter(Boolean).join(" · ")}>
+        <EventPills kind={c.kind} status={c.status} />
+      </EventHead>
       <div className="bento-next-actions" onClick={(e) => e.stopPropagation()}>
         {isBolo && <Link className="btn-outline bento-next-icon-btn" href={`${base}/concerts/${c.id}/dia?de=inici`} title="Dia de bolo"><InfoIcon /></Link>}
         <SetlistButton c={c} band={band} setlists={setlists} songs={songs} canEdit={canEditSetlists} iconBtnClass="btn-outline bento-next-icon-btn" />
@@ -391,7 +362,7 @@ function GigAttendance({
           {tipYes.map((n) => <span key={n} className="cd-att-bubble yes">✓ {n}</span>)}
           {tipNoPlain.map((n) => <span key={n} className="cd-att-bubble no">✕ {n}</span>)}
           {tipNoSub.map((n) => (
-            <span key={n} className="cd-att-bubble" style={{ background: "oklch(0.7 0.14 230 / 0.16)", color: "oklch(0.76 0.13 230)" }}>
+            <span key={n} className="cd-att-bubble" style={{ background: "oklch(0.7 0.14 230 / 0.16)", color: "oklch(var(--tag-l) 0.13 230)" }}>
               ✕ {n} → {attSubs[n]}
             </span>
           ))}

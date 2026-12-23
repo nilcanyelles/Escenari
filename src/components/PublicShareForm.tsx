@@ -11,7 +11,7 @@ import {
   searchVenuesPublicAction, reverseGeocodePublicAction, addressFromMapsLinkPublicAction, type ShareInfoPayload,
 } from "@/app/f/actions";
 import {
-  type RsSection, useRouteSheetOps, SectionIcon, WarnIcon, XIcon, FieldRow, ContactRow, PhaseRow, HospRow, HotelBlock, LlocNotesField, llocPack,
+  type RsSection, useRouteSheetOps, SectionIcon, WarnIcon, XIcon, FieldRow, ContactRow, PhaseRow, AddRowBtn, HospRow, HotelBlock, LlocNotesField, llocPack,
 } from "@/components/RouteSheetFields";
 import { searchContactsPublicAction, createContactPublicAction } from "@/app/f/contact-actions";
 import VenueSearchField from "@/components/VenueSearchField";
@@ -94,7 +94,7 @@ const SAVE_DELAY_MS = 800;
 // Enrere/Següent a dalt i a baix, i tot desat automàticament a mesura que
 // s'omple — no cal cap botó d'enviar fins al "Finalitza" de l'última
 // pàgina (que només tanca amb el missatge de gràcies; les dades ja hi són).
-export default function PublicShareForm({ token, sections, recipientName, alreadySubmitted, concert, routeSheet, vehicles = [], assignedRider = null, agency = null }: {
+export default function PublicShareForm({ token, sections, recipientName, alreadySubmitted, concert, routeSheet, vehicles = [], assignedRiders = [], agency = null }: {
   token: string;
   sections: string[];
   recipientName: string;
@@ -102,7 +102,7 @@ export default function PublicShareForm({ token, sections, recipientName, alread
   concert: ConcertLite;
   routeSheet: RouteSheet;
   vehicles?: Vehicle[];
-  assignedRider?: { name: string; publicToken: string } | null;
+  assignedRiders?: { name: string; publicToken: string }[];
   agency?: { name: string; logo: string } | null;
 }) {
   const [info, setInfo] = useState<ShareInfoPayload>({
@@ -538,7 +538,7 @@ export default function PublicShareForm({ token, sections, recipientName, alread
                 );
               });
             })()}
-            <button type="button" className="rs-add-btn" onClick={() => addItem("lloc")}>+ Afegeix camp</button>
+            <AddRowBtn label="Afegeix camp" onClick={() => addItem("lloc")} />
           </div>
         </fieldset>
       );
@@ -558,7 +558,7 @@ export default function PublicShareForm({ token, sections, recipientName, alread
                 dragProps={dragHandlers("contacts", i)}
               />
             ))}
-            <button type="button" className="rs-add-btn" onClick={() => addItem("contacts")}>+ Afegeix contacte</button>
+            <AddRowBtn label="Afegeix contacte" onClick={() => addItem("contacts")} />
           </div>
         </fieldset>
       );
@@ -585,7 +585,7 @@ export default function PublicShareForm({ token, sections, recipientName, alread
                 />
               ))}
             </div>
-            <button type="button" className="rs-add-btn" onClick={() => addItem("schedule")}>+ Afegeix fase</button>
+            <AddRowBtn label="Afegeix fase" onClick={() => addItem("schedule")} />
           </div>
         </fieldset>
       );
@@ -617,7 +617,7 @@ export default function PublicShareForm({ token, sections, recipientName, alread
                 />
               );
             })}
-            <button type="button" className="rs-add-btn" onClick={() => addItem("hospitalitat")}>+ Afegeix camp</button>
+            <AddRowBtn label="Afegeix camp" onClick={() => addItem("hospitalitat")} />
           </div>
         </fieldset>
       );
@@ -636,19 +636,22 @@ export default function PublicShareForm({ token, sections, recipientName, alread
                 dragProps={dragHandlers("tecnic", i)}
               />
             ))}
-            <button type="button" className="rs-add-btn" onClick={() => addItem("tecnic")}>+ Afegeix camp</button>
+            <AddRowBtn label="Afegeix camp" onClick={() => addItem("tecnic")} />
           </div>
         </fieldset>
         {/* Sempre disponibles: veure el rider i penjar el
             contrarider no formen part del que es "fixa". */}
         <div className="pf-tecnic-bubbles">
-          <button
-            type="button" className="pf-bubble-btn" disabled={!assignedRider}
-            title={assignedRider ? "Obre el rider del grup" : "El grup encara no ha assignat cap rider"}
-            onClick={() => assignedRider && window.open(`/m/${assignedRider.publicToken}`, "_blank")}
-          >
-            <RiderIcon /> Rider del grup{!assignedRider && " (cap assignat)"}
-          </button>
+          {assignedRiders.length === 0 && (
+            <button type="button" className="pf-bubble-btn" disabled title="El grup encara no ha assignat cap rider">
+              <RiderIcon /> Rider del grup (cap assignat)
+            </button>
+          )}
+          {assignedRiders.map((r) => (
+            <button key={r.publicToken} type="button" className="pf-bubble-btn" title="Obre el rider del grup" onClick={() => window.open(`/m/${r.publicToken}`, "_blank")}>
+              <RiderIcon /> {assignedRiders.length > 1 ? r.name : "Rider del grup"}
+            </button>
+          ))}
           {counterRiderItem && (
             <div className="pf-bubble-col">
               <label

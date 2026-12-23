@@ -1,3 +1,4 @@
+import { riderIdsOf } from "@/lib/rider-ids";
 import { db } from "./db";
 import { visibleBandIds } from "./current-user";
 import type { Band, Concert, Invoice, CompanyInfo, ClientDetails, Contact } from "./types";
@@ -84,6 +85,7 @@ function mapConcertRow(r: any): Concert {
     agencyPct: r.agency_pct ?? 20,
     posterSchedule: r.poster_schedule || null,
     riderId: r.rider_id || null,
+    riderIds: riderIdsOf(r),
     setlistId: r.setlist_id || null,
     kind: r.kind || "bolo",
     canAnnounce: r.can_announce === "yes" || r.can_announce === "no" ? r.can_announce : "",

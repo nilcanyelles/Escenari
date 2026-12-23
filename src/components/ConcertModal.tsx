@@ -319,11 +319,11 @@ export default function ConcertModal({
   // capçalera fixa tot i tenir alçades diferents — així la capçalera pot
   // "lliscar" per aquest mateix degradat en fer scroll i sempre hi coincideix.
   const gradientImage = bandHue !== null
-    ? `linear-gradient(to bottom, oklch(0.32 0.1 ${bandHue} / 0.55) 0px, oklch(0.2 0.02 258) 320px)`
+    ? `linear-gradient(to bottom, oklch(var(--tint-l) var(--tint-c) ${bandHue} / 0.55) 0px, var(--bg-modal) 320px)`
     : null;
   const gradientSize = "100% 1400px";
   const modalStyle = gradientImage
-    ? { backgroundImage: gradientImage, backgroundSize: gradientSize, backgroundRepeat: "no-repeat" as const, backgroundColor: "oklch(0.2 0.02 258)" }
+    ? { backgroundImage: gradientImage, backgroundSize: gradientSize, backgroundRepeat: "no-repeat" as const, backgroundColor: "var(--bg-modal)" }
     : undefined;
 
   const modalScrollRef = useRef<HTMLDivElement>(null);
@@ -336,7 +336,7 @@ export default function ConcertModal({
     return () => el.removeEventListener("scroll", onScroll);
   }, []);
   const headerStyle = gradientImage
-    ? { backgroundImage: gradientImage, backgroundSize: gradientSize, backgroundRepeat: "no-repeat" as const, backgroundPosition: `0 ${-headerScrollY}px`, backgroundColor: "oklch(0.2 0.02 258)" }
+    ? { backgroundImage: gradientImage, backgroundSize: gradientSize, backgroundRepeat: "no-repeat" as const, backgroundPosition: `0 ${-headerScrollY}px`, backgroundColor: "var(--bg-modal)" }
     : undefined;
 
   useEffect(() => {

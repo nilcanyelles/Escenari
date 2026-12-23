@@ -73,7 +73,7 @@ export default function ApprovalView({ token, status, recipientName, counterNote
           </div>
         ) : currentStatus === "contrarider" ? (
           <div className="pf-done">
-            <div className="pf-done-icon" style={{ background: "oklch(0.78 0.15 80 / 0.18)", color: "oklch(0.82 0.15 80)" }}><Icon name="edit" /></div>
+            <div className="pf-done-icon" style={{ background: "oklch(0.78 0.15 80 / 0.18)", color: "oklch(var(--tag-l) 0.15 80)" }}><Icon name="edit" /></div>
             <h2>Contraproposta enviada</h2>
             <p>El grup revisarà els teus canvis. Pots seguir editant-la mentre no la responguin.</p>
             <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>

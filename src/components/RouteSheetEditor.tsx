@@ -1,5 +1,7 @@
 "use client";
 
+import ParamList from "@/components/ParamList";
+import FoldTitle from "@/components/FoldTitle";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Concert, Vehicle, Contact } from "@/lib/types";
@@ -13,7 +15,7 @@ import { saveRouteSheetAction, searchVenuesAction, addressFromMapsLinkAction, se
 import { saveDefaultRouteSheetSectionAction } from "@/app/(app)/grup/actions";
 import { createRouteSheetContactAction } from "@/app/(app)/contactes/actions";
 import {
-  type RsSection, useRouteSheetOps, SectionIcon, FieldRow, ParamRow, isFixedHospLabel, ContactRow, PhaseRow, HospRow, HotelBlock, LlocNotesField, llocPack,
+  type RsSection, useRouteSheetOps, SectionIcon, FieldRow, AddRowBtn, isFixedHospLabel, ContactRow, PhaseRow, HospRow, HotelBlock, LlocNotesField, llocPack,
 } from "@/components/RouteSheetFields";
 
 type Section = RsSection;
@@ -229,11 +231,11 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
   // hi ha omplerts: es veu d'un cop d'ull què falta sense haver-ho d'obrir.
   // Per defecte s'obre la primera secció incompleta; la resta, plegades.
   const sections: { key: Section; title: string; stats: { filled: number; total: number }; body: React.ReactNode; addLabel: string; footer?: React.ReactNode }[] = [
-    { key: "lloc", title: "Lloc", stats: sectionStats("lloc"), addLabel: "+ Afegeix camp",
+    { key: "lloc", title: "Lloc", stats: sectionStats("lloc"), addLabel: "Afegeix camp",
       body: <div className="rs-repeater" data-rs-section="lloc">{fieldRows("lloc", rsf.lloc)}</div> },
-    { key: "contacts", title: "Contactes", stats: sectionStats("contacts"), addLabel: "+ Afegeix contacte",
+    { key: "contacts", title: "Contactes", stats: sectionStats("contacts"), addLabel: "Afegeix contacte",
       body: <div className="rs-repeater" data-rs-section="contacts">{contactRows}</div> },
-    { key: "schedule", title: "Horaris", stats: sectionStats("schedule"), addLabel: "+ Afegeix fase",
+    { key: "schedule", title: "Horaris", stats: sectionStats("schedule"), addLabel: "Afegeix fase",
       body: (
         <>
           <div className={"rs-phase-header rs-phase-header-inner" + (form ? " with-notes" : "")}>
@@ -247,9 +249,9 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
           <div className="rs-repeater" data-rs-section="schedule">{phaseRows}</div>
         </>
       ) },
-    { key: "hospitalitat", title: "Hospitalitat", stats: sectionStats("hospitalitat"), addLabel: "+ Afegeix camp",
+    { key: "hospitalitat", title: "Hospitalitat", stats: sectionStats("hospitalitat"), addLabel: "Afegeix camp",
       body: <div className="rs-repeater" data-rs-section="hospitalitat">{regularHospRows}{hotelBlock}</div> },
-    { key: "tecnic", title: "Detalls tècnics", stats: sectionStats("tecnic"), addLabel: "+ Afegeix camp",
+    { key: "tecnic", title: "Detalls tècnics", stats: sectionStats("tecnic"), addLabel: "Afegeix camp",
       body: <div className="rs-repeater" data-rs-section="tecnic">{fieldRows("tecnic", rsf.tecnic)}</div> },
   ];
   const [notesOpen, setNotesOpen] = useState(() => !!(rsf.llocNotes || "").trim());
@@ -281,20 +283,18 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
   if (form) {
     // El llapis: els noms dels camps, l'ordre, afegir-ne i treure'n.
     const paramRows = (key: "lloc" | "hospitalitat" | "tecnic") => {
-      const items = rsf[key] as { label: string }[];
-      return items.map((it, i) => {
-        const l = (it.label || "").trim().toLowerCase();
-        return (
-          <ParamRow
-            key={i} label={it.label} first={i === 0} last={i === items.length - 1}
-            locked={key === "hospitalitat" ? isFixedHospLabel(it.label) || l === "allotjament" : l === "número de vehicles" || l === "pantalla led" || l === "contra rider"}
-            onLabel={(v) => updateSection(key, (arr) => (arr as { label: string }[]).map((x, xi) => xi === i ? { ...x, label: v } : x) as never)}
-            onMove={(by) => reorder(key, i, i + by)}
-            onRemove={() => confirmRemove(key, i)}
-            dragProps={dragHandlers(key, i)}
-          />
-        );
-      });
+      const locked = (label: string) => {
+        const l = label.trim().toLowerCase();
+        return key === "hospitalitat" ? isFixedHospLabel(label) || l === "allotjament" : l === "número de vehicles" || l === "pantalla led" || l === "contra rider";
+      };
+      return (
+        <ParamList
+          items={(rsf[key] as { label: string }[]).map((it) => ({ label: it.label || "", locked: locked(it.label || "") }))}
+          onLabel={(i, v) => updateSection(key, (arr) => (arr as { label: string }[]).map((x, xi) => xi === i ? { ...x, label: v } : x) as never)}
+          onMove={(from, to) => reorder(key, from, to)}
+          onRemove={(i) => confirmRemove(key, i)}
+        />
+      );
     };
     // En tancar el llapis, els camps nous que s'han quedat sense nom ni res
     // escrit no es guarden.
@@ -316,9 +316,9 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
               <div className="cd-fsec-tools"><button type="button" className="btn-save rs-param-done" onClick={() => closeParams(params)}>Fet</button></div>
             </div>
             <div className="cd-fbox rs-form-box">
-              <div className="rs-param-list">{paramRows(params)}</div>
+              {paramRows(params)}
               <div className="rs-param-foot">
-                <button type="button" className="btn-outline rs-form-add" onClick={() => addItem(key)}>+ Afegeix camp</button>
+                <AddRowBtn label="Afegeix camp" onClick={() => addItem(key)} />
                 <button type="button" className="btn-outline rs-form-add" title="Els bolos nous d'aquest grup sortiran amb aquests camps"
                   onClick={() => saveSectionAsDefault(key)}>
                   {savedSection === key ? "Desat com a predeterminat ✓" : "Desa com a predeterminat"}
@@ -332,7 +332,7 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
       return (
         <section key={key} className="cd-fsec" id={`rs-${key}`}>
           <div className="cd-fsec-head">
-            <h2 className="cd-fsec-title">{s.title}</h2>
+            <FoldTitle desktop>{s.title}</FoldTitle>
             <span className={"cd-fsec-count" + (done ? " done" : "")}>{`${s.stats.filled}/${s.stats.total}`}</span>
             <div className="cd-fsec-tools">
               {!params && <SectionDefaultBtn section={key} />}
@@ -343,7 +343,7 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
           </div>
           <div className="cd-fbox rs-form-box">
             {params && !s.stats.total && !(rsf[params] as unknown[]).length ? <div className="t-dim">Cap camp. Afegeix-ne amb el llapis.</div> : s.body}
-            {!params && <button type="button" className="btn-outline rs-form-add" onClick={() => addItem(key)}>{s.addLabel}</button>}
+            {!params && <AddRowBtn label={s.addLabel} onClick={() => addItem(key)} />}
           </div>
         </section>
       );
@@ -359,7 +359,7 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
         {formSection("contacts")}
         {/* Detalls: opcional, no compta per completar el full de ruta. */}
         <section className="cd-fsec">
-          <h2 className="cd-fsec-title">Detalls</h2>
+          <FoldTitle desktop>Detalls</FoldTitle>
           <div className="cd-fbox">
             <LlocNotesField value={rsf.llocNotes || ""} onChange={(v) => setRsf((r) => ({ ...r, llocNotes: v }))} />
           </div>
@@ -399,7 +399,7 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
               <div className="rs-fold-body">
                 <div className="rs-fold-toolbar"><SectionDefaultBtn section={s.key} /></div>
                 {s.body}
-                <button type="button" className="rs-add-btn" onClick={() => addItem(s.key)}>{s.addLabel}</button>
+                <AddRowBtn label={s.addLabel} onClick={() => addItem(s.key)} />
                 {s.footer}
               </div>
             )}

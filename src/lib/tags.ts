@@ -233,7 +233,7 @@ export const TAG_HUE: Record<string, number> = {
 // nom — estable sempre i diferent per a cada nom diferent.
 export function tagColors(tag: string): { color: string; bg: string } {
   const h = TAG_HUE.hasOwnProperty(tag) ? TAG_HUE[tag] : hashStr(tag) % 360;
-  return { color: `oklch(0.72 0.14 ${h})`, bg: `oklch(0.72 0.14 ${h} / 0.16)` };
+  return { color: `oklch(var(--tag-l) 0.14 ${h})`, bg: `oklch(0.72 0.14 ${h} / 0.16)` };
 }
 
 const TAG_ICON_PATHS: Record<string, string> = {

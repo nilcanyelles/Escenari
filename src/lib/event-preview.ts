@@ -7,7 +7,7 @@
 // perquè la finestra provisional i la definitiva siguin idèntiques.
 export const CONCERT_TABS = [
   ["info", "Informació"], ["ruta", "Full de ruta"], ["assistencia", "Convocatòria"],
-  ["viatges", "Desplaçament"], ["facturacio", "Despeses"],
+  ["viatges", "Desplaçaments"], ["facturacio", "Balanç econòmic"],
 ] as const;
 
 export type EventPreview = {

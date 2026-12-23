@@ -43,3 +43,13 @@ export const DARK_MAP: StyleSpecification = {
     towns("city", ["city"], 4, "#e6eaf2", 12, 17),
   ],
 };
+
+// El mateix mapa en clar, per al mode clar: només en canvien els colors.
+const LIGHT: Record<string, string> = {
+  [HALO]: "#ffffff", "#1b212c": "#f3f1ec", "#1d2a2b": "#d9e8d3", "#29303d": "#e7e4de", "#10203a": "#b9d7ee",
+  "#5a6478": "#9a93ad", "#2f3746": "#dbd7cf", "#323a49": "#ffffff", "#363e4e": "#ffffff", "#566077": "#ffffff",
+  "#a3865a": "#f0b95c", "#d9bf93": "#7a5410", "#9aa4b6": "#5c6374", "#a9b2c3": "#5c6374", "#c6cddb": "#474d5e", "#e6eaf2": "#262b3a",
+};
+export const LIGHT_MAP: StyleSpecification = JSON.parse(
+  JSON.stringify(DARK_MAP).replace(/#[0-9a-f]{6}/g, (c) => LIGHT[c] || c)
+);

@@ -57,11 +57,11 @@ export default async function ArtistConcertDetailContent({ id }: { id: string })
   if (isAdmin && workspaceId && band) {
     await ensureShareLinkForConcert(id, workspaceId);
     const [fullBands, fullConcert, companyInfo, clientDetails, contacts, billing, activeLinks,
-      linkedMembers, shareLinks, backupRequests, riders, setlists, formations, riderApprovals, transactions, teamPhotos] = await Promise.all([
+      linkedMembers, shareLinks, backupRequests, riders, formations, riderApprovals, transactions, teamPhotos] = await Promise.all([
       getBands(workspaceId), getConcertById(workspaceId, id), getCompanyInfo(workspaceId),
       getClientDetails(workspaceId), getContacts(workspaceId), getWorkspaceBilling(workspaceId), activeLinksForConcert(workspaceId, id),
       getLinkedMembers(band.id), getShareLinks(workspaceId, id), getBackupRequests(workspaceId, { concertId: id }),
-      getRiders(band.id), getSetlists(band.id), getFormations(band.id), getRiderApprovals(workspaceId, id), getTransactions(workspaceId),
+      getRiders(band.id), getFormations(band.id), getRiderApprovals(workspaceId, id), getTransactions(workspaceId),
       getTeamPhotosAndIg(workspaceId, [band.id]),
     ]);
     if (!fullConcert) notFound();
@@ -99,7 +99,6 @@ export default async function ArtistConcertDetailContent({ id }: { id: string })
         shareLinks={shareLinks}
         backupRequests={backupRequests}
         riders={riders}
-        setlists={setlists}
         formations={formations}
         riderApprovals={riderApprovals}
         clashes={clashes}

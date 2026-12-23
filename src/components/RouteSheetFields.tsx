@@ -705,7 +705,7 @@ export function FieldRow({ section, item, ctx, onChange, onRemove, dragProps, ve
   ctx: FieldRowContext;
   vehicles?: { item: LlocItem; onChange: (patch: Partial<LlocItem>) => void }; // només al Pàrquing
   // Fitxa del bolo: el nom del camp és un text fix i només s'omple el valor.
-  // Els noms, l'ordre i els camps es canvien amb el llapis (vegeu ParamRow).
+  // Els noms, l'ordre i els camps es canvien amb el llapis (vegeu ParamList).
   fixed?: boolean;
   onChange: (patch: Partial<LlocItem & TecnicItem>) => void;
   onRemove: () => void;
@@ -828,38 +828,6 @@ export function FieldRow({ section, item, ctx, onChange, onRemove, dragProps, ve
   );
 }
 
-// Una fila del mode d'edició (el llapis) de Lloc, Hospitalitat i Detalls
-// tècnics: el nom del camp, l'ordre i treure'l. El valor no s'hi toca.
-export function ParamRow({ label, locked = false, first, last, onLabel, onMove, onRemove, dragProps }: {
-  label: string;
-  locked?: boolean; // nom que l'app necessita tal com és
-  first: boolean; last: boolean;
-  onLabel: (v: string) => void;
-  onMove: (by: -1 | 1) => void;
-  onRemove: () => void;
-  dragProps: { onDragStart: () => void; onDragOver: (e: React.DragEvent) => void; onDrop: (e: React.DragEvent) => void; onDragEnd: () => void };
-}) {
-  const name = label.trim() || "aquest camp";
-  return (
-    <div className="rs-param-row" {...dragProps}>
-      <DragHandle onDragStart={dragProps.onDragStart} />
-      {locked ? <span className="rs-param-fixed">{label}</span> : (
-        <input className="field-input" type="text" placeholder="Nom del camp" aria-label="Nom del camp" value={label} autoFocus={!label}
-          onChange={(e) => onLabel(e.target.value)} />
-      )}
-      {/* Amb el dit no es pot arrossegar: les fletxes fan el mateix. */}
-      <button type="button" className="rs-param-btn" disabled={first} aria-label={`Puja ${name}`} title="Puja" onClick={() => onMove(-1)}><ArrowIcon up /></button>
-      <button type="button" className="rs-param-btn" disabled={last} aria-label={`Baixa ${name}`} title="Baixa" onClick={() => onMove(1)}><ArrowIcon /></button>
-      <button type="button" className="rs-param-btn danger" aria-label={`Elimina ${name}`} title="Elimina" onClick={onRemove}><XIcon /></button>
-    </div>
-  );
-}
-function ArrowIcon({ up = false }: { up?: boolean }) {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points={up ? "6 15 12 9 18 15" : "6 9 12 15 18 9"}></polyline></svg>
-  );
-}
-
 // Una fila de Contactes — càrrec, nom (amb suggeriments si es passen
 // contactes ja desats — el formulari públic hi passa sempre una llista
 // buida, perquè qui l'omple des de fora no en veu ni en tria cap: seria
@@ -911,11 +879,20 @@ export function ContactRow({ item, contacts, onChange, onRemove, dragProps, sear
   );
 }
 
+// Afegeix una fila a una secció: només un «+» (què afegeix ho diu l'etiqueta).
+export function AddRowBtn({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" className="rs-plus-btn" aria-label={label} title={label} onClick={onClick}>
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+    </button>
+  );
+}
+
 // Una fila d'Horaris — la fase "Concert" es lliga a l'hora exacta
 // d'Informació general (exactTime/onExactTimeChange), mai un valor propi.
 export function PhaseRow({ item, exactTime, onExactTimeChange, onChange, onRemove, dragProps, showNotes = false }: {
   item: { phase: string; start: string; end: string; highlight?: boolean; notes?: string };
-  showNotes?: boolean; // columna de Comentaris (fitxa del bolo)
+  showNotes?: boolean; // columna de Comentaris (fitxa del bolo; només a l'escriptori)
   exactTime: string;
   onExactTimeChange: (v: string) => void;
   onChange: (patch: Partial<{ phase: string; start: string; end: string; highlight: boolean; notes: string }>) => void;
@@ -945,7 +922,7 @@ export function PhaseRow({ item, exactTime, onExactTimeChange, onChange, onRemov
   );
 }
 
-// Ressalta una fase dels horaris: allà on es mostri, sortirà en negreta.
+// Ressalta una fase dels horaris: allà on es mostri, sortirà en negreta i lila.
 export function PhaseHighlight({ on, phase, onChange }: { on: boolean; phase: string; onChange: (v: boolean) => void }) {
   return (
     <button type="button" className={"rs-mini-btn rs-phase-hl-btn" + (on ? " on" : "")} aria-pressed={on}

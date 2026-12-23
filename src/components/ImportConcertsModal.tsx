@@ -198,7 +198,7 @@ export default function ImportConcertsModal({ bands = [], asMember = false, onCl
                   ) : (
                     <div>
                       <strong>{ready}</strong> {ready === 1 ? "concert a punt" : "concerts a punt"} d&apos;importar
-                      {parsed.errors.length > 0 && <> · <span style={{ color: "oklch(0.78 0.14 25)" }}>{parsed.errors.length} {parsed.errors.length === 1 ? "fila amb error" : "files amb error"}</span></>}
+                      {parsed.errors.length > 0 && <> · <span style={{ color: "oklch(var(--tag-l) 0.14 25)" }}>{parsed.errors.length} {parsed.errors.length === 1 ? "fila amb error" : "files amb error"}</span></>}
                     </div>
                   )}
                   {bandCounts.length > 0 && (

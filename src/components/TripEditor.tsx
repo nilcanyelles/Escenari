@@ -8,13 +8,13 @@ import TripTickets from "@/components/TripTickets";
 import PlaceInputs from "@/components/PlaceInputs";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import PlaceDot, { type PlaceIcon } from "@/components/PlaceDot";
-import { PosterDate } from "@/components/DayPartIcon";
+import EventHead, { EventPills } from "@/components/EventHead";
 import { llocKind } from "@/lib/route-sheet";
 import { deleteTripAction, discardTicketsAction, saveTripAction } from "@/app/(app)/rutes/actions";
-import { addDays, capitalize, formatDateFull, formatDateShort } from "@/lib/format";
+import { addDays, capitalize, formatDateFull, formatDateShort, formatConcertTime } from "@/lib/format";
 import { normalize } from "@/lib/text";
 import {
-  ARRIVAL_MARGIN, shortName, isVerified, arrivalPoint, arrivalTime, assignmentOf, blankTransport, compareConcerts, concertPlace, concertShortName, defaultArrival, defaultSeats, EMPTY_PLACE, findConcert, formatMinutes, hasTickets, isOwnVehicle, MAX_SEATS, isReturn, isUsablePlace, meetingPoint, modeMeta, NOT_GOING, ON_OWN, outboundOf, placeLabel, realDate, REST_MINUTES, restMinutes, reverseTrip, routeKey, routeVia, seatPlan, tripChain, stopTimes, shiftTime, timeWithMargin, TRANSPORT_MODES,
+  shortName, isVerified, arrivalPoint, arrivalTime, assignmentOf, blankTransport, compareConcerts, concertPlace, concertShortName, defaultArrival, defaultSeats, EMPTY_PLACE, findConcert, formatMinutes, hasTickets, isOwnVehicle, MAX_SEATS, isReturn, isUsablePlace, meetingPoint, modeMeta, NOT_GOING, ON_OWN, outboundOf, placeLabel, realDate, REST_MINUTES, restMinutes, reverseTrip, routeKey, routeVia, seatPlan, tripChain, stopTimes, shiftTime, timeWithMargin, TRANSPORT_MODES,
   tripEnds, tripPeople, type BandTrips, type TransportMode, type Trip, type TripConcert, type TripInput, type StopKind, type TripPlace, type TripStop, type TripTicket, type TripTransport,
 } from "@/lib/trips";
 
@@ -49,7 +49,7 @@ function spotIcon(s: TripPlace, c: TripConcert): PlaceIcon {
   return k === "parking" ? "parking" : k === "actuacio" ? "gig" : "dot";
 }
 
-// El destí o un punt de trobada: lloc, dia i hora. Lligat a un esdeveniment, en
+// El destí o un punt de trobada: nom i ubicació (l'hora es canvia tocant-la). Lligat a un esdeveniment, en
 // suggereix el lloc i es pot canviar a mà sense perdre l'enllaç.
 function PlaceField({ label, concertId, not, place, data, date, linkEvents, gigOnly = false, lloc = false, near: here = [], children, onChange }: {
   label: string; concertId: string | null; not?: string | null; // esdeveniment que no s'ha de suggerir
@@ -1153,28 +1153,7 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
         {back ? (
           <PlaceField label="Punt de partida" concertId={t.fromConcertId} place={t.from} data={data} date={t.date} linkEvents={false} gigOnly onChange={(_, from) => set({ from })}>{null}</PlaceField>
         ) : (
-          <PlaceField label="Destí" concertId={t.toConcertId} place={t.to} data={data} date={t.arriveDate} linkEvents={!!t.routeId} gigOnly lloc onChange={setDestination}>
-            <div className="trip-grid when">
-              <div><label className="form-label" htmlFor="trip-d2">Dia</label><input id="trip-d2" type="date" className="field-input form-field" value={t.arriveDate}
-                onChange={(e) => { follow(); set({ arriveDate: e.target.value, transports: moveDeparts(t.arriveDate, e.target.value) }); }} /></div>
-              <div><label className="form-label" htmlFor="trip-h2">Hora d&apos;arribada</label><input id="trip-h2" type="time" className="field-input form-field" value={t.arriveTime} onChange={(e) => { follow(); set({ arriveTime: e.target.value }); }} /></div>
-            </div>
-            {ends.toConcert && (
-              <div className="trip-place-hint">
-                {(() => {
-                  // Sense hora d'arribada al full de ruta, se'n proposa una: 30
-                  // minuts abans del primer que hi ha programat.
-                  const due = defaultArrival(ends.toConcert), c = ends.toConcert;
-                  const why = due.before ? `${ARRIVAL_MARGIN} minuts abans de «${due.before.phase}» (${due.before.start})` : "";
-                  if (!due.time) return "El full de ruta encara no té hora d'arribada.";
-                  if (t.arriveTime === due.time && t.arriveDate === due.date) return c.arrival ? "Hora d'arribada del full de ruta." : `El full de ruta no té hora d'arribada: ${why}.`;
-                  return <button type="button" className="trip-link" onClick={() => { follow(); set({ arriveDate: due.date, arriveTime: due.time, transports: moveDeparts(t.arriveDate, due.date) }); }}>
-                    {c.arrival ? `Posa la del full de ruta (${c.arrival})` : `Posa ${due.time}, ${why}`}
-                  </button>;
-                })()}
-              </div>
-            )}
-          </PlaceField>
+          <PlaceField label="Destí" concertId={t.toConcertId} place={t.to} data={data} date={t.arriveDate} linkEvents={!!t.routeId} gigOnly lloc onChange={setDestination}>{null}</PlaceField>
         )}
         {done}
       </Sheet>
@@ -1414,22 +1393,15 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
           <button type="button" className="te-round" aria-label="Tanca" onClick={tryClose}><Icon name="x" /></button>
         </div>
 
-        {/* Com la capçalera del bolo a l'inici del grup: grup, esdeveniment, població, lloc i data. */}
-        <div className="te-poster cd-poster bento-next-poster" style={{ ["--band-accent" as string]: data.colors?.[0] || "#8b7bff", ["--band-accent-2" as string]: data.colors?.[1] || data.colors?.[0] || "#8b7bff" }}>
-          <div className="cd-poster-glow" aria-hidden="true" />
-          <div className="cd-poster-kicker">{data.bandName}</div>
+        {/* La mateixa capçalera que la fitxa del bolo. */}
+        <div className="te-poster">
           {posterGig ? (
-            <>
-              <div className="cd-poster-subtitle">{posterGig.title || (posterGig.kind === "bolo" ? "concert" : posterGig.kind === "reunio" ? "reunió" : posterGig.kind)}</div>
-              <div className="cd-poster-title">{(posterGig.city || posterGig.venue).split(",")[0]}</div>
-              <PosterDate date={posterGig.date} time={posterGig.time} exactTime={posterGig.exactTime} />
-            </>
+            <EventHead city={posterGig.city} venue={posterGig.venue} kind={posterGig.kind} bandName={data.bandName} date={posterGig.date}
+              sub={[posterGig.title, posterGig.exactTime || (posterGig.time ? formatConcertTime(posterGig.time) : "")].filter(Boolean).join(" · ")}>
+              <EventPills kind={posterGig.kind} status={posterGig.status} />
+            </EventHead>
           ) : (
-            <>
-              <div className="cd-poster-subtitle">{t.to?.stay ? "a dormir" : back ? "sortida" : "destí"}</div>
-              <div className="cd-poster-title">{destName}</div>
-              <PosterDate date={back ? t.date : t.arriveDate} />
-            </>
+            <EventHead city={destName} bandName={data.bandName} date={back ? t.date : t.arriveDate} sub={t.to?.stay ? "A dormir" : back ? "Sortida" : "Destí"} />
           )}
         </div>
 

@@ -1,5 +1,6 @@
 "use client";
 
+import EventHead, { EventPills } from "@/components/EventHead";
 import Icon from "@/components/Icon";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -11,7 +12,7 @@ import Dropdown from "@/components/Dropdown";
 import { saveConcertAction, setConvocatoriaAction } from "@/app/(app)/concerts/actions";
 import { setShareLinkCodeAction, clearShareLinkCodeAction } from "@/app/(app)/concerts/share-actions";
 import type { ShareLink } from "@/lib/share-data";
-import { formatCurrency, formatDateFull, capitalize, formatDate, statusColors, formatConcertTime } from "@/lib/format";
+import { formatCurrency, formatDateFull, capitalize, formatDate, formatConcertTime } from "@/lib/format";
 import { personPhotoDataUri, instrumentsFor, instrumentIconFor } from "@/lib/tags";
 import { normalize } from "@/lib/text";
 import { rsCompletionPercent } from "@/lib/route-sheet";
@@ -66,7 +67,6 @@ export default function ArtistConcertDetail({ concert, band, myName, myAmount, s
   const [setlistId, setSetlistId] = useState<string>(concert.setlistId || "");
   const selectedSetlist = setlists.find((s) => s.id === setlistId) || null;
   const accent = band?.color1 || "#8b7bff";
-  const sc = statusColors(concert.status);
   const attExcluded = concert.convocatoriaExcluded || {};
   const members = (band?.members || []).filter((m) => !attExcluded[m.name]);
   const attendance = concert.attendance || {};
@@ -143,23 +143,14 @@ export default function ArtistConcertDetail({ concert, band, myName, myAmount, s
         {isAdmin && <span className="badge" style={{ background: "oklch(0.68 0.19 290 / 0.16)", color: "var(--accent-text)" }}>Admin del grup</span>}
       </div>
 
-      {/* Pòster — el mateix que a la fitxa del gestor */}
-      <div className="cd-poster">
-        <div className="cd-poster-glow" aria-hidden="true"></div>
-        <div className="cd-poster-kicker">{concert.bandName}</div>
-        <div className="cd-poster-subtitle">
-          {concert.festaEntitat || (kind === "bolo" ? "concert" : kind === "reunio" ? "reunió" : kind)}
-        </div>
-        {concert.city && <div className="cd-poster-title">{concert.city.split(",")[0]}</div>}
-        {concert.venue && (
-          <a className="cd-poster-place" href={mapsHrefFor(navApp, mapsQuery)} target="_blank" rel="noreferrer" title="Obre la ubicació">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-            {concert.venue}
-          </a>
-        )}
-        <div className="cd-poster-date">{capitalize(formatDateFull(concert.date))}{concert.exactTime ? ` — ${concert.exactTime}` : concert.time ? ` — ${formatConcertTime(concert.time)}` : ""}</div>
-        <div className="cd-poster-foot">
-          <span className="badge" style={{ background: sc.bg, color: sc.color }}>{concert.status}</span>
+      {/* La mateixa capçalera que a la fitxa del gestor. */}
+      <EventHead city={concert.city} venue={concert.venue} kind={kind} bandName={concert.bandName} date={concert.date}
+        beside={<EventPills where="cd-kind-desk" kind={kind} status={concert.status} />}
+        sub={<>
+          {concert.festaEntitat && <div>{concert.festaEntitat}</div>}
+          {concert.venue && <a className="cd-head-place" href={mapsHrefFor(navApp, mapsQuery)} target="_blank" rel="noreferrer" title="Obre la ubicació"><Icon name="pin" size={14} />{concert.venue}</a>}
+        </>}>
+          <EventPills where="cd-kind-mob" kind={kind} status={concert.status} />
           {amountShown > 0 && <div className="cd-hero-amount">{formatCurrency(amountShown)}</div>}
           {isFuture && myName && (
             <AttendanceButtons concertId={concert.id} current={myAnswer} />
@@ -173,8 +164,7 @@ export default function ArtistConcertDetail({ concert, band, myName, myAmount, s
             {/* Compartir (Instagram / WhatsApp) i, només per als admins, el full de ruta. */}
             <DiaTopActions concert={concert} band={band} base="/artista" iconBtnClass="cd-poster-icon-btn" showRouteSheet={isAdmin} />
           </div>
-        </div>
-      </div>
+      </EventHead>
 
       <div className="stats-tabs cd-tabs">
         {tab === "info" && isAdmin && savingInfo && <span className="t-dim" style={{ fontSize: 11 }}>Desant…</span>}

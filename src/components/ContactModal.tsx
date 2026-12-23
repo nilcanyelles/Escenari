@@ -60,7 +60,7 @@ export default function ContactModal({ contact, onClose, defaults }: { contact: 
   }
 
   const hue = personColorHue(cf.name || "?");
-  const modalStyle = { background: `linear-gradient(160deg, oklch(0.32 0.1 ${hue} / 0.5) 0%, oklch(0.2 0.02 258) 55%), oklch(0.2 0.02 258)` };
+  const modalStyle = { background: `linear-gradient(160deg, oklch(var(--tint-l) var(--tint-c) ${hue} / 0.5) 0%, var(--bg-modal) 55%), var(--bg-modal)` };
 
   return (
     <div className="modal-overlay" onClick={requestClose}>
@@ -69,7 +69,7 @@ export default function ContactModal({ contact, onClose, defaults }: { contact: 
           {!isNew && <img className="member-avatar" src={personPhotoDataUri(cf.name || contact!.name)} alt="" />}
           <div style={{ flex: 1, minWidth: 0, paddingTop: isNew ? 0 : 6 }}>
             {isEditing ? (
-              <input className="field-input" style={{ fontFamily: "'Space Grotesk',sans-serif", fontSize: 20, fontWeight: 700, background: "oklch(1 0 0 / 0.1)", borderColor: "transparent", color: "#fff" }}
+              <input className="field-input" style={{ fontFamily: "'Space Grotesk',sans-serif", fontSize: 20, fontWeight: 700, background: "var(--bg-hover)", borderColor: "transparent", color: "var(--text)" }}
                 type="text" placeholder="Nom del contacte" value={cf.name} onChange={(e) => setCf((p) => ({ ...p, name: e.target.value }))} autoFocus={isNew} />
             ) : (
               <div className="band-modal-name">{cf.name}</div>
@@ -78,7 +78,7 @@ export default function ContactModal({ contact, onClose, defaults }: { contact: 
               <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginTop: 8 }}>
                 {contact!.kinds.map((k) => {
                   const meta = KIND_META[k] || { label: k, hue: 258 };
-                  return <span key={k} className="badge" style={{ background: `oklch(0.72 0.14 ${meta.hue} / 0.16)`, color: `oklch(0.75 0.14 ${meta.hue})` }}>{meta.label}</span>;
+                  return <span key={k} className="badge" style={{ background: `oklch(0.72 0.14 ${meta.hue} / 0.16)`, color: `oklch(var(--tag-l) 0.14 ${meta.hue})` }}>{meta.label}</span>;
                 })}
               </div>
             )}

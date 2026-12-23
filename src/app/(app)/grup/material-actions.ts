@@ -192,6 +192,25 @@ export async function setConcertMaterialAction(concertId: string, field: "rider"
   revalidatePath("/artista/grup");
 }
 
+// Els riders d'un esdeveniment (se'n pot triar més d'un), en l'ordre triat.
+// Només s'hi desen riders del mateix grup.
+export async function setConcertRidersAction(concertId: string, riderIds: string[]) {
+  const concert = (await db().query("select band_id from concerts where id=$1", [concertId])).rows[0];
+  if (!concert) throw new Error("Esdeveniment no trobat");
+  const { workspaceId } = await requireMaterialAccess(concert.band_id, "riders");
+  const asked = [...new Set(riderIds.map(String))];
+  const own = new Set((await db().query("select id from riders where band_id=$1 and id = any($2)", [concert.band_id, asked])).rows.map((r) => r.id));
+  const ids = asked.filter((id) => own.has(id));
+  await db().query(
+    "update concerts set rider_ids=$1::jsonb, rider_id=$2 where id=$3 and workspace_id=$4",
+    [JSON.stringify(ids), ids[0] || null, concertId, workspaceId]
+  );
+  revalidatePath(`/concerts/${concertId}`);
+  revalidatePath(`/artista/concerts/${concertId}`);
+  revalidatePath("/grup");
+  revalidatePath("/artista/grup");
+}
+
 // ---------- Aprovació de riders per concert (només gestor) ----------
 
 export async function sendRiderApprovalAction(input: { concertId: string; riderId: string; recipientName: string; recipientEmail: string }): Promise<{ id: string }> {
