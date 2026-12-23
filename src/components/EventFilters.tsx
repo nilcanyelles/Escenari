@@ -79,11 +79,11 @@ export default function EventFilters({
       <button
         ref={btnRef} type="button"
         className={"ev-filters-btn" + (count ? " on" : "") + (open ? " open" : "")}
-        aria-expanded={open} aria-haspopup="dialog"
+        aria-expanded={open} aria-haspopup="dialog" aria-label="Filtres" title="Filtres"
         onClick={() => setOpen((v) => !v)}
       >
         <Icon name="sliders" />
-        Filtres
+        <span className="ev-filters-label">Filtres</span>
         {count > 0 && <span className="ev-filters-count">{count}</span>}
       </button>
       {open && typeof document !== "undefined" && createPortal(

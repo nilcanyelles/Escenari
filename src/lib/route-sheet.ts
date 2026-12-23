@@ -40,7 +40,7 @@ export type LlocItem = {
   actuacio?: boolean;
 };
 export type ContactItem = { role: string; name: string; phone: string; company: string };
-export type ScheduleItem = { phase: string; start: string; end: string; highlight?: boolean }; // highlight: ressaltada, surt en negreta
+export type ScheduleItem = { phase: string; start: string; end: string; highlight?: boolean; notes?: string }; // highlight: ressaltada, surt en negreta; notes: comentaris de la fase
 export type HospitalitatItem = {
   label: string; value: string; included?: boolean;
   // location: l'adreça; lat/lon, si s'ha triat del cercador o d'un enllaç.

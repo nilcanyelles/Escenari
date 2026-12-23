@@ -2,7 +2,6 @@
 
 import Icon from "@/components/Icon";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import AttTooltipBox from "@/components/AttTooltipBox";
 import SaveChangesDialog from "@/components/SaveChangesDialog";
 import { setLeaveGuard, clearLeaveGuard } from "@/lib/leave-guard";
 import { useRouter } from "next/navigation";
@@ -10,7 +9,7 @@ import Link from "next/link";
 import Dropdown from "@/components/Dropdown";
 import { CONCERT_TABS } from "@/lib/event-preview";
 import type { Band, Concert, CompanyInfo, ClientDetails, Contact, Formation } from "@/lib/types";
-import { formatCurrency, formatDate, formatDateFull, formatDateLong, capitalize, statusColors, pad2, formatConcertTime, formatConcertTimePhrase } from "@/lib/format";
+import { formatCurrency, formatDate, formatDateFull, formatDateLong, capitalize, statusColors, pad2, formatConcertTimePhrase, formatDateWeekdayAbbr } from "@/lib/format";
 import { bandColor, personPhotoDataUri, instrumentsFor, instrumentIconFor } from "@/lib/tags";
 import { instrumentIconKey } from "@/lib/instruments";
 import { InstrumentIcon } from "@/components/InstrumentPicker";
@@ -23,11 +22,11 @@ import { setConcertMaterialAction, sendRiderApprovalAction, acceptCounterRiderAc
 import { sendApprovalEmailAction } from "@/app/a/actions";
 import SpecularButton from "@/components/SpecularButton";
 import { shareLinkStatus, shareLinkCodeStatus } from "@/lib/share-data";
-import { saveConcertAction, savePayoutsAction, setConcertKindAction, nudgeAttendanceAction, setAgencyPctAction, repeatConcertAction, deleteConcertAction, uploadClientInvoiceAction, removeClientInvoiceAction } from "@/app/(app)/concerts/actions";
+import { saveConcertAction, savePayoutsAction, setConcertKindAction, nudgeAttendanceAction, setAgencyPctAction, repeatConcertAction, deleteConcertAction, searchVenuesAction, addressFromMapsLinkAction, searchVenuesGoogleAction, getPlaceDetailsAction } from "@/app/(app)/concerts/actions";
 import { upsertClientDetailsAction } from "@/app/(app)/base-de-dades/actions";
 import { createShareLinkAction, revokeShareLinkAction, sendShareLinkEmailAction, setShareLinkCodeAction, clearShareLinkCodeAction, updateShareLinkRecipientAction, type CodeValidity } from "@/app/(app)/concerts/share-actions";
 import { ALL_SHARE_SECTIONS, SHARE_SECTION_LABELS, SHARE_SECTION_ICON_TITLE, shareSectionsLabel, type ShareSection } from "@/lib/share-sections";
-import { SectionIcon, type RsSection } from "@/components/RouteSheetFields";
+import { SectionIcon, CheckedAddressField, MapsCheckButton, TickCrossButtons, type RsSection } from "@/components/RouteSheetFields";
 import { createAttendanceLinkAction, listAttendanceLinkConcertsAction } from "@/app/conf/actions";
 import AttendanceLinkModal, { type AttendanceLinkIntent } from "@/components/AttendanceLinkModal";
 import type { AttendanceLinkConcert } from "@/app/conf/actions";
@@ -43,7 +42,7 @@ import type { BillingInfo } from "@/lib/plans";
 import RouteSheetPreview from "@/components/RouteSheetPreview";
 import ConcertPosterModal from "@/components/ConcertPosterModal";
 import InlineDatePicker from "@/components/InlineDatePicker";
-import VenueSearchField, { resolvePlaceToVenueFields } from "@/components/VenueSearchField";
+import { resolvePlaceToVenueFields } from "@/components/VenueSearchField";
 import { KIND_META } from "@/components/CalendariView";
 import TimePeriodBubble from "@/components/TimePeriodBubble";
 import ContactAutocomplete from "@/components/ContactAutocomplete";
@@ -52,6 +51,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import BackLink from "@/components/BackLink";
 
 const STATUS_CYCLE = ["pendent", "reservat", "confirmat", "cancel·lat"];
+const EVENT_KINDS = ["bolo", "assaig", "reunio", "premsa", "altre"] as const;
 
 // Icones dels botons de compartir un enllaç (Comparteix): copia, WhatsApp i
 // correu — SVG, mai emoji.
@@ -110,39 +110,32 @@ function AllSectionsIcon() {
   );
 }
 
-// Mateixa escala que el ConcertModal: vermell → groc → verd.
-function progressColor(percent: number, alpha = 1): string {
-  let l: number, c: number, h: number;
-  if (percent < 15) { l = 0.62; c = 0.19; h = 25; }
-  else if (percent < 80) { l = 0.8; c = 0.15; h = 90; }
-  else {
-    const t = (percent - 80) / 20;
-    h = 90 + (145 - 90) * t;
-    c = 0.15 + (0.19 - 0.15) * t;
-    l = 0.8 + (0.7 - 0.8) * t;
-  }
-  return `oklch(${l.toFixed(3)} ${c.toFixed(3)} ${h.toFixed(1)} / ${alpha})`;
-}
-
-// Percentatge d'informació bàsica del concert (per al mesurador "què falta").
+// Percentatge de la pestanya Informació: només compten els camps
+// d'Informació general i de Contacte (els Documents van a part).
 // "amountFilled" ve a part perquè "0 € (de veres)" i "encara buit" tots dos
 // es guarden com el mateix 0 numèric — només l'estat local de l'input (un
 // text, no un número) sap distingir-los mentre s'edita.
 export function infoCompletion(c: Concert, opts?: { amountFilled?: boolean }): { percent: number; missing: string[]; filled: string[] } {
+  const bolo = !c.kind || c.kind === "bolo";
+  const ct = c.contact || { name: "", phone: "", email: "", company: "" };
   const checks: [string, boolean][] = [
+    // Informació general
+    ["Títol", !!(c.festaEntitat || "").trim()],
     ["Data", !!c.date],
-    ["Hora", !!c.exactTime],
-    ["Adreça", !!c.address.trim()],
+    ["Hora aproximada", !!c.time],
+    ["Hora exacta", !!c.exactTime],
     ["Recinte", !!c.venue.trim() && c.venue !== "Sala per determinar"],
-    ["Festa/entitat", !!(c.festaEntitat || "").trim()],
-    // No es demanen aquests tres camps als assajos/reunions/altres — no els
-    // hi surten (ni tan sols la casella).
-    ["Import", c.kind && c.kind !== "bolo" ? true : (opts?.amountFilled ?? c.amount > 0)],
-    ["Es pot anunciar?", c.kind && c.kind !== "bolo" ? true : !!c.canAnnounce],
-    ["Tipus d'entrada", c.kind && c.kind !== "bolo" ? true : !!c.ticketType],
-    // Un cancel·lat ja no necessita arribar a "confirmat" — és igualment un
-    // estat resolt/definitiu, no un pendent de decidir.
-    ["Estat confirmat", c.status === "confirmat" || c.status === "cancel·lat"],
+    // Només els bolos tenen aquests camps.
+    ...(bolo ? [
+      ["Import", opts?.amountFilled ?? c.amount > 0],
+      ["Es pot anunciar?", !!c.canAnnounce],
+      ["Tipus d'entrada", !!c.ticketType],
+    ] as [string, boolean][] : []),
+    // Contacte
+    ["Nom del contacte", !!(ct.name || "").trim()],
+    ["Telèfon del contacte", !!(ct.phone || "").trim()],
+    ["Correu del contacte", !!(ct.email || "").trim()],
+    ["Empresa del contacte", !!(ct.company || "").trim()],
   ];
   const filledChecks = checks.filter(([, ok]) => ok);
   return {
@@ -153,182 +146,9 @@ export function infoCompletion(c: Concert, opts?: { amountFilled?: boolean }): {
 }
 
 
-// Mesurador del bànner (Informació, Full de ruta): en passar-hi el ratolí
-// surt què falta amb el mateix format de bombolles que el d'Assistència, i
-// clicar-lo porta a la pestanya corresponent.
-function Meter({ label, percent, missing, sectionCounts, onClick }: {
-  label: string; percent: number; missing: string[];
-  // Al "Full de ruta": en lloc de llistar cada camp que falta, la
-  // consulta ràpida és per secció — icona + quants camps hi són fets
-  // (p. ex. 3/4) — mai barreja seccions que ni es veuen entre elles.
-  sectionCounts?: { section: RsSection; filled: number; total: number }[];
-  onClick?: () => void;
-}) {
-  return (
-    <MeterShell
-      ariaLabel={`${label}: ${percent}% — obre la pestanya`} onClick={onClick} openLabel={`Obre ${label === "Informació" ? "la informació" : "el full de ruta"}`}
-      tip={
-        sectionCounts ? (
-          <div className="cd-meter-tip-sections">
-            {sectionCounts.map((sc) => (
-              <div key={sc.section} className="cd-meter-tip-section-row">
-                <SectionIcon title={SHARE_SECTION_ICON_TITLE[sc.section]} size={13} />
-                <span>{SHARE_SECTION_LABELS[sc.section]}</span>
-                <span className="cd-meter-tip-count" style={sc.filled >= sc.total ? { color: "oklch(0.78 0.15 155)" } : undefined}>{sc.filled}/{sc.total}</span>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <>
-            <div className="cd-meter-tip-title">{missing.length ? "Falta:" : label + ":"}</div>
-            <div className="cd-att-bubbles">
-              {missing.length
-                ? missing.map((m) => <span key={m} className="cd-att-bubble pending"><HourglassIcon />{m}</span>)
-                : <span className="cd-att-bubble yes">✓ Tot complet</span>}
-            </div>
-          </>
-        )
-      }
-    >
-      <div className="cd-meter-head">
-        <span>{label}</span>
-        <span style={{ color: progressColor(percent) }}>{percent}%</span>
-      </div>
-      <div className="cd-meter-track">
-        <div className="cd-meter-fill" style={{ width: percent + "%", background: progressColor(percent) }}></div>
-      </div>
-    </MeterShell>
-  );
-}
-
-// Carcassa comuna dels mesuradors del bànner. Amb ratolí: passar-hi per
-// sobre mostra el detall i clicar obre la pestanya. Al mòbil (no hi ha
-// "passar per sobre"): el primer toc obre el detall, amb un botó per anar
-// a la pestanya; un segon toc a la barra també hi va, i tocar fora o fer
-// scroll el tanca. El detall surt sempre dins la pantalla (AttTooltipBox).
-function MeterShell({ ariaLabel, onClick, openLabel, tip, children }: {
-  ariaLabel: string; onClick?: () => void; openLabel: string; tip: React.ReactNode | null; children: React.ReactNode;
-}) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const touch = useRef(false);
-  const [open, setOpen] = useState(false);
-  const close = useCallback(() => setOpen(false), []);
-  function activate() {
-    if (touch.current && !open && tip) { setOpen(true); return; }
-    setOpen(false);
-    onClick?.();
-  }
-  return (
-    <div
-      ref={ref}
-      className={"cd-meter" + (onClick || tip ? " clickable" : "")}
-      role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined} aria-label={onClick ? ariaLabel : undefined}
-      onPointerDown={(e) => { touch.current = e.pointerType !== "mouse"; }}
-      onPointerEnter={(e) => { if (e.pointerType === "mouse") { touch.current = false; setOpen(true); } }}
-      onPointerLeave={(e) => { if (e.pointerType === "mouse") setOpen(false); }}
-      onClick={activate}
-      onKeyDown={onClick ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClick(); } } : undefined}
-    >
-      {children}
-      {open && tip && ref.current && (
-        <AttTooltipBox
-          className="cd-meter-tip-portal"
-          state={{
-            anchor: ref.current,
-            interactive: touch.current,
-            content: (
-              <>
-                {tip}
-                {touch.current && onClick && (
-                  <button type="button" className="cc-att-tooltip-change" onClick={(e) => { e.stopPropagation(); setOpen(false); onClick(); }}>{openLabel}</button>
-                )}
-              </>
-            ),
-          }}
-          onClose={close}
-        />
-      )}
-    </div>
-  );
-}
-
-function WarnIcon() {
-  return <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ flex: "none" }}><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>;
-}
-function SwapIcon() {
-  return (
-    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ verticalAlign: "-1px", flex: "none" }}>
-      <path d="m21 16-4 4-4-4"></path>
-      <path d="M17 20V4"></path>
-      <path d="m3 8 4-4 4 4"></path>
-      <path d="M7 4v16"></path>
-    </svg>
-  );
-}
-function HourglassIcon() {
-  return (
-    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ verticalAlign: "-1px", flex: "none" }}>
-      <path d="M5 22h14"></path>
-      <path d="M5 2h14"></path>
-      <path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"></path>
-      <path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"></path>
-    </svg>
-  );
-}
-
-// Barra de la convocatòria a la capçalera: en comptes d'un sol percentatge,
-// dos trams (sí en verd, no en vermell) sobre el total de membres — el
-// tram restant (sense marcar) es veu com a fons neutre. Els exclosos de la
-// convocatòria d'aquest concert no compten enlloc (ni al total).
-function AttendanceMeter({ people, attendance, excluded, substitutes = {}, onClick }: { people: { name: string }[]; attendance: Record<string, string>; excluded: Record<string, boolean>; substitutes?: Record<string, string>; onClick?: () => void }) {
-  const active = people.filter((p) => !excluded[p.name]);
-  const yes = active.filter((p) => attendance[p.name] === "yes");
-  const no = active.filter((p) => attendance[p.name] === "no");
-  const total = active.length;
-  const yesPct = total ? (yes.length / total) * 100 : 0;
-  const noPct = total ? (no.length / total) * 100 : 0;
-  const pending = active.filter((p) => attendance[p.name] !== "yes" && attendance[p.name] !== "no");
-  const tip = total > 0 ? (
-    <>
-      <div className="cd-meter-tip-title">Assistència:</div>
-      <div className="cd-att-bubbles">
-        {yes.map((p) => <span key={p.name} className="cd-att-bubble yes">✓ {p.name}</span>)}
-        {no.map((p) => {
-          const sub = substitutes[p.name];
-          return (
-            <span key={p.name} className="cd-att-bubble-group">
-              <span className="cd-att-bubble no" style={sub ? { textDecoration: "line-through" } : undefined}>✕ {p.name}</span>
-              {sub && <span className="cd-att-bubble sub"><SwapIcon />{sub}</span>}
-            </span>
-          );
-        })}
-        {pending.map((p) => (
-          <span key={p.name} className="cd-att-bubble pending"><HourglassIcon />{p.name}</span>
-        ))}
-      </div>
-    </>
-  ) : null;
-  return (
-    <MeterShell ariaLabel="Assistència — obre la convocatòria" onClick={onClick} openLabel="Obre la convocatòria" tip={tip}>
-      <div className="cd-meter-head">
-        <span>Assistència</span>
-        <span>
-          <span style={{ color: "oklch(0.72 0.15 155)" }}>{yes.length} sí</span>
-          {no.length > 0 && <span style={{ color: "var(--red)" }}> · {no.length} no</span>}
-          {yes.length === 0 && no.length === 0 && <span className="t-dim"> —</span>}
-        </span>
-      </div>
-      <div className="cd-meter-track cd-att-meter-track">
-        <div className="cd-meter-fill" style={{ width: yesPct + "%", background: "oklch(0.72 0.15 155)" }}></div>
-        <div className="cd-meter-fill" style={{ width: noPct + "%", background: "var(--red)" }}></div>
-      </div>
-    </MeterShell>
-  );
-}
 
 // Què hi és i què falta d'UNA secció del full de ruta — el seguiment de
 // "Comparteix" el crida per secció (només les que l'enllaç de veres dona),
-// rsMissingList/rsFilledList (el Meter general) sumen les 5.
 function rsSectionTracking(c: Concert, section: RsSection): { filled: string[]; missing: string[] } {
   // El mateix criteri que el comptador de cada secció de l'editor.
   const checks = rsSectionChecks(c.routeSheet as RouteSheet | null, section, { address: c.address, exactTime: c.exactTime });
@@ -336,11 +156,6 @@ function rsSectionTracking(c: Concert, section: RsSection): { filled: string[]; 
 }
 
 const ALL_RS_SECTIONS: RsSection[] = ["lloc", "contacts", "schedule", "hospitalitat", "tecnic"];
-
-function rsMissingList(c: Concert): string[] {
-  if (!c.routeSheet) return ["Tot el full de ruta"];
-  return ALL_RS_SECTIONS.flatMap((s) => rsSectionTracking(c, s).missing);
-}
 
 // Cerca de suplent oberta d'un membre: d'on ve (borsa o enllaç de
 // confirmació), l'enllaç del suplent proposat (per copiar-lo) i les
@@ -426,28 +241,28 @@ function toCents(x: number): number {
 // personalitzat pel grup): l'agència s'emporta sempre un 20% fix i la resta
 // es reparteix a parts iguals entre tothom més.
 const AGENCY_DEFAULT_PCT = 20;
-// Gràfica circular única amb tot el repartiment (un sector per persona), en
-// comptes de la barra horitzontal d'abans o d'un anell per fila.
-function PayoutDonut({ segments }: { segments: { color: string; pct: number; label: string }[] }) {
-  const r = 40, c = 2 * Math.PI * r;
+// Gràfic del repartiment: un tros per persona i un per a l'agència. En passar-hi
+// per sobre en diu el nom i l'import. L'anell sencer és el que es reparteix.
+const AGENCY_COLOR = "oklch(0.88 0.02 280)"; // clar i neutre: no es confon amb cap persona
+const payoutColor = (i: number) => `oklch(0.7 0.14 ${(i * 47 + 250) % 360})`;
+function PayoutDonut({ segments, total }: { segments: { color: string; amount: number; label: string }[]; total: number }) {
+  const r = 42, c = 2 * Math.PI * r;
   let offset = 0;
   return (
-    <svg width="110" height="110" viewBox="0 0 100 100" style={{ flexShrink: 0 }}>
-      <circle cx="50" cy="50" r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="16" />
+    <svg viewBox="0 0 100 100" role="img" aria-label={"Repartiment: " + segments.filter((s) => s.amount > 0).map((s) => `${s.label} ${formatCurrency(s.amount)}`).join(", ")}>
+      <circle cx="50" cy="50" r={r} fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth="13" />
       {segments.map((s, i) => {
-        if (s.pct <= 0) return null;
-        const dash = (Math.min(100, s.pct) / 100) * c;
-        const seg = (
-          <circle
-            key={i} cx="50" cy="50" r={r} fill="none" stroke={s.color} strokeWidth="16"
-            strokeDasharray={`${dash} ${c - dash}`} strokeDashoffset={-offset}
-            transform="rotate(-90 50 50)"
-          >
-            <title>{s.label}: {Math.round(s.pct)}%</title>
+        if (s.amount <= 0 || total <= 0) return null;
+        const full = Math.min(1, s.amount / total) * c;
+        const dash = Math.max(0.6, full - 0.9); // un filet entre trossos
+        const at = -offset;
+        offset += full;
+        return (
+          <circle key={i} cx="50" cy="50" r={r} fill="none" stroke={s.color} strokeWidth="13"
+            strokeDasharray={`${dash} ${c - dash}`} strokeDashoffset={at} transform="rotate(-90 50 50)">
+            <title>{`${s.label}: ${formatCurrency(s.amount)}`}</title>
           </circle>
         );
-        offset += dash;
-        return seg;
       })}
     </svg>
   );
@@ -604,7 +419,6 @@ export default function ConcertDetailView({
   const [liveRs, setLiveRs] = useState<RouteSheet | null>(null);
   // Avís que l'Adreça d'Informació s'ha omplert sola en triar un recinte —
   // desapareix en el moment que s'edita a mà.
-  const [addressAutofilled, setAddressAutofilled] = useState(false);
   const [saving, setSaving] = useState(false);
   const [nudging, setNudging] = useState(false);
   const [nudgeResult, setNudgeResult] = useState<string | null>(null);
@@ -713,10 +527,8 @@ export default function ConcertDetailView({
   // abans de calcular res — el % de l'agència s'aplica al net) o altres (el
   // promotor, la sala... — no és cap cost del bolo).
   const agencyAssumesExpenses = concert.agencyAssumesExpenses !== false; // criteri antic per a les despeses sense "paidBy"
-  const [expenseForm, setExpenseForm] = useState<{ title: string; amount: string; payer: ExpensePayer | ""; thirdPartyName: string }>({ title: "", amount: "", payer: "ambdos", thirdPartyName: "" });
+  const [expenseForm, setExpenseForm] = useState<{ title: string; amount: string; payer: ExpensePayer; thirdPartyName: string }>({ title: "", amount: "", payer: "ambdos", thirdPartyName: "" });
   const [expenseSaving, setExpenseSaving] = useState(false);
-  const [expenseFormOpen, setExpenseFormOpen] = useState(false);
-  const [expensePayerError, setExpensePayerError] = useState(false);
   // Eliminar dins la finestra emergent interceptada no sempre refà la llista
   // amb el router.refresh() (mateix tipus de problema que ja vam veure amb
   // l'eliminar concert) — s'amaga a l'acte en comptes de confiar-hi.
@@ -732,33 +544,9 @@ export default function ConcertDetailView({
   const expenseSplit = splitExpenses(visibleExpenseList, agencyAssumesExpenses);
   // Cost real del bolo: tot menys el que paga algú altre.
   const totalExpenses = expenseSplit.agencia + expenseSplit.grup + expenseSplit.ambdos;
-  // "A càrrec de": Grup i Agència es poden marcar independentment (i
-  // combinar-se a "ambdos"); Tercers és excloent amb els altres dos — marcar
-  // l'un dessel·lecciona l'altre, en qualsevol sentit.
-  const expenseGrupChecked = expenseForm.payer === "grup" || expenseForm.payer === "ambdos";
-  const expenseAgenciaChecked = expenseForm.payer === "agencia" || expenseForm.payer === "ambdos";
-  const expenseTercerChecked = expenseForm.payer === "altre";
-  function toggleExpenseGrup() {
-    setExpensePayerError(false);
-    const nextAgencia = expenseTercerChecked ? false : expenseAgenciaChecked;
-    const nextGrup = !expenseGrupChecked;
-    setExpenseForm({ ...expenseForm, payer: nextGrup && nextAgencia ? "ambdos" : nextGrup ? "grup" : nextAgencia ? "agencia" : "" });
-  }
-  function toggleExpenseAgencia() {
-    setExpensePayerError(false);
-    const nextGrup = expenseTercerChecked ? false : expenseGrupChecked;
-    const nextAgencia = !expenseAgenciaChecked;
-    setExpenseForm({ ...expenseForm, payer: nextGrup && nextAgencia ? "ambdos" : nextGrup ? "grup" : nextAgencia ? "agencia" : "" });
-  }
-  function toggleExpenseTercer() {
-    setExpensePayerError(false);
-    setExpenseForm({ ...expenseForm, payer: expenseTercerChecked ? "" : "altre" });
-  }
   async function addExpense() {
     const amount = parseInt(expenseForm.amount, 10) || 0;
     if (!amount || !expenseForm.title.trim()) return;
-    if (!expenseForm.payer) { setExpensePayerError(true); return; }
-    setExpensePayerError(false);
     setExpenseSaving(true);
     await saveTransactionAction({
       id: null, kind: "despesa", category: expenseForm.title.trim(), amount, date: concert.date,
@@ -956,13 +744,9 @@ export default function ConcertDetailView({
   const sc = statusColors(cf.status);
 
   const liveConcert: Concert = { ...concert, ...cf, amount: parseInt(cf.amount, 10) || 0, status: cf.status as Concert["status"], attendance: attendance as Concert["attendance"], substitutes, noSubstitute, convocatoriaExcluded, contact, canAnnounce: cf.canAnnounce as Concert["canAnnounce"], ticketType: cf.ticketType as Concert["ticketType"], routeSheet: liveRs ?? concert.routeSheet };
-  const info = infoCompletion(liveConcert, { amountFilled: cf.amount.trim() !== "" });
+  // Amb el tipus triat ara mateix (pot ser que encara no hagi tornat del servidor).
+  const info = infoCompletion({ ...liveConcert, kind: kind as Concert["kind"] }, { amountFilled: cf.amount.trim() !== "" });
   const rsPercent = rsCompletionPercent(liveConcert);
-  const rsMissing = rsMissingList(liveConcert);
-  const rsSectionCounts = ALL_RS_SECTIONS.map((section) => {
-    const t = rsSectionTracking(liveConcert, section);
-    return { section, filled: t.filled.length, total: t.filled.length + t.missing.length };
-  });
   // Seguiment de l'enllaç de regidor a Comparteix: què s'ha anat omplenant
   // (del formulari en si, mai del codi d'accés) — nomes de les seccions que
   // aquest enllaç en concret dona, no de tot el formulari (un enllaç amb
@@ -995,8 +779,11 @@ export default function ConcertDetailView({
   // bolo van al final (entre ells, mateix ordre de sempre), per no haver
   // de buscar-los enmig dels convocats. No toca l'ordre de "members"/"crew"
   // que es fa servir a la resta (repartiment, etc.).
-  const sortedMembers = [...members].sort((a, b) => Number(!!convocatoriaExcluded[a.name]) - Number(!!convocatoriaExcluded[b.name]));
-  const sortedCrew = [...crew].sort((a, b) => Number(!!convocatoriaExcluded[a.name]) - Number(!!convocatoriaExcluded[b.name]));
+  // Fora de la convocatòria: a baix i apagats. Qui ha dit que no (als bolos
+  // d'abans amb formació també hi quedava marcat) es veu com un «no» normal.
+  const isOut = (name: string) => !!convocatoriaExcluded[name] && !(formationId && attendance[name] === "no");
+  const sortedMembers = [...members].sort((a, b) => Number(isOut(a.name)) - Number(isOut(b.name)));
+  const sortedCrew = [...crew].sort((a, b) => Number(isOut(a.name)) - Number(isOut(b.name)));
   const backups = band?.backups || [];
 
   // Ja no es desa sol: només apunta l'últim estat (informació + assistència
@@ -1049,24 +836,46 @@ export default function ConcertDetailView({
   // (carrer, número i població) si en sap el detall — vegeu
   // resolvePlaceToVenueFields a VenueSearchField.tsx (compartit amb el modal
   // ràpid de "Nou esdeveniment").
+  // Cerca de la casella de Recinte: primer Google (els recintes amb el seu
+  // carrer i número), i si no en troba res, Photon. Es guarden els resultats
+  // sencers per saber, en triar-ne un, d'on venen.
+  type VenueHit = Awaited<ReturnType<typeof searchVenuesAction>>[number] & { google?: boolean };
+  const venueHits = useRef(new Map<string, VenueHit>());
+  const searchVenueCandidates = useCallback(async (q: string) => {
+    const g = await searchVenuesGoogleAction(q).catch(() => []);
+    const r: VenueHit[] = g.length
+      ? g.map((x) => ({ description: x.description, placeId: x.placeId, name: "", city: "", street: "", housenumber: "", lat: null, lon: null, google: true }))
+      : await searchVenuesAction(q);
+    venueHits.current = new Map(r.map((x) => [x.description, x]));
+    return r;
+  }, []);
+  async function pickVenue(p: { address: string; name?: string; lat?: number; lon?: number }) {
+    const r = venueHits.current.get(p.address);
+    if (r?.google) {
+      const d = await getPlaceDetailsAction(r.placeId);
+      if (d) { await commitVenue({ ...d, name: d.name || p.address.split(",")[0] }); return; }
+    }
+    await commitVenue(r && !r.google
+      ? { name: r.name || [r.street, r.housenumber].filter(Boolean).join(" ") || p.address.split(",")[0], city: r.city, street: r.street, housenumber: r.housenumber, lat: r.lat, lon: r.lon }
+      : { name: (p.name || "").trim() || p.address.split(",")[0], lat: p.lat, lon: p.lon });
+  }
+
   async function commitVenue(v: { name: string; city?: string; street?: string; housenumber?: string; lat?: number | null; lon?: number | null }) {
     const resolved = await resolvePlaceToVenueFields(v);
     const next = { ...cfRef.current, ...resolved };
     setCf(next);
     schedulePersist(next);
-    if (resolved.address) setAddressAutofilled(true);
   }
 
   function setAttendanceFor(name: string, val: "yes" | "no" | null) {
     const att = { ...attendance };
     if (val === null) delete att[name]; else att[name] = val;
     setAttendance(att);
-    // Amb una formació activa, el suplent ja no es tria per persona (es
-    // tria directament a la casella buida de la plaça) — qui diu que no
-    // simplement baixa a sota, fora de la convocatòria, sense demanar-ne cap.
-    if (formationId) {
+    // Respondre (sí o no) és estar convocat: qui diu que no continua a la
+    // llista, amb la casella del suplent, hi hagi o no una formació triada.
+    if (convocatoriaExcluded[name]) {
       const excl = { ...convocatoriaExcluded };
-      if (val === "no") excl[name] = true; else delete excl[name];
+      delete excl[name];
       setConvocatoriaExcluded(excl);
       schedulePersist(cf, att, substitutes, noSubstitute, excl);
       return;
@@ -1085,7 +894,10 @@ export default function ConcertDetailView({
     // anterior — cal tornar a marcar el tick per a la persona nova.
     const subConfirmed = { ...substituteConfirmed };
     if (subConfirmed[name]) { delete subConfirmed[name]; setSubstituteConfirmed(subConfirmed); }
-    schedulePersist(cf, attendance, subs, noSubs, convocatoriaExcluded, contact, subConfirmed);
+    // Bolos d'abans: amb formació, qui deia que no quedava fora de la convocatòria.
+    let excl = convocatoriaExcluded;
+    if (sub && excl[name]) { excl = { ...excl }; delete excl[name]; setConvocatoriaExcluded(excl); }
+    schedulePersist(cf, attendance, subs, noSubs, excl, contact, subConfirmed);
   }
 
   function toggleSubConfirmed(name: string) {
@@ -1331,7 +1143,14 @@ export default function ConcertDetailView({
     if (!bandNames.length || bandTotal <= bandPool + 0.01 || bandTotal <= 0) return;
     const scale = bandPool / bandTotal;
     const next: Record<string, number> = { ...payouts };
-    bandNames.forEach((n) => { next[n] = round2((payouts[n] || 0) * scale); });
+    // En cèntims i amb l'última persona quedant-se el que falti o sobri per
+    // l'arrodoniment: així la suma és exacta.
+    let left = toCents(bandPool);
+    bandNames.forEach((n, i) => {
+      const cents = i === bandNames.length - 1 ? left : Math.min(left, Math.round(toCents(payouts[n] || 0) * scale));
+      next[n] = cents / 100;
+      left -= cents;
+    });
     setPayouts(next);
     persistPayouts(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1374,8 +1193,6 @@ export default function ConcertDetailView({
     setEditedPayoutNames(newEdited);
   }
   // ---- Facturació ----
-  const [uploadingInvoice, setUploadingInvoice] = useState(false);
-  const [removingInvoice, setRemovingInvoice] = useState(false);
   const clientKey = concert.venue;
   const cd = clientDetails[clientKey] || { clientName: clientKey, cif: "", nom: "", address: "" };
   const [clientForm, setClientForm] = useState({ nom: cd.nom, cif: cd.cif, address: cd.address });
@@ -1466,19 +1283,198 @@ export default function ConcertDetailView({
     setCreatingLink(false);
   }
 
+  // Capçalera i pestanyes
+  const venueMapsQuery = [cf.venue, cf.address, cf.address.includes((cf.city || "").split(",")[0].trim()) ? "" : cf.city].filter((x) => (x || "").trim()).join(", ");
+  // Casella del Recinte: la mateixa a Informació i a l'Actuació del full de ruta.
+  const venueField = (
+    <CheckedAddressField
+      value={cf.venue} verified={!!cf.venue.trim() && !!cf.address.trim()}
+      placeholder="Nom del recinte, adreça o enllaç de Google Maps"
+      okText={cf.address ? `Adreça comprovada: ${cf.address}` : "Adreça comprovada"}
+      searchAction={searchVenueCandidates} linkAction={addressFromMapsLinkAction}
+      onText={(v) => { const next = { ...cfRef.current, venue: v, address: "" }; setCf(next); schedulePersist(next); }}
+      onPick={pickVenue}
+      // El mapa busca el recinte pel nom i l'adreça (com la Vista del
+      // dia): només amb un carrer sense número obriria un altre punt.
+      after={<MapsCheckButton query={venueMapsQuery} />}
+    />
+  );
+  const cityShort = (cf.city || "").split(",")[0].trim();
+  const kindLabel = KIND_META[kind]?.label || "Esdeveniment";
+  // En gran, la població; al costat, el grup; a sota, el títol.
+  const headTitle = cityShort || cf.venue || kindLabel;
+  const convActive = [...members, ...crew].filter((p) => !convocatoriaExcluded[p.name]);
+  const convYes = convActive.filter((p) => attendance[p.name] === "yes").length;
+  // Tipus d'esdeveniment, com l'estat: només es veu el triat i es canvia des
+  // del desplegable. Tipus i estat junts: a l'escriptori, a la dreta del
+  // títol; al mòbil, en una fila a sota.
+  const kindColor = KIND_META[kind]?.color;
+  const kindSelect = (where: string) => (
+    <div className={"cd-kind-wrap " + where}>
+      <Dropdown className="field-input cd-status-select cd-kind-select" title="Tipus d'esdeveniment" value={kind} style={{ color: kindColor, borderColor: kindColor }}
+        onChange={async (e) => { const k = e.target.value; if (k === kind) return; setKind(k as typeof kind); await setConcertKindAction(concert.id, k as (typeof EVENT_KINDS)[number]); router.refresh(); }}>
+        {EVENT_KINDS.map((k) => <option key={k} value={k} style={{ color: KIND_META[k]?.color }}>{KIND_META[k]?.label || k}</option>)}
+      </Dropdown>
+      {/* L'estat, just al costat del tipus. Marc i lletra del color de
+          l'estat; a la llista, cada opció amb el seu. */}
+      <Dropdown className="field-input cd-status-select" title="Estat" value={cf.status} style={{ color: sc.color, borderColor: sc.color }} onChange={(e) => setField("status", e.target.value)}>
+        {STATUS_CYCLE.map((st) => <option key={st} value={st} style={{ color: statusColors(st).color }}>{capitalize(st)}</option>)}
+      </Dropdown>
+    </div>
+  );
+  const tabBadge: Partial<Record<string, string>> = {
+    info: `${info.percent}%`,
+    ruta: `${rsPercent}%`,
+    assistencia: convActive.length ? `${convYes}/${convActive.length}` : "",
+    facturacio: totalExpenses ? formatCurrency(totalExpenses) : "",
+  };
+  // Les pestanyes amb un 95 % o més es ressalten en lila.
+  const tabDone: Partial<Record<string, boolean>> = { info: info.percent >= 95, ruta: rsPercent >= 95 };
+
   const codeValidityLabels: Record<CodeValidity, string> = { "7": "1 setmana", "14": "2 setmanes", "30": "1 mes", "90": "3 mesos", event: "Fins al dia de l'actuació" };
+
+  // ---- Repartiment ----
+  const splitTotal = round2(agencyAmt + bandPool);
+  const splitPct = (v: number) => (sharedNet ? (v / sharedNet) * 100 : 0);
+  // Qui és crew (o hi va en lloc seu); qui també és músic compta com a músic.
+  const crewNames = new Set(crew.filter((m) => !members.some((x) => x.name === m.name)).map((m) => (attendance[m.name] === "no" ? substitutes[m.name] || "" : m.name)));
+  function splitRow(name: string, o: {
+    color: string; detail: string; amount: number | undefined; pct: number; tick?: boolean; picture: React.ReactNode;
+    onAmount: (v: number) => void; onPct: (v: number) => void; onDone?: () => void;
+  }) {
+    return (
+      <div key={name} className="cd-split-row">
+        <span className="cd-payout-dot" style={{ background: o.color }}></span>
+        {o.picture}
+        <span className="cd-split-name">
+          <span>{name}{o.tick && <VerifiedTick size={12} />}</span>
+          {o.detail && <small>{o.detail}</small>}
+        </span>
+        <label className="cd-split-num"><input type="number" min={0} step={0.01} inputMode="decimal" className="field-input cd-payout-input" aria-label={`Import de ${name}`} placeholder="0"
+          value={o.amount ?? ""} onChange={(e) => o.onAmount(parseFloat(e.target.value) || 0)} onBlur={o.onDone} /><span>€</span></label>
+        <label className="cd-split-num pct"><input type="number" min={0} inputMode="decimal" className="field-input cd-payout-pct-input" aria-label={`Percentatge de ${name}`} placeholder="0"
+          value={Math.round(o.pct * 10) / 10} onChange={(e) => o.onPct(parseFloat(e.target.value) || 0)} onBlur={o.onDone} /><span>%</span></label>
+      </div>
+    );
+  }
+
+  // ---- Convocatòria: una fila per persona (músics i crew, igual) ----
+  const activeFormation = formationId ? formations.find((f) => f.id === formationId) || null : null;
+  // Amb una formació triada, només els instruments que hi encaixen.
+  function shownInstruments(m: (typeof members)[number]): string[] {
+    if (!activeFormation) return instrumentsFor(m);
+    const wanted = new Set(activeFormation.slots.map((s) => s.instrument.toLowerCase()));
+    return instrumentsFor(m).filter((i) => wanted.has(i.toLowerCase()));
+  }
+  // Sense formació, els instruments són una línia de text; amb formació, són
+  // els botons per assignar la persona a una plaça.
+  function instrumentsLine(m: (typeof members)[number], inss: string[]) {
+    if (!inss.length) return null;
+    if (!activeFormation) return <div className="cd-att-inst">{inss.join(" · ")}</div>;
+    return (
+      <div className="member-instruments">
+        {inss.map((ins) => {
+          const icon = instrumentIconFor(ins);
+          const same = (s: { instrument: string }) => s.instrument.toLowerCase() === ins.toLowerCase();
+          const isMine = activeFormation.slots.some((s) => same(s) && normalize(formationAssignments[s.id] || "") === normalize(m.name));
+          const hasOpen = activeFormation.slots.some((s) => same(s) && !formationAssignments[s.id]);
+          const cls = "member-instrument-chip" + (isMine ? " slot-assigned" : hasOpen ? " slot-open" : "");
+          const body = <>{icon && <img src={icon} alt="" />}{ins}</>;
+          return isMine || hasOpen
+            ? <button key={ins} type="button" className={cls + " clickable"} aria-pressed={isMine} title={isMine ? "Treu-la d'aquesta plaça" : "Assigna-la a aquesta plaça"} onClick={() => assignSlot(ins, m.name)}>{body}</button>
+            : <span key={ins} className={cls}>{body}</span>;
+        })}
+      </div>
+    );
+  }
+  function attRow(name: string, { sub, search }: { sub: React.ReactNode; search: { instruments?: string[]; role?: string } }) {
+    const linked = linkedByName[name];
+    const att = attendance[name];
+    const req = requestByMember[name];
+    const excluded = isOut(name);
+    const photo = photosByName[normalize(name)];
+    return (
+      <div key={name} className={"cd-att-row" + (excluded ? " att-excluded" : "")}>
+        <img className="member-photo backup-photo" src={photo ? `/api/file/${photo}` : personPhotoDataUri(name)} alt="" />
+        <div className="cd-att-main">
+          <div className="member-name">
+            {name}
+            {linked && <VerifiedTick size={13} title={`Usuari d'Escenari: ${linked.email} — pot confirmar des de la seva app`} />}
+          </div>
+          {sub}
+          {!excluded && unavailByMember[name] && (
+            <div className="cd-att-unavail-warning">Marcat com a no disponible: &quot;{unavailByMember[name]}&quot;</div>
+          )}
+        </div>
+        {!excluded && (
+          <div className="cd-att-tc" role="group" aria-label={`Resposta de ${name}`}>
+            <TickCrossButtons value={att === "yes" ? true : att === "no" ? false : undefined} onChange={(v) => setAttendanceFor(name, v === true ? "yes" : v === false ? "no" : null)} />
+          </div>
+        )}
+        <button type="button" className="cd-att-exclude-btn" title={excluded ? "Torna a la convocatòria" : "Treu de la convocatòria d'aquest bolo"}
+          aria-label={excluded ? `Torna ${name} a la convocatòria` : `Treu ${name} de la convocatòria`}
+          onClick={() => {
+            // Treure algú que havia dit que no: la resposta també marxa.
+            if (!excluded && formationId && att === "no") {
+              const nextAtt = { ...attendance }; delete nextAtt[name];
+              const excl = { ...convocatoriaExcluded, [name]: true };
+              setAttendance(nextAtt); setConvocatoriaExcluded(excl);
+              schedulePersist(cf, nextAtt, substitutes, noSubstitute, excl);
+            } else setExcludedFor(name, !excluded);
+          }}>
+          {excluded ? (
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+          ) : (
+            /* Paperera i no una creu: la creu vol dir «no hi és». */
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6M14 11v6M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
+          )}
+        </button>
+        {!excluded && att === "no" && (
+          <div className="cd-att-sub">
+            <input
+              className="field-input" type="text" list="cd-backups-list" placeholder="Suplent" aria-label={`Suplent de ${name}`}
+              value={substitutes[name] || ""}
+              onChange={(e) => setSubstituteFor(name, e.target.value)}
+            />
+            {substitutes[name] && (
+              <button
+                type="button" className={"cd-att-btn cd-att-icon-btn yes" + (substituteConfirmed[name] ? " active" : "")}
+                title={substituteConfirmed[name] ? "Suplent confirmat — toca per treure la confirmació" : "Marca el suplent com a confirmat"}
+                onClick={() => toggleSubConfirmed(name)}
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              </button>
+            )}
+            {!substitutes[name] && !req && (
+              <button
+                type="button" className="btn-outline cd-publish-btn"
+                onClick={async () => {
+                  await publishBackupRequestAction({ bandId: concert.bandId, concertId: concert.id, memberName: name, ...search, note: "" });
+                  router.refresh();
+                }}
+              >Publica cerca de suplent</button>
+            )}
+            {req && (
+              <SubRequestBox
+                req={req}
+                onDecided={(app, status) => { if (status === "acceptada") setSubstitutes((prev) => ({ ...prev, [name]: app.name })); router.refresh(); }}
+                onWithdraw={async () => { await setBackupRequestStatusAction(req.id, "cancel·lada"); router.refresh(); }}
+              />
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="glow concert-detail" style={{ ["--band-accent" as string]: accent }}>
-      <div className="glow-blooms" aria-hidden="true"></div>
 
       {/* Capçalera */}
       <div className="cd-topbar">
         <BackLink onClick={handleBack} />
-        <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
-          {/* Sense botó de desar: en tirar enrere amb canvis, es pregunta si es desen. */}
-          {dirty && !saving && <span className="t-dim" style={{ fontSize: 12 }}>Canvis sense desar</span>}
-        </div>
+        {/* Sense botó de desar: en tirar enrere amb canvis, es pregunta si es desen. */}
+        {dirty && !saving && <span className="cd-unsaved">Canvis sense desar</span>}
       </div>
 
       {confirmBackOpen && (
@@ -1497,346 +1493,171 @@ export default function ConcertDetailView({
         </div>
       )}
 
-      {/* Pòster: capçalera tipogràfica del concert */}
-      <div className="cd-poster">
-        <div className="cd-poster-glow" aria-hidden="true"></div>
-        <div className="cd-poster-kicker">{concert.bandName}</div>
-        <div className="cd-poster-subtitle">
-          {cf.festaEntitat || (kind === "bolo" ? "concert" : kind === "reunio" ? "reunió" : kind)}
+      {/* Capçalera: què és, quan i on, l'estat i les accions. Els
+          percentatges d'abans (mesuradors) ara van a les pestanyes. */}
+      <div className="cd-head">
+        <div className="cd-head-main">
+          <div className="cd-head-line">
+            <h1 className="cd-head-title">{headTitle}</h1>
+            <span className="cd-head-band">{concert.bandName}</span>
+            {cf.date && <span className="cd-head-band">{formatDateWeekdayAbbr(cf.date)}</span>}
+        {kindSelect("cd-kind-desk")}
+          </div>
+          {cf.festaEntitat && <div className="cd-head-sub">{cf.festaEntitat}</div>}
         </div>
-        {cf.city && <div className="cd-poster-title">{cf.city.split(",")[0]}</div>}
-        {cf.venue && (
-          <div className="cd-poster-place">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-            {cf.venue}
-          </div>
-        )}
-        <div className="cd-poster-date">{capitalize(formatDateFull(cf.date))}{cf.exactTime ? ` — ${cf.exactTime}` : cf.time ? ` — ${formatConcertTime(cf.time)}` : ""}</div>
-        <div className="cd-poster-foot">
-          <button
-            type="button" className="badge-btn" style={{ background: sc.bg, color: sc.color }}
-            onClick={() => setField("status", STATUS_CYCLE[(STATUS_CYCLE.indexOf(cf.status) + 1) % STATUS_CYCLE.length])}
-          >{cf.status}</button>
-          {/* El caixet i els mesuradors són clicables: cadascun porta a la
-              seva pestanya (facturació, informació, full de ruta, convocatòria). */}
-          <div
-            className="cd-hero-amount clickable" role="button" tabIndex={0} aria-label="Caixet — obre Despeses i facturació"
-            onClick={() => setTab("facturacio")}
-            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTab("facturacio"); } }}
-          >{formatCurrency(amountNum)}</div>
-          <div className="cd-meters">
-            <Meter label="Informació" percent={info.percent} missing={info.missing} onClick={() => setTab("info")} />
-            <Meter label="Full de ruta" percent={rsPercent} missing={rsMissing} sectionCounts={rsSectionCounts} onClick={() => setTab("ruta")} />
-            {(members.length > 0 || crew.length > 0) && (
-              <AttendanceMeter people={[...members, ...crew]} attendance={attendance} excluded={convocatoriaExcluded} substitutes={substitutes} onClick={() => setTab("assistencia")} />
-            )}
-          </div>
-          <div className="cd-poster-actions">
-            <Link href={`${base}/concerts/${concert.id}/dia`} className="cd-poster-icon-btn" title="Tota la info del dia del bolo en una sola pantalla de mòbil">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
-            </Link>
-            <button type="button" className="cd-poster-icon-btn" onClick={() => setPosterOpen(true)}
-              title="Genera un pòster transparent per a Instagram amb el mapa i les dades del concert">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
-            </button>
-          </div>
+        <div className="cd-head-actions">
+          {/* El tipus decideix què s'hi demana: els bolos ho porten tot. */}
+          {kindSelect("cd-kind-mob")}
+          <Link href={`${base}/concerts/${concert.id}/dia`} className="btn-outline cd-head-btn" title="Tota la info del dia del bolo en una sola pantalla de mòbil">Vista del dia</Link>
+          <button type="button" className="btn-outline cd-head-btn" onClick={() => setPosterOpen(true)} title="Genera un pòster transparent per a Instagram amb el mapa i les dades del concert">Pòster</button>
         </div>
       </div>
 
-      {/* Subpestanyes */}
-      <div className="stats-tabs cd-tabs">
+      {/* Pestanyes, amb el que porta fet cadascuna */}
+      <div className="cd-tabs" role="tablist">
         {CONCERT_TABS.map(([k, label]) => (
-          <button key={k} type="button" className={"stats-tab" + (tab === k ? " active" : "")} onClick={() => setTab(k)}>{label}</button>
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={"cd-tab" + (tab === k ? " active" : "")} onClick={() => setTab(k)}>
+            {label}{tabBadge[k] && <span className={"cd-tab-badge" + (tabDone[k] ? " done" : "")}>{tabBadge[k]}</span>}
+          </button>
         ))}
       </div>
 
       {/* Informació */}
       {tab === "info" && (<>
-      <div className="panel cd-section" id="cd-contact">
-        <div className="panel-title cd-section-title">Contacte</div>
-        <div className="cd-contact-row">
-          <ContactAutocomplete className="field-input form-field" placeholder="Nom" value={contact.name} onNameChange={(v) => setContactField("name", v)} onPick={pickContact} contacts={contacts} />
-          <input className="field-input form-field" type="text" placeholder="Telèfon" value={contact.phone} onChange={(e) => setContactField("phone", e.target.value)} />
-          <input className="field-input form-field" type="email" placeholder="Correu" value={contact.email} onChange={(e) => setContactField("email", e.target.value)} />
-          <input className="field-input form-field" type="text" placeholder="Empresa" value={contact.company} onChange={(e) => setContactField("company", e.target.value)} />
-        </div>
-      </div>
-      <div className="panel cd-section" id="cd-info">
-        <div className="panel-title cd-section-title">Informació general</div>
-        <div className="cd-info-grid">
-          <div className="cd-field">
-            <label className="form-label">Tipus d&apos;esdeveniment</label>
-            <button
-              type="button" className="cd-kind-bubble" style={{ background: KIND_META[kind]?.bg, color: KIND_META[kind]?.color }}
-              onClick={async () => {
-                const order = ["bolo", "assaig", "reunio", "altre", "premsa"];
-                const v = order[(order.indexOf(kind) + 1) % order.length] as "bolo" | "assaig" | "reunio" | "altre" | "premsa";
-                setKind(v);
-                await setConcertKindAction(concert.id, v);
-                router.refresh();
-              }}
-            >
-              {KIND_META[kind]?.label || kind}
-            </button>
+      <section className="cd-fsec" id="cd-info">
+        <h2 className="cd-fsec-title">Informació general</h2>
+        <div className="cd-fbox cd-fgrid">
+          <div className="cd-f span-2">
+            <label className="cd-flabel" htmlFor="cd-f-title">Títol</label>
+            <input id="cd-f-title" className="field-input" value={cf.festaEntitat} onChange={(e) => setField("festaEntitat", e.target.value)} placeholder="Festa major, ajuntament…" />
           </div>
-          <div className="cd-field">
-            <label className="form-label">Títol</label>
-            <input className="field-input form-field" value={cf.festaEntitat} onChange={(e) => setField("festaEntitat", e.target.value)} placeholder="Festa major, ajuntament…" />
-          </div>
-          <div className="cd-field">
-            <label className="form-label">Data</label>
+          <div className="cd-f">
+            <span className="cd-flabel">Data</span>
             <InlineDatePicker value={cf.date} onChange={(v) => setField("date", v)} today={today} />
           </div>
-          <div className="cd-field cd-time-pair-field">
-            <div className="cd-time-pair-row">
-              <div className="cd-time-pair-col" style={{ flex: 1.2 }}>
-                <label className="form-label">Hora aproximada</label>
-                <div className="cd-time-pair-col-body">
-                  <TimePeriodBubble time={cf.time} onChange={(v) => setField("time", v)} />
-                </div>
-              </div>
-              <div className="cd-time-pair-col grow">
-                <label className="form-label">Hora exacta</label>
-                <div className="cd-time-pair-col-body">
-                  <input type="time" className="field-input form-field" value={cf.exactTime} onChange={(e) => setField("exactTime", e.target.value)} />
-                </div>
+          {/* L'import al costat de la data, perquè les dues hores vagin juntes. */}
+          {kind === "bolo" && (
+            <div className="cd-f">
+              <label className="cd-flabel" htmlFor="cd-f-amount">Import (sense IVA)</label>
+              <div className="cd-money">
+                <input id="cd-f-amount" type="number" inputMode="decimal" className="field-input" value={cf.amount} onChange={(e) => setField("amount", e.target.value)} />
+                <span aria-hidden="true">€</span>
               </div>
             </div>
+          )}
+          <div className="cd-f half">
+            <span className="cd-flabel">Hora aproximada</span>
+            <TimePeriodBubble time={cf.time} onChange={(v) => setField("time", v)} />
           </div>
-          <div className="cd-field">
-            <label className="form-label">Recinte</label>
-            <VenueSearchField venue={cf.venue} onCommit={(v) => { const next = { ...cfRef.current, ...v }; setCf(next); schedulePersist(next); if (v.address) setAddressAutofilled(true); }} />
+          <div className="cd-f half">
+            <label className="cd-flabel" htmlFor="cd-f-exact">Hora exacta</label>
+            <input id="cd-f-exact" type="time" className="field-input" value={cf.exactTime} onChange={(e) => setField("exactTime", e.target.value)} />
           </div>
-          <div className="cd-field">
-            <label className="form-label">Adreça</label>
-            <input
-              className="field-input form-field" type="text" placeholder="S'empleix en triar un recinte…"
-              value={cf.address} onChange={(e) => { setField("address", e.target.value); setAddressAutofilled(false); }}
-            />
-            {addressAutofilled && (
-              <div className="rs-autofill-note" style={{ marginTop: 4 }}><WarnIcon />Adreça generada automàticament, comprova que sigui correcta</div>
-            )}
+          <div className="cd-f span-2">
+            <span className="cd-flabel">Recinte</span>
+            {/* Nom del recinte, adreça o enllaç de Google Maps. Comprovat quan
+                s'ha triat de la llista (o d'un enllaç): llavors en tenim la
+                població i l'adreça. Escrit a mà, ja no és comprovat. */}
+            {venueField}
           </div>
           {kind === "bolo" && (
             <>
-              <div className="cd-field">
-                <label className="form-label">Import (sense IVA)</label>
-                <input type="number" className="field-input form-field" value={cf.amount} onChange={(e) => setField("amount", e.target.value)} />
-              </div>
-              <div className="cd-field cd-time-pair-field">
-                <div className="cd-time-pair-row">
-                  <div className="cd-time-pair-col">
-                    <label className="form-label">Es pot anunciar?</label>
-                    <div className="cd-time-pair-col-body">
-                      <div className="cd-att-controls">
-                        <button type="button" className={"cd-att-btn yes" + (cf.canAnnounce === "yes" ? " active" : "")} onClick={() => setField("canAnnounce", cf.canAnnounce === "yes" ? "" : "yes")}>Sí</button>
-                        <button type="button" className={"cd-att-btn no" + (cf.canAnnounce === "no" ? " active" : "")} onClick={() => setField("canAnnounce", cf.canAnnounce === "no" ? "" : "no")}>No</button>
-                      </div>
-                    </div>
-                  </div>
-                  {/* Sempre muntada (només s'amaga) perquè revelar-la no faci
-                      créixer la fila i desplaci el títol/pestanyes de sí/no. */}
-                  <div className="cd-time-pair-col grow" style={{ visibility: cf.canAnnounce === "no" ? "visible" : "hidden" }} aria-hidden={cf.canAnnounce !== "no"}>
-                    <label className="form-label">Fins al dia</label>
-                    <div className="cd-time-pair-col-body">
-                      <InlineDatePicker value={cf.announceAfter} onChange={(v) => setField("announceAfter", v)} today={today} />
-                    </div>
-                  </div>
+              <div className="cd-f">
+                <span className="cd-flabel">Es pot anunciar?</span>
+                <div className="cd-seg compact" role="group" aria-label="Es pot anunciar?">
+                  <button type="button" aria-pressed={cf.canAnnounce === "yes"} className={"cd-seg-btn yes" + (cf.canAnnounce === "yes" ? " on" : "")} onClick={() => setField("canAnnounce", cf.canAnnounce === "yes" ? "" : "yes")}>Sí</button>
+                  <button type="button" aria-pressed={cf.canAnnounce === "no"} className={"cd-seg-btn no" + (cf.canAnnounce === "no" ? " on" : "")} onClick={() => setField("canAnnounce", cf.canAnnounce === "no" ? "" : "no")}>No</button>
                 </div>
               </div>
-              <div className="cd-field">
-                <label className="form-label">Tipus d&apos;entrada</label>
-                <div className="cd-att-controls">
-                  <button type="button" className={"cd-att-btn neutral" + (cf.ticketType === "gratuit" ? " active" : "")} onClick={() => setField("ticketType", cf.ticketType === "gratuit" ? "" : "gratuit")}>Gratuïta</button>
-                  <button type="button" className={"cd-att-btn neutral" + (cf.ticketType === "pagament" ? " active" : "")} onClick={() => setField("ticketType", cf.ticketType === "pagament" ? "" : "pagament")}>De pagament</button>
+              {/* Sempre muntat (només s'amaga) perquè en sortir no mogui res. */}
+              <div className={"cd-f" + (cf.canAnnounce === "no" ? "" : " ghost")} aria-hidden={cf.canAnnounce !== "no"}>
+                <span className="cd-flabel">No es pot anunciar fins al dia</span>
+                <InlineDatePicker value={cf.announceAfter} onChange={(v) => setField("announceAfter", v)} today={today} />
+              </div>
+              <div className="cd-f span-2">
+                <span className="cd-flabel">Tipus d&apos;entrada</span>
+                <div className="cd-seg compact" role="group" aria-label="Tipus d'entrada">
+                  <button type="button" aria-pressed={cf.ticketType === "gratuit"} className={"cd-seg-btn" + (cf.ticketType === "gratuit" ? " on" : "")} onClick={() => setField("ticketType", cf.ticketType === "gratuit" ? "" : "gratuit")}>Gratuïta</button>
+                  <button type="button" aria-pressed={cf.ticketType === "pagament"} className={"cd-seg-btn" + (cf.ticketType === "pagament" ? " on" : "")} onClick={() => setField("ticketType", cf.ticketType === "pagament" ? "" : "pagament")}>De pagament</button>
                 </div>
               </div>
             </>
           )}
-          {(kind === "assaig" || kind === "reunio" || kind === "altre" || kind === "premsa") && (
-            <div className="cd-field cd-time-pair-field">
-              <div className="cd-time-pair-row">
-                <div className="cd-time-pair-col">
-                  <label className="form-label">Es repeteix</label>
-                  <div className="cd-time-pair-col-body">
-                    <Dropdown className="field-input form-field" value={repeatFreq} onChange={(e) => setRepeatFreq(e.target.value as typeof repeatFreq)}>
-                      <option value="cap">No es repeteix</option>
-                      <option value="setmanal">Cada setmana</option>
-                      <option value="quinzenal">Cada 2 setmanes</option>
-                      <option value="mensual">Cada mes</option>
-                    </Dropdown>
-                  </div>
-                </div>
-                {/* Sempre muntada (només s'amaga) perquè triar una freqüència
-                    no faci créixer la fila ni desplaci el títol/selector. */}
-                <div className="cd-time-pair-col grow" style={{ visibility: repeatFreq !== "cap" ? "visible" : "hidden" }} aria-hidden={repeatFreq === "cap"}>
-                  <label className="form-label">Fins al dia</label>
-                  <div className="cd-time-pair-col-body">
-                    <InlineDatePicker
-                      value={repeatUntil} onChange={(v) => { setRepeatUntil(v); handleRepeat(v); }} today={today}
-                      minDate={cf.date} initialMonth={cf.date} highlightDates={repeatOccurrences}
-                    />
-                  </div>
-                  {(repeating || repeatResult) && (
-                    <div className="t-dim" style={{ fontSize: 11.5, marginTop: 4 }}>{repeating ? "Creant…" : repeatResult}</div>
-                  )}
-                </div>
+          {kind !== "bolo" && (
+            <>
+              <div className="cd-f">
+                <span className="cd-flabel">Es repeteix</span>
+                <Dropdown className="field-input" value={repeatFreq} onChange={(e) => setRepeatFreq(e.target.value as typeof repeatFreq)}>
+                  <option value="cap">No es repeteix</option>
+                  <option value="setmanal">Cada setmana</option>
+                  <option value="quinzenal">Cada 2 setmanes</option>
+                  <option value="mensual">Cada mes</option>
+                </Dropdown>
               </div>
-            </div>
+              <div className={"cd-f" + (repeatFreq !== "cap" ? "" : " ghost")} aria-hidden={repeatFreq === "cap"}>
+                <span className="cd-flabel">Fins al dia</span>
+                <InlineDatePicker
+                  value={repeatUntil} onChange={(v) => { setRepeatUntil(v); handleRepeat(v); }} today={today}
+                  minDate={cf.date} initialMonth={cf.date} highlightDates={repeatOccurrences}
+                />
+                {(repeating || repeatResult) && (
+                  <div className="t-dim" style={{ fontSize: 11.5 }}>{repeating ? "Creant…" : repeatResult}</div>
+                )}
+              </div>
+            </>
           )}
         </div>
-      </div>
+      </section>
+
+      <section className="cd-fsec" id="cd-contact">
+        <h2 className="cd-fsec-title">Contacte</h2>
+        <div className="cd-fbox cd-fgrid">
+          <div className="cd-f">
+            <span className="cd-flabel">Nom</span>
+            <ContactAutocomplete className="field-input" placeholder="Nom" value={contact.name} onNameChange={(v) => setContactField("name", v)} onPick={pickContact} contacts={contacts} />
+          </div>
+          <div className="cd-f">
+            <label className="cd-flabel" htmlFor="cd-f-cphone">Telèfon</label>
+            <input id="cd-f-cphone" className="field-input" type="tel" value={contact.phone} onChange={(e) => setContactField("phone", e.target.value)} />
+          </div>
+          <div className="cd-f">
+            <label className="cd-flabel" htmlFor="cd-f-cemail">Correu</label>
+            <input id="cd-f-cemail" className="field-input" type="email" value={contact.email} onChange={(e) => setContactField("email", e.target.value)} />
+          </div>
+          <div className="cd-f">
+            <label className="cd-flabel" htmlFor="cd-f-ccompany">Empresa</label>
+            <input id="cd-f-ccompany" className="field-input" type="text" value={contact.company} onChange={(e) => setContactField("company", e.target.value)} />
+          </div>
+        </div>
+      </section>
       </>)}
 
       {/* Assistència */}
       {tab === "assistencia" && (
-      <div className="panel cd-section" id="cd-assistencia">
+      <div className="cd-tabbody" id="cd-assistencia">
         {/* Compartida per tots els camps de substitut d'aquesta pestanya —
             suggereix els suplents de confiança del grup, però deixa
             escriure qualsevol altre nom que encara no hi sigui guardat. */}
         <datalist id="cd-backups-list">
           {backups.map((b) => <option key={b.name} value={b.name} />)}
         </datalist>
-        <div className="panel-header-row cd-section-title">
-          <div className="panel-title">Convocatòria</div>
-          <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-            {linkedMembers.some((lm) => attendance[lm.memberName] !== "yes" && attendance[lm.memberName] !== "no") && (
-              <button
-                type="button" className="btn-outline" disabled={!emailReady || nudging}
-                title={emailReady ? "Correu als membres amb compte que encara no han respost" : "Configura RESEND_API_KEY per enviar correus"}
-                onClick={async () => {
-                  setNudging(true);
-                  const res = await nudgeAttendanceAction(concert.id);
-                  setNudgeResult(res.ok ? `${res.sent} recordatoris enviats ✓` : res.error || "error");
-                  setNudging(false);
-                }}
-              >{nudgeResult || (nudging ? "Enviant…" : "Recorda-ho als pendents")}</button>
-            )}
-            <div className="t-dim" style={{ fontSize: 12 }}>
-              {members.filter((m) => !convocatoriaExcluded[m.name] && attendance[m.name] === "yes").length}/{
-                formationId ? (formations.find((f) => f.id === formationId)?.slots.length ?? members.filter((m) => !convocatoriaExcluded[m.name]).length) : members.filter((m) => !convocatoriaExcluded[m.name]).length
-              } confirmats
+        {/* El format, a dalt de tot: es tria primer i després qui ocupa cada plaça. */}
+        {formations.length === 0 && kind === "bolo" && (
+          <section className="cd-fsec">
+            <h2 className="cd-fsec-title">Formació</h2>
+            <div className="cd-fbox cd-formation-empty">
+              <span className="t-dim">Aquest grup encara no té cap format creat. Quan en tingui, el podràs triar aquí i assignar qui ocupa cada plaça.</span>
+              <Link href={`${base}/grup`} className="btn-outline cd-head-btn">Crea formats al grup</Link>
             </div>
-          </div>
-        </div>
-        {members.length === 0 ? (
-          <div className="t-dim" style={{ fontSize: 13 }}>Aquest concert no té grup amb membres assignat.</div>
-        ) : (
-          <div className="cd-attendance-list">
-            {sortedMembers.map((m) => {
-              const linked = linkedByName[m.name];
-              const att = attendance[m.name];
-              const req = requestByMember[m.name];
-              const activeFormation = formationId ? formations.find((f) => f.id === formationId) : null;
-              // Amb una formació activa, només es mostren els instruments
-              // d'aquesta persona que hi encaixen (als quals es pot
-              // assignar) — la resta no hi pinten res en aquest bolo.
-              const formationInstruments = activeFormation ? new Set(activeFormation.slots.map((s) => s.instrument.toLowerCase())) : null;
-              const inss = formationInstruments ? instrumentsFor(m).filter((i) => formationInstruments.has(i.toLowerCase())) : instrumentsFor(m);
-              const excluded = !!convocatoriaExcluded[m.name];
-              return (
-                <div key={m.name} className={"cd-att-row" + (att === "no" ? " att-no" : att === "yes" ? " att-yes" : "") + (excluded ? " att-excluded" : "")}>
-                  <img className="member-photo backup-photo" src={photosByName[normalize(m.name)] ? `/api/file/${photosByName[normalize(m.name)]}` : personPhotoDataUri(m.name)} alt="" />
-                  <div className="cd-att-main">
-                    <div className="member-name">
-                      {m.name}
-                      {linked && <VerifiedTick size={13} title={`Usuari d'Escenari: ${linked.email} — pot confirmar des de la seva app`} />}
-                    </div>
-                    <div className="member-instruments">
-                      {inss.map((ins) => {
-                        const icon = instrumentIconFor(ins);
-                        const isMine = !!activeFormation && activeFormation.slots.some((s) => s.instrument.toLowerCase() === ins.toLowerCase() && normalize(formationAssignments[s.id] || "") === normalize(m.name));
-                        const hasOpen = !!activeFormation && activeFormation.slots.some((s) => s.instrument.toLowerCase() === ins.toLowerCase() && !formationAssignments[s.id]);
-                        const clickable = isMine || hasOpen;
-                        return (
-                          <span
-                            key={ins}
-                            className={"member-instrument-chip" + (isMine ? " slot-assigned" : hasOpen ? " slot-open" : "")}
-                            onClick={clickable ? (e) => { e.stopPropagation(); assignSlot(ins, m.name); } : undefined}
-                            style={clickable ? { cursor: "pointer" } : undefined}
-                            title={isMine ? "Clica per treure-la d'aquesta plaça" : hasOpen ? "Clica per assignar-la a aquesta plaça" : undefined}
-                          >
-                            {icon && <img src={icon} alt="" />}{ins}
-                          </span>
-                        );
-                      })}
-                    </div>
-                    {!excluded && unavailByMember[m.name] && (
-                      <div className="cd-att-unavail-warning">Marcat com a no disponible: &quot;{unavailByMember[m.name]}&quot;</div>
-                    )}
-                  </div>
-                  {!excluded && (
-                    <div className="cd-att-controls">
-                      <button type="button" className={"cd-att-btn yes" + (att === "yes" ? " active" : "")} onClick={() => setAttendanceFor(m.name, att === "yes" ? null : "yes")}>Sí</button>
-                      <button type="button" className={"cd-att-btn no" + (att === "no" ? " active" : "")} onClick={() => setAttendanceFor(m.name, att === "no" ? null : "no")}>No</button>
-                    </div>
-                  )}
-                  <button type="button" className="cd-att-exclude-btn" title={excluded ? "Torna a la convocatòria" : "Treu de la convocatòria d'aquest bolo"}
-                    onClick={() => setExcludedFor(m.name, !excluded)}>
-                    {excluded ? (
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
-                    ) : (
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-                    )}
-                  </button>
-                  {!excluded && att === "no" && (
-                    <div className="cd-att-sub">
-                      <input
-                        className="field-input compact-field"
-                        type="text" list="cd-backups-list" placeholder="Nom del suplent…"
-                        value={substitutes[m.name] || ""}
-                        onChange={(e) => setSubstituteFor(m.name, e.target.value)}
-                      />
-                      {substitutes[m.name] && (
-                        <button
-                          type="button" className={"cd-att-btn cd-att-icon-btn yes" + (substituteConfirmed[m.name] ? " active" : "")}
-                          title={substituteConfirmed[m.name] ? "Suplent confirmat — toca per treure la confirmació" : "Marca el suplent com a confirmat"}
-                          onClick={() => toggleSubConfirmed(m.name)}
-                        >
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                        </button>
-                      )}
-                      {!substitutes[m.name] && !req && (
-                        <button
-                          type="button" className="btn-outline cd-publish-btn"
-                          onClick={async () => {
-                            await publishBackupRequestAction({
-                              bandId: concert.bandId, concertId: concert.id, memberName: m.name,
-                              instruments: inss, note: "",
-                            });
-                            router.refresh();
-                          }}
-                        >Publica cerca de suplent</button>
-                      )}
-                      {req && (
-                        <SubRequestBox
-                          req={req}
-                          onDecided={(app, status) => { if (status === "acceptada") setSubstitutes((prev) => ({ ...prev, [m.name]: app.name })); router.refresh(); }}
-                          onWithdraw={async () => { await setBackupRequestStatusAction(req.id, "cancel·lada"); router.refresh(); }}
-                        />
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+          </section>
         )}
-
         {formations.length > 0 && (
-          <div className="cd-formation-picker" style={{ marginTop: 28 }}>
-            <div className="panel-title" style={{ marginBottom: 12 }}>Formació</div>
-            <div style={{ display: "flex", alignItems: "flex-end", gap: 10, flexWrap: "wrap" }}>
-              <div className="cd-field" style={{ maxWidth: 280, width: "100%" }}>
-                <FormationSelect value={formationId || ""} formations={formations} onChange={(id) => setFormation(id || null)} />
-              </div>
-              <button
-                type="button" className="btn-outline" style={{ alignSelf: "flex-end" }}
-                disabled={!formationId}
-                onClick={fillEmptySlots}
-              >
-                Assignació automàtica
-              </button>
+          <section className="cd-fsec">
+          <h2 className="cd-fsec-title">Formació</h2>
+          <div className="cd-fbox cd-formation-picker">
+            <div className="cd-formation-pick">
+              <FormationSelect value={formationId || ""} formations={formations} onChange={(id) => setFormation(id || null)} />
+              {formationId && <button type="button" className="btn-outline cd-head-btn" onClick={fillEmptySlots}>Assignació automàtica</button>}
             </div>
             {formationId && (() => {
               const f = formations.find((x) => x.id === formationId);
@@ -1877,7 +1698,44 @@ export default function ConcertDetailView({
               );
             })()}
           </div>
+          </section>
         )}
+
+        <section className="cd-fsec">
+        <div className="cd-fsec-head">
+          <h2 className="cd-fsec-title">Músics</h2>
+          <div className="cd-fsec-tools">
+            {linkedMembers.some((lm) => attendance[lm.memberName] !== "yes" && attendance[lm.memberName] !== "no") && (
+              <button
+                type="button" className="btn-outline" disabled={!emailReady || nudging}
+                title={emailReady ? "Correu als membres amb compte que encara no han respost" : "Configura RESEND_API_KEY per enviar correus"}
+                onClick={async () => {
+                  setNudging(true);
+                  const res = await nudgeAttendanceAction(concert.id);
+                  setNudgeResult(res.ok ? `${res.sent} recordatoris enviats ✓` : res.error || "error");
+                  setNudging(false);
+                }}
+              >{nudgeResult || (nudging ? "Enviant…" : "Recorda-ho als pendents")}</button>
+            )}
+            <div className="cd-fsec-count">
+              {members.filter((m) => !convocatoriaExcluded[m.name] && attendance[m.name] === "yes").length}/{
+                formationId ? (formations.find((f) => f.id === formationId)?.slots.length ?? members.filter((m) => !convocatoriaExcluded[m.name]).length) : members.filter((m) => !convocatoriaExcluded[m.name]).length
+              } confirmats
+            </div>
+          </div>
+        </div>
+        {members.length === 0 ? (
+          <div className="cd-fbox t-dim" style={{ fontSize: 13 }}>Aquest concert no té grup amb membres assignat.</div>
+        ) : (
+          <div className="cd-fbox cd-attendance-list cd-att-table">
+            {sortedMembers.map((m) => attRow(m.name, (() => {
+              const inss = shownInstruments(m);
+              return { sub: instrumentsLine(m, inss), search: { instruments: inss } };
+            })()))}
+          </div>
+        )}
+        </section>
+
 
         {/* Crew: mateix seguiment d'assistència i mateixa cerca de suplent
             que els músics (tria entre els backups del grup o publica una
@@ -1885,94 +1743,22 @@ export default function ConcertDetailView({
             músics. La cerca oberta hi busca un "càrrec" (m.role) en comptes
             d'instruments. */}
         {crew.length > 0 && (
-          <>
-            <div className="panel-header-row cd-section-title" style={{ marginTop: 24 }}>
-              <div className="panel-title" style={{ fontSize: 15 }}>Crew</div>
-              <div className="t-dim" style={{ fontSize: 12 }}>
+          <section className="cd-fsec">
+            <div className="cd-fsec-head">
+              <h2 className="cd-fsec-title">Crew</h2>
+              <div className="cd-fsec-tools cd-fsec-count">
                 {crew.filter((m) => !convocatoriaExcluded[m.name] && attendance[m.name] === "yes").length}/{crew.filter((m) => !convocatoriaExcluded[m.name]).length} confirmats
               </div>
             </div>
-            <div className="cd-attendance-list">
-              {sortedCrew.map((m) => {
-                const linked = linkedByName[m.name];
-                const att = attendance[m.name];
-                const req = requestByMember[m.name];
-                const excluded = !!convocatoriaExcluded[m.name];
-                return (
-                  <div key={m.name} className={"cd-att-row" + (att === "no" ? " att-no" : att === "yes" ? " att-yes" : "") + (excluded ? " att-excluded" : "")}>
-                    <img className="member-photo backup-photo" src={photosByName[normalize(m.name)] ? `/api/file/${photosByName[normalize(m.name)]}` : personPhotoDataUri(m.name)} alt="" />
-                    <div className="cd-att-main">
-                      <div className="member-name">
-                        {m.name}
-                        {linked && <VerifiedTick size={13} title={`Usuari d'Escenari: ${linked.email} — pot confirmar des de la seva app`} />}
-                      </div>
-                      {m.role && <div className="member-instruments"><span className="member-instrument-chip">{m.role}</span></div>}
-                      {!excluded && unavailByMember[m.name] && (
-                        <div className="cd-att-unavail-warning">Marcat com a no disponible: &quot;{unavailByMember[m.name]}&quot;</div>
-                      )}
-                    </div>
-                    {!excluded && (
-                      <div className="cd-att-controls">
-                        <button type="button" className={"cd-att-btn yes" + (att === "yes" ? " active" : "")} onClick={() => setAttendanceFor(m.name, att === "yes" ? null : "yes")}>Sí</button>
-                        <button type="button" className={"cd-att-btn no" + (att === "no" ? " active" : "")} onClick={() => setAttendanceFor(m.name, att === "no" ? null : "no")}>No</button>
-                      </div>
-                    )}
-                    <button type="button" className="cd-att-exclude-btn" title={excluded ? "Torna a la convocatòria" : "Treu de la convocatòria d'aquest bolo"}
-                      onClick={() => setExcludedFor(m.name, !excluded)}>
-                      {excluded ? (
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
-                      ) : (
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-                      )}
-                    </button>
-                    {!excluded && att === "no" && (
-                      <div className="cd-att-sub">
-                        <input
-                          className="field-input compact-field"
-                          type="text" list="cd-backups-list" placeholder="Nom del suplent…"
-                          value={substitutes[m.name] || ""}
-                          onChange={(e) => setSubstituteFor(m.name, e.target.value)}
-                        />
-                        {substitutes[m.name] && (
-                          <button
-                            type="button" className={"cd-att-btn cd-att-icon-btn yes" + (substituteConfirmed[m.name] ? " active" : "")}
-                            title={substituteConfirmed[m.name] ? "Suplent confirmat — toca per treure la confirmació" : "Marca el suplent com a confirmat"}
-                            onClick={() => toggleSubConfirmed(m.name)}
-                          >
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                          </button>
-                        )}
-                        {!substitutes[m.name] && !req && (
-                          <button
-                            type="button" className="btn-outline cd-publish-btn"
-                            onClick={async () => {
-                              await publishBackupRequestAction({
-                                bandId: concert.bandId, concertId: concert.id, memberName: m.name,
-                                role: m.role, note: "",
-                              });
-                              router.refresh();
-                            }}
-                          >Publica cerca de suplent</button>
-                        )}
-                        {req && (
-                          <SubRequestBox
-                            req={req}
-                            onDecided={(app, status) => { if (status === "acceptada") setSubstitutes((prev) => ({ ...prev, [m.name]: app.name })); router.refresh(); }}
-                            onWithdraw={async () => { await setBackupRequestStatusAction(req.id, "cancel·lada"); router.refresh(); }}
-                          />
-                        )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+            <div className="cd-fbox cd-attendance-list cd-att-table">
+              {sortedCrew.map((m) => attRow(m.name, { sub: m.role ? <div className="cd-att-inst">{m.role}</div> : null, search: { role: m.role } }))}
             </div>
-          </>
+          </section>
         )}
 
         {/* Comparteix per confirmar */}
         {members.length > 0 && (
-          <div className="cfm-share-box">
+          <div className="cd-fbox cfm-share-box">
             <div>
               <div className="cd-subtitle" style={{ marginBottom: 4 }}>Comparteix per confirmar</div>
               <div className="t-dim" style={{ fontSize: 12.5 }}>
@@ -2003,12 +1789,11 @@ export default function ConcertDetailView({
 
       {/* Full de ruta */}
       {tab === "ruta" && (
-      <div className="panel cd-section" id="cd-ruta">
-        <div className="panel-header-row cd-section-title">
-          <div className="panel-title">Full de ruta</div>
-          <button type="button" className="btn-outline" onClick={() => setRsPreviewOpen(true)}>Previsualitza</button>
+      <div className="cd-tabbody" id="cd-ruta">
+        <div className="cd-tab-tools">
+          <button type="button" className="btn-outline cd-head-btn" onClick={() => setRsPreviewOpen(true)}>Previsualitza el full de ruta</button>
         </div>
-        <RouteSheetEditor concert={concert} venue={cf.venue} city={cf.city} onVenueCityChange={commitVenue} address={cf.address} onAddressChange={(v) => setField("address", v)} exactTime={cf.exactTime} onExactTimeChange={(v) => setField("exactTime", v)} vehicles={band?.vehicles || []} bandDefaultRouteSheet={band?.defaultRouteSheet || null} contacts={contacts} onRouteSheetChange={setLiveRs} />
+        <RouteSheetEditor layout="form" actuacioField={venueField} concert={concert} venue={cf.venue} city={cf.city} onVenueCityChange={commitVenue} address={cf.address} onAddressChange={(v) => setField("address", v)} exactTime={cf.exactTime} onExactTimeChange={(v) => setField("exactTime", v)} vehicles={band?.vehicles || []} bandDefaultRouteSheet={band?.defaultRouteSheet || null} contacts={contacts} onRouteSheetChange={setLiveRs} />
       </div>
       )}
 
@@ -2017,8 +1802,9 @@ export default function ConcertDetailView({
 
       {/* Rider i setlist */}
       {tab === "info" && (
-      <FoldPanel id="cd-material" title="Documents" summary={`${selectedRider ? selectedRider.name : "sense rider"} · ${selectedSetlist ? selectedSetlist.name : "sense setlist"}`} defaultOpen={!!(selectedRider || selectedSetlist)}>
-        <div className="cd-material-grid">
+      <section className="cd-fsec" id="cd-material">
+        <h2 className="cd-fsec-title">Documents</h2>
+        <div className="cd-fbox cd-material-grid">
           <div className="cd-material-col">
             <div className="cd-subtitle">
               Rider tècnic del bolo
@@ -2156,309 +1942,158 @@ export default function ConcertDetailView({
             )}
           </div>
         </div>
-      </FoldPanel>
+      </section>
       )}
 
       {/* Facturació: cada bloc és un desplegable amb el resum a la capçalera */}
       {tab === "facturacio" && (
-      <div className="cd-stack" id="cd-facturacio">
-        <FoldPanel title="Client" summary={concert.contact?.company || "Sense client"} defaultOpen>
-        <div className="cd-fact-grid">
-          <div className="cd-fact-col">
-            <div className="cd-field">
-              <label className="form-label">Client</label>
-              <input className="field-input form-field" placeholder="Empresa del contacte"
-                value={contact.company} onChange={(e) => setContactField("company", e.target.value)} />
-            </div>
-            <div className="cd-margin-row">
-              <span className="t-dim">Total a pagar</span>
-              <span className="t-strong">{formatCurrency(amountNum)}</span>
-            </div>
-
-            {clientHistory.length > 0 && (
-              <div className="cd-history">
-                <div className="cd-subtitle" style={{ marginTop: 14 }}>Historial del client</div>
-                {clientHistory.map((h, i) => {
-                  const label = h.status === "cancel·lat" ? "cancel·lat" : h.paid ? "pagat" : "pendent de pagar";
-                  const colorStatus = h.status === "cancel·lat" ? "vençuda" : h.paid ? "pagada" : "pendent";
-                  return (
-                    <div key={i} className="cd-history-row">
-                      <span className="t-dim">{formatDate(h.date)}</span>
-                      <span>{h.city}</span>
-                      <span className="badge" style={{ background: statusColors(colorStatus).bg, color: statusColors(colorStatus).color }}>{label}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          <div className="cd-fact-col">
-            <div className="cd-subtitle">Factura</div>
-            {concert.clientInvoiceFileId ? (
-              <div className="cd-invoice-card">
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  <a className="btn-outline" href={`/api/file/${concert.clientInvoiceFileId}`} target="_blank" rel="noreferrer">Obre la factura (PDF)</a>
-                  <button type="button" className="btn-outline" disabled={removingInvoice}
-                    onClick={async () => {
-                      setRemovingInvoice(true);
-                      await removeClientInvoiceAction(concert.id);
-                      router.refresh();
-                      setRemovingInvoice(false);
-                    }}>{removingInvoice ? "Traient…" : "Treu la factura"}</button>
-                </div>
-              </div>
-            ) : (
-              <label className="btn-outline" style={{ display: "inline-block", cursor: uploadingInvoice ? "default" : "pointer" }}>
-                {uploadingInvoice ? "Pujant…" : "+ Afegeix una factura (PDF)"}
-                <input type="file" accept="application/pdf" disabled={uploadingInvoice} style={{ display: "none" }}
-                  onChange={async (e) => {
-                    const file = e.target.files?.[0];
-                    e.target.value = "";
-                    if (!file) return;
-                    setUploadingInvoice(true);
-                    const fd = new FormData();
-                    fd.append("concertId", concert.id);
-                    fd.append("file", file);
-                    await uploadClientInvoiceAction(fd);
-                    router.refresh();
-                    setUploadingInvoice(false);
-                  }} />
-              </label>
-            )}
-          </div>
+      <div className="cd-tabbody" id="cd-facturacio">
+        <div className="cd-fbox cd-money-strip">
+          <div><span>Caixet</span><strong>{formatCurrency(amountNum)}</strong></div>
+          <div><span>Despeses</span><strong>{formatCurrency(totalExpenses)}</strong></div>
+          <div><span>A repartir</span><strong className="fin-pos">{formatCurrency(splitTotal)}</strong></div>
         </div>
-
-        </FoldPanel>
 
         {/* Despeses: es resten del caixet abans de calcular el repartiment */}
-        <FoldPanel title="Despeses" summary={visibleExpenseList.length ? `${visibleExpenseList.length} · ${formatCurrency(totalExpenses)}${expenseSaving ? " · desant…" : ""}` : "Cap despesa"} defaultOpen={visibleExpenseList.length > 0}>
-        {visibleExpenseList.length > 0 && (
-          <div className="cd-payout-list" style={{ marginBottom: 10 }}>
-            {visibleExpenseList.map((t) => {
-              const payer = expensePayer(t, agencyAssumesExpenses);
-              return (
-                <div key={t.id} className="cd-payout-row cd-expense-row">
-                  <span className="cd-payout-name">
-                    {t.category}{t.notes ? " — " + t.notes : ""}
-                    {payer === "altre" && t.payerThirdParty ? " — " + t.payerThirdParty : ""}
-                  </span>
-                  <Dropdown
-                    className="field-input compact-field cd-expense-payer" value={payer} title="Qui es fa càrrec d'aquesta despesa"
-                    onChange={(e) => changeExpensePayer(t.id, e.target.value as ExpensePayer)}
-                  >
-                    {EXPENSE_PAYER_KEYS.map((k) => <option key={k} value={k}>{EXPENSE_PAYER_LABELS[k]}</option>)}
-                  </Dropdown>
-                  <span className={"cd-expense-amount" + (payer === "altre" ? " t-dim" : "")}>{formatCurrency(t.amount)}</span>
-                  <button type="button" className="row-delete-btn" title="Elimina la despesa" onClick={() => removeExpense(t.id)}>✕</button>
-                </div>
-              );
-            })}
-            <div className="cd-payout-total cd-expense-total">
-              <span>Total despeses del bolo</span>
-              <span>{formatCurrency(totalExpenses)}</span>
-            </div>
-            {expenseSplit.altre > 0 && (
-              <div className="t-dim" style={{ fontSize: 12 }}>+ {formatCurrency(expenseSplit.altre)} a càrrec de tercers (no compten al repartiment)</div>
-            )}
+        <section className="cd-fsec">
+          <div className="cd-fsec-head">
+            <h2 className="cd-fsec-title">Despeses</h2>
+            <span className="cd-fsec-count">{expenseSaving ? "Desant…" : visibleExpenseList.length ? `${visibleExpenseList.length} · ${formatCurrency(totalExpenses)}` : "Cap despesa"}</span>
           </div>
-        )}
-        {expenseFormOpen ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-              <input
-                type="text" className="field-input compact-field" style={{ width: 180 }}
-                placeholder="Benzina, dietes…" autoFocus
-                value={expenseForm.title}
-                onChange={(e) => setExpenseForm({ ...expenseForm, title: e.target.value })}
-              />
-              <input
-                type="number" min={0} className="field-input compact-field cd-payout-input" style={{ width: 100 }}
-                placeholder="import €"
-                value={expenseForm.amount}
-                onChange={(e) => setExpenseForm({ ...expenseForm, amount: e.target.value })}
-              />
-              <button type="button" className="btn-outline" onClick={() => setExpenseFormOpen(false)}>Cancel·la</button>
-              <button type="button" className="btn-save" disabled={expenseSaving || !expenseForm.title.trim() || !(parseInt(expenseForm.amount, 10) || 0)} onClick={addExpense}>Afegeix</button>
-            </div>
-            <div className="cd-expense-payer-group">
-              <span className="t-dim" style={{ fontSize: 12 }}>A càrrec de:</span>
-              <label className={"cd-expense-check" + (expenseGrupChecked ? " checked" : "")}>
-                <input type="checkbox" checked={expenseGrupChecked} onChange={toggleExpenseGrup} /> Grup
-              </label>
-              <label className={"cd-expense-check" + (expenseAgenciaChecked ? " checked" : "")}>
-                <input type="checkbox" checked={expenseAgenciaChecked} onChange={toggleExpenseAgencia} /> Agència
-              </label>
-              <label className={"cd-expense-check" + (expenseTercerChecked ? " checked" : "")}>
-                <input type="checkbox" checked={expenseTercerChecked} onChange={toggleExpenseTercer} /> Tercers
-              </label>
-              <input
-                type="text" className="field-input compact-field" style={{ width: 160 }}
-                placeholder="Nom del tercer (opcional)"
-                value={expenseForm.thirdPartyName}
-                disabled={!expenseTercerChecked}
-                onChange={(e) => setExpenseForm({ ...expenseForm, thirdPartyName: e.target.value })}
-              />
-            </div>
-            {expensePayerError && (
-              <div className="field-error">Selecciona com a mínim «Grup» o «Agència», o bé «Tercers».</div>
-            )}
-          </div>
-        ) : (
-          <button type="button" className="btn-outline" onClick={() => setExpenseFormOpen(true)}>+ Afegeix despesa</button>
-        )}
-        <div className="t-dim" style={{ fontSize: 12, marginTop: 10, lineHeight: 1.5 }}>
-          <strong>Agència</strong>: es descompta de la seva comissió · <strong>Grup</strong>: del repartiment de músics i crew ·{" "}
-          <strong>Agència i grup</strong>: del caixet, abans de calcular res · <strong>Tercers</strong>: la paga algú altre (promotor, sala…) i no compta.
-        </div>
-
-        </FoldPanel>
-
-        {/* Comissió de l'agència: sempre a part, mai barrejada amb el
-            repartiment de músics i crew. */}
-        <FoldPanel title="Comissió de l'agència" summary={`${formatCurrency(agencyAmt || 0)}${agencyPct != null ? ` · ${round2(agencyPct)} %` : ""}${payoutsSaving ? " · desant…" : ""}`} defaultOpen={false}>
-        <div className="cd-payout-list" style={{ maxWidth: 400 }}>
-          <div className="cd-payout-row cd-payout-row-agency">
-            <span className="cd-payout-agency-icon" aria-hidden="true"><Icon name="building" /></span>
-            <span className="cd-payout-name">{AGENCY_PAYOUT_NAME}</span>
-            <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
-              <input
-                type="number" min={0} step={0.01} className="field-input compact-field cd-payout-input"
-                value={agencyAmt ?? ""}
-                placeholder="0"
-                onChange={(e) => editAgencyAmount(parseFloat(e.target.value) || 0)}
-              />
-              <span className="t-dim" style={{ fontSize: 12 }}>€</span>
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 5, width: 56 }}>
-              <input
-                type="number" min={0} className="field-input compact-field cd-payout-pct-input"
-                style={{ width: 44, textAlign: "right", fontSize: 12 }}
-                value={agencyPct != null ? round2(agencyPct) : ""}
-                placeholder="0"
-                title="Percentatge fix sobre el caixet net de despeses compartides — no varia encara que canviïn les despeses o el caixet"
-                onChange={(e) => editAgencyPct(parseInt(e.target.value, 10) || 0)}
-              />
-              <span className="t-dim" style={{ fontSize: 12 }}>%</span>
-            </div>
-          </div>
-        </div>
-        {/* Desglossament: d'on surt la comissió, què hi resta l'agència en
-            despeses, i què queda per al grup (i quin % del caixet és). */}
-        <div className="cd-comm-breakdown">
-          <div>
-            <span className="t-dim">Base de la comissió</span>
-            <span>
-              {formatCurrency(sharedNet)}
-              {expenseSplit.ambdos > 0 && <span className="t-dim"> · caixet − {formatCurrency(expenseSplit.ambdos)} de despeses compartides</span>}
-            </span>
-          </div>
-          <div><span className="t-dim">Comissió ({round2(agencyPct)} %)</span><span>{formatCurrency(agencyAmt)}</span></div>
-          {expenseSplit.agencia > 0 && (
-            <div><span className="t-dim">Despeses a càrrec de l&apos;agència</span><span className="fin-neg">−{formatCurrency(expenseSplit.agencia)}</span></div>
-          )}
-          <div className="t-strong">
-            <span>Net per a l&apos;agència</span>
-            <span className={agencyNet >= 0 ? "fin-pos" : "fin-neg"}>{formatCurrency(agencyNet)}</span>
-          </div>
-          <div className="cd-comm-sep"></div>
-          <div>
-            <span className="t-dim">Queda per al grup</span>
-            <span><strong>{formatCurrency(bandPool)}</strong><span className="t-dim"> · {amountNum ? Math.round((bandPool / amountNum) * 100) : 0} % del caixet</span></span>
-          </div>
-          {expenseSplit.grup > 0 && (
-            <div><span className="t-dim">Despeses a càrrec del grup (ja descomptades)</span><span className="fin-neg">−{formatCurrency(expenseSplit.grup)}</span></div>
-          )}
-        </div>
-
-        </FoldPanel>
-
-        {/* Repartiment entre músics i crew: el 100% és el que quedi un cop
-            tret el tall de l'agència. */}
-        <FoldPanel title="Repartiment entre músics i crew" summary={bandNames.length ? `${bandNames.length} persones · ${formatCurrency(bandTotal)} de ${formatCurrency(bandPool)}` : "Sense participants"} defaultOpen={false}>
-        <div className="cd-subtitle" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
-          <span className="t-dim" style={{ fontWeight: 400 }}>Imports o percentatges de cadascú</span>
-          <button type="button" className="link-btn" onClick={equalSplit}>reparteix a parts iguals</button>
-          {band && (
-            <button type="button" className="link-btn" disabled={savingDefaultSplit} onClick={saveAsDefaultSplit}>
-              {defaultSplitSaved ? "Desat com a predeterminat ✓" : savingDefaultSplit ? "Desant…" : "Marca aquestes proporcions com a predeterminades"}
-            </button>
-          )}
-        </div>
-        {expenseSplit.grup > 0 && (
-          <div className="t-dim" style={{ fontSize: 12.5, marginBottom: 8 }}>
-            Despeses a càrrec del grup: <span className="fin-neg">−{formatCurrency(expenseSplit.grup)}</span> — ja descomptades del que es reparteix ({formatCurrency(bandPool)}).
-          </div>
-        )}
-        {bandNames.length === 0 ? (
-          <div className="t-dim" style={{ fontSize: 13 }}>Sense participants: marca l&apos;assistència per repartir.</div>
-        ) : (
-          <>
-            <div style={{ display: "flex", gap: 20, alignItems: "flex-start", flexWrap: "wrap" }}>
-              <PayoutDonut
-                segments={[
-                  { color: "rgba(255,255,255,0.14)", pct: amountNum ? (totalExpenses / amountNum) * 100 : 0, label: "Despeses" },
-                  { color: "rgba(255,255,255,0.32)", pct: amountNum ? (Math.max(0, agencyNet) / amountNum) * 100 : 0, label: AGENCY_PAYOUT_NAME },
-                  ...bandNames.map((n, i) => ({
-                    color: `oklch(0.68 0.16 ${(i * 47 + 250) % 360})`,
-                    pct: amountNum ? ((payouts[n] || 0) / amountNum) * 100 : 0,
-                    label: n,
-                  })),
-                ]}
-              />
-              <div className="cd-payout-list" style={{ flex: 1, minWidth: 260 }}>
-                {bandNames.map((n, i) => {
-                  const roleLabel = (bandPersonInfo.roleLabelsByName[n] || []).join(" · ");
-                  const color = `oklch(0.68 0.16 ${(i * 47 + 250) % 360})`;
-                  return (
-                    <div key={n} className="cd-payout-row">
-                      <span className="cd-payout-dot" style={{ background: color }}></span>
-                      <img className="member-photo" style={{ width: 28, height: 28, borderRadius: 8 }} src={photosByName[normalize(n)] ? `/api/file/${photosByName[normalize(n)]}` : personPhotoDataUri(n)} alt="" />
-                      <span className="cd-payout-name">
-                        {n}
-                        {linkedByName[n] && <VerifiedTick size={12} />}
-                        {roleLabel && <span className="cd-payout-role t-dim"> · {roleLabel}</span>}
+          {visibleExpenseList.length > 0 && (
+            <div className="cd-fbox cd-exp-list">
+              {visibleExpenseList.map((t) => {
+                const payer = expensePayer(t, agencyAssumesExpenses);
+                return (
+                  <div key={t.id} className="cd-exp-row">
+                    <div className="cd-exp-main">
+                      <span className="cd-exp-name">{t.category}{t.notes ? " — " + t.notes : ""}</span>
+                      <span className="cd-exp-payer">
+                        <span className="t-dim">Paga:</span>
+                        <Dropdown className="field-input" value={payer} title="Qui es fa càrrec d'aquesta despesa" onChange={(e) => changeExpensePayer(t.id, e.target.value as ExpensePayer)}>
+                          {EXPENSE_PAYER_KEYS.map((k) => <option key={k} value={k}>{EXPENSE_PAYER_LABELS[k]}</option>)}
+                        </Dropdown>
+                        {payer === "altre" && t.payerThirdParty && <span className="t-dim">{t.payerThirdParty}</span>}
                       </span>
-                      <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
-                        <input
-                          type="number" min={0} step={0.01} className="field-input compact-field cd-payout-input"
-                          value={payouts[n] ?? ""}
-                          placeholder="0"
-                          onChange={(e) => editPayout(n, parseFloat(e.target.value) || 0)}
-                          onBlur={() => persistPayouts(payouts)}
-                        />
-                        <span className="t-dim" style={{ fontSize: 12 }}>€</span>
-                      </div>
-                      <div style={{ display: "flex", alignItems: "center", gap: 5, width: 56 }}>
-                        <input
-                          type="number" min={0} className="field-input compact-field cd-payout-pct-input"
-                          style={{ width: 44, textAlign: "right", fontSize: 12 }}
-                          value={bandPool ? Math.round(((payouts[n] || 0) / bandPool) * 100) : ""}
-                          placeholder="0"
-                          title="Percentatge del repartiment entre músics i crew (un cop tret el tall de l'agència)"
-                          onChange={(e) => editPayout(n, ((parseInt(e.target.value, 10) || 0) / 100) * bandPool)}
-                          onBlur={() => persistPayouts(payouts)}
-                        />
-                        <span className="t-dim" style={{ fontSize: 12 }}>%</span>
-                      </div>
                     </div>
-                  );
-                })}
-                <div className="cd-payout-total">
-                  <span>Total repartit</span>
-                  <span className={bandTotal > bandPool + 0.01 ? "cd-payout-over" : ""}>{formatCurrency(bandTotal)} / {formatCurrency(bandPool)}</span>
-                </div>
+                    <strong className={payer === "altre" ? "t-dim" : ""}>{formatCurrency(t.amount)}</strong>
+                    <button type="button" className="rs-param-btn danger" title="Elimina la despesa" aria-label={`Elimina la despesa ${t.category}`} onClick={() => removeExpense(t.id)}>✕</button>
+                  </div>
+                );
+              })}
+              {expenseSplit.altre > 0 && (
+                <div className="cd-exp-row t-dim">+ {formatCurrency(expenseSplit.altre)} a càrrec de tercers, que no compten al repartiment</div>
+              )}
+            </div>
+          )}
+          <div className="cd-fbox cd-exp-form">
+            <label className="cd-f"><span className="cd-flabel">Concepte</span>
+              <input type="text" className="field-input" list="cd-expense-kinds" placeholder="Gasolina, dietes…" value={expenseForm.title} onChange={(e) => setExpenseForm({ ...expenseForm, title: e.target.value })} />
+              <datalist id="cd-expense-kinds">{["Peatges", "Gasolina", "Dietes", "Lloguer", "Hotel"].map((k) => <option key={k} value={k} />)}</datalist>
+            </label>
+            <label className="cd-f"><span className="cd-flabel">Import (€)</span>
+              <input type="number" min={0} inputMode="numeric" className="field-input cd-payout-input" placeholder="0" value={expenseForm.amount} onChange={(e) => setExpenseForm({ ...expenseForm, amount: e.target.value })} />
+            </label>
+            <div className="cd-f cd-exp-who"><span className="cd-flabel">Qui ho paga</span>
+              <div className="cd-seg" role="group" aria-label="Qui ho paga">
+                {([["agencia", "Agència"], ["grup", "Grup"], ["ambdos", "Tots dos"], ["altre", "Tercers"]] as [ExpensePayer, string][]).map(([k, label]) => (
+                  <button key={k} type="button" className={"cd-seg-btn" + (expenseForm.payer === k ? " on" : "")} aria-pressed={expenseForm.payer === k} onClick={() => setExpenseForm({ ...expenseForm, payer: k })}>{label}</button>
+                ))}
               </div>
             </div>
-            <div className="t-dim" style={{ fontSize: 12, marginTop: 8 }}>
-              Els pagaments dins de l&apos;app arribaran més endavant — de moment aquest repartiment és el full de càlcul de referència. El 100% és el caixet menys les despeses compartides i les del grup, i menys la comissió de l&apos;agència.
+            <button type="button" className="btn-save cd-exp-add" disabled={expenseSaving || !expenseForm.title.trim() || !(parseInt(expenseForm.amount, 10) || 0)} onClick={addExpense}>Afegeix la despesa</button>
+            {expenseForm.payer === "altre" && (
+              <label className="cd-f cd-exp-third"><span className="cd-flabel">Qui és (opcional)</span>
+                <input type="text" className="field-input" placeholder="Promotor, sala…" value={expenseForm.thirdPartyName} onChange={(e) => setExpenseForm({ ...expenseForm, thirdPartyName: e.target.value })} />
+              </label>
+            )}
+            <div className="cd-exp-hint">{{
+              agencia: "Es descompta de la comissió de l'agència.",
+              grup: "Es descompta del que es reparteixen músics i crew.",
+              ambdos: "Es descompta del caixet abans de repartir res.",
+              altre: "La paga algú altre i no compta al repartiment.",
+            }[expenseForm.payer]}</div>
+          </div>
+        </section>
+
+        {/* Repartiment: tot el que queda del caixet, amb l'agència com una part
+            més. Els % són tots sobre la mateixa base (el caixet menys les
+            despeses compartides), i així sumen 100. */}
+        <section className="cd-fsec" id="cd-repartiment">
+          <div className="cd-fsec-head">
+            <h2 className="cd-fsec-title">Repartiment</h2>
+            <span className={"cd-fsec-count" + (bandTotal > bandPool + 0.01 ? " cd-payout-over" : "")}>
+              {payoutsSaving ? "Desant…" : `${formatCurrency(round2(agencyAmt + bandTotal))} de ${formatCurrency(splitTotal)}`}
+            </span>
+            <div className="cd-fsec-tools">
+              <button type="button" className="btn-outline cd-split-btn" disabled={!bandNames.length || !bandPool} onClick={equalSplit}>A parts iguals</button>
+              {band && (
+                <button type="button" className="btn-outline cd-split-btn" disabled={savingDefaultSplit} title="Els bolos nous del grup es repartiran amb aquestes proporcions" onClick={saveAsDefaultSplit}>
+                  {defaultSplitSaved ? "Desat com a predeterminat ✓" : savingDefaultSplit ? "Desant…" : "Desa com a predeterminat"}
+                </button>
+              )}
             </div>
-          </>
+          </div>
+          <div className="cd-fbox cd-split">
+            <div className="cd-split-chart">
+              <PayoutDonut total={splitTotal}
+                segments={[
+                  { color: AGENCY_COLOR, amount: agencyAmt, label: AGENCY_PAYOUT_NAME },
+                  ...bandNames.map((n, i) => ({ color: payoutColor(i), amount: payouts[n] || 0, label: n })),
+                ]}
+              />
+              <div className="cd-split-center"><span>A repartir</span><strong>{formatCurrency(splitTotal)}</strong></div>
+            </div>
+            <div className="cd-split-list">
+              {splitRow(AGENCY_PAYOUT_NAME, {
+                color: AGENCY_COLOR, detail: "Comissió", amount: agencyAmt, pct: agencyPct,
+                picture: <span className="cd-payout-agency-icon" aria-hidden="true"><Icon name="building" /></span>,
+                onAmount: editAgencyAmount, onPct: editAgencyPct,
+              })}
+              {([["Músics", bandNames.filter((n) => !crewNames.has(n))], ["Crew", bandNames.filter((n) => crewNames.has(n))]] as [string, string[]][]).map(([title, names]) => names.length > 0 && (
+                <div key={title} className="cd-split-group">
+                  <div className="cd-split-group-head"><span>{title}</span><span>{formatCurrency(round2(names.reduce((t, n) => t + (payouts[n] || 0), 0)))}</span></div>
+                  {names.map((n) => splitRow(n, {
+                    color: payoutColor(bandNames.indexOf(n)), detail: (bandPersonInfo.roleLabelsByName[n] || []).join(" · "),
+                    amount: payouts[n], pct: splitPct(payouts[n] || 0), tick: !!linkedByName[n],
+                    picture: <img className="member-photo" src={photosByName[normalize(n)] ? `/api/file/${photosByName[normalize(n)]}` : personPhotoDataUri(n)} alt="" />,
+                    onAmount: (v) => editPayout(n, v), onPct: (v) => editPayout(n, (v / 100) * sharedNet), onDone: () => persistPayouts(payouts),
+                  }))}
+                </div>
+              ))}
+              {bandNames.length === 0 && <div className="t-dim">Encara no hi ha ningú per repartir: marca qui hi va a Convocatòria.</div>}
+            </div>
+            {(expenseSplit.ambdos > 0 || expenseSplit.grup > 0 || expenseSplit.agencia > 0) && (
+              <div className="cd-split-notes">
+                {expenseSplit.ambdos > 0 && <div><span>Despeses compartides, tretes del caixet abans de repartir</span><span className="fin-neg">−{formatCurrency(expenseSplit.ambdos)}</span></div>}
+                {expenseSplit.grup > 0 && <div><span>Despeses a càrrec del grup, ja tretes de la part de músics i crew</span><span className="fin-neg">−{formatCurrency(expenseSplit.grup)}</span></div>}
+                {expenseSplit.agencia > 0 && <div><span>Despeses que paga l&apos;agència: li queden nets {formatCurrency(agencyNet)}</span><span className="fin-neg">−{formatCurrency(expenseSplit.agencia)}</span></div>}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {clientHistory.length > 0 && (
+          <section className="cd-fsec">
+            <h2 className="cd-fsec-title">Historial del client</h2>
+            <div className="cd-fbox">
+              {clientHistory.map((h, i) => {
+                const label = h.status === "cancel·lat" ? "cancel·lat" : h.paid ? "pagat" : "pendent de pagar";
+                const colorStatus = h.status === "cancel·lat" ? "vençuda" : h.paid ? "pagada" : "pendent";
+                return (
+                  <div key={i} className="cd-history-row">
+                    <span className="t-dim">{formatDate(h.date)}</span>
+                    <span>{h.city}</span>
+                    <span className="badge" style={{ background: statusColors(colorStatus).bg, color: statusColors(colorStatus).color }}>{label}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
         )}
-        </FoldPanel>
 
         {/* Contracte d'actuació: amb les dades del concert, per enviar al client */}
-        <FoldPanel title="Contracte" summary={<><span className="beta-badge">Beta</span>{!billing.caps.contracts ? "Pla Grup" : concert.contract ? (concert.contractToken ? "Generat · amb enllaç" : "Redactat") : "Properament"}</>} defaultOpen={false}>
+        <FoldPanel variant="section" title="Contracte" summary={<><span className="beta-badge">Beta</span>{!billing.caps.contracts ? "Pla Grup" : concert.contract ? (concert.contractToken ? "Generat · amb enllaç" : "Redactat") : "Properament"}</>} defaultOpen={false}>
           <div className="beta-note">
             <span aria-hidden="true"><Icon name="barrier" /></span>
             <div>
@@ -2504,7 +2139,7 @@ export default function ConcertDetailView({
       {kind === "bolo" && (tab === "info" || tab === "ruta") && (() => {
         const activeShareLinks = shareLinks.filter((l) => shareLinkStatus(l) === "activa");
         return (
-      <FoldPanel id="cd-comparteix" title="Comparteix — formularis per omplir dades" summary={activeShareLinks.length ? `${activeShareLinks.length} ${activeShareLinks.length === 1 ? "enllaç actiu" : "enllaços actius"}${activeLinks.cap != null ? ` · ${activeLinks.count}/${activeLinks.cap} al pla gratuït` : ""}` : "Cap enllaç"} defaultOpen
+      <FoldPanel variant="section" id="cd-comparteix" title="Comparteix — formularis per omplir dades" summary={activeShareLinks.length ? `${activeShareLinks.length} ${activeShareLinks.length === 1 ? "enllaç actiu" : "enllaços actius"}${activeLinks.cap != null ? ` · ${activeLinks.count}/${activeLinks.cap} al pla gratuït` : ""}` : "Cap enllaç"} defaultOpen
         action={!newLinkOpen && (activeLinks.reached
           ? <PlanLock billing={billing} required="grup" compact canUpgrade={canUpgrade} title={`Has arribat als ${activeLinks.cap} enllaços actius del pla gratuït`} />
           : <button type="button" className="glow-cta" onClick={() => { setNewLinkOpen(true); setNewLinkName(contact.name); setNewLinkEmail(contact.email); }}>+ Generar enllaç</button>)}>
@@ -2693,7 +2328,7 @@ export default function ConcertDetailView({
       <div className="panel cd-section cd-danger-zone">
         <div>
           <div className="panel-title" style={{ marginBottom: 4 }}>Elimina {kindArticle[kind] || `aquest ${KIND_META[kind]?.label.toLowerCase() || "esdeveniment"}`}</div>
-          <div className="t-dim" style={{ fontSize: 12.5 }}>S&apos;esborra del tot, amb el full de ruta, el repartiment i la factura que hi hagi. No es pot desfer.</div>
+          <div className="t-dim" style={{ fontSize: 12.5 }}>S&apos;esborra del tot, amb el full de ruta, el repartiment i els documents que hi hagi. No es pot desfer.</div>
         </div>
         <button type="button" className="btn-danger-outline" title="Elimina" aria-label="Elimina" onClick={() => setDeleteOpen(true)}>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

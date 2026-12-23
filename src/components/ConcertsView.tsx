@@ -158,7 +158,6 @@ import { rsCompletionPercent } from "@/lib/route-sheet";
 import { memberPerms } from "@/lib/perms";
 import { bandRoster } from "@/lib/roster";
 import NewEventButton from "@/components/NewEventButton";
-import EventsSwitch from "@/components/EventsSwitch";
 import ImportConcertsModal from "@/components/ImportConcertsModal";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { rsIsComplete } from "@/lib/route-sheet";
@@ -659,7 +658,6 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
   return (
     <div className="glow" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <div className="glow-blooms" aria-hidden="true"></div>
-      <EventsSwitch base={isMgr ? "" : "/artista"} active="events" />
       <div className="filter-bar concerts-filterbar">
         <div className="ev-search-row">
           <input className="input search" type="search" placeholder="Cerca població, sala, contacte, músic…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Cerca als esdeveniments" />

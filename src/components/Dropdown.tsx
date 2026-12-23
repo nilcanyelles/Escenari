@@ -3,7 +3,7 @@
 import { Children, isValidElement, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactElement, type ReactNode } from "react";
 import { isTyped, useTypeAhead } from "@/lib/use-type-ahead";
 
-type OptionProps = { value?: string; children?: ReactNode; disabled?: boolean };
+type OptionProps = { value?: string; children?: ReactNode; disabled?: boolean; style?: CSSProperties };
 
 // Substitut genèric d'un <select> natiu: mateixa API (value, onChange amb
 // e.target.value, fills <option>) perquè es pugui fer servir allà on hi
@@ -101,7 +101,7 @@ export default function Dropdown({
             return (
               <button
                 key={v + i} type="button" className={"cd-dropdown-item" + (v === value ? " active" : "") + (i === marked ? " marked" : "")}
-                disabled={o.props.disabled}
+                disabled={o.props.disabled} style={o.props.style}
                 onClick={() => pick(v)}
               >
                 {o.props.children}
