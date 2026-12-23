@@ -213,7 +213,11 @@ export default function RouteSheetPreviewDoc({ concert }: { concert: Concert }) 
   ].filter(Boolean);
 
   const llocNotes = (rs.llocNotes || "").trim();
-  const llocLines = withLiveAddress(rs.lloc, concert.address).map((f, i) => <LlocLine key={i} item={f} navApp={navApp} />);
+  // L'Actuació és el recinte: el nom i, al darrere, l'adreça (si no el porta ja).
+  const actuacio = concert.venue && !(concert.address || "").toLowerCase().startsWith(concert.venue.toLowerCase())
+    ? [concert.venue, concert.address].filter((x) => (x || "").trim()).join(", ")
+    : concert.address || concert.venue || "";
+  const llocLines = withLiveAddress(rs.lloc, actuacio).map((f, i) => <LlocLine key={i} item={f} navApp={navApp} />);
   const contacts = rs.contacts.filter((ct) => ct.role || ct.name);
   const contactsHtml = contacts.length ? (
     <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", columnGap: 6, rowGap: 8 }}>
@@ -239,6 +243,7 @@ export default function RouteSheetPreviewDoc({ concert }: { concert: Concert }) 
   const tecLines = rs.tecnic.map((f, i) => <TecnicLine key={i} it={f} />);
 
   const phases = withLiveConcertStart(rs.schedule, concert.exactTime).filter((ph) => ph.phase && (ph.start || ph.end));
+  const phaseNotes = phases.some((ph) => (ph.notes || "").trim());
 
   const cityLen = (concert.city || "").length;
   const citySize = cityLen > 20 ? 18 : cityLen > 16 ? 22 : cityLen > 13 ? 26 : cityLen > 10 ? 30 : cityLen > 7 ? 34 : 38;
@@ -287,6 +292,7 @@ export default function RouteSheetPreviewDoc({ concert }: { concert: Concert }) 
                 <th style={{ textAlign: "left", fontSize: 10.5, fontWeight: 700, color: RS_LABEL_COLOR, textTransform: "uppercase", letterSpacing: "0.05em", padding: "0 0 7px" }}>Inici</th>
                 <th style={{ textAlign: "left", fontSize: 10.5, fontWeight: 700, color: RS_LABEL_COLOR, textTransform: "uppercase", letterSpacing: "0.05em", padding: "0 0 7px" }}>Fi</th>
                 <th style={{ textAlign: "left", fontSize: 10.5, fontWeight: 700, color: RS_LABEL_COLOR, textTransform: "uppercase", letterSpacing: "0.05em", padding: "0 0 7px" }}>Durada</th>
+                {phaseNotes && <th style={{ textAlign: "left", fontSize: 10.5, fontWeight: 700, color: RS_LABEL_COLOR, textTransform: "uppercase", letterSpacing: "0.05em", padding: "0 0 7px" }}>Comentaris</th>}
               </tr>
             </thead>
             <tbody>
@@ -303,6 +309,7 @@ export default function RouteSheetPreviewDoc({ concert }: { concert: Concert }) 
                     <td style={{ padding: "7px 0", fontSize: 12.5, ...strong, ...plainColor }}>{ph.start}</td>
                     <td style={{ padding: "7px 0", fontSize: 12.5, ...strong, ...plainColor }}>{ph.end}</td>
                     <td style={{ padding: "7px 0", fontSize: 12.5, color: RS_VALUE_COLOR, ...strong }}>{dur}</td>
+                    {phaseNotes && <td style={{ padding: "7px 0", fontSize: 12.5, color: RS_VALUE_COLOR }}>{ph.notes || ""}</td>}
                   </tr>
                 );
               })}

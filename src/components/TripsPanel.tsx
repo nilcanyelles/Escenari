@@ -19,14 +19,14 @@ export default function TripsPanel({ concertId, base = "" }: { concertId: string
   useEffect(() => { load(); }, [load]);
 
   return (
-    <div className="panel cd-section">
-      <div className="panel-header-row cd-section-title">
-        <div>
-          <div className="panel-title">Viatges</div>
+    <section className="cd-fsec">
+      <div className="cd-fsec-head">
+        <h2 className="cd-fsec-title">Desplaçament</h2>
+        <div className="cd-fsec-tools">
+          {/* <a> i no Link: la fitxa pot ser una finestra interceptada, que amb
+              una navegació interna es quedaria oberta a sobre. */}
+          <a href={`${base}/rutes`} className="btn-outline cd-head-btn">Rutes i gires</a>
         </div>
-        {/* <a> i no Link: la fitxa pot ser una finestra interceptada, que amb
-            una navegació interna es quedaria oberta a sobre. */}
-        <a href={`${base}/rutes`} className="btn-outline trip-btn">Rutes i gires</a>
       </div>
       {failed ? (
         <div className="t-dim">No s&apos;han pogut carregar els viatges. <button type="button" className="btn-outline trip-btn" onClick={load}>Torna-ho a provar</button></div>
@@ -37,6 +37,6 @@ export default function TripsPanel({ concertId, base = "" }: { concertId: string
         // viatges plegats amb les fletxes, el bolo en lila i l'allotjament.
         <GigTrips concertId={concertId} data={data} onChanged={load} />
       )}
-    </div>
+    </section>
   );
 }

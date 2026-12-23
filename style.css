@@ -26,6 +26,13 @@
 
 * { box-sizing: border-box; }
 html, body { height: 100%; }
+/* Sense rebot en arribar a dalt o a baix de tot (sobretot al mòbil): la
+   pàgina i qualsevol zona amb desplaçament propi es queden encallades al
+   límit, i el gest no passa a la pàgina de darrere. */
+html, body { overscroll-behavior: none; }
+/* Només en horitzontal per a la resta: en vertical, una caixa que no es
+   desplaça es quedaria la roda del ratolí i la pàgina no es mouria. */
+* { overscroll-behavior-x: none; }
 body {
   margin: 0;
   background: var(--bg);
@@ -319,7 +326,7 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
   background: var(--bg-card); border: 1px solid var(--border-input); border-radius: 10px;
   padding: 6px; display: flex; flex-direction: column;
   box-shadow: 0 16px 40px -10px rgba(0,0,0,0.5);
-  overscroll-behavior: contain;
+  overscroll-behavior: none;
 }
 .year-option {
   all: unset; cursor: pointer; padding: 8px 12px; border-radius: 6px;
@@ -373,7 +380,7 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
 .cf-dp-day.selected { background: oklch(0.68 0.19 290 / 0.18); color: var(--accent-strong); font-weight: 600; }
 .cf-dp-day:disabled:not(.empty) { opacity: 0.3; cursor: default; }
 .cf-dp-day:disabled:not(.empty):hover { background: none; color: var(--text-dim); }
-.band-dropdown { max-height: 320px; overflow-y: auto; min-width: 220px; overscroll-behavior: contain; }
+.band-dropdown { max-height: 320px; overflow-y: auto; min-width: 220px; overscroll-behavior: none; }
 .band-check { display: inline-block; width: 16px; flex: none; color: var(--accent-strong); font-weight: 700; }
 
 .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
@@ -500,7 +507,7 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
 .instrument-badge-toggle.on { opacity: 1; box-shadow: 0 0 0 1.5px oklch(0.72 0.16 290 / 0.6); }
 .instrument-dropdown { width: 240px; padding: 8px; }
 .instrument-search { width: 100%; box-sizing: border-box; margin-bottom: 6px; }
-.instrument-option-list { max-height: 220px; overflow-y: auto; overscroll-behavior: contain; }
+.instrument-option-list { max-height: 220px; overflow-y: auto; overscroll-behavior: none; }
 .status-cycle-btn {
   all: unset; font-size: 12px; font-weight: 600; padding: 8px 14px; border-radius: 20px;
   cursor: pointer; text-transform: capitalize; text-align: center; box-sizing: border-box;
@@ -794,13 +801,13 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
 .modal-overlay {
   position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 40;
   display: flex; align-items: center; justify-content: center; gap: 18px; padding: 20px;
-  overscroll-behavior: contain;
+  overscroll-behavior: none;
 }
 .modal {
   width: 420px; max-width: 100%; max-height: 88vh; overflow: auto;
   background: oklch(0.2 0.02 258); border: 1px solid var(--border-input);
   border-radius: 14px; padding: 24px; color: var(--text);
-  overscroll-behavior: contain;
+  overscroll-behavior: none;
 }
 .modal.wide { width: 440px; }
 /* Finestra emergent d'una ruta interceptada (crear/editar un esdeveniment
@@ -809,11 +816,13 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
 .route-modal-overlay {
   position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 45;
   display: flex; align-items: flex-start; justify-content: center;
-  padding: 28px 20px; overflow-y: auto; overscroll-behavior: contain;
+  padding: 0 20px; overflow-y: auto; overscroll-behavior: none;
 }
+/* De dalt a baix de la pantalla: ni a dalt ni a baix es veu la pàgina de darrere. */
 .route-modal-panel {
   position: relative; width: 100%; max-width: 1100px;
-  background: var(--bg-deep); border: 1px solid var(--border-input); border-radius: 18px;
+  background: var(--bg-deep); border: 1px solid var(--border-input); border-block: 0; border-radius: 0;
+  min-height: 100vh; min-height: 100dvh;
   padding: 28px; box-shadow: 0 30px 80px -20px rgba(0,0,0,0.6);
 }
 .route-modal-close {
@@ -825,11 +834,13 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
 .route-modal-close:hover { background: oklch(0.68 0.19 290 / 0.16); color: var(--accent-text); border-color: transparent; }
 @media (max-width: 680px) {
   .route-modal-overlay { padding: 0; }
-  .route-modal-panel { max-width: 100%; min-height: 100vh; border-radius: 0; }
+  .route-modal-panel { max-width: 100%; min-height: 100vh; min-height: 100dvh; border-radius: 0; }
 }
 /* Finestra provisional mentre arriba la fitxa (EventPreviewLayer): buits
    grisos que s'omplen quan hi ha les dades. */
 body:has(.event-preview) { overflow: hidden; }
+/* La provisional arriba fins a baix de la pantalla, com la fitxa de debò. */
+.event-preview.route-modal-overlay { overflow: hidden; }
 .event-preview { animation: event-preview-in 0.12s ease-out; cursor: progress; }
 @keyframes event-preview-in { from { opacity: 0; } }
 .ep-bone { display: block; max-width: 100%; border-radius: 10px; background: oklch(1 0 0 / 0.06); animation: ep-pulse 1.4s ease-in-out infinite; }
@@ -971,7 +982,7 @@ body:has(.event-preview) { overflow: hidden; }
   box-shadow: 0 2px 8px rgba(0,0,0,0.3); font-size: 15px;
 }
 .rs-doc-icon-btn:hover { background: oklch(1 0 0); }
-.rs-doc-scroll { flex: 1; min-height: 0; overflow-y: auto; background: oklch(0.13 0.015 258); padding: 28px; overscroll-behavior: contain; }
+.rs-doc-scroll { flex: 1; min-height: 0; overflow-y: auto; background: oklch(0.13 0.015 258); padding: 28px; overscroll-behavior: none; }
 .rs-doc { width: 210mm; min-height: 297mm; box-sizing: border-box; margin: 0 auto; box-shadow: 0 6px 24px rgba(0,0,0,0.4); }
 
 @media print {
@@ -1080,7 +1091,8 @@ body:has(.event-preview) { overflow: hidden; }
 .rs-linked-venue-hint { font-weight: 400; margin-left: 4px; }
 .rs-repeater { display: flex; flex-direction: column; gap: 8px; }
 .rs-field-row { display: grid; grid-template-columns: 18px 1fr 1fr 22px; gap: 8px; align-items: center; }
-.rs-repeater[data-rs-section="lloc"] .rs-field-row { grid-template-columns: 18px 0.6fr 1.4fr 22px; }
+.rs-repeater[data-rs-section="lloc"] .rs-field-row,
+.rs-repeater[data-rs-section="tecnic"] .rs-field-row { grid-template-columns: 18px 0.6fr 1.4fr 22px; } /* Detalls tècnics amb la mateixa proporció que Lloc */
 /* Files amb adreça comprovada: tot alineat amb la primera casella, perquè
    a sota hi pot haver l'avís i els detalls. */
 .rs-field-row:has(> .rs-place-cell) { align-items: start; }
@@ -1784,7 +1796,7 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
   border: 1px solid var(--border-input); border-radius: 12px;
   padding: 12px; display: flex; flex-direction: column; gap: 12px;
   background: oklch(0.135 0.02 258 / 0.4);
-  overscroll-behavior: contain;
+  overscroll-behavior: none;
 }
 .instr-cat-title {
   font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
@@ -4352,7 +4364,7 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
      la finestra, els noms llargs fan salt de línia i, si no hi caben tots,
      fa scroll per dins. */
   max-width: calc(100vw - 16px); box-sizing: border-box; white-space: normal;
-  overflow-y: auto; overscroll-behavior: contain;
+  overflow-y: auto; overscroll-behavior: none;
 }
 .cc-att-tooltip-portal.interactive { pointer-events: auto; }
 .cc-att-tooltip-portal .cd-att-bubble { overflow-wrap: anywhere; }
@@ -4985,7 +4997,7 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
   position: absolute;
   inset: 0;
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: none;
   scrollbar-width: none;
 }
 .stage-mscroll::-webkit-scrollbar { display: none; }
@@ -7358,7 +7370,7 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
   .fold-body { padding: 4px 14px 16px; }
   .rs-fold-head { padding: 10px 12px; }
   .rs-fold-title { font-size: 13.5px; }
-  .rs-field-row, .rs-repeater[data-rs-section="lloc"] .rs-field-row { grid-template-columns: 18px 1fr 22px; }
+  .rs-field-row, .rs-repeater[data-rs-section="lloc"] .rs-field-row, .rs-repeater[data-rs-section="tecnic"] .rs-field-row { grid-template-columns: 18px 1fr 22px; }
   .rs-field-row > :nth-child(3) { grid-column: 2; }
   .rs-contact-row, .rs-phase-row { grid-template-columns: 18px 1fr 22px !important; }
   .rs-phase-row { grid-template-columns: 18px 1fr auto !important; }
@@ -8151,7 +8163,7 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
    i avall; el que sobresurt de l'amplada es talla. */
 @media (max-width: 640px) {
   html, body { overflow-x: clip; }
-  .modal-overlay, .modal, .route-modal-overlay, .route-modal-panel, .trip-map-modal, .rs-doc-modal { overflow-x: hidden; overscroll-behavior: contain; }
+  .modal-overlay, .modal, .route-modal-overlay, .route-modal-panel, .trip-map-modal, .rs-doc-modal { overflow-x: hidden; overscroll-behavior: none; }
   .modal > *, .route-modal-panel > * { min-width: 0; max-width: 100%; }
 }
 
@@ -8261,8 +8273,8 @@ button.te-place:hover b { color: var(--accent-text); }
 .te-bar-btns button { min-height: 50px; border-radius: 14px; font-weight: 700; justify-content: center; }
 .te-state { font-size: 12.5px; color: var(--text-faint); text-align: center; margin-top: 6px; }
 /* Els panells: pugen des de baix; a l'ordinador, una caixa al centre. */
-.te-scrim { position: fixed; inset: 0; z-index: 52; background: rgba(0,0,0,0.55); display: flex; align-items: center; justify-content: center; padding: 16px; overscroll-behavior: contain; }
-.te-sheet { width: 100%; max-width: 560px; max-height: 88dvh; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; background: oklch(0.19 0.02 258); border: 1px solid var(--border-input); border-radius: 18px; padding: 14px 16px 16px; color: var(--text); animation: te-up 0.18s ease-out; }
+.te-scrim { position: fixed; inset: 0; z-index: 52; background: rgba(0,0,0,0.55); display: flex; align-items: center; justify-content: center; padding: 16px; overscroll-behavior: none; }
+.te-sheet { width: 100%; max-width: 560px; max-height: 88dvh; overflow-y: auto; overflow-x: hidden; overscroll-behavior: none; background: oklch(0.19 0.02 258); border: 1px solid var(--border-input); border-radius: 18px; padding: 14px 16px 16px; color: var(--text); animation: te-up 0.18s ease-out; }
 .te-sheet.tall { min-height: min(560px, 88dvh); }
 .te-sheet > * { min-width: 0; max-width: 100%; }
 @keyframes te-up { from { transform: translateY(24px); opacity: 0.6; } }
@@ -8445,7 +8457,7 @@ button.te-place:hover b { color: var(--accent-text); }
 .te-roll.two { grid-template-columns: 1fr 1fr; }
 .te-roll::before { content: ""; position: absolute; left: 6px; right: 6px; top: 72px; height: 36px; border-radius: 10px; background: var(--lilac-bg); pointer-events: none; }
 .te-roll::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(var(--bg-card-2), transparent 30%, transparent 70%, var(--bg-card-2)); }
-.te-roll-col { position: relative; height: 180px; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain; outline: none; }
+.te-roll-col { position: relative; height: 180px; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: none; outline: none; }
 .te-roll-col::-webkit-scrollbar { display: none; }
 .te-roll-col:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); border-radius: 12px; }
 .te-roll-pad { height: 72px; }
@@ -8652,7 +8664,7 @@ button.te-place:hover b { color: var(--accent-text); }
 }
 .ev-filters-pop {
   position: fixed; z-index: 1000; width: 340px; max-width: calc(100vw - 16px); box-sizing: border-box;
-  max-height: calc(100vh - 120px); overflow-y: auto; overscroll-behavior: contain;
+  max-height: calc(100vh - 120px); overflow-y: auto; overscroll-behavior: none;
   background: var(--bg-card-2); border: 1px solid var(--border); border-radius: 16px;
   box-shadow: 0 18px 50px oklch(0 0 0 / 0.5); padding: 16px;
   display: flex; flex-direction: column; gap: 16px;
@@ -8704,3 +8716,396 @@ button.te-place:hover b { color: var(--accent-text); }
   .ev-filters-pop.sheet .ev-filters-chips.one-line .ev-chip { font-size: clamp(11px, 3.4vw, 13px); }
   .ev-filters-pop.sheet .ev-filters-foot button { height: 44px; flex: 1; justify-content: center; }
 }
+
+/* =========================================================================
+   Fitxa del bolo com a formulari (ConcertDetailView): capçalera sòbria,
+   pestanyes de text amb el que porten fet, i apartats amb títol a fora i
+   camps etiquetats en graella. Sense degradats ni pòster.
+   ========================================================================= */
+.concert-detail { max-width: 1180px; gap: 20px; }
+.concert-detail .cd-topbar { min-height: 24px; }
+.cd-unsaved { font-size: 12.5px; color: oklch(0.8 0.12 350); }
+
+.cd-head { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.cd-head-main { flex: 1 1 320px; min-width: 0; }
+.cd-head-line { display: flex; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; min-width: 0; }
+.cd-head-title { margin: 0; font-size: 28px; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; }
+.cd-head-band { font-size: 17px; font-weight: 600; color: var(--text-dim); }
+.cd-head-sub { margin-top: 4px; font-size: 14px; color: var(--text-muted); }
+.cd-head-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; flex: none; }
+.cd-head-actions .cd-dropdown { width: 150px; flex: none; }
+.cd-head-kinds { flex: none; }
+/* Més baix que la resta de controls: és un selector, no un camp. */
+.cd-head-kinds .cd-seg-btn { flex: 0 0 auto; padding: 0 16px; height: 30px; font-size: 12.5px; }
+/* Títol a dalt de tot; a sota, tipus i estat a l'esquerra i les accions a la dreta. */
+.cd-head .cd-head-main, .cd-head .cd-head-actions { flex: 1 1 100%; }
+.cd-head-actions > a.cd-head-btn { margin-left: auto; }
+.cd-status-select { width: 100%; height: 32px; padding-top: 0; padding-bottom: 0; font-size: 13px; font-weight: 600; }
+.btn-outline.cd-head-btn { padding: 9px 14px; text-decoration: none; display: inline-flex; align-items: center; }
+
+.cd-tabs { display: flex; gap: 28px; margin: 0; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+.cd-tabs::-webkit-scrollbar { display: none; }
+.cd-tab {
+  flex: none; border: 0; background: none; font: inherit; cursor: pointer;
+  padding: 12px 2px 11px; font-size: 14px; font-weight: 600; color: var(--text-muted);
+  border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap;
+}
+.cd-tab:hover { color: var(--text); }
+.cd-tab.active { color: var(--text); border-bottom-color: var(--accent); }
+.cd-tab-badge { margin-left: 6px; font-weight: 500; color: var(--text-faint); }
+.cd-tab-badge.done { color: oklch(0.74 0.2 310); font-weight: 700; }
+
+.cd-fsec { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.cd-fsec-title { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-faint); }
+.cd-fbox { background: var(--bg-panel); border: 1px solid oklch(1 0 0 / 0.09); border-radius: 12px; padding: 18px 20px; }
+.cd-fgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 16px; align-items: start; }
+.cd-f { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.cd-f.span-2 { grid-column: span 2; }
+/* Camp que només surt segons una altra tria: guarda el lloc perquè no es mogui res. */
+.cd-f.ghost { visibility: hidden; }
+.cd-flabel { font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
+/* Tots els controls de la fitxa, de la mateixa alçada (40 px; 44 al mòbil). */
+.cd-f .field-input { box-sizing: border-box; height: 40px; padding-top: 0; padding-bottom: 0; margin-top: 0; }
+.cd-f .cd-time-bubble { box-sizing: border-box; height: 40px; margin-top: 0; }
+.cd-money { position: relative; }
+.cd-money .field-input { padding-right: 30px; }
+.cd-money span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--text-faint); pointer-events: none; }
+
+/* Botons segmentats (una sola tria) */
+.cd-seg { display: flex; border: 1px solid var(--border-input); border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-deep); }
+.cd-seg.narrow { max-width: 320px; }
+/* Sí / No petitets, com abans: no ocupen tota la casella. */
+.cd-seg.compact { width: fit-content; align-self: flex-start; }
+.cd-seg.compact .cd-seg-btn { flex: 0 0 auto; min-width: 64px; height: 34px; padding: 0 16px; }
+.cd-seg-btn {
+  flex: 1 1 0; min-width: 0; border: 0; border-left: 1px solid oklch(1 0 0 / 0.08); background: transparent;
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--text-muted); cursor: pointer;
+  height: 38px; padding: 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cd-seg-btn:first-child { border-left: 0; }
+.cd-seg-btn:hover { color: var(--text); }
+.cd-seg-btn.on { background: oklch(0.68 0.19 290 / 0.22); color: oklch(0.9 0.06 290); }
+.cd-seg-btn.yes.on { background: oklch(0.72 0.15 155 / 0.18); color: oklch(0.86 0.12 160); }
+.cd-seg-btn.no.on { background: oklch(0.7 0.17 350 / 0.16); color: oklch(0.84 0.11 350); }
+.cd-seg-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* Cos de cada pestanya: apartats un sota l'altre */
+.cd-tabbody { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.cd-tab-tools { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: -8px; }
+.cd-fsec-head { display: flex; align-items: center; gap: 10px; min-height: 22px; flex-wrap: wrap; }
+.cd-fsec-head .cd-fsec-title { margin: 0; }
+.cd-fsec-count { font-size: 12.5px; color: var(--text-faint); }
+.cd-fsec-count.done { color: oklch(0.8 0.13 158); }
+.cd-fsec-tools { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.cd-fsec-tools .rs-save-default-btn { font-size: 12.5px; }
+/* Dues columnes (Horaris | Hospitalitat) a l'escriptori */
+.cd-fcols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+
+/* Full de ruta com a formulari */
+.rs-form { position: relative; display: flex; flex-direction: column; gap: 24px; }
+.rs-form-box { display: flex; flex-direction: column; gap: 10px; }
+.rs-form-box .rs-add-btn { align-self: flex-start; margin-top: 2px; }
+.rs-form .rs-phase-header-inner { margin-bottom: -2px; }
+
+/* Convocatòria: files de taula dins d'una sola caixa */
+.cd-att-table { padding: 4px 16px; gap: 0; }
+.cd-att-table .cd-att-row { background: none; border: 0; border-radius: 0; border-top: 1px solid oklch(1 0 0 / 0.07); padding: 10px 0; }
+.cd-att-table .cd-att-row:first-child { border-top: 0; }
+.cd-att-tc { flex: none; }
+/* Convocatòria: rodones amb tic (hi és) i creu (no hi és), una mica més grans. */
+.cd-att-tc .rs-tick-cross { gap: 8px; }
+.cd-att-tc .rs-tick-cross-btn { width: 32px; height: 32px; }
+.cd-att-tc .rs-tick-cross-btn svg { width: 15px; height: 15px; }
+.cd-att-table .cd-att-sub { padding-left: 48px; }
+.cd-fbox.cfm-share-box { margin-top: 0; border-top: 1px solid oklch(1 0 0 / 0.09); padding-top: 16px; }
+
+/* Despeses i facturació: franja de resum */
+.cd-fbox.cd-money-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 0; }
+.cd-money-strip > div { padding: 14px 20px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cd-money-strip > div + div { border-left: 1px solid oklch(1 0 0 / 0.08); }
+.cd-money-strip span { font-size: 12.5px; color: var(--text-faint); }
+.cd-money-strip strong { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* La resta de pestanyes: mateixos plafons sobris */
+.concert-detail .panel { background: var(--bg-panel); border-color: oklch(1 0 0 / 0.09); border-radius: 12px; }
+.concert-detail .panel-title { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-faint); }
+
+@media (max-width: 900px) {
+  .cd-fgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cd-fcols { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .cd-head-title { font-size: 24px; }
+  .cd-head-band { font-size: 15px; }
+  .cd-head-actions { width: 100%; }
+  .cd-head-actions .cd-dropdown { flex: 1 1 auto; width: auto; }
+  .cd-head-kinds { flex: 1 1 100%; }
+  .cd-head-kinds .cd-seg-btn { flex: 1 1 0; padding: 0 4px; height: 34px; }
+  .cd-status-select { height: 36px; }
+  .cd-head-actions > a.cd-head-btn { margin-left: 0; }
+  .cd-tabs { gap: 20px; }
+  .cd-fbox { padding: 14px; }
+  .cd-fgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .cd-fgrid > .cd-f { grid-column: span 2; }
+  .cd-fgrid > .cd-f.half { grid-column: auto; }
+  .cd-seg.kinds .cd-seg-btn { padding: 0 4px; font-size: 12.5px; }
+  .cd-fbox.cd-money-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0; }
+  .cd-money-strip > div:nth-child(3) { border-left: 0; }
+  .cd-money-strip > div:nth-child(n+3) { border-top: 1px solid oklch(1 0 0 / 0.08); }
+  .cd-money-strip > div { padding: 12px 14px; }
+  .cd-money-strip strong { font-size: 17px; }
+  .cd-att-table { padding: 2px 12px; }
+  .cd-att-table .cd-att-sub { padding-left: 0; order: 6; }
+  /* Horaris: el nom de la fase a dalt i l'inici i la fi de costat a sota */
+  .rs-form .rs-phase-row { grid-template-columns: 18px minmax(0, 1fr) minmax(0, 1fr) auto !important; row-gap: 6px; }
+  .rs-form .rs-phase-row > .field-input { grid-column: 2 / span 2; }
+  .rs-form .rs-phase-row > .rs-drag-handle { grid-row: 1; }
+  .rs-form .rs-phase-row > .rs-phase-actions { grid-column: 4; grid-row: 1; }
+  .rs-form .rs-phase-row > .rs-time-pair:nth-of-type(2) { grid-column: 2; grid-row: 2; }
+  .rs-form .rs-phase-row > .rs-time-pair:nth-of-type(3) { grid-column: 3; grid-row: 2; }
+  .rs-form .rs-phase-row + .rs-phase-row { border-top: 1px solid oklch(1 0 0 / 0.07); padding-top: 10px; }
+  /* Hospitalitat: el nom i Inclòs/No a dalt, els detalls a tota l'amplada a sota */
+  .rs-form [data-rs-section="hospitalitat"] .rs-field-row { grid-template-columns: 18px minmax(0, 1fr) 22px; row-gap: 6px; }
+  .rs-form [data-rs-section="hospitalitat"] .rs-field-row > .rs-hosp-label-cell { grid-column: 2; grid-row: 1; }
+  .rs-form [data-rs-section="hospitalitat"] .rs-field-row > .rs-mini-btn { grid-column: 3; grid-row: 1; }
+  .rs-form [data-rs-section="hospitalitat"] .rs-field-row > .field-input { grid-column: 2; grid-row: 2; }
+  .cd-f.ghost { display: none; }
+  .cd-seg.narrow { max-width: none; }
+  .cd-seg-btn { height: 44px; }
+  .cd-seg.compact .cd-seg-btn { height: 38px; min-width: 72px; }
+  .cd-f .field-input, .cd-f .cd-time-bubble { height: 44px; }
+  .cd-head-actions { flex: 1 1 100%; }
+}
+
+/* Bombolla de cerca d'Esdeveniments més baixa: el «+», «Filtres» i el
+   cercador a 38 px, i menys marge a dins de la bombolla. */
+.glow .concerts-filterbar { padding: 4px 4px 4px 16px; }
+.glow .concerts-filterbar .input.search { padding-top: 6px; padding-bottom: 6px; }
+.ev-fab-slot, .glow-cta.ev-fab { width: 38px; height: 38px; }
+.glow-cta.ev-fab svg { width: 18px; height: 18px; }
+.concerts-filterbar .ev-filters-btn { height: 34px; }
+@media (max-width: 640px) {
+  .glow .concerts-filterbar { padding: 3px 3px 3px 10px; border-radius: 999px; }
+  .glow .concerts-filterbar .input.search { padding-top: 4px; padding-bottom: 4px; }
+  .ev-fab-slot, .glow-cta.ev-fab { width: 34px; height: 34px; }
+  .glow-cta.ev-fab svg { width: 16px; height: 16px; }
+  /* Al mòbil, «Filtres» és una rodoneta amb només la icona. */
+  .concerts-filterbar .ev-filters-btn { position: relative; width: 28px; height: 28px; padding: 0; justify-content: center; gap: 0; }
+  .concerts-filterbar .ev-filters-btn svg { width: 14px; height: 14px; }
+  /* Només l'exemple: el que s'escriu continua a 16 px (l'iPhone no hi amplia). */
+  .glow .concerts-filterbar .input.search::placeholder { font-size: clamp(11px, 3.2vw, 12.5px); letter-spacing: -0.01em; }
+  .glow .concerts-filterbar .input.search { padding-left: 4px; padding-right: 0; }
+  /* La creu d'esborrar només ocupa lloc quan hi ha alguna cosa escrita. */
+  .concerts-filterbar .input.search:placeholder-shown::-webkit-search-cancel-button { display: none; }
+  .concerts-filterbar .ev-filters-label { display: none; }
+  .concerts-filterbar .ev-filters-count { position: absolute; top: -4px; right: -4px; min-width: 17px; height: 17px; padding: 0 4px; font-size: 10.5px; }
+}
+
+/* Horaris amb columna de Comentaris (fitxa del bolo). */
+.rs-phase-row.with-notes, .rs-phase-header.with-notes { grid-template-columns: 18px 1.2fr 0.7fr 0.7fr 1.6fr auto; }
+@media (max-width: 640px) {
+  .rs-form .rs-phase-row > .field-input.rs-phase-notes { grid-column: 2 / span 2; grid-row: 3; }
+}
+
+.cd-fbox.cd-formation-empty { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px; }
+
+/* Tipus d'esdeveniment com a desplegable: a l'escriptori al costat del títol
+   (a la dreta), al mòbil al costat de l'estat. */
+.cd-kind-wrap { flex: none; display: flex; gap: 8px; }
+.cd-kind-wrap .cd-dropdown { width: 130px; }
+.cd-head-line .cd-kind-desk { align-self: center; margin-left: 4px; }
+.cd-kind-mob { display: none; }
+@media (max-width: 640px) {
+  .cd-kind-desk { display: none; }
+  .cd-kind-mob { display: flex; flex: 1 1 100%; }
+  /* Tipus i estat en una fila; Vista del dia i Pòster a la de sota, meitat i meitat. */
+  .cd-kind-mob .cd-dropdown { flex: 1 1 0; width: auto; }
+  .cd-head-actions > .cd-head-btn { flex: 1 1 40%; justify-content: center; text-align: center; }
+  .cd-kind-mob .cd-dropdown { width: 100%; }
+}
+
+/* Tipus i estat: cada desplegable només tan ample com el seu text; la
+   llista, prou ampla per a l'opció més llarga. */
+.cd-kind-wrap .cd-dropdown, .cd-kind-mob .cd-dropdown { width: auto !important; flex: none !important; }
+.cd-kind-wrap .cd-dropdown-trigger { width: auto; padding-left: 12px; padding-right: 10px; gap: 6px; }
+.cd-kind-wrap .cd-dropdown-menu { right: auto; width: max-content; min-width: 100%; }
+
+/* =========================================================================
+   Fitxa del bolo: camps fixos amb llapis, contactes per línies, convocatòria,
+   repartiment, i al mòbil, de vora a vora.
+   ========================================================================= */
+/* Botó rodó petit d'eines (llapis, fletxes, treure) */
+.rs-param-btn { all: unset; box-sizing: border-box; flex: none; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; color: var(--text-muted); background: oklch(1 0 0 / 0.05); transition: background .15s, color .15s; }
+.rs-param-btn:hover { background: oklch(1 0 0 / 0.11); color: var(--text); }
+.rs-param-btn.danger:hover { background: oklch(0.68 0.18 25 / 0.16); color: var(--red); }
+.rs-param-btn:disabled { opacity: .3; cursor: default; }
+.rs-param-btn:focus-visible, .rs-tick-cross-btn:focus-visible, .member-instrument-chip.clickable:focus-visible, .cd-att-exclude-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn-save.rs-param-done, .btn-outline.rs-form-add, .btn-outline.cd-split-btn { height: 34px; padding: 0 14px; font-size: 13px; display: inline-flex; align-items: center; }
+.rs-form-box .rs-form-add { align-self: flex-start; }
+.cd-fsec-tools .rs-save-default-btn { height: 32px; padding: 0 14px; border-radius: 999px; background: oklch(1 0 0 / 0.06); color: var(--text-dim); font-weight: 600; }
+
+/* Mode d'edició dels camps */
+.rs-param-list { display: flex; flex-direction: column; gap: 8px; }
+.rs-param-row { display: flex; align-items: center; gap: 6px; }
+.rs-param-row .field-input, .rs-param-fixed { flex: 1; min-width: 0; margin: 0; }
+.rs-param-fixed { font-size: 14px; font-weight: 600; padding: 0 12px; line-height: 40px; }
+.rs-param-foot { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.rs-param-hint, .cd-exp-hint { font-size: 12.5px; line-height: 1.45; color: var(--text-faint); }
+
+/* Lloc i Detalls tècnics: nom fix i valor, amb la mateixa proporció */
+.rs-form .rs-repeater { gap: 12px; }
+.rs-ff { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 16px; align-items: start; }
+.rs-ff-label, .rs-hosp-name { font-size: 14px; font-weight: 600; color: var(--text-dim); line-height: 40px; min-width: 0; overflow-wrap: anywhere; }
+.rs-ff-value { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 40px; }
+.rs-ff-value > :last-child { flex: 1; min-width: 0; }
+.rs-form .field-input { margin-top: 0; }
+.rs-form :is(.rs-ff, .rs-hosp-line, .rs-param-row, .rs-phase-row) .field-input:not(.rs-vehicle-count-input) { box-sizing: border-box; height: 40px; padding-top: 0; padding-bottom: 0; }
+/* Tics i creus, una mica més grans per al dit */
+.rs-form .rs-tick-cross { gap: 8px; }
+.rs-form .rs-tick-cross-btn { width: 32px; height: 32px; }
+.rs-form .rs-tick-cross-btn svg { width: 15px; height: 15px; }
+
+/* Hospitalitat: nom, tic i creu, i els detalls al costat */
+.rs-form [data-rs-section="hospitalitat"] { gap: 0; }
+.rs-hosp-line { display: grid; grid-template-columns: 170px auto minmax(0, 1fr); gap: 4px 16px; align-items: center; padding: 8px 0; border-top: 1px solid oklch(1 0 0 / 0.07); }
+.rs-hosp-line:first-child { border-top: 0; padding-top: 0; }
+.rs-hosp-line:last-child { padding-bottom: 0; }
+.rs-hotel-fields { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 16px; padding: 6px 0 8px; }
+.rs-hotel-fields .wide { grid-column: span 2; }
+.rs-hotel-ctl { display: flex; align-items: center; gap: 10px; min-height: 40px; flex-wrap: wrap; }
+.rs-hotel-ctl .rs-time-pair { flex: 1; min-width: 90px; }
+
+/* Contactes: cada dada amb el seu nom */
+.rs-contact-card { display: grid; grid-template-columns: 18px repeat(4, minmax(0, 1fr)) 32px; gap: 12px; align-items: end; }
+.rs-contact-card > :is(.rs-drag-handle, .rs-param-btn) { margin-bottom: 4px; }
+
+/* Convocatòria */
+.cd-formation-pick { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.cd-formation-pick .cd-dropdown { flex: 1 1 260px; max-width: 420px; width: auto; }
+.cd-formation-pick .cd-dropdown-trigger { margin-top: 0; height: 40px; padding-top: 0; padding-bottom: 0; }
+.cd-fbox.cd-formation-picker { margin-bottom: 0; }
+.cd-formation-slot-namebox { flex: 1; min-width: 0; max-width: 420px; }
+.cd-att-table .member-photo { width: 36px; height: 36px; border-radius: 50%; }
+.cd-att-table .member-name { font-size: 14.5px; font-weight: 600; }
+.cd-att-inst { font-size: 12.5px; color: var(--text-faint); }
+.member-instrument-chip.clickable { font: inherit; font-size: 11.5px; cursor: pointer; min-height: 26px; }
+.cd-att-table .cd-att-sub .field-input { flex: 1 1 200px; max-width: 420px; height: 40px; padding-top: 0; padding-bottom: 0; margin: 0; }
+.cd-att-table .cd-att-sub .cd-att-icon-btn { width: 32px; height: 32px; }
+
+/* Despeses */
+.cd-fbox.cd-money-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cd-fbox.cd-exp-list { padding: 0 20px; }
+.cd-exp-row { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid oklch(1 0 0 / 0.07); font-size: 14px; }
+.cd-exp-row:first-child { border-top: 0; }
+.cd-exp-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.cd-exp-name { font-size: 14.5px; font-weight: 600; overflow-wrap: anywhere; }
+.cd-exp-payer { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12.5px; }
+.cd-exp-row strong { font-variant-numeric: tabular-nums; }
+.cd-exp-payer .cd-dropdown, .cd-exp-payer .cd-dropdown:has(.field-input) { width: auto; }
+.cd-exp-payer .cd-dropdown-trigger { width: auto; height: 28px; padding: 0 10px; margin: 0; font-size: 12.5px; border-radius: 999px; }
+.cd-exp-payer .cd-dropdown-menu { right: auto; width: max-content; min-width: 100%; }
+.cd-exp-form { display: grid; grid-template-columns: minmax(0, 1fr) 110px minmax(310px, 1.4fr) auto; gap: 12px 16px; align-items: end; }
+.cd-exp-form .cd-payout-input { width: 100%; }
+.cd-exp-add { height: 40px; padding: 0 18px; }
+.cd-exp-third { grid-column: 1 / 3; }
+.cd-exp-hint { grid-column: 1 / -1; }
+
+/* Repartiment: el gràfic i, al costat, l'agència, els músics i la crew */
+.cd-split { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 14px 32px; align-items: start; }
+.cd-split-chart { position: relative; width: 100%; max-width: 230px; margin: 4px auto; }
+.cd-split-chart svg { display: block; width: 100%; height: auto; }
+.cd-split-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+.cd-split-center span { font-size: 12.5px; color: var(--text-faint); }
+.cd-split-center strong { font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cd-split-row { display: grid; grid-template-columns: 10px 34px minmax(0, 1fr) 118px 84px; gap: 10px; align-items: center; padding: 6px 0; }
+.cd-split-row .member-photo, .cd-split-row .cd-payout-agency-icon { width: 34px; height: 34px; border-radius: 50%; }
+.cd-split-name { min-width: 0; display: flex; flex-direction: column; font-size: 14px; font-weight: 600; }
+.cd-split-name small { font-size: 12px; font-weight: 400; color: var(--text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-split-num { position: relative; display: block; }
+.cd-split-num .field-input { box-sizing: border-box; width: 100%; height: 36px; margin: 0; padding: 0 26px 0 6px; text-align: right; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.cd-split-num > span { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 12.5px; color: var(--text-faint); pointer-events: none; }
+.cd-split-group { margin-top: 8px; padding-top: 10px; border-top: 1px solid oklch(1 0 0 / 0.08); }
+.cd-split-group-head { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 600; color: var(--text-muted); padding-bottom: 2px; font-variant-numeric: tabular-nums; }
+.cd-split-notes { grid-column: 1 / -1; border-top: 1px solid oklch(1 0 0 / 0.08); padding-top: 12px; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--text-muted); }
+.cd-split-notes > div { display: flex; justify-content: space-between; gap: 12px; }
+.cd-split-notes .fin-neg { white-space: nowrap; }
+
+/* Desplaçament: el mapa i els viatges directament, com a l'inici del grup */
+.concert-detail .gig-trips { margin-top: 0; }
+
+@media (max-width: 900px) {
+  .cd-exp-form { grid-template-columns: minmax(0, 1fr) 110px; }
+  .cd-exp-form > :is(.cd-exp-who, .cd-exp-add, .cd-exp-third) { grid-column: 1 / -1; }
+  .cd-split { grid-template-columns: minmax(0, 1fr); }
+  .rs-hotel-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  /* De vora a vora: les caixes arriben als costats de la pantalla. */
+  .concert-detail .cd-tabbody, .rs-form, .concert-detail { --edge: 10px; }
+  .concert-detail .cd-fbox { margin-inline: calc(-1 * var(--edge)); padding: 14px var(--edge); border-inline: 0; border-radius: 0; }
+  .concert-detail .cd-fbox .cd-fbox { margin-inline: 0; }
+  .concert-detail .cd-fbox.cd-money-strip { padding: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cd-money-strip > div { padding: 12px var(--edge); }
+  .cd-money-strip > div:nth-child(3) { border-left: 1px solid oklch(1 0 0 / 0.08); }
+  .cd-money-strip > div:nth-child(n+3) { border-top: 0; }
+  .concert-detail .cd-fbox.cd-att-table, .concert-detail .cd-fbox.cd-exp-list { padding-block: 2px; }
+  .concert-detail .trip-map-box { margin-inline: calc(-1 * var(--edge)); border-inline: 0; border-radius: 0; }
+
+  .rs-ff { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .rs-ff-label { font-size: 12.5px; line-height: 1.3; color: var(--text-muted); }
+  .rs-form :is(.rs-ff, .rs-hosp-line, .rs-param-row, .rs-phase-row) .field-input:not(.rs-vehicle-count-input) { height: 44px; }
+  .rs-form [data-rs-section="tecnic"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; }
+  .rs-form [data-rs-section="tecnic"] > .rs-ff:not(.half) { grid-column: 1 / -1; }
+  .rs-param-row .rs-drag-handle { display: none; }
+  .rs-param-btn { width: 38px; height: 38px; }
+  .rs-form .rs-tick-cross-btn, .cd-att-tc .rs-tick-cross-btn { width: 38px; height: 38px; }
+
+  .rs-hosp-line { grid-template-columns: minmax(0, 1fr) auto; padding: 10px 0; }
+  .rs-hosp-name { line-height: 1.3; font-size: 14.5px; color: var(--text); }
+  .rs-hosp-line > .field-input { grid-column: 1 / -1; margin-top: 6px !important; }
+  .rs-hotel-fields { gap: 12px 10px; }
+
+  /* Horaris: fase, inici i fi en una línia; a sota, els comentaris i els botons */
+  .rs-form .rs-phase-header-inner.with-notes { display: grid; grid-template-columns: minmax(0, 1fr) 82px 82px; gap: 6px; }
+  .rs-form .rs-phase-header-inner.with-notes > :is(:nth-child(1), :nth-child(5), :nth-child(6)) { display: none; }
+  .rs-form .rs-phase-header-inner .rs-col-label { text-align: left; font-size: 12.5px; text-transform: none; letter-spacing: 0; color: var(--text-muted); }
+  .rs-form .rs-phase-row.with-notes { grid-template-columns: minmax(0, 1fr) 82px 82px !important; gap: 6px; }
+  .rs-form .rs-phase-row.with-notes > .rs-drag-handle { display: none; }
+  .rs-form .rs-phase-row.with-notes > .field-input { grid-column: 1; grid-row: 1; }
+  .rs-form .rs-phase-row.with-notes > .rs-time-pair:nth-of-type(2) { grid-column: 2; grid-row: 1; }
+  .rs-form .rs-phase-row.with-notes > .rs-time-pair:nth-of-type(3) { grid-column: 3; grid-row: 1; }
+  .rs-form .rs-phase-row.with-notes > .field-input.rs-phase-notes { grid-column: 1 / span 2; grid-row: 2; }
+  .rs-form .rs-phase-row.with-notes > .rs-phase-actions { grid-column: 3; grid-row: 2; justify-content: space-between; gap: 6px; }
+  .rs-form .rs-phase-actions .rs-mini-btn { width: 38px; height: 38px; border-radius: 50%; background: oklch(1 0 0 / 0.05); }
+  .rs-form .rs-phase-actions .rs-phase-hl-btn.on { background: color-mix(in oklab, var(--accent) 22%, transparent); }
+  .rs-form .rs-time-box { padding-left: 6px; padding-right: 4px; text-align: center; }
+  .rs-form .rs-time-box::-webkit-calendar-picker-indicator { display: none; }
+
+  /* Contactes: una dada per línia */
+  .rs-contact-card { grid-template-columns: minmax(0, 1fr) 38px; gap: 10px 8px; }
+  .rs-contact-card > .rs-drag-handle { display: none; }
+  .rs-contact-card > .cd-f { grid-column: 1 / -1; }
+  .rs-contact-card > .cd-f:nth-child(2) { grid-column: 1; grid-row: 1; }
+  .rs-contact-card > .rs-param-btn { grid-column: 2; grid-row: 1; margin-bottom: 3px; }
+  .rs-contact-card + .rs-contact-card { border-top: 1px solid oklch(1 0 0 / 0.08); padding-top: 14px; }
+
+  .cd-formation-pick .cd-dropdown { flex: 1 1 100%; max-width: none; }
+  .cd-formation-pick .cd-dropdown-trigger { height: 44px; }
+  .cd-formation-slot-instrument { min-width: 0; flex: 0 0 116px; }
+  .cd-att-table .cd-att-row { gap: 10px; }
+  .cd-att-table .cd-att-main { min-width: 0; }
+  .cd-att-table .cd-att-sub .field-input { flex: 1 1 180px; max-width: none; height: 44px; }
+
+  .cd-exp-add { height: 44px; justify-content: center; }
+  .cd-split-chart { max-width: 200px; }
+  .cd-split-row { grid-template-columns: 8px 32px minmax(0, 1fr) 96px 70px; gap: 7px; }
+  .cd-split-row .member-photo, .cd-split-row .cd-payout-agency-icon { width: 32px; height: 32px; }
+  .cd-split-num .field-input { height: 40px; padding-right: 22px; }
+  .cd-split-num > span { right: 7px; }
+}
+
+/* El tic de l'adreça comprovada va just després del text: la còpia invisible
+   ha de fer la mateixa lletra que la casella (16 px al mòbil). */
+@media (max-width: 899px) { .rs-address-tick-text { font-size: 16px; } }
+.rs-form .rs-saving-float { top: 8px; right: 44px; }
+@media (max-width: 640px) { .rs-form .rs-saving-float { top: 12px; right: 50px; } }

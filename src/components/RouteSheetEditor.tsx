@@ -7,17 +7,21 @@ import {
   type RouteSheet, type HospitalitatItem, type RouteSheetDefaults,
   normalizeRouteSheet, rsIsComplete, rsCompletionPercent, rsSectionStats, stripSectionForDefault, rsItemHasContent,
 } from "@/lib/route-sheet";
+import Icon from "@/components/Icon";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { saveRouteSheetAction, searchVenuesAction, addressFromMapsLinkAction, searchVenuesGoogleAction, getPlaceDetailsAction } from "@/app/(app)/concerts/actions";
 import { saveDefaultRouteSheetSectionAction } from "@/app/(app)/grup/actions";
 import { createRouteSheetContactAction } from "@/app/(app)/contactes/actions";
 import {
-  type RsSection, useRouteSheetOps, SectionIcon, FieldRow, ContactRow, PhaseRow, HospRow, HotelBlock, LlocNotesField, llocPack,
+  type RsSection, useRouteSheetOps, SectionIcon, FieldRow, ParamRow, isFixedHospLabel, ContactRow, PhaseRow, HospRow, HotelBlock, LlocNotesField, llocPack,
 } from "@/components/RouteSheetFields";
 
 type Section = RsSection;
 
-export default function RouteSheetEditor({ concert, venue, city, onVenueCityChange, address, onAddressChange, exactTime, onExactTimeChange, vehicles = [], bandDefaultRouteSheet = null, contacts = [], onCompleteChange, onPercentChange, onRouteSheetChange, onSaved }: {
+export default function RouteSheetEditor({ layout = "folds", actuacioField, concert, venue, city, onVenueCityChange, address, onAddressChange, exactTime, onExactTimeChange, vehicles = [], bandDefaultRouteSheet = null, contacts = [], onCompleteChange, onPercentChange, onRouteSheetChange, onSaved }: {
+  // "folds": cada secció és un desplegable (finestra ràpida, artista).
+  // "form": totes obertes com a apartats d'un formulari (fitxa del bolo).
+  layout?: "folds" | "form";
   concert: Concert;
   vehicles?: Vehicle[];
   // Contactes ja desats a l'agència (de qualsevol esdeveniment), per
@@ -33,6 +37,7 @@ export default function RouteSheetEditor({ concert, venue, city, onVenueCityChan
   // refresh de la pàgina) perquè editar-lo aquí es reflecteixi també a
   // l'altra pestanya a l'instant, sense recarregar res.
   venue: string;
+  actuacioField?: React.ReactNode;
   city: string;
   onVenueCityChange: (v: { name: string; city?: string; street?: string; housenumber?: string }) => void;
   // L'"Adreça" d'aquí i la d'Informació general són, de la mateixa manera,
@@ -49,8 +54,11 @@ export default function RouteSheetEditor({ concert, venue, city, onVenueCityChan
   onSaved?: () => void;
 }) {
   const router = useRouter();
+  const form = layout === "form";
+  // Seccions amb el llapis obert: es canvien els camps, no el que hi ha escrit.
+  const [editing, setEditing] = useState<Partial<Record<Section, boolean>>>({});
   const [rsf, setRsf] = useState<RouteSheet>(() => normalizeRouteSheet(concert.routeSheet as RouteSheet | null, concert, bandDefaultRouteSheet));
-  const { updateSection, addItem, removeItem, dragHandlers } = useRouteSheetOps(setRsf);
+  const { updateSection, addItem, removeItem, reorder, dragHandlers } = useRouteSheetOps(setRsf);
   // Eliminar una fila que ja té alguna cosa escrita demana confirmació
   // (amb un diàleg propi) — una de buida s'esborra directament.
   const [pendingRemove, setPendingRemove] = useState<{ section: Section; index: number } | null>(null);
@@ -148,7 +156,7 @@ export default function RouteSheetEditor({ concert, venue, city, onVenueCityChan
   useEffect(() => { onRouteSheetChange?.(rsf); }, [rsf, onRouteSheetChange]);
 
   const fieldRowCtx = {
-    venue, onVenueCityChange, address, onAddressChange, vehicles,
+    venue, onVenueCityChange, address, onAddressChange, vehicles, actuacioField,
     venueSearchAction: searchVenuesGoogleAction, venueDetailsAction: getPlaceDetailsAction, addressSearchAction: searchVenuesAction, mapsLinkAction: addressFromMapsLinkAction,
   };
   function fieldRows(section: "lloc" | "tecnic", items: RouteSheet["lloc"] | RouteSheet["tecnic"]) {
@@ -160,7 +168,7 @@ export default function RouteSheetEditor({ concert, venue, city, onVenueCityChan
       const vi = pack.inside.get(i);
       return (
         <FieldRow
-          key={i} section={section} item={it} ctx={fieldRowCtx}
+          key={i} section={section} item={it} ctx={fieldRowCtx} fixed={form}
           onChange={set(i)}
           onRemove={() => confirmRemove(section, i)}
           dragProps={dragHandlers(section, i)}
@@ -173,7 +181,7 @@ export default function RouteSheetEditor({ concert, venue, city, onVenueCityChan
   // ---- Contacts ----
   const contactRows = rsf.contacts.map((ct, i) => (
     <ContactRow
-      key={i} item={ct} contacts={contacts}
+      key={i} item={ct} contacts={contacts} stacked={form}
       onChange={(patch) => updateSection("contacts", (arr) => arr.map((x, xi) => xi === i ? { ...x, ...patch } : x))}
       onRemove={() => confirmRemove("contacts", i)}
       dragProps={dragHandlers("contacts", i)}
@@ -184,7 +192,7 @@ export default function RouteSheetEditor({ concert, venue, city, onVenueCityChan
   // ---- Schedule ----
   const phaseRows = rsf.schedule.map((ph, i) => (
     <PhaseRow
-      key={i} item={ph} exactTime={exactTime} onExactTimeChange={onExactTimeChange}
+      key={i} item={ph} exactTime={exactTime} onExactTimeChange={onExactTimeChange} showNotes={form}
       onChange={(patch) => updateSection("schedule", (arr) => arr.map((x, xi) => xi === i ? { ...x, ...patch } : x))}
       onRemove={() => confirmRemove("schedule", i)}
       dragProps={dragHandlers("schedule", i)}
@@ -199,7 +207,7 @@ export default function RouteSheetEditor({ concert, venue, city, onVenueCityChan
     if (!isHotel) {
       regularHospRows.push(
         <HospRow
-          key={i} item={it}
+          key={i} item={it} fixed={form}
           onChange={(patch) => updateHosp(i, patch)}
           onRemove={() => confirmRemove("hospitalitat", i)}
           dragProps={dragHandlers("hospitalitat", i)}
@@ -207,12 +215,14 @@ export default function RouteSheetEditor({ concert, venue, city, onVenueCityChan
       );
       return;
     }
-    hotelBlock = (
+    const block = (
       <HotelBlock
-        key={i} item={it} vehicles={vehicles} onUpdate={(patch) => updateHosp(i, patch)}
+        key={i} item={it} fixed={form} vehicles={vehicles} onUpdate={(patch) => updateHosp(i, patch)}
         addressSearchAction={searchVenuesAction} mapsLinkAction={addressFromMapsLinkAction}
       />
     );
+    // A la fitxa, l'Allotjament va on toca segons l'ordre triat.
+    if (form) regularHospRows.push(block); else hotelBlock = block;
   });
 
   // Cada secció és un desplegable amb la seva icona, el títol i quants camps
@@ -226,11 +236,12 @@ export default function RouteSheetEditor({ concert, venue, city, onVenueCityChan
     { key: "schedule", title: "Horaris", stats: sectionStats("schedule"), addLabel: "+ Afegeix fase",
       body: (
         <>
-          <div className="rs-phase-header rs-phase-header-inner">
+          <div className={"rs-phase-header rs-phase-header-inner" + (form ? " with-notes" : "")}>
             <span></span>
             <span className="rs-col-label">Fase</span>
             <span className="rs-col-label">Inici</span>
             <span className="rs-col-label">Fi</span>
+            {form && <span className="rs-col-label">Comentaris</span>}
             <span></span>
           </div>
           <div className="rs-repeater" data-rs-section="schedule">{phaseRows}</div>
@@ -255,6 +266,107 @@ export default function RouteSheetEditor({ concert, venue, city, onVenueCityChan
       if (next) out[next] = true;
       return out;
     });
+  }
+
+  const removeDialog = pendingRemove && (
+    <ConfirmDialog
+      title="Eliminar aquest camp?"
+      message="Aquest camp ja té informació escrita. Segur que el vols eliminar?"
+      confirmLabel="Elimina"
+      onCancel={() => setPendingRemove(null)}
+      onConfirm={() => { removeItem(pendingRemove.section, pendingRemove.index); setPendingRemove(null); }}
+    />
+  );
+
+  if (form) {
+    // El llapis: els noms dels camps, l'ordre, afegir-ne i treure'n.
+    const paramRows = (key: "lloc" | "hospitalitat" | "tecnic") => {
+      const items = rsf[key] as { label: string }[];
+      return items.map((it, i) => {
+        const l = (it.label || "").trim().toLowerCase();
+        return (
+          <ParamRow
+            key={i} label={it.label} first={i === 0} last={i === items.length - 1}
+            locked={key === "hospitalitat" ? isFixedHospLabel(it.label) || l === "allotjament" : l === "número de vehicles" || l === "pantalla led" || l === "contra rider"}
+            onLabel={(v) => updateSection(key, (arr) => (arr as { label: string }[]).map((x, xi) => xi === i ? { ...x, label: v } : x) as never)}
+            onMove={(by) => reorder(key, i, i + by)}
+            onRemove={() => confirmRemove(key, i)}
+            dragProps={dragHandlers(key, i)}
+          />
+        );
+      });
+    };
+    // En tancar el llapis, els camps nous que s'han quedat sense nom ni res
+    // escrit no es guarden.
+    const closeParams = (key: "lloc" | "hospitalitat" | "tecnic") => {
+      const blank = (it: unknown) => !((it as { label?: string }).label || "").trim() && !rsItemHasContent(key, it, { address, exactTime });
+      if ((rsf[key] as unknown[]).some(blank)) updateSection(key, (arr) => (arr as unknown[]).filter((it) => !blank(it)) as never);
+      setEditing((e) => ({ ...e, [key]: false }));
+    };
+    const byKey = Object.fromEntries(sections.map((s) => [s.key, s])) as Record<Section, (typeof sections)[number]>;
+    const formSection = (key: Section) => {
+      const s = byKey[key];
+      const done = s.stats.filled >= s.stats.total;
+      const params = key === "lloc" || key === "hospitalitat" || key === "tecnic" ? key : null;
+      if (params && editing[key]) {
+        return (
+          <section key={key} className="cd-fsec" id={`rs-${key}`}>
+            <div className="cd-fsec-head">
+              <h2 className="cd-fsec-title">{s.title}</h2>
+              <div className="cd-fsec-tools"><button type="button" className="btn-save rs-param-done" onClick={() => closeParams(params)}>Fet</button></div>
+            </div>
+            <div className="cd-fbox rs-form-box">
+              <div className="rs-param-list">{paramRows(params)}</div>
+              <div className="rs-param-foot">
+                <button type="button" className="btn-outline rs-form-add" onClick={() => addItem(key)}>+ Afegeix camp</button>
+                <button type="button" className="btn-outline rs-form-add" title="Els bolos nous d'aquest grup sortiran amb aquests camps"
+                  onClick={() => saveSectionAsDefault(key)}>
+                  {savedSection === key ? "Desat com a predeterminat ✓" : "Desa com a predeterminat"}
+                </button>
+              </div>
+              <div className="rs-param-hint">«Desa com a predeterminat» fa que els bolos nous del grup surtin amb aquests camps. El que hi ha escrit en aquest bolo no es copia.</div>
+            </div>
+          </section>
+        );
+      }
+      return (
+        <section key={key} className="cd-fsec" id={`rs-${key}`}>
+          <div className="cd-fsec-head">
+            <h2 className="cd-fsec-title">{s.title}</h2>
+            <span className={"cd-fsec-count" + (done ? " done" : "")}>{`${s.stats.filled}/${s.stats.total}`}</span>
+            <div className="cd-fsec-tools">
+              {!params && <SectionDefaultBtn section={key} />}
+              {params && (
+                <button type="button" className="rs-param-btn" aria-label={`Edita els camps de ${s.title}`} title="Edita els camps" onClick={() => setEditing((e) => ({ ...e, [key]: true }))}><Icon name="pencil" size={15} /></button>
+              )}
+            </div>
+          </div>
+          <div className="cd-fbox rs-form-box">
+            {params && !s.stats.total && !(rsf[params] as unknown[]).length ? <div className="t-dim">Cap camp. Afegeix-ne amb el llapis.</div> : s.body}
+            {!params && <button type="button" className="btn-outline rs-form-add" onClick={() => addItem(key)}>{s.addLabel}</button>}
+          </div>
+        </section>
+      );
+    };
+    return (
+      <div className="rs-form">
+        {saving && <div className="cf-saving-indicator rs-saving-float">Desant…</div>}
+        {formSection("lloc")}
+        {/* Horaris a tota l'amplada; Hospitalitat a sota. */}
+        {formSection("schedule")}
+        {formSection("hospitalitat")}
+        {formSection("tecnic")}
+        {formSection("contacts")}
+        {/* Detalls: opcional, no compta per completar el full de ruta. */}
+        <section className="cd-fsec">
+          <h2 className="cd-fsec-title">Detalls</h2>
+          <div className="cd-fbox">
+            <LlocNotesField value={rsf.llocNotes || ""} onChange={(v) => setRsf((r) => ({ ...r, llocNotes: v }))} />
+          </div>
+        </section>
+        {removeDialog}
+      </div>
+    );
   }
 
   return (
@@ -312,15 +424,7 @@ export default function RouteSheetEditor({ concert, venue, city, onVenueCityChan
           </div>
         )}
       </div>
-      {pendingRemove && (
-        <ConfirmDialog
-          title="Eliminar aquest camp?"
-          message="Aquest camp ja té informació escrita. Segur que el vols eliminar?"
-          confirmLabel="Elimina"
-          onCancel={() => setPendingRemove(null)}
-          onConfirm={() => { removeItem(pendingRemove.section, pendingRemove.index); setPendingRemove(null); }}
-        />
-      )}
+      {removeDialog}
     </div>
   );
 }

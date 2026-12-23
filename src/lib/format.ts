@@ -155,6 +155,15 @@ export function daysBetween(a: string, b: string): number {
   return Math.round((dbb.getTime() - da.getTime()) / 86400000);
 }
 
+// Data abreujada amb el dia de la setmana: "Dg 27 des 2026".
+export function formatDateWeekdayAbbr(dateStr: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr || "");
+  if (!m) return dateStr || "";
+  const wd = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getDay();
+  const w = WEEKDAY_SHORT[(wd + 6) % 7];
+  return `${w.charAt(0).toUpperCase() + w.slice(1)} ${Number(m[3])} ${MONTH_ABBR[Number(m[2]) - 1]} ${m[1]}`; // WEEKDAY_SHORT comença en dilluns
+}
+
 // Data curta amb el dia de la setmana abreujat: "DT 05/01/2027".
 export function formatDateWeekdayNum(date: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(date || "");

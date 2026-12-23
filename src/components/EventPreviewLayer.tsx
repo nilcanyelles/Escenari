@@ -4,8 +4,12 @@ import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import BackLink from "@/components/BackLink";
 import { CONCERT_TABS, cancelEventPreview, clearEventPreview, getEventPreview, subscribeEventPreview } from "@/lib/event-preview";
-import { capitalize, formatConcertTime, formatDateFull, statusColors } from "@/lib/format";
+import { capitalize, formatConcertTime, formatDateFull, formatDateWeekdayAbbr, statusColors } from "@/lib/format";
 import { bandColor } from "@/lib/tags";
+
+// Noms dels tipus (els mateixos que KIND_META de CalendariView, sense
+// carregar aquell component a totes les pàgines).
+const KIND_LABEL: Record<string, string> = { bolo: "Bolo", assaig: "Assaig", reunio: "Reunió", premsa: "Premsa", altre: "Altre" };
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
@@ -31,6 +35,8 @@ export default function EventPreviewLayer({ bands, isArtist }: { bands?: { id: s
   const accent = bands?.find((b) => b.id === e.bandId)?.color1 || (isArtist ? "#8b7bff" : bandColor(e.bandId).color);
   const sc = statusColors(e.status);
   const kind = e.kind || "bolo";
+  const kindLabel = KIND_LABEL[kind] || "Esdeveniment";
+  const cityShort = (e.city || "").split(",")[0].trim();
   return (
     <div className="route-modal-overlay event-preview" onClick={(ev) => { if (ev.target === ev.currentTarget) cancelEventPreview(); }}>
       <div className="route-modal-panel" role="dialog" aria-modal="true" aria-busy="true" aria-label="S'està obrint l'esdeveniment">
@@ -39,6 +45,7 @@ export default function EventPreviewLayer({ bands, isArtist }: { bands?: { id: s
           <div className="cd-topbar">
             <BackLink onClick={cancelEventPreview}>{isArtist ? "Concerts" : undefined}</BackLink>
           </div>
+          {isArtist ? (<>
           <div className="cd-poster">
             <div className="cd-poster-glow" aria-hidden="true"></div>
             <div className="cd-poster-kicker">{e.bandName}</div>
@@ -56,11 +63,24 @@ export default function EventPreviewLayer({ bands, isArtist }: { bands?: { id: s
               <span className="ep-bone" style={{ width: 260, height: 34 }}></span>
             </div>
           </div>
-          {isArtist ? <span className="ep-bone" style={{ width: 320, height: 38, marginBottom: 16 }}></span> : (
-            <div className="stats-tabs cd-tabs" aria-hidden="true">
-              {CONCERT_TABS.map(([k, label], i) => <span key={k} className={"stats-tab" + (i === 0 ? " active" : "")}>{label}</span>)}
+          <span className="ep-bone" style={{ width: 320, height: 38, marginBottom: 16 }}></span>
+          </>) : (<>
+          {/* La mateixa capçalera de formulari que la fitxa (ConcertDetailView). */}
+          <div className="cd-head">
+            <div className="cd-head-main">
+              <div className="cd-head-line">
+                <h1 className="cd-head-title">{cityShort || e.venue || kindLabel}</h1>
+                <span className="cd-head-band">{e.bandName}</span>
+                {e.date && <span className="cd-head-band">{formatDateWeekdayAbbr(e.date)}</span>}
+              </div>
+              {e.festaEntitat && <div className="cd-head-sub">{e.festaEntitat}</div>}
             </div>
-          )}
+            <div className="cd-head-actions"><span className="ep-bone" style={{ width: 150, height: 32 }}></span></div>
+          </div>
+          <div className="cd-tabs" aria-hidden="true">
+            {CONCERT_TABS.map(([k, label], i) => <span key={k} className={"cd-tab" + (i === 0 ? " active" : "")}>{label}</span>)}
+          </div>
+          </>)}
           {[2, 4].map((n) => (
             <div key={n} className="panel cd-section ep-panel" aria-hidden="true">
               <span className="ep-bone" style={{ width: 120, height: 14 }}></span>
