@@ -41,7 +41,7 @@ export default async function ConfirmPage({ params, searchParams }: {
   const [rows, setlists, formations] = await Promise.all([
     link.concertIds.length
       ? pool.query(
-          `select id, date, time, exact_time, city, venue, address, festa_entitat, kind, status, attendance, substitutes, substitute_confirmed, route_sheet, setlist_id, band_id, band_name, formation_id, formation_assignments
+          `select id, date, time, exact_time, city, venue, address, festa_entitat, kind, status, attendance, substitutes, substitute_confirmed, route_sheet, setlist_id, band_id, band_name, formation_id, formation_assignments, convocatoria_excluded
            from concerts where id = any($1::text[]) order by date, time`,
           [link.concertIds]
         ).then((r) => r.rows)
@@ -89,7 +89,7 @@ export default async function ConfirmPage({ params, searchParams }: {
     tags: [], status: c.status as Concert["status"], paid: !!c.paid, amount: 0,
     attendance: (c.attendance || {}) as Record<string, "yes" | "no">, substitutes: c.substitutes || {},
     substituteConfirmed: c.substitute_confirmed || {},
-    noSubstitute: {}, convocatoriaExcluded: {}, formationId: c.formation_id || null, formationAssignments: c.formation_assignments || {}, clientInvoiceFileId: null, contact: { email: "", name: "", phone: "", company: "" },
+    noSubstitute: {}, convocatoriaExcluded: c.convocatoria_excluded || {}, formationId: c.formation_id || null, formationAssignments: c.formation_assignments || {}, clientInvoiceFileId: null, contact: { email: "", name: "", phone: "", company: "" },
     routeSheet: c.route_sheet, kind: c.kind || "bolo", canAnnounce: "", announceAfter: "", ticketType: "",
     setlistId: c.setlist_id || null,
   }));

@@ -147,15 +147,18 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
       if (!alive || !box.current) return;
       const bounds = new gl.LngLatBounds();
       lines.forEach((l) => l.line.forEach((p) => bounds.extend(p)));
-      // Sense viatge: uns 200 km d'un cantó a l'altre, per situar el bolo.
-      if (!lines.length) {
-        const [lon, lat] = spot!.at, dx = 100000 / (111320 * Math.cos((lat * Math.PI) / 180));
+      // Sense viatge: els llocs del full de ruta; si només hi ha el bolo, uns
+      // 200 km d'un cantó a l'altre, per situar-lo; i si encara no se'n sap cap
+      // lloc, tot Catalunya.
+      if (!lines.length && !spot && !extras.length) bounds.extend([0.15, 40.5]).extend([3.35, 42.87]);
+      if (!lines.length && spot && !extras.length) {
+        const [lon, lat] = spot.at, dx = 100000 / (111320 * Math.cos((lat * Math.PI) / 180));
         bounds.extend([lon - dx, lat]).extend([lon + dx, lat]);
       }
       extras.forEach((e) => bounds.extend(e.at));
       if (spot) bounds.extend(spot.at);
       const pad = big ? 90 : 0; // ampliat, més marge perquè els noms no quedin tallats a la vora
-      const fit = lines.length ? { padding: { top: 34 + pad, bottom: 40 + pad, left: 46 + pad, right: 46 + pad }, maxZoom: 13 } : { padding: pad, maxZoom: 18 };
+      const fit = lines.length || extras.length ? { padding: { top: 34 + pad, bottom: 40 + pad, left: 46 + pad, right: 46 + pad }, maxZoom: lines.length ? 13 : 15 } : { padding: pad, maxZoom: 18 };
       overview.current = { bounds: bounds.toArray() as [[number, number], [number, number]], fit };
       const light = document.documentElement.dataset.theme === "light";
       const m = map = live.current = new gl.Map({
@@ -271,6 +274,7 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
   const navApp = typeof document === "undefined" ? "google" : readNavAppCookie();
   const navLabel = NAV_APP_OPTIONS.find((o) => o.value === navApp)?.label || "Google Maps";
 
+  if (state === "failed" && !lines.length) return <div className="trip-map-box trip-map-wait">No s&apos;ha pogut carregar el mapa.</div>;
   if (state === "failed") return <TripSketch lines={lines} trips={trips} concerts={concerts} />;
   return (
     <div className={"trip-map-box trip-map-live" + (big ? " big" : "") + (state === "ready" ? " ready" : "")} role="group" aria-label={"Mapa del viatge: " + geo.labels.join(", ")}>

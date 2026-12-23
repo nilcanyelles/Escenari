@@ -18,6 +18,7 @@ import { generateJoinCodeAction } from "@/app/(app)/grups/actions";
 import { setMyAttendanceAction, leaveBandAction } from "@/app/(artist)/actions";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { memberPerms, PERM_LABELS, DEFAULT_PERMS, ALL_PERMS } from "@/lib/perms";
+import { callupSize, excludedNames } from "@/lib/callup";
 import { bandRoster } from "@/lib/roster";
 import VerifiedTick from "@/components/VerifiedTick";
 import { logoBox } from "@/lib/logo";
@@ -864,9 +865,10 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
     // Resum d'assistència del grup (mateix càlcul que la columna
     // "Assistència" de la taula de Concerts) — es mostra un cop has
     // respost, en comptes dels botons.
-    const attExcluded = c.convocatoriaExcluded || {};
+    const slots = c.formationId ? formations.find((f) => f.id === c.formationId)?.slots : null;
+    const attExcluded = excludedNames(band, c.convocatoriaExcluded, slots, c.formationAssignments);
     const attPeople = bandRoster(band).filter((p) => !attExcluded[p.name]);
-    const attTotal = attPeople.length;
+    const attTotal = callupSize(band, c.convocatoriaExcluded, slots, c.formationAssignments).total;
     const attendanceMap = c.attendance || {};
     const attSubs = c.substitutes || {};
     const attYesNames = attPeople.filter((p) => attendanceMap[p.name] === "yes").map((p) => p.name);

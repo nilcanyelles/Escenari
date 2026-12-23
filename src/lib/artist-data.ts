@@ -84,7 +84,7 @@ export async function getArtistGigs(clerkUserId: string): Promise<ArtistGig[]> {
      join band_members bm on bm.band_id = c.band_id and bm.clerk_user_id = $1
      join bands b on b.id = c.band_id
      where c.status <> 'cancel·lat'
-       and (coalesce(c.kind, 'bolo') = 'bolo'
+       and ((coalesce(c.kind, 'bolo') = 'bolo' and coalesce((c.convocatoria_excluded->>bm.member_name)::boolean, false) = false)
             or jsonb_array_length(coalesce(c.invited, '[]'::jsonb)) = 0
             or c.invited ? bm.member_name)
      order by c.date, c.time`,

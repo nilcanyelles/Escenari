@@ -7,6 +7,7 @@ import { SignOutButton } from "@clerk/nextjs";
 import { respondConfAction, listBackupCandidatesAction, proposeSubstituteAction, createSubstituteLinkAction } from "@/app/conf/actions";
 import { logoBox } from "@/lib/logo";
 import { personPhotoDataUri } from "@/lib/tags";
+import { callupSize, excludedNames } from "@/lib/callup";
 import { normalize } from "@/lib/text";
 import { PosterDate } from "@/components/DayPartIcon";
 import { formatDateFull, capitalize, formatConcertTime, timePeriodFor, WEEKDAY_FULL, MONTH_ABBR } from "@/lib/format";
@@ -262,14 +263,15 @@ export default function ConfirmView({ token, single, allFuture, band, concerts, 
   // concert) o quants concerts ha respost (més d'un).
   function memberBadge(m: ConfMember): { label: string; cls: string } {
     let yes = 0, no = 0;
-    concerts.forEach((c) => { const a = answers[c.id]?.[m.name]; if (a === "yes") yes++; else if (a === "no") no++; });
+    const asked = concerts.filter((c) => !outs.get(c.id)![m.name]);
+    asked.forEach((c) => { const a = answers[c.id]?.[m.name]; if (a === "yes") yes++; else if (a === "no") no++; });
     if (concerts.length <= 1) {
       return yes ? { label: "Hi serà ✓", cls: "yes" } : no ? { label: "No hi serà", cls: "no" } : { label: "Pendent", cls: "pending" };
     }
     const answered = yes + no;
     if (!answered) return { label: "Pendent", cls: "pending" };
-    if (answered >= concerts.length) return { label: "Tot respost ✓", cls: "yes" };
-    return { label: `${answered}/${concerts.length} respostos`, cls: "pending" };
+    if (answered >= asked.length) return { label: "Tot respost ✓", cls: "yes" };
+    return { label: `${answered}/${asked.length} respostos`, cls: "pending" };
   }
 
   // Bloc de suplent d'una fila on s'ha dit que no: què hi ha (suplent
@@ -408,7 +410,7 @@ export default function ConfirmView({ token, single, allFuture, band, concerts, 
   // xips d'instrument, només els qui vénen) — per als concerts expandits
   // de la llista de diversos (el d'un sol concert ja el porta DiaBody).
   function renderAttendanceList(c: Concert) {
-    const attExcluded = c.convocatoriaExcluded || {};
+    const attExcluded = outOf(c);
     const linkedSet = new Set(linkedNames.map(normalize));
     const people = [...(diaBand?.members || []), ...(diaBand?.crew || [])].filter((p) => !attExcluded[p.name]);
     const activeFormation = c.formationId ? formations.find((f) => f.id === c.formationId) ?? null : null;
@@ -424,6 +426,15 @@ export default function ConfirmView({ token, single, allFuture, band, concerts, 
       </div>
     );
   }
+
+  // Qui és fora de la convocatòria d'un concert (vegeu lib/callup).
+  function outOf(c: Concert) {
+    return excludedNames(diaBand, c.convocatoriaExcluded, c.formationId ? formations.find((f) => f.id === c.formationId)?.slots : null, c.formationAssignments);
+  }
+  // Només s'hi pot marcar qui està convocat a algun d'aquests concerts.
+  const outs = new Map(concerts.map((c) => [c.id, outOf(c)]));
+  const askable = concerts.length ? members.filter((m) => concerts.some((c) => !outs.get(c.id)![m.name])) : members;
+  const mine = sel ? concerts.filter((c) => !outs.get(c.id)![sel.name]) : concerts;
 
   const firstName = sel ? sel.name.split(" ")[0] : "";
 
@@ -456,7 +467,7 @@ export default function ConfirmView({ token, single, allFuture, band, concerts, 
           <>
             <div className="cfm-question">Qui ets? Marca&apos;t per confirmar la teva assistència.</div>
             <div className="cfm-members">
-              {members.map((m) => {
+              {askable.map((m) => {
                 const badge = memberBadge(m);
                 return (
                   <button
@@ -542,11 +553,11 @@ export default function ConfirmView({ token, single, allFuture, band, concerts, 
             {gate === "table" && (
               <div className="cfm-table">
                 <div className="cfm-table-head">
-                  <span>{concerts.length === 1 ? "Hi seràs?" : `${concerts.length} concerts — marca si hi seràs a cadascun`}</span>
+                  <span>{mine.length === 1 ? "Hi seràs?" : `${mine.length} concerts — marca si hi seràs a cadascun`}</span>
                   {allFuture && <span>tots els propers del grup</span>}
                 </div>
-                {concerts.length === 0 && <div className="cfm-note">Ara mateix no hi ha cap concert proper per confirmar.</div>}
-                {concerts.map((c) => {
+                {mine.length === 0 && <div className="cfm-note">{concerts.length ? "No estàs a la convocatòria d'aquest concert." : "Ara mateix no hi ha cap concert proper per confirmar."}</div>}
+                {mine.map((c) => {
                   const a = answers[c.id]?.[sel.name] || "";
                   const k = kindOf(c);
                   const km = KIND_META[k];
@@ -560,9 +571,10 @@ export default function ConfirmView({ token, single, allFuture, band, concerts, 
                   // perquè es vegi a l'instant encara que no hagi arribat.
                   const attMap: Record<string, string> = { ...(c.attendance || {}) };
                   if (a) attMap[sel.name] = a; else delete attMap[sel.name];
-                  const attTotal = members.length;
-                  const attYes = members.filter((m) => attMap[m.name] === "yes").length;
-                  const attNo = members.filter((m) => attMap[m.name] === "no").length;
+                  const called = members.filter((m) => !outs.get(c.id)![m.name]);
+                  const attTotal = callupSize(diaBand, c.convocatoriaExcluded, c.formationId ? formations.find((f) => f.id === c.formationId)?.slots : null, c.formationAssignments).total;
+                  const attYes = called.filter((m) => attMap[m.name] === "yes").length;
+                  const attNo = called.filter((m) => attMap[m.name] === "no").length;
                   const attYesPct = attTotal ? (attYes / attTotal) * 100 : 0;
                   const attNoPct = attTotal ? (attNo / attTotal) * 100 : 0;
                   const showButtons = !a;

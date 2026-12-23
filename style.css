@@ -892,6 +892,7 @@ body:has(.event-preview) { overflow: hidden; }
 .cf-confirm-modal { width: 320px; text-align: center; }
 .cf-confirm-message { font-size: 14px; color: var(--text); margin-bottom: 18px; }
 .cf-confirm-actions { justify-content: center; margin-top: 0; }
+.modal .cf-confirm-title:has(+ .cf-confirm-save) { margin-bottom: 18px; }
 .modal.band-edit-modal { width: 620px; max-width: 95vw; }
 .modal.narrow { width: 400px; }
 .modal.edit-profile-modal { width: 640px; max-width: 95vw; }
@@ -1296,7 +1297,7 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .rs-phase-hl-btn.on { color: var(--accent-text); background: color-mix(in oklab, var(--accent) 22%, transparent); }
 .rs-phase-row .field-input.rs-phase-hl, .rs-phase-row.hl .rs-time-box { font-weight: 700; }
 /* Fase ressaltada: tota la fila, del lila de l'app. */
-.rs-phase-row.hl .field-input { color: var(--accent-text); border-color: color-mix(in oklab, var(--accent) 55%, transparent); background: color-mix(in oklab, var(--accent) 16%, transparent); }
+.rs-phase-row.hl .field-input { color: var(--accent-text); }
 .rs-time-pair { display: flex; align-items: center; }
 .rs-time-box { width: 100%; min-width: 0; color-scheme: dark; font-family: inherit; }
 .rs-time-box::-webkit-calendar-picker-indicator {
@@ -8589,6 +8590,7 @@ button.te-place:hover b { color: var(--accent-text); }
 .trip-plan:focus-visible { outline: 2px solid var(--text-faint); outline-offset: 2px; }
 .trip-plan:disabled { cursor: default; opacity: 0.6; }
 .trip-plan svg { width: 18px; height: 18px; flex: none; }
+.gig-trips > .trip-plan { margin-block: 4px 10px; }
 /* Afegir un vehicle: es pot tornar enrere. */
 .te-progress-go { all: unset; display: contents; cursor: pointer; }
 .te-progress li:has(.te-progress-go) { cursor: pointer; }
@@ -9044,6 +9046,7 @@ button.te-place:hover b { color: var(--accent-text); }
 .cd-exp-name { font-size: 14.5px; font-weight: 600; overflow-wrap: anywhere; }
 .cd-exp-payer { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12.5px; }
 .cd-exp-row strong { font-variant-numeric: tabular-nums; }
+.cd-exp-row .cd-split-num { flex: none; width: 104px; }
 .cd-exp-payer .cd-dropdown, .cd-exp-payer .cd-dropdown:has(.field-input) { width: auto; }
 .cd-exp-payer .cd-dropdown-trigger { width: auto; height: 28px; padding: 0 10px; margin: 0; font-size: 12.5px; border-radius: 999px; }
 .cd-exp-payer .cd-dropdown-menu { right: auto; width: max-content; min-width: 100%; }
@@ -9081,7 +9084,7 @@ button.te-place:hover b { color: var(--accent-text); }
 .concert-detail .gig-trips { margin-top: 0; }
 /* A l'escriptori, els viatges al 60% i centrats; el mapa, a tota l'amplada. */
 @media (min-width: 641px) {
-  .concert-detail .gig-trips > :not(.trip-map-box, .trip-map-live) { width: 60%; min-width: min(100%, 460px); box-sizing: border-box; align-self: center; }
+  .concert-detail .gig-trips > :not(.trip-map-box, .trip-map-live, .trip-plan) { width: 60%; min-width: min(100%, 460px); box-sizing: border-box; align-self: center; }
 }
 
 @media (max-width: 900px) {

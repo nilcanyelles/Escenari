@@ -34,8 +34,10 @@ import { createAttendanceLinkAction, listAttendanceLinkConcertsAction } from "@/
 import AttendanceLinkModal, { type AttendanceLinkIntent } from "@/components/AttendanceLinkModal";
 import type { AttendanceLinkConcert } from "@/app/conf/actions";
 import { publishBackupRequestAction, setBackupRequestStatusAction, saveDefaultPayoutSplitAction, respondBackupApplicationAction } from "@/app/(app)/grup/actions";
+import { calledPeople, callupSize, excludedAfterFormation, excludedNames } from "@/lib/callup";
+import { defaultShare, shareOut } from "@/lib/payouts";
 import { EXPENSE_PAYER_LABELS, type Transaction, type ExpensePayer } from "@/lib/finance";
-import { saveTransactionAction, deleteTransactionAction, setTransactionPayerAction } from "@/app/(app)/estadistiques/finance-actions";
+import { saveTransactionAction, setTransactionAmountAction, deleteTransactionAction, setTransactionPayerAction } from "@/app/(app)/estadistiques/finance-actions";
 import TripsPanel from "@/components/TripsPanel";
 import RouteSheetEditor from "@/components/RouteSheetEditor";
 import FoldPanel from "@/components/FoldPanel";
@@ -270,21 +272,6 @@ function PayoutDonut({ segments, total }: { segments: { color: string; amount: n
     </svg>
   );
 }
-// "pool" és els diners de veres a repartir (el net); "agencyBasis" és sobre
-// què es calcula el tall de l'agència (el mateix net, o el brut si no
-// assumeix despeses) — quan difereixen, la resta absorbeix la diferència.
-function agencyDefaultSplit(otherNames: string[], pool: number, agencyBasis: number = pool): Record<string, number> {
-  const out: Record<string, number> = {};
-  const agencyCents = Math.round((AGENCY_DEFAULT_PCT / 100) * toCents(agencyBasis));
-  out[AGENCY_PAYOUT_NAME] = agencyCents / 100;
-  const restCents = toCents(pool) - agencyCents;
-  if (otherNames.length) {
-    const per = Math.floor(restCents / otherNames.length);
-    otherNames.forEach((n, i) => { out[n] = (per + (i === 0 ? restCents - per * otherNames.length : 0)) / 100; });
-  }
-  return out;
-}
-
 // Desplegable propi (no un <select> natiu) perquè el menú surti sempre just
 // a sota de la casella i amb la seva mateixa amplada — el navegador decideix
 // això tot sol en un <select> natiu i no es pot forçar amb CSS.
@@ -541,7 +528,18 @@ export default function ConcertDetailView({
       return next.size === prev.size ? prev : next;
     });
   }, [expenseList]);
-  const visibleExpenseList = expenseList.filter((t) => !deletedExpenseIds.has(t.id));
+  // Imports canviats a la taula: el nou es veu (i es compta) a l'acte, sense
+  // esperar que torni del servidor.
+  const [expenseAmounts, setExpenseAmounts] = useState<Record<string, number>>({});
+  const [expenseDraft, setExpenseDraft] = useState<{ id: string; value: string } | null>(null);
+  useEffect(() => {
+    setExpenseAmounts((prev) => {
+      const left = Object.entries(prev).filter(([id, v]) => expenseList.some((t) => t.id === id && t.amount !== v));
+      return left.length === Object.keys(prev).length ? prev : Object.fromEntries(left);
+    });
+  }, [expenseList]);
+  const visibleExpenseList = expenseList.filter((t) => !deletedExpenseIds.has(t.id))
+    .map((t) => (expenseAmounts[t.id] === undefined ? t : { ...t, amount: expenseAmounts[t.id] }));
   const expenseSplit = splitExpenses(visibleExpenseList, agencyAssumesExpenses);
   // Cost real del bolo: tot menys el que paga algú altre.
   const totalExpenses = expenseSplit.agencia + expenseSplit.grup + expenseSplit.ambdos;
@@ -569,6 +567,23 @@ export default function ConcertDetailView({
     }
     router.refresh();
   }
+  // En sortir de la casella (o amb Retorn). Buida o a zero, torna a l'import que hi havia.
+  async function commitExpenseAmount(t: Transaction) {
+    const amount = expenseDraft?.id === t.id ? parseInt(expenseDraft.value, 10) || 0 : 0;
+    setExpenseDraft(null);
+    if (amount <= 0 || amount === t.amount) return;
+    setExpenseAmounts((prev) => ({ ...prev, [t.id]: amount }));
+    setExpenseSaving(true);
+    try {
+      await setTransactionAmountAction(t.id, amount);
+      router.refresh();
+    } catch {
+      setExpenseAmounts((prev) => { const n = { ...prev }; delete n[t.id]; return n; });
+      alert("No s'ha pogut desar l'import. Torna-ho a provar.");
+    } finally {
+      setExpenseSaving(false);
+    }
+  }
   async function changeExpensePayer(id: string, payer: ExpensePayer) {
     await setTransactionPayerAction(id, payer);
     router.refresh();
@@ -591,35 +606,13 @@ export default function ConcertDetailView({
     // caixet abans de res; les del grup, del que es reparteixen músics i crew.
     const exp0 = splitExpenses(expenseList, concert.agencyAssumesExpenses !== false);
     const sharedNet0 = Math.max(0, (concert.amount || 0) - exp0.ambdos);
-    const groupPool0 = Math.max(0, sharedNet0 - exp0.grup);
-    const split = band?.defaultPayoutSplit;
-    if (split && Object.keys(split).length) {
-      const out: Record<string, number> = {};
-      Object.entries(split).forEach(([n, pct]) => { out[n] = round2((pct / 100) * groupPool0); });
-      return out;
-    }
-    // Amb una formació concreta assignada, el repartiment predeterminat
-    // segueix qui hi ha quedat assignat a cada plaça, no tota l'assistència.
-    const initialFormation = concert.formationId ? formations.find((f) => f.id === concert.formationId) : null;
-    const initialAttending: string[] = [];
-    if (initialFormation) {
-      initialFormation.slots.forEach((s) => {
-        const name = concert.formationAssignments?.[s.id];
-        if (name) initialAttending.push(name);
-      });
-    } else {
-      (band?.members || []).forEach((m) => {
-        if (concert.attendance?.[m.name] === "no") {
-          const sub = concert.substitutes?.[m.name];
-          if (sub) initialAttending.push(sub);
-        } else {
-          initialAttending.push(m.name);
-        }
-      });
-    }
-    const otherNames = [...initialAttending, ...(band?.crew || []).map((m) => m.name)];
-    return agencyDefaultSplit(otherNames, groupPool0, sharedNet0);
+    const agency0 = round2(((concert.agencyPct ?? AGENCY_DEFAULT_PCT) / 100) * sharedNet0);
+    const slots0 = concert.formationId ? formations.find((f) => f.id === concert.formationId)?.slots : null;
+    const names0 = calledPeople(band, concert, slots0, concert.formationAssignments).map((p) => p.name);
+    return { ...defaultShare(names0, Math.max(0, sharedNet0 - agency0 - exp0.grup), band), [AGENCY_PAYOUT_NAME]: agency0 };
   });
+  const splitSavedRef = useRef(Object.keys(concert.payouts || {}).some((n) => n !== AGENCY_PAYOUT_NAME));
+  const splitFollowsRef = useRef(false); // ha canviat perquè ha canviat la convocatòria
   const [payoutsSaving, setPayoutsSaving] = useState(false);
   const [savingDefaultSplit, setSavingDefaultSplit] = useState(false);
   const [defaultSplitSaved, setDefaultSplitSaved] = useState(false);
@@ -735,7 +728,7 @@ export default function ConcertDetailView({
   const venueColor = bandColor("venue:" + (cf.venue || "?"));
   const sc = statusColors(cf.status);
 
-  const liveConcert: Concert = { ...concert, ...cf, amount: parseInt(cf.amount, 10) || 0, status: cf.status as Concert["status"], attendance: attendance as Concert["attendance"], substitutes, noSubstitute, convocatoriaExcluded, contact, canAnnounce: cf.canAnnounce as Concert["canAnnounce"], ticketType: cf.ticketType as Concert["ticketType"], routeSheet: liveRs ?? concert.routeSheet };
+  const liveConcert: Concert = { ...concert, ...cf, amount: parseInt(cf.amount, 10) || 0, status: cf.status as Concert["status"], attendance: attendance as Concert["attendance"], substitutes, noSubstitute, convocatoriaExcluded, formationId, formationAssignments, contact, canAnnounce: cf.canAnnounce as Concert["canAnnounce"], ticketType: cf.ticketType as Concert["ticketType"], routeSheet: liveRs ?? concert.routeSheet };
   // Amb el tipus triat ara mateix (pot ser que encara no hagi tornat del servidor).
   const info = infoCompletion({ ...liveConcert, kind: kind as Concert["kind"] }, { amountFilled: cf.amount.trim() !== "" });
   const rsPercent = rsCompletionPercent(liveConcert);
@@ -767,15 +760,18 @@ export default function ConcertDetailView({
   // Qui surti també a músics no es torna a comptar a crew (assistència,
   // "Integrants"...) — un tècnic que també toca només compta un cop.
   const crew = (band?.crew || []).filter((c) => !members.some((m) => normalize(m.name) === normalize(c.name)));
-  // Només per mostrar a la pestanya de Convocatòria: els exclosos d'aquest
-  // bolo van al final (entre ells, mateix ordre de sempre), per no haver
-  // de buscar-los enmig dels convocats. No toca l'ordre de "members"/"crew"
-  // que es fa servir a la resta (repartiment, etc.).
-  // Fora de la convocatòria: a baix i apagats. Qui ha dit que no (als bolos
-  // d'abans amb formació també hi quedava marcat) es veu com un «no» normal.
-  const isOut = (name: string) => !!convocatoriaExcluded[name] && !(formationId && attendance[name] === "no");
-  const sortedMembers = [...members].sort((a, b) => Number(isOut(a.name)) - Number(isOut(b.name)));
+  // Qui queda fora d'aquest bolo: els que s'han tret a mà i, amb una formació
+  // triada, els músics que no hi tenen plaça (vegeu lib/callup).
+  const activeSlots = formationId ? formations.find((f) => f.id === formationId)?.slots || null : null;
+  const outNames = excludedNames(band, convocatoriaExcluded, activeSlots, formationAssignments);
+  const isOut = (name: string) => !!outNames[name];
+  // Els de fora van a baix i apagats. Mentre hi ha places buides, qui en pot
+  // omplir una no es mou de lloc, perquè la llista no salti en anar triant.
+  const openInstruments = new Set((activeSlots || []).filter((s) => !formationAssignments[s.id]).map((s) => s.instrument.toLowerCase()));
+  const canFill = (m: (typeof members)[number]) => instrumentsFor(m).some((i) => openInstruments.has(i.toLowerCase()));
+  const sortedMembers = [...members].sort((a, b) => Number(isOut(a.name) && !canFill(a)) - Number(isOut(b.name) && !canFill(b)));
   const sortedCrew = [...crew].sort((a, b) => Number(isOut(a.name)) - Number(isOut(b.name)));
+  const callup = callupSize(band, convocatoriaExcluded, activeSlots, formationAssignments);
   const backups = band?.backups || [];
 
   // Ja no es desa sol: només apunta l'últim estat (informació + assistència
@@ -803,12 +799,16 @@ export default function ConcertDetailView({
         bandName: concert.bandName,
         date: p.next.date, time: p.next.time, exactTime: p.next.exactTime, venue: p.next.venue, city: p.next.city, address: p.next.address,
         festaEntitat: p.next.festaEntitat, amount: parseInt(p.next.amount, 10) || 0, status: p.next.status,
-        attendance: p.att, substitutes: p.subs, substituteConfirmed: p.subConfirmed, noSubstitute: p.noSubs, convocatoriaExcluded: p.excl, contact: p.cont,
+        attendance: p.att, substitutes: p.subs, substituteConfirmed: p.subConfirmed, noSubstitute: p.noSubs, convocatoriaExcluded: { ...p.excl, ...excludedNames(band, p.excl, p.fId ? formations.find((f) => f.id === p.fId)?.slots : null, p.fAssign) }, contact: p.cont,
         formationId: p.fId, formationAssignments: p.fAssign,
         canAnnounce: p.next.canAnnounce as Concert["canAnnounce"], announceAfter: p.next.announceAfter,
         ticketType: p.next.ticketType as Concert["ticketType"],
         skipDefaults: true,
       });
+      // Si no hi havia cap repartiment desat, no cal: el predeterminat ja surt
+      // de qui està convocat.
+      if (splitFollowsRef.current && splitSavedRef.current) await savePayoutsAction(concert.id, payouts);
+      splitFollowsRef.current = false;
       pendingSaveRef.current = null;
       setDirty(false);
       setSaving(false);
@@ -869,15 +869,21 @@ export default function ConcertDetailView({
     setVenuePointAction(concert.id, point).catch(() => {});
   }
 
+  // Torna algú a la convocatòria encara que no tingui plaça a la formació.
+  function calledBack(name: string) {
+    const excl = { ...convocatoriaExcluded };
+    if (Object.values(formationAssignments).some(Boolean) && members.some((m) => m.name === name)) excl[name] = false; else delete excl[name];
+    return excl;
+  }
+
   function setAttendanceFor(name: string, val: "yes" | "no" | null) {
     const att = { ...attendance };
     if (val === null) delete att[name]; else att[name] = val;
     setAttendance(att);
     // Respondre (sí o no) és estar convocat: qui diu que no continua a la
     // llista, amb la casella del suplent, hi hagi o no una formació triada.
-    if (convocatoriaExcluded[name]) {
-      const excl = { ...convocatoriaExcluded };
-      delete excl[name];
+    if (isOut(name)) {
+      const excl = calledBack(name);
       setConvocatoriaExcluded(excl);
       schedulePersist(cf, att, substitutes, noSubstitute, excl);
       return;
@@ -896,10 +902,7 @@ export default function ConcertDetailView({
     // anterior — cal tornar a marcar el tick per a la persona nova.
     const subConfirmed = { ...substituteConfirmed };
     if (subConfirmed[name]) { delete subConfirmed[name]; setSubstituteConfirmed(subConfirmed); }
-    // Bolos d'abans: amb formació, qui deia que no quedava fora de la convocatòria.
-    let excl = convocatoriaExcluded;
-    if (sub && excl[name]) { excl = { ...excl }; delete excl[name]; setConvocatoriaExcluded(excl); }
-    schedulePersist(cf, attendance, subs, noSubs, excl, contact, subConfirmed);
+    schedulePersist(cf, attendance, subs, noSubs, convocatoriaExcluded, contact, subConfirmed);
   }
 
   function toggleSubConfirmed(name: string) {
@@ -912,11 +915,32 @@ export default function ConcertDetailView({
   // Treu (o torna a afegir) un membre de la convocatòria d'aquest concert
   // en concret — mai del grup: només es desactiva visualment i queda fora
   // del recompte de la capçalera per a aquest bolo.
+  // Qui tenia plaça a la formació la deixa lliure.
   function setExcludedFor(name: string, excluded: boolean) {
-    const excl = { ...convocatoriaExcluded };
-    if (excluded) excl[name] = true; else delete excl[name];
+    if (!excluded) {
+      const excl = calledBack(name);
+      setConvocatoriaExcluded(excl);
+      schedulePersist(cf, attendance, substitutes, noSubstitute, excl);
+      return;
+    }
+    const assign = Object.fromEntries(Object.entries(formationAssignments).filter(([, n]) => normalize(n) !== normalize(name)));
+    const changed = Object.keys(assign).length !== Object.keys(formationAssignments).length;
+    const excl = { ...(changed ? excludedAfterFormation(band, convocatoriaExcluded, activeSlots, formationAssignments, assign) : convocatoriaExcluded), [name]: true };
+    setFormationAssignments(assign);
     setConvocatoriaExcluded(excl);
-    schedulePersist(cf, attendance, substitutes, noSubstitute, excl);
+    schedulePersist(cf, attendance, substitutes, noSubstitute, excl, contact, substituteConfirmed, formationId, assign);
+  }
+
+  // Qui ocupa cada plaça de la formació. Els músics que no en tenen queden
+  // fora de la convocatòria a l'acte, i tot el que en depèn (recomptes,
+  // desplaçaments, repartiment) els segueix.
+  function commitFormation(id: string | null, assign: Record<string, string>) {
+    const slots = id ? formations.find((f) => f.id === id)?.slots : null;
+    const excl = excludedAfterFormation(band, convocatoriaExcluded, slots, formationAssignments, assign);
+    setFormationId(id);
+    setFormationAssignments(assign);
+    setConvocatoriaExcluded(excl);
+    schedulePersist(cf, attendance, substitutes, noSubstitute, excl, contact, substituteConfirmed, id, assign);
   }
 
   // Triar una formació nova sempre comença sense ningú assignat — qui toca
@@ -924,9 +948,7 @@ export default function ConcertDetailView({
   // músics de sota (vegeu assignSlot), o d'un sol cop amb "Assignació
   // automàtica" (vegeu fillEmptySlots).
   function setFormation(id: string | null) {
-    setFormationId(id);
-    setFormationAssignments({});
-    schedulePersist(cf, attendance, substitutes, noSubstitute, convocatoriaExcluded, contact, substituteConfirmed, id, {});
+    commitFormation(id, {});
   }
   // Botó "Assignació automàtica": només omple les places que encara estan
   // buides (mai toca ni treu les que ja s'havien assignat a mà) amb qui ja
@@ -946,8 +968,7 @@ export default function ConcertDetailView({
       );
       if (person) { next[s.id] = person.name; used.add(normalize(person.name)); }
     });
-    setFormationAssignments(next);
-    schedulePersist(cf, attendance, substitutes, noSubstitute, convocatoriaExcluded, contact, substituteConfirmed, formationId, next);
+    commitFormation(formationId, next);
   }
   // Clicar l'instrument il·luminat d'un músic l'assigna a la primera plaça
   // lliure d'aquell instrument (traient-lo abans de qualsevol altra plaça
@@ -962,8 +983,7 @@ export default function ConcertDetailView({
       const openSlot = f.slots.find((s) => s.instrument.toLowerCase() === instrument.toLowerCase() && !next[s.id]);
       if (openSlot) next[openSlot.id] = personName;
     }
-    setFormationAssignments(next);
-    schedulePersist(cf, attendance, substitutes, noSubstitute, convocatoriaExcluded, contact, substituteConfirmed, formationId, next);
+    commitFormation(formationId, next);
   }
   // Una plaça que es queda buida (ningú confirmat que toqui aquell
   // instrument) es pot omplir directament amb un suplent escrit a la pròpia
@@ -971,8 +991,7 @@ export default function ConcertDetailView({
   function setSlotSubstitute(slotId: string, name: string) {
     const next = { ...formationAssignments };
     if (name) next[slotId] = name; else delete next[slotId];
-    setFormationAssignments(next);
-    schedulePersist(cf, attendance, substitutes, noSubstitute, convocatoriaExcluded, contact, substituteConfirmed, formationId, next);
+    commitFormation(formationId, next);
   }
   function setContactField(field: keyof Concert["contact"], v: string) {
     const next = { ...contact, [field]: v };
@@ -993,42 +1012,11 @@ export default function ConcertDetailView({
   // doble paper (músic i crew alhora), hi surt un sol cop amb tots els seus
   // rols junts en comptes de repetit; si el substitueix un suplent, el
   // suplent hi entra amb l'instrument/càrrec de qui substitueix.
+  // Amb una formació, primer hi surt qui té plaça (vegeu calledPeople).
   const bandPersonInfo = useMemo(() => {
-    const order: string[] = [];
-    const roleLabelsByName: Record<string, string[]> = {};
-    const addEntry = (name: string, roleLabel: string) => {
-      if (!roleLabelsByName[name]) { roleLabelsByName[name] = []; order.push(name); }
-      if (roleLabel && !roleLabelsByName[name].includes(roleLabel)) roleLabelsByName[name].push(roleLabel);
-    };
-    const process = (list: { name: string; role: string; instruments?: string[] }[]) => {
-      list.forEach((m) => {
-        if (convocatoriaExcluded[m.name]) return;
-        const roleLabel = m.instruments?.length ? m.instruments.join(", ") : m.role || "";
-        if (attendance[m.name] === "no") {
-          const sub = substitutes[m.name];
-          if (sub) {
-            addEntry(sub, roleLabel);
-            addEntry(sub, `substitut de ${m.name}`);
-          }
-        } else {
-          addEntry(m.name, roleLabel);
-        }
-      });
-    };
-    // Amb una formació concreta assignada, el repartiment segueix qui hi ha
-    // quedat assignat a cada plaça (no tota l'assistència del grup).
-    const activeFormation = formationId ? formations.find((f) => f.id === formationId) : null;
-    if (activeFormation) {
-      activeFormation.slots.forEach((s) => {
-        const name = formationAssignments[s.id];
-        if (name) addEntry(name, s.instrument);
-      });
-    } else {
-      process(members);
-    }
-    process(crew);
-    return { order, roleLabelsByName };
-  }, [members, crew, attendance, substitutes, convocatoriaExcluded, formationId, formationAssignments, formations]);
+    const list = calledPeople(band, { attendance, substitutes, convocatoriaExcluded }, activeSlots, formationAssignments);
+    return { order: list.map((p) => p.name), roleLabelsByName: Object.fromEntries(list.map((p) => [p.name, p.roles])) as Record<string, string[]> };
+  }, [band, attendance, substitutes, convocatoriaExcluded, activeSlots, formationAssignments]);
 
   const amountNum = parseInt(cf.amount, 10) || 0;
   // Base de la comissió de l'agència: el caixet menys les despeses
@@ -1065,6 +1053,17 @@ export default function ConcertDetailView({
   // l'agència.
   const bandNames = bandPersonInfo.order;
   const bandPool = Math.max(0, sharedNet - agencyAmt - expenseSplit.grup);
+  const namesKey = bandNames.join("\n");
+  const prevNamesRef = useRef(namesKey);
+  // El pes de cadascú, també el dels que ara són fora: si tornen a la
+  // convocatòria, recuperen la seva proporció.
+  const splitWeightsRef = useRef(payouts);
+  function rememberSplit(next: Record<string, number>) {
+    const old = splitWeightsRef.current;
+    const sum = (o: Record<string, number>) => bandNames.reduce((t, n) => t + (o[n] || 0), 0);
+    const scale = sum(old) > 0 && sum(next) > 0 ? sum(next) / sum(old) : 1;
+    splitWeightsRef.current = { ...Object.fromEntries(Object.entries(old).map(([n, v]) => [n, v * scale])), ...next };
+  }
   const bandTotal = bandNames.reduce((s, n) => s + (payouts[n] || 0), 0);
 
   // Editar l'import a mà de l'agència en realitat fixa un nou % (el que
@@ -1091,10 +1090,12 @@ export default function ConcertDetailView({
     bandNames.forEach((n, i) => { next[n] = (per + (i === 0 ? totalCents - per * bandNames.length : 0)) / 100; });
     setPayouts(next);
     setEditedPayoutNames(new Set());
+    rememberSplit(next);
     persistPayouts(next);
   }
 
   async function persistPayouts(next: Record<string, number>) {
+    splitSavedRef.current = true;
     setPayoutsSaving(true);
     await savePayoutsAction(concert.id, next);
     router.refresh();
@@ -1131,6 +1132,7 @@ export default function ConcertDetailView({
     if (prevPool === bandPool || !bandNames.length) return;
     const next = redistributeAmongFree(editedPayoutNames);
     setPayouts(next);
+    rememberSplit(next);
     persistPayouts(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bandPool]);
@@ -1142,6 +1144,7 @@ export default function ConcertDetailView({
   // hi torni a cabre exactament — mantenint els % relatius de cadascú
   // entre ells, mai deixant-ho "per sobre" del pressupost.
   useEffect(() => {
+    if (prevNamesRef.current !== namesKey) return; // ja ho torna a repartir l'efecte de sota
     if (!bandNames.length || bandTotal <= bandPool + 0.01 || bandTotal <= 0) return;
     const scale = bandPool / bandTotal;
     const next: Record<string, number> = { ...payouts };
@@ -1157,6 +1160,20 @@ export default function ConcertDetailView({
     persistPayouts(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bandTotal, bandPool]);
+
+  // Quan canvia qui està convocat (per la formació, a mà o perquè algú diu que
+  // no), el repartiment el segueix: qui queda fora ja no hi té import i el
+  // total es torna a repartir entre els que hi van, amb les proporcions que
+  // tenien. Es desa amb la convocatòria, no abans (vegeu saveNow).
+  useEffect(() => {
+    if (prevNamesRef.current === namesKey) return;
+    prevNamesRef.current = namesKey;
+    const fixedNames = bandNames.filter((n) => editedPayoutNames.has(n));
+    const fixed = fixedNames.length < bandNames.length ? Object.fromEntries(fixedNames.map((n) => [n, payouts[n] || 0])) : {};
+    setPayouts({ [AGENCY_PAYOUT_NAME]: agencyAmt, ...shareOut(bandNames, bandPool, splitWeightsRef.current, fixed) });
+    splitFollowsRef.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [namesKey]);
 
   // En editar l'import (o el %, que passa per aquí igual un cop convertit a
   // €) d'un músic o d'algú de la crew, la resta del bandPool es reparteix
@@ -1192,6 +1209,7 @@ export default function ConcertDetailView({
     newEdited.add(name);
     const next = redistributeAmongFree(newEdited, { [name]: value });
     setPayouts(next);
+    rememberSplit(next);
     setEditedPayoutNames(newEdited);
   }
   // ---- Facturació ----
@@ -1302,7 +1320,7 @@ export default function ConcertDetailView({
     />
   );
   // En gran, la població; al costat, el grup; a sota, el títol.
-  const convActive = [...members, ...crew].filter((p) => !convocatoriaExcluded[p.name]);
+  const convActive = [...members, ...crew].filter((p) => !isOut(p.name));
   const convYes = convActive.filter((p) => attendance[p.name] === "yes").length;
   // Tipus d'esdeveniment, com l'estat: només es veu el triat i es canvia des
   // del desplegable. Tipus i estat junts: a l'escriptori, a la dreta del
@@ -1324,7 +1342,7 @@ export default function ConcertDetailView({
   const tabBadge: Partial<Record<string, string>> = {
     info: `${info.percent}%`,
     ruta: `${rsPercent}%`,
-    assistencia: convActive.length ? `${convYes}/${convActive.length}` : "",
+    assistencia: callup.total ? `${convYes}/${callup.total}` : "",
     facturacio: totalExpenses ? formatCurrency(totalExpenses) : "",
   };
   // Les pestanyes amb un 95 % o més es ressalten en lila.
@@ -1412,15 +1430,7 @@ export default function ConcertDetailView({
         )}
         <button type="button" className="cd-att-exclude-btn" title={excluded ? "Torna a la convocatòria" : "Treu de la convocatòria d'aquest bolo"}
           aria-label={excluded ? `Torna ${name} a la convocatòria` : `Treu ${name} de la convocatòria`}
-          onClick={() => {
-            // Treure algú que havia dit que no: la resposta també marxa.
-            if (!excluded && formationId && att === "no") {
-              const nextAtt = { ...attendance }; delete nextAtt[name];
-              const excl = { ...convocatoriaExcluded, [name]: true };
-              setAttendance(nextAtt); setConvocatoriaExcluded(excl);
-              schedulePersist(cf, nextAtt, substitutes, noSubstitute, excl);
-            } else setExcludedFor(name, !excluded);
-          }}>
+          onClick={() => setExcludedFor(name, !excluded)}>
           {excluded ? (
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
           ) : (
@@ -1651,7 +1661,7 @@ export default function ConcertDetailView({
               return (
                 <>
                   <div className="t-dim" style={{ fontSize: 11.5, margin: "6px 0 10px" }}>
-                    Clica l&apos;instrument il·luminat d&apos;un músic per assignar-lo a una plaça, o escriu un suplent directament a la casella buida — &quot;Assignació automàtica&quot; només omple les places que encara quedin lliures.
+                    Clica l&apos;instrument il·luminat d&apos;un músic per assignar-lo a una plaça, o escriu un suplent directament a la casella buida — &quot;Assignació automàtica&quot; només omple les places que encara quedin lliures. Els músics sense plaça queden fora de la convocatòria.
                   </div>
                   <div className="cd-formation-slots-row">
                     {f.slots.map((s) => {
@@ -1691,22 +1701,20 @@ export default function ConcertDetailView({
         <div className="cd-fsec-head">
           <FoldTitle>Músics</FoldTitle>
           <div className="cd-fsec-tools">
-            {linkedMembers.some((lm) => attendance[lm.memberName] !== "yes" && attendance[lm.memberName] !== "no") && (
+            {linkedMembers.some((lm) => !isOut(lm.memberName) && attendance[lm.memberName] !== "yes" && attendance[lm.memberName] !== "no") && (
               <button
                 type="button" className="btn-outline" disabled={!emailReady || nudging}
                 title={emailReady ? "Correu als membres amb compte que encara no han respost" : "Configura RESEND_API_KEY per enviar correus"}
                 onClick={async () => {
                   setNudging(true);
-                  const res = await nudgeAttendanceAction(concert.id);
+                  const res = await nudgeAttendanceAction(concert.id, convActive.map((p) => p.name));
                   setNudgeResult(res.ok ? `${res.sent} recordatoris enviats ✓` : res.error || "error");
                   setNudging(false);
                 }}
               >{nudgeResult || (nudging ? "Enviant…" : "Recorda-ho als pendents")}</button>
             )}
             <div className="cd-fsec-count">
-              {members.filter((m) => !convocatoriaExcluded[m.name] && attendance[m.name] === "yes").length}/{
-                formationId ? (formations.find((f) => f.id === formationId)?.slots.length ?? members.filter((m) => !convocatoriaExcluded[m.name]).length) : members.filter((m) => !convocatoriaExcluded[m.name]).length
-              } confirmats
+              {members.filter((m) => !isOut(m.name) && attendance[m.name] === "yes").length}/{callup.music} confirmats
             </div>
           </div>
         </div>
@@ -1733,7 +1741,7 @@ export default function ConcertDetailView({
             <div className="cd-fsec-head">
               <FoldTitle>Crew</FoldTitle>
               <div className="cd-fsec-tools cd-fsec-count">
-                {crew.filter((m) => !convocatoriaExcluded[m.name] && attendance[m.name] === "yes").length}/{crew.filter((m) => !convocatoriaExcluded[m.name]).length} confirmats
+                {crew.filter((m) => !isOut(m.name) && attendance[m.name] === "yes").length}/{crew.filter((m) => !isOut(m.name)).length} confirmats
               </div>
             </div>
             <div className="cd-fbox cd-attendance-list cd-att-table">
@@ -1784,7 +1792,7 @@ export default function ConcertDetailView({
       )}
 
       {/* Viatges */}
-      {tab === "viatges" && <TripsPanel concertId={concert.id} base={base} />}
+      {tab === "viatges" && <TripsPanel concertId={concert.id} base={base} people={kind === "bolo" ? bandPersonInfo.order : undefined} />}
 
       {/* Riders */}
       {tab === "info" && (
@@ -1903,7 +1911,15 @@ export default function ConcertDetailView({
                         {payer === "altre" && t.payerThirdParty && <span className="t-dim">{t.payerThirdParty}</span>}
                       </span>
                     </div>
-                    <strong className={payer === "altre" ? "t-dim" : ""}>{formatCurrency(t.amount)}</strong>
+                    <label className={"cd-split-num" + (payer === "altre" ? " t-dim" : "")}>
+                      <input type="number" min={0} step={1} inputMode="numeric" className="field-input cd-payout-input" title="Canvia l'import" aria-label={`Import de ${t.category}`}
+                        value={expenseDraft?.id === t.id ? expenseDraft.value : t.amount}
+                        onFocus={(e) => e.target.select()}
+                        onChange={(e) => setExpenseDraft({ id: t.id, value: e.target.value })}
+                        onBlur={() => commitExpenseAmount(t)}
+                        onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+                      <span>€</span>
+                    </label>
                     <button type="button" className="rs-param-btn danger" title="Elimina la despesa" aria-label={`Elimina la despesa ${t.category}`} onClick={() => removeExpense(t.id)}>✕</button>
                   </div>
                 );

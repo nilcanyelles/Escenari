@@ -51,7 +51,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
       `select c.id, c.date, c.time, c.venue, c.city, c.festa_entitat, c.band_name, c.status, c.kind
        from concerts c
        join band_members bm on bm.band_id = c.band_id and bm.clerk_user_id = $1
-       where c.status <> 'cancel·lat' order by c.date`,
+       where c.status <> 'cancel·lat'
+         and not (coalesce(c.kind, 'bolo') = 'bolo' and coalesce((c.convocatoria_excluded->>bm.member_name)::boolean, false))
+       order by c.date`,
       [profile.clerk_user_id]
     );
     return icsResponse(buildIcs(rows, `Bolos de ${profile.name || "Escenari"}`));

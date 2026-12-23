@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import type { Concert, Band, Formation, Person, BackupPerson } from "@/lib/types";
 import { setConvocatoriaAction } from "@/app/(app)/concerts/actions";
+import { excludedNames } from "@/lib/callup";
 import { normalize } from "@/lib/text";
 import { instrumentsFor, instrumentIconFor, personPhotoDataUri } from "@/lib/tags";
 import VerifiedTick from "@/components/VerifiedTick";
@@ -32,7 +33,8 @@ export function AttendingRows({ concert, people, backups, activeFormation, linke
     const bySlotName: Record<string, string[]> = {};
     activeFormation.slots.forEach((s) => {
       const n = (concert.formationAssignments || {})[s.id];
-      if (!n) return;
+      // Qui té plaça però ha dit que no no ve: hi surt el seu suplent, si en té.
+      if (!n || (concert.attendance || {})[n] === "no") return;
       (bySlotName[n] = bySlotName[n] || []).push(s.instrument);
     });
     Object.entries(bySlotName).forEach(([name, instruments]) => {
@@ -108,7 +110,7 @@ export default function DiaQuiVeCard({ concert, band, editable = false, linkedNa
   const [saving, setSaving] = useState(false);
   const saveTimer = useRef<number | null>(null);
 
-  const attExcluded = concert.convocatoriaExcluded || {};
+  const attExcluded = excludedNames(band, concert.convocatoriaExcluded, activeFormation?.slots, concert.formationAssignments);
   const people = [...(band?.members || []), ...(band?.crew || [])].filter((p) => !attExcluded[p.name]);
   const backups = band?.backups || [];
 

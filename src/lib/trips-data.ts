@@ -8,7 +8,7 @@ import { getTeamPhotosAndIg } from "./person-profile";
 import { defaultRouteSheet, isPlaceItem, llocKind, normalizeRouteSheet, venuePointOf, withLiveConcertStart, type RouteSheet } from "./route-sheet";
 import { geocodeCitiesCached, haversineKm, type LatLon } from "./geocode";
 import {
-  arrivalPoint, canSeeTrip, cityFactor, cleanPlace, routeVia, upgradeRoad, compareTrips, concertPeople, concertPlace, EMPTY_PLACE, isOwnVehicle, isVerified, meetingPoint,
+  arrivalPoint, canSeeTrip, cityFactor, cleanPlace, routeVia, upgradeRoad, compareTrips, concertPeople, concertPlace, EMPTY_PLACE, isOwnVehicle, isVerified, meetingPoint, onlyCalled,
   type BandTrips, type KmSource, type Trip, type TripConcert, type TripHotel, type TripPhase, type TripPlace,
 } from "./trips";
 
@@ -83,7 +83,8 @@ export async function getTripConcerts(bandId: string): Promise<TripConcert[]> {
     db().query("select members, crew from bands where id=$1", [bandId]),
     db().query(
       `select id, band_id, date, time, exact_time, venue, city, address, festa_entitat, status, kind,
-              invited, attendance, substitutes, convocatoria_excluded, route_sheet
+              invited, attendance, substitutes, convocatoria_excluded, route_sheet, formation_assignments,
+              (select f.slots from formations f where f.id = concerts.formation_id) as slots
        from concerts
        where band_id=$1 and (date >= current_date - interval '12 months'
          or id in (select from_concert_id from trips where band_id=$1 union select to_concert_id from trips where band_id=$1))
@@ -98,6 +99,7 @@ export async function getTripConcerts(bandId: string): Promise<TripConcert[]> {
     people: concertPeople(b, {
       kind: r.kind || "bolo", invited: r.invited || [], attendance: r.attendance || {},
       substitutes: r.substitutes || {}, convocatoriaExcluded: r.convocatoria_excluded || {},
+      slots: r.slots, formationAssignments: r.formation_assignments,
     }),
   }));
 }
@@ -117,7 +119,7 @@ export async function getBandTrips(bandId: string, access: BandAccess): Promise<
   const band = bandRes.rows[0];
   const people = bandRoster({ members: band?.members || [], crew: band?.crew || [] }).map((p) => p.name);
   const canEdit = access.perms.events;
-  const all = tripRes.rows.map(rowToTrip).sort(compareTrips);
+  const all = onlyCalled(tripRes.rows.map(rowToTrip).sort(compareTrips), concerts, people);
   const trips = canEdit ? all : all.filter((t) => canSeeTrip(t, concerts, people, access.memberName));
   let routes = routeRes.rows.map((r) => ({ id: r.id, bandId: r.band_id, tourId: r.tour_id || null, name: r.name }));
   let tours = tourRes.rows.map((r) => ({ id: r.id, bandId: r.band_id, name: r.name }));

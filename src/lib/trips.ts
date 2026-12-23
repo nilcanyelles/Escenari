@@ -1,6 +1,7 @@
-import type { Band } from "./types";
+import type { Band, FormationSlot } from "./types";
 import type { IconName } from "@/components/Icon";
 import { normalize } from "./text";
+import { calledPeople } from "./callup";
 import { bandRoster } from "./roster";
 import { addDays, daysBetween } from "./format";
 
@@ -412,13 +413,16 @@ export function concertPeople(
   c: {
     kind: string; invited: string[]; attendance: Record<string, string>;
     substitutes: Record<string, string>; convocatoriaExcluded: Record<string, boolean>;
+    slots?: FormationSlot[] | null; formationAssignments?: Record<string, string> | null;
   }
 ): string[] {
+  // A un bolo mana la formació, si n'hi ha (vegeu lib/callup).
+  if (c.kind === "bolo") return calledPeople(band, c, c.slots, c.formationAssignments).map((p) => p.name);
   const out: string[] = [];
   const add = (n: string) => { if (n && !out.some((x) => normalize(x) === normalize(n))) out.push(n); };
   for (const p of bandRoster(band as Band)) {
     if (c.convocatoriaExcluded[p.name]) continue;
-    if (c.kind !== "bolo" && c.invited.length && !c.invited.includes(p.name)) continue;
+    if (c.invited.length && !c.invited.includes(p.name)) continue;
     if (c.attendance[p.name] === "no") { add((c.substitutes[p.name] || "").trim()); continue; }
     add(p.name);
   }
@@ -433,6 +437,36 @@ export function tripPeople(t: Pick<Trip, "fromConcertId" | "toConcertId">, conce
   const out: string[] = [];
   ends.forEach((c) => c.people.forEach((n) => { if (!out.some((x) => normalize(x) === normalize(n))) out.push(n); }));
   return out;
+}
+
+// Els viatges només amb qui està convocat: qui ha quedat fora perd la plaça, el
+// volant i la parada on se'l recollia. A la base de dades hi continua fins que
+// es torna a desar el viatge: si torna a la convocatòria, recupera el lloc.
+export function onlyCalled(trips: Trip[], concerts: TripConcert[], everyone: string[]): Trip[] {
+  return trips.map((t) => {
+    const people = tripPeople(t, concerts, everyone);
+    const goes = (n: string) => people.some((p) => normalize(p) === normalize(n));
+    const names = [...Object.keys(t.assignments), ...t.transports.flatMap((x) => [...(x.external ? [] : [x.driver]), ...(x.seating || []), ...(x.stops || []).flatMap((s) => s.people)])];
+    if (!people.length || names.every((n) => !n || goes(n))) return t;
+    return {
+      ...t,
+      assignments: Object.fromEntries(Object.entries(t.assignments).filter(([n]) => goes(n))),
+      transports: t.transports.map((x) => ({
+        ...x,
+        driver: x.external || goes(x.driver) ? x.driver : "",
+        seating: (x.seating || []).map((n) => (n && goes(n) ? n : "")),
+        ...(x.stops ? { stops: x.stops.map((s) => ({ ...s, people: s.people.filter(goes) })) } : {}),
+      })),
+    };
+  });
+}
+
+// Les dades dels viatges amb la convocatòria d'un bolo tal com es veu a la
+// fitxa, que pot tenir canvis encara sense desar.
+export function withCallup(data: BandTrips, concertId: string, people?: string[]): BandTrips {
+  if (!people) return data;
+  const concerts = data.concerts.map((c) => (c.id === concertId ? { ...c, people } : c));
+  return { ...data, concerts, trips: onlyCalled(data.trips, concerts, data.people) };
 }
 
 export function assignmentOf(t: Pick<Trip, "assignments">, name: string): string {

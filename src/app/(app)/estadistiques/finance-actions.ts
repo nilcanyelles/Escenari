@@ -83,6 +83,19 @@ export async function setTransactionPayerAction(id: string, paidBy: string) {
   revalidatePath("/concerts");
 }
 
+// Canvia l'import d'una despesa ja desada (fitxa del concert).
+export async function setTransactionAmountAction(id: string, amount: number) {
+  const existing = (await db().query("select concert_id from transactions where id=$1", [id])).rows[0];
+  if (!existing) throw new Error("Moviment no trobat");
+  const workspaceId = await resolveTransactionWorkspace(existing.concert_id);
+  const v = Math.round(amount);
+  if (!(v > 0)) throw new Error("L'import ha de ser més gran que zero");
+  await db().query("update transactions set amount=$1 where id=$2 and workspace_id=$3", [v, id, workspaceId]);
+  revalidatePath("/estadistiques");
+  revalidatePath("/concerts");
+  revalidatePath("/artista");
+}
+
 export async function deleteTransactionAction(id: string) {
   const existing = (await db().query("select concert_id from transactions where id=$1", [id])).rows[0];
   if (!existing) return;

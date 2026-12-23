@@ -20,7 +20,8 @@ export async function GET(req: Request) {
      from concerts c
      join band_members bm on bm.band_id = c.band_id
      join profiles p on p.clerk_user_id = bm.clerk_user_id
-     where c.status='confirmat' and c.date = current_date + 1 and p.email <> ''`
+     where c.status='confirmat' and c.date = current_date + 1 and p.email <> ''
+       and not (coalesce(c.kind, 'bolo') = 'bolo' and coalesce((c.convocatoria_excluded->>bm.member_name)::boolean, false))`
   );
 
   let sent = 0;

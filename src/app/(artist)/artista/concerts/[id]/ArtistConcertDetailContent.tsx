@@ -138,7 +138,7 @@ export default async function ArtistConcertDetailContent({ id }: { id: string })
   const activeFormation = concert.formationId ? formations.find((f) => f.id === concert.formationId) : null;
   const summary = computePayouts(
     {
-      attendance: concert.attendance, substitutes: concert.substitutes,
+      attendance: concert.attendance, substitutes: concert.substitutes, convocatoriaExcluded: concert.convocatoriaExcluded,
       amount: Number(raw?.amount) || 0,
       payouts: (raw?.payouts as Record<string, number>) || {},
       agencyPct: raw?.agency_pct == null ? undefined : Number(raw.agency_pct),
@@ -156,6 +156,7 @@ export default async function ArtistConcertDetailContent({ id }: { id: string })
     <ArtistConcertDetail
       concert={concert}
       band={band}
+      slots={activeFormation?.slots}
       myName={myName}
       myAmount={myAmount}
       showFees={!!band?.showFees}
