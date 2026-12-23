@@ -153,7 +153,8 @@ export type Concert = {
   // s'hagin afegit per altres actuacions el mateix dia), editables des del
   // modal del pòster.
   posterSchedule?: { time: string; label: string; isOwn?: boolean }[];
-  riderId?: string | null;
+  riderId?: string | null; // el primer de riderIds
+  riderIds?: string[];
   setlistId?: string | null;
   kind?: "bolo" | "assaig" | "reunio" | "altre" | "premsa";
   // Cançons destacades de la setlist assignada, per a aquest concert en

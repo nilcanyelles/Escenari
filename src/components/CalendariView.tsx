@@ -19,12 +19,12 @@ import type { UnavailabilityEvent } from "@/lib/unavailability";
 
 // Tipus d'esdeveniment amb el seu color (la "Legend" del calendari).
 export const KIND_META: Record<string, { label: string; color: string; bg: string }> = {
-  bolo: { label: "Bolo", color: "oklch(0.72 0.16 290)", bg: "oklch(0.72 0.16 290 / 0.18)" },
-  assaig: { label: "Assaig", color: "oklch(0.72 0.15 155)", bg: "oklch(0.72 0.15 155 / 0.16)" },
-  reunio: { label: "Reunió", color: "oklch(0.78 0.14 70)", bg: "oklch(0.78 0.14 70 / 0.16)" },
-  altre: { label: "Altre", color: "oklch(0.72 0.12 230)", bg: "oklch(0.72 0.12 230 / 0.16)" },
+  bolo: { label: "Bolo", color: "oklch(var(--tag-l) 0.16 290)", bg: "oklch(0.72 0.16 290 / 0.18)" },
+  assaig: { label: "Assaig", color: "oklch(var(--tag-l) 0.15 155)", bg: "oklch(0.72 0.15 155 / 0.16)" },
+  reunio: { label: "Reunió", color: "oklch(var(--tag-l) 0.14 70)", bg: "oklch(0.78 0.14 70 / 0.16)" },
+  altre: { label: "Altre", color: "oklch(var(--tag-l) 0.12 230)", bg: "oklch(0.72 0.12 230 / 0.16)" },
   // Accions de premsa: entrevistes, rodes de premsa, sessions de fotos…
-  premsa: { label: "Premsa", color: "oklch(0.74 0.16 10)", bg: "oklch(0.74 0.16 10 / 0.16)" },
+  premsa: { label: "Premsa", color: "oklch(var(--tag-l) 0.16 10)", bg: "oklch(0.74 0.16 10 / 0.16)" },
 };
 export const KIND_ORDER = ["bolo", "assaig", "reunio", "premsa", "altre"];
 

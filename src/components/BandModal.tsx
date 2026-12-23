@@ -299,7 +299,7 @@ export default function BandModal({
   }
 
   const bandHue = bandColorHue(band.id);
-  const modalStyle = { background: `linear-gradient(160deg, oklch(0.32 0.1 ${bandHue} / 0.55) 0%, oklch(0.2 0.02 258) 55%), oklch(0.2 0.02 258)` };
+  const modalStyle = { background: `linear-gradient(160deg, oklch(var(--tint-l) var(--tint-c) ${bandHue} / 0.55) 0%, var(--bg-modal) 55%), var(--bg-modal)` };
 
   return (
     <div className="modal-overlay" onClick={requestClose}>

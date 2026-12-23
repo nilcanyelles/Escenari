@@ -1,5 +1,6 @@
 "use client";
 
+import FoldTitle from "@/components/FoldTitle";
 import { useCallback, useEffect, useState } from "react";
 import GigTrips from "@/components/GigTrips";
 import { getConcertTripsAction } from "@/app/(app)/rutes/actions";
@@ -21,7 +22,7 @@ export default function TripsPanel({ concertId, base = "" }: { concertId: string
   return (
     <section className="cd-fsec">
       <div className="cd-fsec-head">
-        <h2 className="cd-fsec-title">Desplaçament</h2>
+        <FoldTitle>Desplaçaments</FoldTitle>
         <div className="cd-fsec-tools">
           {/* <a> i no Link: la fitxa pot ser una finestra interceptada, que amb
               una navegació interna es quedaria oberta a sobre. */}

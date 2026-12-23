@@ -178,14 +178,14 @@ export default function ContactesView({ contacts, allBands, concertCountByPerson
                   <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
                     {c.kinds.includes("grup") ? (
                       <>
-                        {info?.isMusician && <span className="badge" style={{ background: `oklch(0.72 0.14 290 / 0.16)`, color: `oklch(0.75 0.14 290)` }}>Artista</span>}
-                        {info?.isCrew && <span className="badge" style={{ background: `oklch(0.8 0.14 70 / 0.2)`, color: `oklch(0.75 0.16 70)` }}>Crew</span>}
-                        {!info?.isMusician && !info?.isCrew && <span className="badge" style={{ background: `oklch(0.72 0.14 290 / 0.16)`, color: `oklch(0.75 0.14 290)` }}>Artista</span>}
+                        {info?.isMusician && <span className="badge" style={{ background: `oklch(0.72 0.14 290 / 0.16)`, color: `oklch(var(--tag-l) 0.14 290)` }}>Artista</span>}
+                        {info?.isCrew && <span className="badge" style={{ background: `oklch(0.8 0.14 70 / 0.2)`, color: `oklch(var(--tag-l) 0.16 70)` }}>Crew</span>}
+                        {!info?.isMusician && !info?.isCrew && <span className="badge" style={{ background: `oklch(0.72 0.14 290 / 0.16)`, color: `oklch(var(--tag-l) 0.14 290)` }}>Artista</span>}
                       </>
                     ) : (
                       c.kinds.map((k) => {
                         const meta = KIND_META[k] || { label: k, hue: 258 };
-                        return <span key={k} className="badge" style={{ background: `oklch(0.72 0.14 ${meta.hue} / 0.16)`, color: `oklch(0.75 0.14 ${meta.hue})` }}>{meta.label}</span>;
+                        return <span key={k} className="badge" style={{ background: `oklch(0.72 0.14 ${meta.hue} / 0.16)`, color: `oklch(var(--tag-l) 0.14 ${meta.hue})` }}>{meta.label}</span>;
                       })
                     )}
                   </div>

@@ -142,10 +142,10 @@ export function formatCurrency(n: number): string {
 }
 
 export function statusColors(status: string): { bg: string; color: string } {
-  if (status === "confirmat" || status === "pagada") return { bg: "oklch(0.72 0.15 155 / 0.16)", color: "oklch(0.78 0.15 155)" };
-  if (status === "pendent") return { bg: "oklch(0.78 0.15 80 / 0.16)", color: "oklch(0.82 0.15 80)" };
-  if (status === "reservat") return { bg: "oklch(0.7 0.14 230 / 0.16)", color: "oklch(0.76 0.13 230)" };
-  return { bg: "oklch(0.68 0.18 25 / 0.16)", color: "oklch(0.74 0.18 25)" };
+  if (status === "confirmat" || status === "pagada") return { bg: "oklch(0.72 0.15 155 / 0.16)", color: "oklch(var(--tag-l) 0.15 155)" };
+  if (status === "pendent") return { bg: "oklch(0.78 0.15 80 / 0.16)", color: "oklch(var(--tag-l) 0.15 80)" };
+  if (status === "reservat") return { bg: "oklch(0.7 0.14 230 / 0.16)", color: "oklch(var(--tag-l) 0.13 230)" };
+  return { bg: "oklch(0.68 0.18 25 / 0.16)", color: "oklch(var(--tag-l) 0.18 25)" };
 }
 
 // Dies transcorreguts entre dues dates (aaaa-mm-dd).

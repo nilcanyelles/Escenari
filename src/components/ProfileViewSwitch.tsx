@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { SignOutButton } from "@clerk/nextjs";
 import { IconSwap } from "@/components/RailIcons";
+import ThemeSwitch from "@/components/ThemeSwitch";
 
 // Botons que abans vivien al desplegable de l'avatar (vist a dalt a la
 // dreta): alternar entre vista de gestor/músic i tancar sessió. Ara surten
@@ -24,6 +25,7 @@ export default function ProfileViewSwitch({ switchView }: {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8, maxWidth: 320 }}>
+      <ThemeSwitch />
       {/* La guia per fer servir Escenari des de Claude o ChatGPT (src/app/ia). */}
       <Link href="/ia" className="btn-outline ia-profile-link"><Icon name="sparkles" /> Connecta amb Claude o ChatGPT</Link>
       {switchView && (

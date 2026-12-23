@@ -9,9 +9,9 @@ export default function ApplyButton({ requestId, status }: { requestId: string; 
   const [applied, setApplied] = useState(status !== null);
   const [pending, startTransition] = useTransition();
 
-  if (status === "acceptada") return <span className="badge" style={{ background: "oklch(0.72 0.15 155 / 0.16)", color: "oklch(0.78 0.15 155)" }}>acceptada ✓</span>;
+  if (status === "acceptada") return <span className="badge" style={{ background: "oklch(0.72 0.15 155 / 0.16)", color: "oklch(var(--tag-l) 0.15 155)" }}>acceptada ✓</span>;
   if (status === "rebutjada") return <span className="badge">no seleccionat</span>;
-  if (applied) return <span className="badge" style={{ background: "oklch(0.78 0.15 80 / 0.16)", color: "oklch(0.82 0.15 80)" }}>candidatura enviada</span>;
+  if (applied) return <span className="badge" style={{ background: "oklch(0.78 0.15 80 / 0.16)", color: "oklch(var(--tag-l) 0.15 80)" }}>candidatura enviada</span>;
 
   return open ? (
     <div className="apply-form">

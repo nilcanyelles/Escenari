@@ -185,7 +185,7 @@ export default function MemberProfileModal({
 
   const concertCount = concertCountByPerson[name] || 0;
   const hue = personColorHue(name);
-  const modalStyle = { background: `linear-gradient(160deg, oklch(0.32 0.1 ${hue} / 0.5) 0%, oklch(0.2 0.02 258) 55%), oklch(0.2 0.02 258)` };
+  const modalStyle = { background: `linear-gradient(160deg, oklch(var(--tint-l) var(--tint-c) ${hue} / 0.5) 0%, var(--bg-modal) 55%), var(--bg-modal)` };
 
   async function handleSave(): Promise<boolean> {
     const newName = editName.trim();

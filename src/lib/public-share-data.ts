@@ -1,3 +1,4 @@
+import { riderIdsOf } from "@/lib/rider-ids";
 import { db } from "./db";
 import { normalizeRouteSheet, type RouteSheet } from "./route-sheet";
 import type { Vehicle } from "./types";
@@ -32,7 +33,7 @@ export type PublicShareFormData = {
   };
   routeSheet: RouteSheet;
   vehicles: Vehicle[];
-  assignedRider: { name: string; publicToken: string } | null;
+  assignedRiders: { name: string; publicToken: string }[];
   agency: { name: string; logo: string } | null;
 };
 
@@ -46,11 +47,12 @@ export async function assemblePublicShareData(link: { id: string; concert_id: st
   const c = (await pool.query("select * from concerts where id=$1 and workspace_id=$2", [link.concert_id, link.workspace_id])).rows[0];
   if (!c) return null;
   const band = (await pool.query("select vehicles from bands where id=$1", [c.band_id])).rows[0];
-  // Rider assignat a aquest concert (només per veure'l — s'edita a la
+  // Riders assignats a aquest concert (només per veure'ls — s'editen a la
   // pestanya Documents del formulari normal, mai des d'aquí).
-  const rider = c.rider_id
-    ? (await pool.query("select name, public_token from riders where id=$1", [c.rider_id])).rows[0]
-    : null;
+  const riderIds = riderIdsOf(c);
+  const riders: { name: string; public_token: string }[] = riderIds.length
+    ? (await pool.query("select name, public_token from riders where id = any($1) order by array_position($1, id)", [riderIds])).rows
+    : [];
   const ws = (await pool.query("select name, logo from workspaces where id=$1", [link.workspace_id])).rows[0];
 
   await pool.query("update share_links set last_opened_at=now(), open_count = open_count + 1 where id=$1", [link.id]);
@@ -79,7 +81,7 @@ export async function assemblePublicShareData(link: { id: string; concert_id: st
     },
     routeSheet: normalizeRouteSheet(c.route_sheet as RouteSheet | null, { venue: c.venue, time: c.time }),
     vehicles: band?.vehicles || [],
-    assignedRider: rider ? { name: rider.name, publicToken: rider.public_token } : null,
+    assignedRiders: riders.map((r) => ({ name: r.name, publicToken: r.public_token })),
     agency: ws ? { name: ws.name || "", logo: ws.logo || "" } : null,
   };
 }

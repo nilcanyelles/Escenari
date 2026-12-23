@@ -4,7 +4,7 @@ import { getBands, getConcertById, getConcertsOnDate, getClientHistory, getCompa
 import { getLinkedMembers } from "@/lib/group-data";
 import { getBackupRequests } from "@/lib/group-data";
 import { getShareLinks } from "@/lib/share-data";
-import { getRiders, getSetlists, getRiderApprovals } from "@/lib/material-data";
+import { getRiders, getRiderApprovals } from "@/lib/material-data";
 import { getFormations } from "@/lib/formation-data";
 import { getTransactions } from "@/lib/finance";
 import { getTeamPhotosAndIg } from "@/lib/person-profile";
@@ -31,12 +31,11 @@ export default async function ConcertDetailContent({ id }: { id: string }) {
 
   const band = bands.find((b) => b.id === concert.bandId) || null;
   await ensureShareLinkForConcert(id, workspaceId);
-  const [linkedMembers, shareLinks, backupRequests, riders, setlists, formations, riderApprovals, transactions, clashConcerts, clientHistoryConcerts, teamPhotos] = await Promise.all([
+  const [linkedMembers, shareLinks, backupRequests, riders, formations, riderApprovals, transactions, clashConcerts, clientHistoryConcerts, teamPhotos] = await Promise.all([
     band ? getLinkedMembers(band.id) : Promise.resolve([]),
     getShareLinks(workspaceId, id),
     getBackupRequests(workspaceId, { concertId: id }),
     band ? getRiders(band.id) : Promise.resolve([]),
-    band ? getSetlists(band.id) : Promise.resolve([]),
     band ? getFormations(band.id) : Promise.resolve([]),
     getRiderApprovals(workspaceId, id),
     getTransactions(workspaceId),
@@ -85,7 +84,6 @@ export default async function ConcertDetailContent({ id }: { id: string }) {
       shareLinks={shareLinks}
       backupRequests={backupRequests}
       riders={riders}
-      setlists={setlists}
       formations={formations}
       riderApprovals={riderApprovals}
       clashes={clashes}

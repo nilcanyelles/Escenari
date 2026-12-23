@@ -98,7 +98,7 @@ export default function JoinByCode({ defaultInstruments = [], initialCode }: { d
         </button>
       </div>
       {message && (
-        <div style={{ marginTop: 8, fontSize: 13, color: message.ok ? "oklch(0.78 0.15 155)" : "var(--red)" }}>
+        <div style={{ marginTop: 8, fontSize: 13, color: message.ok ? "oklch(var(--tag-l) 0.15 155)" : "var(--red)" }}>
           {message.text}
         </div>
       )}

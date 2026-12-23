@@ -1,14 +1,16 @@
 "use client";
 
+import FoldTitle from "@/components/FoldTitle";
 import { useState } from "react";
 
 // Panell plegable: capçalera amb títol, resum (què hi ha a dins, per no
 // haver-lo d'obrir) i acció opcional a la dreta; el cos només es pinta
 // quan està obert.
-export default function FoldPanel({ id, title, summary, defaultOpen = true, action, children, className = "", variant = "fold" }: {
-  // "section": sempre obert, com un apartat de formulari (títol a fora i
+export default function FoldPanel({ id, title, summary, defaultOpen = true, action, children, className = "", variant = "fold", desktop = false }: {
+  // "section": un apartat de formulari (títol a fora i
   // el contingut dins d'una caixa) — la fitxa del bolo.
   variant?: "fold" | "section";
+  desktop?: boolean; // "section": també es plega a l'escriptori (al mòbil, sempre)
   id?: string;
   title: string;
   summary?: React.ReactNode;
@@ -22,7 +24,7 @@ export default function FoldPanel({ id, title, summary, defaultOpen = true, acti
     return (
       <section id={id} className={"cd-fsec" + (className ? " " + className : "")}>
         <div className="cd-fsec-head">
-          <h2 className="cd-fsec-title">{title}</h2>
+          <FoldTitle desktop={desktop}>{title}</FoldTitle>
           {summary && <span className="cd-fsec-count">{summary}</span>}
           {action && <div className="cd-fsec-tools">{action}</div>}
         </div>

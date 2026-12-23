@@ -1,3 +1,4 @@
+import { riderIdsOf } from "@/lib/rider-ids";
 import { db } from "./db";
 import { normalizeContact, type Person } from "./types";
 import { normalize } from "./text";
@@ -231,6 +232,7 @@ export async function getArtistConcertsFull(clerkUserId: string, opts?: { months
     routeSheet: r.route_sheet,
     payouts: r.payouts || {},
     riderId: r.rider_id || null,
+    riderIds: riderIdsOf(r),
     setlistId: r.setlist_id || null,
     kind: r.kind || "bolo",
     canAnnounce: r.can_announce === "yes" || r.can_announce === "no" ? r.can_announce : "",

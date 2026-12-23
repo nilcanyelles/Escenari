@@ -7,7 +7,7 @@ import PlaceDot, { PIN_ICONS } from "@/components/PlaceDot";
 import type { ExpressionSpecification, FilterSpecification, Map as LiveMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import TripSketch, { shortPlace } from "@/components/TripSketch";
-import { DARK_MAP } from "@/lib/map-style";
+import { DARK_MAP, LIGHT_MAP } from "@/lib/map-style";
 import { mapsHrefFor, NAV_APP_OPTIONS, readNavAppCookie } from "@/lib/nav-app";
 import { arrivalPoint, isReturn, meetingPoint, placeLabel, type Trip, type TripConcert } from "@/lib/trips";
 import type { MapSpot, TripLine } from "@/lib/trips-data";
@@ -157,8 +157,9 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
       const pad = big ? 90 : 0; // ampliat, més marge perquè els noms no quedin tallats a la vora
       const fit = lines.length ? { padding: { top: 34 + pad, bottom: 40 + pad, left: 46 + pad, right: 46 + pad }, maxZoom: 13 } : { padding: pad, maxZoom: 18 };
       overview.current = { bounds: bounds.toArray() as [[number, number], [number, number]], fit };
+      const light = document.documentElement.dataset.theme === "light";
       const m = map = live.current = new gl.Map({
-        container: box.current, style: DARK_MAP, bounds, attributionControl: false,
+        container: box.current, style: light ? LIGHT_MAP : DARK_MAP, bounds, attributionControl: false,
         fitBoundsOptions: fit,
         dragRotate: false, pitchWithRotate: false, touchPitch: false,
         // Passar-hi el dit o la roda mou la pàgina, no el mapa (ampliat, sí).
@@ -186,7 +187,7 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
         // seu color; on comparteixen carretera, el de més rang (l'anada) a sobre.
         const color = ["get", "color"] as ExpressionSpecification;
         const sorted = { ...line, "line-sort-key": ["get", "rank"] as ExpressionSpecification };
-        m.addLayer({ id: "trip-edge", type: "line", source: "trip", filter: ["get", "road"] as FilterSpecification, layout: sorted, paint: { "line-color": "#12101f", "line-width": 8 } }, "road-ref");
+        m.addLayer({ id: "trip-edge", type: "line", source: "trip", filter: ["get", "road"] as FilterSpecification, layout: sorted, paint: { "line-color": light ? "#ffffff" : "#12101f", "line-width": 8 } }, "road-ref");
         m.addLayer({ id: "trip-road", type: "line", source: "trip", filter: ["get", "road"] as FilterSpecification, layout: sorted, paint: { "line-color": color, "line-width": 4 } }, "road-ref");
         m.addLayer({ id: "trip-guess", type: "line", source: "trip", filter: ["!", ["get", "road"]] as FilterSpecification, layout: sorted, paint: { "line-color": color, "line-width": 3, "line-dasharray": [0.5, 2.2] } }, "road-ref");
         // L'actuació, en el lila dels bolos i més gran; els llocs amb icona,
@@ -211,7 +212,7 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
             "text-justify": "auto",
             "symbol-sort-key": ["case", ["get", "gig"], 0, 1],
           },
-          paint: { "text-color": "#fff", "text-halo-color": "#2a1f57", "text-halo-width": 2 },
+          paint: light ? { "text-color": "#2a1f57", "text-halo-color": "#fff", "text-halo-width": 2 } : { "text-color": "#fff", "text-halo-color": "#2a1f57", "text-halo-width": 2 },
         });
         // Lletra invisible a sobre de cada punt, perquè cap nom no s'hi posi a sota.
         m.addLayer({ id: "pin-room", type: "symbol", source: "places", layout: { "text-field": "O", "text-font": ["Noto Sans Bold"], "text-size": ["case", ["has", "icon"], 26, 17], "text-padding": 0, "text-allow-overlap": true }, paint: { "text-opacity": 0 } });

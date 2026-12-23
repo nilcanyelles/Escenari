@@ -10,7 +10,7 @@ import {
 } from "@/lib/route-sheet";
 import { saveRouteSheetAction } from "@/app/(app)/concerts/actions";
 import ContactAutocomplete from "@/components/ContactAutocomplete";
-import { PhaseHighlight } from "@/components/RouteSheetFields";
+import { AddRowBtn, PhaseHighlight } from "@/components/RouteSheetFields";
 
 type Section = "lloc" | "contacts" | "schedule" | "hospitalitat" | "tecnic";
 type DragInfo = { section: Section; index: number };
@@ -325,28 +325,28 @@ export default function RouteSheetModal({ concert, onClose, onOpenPreview, conta
         <div className="modal-form">
           <div className="rs-section-title"><SectionIcon title="Lloc" /><span>Lloc</span></div>
           <div className="rs-repeater" data-rs-section="lloc">{fieldRows("lloc", rsf.lloc)}</div>
-          <button type="button" className="rs-add-btn" onClick={() => addItem("lloc")}>+ Afegeix camp</button>
+          <AddRowBtn label="Afegeix camp" onClick={() => addItem("lloc")} />
 
           <div className="rs-section-title"><SectionIcon title="Contactes" /><span>Contactes</span></div>
           <div className="rs-repeater" data-rs-section="contacts">{contactRows}</div>
-          <button type="button" className="rs-add-btn" onClick={() => addItem("contacts")}>+ Afegeix contacte</button>
+          <AddRowBtn label="Afegeix contacte" onClick={() => addItem("contacts")} />
 
-          <div className="rs-section-title rs-phase-header">
+          <div className="rs-section-title rs-phase-header rs-phase-header-title">
             <span style={{ display: "flex", alignItems: "center", gap: 6 }}><SectionIcon title="Horaris" /><span>Horaris</span></span>
             <span className="rs-col-label">Inici</span>
             <span className="rs-col-label">Fi</span>
             <span></span>
           </div>
           <div className="rs-repeater" data-rs-section="schedule">{phaseRows}</div>
-          <button type="button" className="rs-add-btn" onClick={() => addItem("schedule")}>+ Afegeix fase</button>
+          <AddRowBtn label="Afegeix fase" onClick={() => addItem("schedule")} />
 
           <div className="rs-section-title"><SectionIcon title="Hospitalitat" /><span>Hospitalitat</span></div>
           <div className="rs-repeater" data-rs-section="hospitalitat">{regularHospRows}{hotelBlock}</div>
-          <button type="button" className="rs-add-btn" onClick={() => addItem("hospitalitat")}>+ Afegeix camp</button>
+          <AddRowBtn label="Afegeix camp" onClick={() => addItem("hospitalitat")} />
 
           <div className="rs-section-title"><SectionIcon title="Detalls tècnics" /><span>Detalls tècnics</span></div>
           <div className="rs-repeater" data-rs-section="tecnic">{fieldRows("tecnic", rsf.tecnic)}</div>
-          <button type="button" className="rs-add-btn" onClick={() => addItem("tecnic")}>+ Afegeix camp</button>
+          <AddRowBtn label="Afegeix camp" onClick={() => addItem("tecnic")} />
 
           <div className="modal-actions">
             <div className="spacer"></div>

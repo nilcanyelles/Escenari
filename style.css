@@ -22,6 +22,46 @@
   --red: oklch(0.68 0.18 25);
   --radius: 12px;
   --radius-sm: 8px;
+  /* Per als colors escrits als components (etiquetes, estats, finestres de fitxa). */
+  --bg-modal: oklch(0.2 0.02 258);
+  --bg-hover: oklch(1 0 0 / 0.1);
+  --tag-l: 0.76;
+  --tint-l: 0.32;
+  --tint-c: 0.1;
+  --agency-l: 0.88;
+}
+
+/* Mode clar (es tria al perfil personal). Aquí només hi ha els colors amb
+   nom; els que són escrits a cada regla els passa a clar postcss/mode-clar.cjs. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: oklch(0.968 0.005 280);
+  --bg-deep: oklch(1 0 0);
+  --bg-panel: oklch(0.995 0.002 280);
+  --bg-card: oklch(1 0 0);
+  --bg-card-2: oklch(0.985 0.003 280);
+  --border: oklch(0.24 0.035 275 / 0.13);
+  --border-soft: oklch(0.24 0.035 275 / 0.09);
+  --border-input: oklch(0.24 0.035 275 / 0.2);
+  --text: oklch(0.23 0.025 275);
+  --text-dim: oklch(0.34 0.022 275);
+  --text-muted: oklch(0.44 0.02 275);
+  --text-faint: oklch(0.5 0.02 275);
+  --text-fainter: oklch(0.53 0.02 275);
+  --text-ghost: oklch(0.57 0.02 275);
+  --accent: oklch(0.55 0.21 290);
+  --accent-hover: oklch(0.49 0.21 290);
+  --accent-text: oklch(0.48 0.2 290);
+  --accent-strong: oklch(0.42 0.19 290);
+  --green: oklch(0.52 0.13 155);
+  --amber: oklch(0.55 0.12 70);
+  --red: oklch(0.54 0.19 25);
+  --bg-modal: oklch(1 0 0);
+  --bg-hover: oklch(0.24 0.035 275 / 0.07);
+  --tag-l: 0.5;
+  --tint-l: 0.88;
+  --tint-c: 0.06;
+  --agency-l: 0.5;
 }
 
 * { box-sizing: border-box; }
@@ -1255,6 +1295,8 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .rs-phase-hl-btn { display: inline-flex; align-items: center; justify-content: center; }
 .rs-phase-hl-btn.on { color: var(--accent-text); background: color-mix(in oklab, var(--accent) 22%, transparent); }
 .rs-phase-row .field-input.rs-phase-hl, .rs-phase-row.hl .rs-time-box { font-weight: 700; }
+/* Fase ressaltada: tota la fila, del lila de l'app. */
+.rs-phase-row.hl .field-input { color: var(--accent-text); border-color: color-mix(in oklab, var(--accent) 55%, transparent); background: color-mix(in oklab, var(--accent) 16%, transparent); }
 .rs-time-pair { display: flex; align-items: center; }
 .rs-time-box { width: 100%; min-width: 0; color-scheme: dark; font-family: inherit; }
 .rs-time-box::-webkit-calendar-picker-indicator {
@@ -6792,17 +6834,10 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
    tot, just sota l'etiqueta. */
 .bento-next .magic-bento-card__body { align-items: flex-start; }
 .bento-next-body { display: flex; flex-direction: column; gap: 16px; width: 100%; }
-/* Aquí sí es fan servir els dos colors del grup (principal i
-   complementari) — la resta de llocs on surt .cd-poster (fitxa del
-   concert, vista del dia, confirmació pública) es queden amb el sol
-   --band-accent d'abans. */
-.bento-next-poster {
-  margin: 0; cursor: default; animation: bentoNextPosterIn 0.32s ease;
-  background:
-    radial-gradient(120% 160% at 20% 0%, color-mix(in oklab, var(--band-accent, #8b7bff) 34%, transparent), transparent 55%),
-    radial-gradient(120% 160% at 90% 100%, color-mix(in oklab, var(--band-accent-2, var(--band-accent, #8b7bff)) 26%, transparent), transparent 60%),
-    var(--bg-card);
-}
+/* Un bolo desplegat a l'inici del grup: capçalera de fitxa i accions. */
+.bento-next-poster { margin: 0; padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; cursor: default; text-align: left; border: 1px solid var(--border-soft); border-radius: 12px; background: var(--bg-panel); animation: bentoNextPosterIn 0.32s ease; }
+.bento-next-poster .cd-head-title { font-size: 24px; }
+.bento-next-poster .cd-head-band { font-size: 15px; }
 @keyframes bentoNextPosterIn { from { opacity: 0; transform: translateY(6px) scale(0.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
 /* Editor del pòster incrustat a la pròpia targeta (triant Instagram al
    menú de compartir) en comptes d'obrir-se com a finestra flotant —
@@ -6821,7 +6856,7 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .bento-next-sched-row { display: flex; justify-content: center; gap: 8px; font-size: 13px; color: var(--text-muted); }
 .bento-next-sched-row b { color: var(--text-dim); font-weight: 700; }
 .bento-next-sched-row.hl span { font-weight: 700; color: var(--accent-text); }
-.bento-next-actions { display: flex; justify-content: center; gap: 10px; }
+.bento-next-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .bento-next-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; padding: 0; border-radius: 50%; text-decoration: none; }
 .bento-next-icon-btn.on { background: oklch(0.68 0.19 290 / 0.22); border-color: var(--accent); color: var(--accent-text); }
 /* Com s'hi va (GigTrips): mapa i viatges, desplegats a sota dels botons. */
@@ -6829,7 +6864,9 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .trip-map-box { border: 1px solid var(--border-soft); border-radius: 14px; overflow: hidden; background: oklch(0.15 0.03 250); }
 .trip-map-box svg { display: block; width: 100%; height: auto; }
 .trip-map-wait { aspect-ratio: 400 / 236; display: flex; align-items: center; justify-content: center; color: var(--text-faint); font-size: 12.5px; }
-.trip-map-live { position: relative; height: 300px; }
+/* El mapa es pinta en una capa a part: cal retallar-la perquè les puntes siguin rodones a tot arreu. */
+.trip-map-live { position: relative; height: 300px; isolation: isolate; }
+.trip-map-live > :is(.trip-map-canvas, .trip-map-wait) { border-radius: inherit; overflow: hidden; }
 .trip-map-live > .trip-map-wait { position: absolute; inset: 0; aspect-ratio: auto; background: #141a24; transition: opacity 0.25s; pointer-events: none; }
 .trip-map-live.ready > .trip-map-wait { opacity: 0; }
 .trip-map-live > .trip-map-canvas { position: absolute; inset: 0; font: inherit; }
@@ -6849,7 +6886,6 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .trip-map-label.end { font-size: 15px; font-weight: 700; }
 /* La targeta és la meitat d'ampla que la fitxa del concert (d'on ve
    .cd-poster-title) — mida més petita només aquí, sense tocar l'original. */
-.bento-next-poster .cd-poster-title { font-size: clamp(22px, 3.4vw, 34px); }
 
 /* ============ Pàgina pública del grup (/g/token) ============ */
 .gp-logo { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 20px; display: block; background: var(--bg-card-2); }
@@ -8084,7 +8120,7 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
   .bento-next-list { padding-top: 10px; }
   .bento-next .bento-gigs { gap: 6px; }
   .bento-next .bento-gig { padding: 10px 10px; gap: 10px; font-size: 13px; border-radius: 8px; }
-  .bento-next .bento-next-poster { padding: 22px 12px 16px; border-radius: 0 0 12px 12px; }
+  .bento-next .bento-next-poster { padding: 14px 12px; border-radius: 0 0 12px 12px; }
   .bento-next .bento-next-footer { margin-top: 0; }
 }
 /* Pantalla estreta: sense icones a les pestanyes, perquè hi càpiguen totes. */
@@ -8385,13 +8421,9 @@ button.te-place:hover b { color: var(--accent-text); }
 .trip-person-photo { max-width: none; aspect-ratio: 1; }
 
 /* Capçalera: com el pòster del bolo a l'inici del grup. */
-.te-poster.cd-poster { margin: 0; flex: none; padding: 26px 18px 20px; border-radius: 20px; }
-.te-poster .cd-poster-kicker { margin-bottom: 6px; }
-.te-poster .cd-poster-title { font-size: clamp(28px, 6vw, 44px); margin-bottom: 4px; }
-.te-poster .cd-poster-date { margin: 8px 0 0; font-size: 16px; }
-.te-poster-tag { position: absolute; top: 12px; left: 14px; font-size: 12px; font-weight: 600; color: var(--accent-text); }
-.te-poster > .te-poster-venue { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; color: var(--text-dim); }
-.te-poster-venue svg { width: 14px; height: 14px; flex: none; color: var(--accent-text); }
+.te-poster { flex: none; padding: 4px 2px 2px; }
+.te-poster .cd-head-title { font-size: 24px; }
+.te-poster .cd-head-band { font-size: 15px; }
 
 /* Pestanyes: l'anada, els trams i la tornada, i el botó d'afegir-ne un. */
 .te-tabs { display: flex; overflow-x: auto; scrollbar-width: none; }
@@ -8439,7 +8471,6 @@ button.te-place:hover b { color: var(--accent-text); }
 .te-progress li.now .te-progress-label, .te-progress li.done .te-progress-label { color: var(--text-dim); }
 
 /* Editor de viatges, tanda 4: parades, rodes per triar l'hora, la ruta clicable. */
-.te-poster .cd-poster-date-short { font-size: 18px; margin: 6px 0 0; }
 .te-steps li:has(.te-stop-x) { grid-template-columns: 54px 24px minmax(0, 1fr) 30px; }
 .te-stop-x { all: unset; box-sizing: border-box; cursor: pointer; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: var(--text-faint); }
 .te-stop-x:hover { background: oklch(1 0 0 / 0.07); color: var(--text-dim); }
@@ -8596,6 +8627,11 @@ button.te-place:hover b { color: var(--accent-text); }
   /* El recinte no hi surt: a la targeta n'hi ha prou amb la població i el títol. */
   .t-row.ccols .cc-c-venue { display: none; }
   .t-row.ccols .cc-c-title { grid-area: title; font-weight: 500; color: var(--text-dim); font-size: 14px; }
+  /* Assajos: el títol en gran i el recinte a sota, sense la població. Si no té
+     títol, el recinte en gran. */
+  .t-row.ccols:is(.by-title, .by-venue) .cc-c-city { display: none; }
+  .t-row.ccols.by-title .cc-c-title, .t-row.ccols.by-venue .cc-c-venue { display: block; grid-area: city; font-size: 19px; font-weight: 650; color: var(--text); font-family: 'Space Grotesk', sans-serif; margin-top: 4px; }
+  .t-row.ccols.by-title .cc-c-venue:not(.cc-c-empty) { display: block; grid-area: title; font-weight: 500; color: var(--text-dim); font-size: 14px; }
   .t-row.ccols .cc-c-band { grid-area: band; font-size: 13.5px; }
   .t-row.ccols .cc-c-empty { display: none; }
   .t-row.ccols .cc-c-att { grid-area: att; justify-self: end; align-self: center; margin-left: 6px; text-align: right !important; }
@@ -8739,16 +8775,19 @@ button.te-place:hover b { color: var(--accent-text); }
 .cd-head-kinds .cd-seg-btn { flex: 0 0 auto; padding: 0 16px; height: 30px; font-size: 12.5px; }
 /* Títol a dalt de tot; a sota, tipus i estat a l'esquerra i les accions a la dreta. */
 .cd-head .cd-head-main, .cd-head .cd-head-actions { flex: 1 1 100%; }
-.cd-head-actions > a.cd-head-btn { margin-left: auto; }
+/* A l'ordinador, el tipus i l'estat van al costat del títol: aquesta fila queda buida. */
+@media (min-width: 641px) { .cd-head .cd-head-actions:has(> .cd-kind-mob:only-child) { display: none; } }
 .cd-status-select { width: 100%; height: 32px; padding-top: 0; padding-bottom: 0; font-size: 13px; font-weight: 600; }
 .btn-outline.cd-head-btn { padding: 9px 14px; text-decoration: none; display: inline-flex; align-items: center; }
 
-.cd-tabs { display: flex; gap: 28px; margin: 0; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+/* Només es mou de costat: res no hi sobresurt (la ratlla és una ombra de dins)
+   i amb el dit només s'hi pot lliscar d'esquerra a dreta. */
+.cd-tabs { display: flex; gap: 28px; margin: 0; box-shadow: inset 0 -1px var(--border); overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: none; }
 .cd-tabs::-webkit-scrollbar { display: none; }
 .cd-tab {
   flex: none; border: 0; background: none; font: inherit; cursor: pointer;
   padding: 12px 2px 11px; font-size: 14px; font-weight: 600; color: var(--text-muted);
-  border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap;
+  border-bottom: 2px solid transparent; white-space: nowrap;
 }
 .cd-tab:hover { color: var(--text); }
 .cd-tab.active { color: var(--text); border-bottom-color: var(--accent); }
@@ -8776,6 +8815,7 @@ button.te-place:hover b { color: var(--accent-text); }
 .cd-seg.narrow { max-width: 320px; }
 /* Sí / No petitets, com abans: no ocupen tota la casella. */
 .cd-seg.compact { width: fit-content; align-self: flex-start; }
+.cd-narrow-only { display: none; }
 .cd-seg.compact .cd-seg-btn { flex: 0 0 auto; min-width: 64px; height: 34px; padding: 0 16px; }
 .cd-seg-btn {
   flex: 1 1 0; min-width: 0; border: 0; border-left: 1px solid oklch(1 0 0 / 0.08); background: transparent;
@@ -8842,7 +8882,6 @@ button.te-place:hover b { color: var(--accent-text); }
   .cd-head-kinds { flex: 1 1 100%; }
   .cd-head-kinds .cd-seg-btn { flex: 1 1 0; padding: 0 4px; height: 34px; }
   .cd-status-select { height: 36px; }
-  .cd-head-actions > a.cd-head-btn { margin-left: 0; }
   .cd-tabs { gap: 20px; }
   .cd-fbox { padding: 14px; }
   .cd-fgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -8856,14 +8895,6 @@ button.te-place:hover b { color: var(--accent-text); }
   .cd-money-strip strong { font-size: 17px; }
   .cd-att-table { padding: 2px 12px; }
   .cd-att-table .cd-att-sub { padding-left: 0; order: 6; }
-  /* Horaris: el nom de la fase a dalt i l'inici i la fi de costat a sota */
-  .rs-form .rs-phase-row { grid-template-columns: 18px minmax(0, 1fr) minmax(0, 1fr) auto !important; row-gap: 6px; }
-  .rs-form .rs-phase-row > .field-input { grid-column: 2 / span 2; }
-  .rs-form .rs-phase-row > .rs-drag-handle { grid-row: 1; }
-  .rs-form .rs-phase-row > .rs-phase-actions { grid-column: 4; grid-row: 1; }
-  .rs-form .rs-phase-row > .rs-time-pair:nth-of-type(2) { grid-column: 2; grid-row: 2; }
-  .rs-form .rs-phase-row > .rs-time-pair:nth-of-type(3) { grid-column: 3; grid-row: 2; }
-  .rs-form .rs-phase-row + .rs-phase-row { border-top: 1px solid oklch(1 0 0 / 0.07); padding-top: 10px; }
   /* Hospitalitat: el nom i Inclòs/No a dalt, els detalls a tota l'amplada a sota */
   .rs-form [data-rs-section="hospitalitat"] .rs-field-row { grid-template-columns: 18px minmax(0, 1fr) 22px; row-gap: 6px; }
   .rs-form [data-rs-section="hospitalitat"] .rs-field-row > .rs-hosp-label-cell { grid-column: 2; grid-row: 1; }
@@ -8872,7 +8903,11 @@ button.te-place:hover b { color: var(--accent-text); }
   .cd-f.ghost { display: none; }
   .cd-seg.narrow { max-width: none; }
   .cd-seg-btn { height: 44px; }
-  .cd-seg.compact .cd-seg-btn { height: 38px; min-width: 72px; }
+  .cd-seg.compact .cd-seg-btn { height: 30px; min-width: 48px; padding: 0 12px; font-size: 12.5px; }
+  .cd-wide-only { display: none; }
+  .cd-narrow-only { display: inline; }
+  /* «Fins al dia», a la mateixa línia que Sí / No i de la mateixa alçada. */
+  .cd-f.half:has(> .cd-seg.compact) + .cd-f.half .field-input { height: 32px; padding-left: 10px; padding-right: 10px; }
   .cd-f .field-input, .cd-f .cd-time-bubble { height: 44px; }
   .cd-head-actions { flex: 1 1 100%; }
 }
@@ -8903,9 +8938,6 @@ button.te-place:hover b { color: var(--accent-text); }
 
 /* Horaris amb columna de Comentaris (fitxa del bolo). */
 .rs-phase-row.with-notes, .rs-phase-header.with-notes { grid-template-columns: 18px 1.2fr 0.7fr 0.7fr 1.6fr auto; }
-@media (max-width: 640px) {
-  .rs-form .rs-phase-row > .field-input.rs-phase-notes { grid-column: 2 / span 2; grid-row: 3; }
-}
 
 .cd-fbox.cd-formation-empty { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px; }
 
@@ -8918,9 +8950,7 @@ button.te-place:hover b { color: var(--accent-text); }
 @media (max-width: 640px) {
   .cd-kind-desk { display: none; }
   .cd-kind-mob { display: flex; flex: 1 1 100%; }
-  /* Tipus i estat en una fila; Vista del dia i Pòster a la de sota, meitat i meitat. */
   .cd-kind-mob .cd-dropdown { flex: 1 1 0; width: auto; }
-  .cd-head-actions > .cd-head-btn { flex: 1 1 40%; justify-content: center; text-align: center; }
   .cd-kind-mob .cd-dropdown { width: 100%; }
 }
 
@@ -8945,10 +8975,23 @@ button.te-place:hover b { color: var(--accent-text); }
 .cd-fsec-tools .rs-save-default-btn { height: 32px; padding: 0 14px; border-radius: 999px; background: oklch(1 0 0 / 0.06); color: var(--text-dim); font-weight: 600; }
 
 /* Mode d'edició dels camps */
-.rs-param-list { display: flex; flex-direction: column; gap: 8px; }
+.rs-param-list { position: relative; display: flex; flex-direction: column; gap: 8px; }
 .rs-param-row { display: flex; align-items: center; gap: 6px; }
-.rs-param-row .field-input, .rs-param-fixed { flex: 1; min-width: 0; margin: 0; }
-.rs-param-fixed { font-size: 14px; font-weight: 600; padding: 0 12px; line-height: 40px; }
+/* Les tres ratlles, dins de la mateixa casella del nom: s'arrosseguen per ordenar. */
+.rs-param-box { position: relative; flex: 1; min-width: 0; }
+.rs-param-box .field-input, .rs-param-fixed { display: block; box-sizing: border-box; width: 100%; margin: 0; padding-left: 42px !important; }
+.rs-param-fixed { height: 40px; line-height: 38px; padding-right: 12px; border: 1px solid var(--border-soft); border-radius: var(--radius-sm); font-size: 14px; font-weight: 600; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rs-param-grip { all: unset; box-sizing: border-box; position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; width: 42px; display: grid; place-items: center; color: var(--text-faint); cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; border-radius: var(--radius-sm); }
+.rs-param-grip:hover { color: var(--text); }
+.rs-param-grip:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.rs-param-list.dragging { -webkit-user-select: none; user-select: none; }
+.rs-param-list.dragging .rs-param-row { transition: transform .16s ease; }
+.rs-param-list.dragging .rs-param-row.lifted { transition: none; position: relative; z-index: 2; border-radius: var(--radius-sm); background: var(--bg-modal); box-shadow: 0 10px 26px oklch(0 0 0 / 0.45), 0 0 0 1px var(--accent); }
+.rs-param-list.dragging .rs-param-grip { cursor: grabbing; }
+.rs-param-list.dragging .lifted .rs-param-grip { color: var(--accent-text); }
+/* On caurà. */
+.rs-param-slot { position: absolute; left: 0; right: 0; box-sizing: border-box; border: 1.5px dashed var(--accent); border-radius: var(--radius-sm); background: color-mix(in oklab, var(--accent) 12%, transparent); transition: top .16s ease; }
+@media (prefers-reduced-motion: reduce) { .rs-param-list.dragging .rs-param-row, .rs-param-slot { transition: none; } }
 .rs-param-foot { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
 .rs-param-hint, .cd-exp-hint { font-size: 12.5px; line-height: 1.45; color: var(--text-faint); }
 
@@ -9004,15 +9047,19 @@ button.te-place:hover b { color: var(--accent-text); }
 .cd-exp-payer .cd-dropdown, .cd-exp-payer .cd-dropdown:has(.field-input) { width: auto; }
 .cd-exp-payer .cd-dropdown-trigger { width: auto; height: 28px; padding: 0 10px; margin: 0; font-size: 12.5px; border-radius: 999px; }
 .cd-exp-payer .cd-dropdown-menu { right: auto; width: max-content; min-width: 100%; }
-.cd-exp-form { display: grid; grid-template-columns: minmax(0, 1fr) 110px minmax(310px, 1.4fr) auto; gap: 12px 16px; align-items: end; }
+/* Despeses a l'esquerra i Repartiment a la dreta, a la mateixa alçada. */
+.cd-money-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: 24px 20px; align-items: start; }
+.cd-exp-form { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 12px 16px; align-items: end; }
+.cd-exp-form > :is(.cd-exp-who, .cd-exp-add, .cd-exp-third) { grid-column: 1 / -1; }
+.cd-exp-add { justify-self: start; }
 .cd-exp-form .cd-payout-input { width: 100%; }
 .cd-exp-add { height: 40px; padding: 0 18px; }
-.cd-exp-third { grid-column: 1 / 3; }
 .cd-exp-hint { grid-column: 1 / -1; }
 
 /* Repartiment: el gràfic i, al costat, l'agència, els músics i la crew */
-.cd-split { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 14px 32px; align-items: start; }
-.cd-split-chart { position: relative; width: 100%; max-width: 230px; margin: 4px auto; }
+.cd-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+.cd-split-tools { display: flex; gap: 8px; flex-wrap: wrap; border-top: 1px solid oklch(1 0 0 / 0.08); padding-top: 14px; }
+.cd-split-chart { position: relative; width: 100%; max-width: 210px; margin: 4px auto; }
 .cd-split-chart svg { display: block; width: 100%; height: auto; }
 .cd-split-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
 .cd-split-center span { font-size: 12.5px; color: var(--text-faint); }
@@ -9032,31 +9079,35 @@ button.te-place:hover b { color: var(--accent-text); }
 
 /* Desplaçament: el mapa i els viatges directament, com a l'inici del grup */
 .concert-detail .gig-trips { margin-top: 0; }
+/* A l'escriptori, els viatges al 60% i centrats; el mapa, a tota l'amplada. */
+@media (min-width: 641px) {
+  .concert-detail .gig-trips > :not(.trip-map-box, .trip-map-live) { width: 60%; min-width: min(100%, 460px); box-sizing: border-box; align-self: center; }
+}
 
 @media (max-width: 900px) {
+  .cd-money-cols { grid-template-columns: minmax(0, 1fr); }
   .cd-exp-form { grid-template-columns: minmax(0, 1fr) 110px; }
-  .cd-exp-form > :is(.cd-exp-who, .cd-exp-add, .cd-exp-third) { grid-column: 1 / -1; }
-  .cd-split { grid-template-columns: minmax(0, 1fr); }
   .rs-hotel-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
-  /* De vora a vora: les caixes arriben als costats de la pantalla. */
-  .concert-detail .cd-tabbody, .rs-form, .concert-detail { --edge: 10px; }
-  .concert-detail .cd-fbox { margin-inline: calc(-1 * var(--edge)); padding: 14px var(--edge); border-inline: 0; border-radius: 0; }
+  /* Gairebé de vora a vora: les caixes arriben a 4 px de la pantalla, amb les
+     quatre puntes arrodonides (--bleed: quant surten del marge del text). */
+  .concert-detail .cd-tabbody, .rs-form, .concert-detail { --edge: 10px; --bleed: -6px; }
+  .concert-detail .cd-fbox { margin-inline: var(--bleed); padding: 14px var(--edge); }
   .concert-detail .cd-fbox .cd-fbox { margin-inline: 0; }
   .concert-detail .cd-fbox.cd-money-strip { padding: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .cd-money-strip > div { padding: 12px var(--edge); }
   .cd-money-strip > div:nth-child(3) { border-left: 1px solid oklch(1 0 0 / 0.08); }
   .cd-money-strip > div:nth-child(n+3) { border-top: 0; }
   .concert-detail .cd-fbox.cd-att-table, .concert-detail .cd-fbox.cd-exp-list { padding-block: 2px; }
-  .concert-detail .trip-map-box { margin-inline: calc(-1 * var(--edge)); border-inline: 0; border-radius: 0; }
+  .concert-detail .trip-map-box { margin-inline: var(--bleed); }
 
   .rs-ff { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .rs-ff-label { font-size: 12.5px; line-height: 1.3; color: var(--text-muted); }
   .rs-form :is(.rs-ff, .rs-hosp-line, .rs-param-row, .rs-phase-row) .field-input:not(.rs-vehicle-count-input) { height: 44px; }
   .rs-form [data-rs-section="tecnic"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; }
   .rs-form [data-rs-section="tecnic"] > .rs-ff:not(.half) { grid-column: 1 / -1; }
-  .rs-param-row .rs-drag-handle { display: none; }
+  .rs-param-fixed { height: 44px; line-height: 42px; }
   .rs-param-btn { width: 38px; height: 38px; }
   .rs-form .rs-tick-cross-btn, .cd-att-tc .rs-tick-cross-btn { width: 38px; height: 38px; }
 
@@ -9065,21 +9116,6 @@ button.te-place:hover b { color: var(--accent-text); }
   .rs-hosp-line > .field-input { grid-column: 1 / -1; margin-top: 6px !important; }
   .rs-hotel-fields { gap: 12px 10px; }
 
-  /* Horaris: fase, inici i fi en una línia; a sota, els comentaris i els botons */
-  .rs-form .rs-phase-header-inner.with-notes { display: grid; grid-template-columns: minmax(0, 1fr) 82px 82px; gap: 6px; }
-  .rs-form .rs-phase-header-inner.with-notes > :is(:nth-child(1), :nth-child(5), :nth-child(6)) { display: none; }
-  .rs-form .rs-phase-header-inner .rs-col-label { text-align: left; font-size: 12.5px; text-transform: none; letter-spacing: 0; color: var(--text-muted); }
-  .rs-form .rs-phase-row.with-notes { grid-template-columns: minmax(0, 1fr) 82px 82px !important; gap: 6px; }
-  .rs-form .rs-phase-row.with-notes > .rs-drag-handle { display: none; }
-  .rs-form .rs-phase-row.with-notes > .field-input { grid-column: 1; grid-row: 1; }
-  .rs-form .rs-phase-row.with-notes > .rs-time-pair:nth-of-type(2) { grid-column: 2; grid-row: 1; }
-  .rs-form .rs-phase-row.with-notes > .rs-time-pair:nth-of-type(3) { grid-column: 3; grid-row: 1; }
-  .rs-form .rs-phase-row.with-notes > .field-input.rs-phase-notes { grid-column: 1 / span 2; grid-row: 2; }
-  .rs-form .rs-phase-row.with-notes > .rs-phase-actions { grid-column: 3; grid-row: 2; justify-content: space-between; gap: 6px; }
-  .rs-form .rs-phase-actions .rs-mini-btn { width: 38px; height: 38px; border-radius: 50%; background: oklch(1 0 0 / 0.05); }
-  .rs-form .rs-phase-actions .rs-phase-hl-btn.on { background: color-mix(in oklab, var(--accent) 22%, transparent); }
-  .rs-form .rs-time-box { padding-left: 6px; padding-right: 4px; text-align: center; }
-  .rs-form .rs-time-box::-webkit-calendar-picker-indicator { display: none; }
 
   /* Contactes: una dada per línia */
   .rs-contact-card { grid-template-columns: minmax(0, 1fr) 38px; gap: 10px 8px; }
@@ -9096,7 +9132,7 @@ button.te-place:hover b { color: var(--accent-text); }
   .cd-att-table .cd-att-main { min-width: 0; }
   .cd-att-table .cd-att-sub .field-input { flex: 1 1 180px; max-width: none; height: 44px; }
 
-  .cd-exp-add { height: 44px; justify-content: center; }
+  .cd-exp-add { height: 44px; justify-self: stretch; justify-content: center; }
   .cd-split-chart { max-width: 200px; }
   .cd-split-row { grid-template-columns: 8px 32px minmax(0, 1fr) 96px 70px; gap: 7px; }
   .cd-split-row .member-photo, .cd-split-row .cd-payout-agency-icon { width: 32px; height: 32px; }
@@ -9109,3 +9145,97 @@ button.te-place:hover b { color: var(--accent-text); }
 @media (max-width: 899px) { .rs-address-tick-text { font-size: 16px; } }
 .rs-form .rs-saving-float { top: 8px; right: 44px; }
 @media (max-width: 640px) { .rs-form .rs-saving-float { top: 12px; right: 50px; } }
+
+/* Aparença (mode fosc o clar), al peu del perfil personal */
+.theme-switch { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 4px; }
+.theme-switch-label { font-size: 13.5px; font-weight: 600; color: var(--text-dim); }
+.theme-switch-seg .cd-seg-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 36px; padding: 0 16px; }
+
+/* Riders del bolo: desplegable (se'n pot triar més d'un) + icones per obrir i enviar */
+.rider-row { display: flex; align-items: center; gap: 10px; }
+.rider-row-pick { flex: 1 1 auto; min-width: 0; max-width: 460px; }
+.rider-row-pick .field-input { box-sizing: border-box; height: 40px; padding-top: 0; padding-bottom: 0; }
+.rider-row-pick .cd-dropdown-trigger > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rider-row-empty { color: var(--text-ghost); }
+.cd-dropdown-item.rider-row-item { display: flex; align-items: center; gap: 10px; }
+.rider-row-check { flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; border: 1px solid var(--border-input); font-size: 12px; }
+.rider-row-check.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.rider-row-actions { display: flex; gap: 6px; flex: none; }
+.rider-icon-btn {
+  display: grid; place-items: center; width: 40px; height: 40px; padding: 0; cursor: pointer; font-size: 18px;
+  border: 1px solid var(--border-input); border-radius: var(--radius-sm); background: var(--bg-deep); color: var(--text-dim);
+}
+.rider-icon-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--text); }
+.rider-icon-btn.wa:not(:disabled) { color: oklch(0.78 0.17 150); }
+.rider-icon-btn:disabled { opacity: 0.4; cursor: default; }
+.rider-row-open { left: auto; right: 0; width: max-content; max-width: 260px; }
+#cd-material .approval-block { margin-top: 2px; }
+@media (max-width: 640px) {
+  .rider-row { gap: 6px; }
+  .rider-icon-btn { width: 38px; height: 44px; }
+  .rider-row-pick .field-input { height: 44px; }
+}
+:root[data-theme="light"] .specular-button {
+  color: color-mix(in oklab, var(--sb-tint, #8b7bff) 50%, oklch(0.2 0.05 280));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sb-tint, #8b7bff) 45%, transparent);
+}
+
+/* Apartats de la fitxa que es pleguen tocant-ne el títol (FoldTitle) */
+.cd-fold-btn {
+  display: inline-flex; align-items: center; gap: 7px; border: 0; background: none; cursor: pointer;
+  margin: -8px 0 -8px -4px; padding: 8px 8px 8px 4px; border-radius: 6px;
+  font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit;
+}
+.cd-fold-btn:hover { color: var(--text); }
+.cd-fold-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.cd-fold-btn svg { flex: none; transition: transform .15s; }
+.cd-fold-btn[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.cd-fsec:has(> .cd-fsec-title > .cd-fold-btn[aria-expanded="false"]) > :not(.cd-fsec-title),
+.cd-fsec:has(> .cd-fsec-head > .cd-fsec-title > .cd-fold-btn[aria-expanded="false"]) > :not(.cd-fsec-head),
+.cd-fsec-head:has(> .cd-fsec-title > .cd-fold-btn[aria-expanded="false"]) > .cd-fsec-tools:not(.cd-fsec-count) { display: none; }
+@media (max-width: 640px) {
+  /* Plegat, una ratlla a sota perquè els títols no quedin surant. */
+  .cd-fsec:has(.cd-fold-btn[aria-expanded="false"]) { border-bottom: 1px solid var(--border-soft); padding-bottom: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .cd-fold-btn svg { transition: none; } }
+/* Títols amb ombra per a fons fosc (Suplències, Agència…): en clar, sense. */
+:root[data-theme="light"] .sx-title { text-shadow: none; }
+/* Etiqueta de funció a Equip: només l'amplada del text. */
+.backup-row-main > .badge { align-self: flex-start; }
+
+/* «+» per afegir una fila a una secció del full de ruta */
+.rs-plus-btn { all: unset; box-sizing: border-box; flex: none; align-self: flex-start; width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--border-input); border-radius: 50%; color: var(--accent-text); cursor: pointer; }
+.rs-plus-btn:hover { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 14%, transparent); }
+.rs-plus-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rs-param-foot { align-items: center; }
+
+/* Horaris al mòbil: cada fase, una sola fila (nom, inici, fi, ressaltar i
+   treure). Els comentaris només es veuen i s'editen a l'escriptori. */
+@media (max-width: 640px) {
+  .rs-plus-btn { width: 40px; height: 40px; }
+  .rs-phase-row, .rs-phase-header-inner.rs-phase-header { display: flex; align-items: center; gap: 5px; }
+  .rs-phase-row > .rs-drag-handle, .rs-phase-row > .rs-phase-notes { display: none; }
+  .rs-phase-row > .field-input { flex: 1 1 0; min-width: 0; margin: 0; padding-inline: 10px; }
+  .rs-phase-row > .rs-time-pair { flex: 0 0 62px; }
+  .rs-phase-row .rs-time-box { box-sizing: border-box; padding-inline: 2px; margin: 0; text-align: center; }
+  .rs-phase-row .rs-time-box::-webkit-calendar-picker-indicator { display: none; }
+  .rs-phase-row .rs-time-box::-webkit-date-and-time-value { text-align: center; }
+  .rs-phase-row > .rs-phase-actions { flex: none; gap: 2px; }
+  .rs-phase-actions .rs-mini-btn { width: 30px; height: 40px; border-radius: 10px; }
+  .rs-phase-header-inner .rs-col-label { flex: 0 0 62px; text-align: center; font-size: 12.5px; text-transform: none; letter-spacing: 0; color: var(--text-muted); }
+  .rs-phase-header-inner > .rs-col-label:nth-child(2) { flex: 1 1 0; text-align: left; }
+  .rs-phase-header-inner > :first-child, .rs-phase-header-inner > .rs-col-label:nth-child(5) { display: none; }
+  .rs-phase-header-inner > :last-child { flex: 0 0 62px; }
+  .rs-phase-header-title { display: flex; align-items: center; gap: 5px; }
+  .rs-phase-header-title > :first-child { flex: 1 1 0; }
+  .rs-phase-header-title > .rs-col-label { flex: 0 0 62px; }
+  .rs-phase-header-title > :last-child { flex: 0 0 62px; }
+}
+
+/* Tipus i estat a la capçalera quan només es miren (EventHead) */
+.cd-head-pills { display: inline-flex; gap: 8px; align-self: center; }
+@media (min-width: 641px) { .cd-head-pills.cd-kind-mob { display: none; } }
+@media (max-width: 640px) { .cd-head-pills.cd-kind-desk { display: none; } }
+.cd-head-pill { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border: 1px solid; border-radius: 8px; font-size: 13px; font-weight: 600; }
+.cd-head-place { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; color: var(--text-dim); text-decoration: none; }
+.cd-head-place:hover { color: var(--text); }
