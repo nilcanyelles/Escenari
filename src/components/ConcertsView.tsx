@@ -156,6 +156,7 @@ import { openEvent } from "@/lib/event-preview";
 import { normalize } from "@/lib/text";
 import { rsCompletionPercent } from "@/lib/route-sheet";
 import { memberPerms } from "@/lib/perms";
+import { callupSize, excludedNames } from "@/lib/callup";
 import { bandRoster } from "@/lib/roster";
 import NewEventButton from "@/components/NewEventButton";
 import ImportConcertsModal from "@/components/ImportConcertsModal";
@@ -401,12 +402,11 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
     const kind = c.kind && KIND_META[c.kind] ? c.kind : "bolo";
     const rowBand = bands.find((b) => b.id === c.bandId);
     const attPeople = rowBand ? bandRoster(rowBand) : [];
-    const attExcluded = c.convocatoriaExcluded || {};
+    // Amb una formació, només qui hi té plaça (i el crew): vegeu lib/callup.
+    const slots = c.formationId ? formations.find((f) => f.id === c.formationId)?.slots : null;
+    const attExcluded = excludedNames(rowBand, c.convocatoriaExcluded, slots, c.formationAssignments);
     const attActive = attPeople.filter((p) => !attExcluded[p.name]);
-    // Amb una formació concreta assignada, el total de la dreta és el
-    // nombre de places d'aquella formació, no tota la plantilla del grup.
-    const activeFormation = c.formationId ? formations.find((f) => f.id === c.formationId) : null;
-    const attTotal = activeFormation ? activeFormation.slots.length : attActive.length;
+    const attTotal = rowBand ? callupSize(rowBand, c.convocatoriaExcluded, slots, c.formationAssignments).total : 0;
     const myName = myNames?.[c.bandId];
     // La teva pròpia resposta, instantània (estat local) en comptes
     // d'esperar el proper refresc — la barra/recompte de sota també l'ha de

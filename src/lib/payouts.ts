@@ -1,5 +1,6 @@
 import type { Band, Concert, Formation } from "./types";
 import type { Transaction, ExpensePayer } from "./finance";
+import { calledPeople } from "./callup";
 import { normalize } from "./text";
 
 // Aritmètica del repartiment d'un concert, la mateixa que la fitxa del
@@ -43,8 +44,36 @@ export type PayoutSummary = {
   saved: boolean;
 };
 
+// Reparteix "pool" entre "names" segons el pes de cadascú (els imports o els
+// percentatges d'abans). Qui no en té cap (acaba d'entrar a la convocatòria)
+// compta com la mitjana dels altres; sense cap pes, a parts iguals. "fixed" són
+// els imports posats a mà, que no es mouen. Tot en cèntims: la suma és exacta.
+export function shareOut(names: string[], pool: number, weights: Record<string, number>, fixed: Record<string, number> = {}): Record<string, number> {
+  const out: Record<string, number> = {};
+  const free = names.filter((n) => fixed[n] === undefined);
+  names.forEach((n) => { if (fixed[n] !== undefined) out[n] = fixed[n]; });
+  const rest = Math.max(0, toCents(pool) - names.reduce((s, n) => s + toCents(fixed[n] || 0), 0));
+  const known = free.filter((n) => weights[n] !== undefined);
+  const avg = known.length ? known.reduce((s, n) => s + weights[n], 0) / known.length : 0;
+  const w = free.map((n) => weights[n] ?? avg), sum = w.reduce((s, x) => s + x, 0);
+  const cents = free.map((_, i) => Math.floor((sum > 0 ? w[i] / sum : 1 / free.length) * rest + 1e-6));
+  // Els cèntims que sobren de l'arrodoniment, d'un en un entre els que cobren.
+  const paid = free.map((_, i) => i).filter((i) => sum <= 0 || w[i] > 0);
+  for (let left = rest - cents.reduce((s, x) => s + x, 0), k = 0; left > 0 && paid.length; left--, k++) cents[paid[k % paid.length]]++;
+  free.forEach((n, i) => { out[n] = cents[i] / 100; });
+  return out;
+}
+
+// El repartiment d'un bolo que encara no en té cap de desat: els convocats, a
+// parts iguals o segons els percentatges predeterminats del grup.
+export function defaultShare(names: string[], pool: number, band: Pick<Band, "defaultPayoutSplit"> | null): Record<string, number> {
+  const weights = { ...(band?.defaultPayoutSplit || {}) };
+  delete weights[AGENCY_PAYOUT_NAME];
+  return shareOut(names, pool, weights);
+}
+
 export function computePayouts(
-  concert: Pick<Concert, "attendance" | "substitutes"> & { amount: number; payouts?: Record<string, number>; agencyPct?: number; agencyAssumesExpenses?: boolean },
+  concert: Pick<Concert, "attendance" | "substitutes"> & { convocatoriaExcluded?: Record<string, boolean>; amount: number; payouts?: Record<string, number>; agencyPct?: number; agencyAssumesExpenses?: boolean },
   band: Band | null,
   expenseTxs: Transaction[],
   formation?: { formation: Formation; assignments: Record<string, string> } | null,
@@ -62,34 +91,8 @@ export function computePayouts(
   const payouts: Record<string, number> = { ...(concert.payouts || {}) };
   const saved = Object.keys(payouts).some((k) => k !== AGENCY_PAYOUT_NAME);
   if (!saved) {
-    // Amb una formació concreta assignada, qui hi entra és qui hi ha quedat
-    // assignat a cada plaça, no tota l'assistència del grup.
-    const attending: string[] = [];
-    if (formation) {
-      formation.formation.slots.forEach((s) => {
-        const name = formation.assignments[s.id];
-        if (name) attending.push(name);
-      });
-    } else {
-      // Qui hi va (o el seu substitut): parts iguals, o els % predeterminats del grup.
-      (band?.members || []).forEach((m) => {
-        if (concert.attendance?.[m.name] === "no") {
-          const sub = concert.substitutes?.[m.name];
-          if (sub) attending.push(sub);
-        } else {
-          attending.push(m.name);
-        }
-      });
-    }
-    const names = [...attending, ...(band?.crew || []).map((m) => m.name)];
-    const split = band?.defaultPayoutSplit;
-    if (split && Object.keys(split).length) {
-      Object.entries(split).forEach(([n, pct]) => { if (n !== AGENCY_PAYOUT_NAME) payouts[n] = round2((pct / 100) * bandPool); });
-    } else if (names.length) {
-      const total = toCents(bandPool);
-      const per = Math.floor(total / names.length);
-      names.forEach((n, i) => { payouts[n] = (per + (i === 0 ? total - per * names.length : 0)) / 100; });
-    }
+    const names = calledPeople(band, concert, formation?.formation.slots, formation?.assignments).map((p) => p.name);
+    Object.assign(payouts, defaultShare(names, bandPool, band));
   }
   payouts[AGENCY_PAYOUT_NAME] = agencyAmt;
 

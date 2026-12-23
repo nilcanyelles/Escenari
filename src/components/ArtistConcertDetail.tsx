@@ -5,7 +5,7 @@ import Icon from "@/components/Icon";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import type { Band, Concert, Contact } from "@/lib/types";
+import type { Band, Concert, Contact, FormationSlot } from "@/lib/types";
 import type { Setlist } from "@/lib/material-types";
 import { setConcertMaterialAction } from "@/app/(app)/grup/material-actions";
 import Dropdown from "@/components/Dropdown";
@@ -14,6 +14,7 @@ import { setShareLinkCodeAction, clearShareLinkCodeAction } from "@/app/(app)/co
 import type { ShareLink } from "@/lib/share-data";
 import { formatCurrency, formatDateFull, capitalize, formatDate, formatConcertTime } from "@/lib/format";
 import { personPhotoDataUri, instrumentsFor, instrumentIconFor } from "@/lib/tags";
+import { callupSize, excludedNames } from "@/lib/callup";
 import { normalize } from "@/lib/text";
 import { rsCompletionPercent, venuePointOf } from "@/lib/route-sheet";
 import { EXPENSE_PAYER_LABELS } from "@/lib/finance";
@@ -40,9 +41,10 @@ type Tab = "info" | "ruta" | "viatges" | "assistencia" | "diners";
 // que el gestor: editar informació, full de ruta i assistència de tothom
 // (caixet, despeses, comissió i repartiment, ara mateix només lectura —
 // s'editen des d'Estadístiques); la resta, només el que els toca.
-export default function ArtistConcertDetail({ concert, band, myName, myAmount, showFees, isAdmin = false, money = null, photosByName = {}, setlists = [], canSetlists = false, linkedNames = [], contacts = [], today, canEvents = false, shareLink = null }: {
+export default function ArtistConcertDetail({ concert, band, slots, myName, myAmount, showFees, isAdmin = false, money = null, photosByName = {}, setlists = [], canSetlists = false, linkedNames = [], contacts = [], today, canEvents = false, shareLink = null }: {
   concert: Concert;
   band: Band | null;
+  slots?: FormationSlot[]; // places de la formació triada, si n'hi ha
   myName: string;
   myAmount: number | null; // null = no forma part del repartiment
   showFees: boolean;       // el grup mostra el caixet total als membres
@@ -68,7 +70,7 @@ export default function ArtistConcertDetail({ concert, band, myName, myAmount, s
   const [setlistId, setSetlistId] = useState<string>(concert.setlistId || "");
   const selectedSetlist = setlists.find((s) => s.id === setlistId) || null;
   const accent = band?.color1 || "#8b7bff";
-  const attExcluded = concert.convocatoriaExcluded || {};
+  const attExcluded = excludedNames(band, concert.convocatoriaExcluded, slots, concert.formationAssignments);
   const members = (band?.members || []).filter((m) => !attExcluded[m.name]);
   const attendance = concert.attendance || {};
   const rsPct = rsCompletionPercent(concert);
@@ -323,7 +325,7 @@ export default function ArtistConcertDetail({ concert, band, myName, myAmount, s
           <div className="panel-header-row cd-section-title">
             <div className="panel-title">Assistència</div>
             <div className="t-dim" style={{ fontSize: 12 }}>
-              {members.filter((m) => attendance[m.name] === "yes").length}/{members.length} confirmats
+              {members.filter((m) => attendance[m.name] === "yes").length}/{callupSize({ members: band?.members || [] }, concert.convocatoriaExcluded, slots, concert.formationAssignments).music} confirmats
             </div>
           </div>
           <div className="cd-attendance-list">

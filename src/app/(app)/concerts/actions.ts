@@ -155,8 +155,10 @@ export async function saveConcertAction(data: SaveConcertInput) {
      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)
      on conflict (id) do update set
        date=$2, time=$3, exact_time=$4, venue=$5, city=$6, address=$7, festa_entitat=$8, band_id=$9, band_name=$10, tags=$11, status=$12, amount=$13,
-       attendance=$14, substitutes=$15, substitute_confirmed=$16, no_substitute=$17, convocatoria_excluded=$18, contact=$19, can_announce=$20, announce_after=$21, ticket_type=$22,
-       formation_id=$24, formation_assignments=$25
+       attendance=$14, substitutes=$15, substitute_confirmed=$16, no_substitute=$17,
+       convocatoria_excluded=case when $26::boolean and concerts.band_id is not distinct from $9 then concerts.convocatoria_excluded else $18 end, contact=$19, can_announce=$20, announce_after=$21, ticket_type=$22,
+       formation_id=case when $27::boolean and concerts.band_id is not distinct from $9 then concerts.formation_id else $24 end,
+       formation_assignments=case when $27::boolean and concerts.band_id is not distinct from $9 then concerts.formation_assignments else $25 end
      where concerts.workspace_id = excluded.workspace_id`,
     [
       id, data.date, data.time, exactTime, venue, city, address, (data.festaEntitat || "").trim(),
@@ -164,6 +166,9 @@ export async function saveConcertAction(data: SaveConcertInput) {
       JSON.stringify(data.attendance || {}), JSON.stringify(data.substitutes || {}), JSON.stringify(data.substituteConfirmed || {}), JSON.stringify(data.noSubstitute || {}),
       JSON.stringify(data.convocatoriaExcluded || {}), JSON.stringify(contact), canAnnounce, announceAfter, ticketType,
       workspaceId, data.formationId || null, JSON.stringify(data.formationAssignments || {}),
+      // Qui desa sense dir res de la convocatòria o la formació (l'edició
+      // ràpida, la vista de músic) no les ha d'esborrar.
+      data.convocatoriaExcluded === undefined, data.formationId === undefined,
     ]
   );
 
@@ -236,12 +241,14 @@ export async function saveRouteSheetAction(concertId: string, routeSheet: unknow
 
 // Recordatori d'assistència: correu als membres vinculats que encara no han
 // dit ni sí ni no a un bolo.
-export async function nudgeAttendanceAction(concertId: string): Promise<{ ok: boolean; sent?: number; error?: string }> {
+// "names": els convocats tal com es veuen a la fitxa (pot tenir canvis sense
+// desar). Qui és fora de la convocatòria no rep mai el recordatori.
+export async function nudgeAttendanceAction(concertId: string, names?: string[]): Promise<{ ok: boolean; sent?: number; error?: string }> {
   const { workspaceId } = await requireConcertAccess(concertId, "admin");
   const { emailConfigured, sendEmail } = await import("@/lib/email");
   if (!emailConfigured()) return { ok: false, error: "Configura RESEND_API_KEY per enviar correus" };
   const { rows } = await db().query(
-    `select c.date, c.time, c.city, c.venue, c.band_name, c.attendance, bm.member_name, p.email
+    `select c.date, c.time, c.city, c.venue, c.band_name, c.attendance, c.convocatoria_excluded, bm.member_name, p.email
      from concerts c
      join band_members bm on bm.band_id = c.band_id
      join profiles p on p.clerk_user_id = bm.clerk_user_id
@@ -252,6 +259,7 @@ export async function nudgeAttendanceAction(concertId: string): Promise<{ ok: bo
   for (const r of rows) {
     const answer = (r.attendance || {})[r.member_name];
     if (answer === "yes" || answer === "no") continue;
+    if (names ? !names.includes(r.member_name) : (r.convocatoria_excluded || {})[r.member_name]) continue;
     const dateStr = typeof r.date === "string" ? r.date.slice(0, 10) : r.date.toISOString().slice(0, 10);
     const res = await sendEmail({
       to: r.email,

@@ -4,12 +4,13 @@ import FoldTitle from "@/components/FoldTitle";
 import { useCallback, useEffect, useState } from "react";
 import GigTrips from "@/components/GigTrips";
 import { getConcertTripsAction } from "@/app/(app)/rutes/actions";
-import type { BandTrips } from "@/lib/trips";
+import { withCallup, type BandTrips } from "@/lib/trips";
 
 // Pestanya "Viatges" de la fitxa d'un esdeveniment: com s'hi va i com se'n
 // torna. Es carrega ella mateixa en obrir-la (les pàgines no han de saber-ne
 // res) i el servidor decideix què hi veu cadascú.
-export default function TripsPanel({ concertId, base = "" }: { concertId: string; base?: string }) {
+// people: els convocats tal com es veuen a la fitxa, amb els canvis sense desar.
+export default function TripsPanel({ concertId, base = "", people }: { concertId: string; base?: string; people?: string[] }) {
   const [data, setData] = useState<BandTrips | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -36,7 +37,7 @@ export default function TripsPanel({ concertId, base = "" }: { concertId: string
       ) : (
         // El mateix que en desplegar el bolo a l'inici del grup: el mapa, els
         // viatges plegats amb les fletxes, el bolo en lila i l'allotjament.
-        <GigTrips concertId={concertId} data={data} onChanged={load} />
+        <GigTrips concertId={concertId} data={withCallup(data, concertId, people)} people={people} onChanged={load} />
       )}
     </section>
   );

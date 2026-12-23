@@ -8,20 +8,22 @@ import TripMap from "@/components/TripMap";
 import Icon from "@/components/Icon";
 import { readNavAppCookie, type NavApp } from "@/lib/nav-app";
 import { setHotelStayAction } from "@/app/(app)/rutes/actions";
-import type { BandTrips, TripInput } from "@/lib/trips";
+import { withCallup, type BandTrips, type TripInput } from "@/lib/trips";
 import type { MapSpot, TripLine } from "@/lib/trips-data";
 
 // Com s'hi va a un bolo, desplegat a l'inici del grup: el mapa i, a sota, cada
 // viatge. D'una ruta o una gira, només els trams que hi arriben o en surten.
-// Sense cap viatge, el mapa marca on és el bolo, el bolo surt igualment (amb
+// Sense cap viatge, el mapa surt igualment, amb el bolo i els altres llocs del
+// full de ruta; el bolo surt igualment (amb
 // els horaris) i, a sobre, «Programa el viatge»: l'editor s'obre amb l'anada i
 // la tornada. Si ja n'hi ha un, l'editor afegeix sol el tram que falti.
 // onChanged: qui carrega les dades (la pestanya Viatges de la fitxa) les torna
 // a demanar; si no, es refresca la pàgina (l'inici del grup).
-export default function GigTrips({ concertId, data, onChanged }: { concertId: string; data: BandTrips; onChanged?: () => void }) {
+export default function GigTrips({ concertId, data, people, onChanged }: { concertId: string; data: BandTrips; people?: string[]; onChanged?: () => void }) {
   const router = useRouter();
   const refresh = () => (onChanged ? onChanged() : router.refresh());
   const [lines, setLines] = useState<TripLine[] | null>(null);
+  const [mapFailed, setMapFailed] = useState(false);
   const [spot, setSpot] = useState<MapSpot | null>(null);
   const [extras, setExtras] = useState<MapSpot[]>([]);
   const [navApp, setNavApp] = useState<NavApp>("google");
@@ -38,9 +40,9 @@ export default function GigTrips({ concertId, data, onChanged }: { concertId: st
   useEffect(() => { setNavApp(readNavAppCookie()); }, []);
   useEffect(() => {
     let alive = true;
-    fetch(`/api/trip-lines/${concertId}`).then((r) => (r.ok ? r.json() : null))
-      .then((d: { lines: TripLine[]; spot: MapSpot | null; extras?: MapSpot[] } | null) => { if (alive) { setLines(d?.lines || []); setSpot(d?.spot || null); setExtras(d?.extras || []); } })
-      .catch(() => { if (alive) setLines([]); });
+    fetch(`/api/trip-lines/${concertId}`).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then((d: { lines: TripLine[]; spot: MapSpot | null; extras?: MapSpot[] } | null) => { if (alive) { setMapFailed(false); setLines(d?.lines || []); setSpot(d?.spot || null); setExtras(d?.extras || []); } })
+      .catch(() => { if (alive) { setMapFailed(true); setLines([]); } });
     return () => { alive = false; };
   }, [concertId, shape]);
 
@@ -52,7 +54,7 @@ export default function GigTrips({ concertId, data, onChanged }: { concertId: st
     try {
       const r = await fetch(`/api/trips/${concertId}`);
       if (!r.ok) throw new Error(String(r.status));
-      const full = (await r.json()) as BandTrips, trip = make(full);
+      const full = withCallup((await r.json()) as BandTrips, concertId, people), trip = make(full);
       if (trip) setEditing({ data: full, trip });
       else { setError(gone); refresh(); }
     } catch { setError("No s'ha pogut obrir el viatge. Torna-ho a provar."); } finally { setOpening(""); }
@@ -80,11 +82,14 @@ export default function GigTrips({ concertId, data, onChanged }: { concertId: st
     <div className="gig-trips">
       {part.length > 0 && <div className="t-dim trip-note">Forma part de {part.join(" i de ")}</div>}
       {lines === null ? <div className="trip-map-box trip-map-wait">Dibuixant el mapa…</div>
-        : (lines.length > 0 || spot) && <TripMap lines={lines} trips={trips} concerts={data.concerts} spot={spot} extras={extras} />}
+        : <TripMap lines={lines} trips={trips} concerts={data.concerts} spot={spot} extras={extras} />}
+      {lines && !mapFailed && !lines.length && !spot && !extras.length && data.canEdit && (
+        <div className="t-dim trip-none">Quan hi hagi l&apos;adreça del recinte o algun lloc al full de ruta, sortiran al mapa.</div>
+      )}
       {error && <div className="trip-error" role="alert">{error}</div>}
       {trips.length === 0 && (data.canEdit
         ? <button type="button" className="trip-plan" disabled={!!opening} onClick={plan}>
-            <Icon name="map" />
+            <Icon name="wheel" />
             {opening === "+anada" ? "Obrint…" : "Programa el viatge"}
           </button>
         : <div className="t-dim trip-none">No hi ha cap viatge programat.</div>)}
