@@ -4,11 +4,11 @@ import { useEffect, useState } from "react";
 import type { Concert } from "@/lib/types";
 import {
   type RouteSheet, type LlocItem, type ContactItem, type HospitalitatItem, type TecnicItem,
-  normalizeRouteSheet, rsIsComplete, withLiveAddress, withLiveConcertStart, formatPhoneDisplay, rsFormatDuration, RS_SECTION_ICONS, RS_LLOC_ICONS, llocKind, isActuacioItem,
+  normalizeRouteSheet, rsIsComplete, withLiveAddress, withLiveConcertStart, formatPhoneDisplay, rsFormatDuration, RS_SECTION_ICONS, RS_LLOC_ICONS, llocKind, isActuacioItem, venuePointOf,
 } from "@/lib/route-sheet";
 import { capitalize, formatDateFull } from "@/lib/format";
 import { getAgencyNameAction } from "@/app/(app)/concerts/actions";
-import { mapsHrefFor, readNavAppCookie, type NavApp } from "@/lib/nav-app";
+import { mapsHrefFor, readNavAppCookie, type MapPoint, type NavApp } from "@/lib/nav-app";
 
 const RS_LABEL_COLOR = "oklch(0.15 0.01 258)";
 const RS_VALUE_COLOR = "oklch(0.42 0.01 258)";
@@ -75,7 +75,7 @@ function MapLinkBtn({ href, title, iconPath }: { href: string; title: string; ic
   );
 }
 
-function LlocLine({ item, navApp }: { item: LlocItem; navApp: NavApp }) {
+function LlocLine({ item, navApp, venuePoint }: { item: LlocItem; navApp: NavApp; venuePoint?: MapPoint | null }) {
   const label = item.label, value = item.value;
   const isParking = llocKind(label) === "parking";
   const isAdreça = isActuacioItem(item);
@@ -96,8 +96,8 @@ function LlocLine({ item, navApp }: { item: LlocItem; navApp: NavApp }) {
   const iconPath = RS_LLOC_ICONS[(label || "").trim().toLowerCase()] || (picked || link ? RS_LLOC_ICONS["actuació"] : undefined);
   // L'adreça no és un enllaç guardat com Descàrrega/Parking — el mapa
   // s'obté sempre a partir del propi text, amb l'app triada al perfil.
-  const mapsHref = isAdreça && shownValue ? mapsHrefFor(navApp, shownValue) : "";
-  const primaryHref = isAdreça ? mapsHref : picked ? mapsHrefFor(navApp, picked) : (shownValue ? link : "");
+  const mapsHref = isAdreça && shownValue ? mapsHrefFor(navApp, shownValue, venuePoint) : "";
+  const primaryHref = isAdreça ? mapsHref : picked ? mapsHrefFor(navApp, picked, item) : (shownValue ? link : "");
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
       <span style={{ color: RS_LABEL_COLOR, fontWeight: 600, minWidth: 66, flex: "none" }}>{label}</span>
@@ -142,7 +142,7 @@ function HotelLine({ it, navApp }: { it: HospitalitatItem; navApp: NavApp }) {
     // (dades antigues d'abans que el camp fos només adreça).
     const locationHref = /^https?:\/\//i.test(it.location.trim())
       ? it.location.trim()
-      : mapsHrefFor(navApp, it.location);
+      : mapsHrefFor(navApp, it.location, it);
     icons.push(
       <a key="loc" href={locationHref} target="_blank" rel="noopener" title="Ubicació de l'allotjament" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 19, height: 19, borderRadius: 5, background: "oklch(0.68 0.19 290 / 0.14)", color: "oklch(0.55 0.19 290)", flex: "none", marginLeft: 3, verticalAlign: "middle" }}>
         <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
@@ -217,7 +217,8 @@ export default function RouteSheetPreviewDoc({ concert }: { concert: Concert }) 
   const actuacio = concert.venue && !(concert.address || "").toLowerCase().startsWith(concert.venue.toLowerCase())
     ? [concert.venue, concert.address].filter((x) => (x || "").trim()).join(", ")
     : concert.address || concert.venue || "";
-  const llocLines = withLiveAddress(rs.lloc, actuacio).map((f, i) => <LlocLine key={i} item={f} navApp={navApp} />);
+  const venuePoint = venuePointOf(concert);
+  const llocLines = withLiveAddress(rs.lloc, actuacio).map((f, i) => <LlocLine key={i} item={f} navApp={navApp} venuePoint={venuePoint} />);
   const contacts = rs.contacts.filter((ct) => ct.role || ct.name);
   const contactsHtml = contacts.length ? (
     <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", columnGap: 6, rowGap: 8 }}>

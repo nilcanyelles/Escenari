@@ -1,5 +1,5 @@
 import type { Concert, Band, Formation } from "@/lib/types";
-import { normalizeRouteSheet, type RouteSheet, formatPhoneDisplay, rsFormatDuration, llocItemMapsHref, llocKind, RS_LLOC_ICONS } from "@/lib/route-sheet";
+import { normalizeRouteSheet, type RouteSheet, formatPhoneDisplay, rsFormatDuration, llocItemMapsHref, llocKind, RS_LLOC_ICONS, venuePointOf } from "@/lib/route-sheet";
 import { mapsHrefFor } from "@/lib/nav-app";
 import DiaQuiVeCard from "@/components/DiaQuiVeCard";
 
@@ -33,7 +33,7 @@ export default function DiaBody({ concert: c, band, editable = false, linkedName
   return (
     <>
       <div className="dia-map-bubbles">
-        <a className="dia-map-bubble" href={mapsHrefFor(navApp, mapsQuery)} target="_blank" rel="noreferrer">
+        <a className="dia-map-bubble" href={mapsHrefFor(navApp, mapsQuery, venuePointOf(c))} target="_blank" rel="noreferrer">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
           <span>Recinte</span>
         </a>

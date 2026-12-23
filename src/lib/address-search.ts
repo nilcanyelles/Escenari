@@ -24,7 +24,7 @@ async function icgc(q: string): Promise<AddressHit[]> {
 }
 
 const CATALONIA = "09";
-const STREET = /^(c|c\/|calle|carrer|av|avda|avenida|avinguda|avd|plaza|pla[cç]a|paseo|passeig|rambla|ronda|travessera|travesia|cami|camino|carretera|ctra|autovia|glorieta|cuesta|urbanizacion|poligono)\b|^c\//;
+export const STREET = /^(c|c\/|calle|carrer|av|avda|avenida|avinguda|avd|plaza|pla[cç]a|paseo|passeig|rambla|ronda|travessera|travesia|cami|camino|carretera|ctra|autovia|glorieta|cuesta|urbanizacion|poligono)\b|^c\//;
 // CartoCiudad dona els carrers en majúscules: "CALLE GRAN VIA 28, Madrid".
 const tidyCase = (s: string) => s.replace(/\p{Lu}{2,}/gu, (w) => w[0] + w.slice(1).toLowerCase());
 async function cartoCiudad(q: string): Promise<AddressHit[]> {

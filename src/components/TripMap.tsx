@@ -226,7 +226,7 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
           const [lon, lat] = f.geometry.coordinates as [number, number];
           const label = String(f.properties?.label || "");
           const same = known.find((k) => Math.abs(k.at[0] - lon) < 1e-4 && Math.abs(k.at[1] - lat) < 1e-4);
-          const href = mapsHrefFor(navApp, same?.query || `${lat},${lon}`);
+          const href = mapsHrefFor(navApp, same?.query || label, !same || same.exact || !same.query ? { lat, lon, placeId: same?.placeId } : null);
           const box = document.createElement("div"); box.className = "trip-map-pop";
           const name = document.createElement("div"); name.className = "trip-map-pop-name"; name.textContent = label;
           const go = document.createElement("a"); go.className = "trip-map-place-go"; go.href = href; go.target = "_blank"; go.rel = "noreferrer"; go.textContent = "Obre amb " + navLabel;

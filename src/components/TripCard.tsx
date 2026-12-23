@@ -67,7 +67,7 @@ export function StayStop({ hotel: h, navApp, onRemove }: { hotel: TripHotel; nav
           onClick={(e) => { e.preventDefault(); e.stopPropagation(); onRemove(); }}><Icon name="x" /></button>}
       </summary>
       <div className="trip-schedule trip-stay-info">
-        {h.address && <a className="trip-gig-place" href={mapsHrefFor(navApp, h.address)} target="_blank" rel="noreferrer"><Icon name="pin" /><span className="trip-address-link">{h.address}</span></a>}
+        {h.address && <a className="trip-gig-place" href={mapsHrefFor(navApp, h.address, h)} target="_blank" rel="noreferrer"><Icon name="pin" /><span className="trip-address-link">{h.address}</span></a>}
         {rows.map(([k, v]) => <div key={k} className="trip-phase"><span>{k}</span><b>{v}</b></div>)}
       </div>
     </details>

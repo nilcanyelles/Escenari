@@ -16,9 +16,18 @@ export function isNavApp(v: string | undefined | null): v is NavApp {
   return v === "google" || v === "waze" || v === "apple";
 }
 
-// Enllaç per obrir una ubicació (adreça o "lat,lng") amb l'app triada.
-export function mapsHrefFor(navApp: string | undefined, query: string): string {
+// placeId: l'identificador de Google, si el lloc ve d'un enllaç seu.
+export type MapPoint = { lat?: number | null; lon?: number | null; placeId?: string };
+
+// Enllaç per obrir una ubicació amb l'app triada. "at": el punt exacte, si se
+// sap; amb només el text, un nom repetit marcaria uns quants llocs.
+export function mapsHrefFor(navApp: string | undefined, query: string, at?: MapPoint | null): string {
+  const point = at && typeof at.lat === "number" && typeof at.lon === "number" ? `${at.lat},${at.lon}` : "";
   const q = encodeURIComponent(query);
+  if (point && navApp === "waze") return `https://waze.com/ul?ll=${point}&navigate=yes`;
+  if (point && navApp === "apple") return `https://maps.apple.com/?ll=${point}&q=${q || point}`;
+  if (point && at?.placeId) return `https://www.google.com/maps/search/?api=1&query=${q || encodeURIComponent(point)}&query_place_id=${encodeURIComponent(at.placeId)}`;
+  if (point) return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(point)}`;
   if (navApp === "waze") return `https://waze.com/ul?q=${q}&navigate=yes`;
   if (navApp === "apple") return `https://maps.apple.com/?q=${q}`;
   return `https://www.google.com/maps/search/?api=1&query=${q}`;

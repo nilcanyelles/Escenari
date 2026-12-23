@@ -9,20 +9,21 @@ import type { Band, Concert, Contact } from "@/lib/types";
 import type { Setlist } from "@/lib/material-types";
 import { setConcertMaterialAction } from "@/app/(app)/grup/material-actions";
 import Dropdown from "@/components/Dropdown";
-import { saveConcertAction, setConvocatoriaAction } from "@/app/(app)/concerts/actions";
+import { saveConcertAction, setConvocatoriaAction, setVenuePointAction } from "@/app/(app)/concerts/actions";
 import { setShareLinkCodeAction, clearShareLinkCodeAction } from "@/app/(app)/concerts/share-actions";
 import type { ShareLink } from "@/lib/share-data";
 import { formatCurrency, formatDateFull, capitalize, formatDate, formatConcertTime } from "@/lib/format";
 import { personPhotoDataUri, instrumentsFor, instrumentIconFor } from "@/lib/tags";
 import { normalize } from "@/lib/text";
-import { rsCompletionPercent } from "@/lib/route-sheet";
+import { rsCompletionPercent, venuePointOf } from "@/lib/route-sheet";
 import { EXPENSE_PAYER_LABELS } from "@/lib/finance";
 import { AGENCY_PAYOUT_NAME, type PayoutSummary } from "@/lib/payouts";
 import { mapsHrefFor, readNavAppCookie, type NavApp } from "@/lib/nav-app";
 import RouteSheetPreview from "@/components/RouteSheetPreview";
 import TripsPanel from "@/components/TripsPanel";
 import RouteSheetEditor from "@/components/RouteSheetEditor";
-import VenueSearchField, { resolvePlaceToVenueFields } from "@/components/VenueSearchField";
+import VenueSearchField, { linkToVenue, resolvePlaceToVenueFields, type VenuePick } from "@/components/VenueSearchField";
+import AddressInput from "@/components/AddressInput";
 import AttendanceButtons from "@/app/(artist)/artista/AttendanceButtons";
 import VerifiedTick from "@/components/VerifiedTick";
 import BackLink from "@/components/BackLink";
@@ -89,6 +90,10 @@ export default function ArtistConcertDetail({ concert, band, myName, myAmount, s
     venue: concert.venue, city: concert.city, address: concert.address, festaEntitat: concert.festaEntitat,
   });
   const [savingInfo, setSavingInfo] = useState(false);
+  async function commitVenue({ lat, lon, placeId, ...v }: VenuePick) {
+    if (lat != null && lon != null && v.address) await setVenuePointAction(concert.id, { address: v.address, lat, lon, placeId }).catch(() => {});
+    await persistInfo({ venue: v.venue, city: v.city ?? form.city, address: v.address ?? form.address });
+  }
   async function persistInfo(patch: Partial<typeof form>) {
     const next = { ...form, ...patch };
     setForm(next);
@@ -148,7 +153,7 @@ export default function ArtistConcertDetail({ concert, band, myName, myAmount, s
         beside={<EventPills where="cd-kind-desk" kind={kind} status={concert.status} />}
         sub={<>
           {concert.festaEntitat && <div>{concert.festaEntitat}</div>}
-          {concert.venue && <a className="cd-head-place" href={mapsHrefFor(navApp, mapsQuery)} target="_blank" rel="noreferrer" title="Obre la ubicació"><Icon name="pin" size={14} />{concert.venue}</a>}
+          {concert.venue && <a className="cd-head-place" href={mapsHrefFor(navApp, mapsQuery, venuePointOf(concert))} target="_blank" rel="noreferrer" title="Obre la ubicació"><Icon name="pin" size={14} />{concert.venue}</a>}
         </>}>
           <EventPills where="cd-kind-mob" kind={kind} status={concert.status} />
           {amountShown > 0 && <div className="cd-hero-amount">{formatCurrency(amountShown)}</div>}
@@ -200,12 +205,13 @@ export default function ArtistConcertDetail({ concert, band, myName, myAmount, s
                   <input className="field-input compact-field" type="time" value={form.exactTime} onChange={(e) => persistInfo({ exactTime: e.target.value })} /></div>
               </div>
               <div><label className="form-label">Recinte</label>
-                <VenueSearchField venue={form.venue} onCommit={(v) => persistInfo({ venue: v.venue, city: v.city ?? form.city, address: v.address ?? form.address })} /></div>
+                <VenueSearchField venue={form.venue} onCommit={commitVenue} /></div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                 <div><label className="form-label">Població</label>
                   <input className="field-input compact-field" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} onBlur={() => persistInfo({})} /></div>
                 <div><label className="form-label">Adreça</label>
-                  <input className="field-input compact-field" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} onBlur={() => persistInfo({})} /></div>
+                  <AddressInput className="field-input compact-field" value={form.address} onText={(address) => setForm({ ...form, address })} onBlur={() => persistInfo({})}
+                    onPlace={(p) => { const v = linkToVenue(p); commitVenue({ ...v, venue: form.venue || v.venue }); }} /></div>
               </div>
               <div><label className="form-label">Festa / entitat</label>
                 <input className="field-input compact-field" value={form.festaEntitat} onChange={(e) => setForm({ ...form, festaEntitat: e.target.value })} onBlur={() => persistInfo({})} /></div>
@@ -296,8 +302,7 @@ export default function ArtistConcertDetail({ concert, band, myName, myAmount, s
             concert={concert}
             venue={form.venue} city={form.city}
             onVenueCityChange={async (v) => {
-              const resolved = await resolvePlaceToVenueFields(v);
-              await persistInfo({ venue: resolved.venue, city: resolved.city ?? form.city, address: resolved.address ?? form.address });
+              await commitVenue(await resolvePlaceToVenueFields(v));
             }}
             address={form.address}
             onAddressChange={(v) => { setForm({ ...form, address: v }); persistInfo({ address: v }); }}

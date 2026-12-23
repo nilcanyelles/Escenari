@@ -14,7 +14,9 @@ import { listLinkedMemberNamesAction } from "@/app/(app)/grup/actions";
 import VerifiedTick from "@/components/VerifiedTick";
 import InlineDatePicker from "@/components/InlineDatePicker";
 import TimePeriodBubble from "@/components/TimePeriodBubble";
-import VenueSearchField from "@/components/VenueSearchField";
+import VenueSearchField, { linkToVenue, type VenuePick } from "@/components/VenueSearchField";
+import AddressInput from "@/components/AddressInput";
+import type { VenuePoint } from "@/lib/route-sheet";
 
 const KINDS: { kind: "bolo" | "assaig" | "reunio" | "altre" | "premsa"; label: string; icon: React.ReactNode }[] = [
   { kind: "bolo", label: "Bolo", icon: <Icon name="mic" /> },
@@ -52,6 +54,13 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
   const [city, setCity] = useState("");
   const [venue, setVenue] = useState("");
   const [address, setAddress] = useState("");
+  const [venuePoint, setVenuePoint] = useState<VenuePoint | null>(null); // on és el recinte triat
+  function commitVenue(v: VenuePick) {
+    setVenue(v.venue);
+    if (v.city) setCity(v.city);
+    if (v.address) setAddress(v.address);
+    setVenuePoint(v.address && v.lat != null && v.lon != null ? { address: v.address, lat: v.lat, lon: v.lon, placeId: v.placeId } : null);
+  }
   const [invited, setInvited] = useState<Set<string>>(new Set());
   const [freq, setFreq] = useState<"cap" | "setmanal" | "quinzenal" | "mensual">("cap");
   const [count, setCount] = useState(4);
@@ -107,7 +116,7 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
     if (!bandId) return;
     setBusy(true);
     const { created } = await createEventAction({
-      bandId, kind, title, date, time, exactTime, city, venue, address,
+      bandId, kind, title, date, time, exactTime, city, venue, address, venuePoint,
       invited: Array.from(invited),
       repeat: { freq, count },
     });
@@ -232,11 +241,11 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
                   <label className="form-label">Recinte</label>
                   <VenueSearchField
                     venue={venue}
-                    onCommit={(v) => { setVenue(v.venue); if (v.city) setCity(v.city); if (v.address) setAddress(v.address); }}
+                    onCommit={commitVenue}
                   />
                 </div>
                 <div><label className="form-label">Adreça</label>
-                  <input className="field-input form-field" placeholder="S'empleix en triar un recinte…" value={address} onChange={(e) => setAddress(e.target.value)} /></div>
+                  <AddressInput value={address} onText={setAddress} onPlace={(p) => { const v = linkToVenue(p); commitVenue({ ...v, venue: venue || v.venue }); }} /></div>
               </div>
 
               {/* Convidats */}
