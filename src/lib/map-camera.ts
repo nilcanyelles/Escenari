@@ -73,7 +73,7 @@ export const smooth = (t: number) => (1 - Math.cos(Math.PI * t)) / 2;
 // «top»: el vol sempre s'allunya una mica més del que se li demana (surt d'un
 // zoom i en fa una corba), i aquí es descompta.
 export function flyMinZoom(from: number, top: number): number {
-  const out = 2 ** (from - top + 0.2);
+  const out = 2 ** (from - top + 0.03);
   return from - Math.log2(Math.sqrt(out * out - 1));
 }
 

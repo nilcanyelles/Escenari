@@ -160,14 +160,14 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
   }
 
   // A un lloc de la llegenda, en un sol moviment seguit. Si amb el zoom d'ara ja
-  // hi caben on s'és i on es va, hi va dret; si no, s'allunya just fins que es
-  // veuen tots dos. Si ja s'estava movent, surt d'on és.
+  // hi caben on s'és i on es va, hi va dret; si no, s'allunya just el que cal
+  // perquè hi càpiguen, sencers i arran de la vora. Si ja s'estava movent, surt d'on és.
   function goTo(i: number, at: LonLat) {
     const m = live.current;
     if (!m) return;
     const { size, panels, buttons } = covers(), here = m.getCenter();
     const { camera, insets } = fitAround({ pins: [at], path: around(at), size, edge: evenInsets(30), panels, buttons, maxZoom: 18 });
-    const both = cameraFor([[here.lng, here.lat], at], size, growInsets(insets, 14), 18), zoom = m.getZoom();
+    const both = cameraFor([[here.lng, here.lat], at], size, growInsets(insets, -14), 18), zoom = m.getZoom();
     atHome.current = false;
     setPicked(i);
     const view = { ...camera, padding: insets, duration: FLY_MS, easing: smooth };

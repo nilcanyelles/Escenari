@@ -40,11 +40,11 @@ test("a mig camí entre dos llocs, es veuen tots dos a la zona lliure", () => {
   const place = (at) => fitAround({ pins: [at], path: around(at), size, edge: evenInsets(30), panels: [legend], buttons: [], maxZoom: 18 });
   const { insets, camera } = place(GIRONA);
   assert.deepEqual(place(VIC).insets, insets);
-  const both = cameraFor([VIC, GIRONA], size, growInsets(insets, 24), 18);
+  const both = cameraFor([VIC, GIRONA], size, growInsets(insets, -14), 18);
   assert.ok(both.zoom < camera.zoom);
   for (const p of [VIC, GIRONA]) {
     const [x, y] = onScreen(p, both, size, insets);
-    assert.ok(x > insets.left && x < size.width - insets.right && y > insets.top && y < size.height - insets.bottom);
+    assert.ok(inside([x, y], size, 15) && !(x < legend.right + 3 && y > legend.top - 3));
   }
 });
 
