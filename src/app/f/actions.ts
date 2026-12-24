@@ -2,7 +2,9 @@
 
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
-import { cleanVenuePoint, keepHotelStay, type RouteSheet, type VenuePoint } from "@/lib/route-sheet";
+import { cleanVenuePoint, keepHotelStay, normalizeRouteSheet, type RouteSheet, type RouteSheetDefaults, type VenuePoint } from "@/lib/route-sheet";
+import { mergePromoterSheet } from "@/lib/share-merge";
+import { ALL_SHARE_SECTIONS } from "@/lib/share-sections";
 import { syncRouteSheetContactsToContacts } from "@/app/(app)/contactes/actions";
 import { validShareLink } from "@/lib/share-link";
 import { googlePlacesAutocomplete, googlePlaceDetails, photonSearch, photonReverseGeocode } from "@/lib/geo-search";
@@ -27,7 +29,8 @@ export type ShareInfoPayload = {
 // àmbit — mai l'import ni l'estat.
 export async function submitShareFormAction(token: string, payload: {
   info?: ShareInfoPayload;
-  routeSheet?: RouteSheet;
+  // Només les seccions que han canviat (vegeu mergePromoterSheet).
+  routeSheet?: Partial<RouteSheet>;
   // L'"Hora exacta" (Informació general) i l'"Adreça" (Lloc, dins el full
   // de ruta) són el mateix camp que concerts.exact_time/concerts.address —
   // igual que a RouteSheetEditor, cal desar-los també a la columna en
@@ -52,10 +55,15 @@ export async function submitShareFormAction(token: string, payload: {
     );
   }
   if (payload.routeSheet && (link.scope === "ruta" || link.scope === "both")) {
-    const current = (await pool.query("select route_sheet from concerts where id=$1 and workspace_id=$2", [link.concert_id, link.workspace_id])).rows[0]?.route_sheet;
+    const c = (await pool.query(
+      "select c.route_sheet, c.venue, c.time, b.default_route_sheet from concerts c left join bands b on b.id=c.band_id where c.id=$1 and c.workspace_id=$2",
+      [link.concert_id, link.workspace_id])).rows[0];
+    if (!c) return { ok: false, error: "Aquesta actuació ja no existeix." };
+    const current = normalizeRouteSheet(c.route_sheet as RouteSheet | null, { venue: c.venue, time: c.time }, c.default_route_sheet as RouteSheetDefaults | null);
+    const next = mergePromoterSheet(current, payload.routeSheet, Array.isArray(link.sections) ? link.sections : ALL_SHARE_SECTIONS);
     await pool.query(
       "update concerts set route_sheet=$1 where id=$2 and workspace_id=$3",
-      [JSON.stringify(keepHotelStay(payload.routeSheet, current)), link.concert_id, link.workspace_id]
+      [JSON.stringify(keepHotelStay(next, c.route_sheet)), link.concert_id, link.workspace_id]
     );
     // Qui omple el formulari extern no veu ni tria entre els contactes ja
     // desats de l'agència (seria una fuita de dades cap a fora), però el

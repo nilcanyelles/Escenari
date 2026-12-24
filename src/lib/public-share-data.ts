@@ -1,6 +1,6 @@
 import { riderIdsOf } from "@/lib/rider-ids";
 import { db } from "./db";
-import { normalizeRouteSheet, type RouteSheet } from "./route-sheet";
+import { normalizeRouteSheet, type RouteSheet, type RouteSheetDefaults } from "./route-sheet";
 import type { Vehicle } from "./types";
 import { ALL_SHARE_SECTIONS } from "./share-sections";
 
@@ -46,7 +46,7 @@ export async function assemblePublicShareData(link: { id: string; concert_id: st
   const pool = db();
   const c = (await pool.query("select * from concerts where id=$1 and workspace_id=$2", [link.concert_id, link.workspace_id])).rows[0];
   if (!c) return null;
-  const band = (await pool.query("select vehicles from bands where id=$1", [c.band_id])).rows[0];
+  const band = (await pool.query("select vehicles, default_route_sheet from bands where id=$1", [c.band_id])).rows[0];
   // Riders assignats a aquest concert (només per veure'ls — s'editen a la
   // pestanya Documents del formulari normal, mai des d'aquí).
   const riderIds = riderIdsOf(c);
@@ -79,7 +79,7 @@ export async function assemblePublicShareData(link: { id: string; concert_id: st
       address: c.address || "",
       exactTime: c.exact_time || "",
     },
-    routeSheet: normalizeRouteSheet(c.route_sheet as RouteSheet | null, { venue: c.venue, time: c.time }),
+    routeSheet: normalizeRouteSheet(c.route_sheet as RouteSheet | null, { venue: c.venue, time: c.time }, band?.default_route_sheet as RouteSheetDefaults | null),
     vehicles: band?.vehicles || [],
     assignedRiders: riders.map((r) => ({ name: r.name, publicToken: r.public_token })),
     agency: ws ? { name: ws.name || "", logo: ws.logo || "" } : null,

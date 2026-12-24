@@ -127,11 +127,7 @@ export function TimePairInput({ value, onChange, title = "Hora", suggest }: { va
 // Sí/No amb dos botonets separats (tick i creu) en comptes d'un sol
 // interruptor — cap dels dos surt marcat fins que se'n cliqui un: mai
 // activat o desactivat per defecte, sinó "encara per decidir".
-export function TickCrossButtons({ value, onChange, locked }: { value: boolean | undefined; onChange: (v: boolean | undefined) => void; locked?: boolean }) {
-  // Fixat i sense resposta (ni Sí ni No): un guionet en comptes de les
-  // dues bombolles — quan n'hi ha una resposta, l'altra ja la fa
-  // desaparèixer .pf-locked-body per CSS (només queda la triada).
-  if (locked && value === undefined) return <span className="rs-locked-dash">—</span>;
+export function TickCrossButtons({ value, onChange }: { value: boolean | undefined; onChange: (v: boolean | undefined) => void }) {
   return (
     <div className="rs-tick-cross">
       <button type="button" className={"rs-tick-cross-btn yes" + (value === true ? " active" : "")} title="Sí" onClick={() => onChange(value === true ? undefined : true)}>
@@ -415,8 +411,7 @@ export function MapsCheckButton({ query, at }: { query: string; at?: MapPoint | 
 // "A càrrec de: Grup/Promotor" — qui gestiona l'allotjament. Compartit
 // (formulari normal i de regidor); el que canvia és què es pot veure/tocar
 // segons qui hi és a càrrec, no el propi interruptor.
-function ArrangedByToggle({ value, onChange, locked }: { value: "grup" | "promotor" | undefined; onChange: (v: "grup" | "promotor") => void; locked?: boolean }) {
-  if (locked && !value) return <span className="rs-locked-dash">—</span>;
+function ArrangedByToggle({ value, onChange }: { value: "grup" | "promotor" | undefined; onChange: (v: "grup" | "promotor") => void }) {
   return (
     <div className="rs-arranged-toggle">
       <button type="button" className={"rs-arranged-btn" + (value === "grup" ? " active" : "")} onClick={() => onChange("grup")}>Grup</button>
@@ -425,7 +420,7 @@ function ArrangedByToggle({ value, onChange, locked }: { value: "grup" | "promot
   );
 }
 
-export function HotelBlock({ item, vehicles, onUpdate, addressSearchAction, mapsLinkAction, showParking = true, parkingVehiclesEditable = true, restrictToNameForGroup = false, phoneNextToAddress = false, locked = false, fixed = false }: {
+export function HotelBlock({ item, vehicles, onUpdate, addressSearchAction, mapsLinkAction, showParking = true, parkingVehiclesEditable = true, restrictToNameForGroup = false, fixed = false }: {
   fixed?: boolean; // fitxa del bolo: una línia com la resta i, si n'hi ha, els camps amb nom
   item: HospitalitatItem;
   vehicles: Vehicle[];
@@ -442,14 +437,6 @@ export function HotelBlock({ item, vehicles, onUpdate, addressSearchAction, maps
   // l'allotjament a càrrec seu, el regidor només en veu el nom (sense
   // poder-lo editar ni veure telèfon/adreça/check-in-out/esmorzar).
   restrictToNameForGroup?: boolean;
-  // true només al formulari públic de regidor — el telèfon es mou al
-  // costat de l'adreça (en comptes d'al costat del nom), i l'adreça hi
-  // guanya més amplada perquè es vegi sencera.
-  phoneNextToAddress?: boolean;
-  // true només al formulari públic de regidor, quan la secció s'ha
-  // fixat — les opcions (Sí/No, Grup/Promotor) sense resposta mostren un
-  // guionet.
-  locked?: boolean;
 }) {
   // Comprovat: triat del cercador o d'un enllaç (amb el punt), i el nom no
   // s'ha tocat després.
@@ -467,8 +454,13 @@ export function HotelBlock({ item, vehicles, onUpdate, addressSearchAction, maps
     return (
       <div className="rs-hosp-line rs-hosp-hotel">
         <span className="rs-hosp-name">{item.label}</span>
-        <TickCrossButtons value={item.included} onChange={(v) => onUpdate({ included: v })} locked={locked} />
-        {(included || !!item.value.trim()) && (
+        <TickCrossButtons value={item.included} onChange={(v) => onUpdate({ included: v })} />
+        {restricted ? (
+          <div className="rs-hotel-fields">
+            <div className="cd-f wide"><span className="cd-flabel">Hotel</span><div className="rs-hotel-ctl">{item.value.trim() || "Encara per decidir"}</div></div>
+            {included && <div className="cd-f wide"><span className="cd-flabel">A càrrec de</span><div className="rs-hotel-ctl"><ArrangedByToggle value={item.arrangedBy} onChange={(v) => onUpdate({ arrangedBy: v })} /></div></div>}
+          </div>
+        ) : (included || !!item.value.trim()) && (
           <div className="rs-hotel-fields">
             <div className="cd-f wide">
               <span className="cd-flabel">Hotel i adreça</span>
@@ -488,16 +480,16 @@ export function HotelBlock({ item, vehicles, onUpdate, addressSearchAction, maps
                 <div className="cd-f"><span className="cd-flabel">Check-in</span><TimePairInput title="Check-in" suggest="15:00" value={item.checkIn || ""} onChange={(v) => onUpdate({ checkIn: v })} /></div>
                 <div className="cd-f"><span className="cd-flabel">Check-out</span><TimePairInput title="Check-out" suggest="11:00" value={item.checkOut || ""} onChange={(v) => onUpdate({ checkOut: v })} /></div>
                 <div className="cd-f"><span className="cd-flabel">A càrrec de</span>
-                  <div className="rs-hotel-ctl"><ArrangedByToggle value={item.arrangedBy} onChange={(v) => onUpdate({ arrangedBy: v })} locked={locked} /></div></div>
+                  <div className="rs-hotel-ctl"><ArrangedByToggle value={item.arrangedBy} onChange={(v) => onUpdate({ arrangedBy: v })} /></div></div>
                 <div className="cd-f"><span className="cd-flabel">Esmorzar</span>
                   <div className="rs-hotel-ctl">
-                    <TickCrossButtons value={item.breakfastAvailable} onChange={(v) => onUpdate({ breakfastAvailable: v })} locked={locked} />
+                    <TickCrossButtons value={item.breakfastAvailable} onChange={(v) => onUpdate({ breakfastAvailable: v })} />
                     {breakfastAvailable && <TimePairInput title="Esmorzar" suggest="09:00" value={item.breakfastTime || ""} onChange={(v) => onUpdate({ breakfastTime: v })} />}
                   </div></div>
                 {showParking && (
                   <div className="cd-f wide"><span className="cd-flabel">Pàrquing</span>
                     <div className="rs-hotel-ctl">
-                      <TickCrossButtons value={item.parkingAvailable} onChange={(v) => onUpdate({ parkingAvailable: v })} locked={locked} />
+                      <TickCrossButtons value={item.parkingAvailable} onChange={(v) => onUpdate({ parkingAvailable: v })} />
                       <VehicleChips vehicles={vehicles} plates={item.parkingPlates || ""} onChange={(plates) => onUpdate({ parkingPlates: plates })} readOnly={!parkingVehiclesEditable} />
                     </div></div>
                 )}
@@ -514,7 +506,7 @@ export function HotelBlock({ item, vehicles, onUpdate, addressSearchAction, maps
       {/* Alineats per dalt: sota el nom hi pot haver l'avís de l'adreça. */}
       <div className="rs-hotel-head" style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
         <span className="rs-hosp-fixed-label" style={{ flex: "none" }}>{item.label}</span>
-        <TickCrossButtons value={item.included} onChange={(v) => onUpdate({ included: v })} locked={locked} />
+        <TickCrossButtons value={item.included} onChange={(v) => onUpdate({ included: v })} />
         {restricted ? (
           <div className="field-input" style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center" }}>{item.value || "—"}</div>
         ) : (
@@ -530,7 +522,7 @@ export function HotelBlock({ item, vehicles, onUpdate, addressSearchAction, maps
             />
           </div>
         )}
-        {included && !restricted && !phoneNextToAddress && (
+        {included && !restricted && (
           <input className="field-input" style={{ flex: 1, minWidth: 0 }} type="text" placeholder="Telèfon de l'allotjament" value={item.phone || ""}
             onChange={(e) => onUpdate({ phone: e.target.value })} />
         )}
@@ -539,49 +531,30 @@ export function HotelBlock({ item, vehicles, onUpdate, addressSearchAction, maps
         <>
           <div className="rs-hotel-parking-row">
             <span className="rs-hosp-fixed-label" style={{ flex: "none" }}>A càrrec de</span>
-            <ArrangedByToggle value={item.arrangedBy} onChange={(v) => onUpdate({ arrangedBy: v })} locked={locked} />
+            <ArrangedByToggle value={item.arrangedBy} onChange={(v) => onUpdate({ arrangedBy: v })} />
           </div>
           {!restricted && (
             <>
-              {phoneNextToAddress ? (
-                <div className="rs-hotel-subgroup-row">
-                  <input className="field-input" style={{ flex: 1, minWidth: 0 }} type="text" placeholder="Telèfon de l'allotjament" value={item.phone || ""}
-                    onChange={(e) => onUpdate({ phone: e.target.value })} />
+              <div className="rs-hotel-specs-row">
+                <div className="rs-hotel-checkinout-item">
+                  <span className="rs-col-label" style={{ textAlign: "left" }}>Check-in</span>
+                  <TimePairInput title="Check-in" suggest="15:00" value={item.checkIn || ""} onChange={(v) => onUpdate({ checkIn: v })} />
                 </div>
-              ) : (
-                <div className="rs-hotel-specs-row">
-                  <div className="rs-hotel-checkinout-item">
-                    <span className="rs-col-label" style={{ textAlign: "left" }}>Check-in</span>
-                    <TimePairInput title="Check-in" suggest="15:00" value={item.checkIn || ""} onChange={(v) => onUpdate({ checkIn: v })} />
-                  </div>
-                  <div className="rs-hotel-checkinout-item">
-                    <span className="rs-col-label" style={{ textAlign: "left" }}>Check-out</span>
-                    <TimePairInput title="Check-out" suggest="11:00" value={item.checkOut || ""} onChange={(v) => onUpdate({ checkOut: v })} />
-                  </div>
+                <div className="rs-hotel-checkinout-item">
+                  <span className="rs-col-label" style={{ textAlign: "left" }}>Check-out</span>
+                  <TimePairInput title="Check-out" suggest="11:00" value={item.checkOut || ""} onChange={(v) => onUpdate({ checkOut: v })} />
                 </div>
-              )}
-              {phoneNextToAddress && (
-                <div className="rs-hotel-specs-row">
-                  <div className="rs-hotel-checkinout-item">
-                    <span className="rs-col-label" style={{ textAlign: "left" }}>Check-in</span>
-                    <TimePairInput title="Check-in" suggest="15:00" value={item.checkIn || ""} onChange={(v) => onUpdate({ checkIn: v })} />
-                  </div>
-                  <div className="rs-hotel-checkinout-item">
-                    <span className="rs-col-label" style={{ textAlign: "left" }}>Check-out</span>
-                    <TimePairInput title="Check-out" suggest="11:00" value={item.checkOut || ""} onChange={(v) => onUpdate({ checkOut: v })} />
-                  </div>
-                </div>
-              )}
+              </div>
               {showParking && (
                 <div className="rs-hotel-parking-row">
                   <span className="rs-hosp-fixed-label" style={{ flex: "none" }}>Pàrquing</span>
-                  <TickCrossButtons value={item.parkingAvailable} onChange={(v) => onUpdate({ parkingAvailable: v })} locked={locked} />
+                  <TickCrossButtons value={item.parkingAvailable} onChange={(v) => onUpdate({ parkingAvailable: v })} />
                   <VehicleChips vehicles={vehicles} plates={item.parkingPlates || ""} onChange={(plates) => onUpdate({ parkingPlates: plates })} readOnly={!parkingVehiclesEditable} />
                 </div>
               )}
               <div className="rs-hotel-parking-row">
                 <span className="rs-hosp-fixed-label" style={{ flex: "none" }}>Esmorzar</span>
-                <TickCrossButtons value={item.breakfastAvailable} onChange={(v) => onUpdate({ breakfastAvailable: v })} locked={locked} />
+                <TickCrossButtons value={item.breakfastAvailable} onChange={(v) => onUpdate({ breakfastAvailable: v })} />
                 {breakfastAvailable && <TimePairInput title="Esmorzar" suggest="09:00" value={item.breakfastTime || ""} onChange={(v) => onUpdate({ breakfastTime: v })} />}
               </div>
             </>
@@ -605,9 +578,6 @@ type FieldRowContext = {
   // "Contra rider" només els pot canviar l'agència; el promotor només hi
   // penja el document (vegeu el botó "Contra rider" a PublicShareForm).
   contraRiderEditable?: boolean;
-  // true només al formulari públic de regidor, quan la secció s'ha fixat
-  // — les opcions (Sí/No) sense resposta mostren un guionet.
-  locked?: boolean;
   venueSearchAction: (query: string) => Promise<GeoResult[]>;
   venueDetailsAction: (placeId: string) => Promise<PlaceDetails | null>;
   addressSearchAction: (query: string) => Promise<VenueResult[]>;
@@ -644,7 +614,7 @@ export function llocPack(items: LlocItem[]): { inside: Map<number, number>; skip
   return parking >= 0 && count >= 0 ? { inside: new Map([[parking, count]]), skip: new Set([count]) } : { inside: new Map(), skip: new Set() };
 }
 
-export function FieldRow({ section, item, ctx, onChange, onRemove, dragProps, vehicles, fixed = false }: {
+export function FieldRow({ section, item, ctx, onChange, onRemove, dragProps, vehicles, fixed = false, editName = false }: {
   section: "lloc" | "tecnic";
   item: LlocItem | TecnicItem;
   ctx: FieldRowContext;
@@ -652,6 +622,7 @@ export function FieldRow({ section, item, ctx, onChange, onRemove, dragProps, ve
   // Fitxa del bolo: el nom del camp és un text fix i només s'omple el valor.
   // Els noms, l'ordre i els camps es canvien amb el llapis (vegeu ParamList).
   fixed?: boolean;
+  editName?: boolean; // amb "fixed": el nom s'hi edita i la fila es pot treure (formulari del promotor)
   onChange: (patch: Partial<LlocItem & TecnicItem>) => void;
   onRemove: () => void;
   dragProps: { onDragStart: () => void; onDragOver: (e: React.DragEvent) => void; onDrop: (e: React.DragEvent) => void; onDragEnd: () => void };
@@ -745,10 +716,10 @@ export function FieldRow({ section, item, ctx, onChange, onRemove, dragProps, ve
     const label = (item.label || "").trim();
     const half = section === "tecnic" && ["mesures escenari", "tarimes"].includes(label.toLowerCase());
     return (
-      <div className={"rs-ff" + (half ? " half" : "")}>
-        <span className="rs-ff-label">{label || "Camp sense nom"}</span>
+      <div className={"rs-ff" + (editName ? " named" : half ? " half" : "")}>
+        {editName ? <NameCell name={item.label} onName={(v) => onChange({ label: v })} onRemove={onRemove} /> : <span className="rs-ff-label">{label || "Camp sense nom"}</span>}
         <div className="rs-ff-value" role="group" aria-label={label || "Camp sense nom"}>
-          {isPantallaLed && <TickCrossButtons value={(item as TecnicItem).included} onChange={(v) => onChange({ included: v })} locked={ctx.locked} />}
+          {isPantallaLed && <TickCrossButtons value={(item as TecnicItem).included} onChange={(v) => onChange({ included: v })} />}
           {control}
         </div>
       </div>
@@ -761,7 +732,7 @@ export function FieldRow({ section, item, ctx, onChange, onRemove, dragProps, ve
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           <input className="field-input" style={{ flex: 1, minWidth: 0 }} type="text" placeholder="Camp" value={item.label}
             onChange={(e) => onChange({ label: e.target.value })} />
-          <TickCrossButtons value={(item as TecnicItem).included} onChange={(v) => onChange({ included: v })} locked={ctx.locked} />
+          <TickCrossButtons value={(item as TecnicItem).included} onChange={(v) => onChange({ included: v })} />
         </div>
       ) : (
         <input className="field-input" type="text" placeholder="Camp (p.ex. Adreça)" value={item.label}
@@ -835,20 +806,22 @@ export function AddRowBtn({ label, onClick }: { label: string; onClick: () => vo
 
 // Una fila d'Horaris — la fase "Concert" es lliga a l'hora exacta
 // d'Informació general (exactTime/onExactTimeChange), mai un valor propi.
-export function PhaseRow({ item, exactTime, onExactTimeChange, onChange, onRemove, dragProps, showNotes = false }: {
+export function PhaseRow({ item, exactTime, onExactTimeChange, onChange, onRemove, dragProps, showNotes = false, canHighlight = true }: {
   item: { phase: string; start: string; end: string; highlight?: boolean; notes?: string };
   showNotes?: boolean; // columna de Comentaris (fitxa del bolo; només a l'escriptori)
+  canHighlight?: boolean; // ressaltar una fase és cosa del grup, no del promotor
   exactTime: string;
   onExactTimeChange: (v: string) => void;
   onChange: (patch: Partial<{ phase: string; start: string; end: string; highlight: boolean; notes: string }>) => void;
   onRemove?: () => void;
   dragProps?: { onDragStart: () => void; onDragOver: (e: React.DragEvent) => void; onDrop: (e: React.DragEvent) => void; onDragEnd: () => void };
 }) {
+  const hl = canHighlight && !!item.highlight;
   const isConcertPhase = item.phase && item.phase.trim().toLowerCase() === "concert";
   return (
-    <div className={"rs-phase-row" + (item.highlight ? " hl" : "") + (showNotes ? " with-notes" : "")} {...dragProps}>
+    <div className={"rs-phase-row" + (hl ? " hl" : "") + (showNotes ? " with-notes" : "")} {...dragProps}>
       {dragProps && <DragHandle onDragStart={dragProps.onDragStart} />}
-      <input className={"field-input" + (item.highlight ? " rs-phase-hl" : "")} type="text" placeholder="Fase" value={item.phase} onChange={(e) => onChange({ phase: e.target.value })} />
+      <input className={"field-input" + (hl ? " rs-phase-hl" : "")} type="text" placeholder="Fase" value={item.phase} onChange={(e) => onChange({ phase: e.target.value })} />
       {isConcertPhase ? (
         <TimePairInput title="Hora del concert" suggest={item.end} value={exactTime} onChange={onExactTimeChange} />
       ) : (
@@ -860,7 +833,7 @@ export function PhaseRow({ item, exactTime, onExactTimeChange, onChange, onRemov
           value={item.notes || ""} onChange={(e) => onChange({ notes: e.target.value })} />
       )}
       <div className="rs-phase-actions">
-        <PhaseHighlight on={!!item.highlight} phase={item.phase} onChange={(v) => onChange({ highlight: v })} />
+        {canHighlight && <PhaseHighlight on={hl} phase={item.phase} onChange={(v) => onChange({ highlight: v })} />}
         {onRemove && <button type="button" className="rs-mini-btn danger" title="Elimina" onClick={onRemove}><XIcon /></button>}
       </div>
     </div>
@@ -881,24 +854,35 @@ export function isFixedHospLabel(label?: string): boolean {
   return !!label && FIXED_HOSP_TOGGLE_LABELS.indexOf(label.trim().toLowerCase()) !== -1;
 }
 
+// El nom d'un camp, editable a la mateixa fila, i la paperera per treure'l (una
+// creu es confondria amb el «no» del costat).
+function NameCell({ name, onName, onRemove }: { name: string; onName: (v: string) => void; onRemove: () => void }) {
+  return (
+    <span className="rs-name-cell">
+      <input className="field-input" type="text" placeholder="Nom del camp" aria-label="Nom del camp" value={name} onChange={(e) => onName(e.target.value)} />
+      <button type="button" className="rs-param-btn danger" aria-label={`Elimina ${name.trim() || "aquest camp"}`} title="Elimina" onClick={onRemove}><Icon name="trash" size={15} /></button>
+    </span>
+  );
+}
+
 // Una fila d'Hospitalitat (que no sigui Allotjament, que té el seu propi
 // HotelBlock) — Dietes/Catering/Camerino amb etiqueta fixa, la resta amb
 // etiqueta editable, totes amb el mateix tick/creu + detalls opcionals.
-export function HospRow({ item, onChange, onRemove, dragProps, locked, fixed = false }: {
+export function HospRow({ item, onChange, onRemove, dragProps, fixed = false, editName = false }: {
   fixed?: boolean; // fitxa del bolo: nom fix i detalls només si n'hi ha (vegeu FieldRow)
+  editName?: boolean; // com a FieldRow
   item: HospitalitatItem;
   onChange: (patch: Partial<HospitalitatItem>) => void;
   onRemove: () => void;
   dragProps: { onDragStart: () => void; onDragOver: (e: React.DragEvent) => void; onDrop: (e: React.DragEvent) => void; onDragEnd: () => void };
-  locked?: boolean;
 }) {
   const isFixedToggle = isFixedHospLabel(item.label);
   if (fixed) {
     const label = (item.label || "").trim() || "Camp sense nom";
     return (
-      <div className="rs-hosp-line">
-        <span className="rs-hosp-name">{label}</span>
-        <TickCrossButtons value={item.included} onChange={(v) => onChange({ included: v })} locked={locked} />
+      <div className={"rs-hosp-line" + (editName ? " named" : "")}>
+        {editName ? <NameCell name={item.label} onName={(v) => onChange({ label: v })} onRemove={onRemove} /> : <span className="rs-hosp-name">{label}</span>}
+        <TickCrossButtons value={item.included} onChange={(v) => onChange({ included: v })} />
         {/* Amb la creu no hi ha res a detallar; el que ja hi hagués escrit no s'amaga. */}
         {(item.included === true || !!item.value) && (
           <input className="field-input" type="text" placeholder="Detalls" aria-label={`Detalls: ${label}`} value={item.value} onChange={(e) => onChange({ value: e.target.value })} />
@@ -915,7 +899,7 @@ export function HospRow({ item, onChange, onRemove, dragProps, locked, fixed = f
         ) : (
           <input className="field-input" type="text" placeholder="Camp (p.ex. Dietes)" value={item.label} onChange={(e) => onChange({ label: e.target.value })} />
         )}
-        <TickCrossButtons value={item.included} onChange={(v) => onChange({ included: v })} locked={locked} />
+        <TickCrossButtons value={item.included} onChange={(v) => onChange({ included: v })} />
       </div>
       <input className="field-input" type="text" placeholder="Detalls (opcional)" value={item.value} onChange={(e) => onChange({ value: e.target.value })} />
       <button type="button" className="rs-mini-btn danger" title="Elimina" onClick={onRemove}><XIcon /></button>

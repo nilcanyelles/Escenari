@@ -1162,12 +1162,6 @@ body:has(.event-preview) { overflow: hidden; }
 .rs-hotel-subgroup-row > * { flex: 1; min-width: 0; }
 .rs-autofill-note { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: oklch(0.62 0.15 80); }
 .rs-hotel-subgroup .rs-hotel-specs-row { margin-left: 0; margin-top: 0; }
-/* Formulari de regidor: el contenidor (.pf-container) fa 680px com a molt,
-   molt més estret que la fitxa del concert — apila les files de
-   l'allotjament en comptes d'encabir-les totes en una línia, perquè es
-   puguin veure senceres. El formulari normal no porta .pf-hotel-compact. */
-.pf-hotel-compact .rs-hotel-subgroup > div:first-child { flex-wrap: wrap; }
-.pf-hotel-compact .rs-hotel-specs-row { margin-left: 0; }
 /* Bombola petita per triar quants vehicles calen (normalment 1-5), al
    costat del desplegable de "quins" vehicles concrets del grup. */
 .rs-vehicle-count-input { width: 52px; flex: none; text-align: center; border-radius: 999px; padding: 9px 4px; }
@@ -2509,16 +2503,6 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 
 .cd-section-title { margin-bottom: 16px; }
 .cd-info-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-/* Només al formulari de regidor (.pf-container fa 680px com a molt, molt
-   més estret que la fitxa del concert) — amb 3 columnes com al formulari
-   normal, l'hora exacta quedava massa encaixada per veure's sencera.
-   El formulari normal es queda amb .cd-info-grid tal qual. */
-.pf-info-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.pf-info-grid .cd-time-pair-field, .pf-info-grid .pf-field-wide-cd { grid-column: 1 / -1; }
-/* Un cop fixada, l'adreça ja no necessita tota l'amplada (és només
-   lectura) — torna a la seva columna, així pot compartir fila amb el
-   Recinte i la secció ocupa menys espai. */
-.pf-locked-body .pf-info-grid .pf-field-wide-cd { grid-column: auto; }
 .cd-field { display: flex; flex-direction: column; justify-content: center; }
 /* Dues caselles (etiqueta + control) una al costat de l'altra dins d'un
    mateix camp — cada etiqueta va sempre enganxada al seu propi control
@@ -2837,62 +2821,6 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .pf-card-badge.done { color: oklch(0.78 0.14 155); background: oklch(0.72 0.15 155 / 0.16); }
 .pf-card-chevron { flex: none; color: var(--text-faint); display: flex; transition: transform 0.15s; }
 .pf-card-chevron.open { transform: rotate(90deg); }
-/* Llapis d'una secció ja fixada (completa) — clicar-lo la desbloqueja. */
-.pf-card-lock-btn {
-  all: unset; box-sizing: border-box; cursor: pointer; flex: none;
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 22px; height: 22px; border-radius: 50%; color: var(--text-faint);
-}
-.pf-card-lock-btn:hover { background: oklch(1 0 0 / 0.08); color: var(--text-dim); }
-.pf-card-confirm-btn:hover { background: oklch(0.72 0.15 155 / 0.16); color: oklch(0.78 0.15 155); }
-/* fieldset sense el seu estil natiu, per als camps d'una secció ja
-   fixada — disabled (natiu: cap input/botó/select respon, ni per teclat)
-   + opacitat i pointer-events per si de cas (drag-handles, que no són
-   controls de formulari i disabled no els toca). */
-.pf-section-fieldset { border: none; margin: 0; padding: 0; min-width: 0; }
-/* Secció fixada: no en gris — semblen camps ja no editables perquè
-   desapareixen les "bombolles" (fons/vora) de darrere de cada valor, en
-   comptes d'enfosquir-ho tot. */
-.pf-locked-body { pointer-events: none; }
-/* .rs-field-row/.rs-contact-row/.rs-phase-row són graella amb columnes
-   fixes (18px pel drag-handle, la darrera per al botó d'eliminar) —
-   amagar-los amb display:none els treia de la graella i desplaçava tota
-   la resta de camps una columna, fent-los solapar-se o quedar tallats.
-   visibility:hidden deixa la cel·la reservada (buida) al seu lloc. */
-.pf-locked-body .rs-drag-handle,
-.pf-locked-body .rs-mini-btn { visibility: hidden; }
-.pf-locked-body .rs-add-btn,
-.pf-locked-body .rs-vehicle-add-btn,
-.pf-locked-body .rs-vehicle-chip-remove { display: none; }
-.pf-locked-body .field-input {
-  background: transparent; border-color: transparent; padding-left: 0; color: var(--text);
-}
-.pf-locked-body .rs-vehicle-chip { background: transparent; border-color: transparent; padding-left: 0; }
-/* Parelles de botons (Sí/No, Grup/Promotor...): només queda visible el
-   triat — l'altre desapareix del tot en comptes de quedar-hi en gris. */
-.pf-locked-body .rs-tick-cross-btn:not(.active),
-.pf-locked-body .rs-arranged-btn:not(.active),
-.pf-locked-body .cd-att-btn:not(.active) { display: none; }
-.pf-locked-body .rs-arranged-btn.active,
-.pf-locked-body .cd-att-btn.active { background: transparent; border: none; padding-left: 0; }
-.pf-locked-body .rs-status-btn:not(.rs-status-aprovat):not(.rs-status-no-rebut):not(.rs-status-esperant-canvis) { background: transparent; }
-/* Una opció (Sí/No, Grup/Promotor...) sense cap resposta, un cop fixada. */
-.rs-locked-dash { color: var(--text-ghost); font-size: 14px; }
-/* "Informació general" fixada: separa visualment el títol del valor
-   (majúscules + apagat vs. text normal) i dona-hi un petit espai entre
-   tots dos, perquè la secció es llegeixi com una fitxa neta i endreçada
-   en comptes d'un formulari sense els seus controls. Només afecta
-   aquesta targeta fixada — la vista d'edició i la resta de seccions
-   no canvien. */
-.pf-locked-body .pf-info-grid .cd-field,
-.pf-locked-body .pf-info-grid .cd-time-pair-col { gap: 5px; }
-.pf-locked-body .pf-info-grid .form-label {
-  font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; font-size: 10.5px;
-}
-.pf-locked-body .pf-info-grid .cd-field > span,
-.pf-locked-body .pf-info-grid .cd-time-pair-col-body > span {
-  font-size: 14px; font-weight: 500; color: var(--text);
-}
 .pf-card-icon {
   width: 38px; height: 38px;
   border-radius: 11px;
@@ -7450,8 +7378,6 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .pf-save-state.pending, .pf-save-state.saving { color: var(--text-faint); }
 .pf-save-state.saved { color: oklch(0.78 0.15 155); }
 .pf-save-state.error { color: oklch(0.78 0.14 25); }
-/* Avís d'una pàgina ja completa i fixada (sota el títol). */
-.pf-locked-hint { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-faint); margin: -8px 0 16px; line-height: 1.4; }
 @media (max-width: 560px) {
   .pf-nav { flex-wrap: wrap; }
   .pf-nav.top .pf-nav-center { order: -1; flex-basis: 100%; }
@@ -9259,3 +9185,40 @@ input[type="date"].field-input, input[type="time"].field-input { box-sizing: bor
 .team-edit-actions .delete-btn { width: auto; min-height: 42px; }
 .te-sub.te-delete-note { text-align: center; margin: 8px 0 0; }
 @media (max-width: 640px) { .delete-btn { min-height: 40px; padding: 8px 16px; border-radius: 12px; } }
+
+/* Formulari del promotor (/f): les mateixes caselles que la fitxa del bolo, en
+   una columna més estreta i, al mòbil, amb els marges justos. */
+.pf-card .cd-fgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pf-card .rs-hotel-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pf-card .rs-contact-card { grid-template-columns: 18px repeat(2, minmax(0, 1fr)) 32px; }
+.pf-card .rs-contact-card > .cd-f:nth-child(even) { grid-column: 2; }
+.pf-card .rs-contact-card > .cd-f:nth-child(odd) { grid-column: 3; }
+.pf-card .rs-contact-card > .rs-param-btn { grid-column: 4; grid-row: 1; }
+.pf-card .pf-tecnic-bubbles { margin-top: 10px; }
+/* El sí/no de l'Allotjament (que no es pot treure) en línia amb els altres. */
+.pf-card .rs-hosp-hotel > .rs-tick-cross { margin-right: 48px; }
+/* El nom d'un camp, editable, amb la paperera per treure'l. */
+.rs-name-cell { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.rs-name-cell .field-input { flex: 1; min-width: 0; font-weight: 600; }
+.rs-ff.named { grid-template-columns: 220px minmax(0, 1fr); }
+.rs-hosp-line.named { grid-template-columns: 170px auto minmax(0, 1fr) 32px; }
+.rs-hosp-line.named > .rs-name-cell { display: contents; }
+.rs-hosp-line.named .rs-param-btn { grid-column: 4; grid-row: 1; }
+@media (max-width: 640px) {
+  .pf-screen { padding: 20px 10px 40px; }
+  .pf-container { gap: 14px; }
+  .pf-hero { margin-bottom: 0; }
+  .pf-hero-date { font-size: 21px; margin: 4px 0 8px; }
+  .pf-hero-text { margin-bottom: 12px; }
+  .pf-hero-privacy { margin: -4px auto 12px; }
+  .pf-card { padding: 14px 10px; border-radius: 14px; }
+  .pf-card-head { gap: 10px; margin-bottom: 14px; }
+  .pf-card .rs-phase-header-inner > :last-child { flex-basis: 30px; }
+  .pf-card .rs-contact-card { grid-template-columns: minmax(0, 1fr) 38px; }
+  .pf-card .rs-contact-card > .cd-f:nth-child(n) { grid-column: 1 / -1; }
+  .pf-card .rs-contact-card > .cd-f:nth-child(2) { grid-column: 1; }
+  .pf-card .rs-contact-card > .rs-param-btn { grid-column: 2; }
+  .rs-ff.named { grid-template-columns: minmax(0, 1fr); }
+  .rs-hosp-line.named { grid-template-columns: minmax(0, 1fr) auto 38px; column-gap: 10px; }
+  .rs-hosp-line.named .rs-param-btn { grid-column: 3; }
+}

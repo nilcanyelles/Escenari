@@ -15,7 +15,7 @@ import { saveRouteSheetAction, searchVenuesAction, addressFromMapsLinkAction, se
 import { saveDefaultRouteSheetSectionAction } from "@/app/(app)/grup/actions";
 import { createRouteSheetContactAction } from "@/app/(app)/contactes/actions";
 import {
-  type RsSection, useRouteSheetOps, SectionIcon, FieldRow, AddRowBtn, isFixedHospLabel, ContactRow, PhaseRow, HospRow, HotelBlock, LlocNotesField, llocPack,
+  type RsSection, useRouteSheetOps, SectionIcon, FieldRow, AddRowBtn, ContactRow, PhaseRow, HospRow, HotelBlock, LlocNotesField, llocPack,
 } from "@/components/RouteSheetFields";
 
 type Section = RsSection;
@@ -288,7 +288,7 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
     const paramRows = (key: "lloc" | "hospitalitat" | "tecnic") => {
       const locked = (label: string) => {
         const l = label.trim().toLowerCase();
-        return key === "hospitalitat" ? isFixedHospLabel(label) || l === "allotjament" : l === "pantalla led" || l === "contra rider";
+        return key === "hospitalitat" ? l === "allotjament" : l === "pantalla led" || l === "contra rider";
       };
       // El número de vehicles no és un camp a part: va i ve amb el Pàrquing.
       const all = rsf[key] as { label: string }[], pack = key === "lloc" ? llocPack(rsf.lloc) : null;
