@@ -261,22 +261,65 @@ export function tripEnds(t: Pick<Trip, "fromConcertId" | "toConcertId" | "from" 
   };
 }
 
-// Agrupa uns viatges (en ordre) perquè un esdeveniment surti un sol cop: les
-// anades que hi van i, tot seguit, les tornades que en surten. Si no diuen el
-// mateix lloc i la mateixa hora d'arribada, cada viatge va sol i ho diu ell.
-export function pairByGig(trips: Trip[], concerts: TripConcert[]): { there: Trip[]; back: Trip[] }[] {
-  const out: { there: Trip[]; back: Trip[] }[] = [];
-  for (let i = 0; i < trips.length;) {
-    const gig = trips[i].toConcertId;
-    let j = i, k;
-    while (gig && j < trips.length && trips[j].toConcertId === gig) j++;
-    for (k = j; gig && k < trips.length && isReturn(trips[k]) && trips[k].fromConcertId === gig;) k++;
-    const there = trips.slice(i, j), back = trips.slice(j, k);
-    const places = new Set([...there.map((t) => tripEnds(t, concerts).to), ...back.map((t) => tripEnds(t, concerts).from)].map((p) => placeLabel(p) + "|" + placeQuery(p)));
-    const same = places.size === 1 && new Set(there.map((t) => arrivalTime(t, concerts))).size === 1 && new Set(back.map((t) => t.departTime)).size === 1;
-    if (there.length && back.length && same) { out.push({ there, back }); i = k; }
-    else { out.push({ there: [trips[i]], back: [] }); i++; }
-  }
+// El recorregut d'uns viatges, pas a pas: cada esdeveniment hi surt un sol cop,
+// després de totes les anades i abans de tot el que en surt; i la nit a
+// l'allotjament, també un sol cop, abans de la tornada. El bolo diu la primera
+// arribada; si els llocs o les hores no coincideixen, cada viatge hi porta el
+// seu a "own".
+export type TripStep =
+  | { kind: "trip"; trip: Trip; hideEnd: boolean; own: { time: string; place: string } }
+  | { kind: "gig"; id: string; there: Trip[]; back: Trip[]; time: string }
+  | { kind: "stay"; id: string }; // la nit a l'allotjament d'aquest esdeveniment
+
+export function tripSteps(trips: Trip[], concerts: TripConcert[], gigId?: string): TripStep[] {
+  const key = (p: TripPlace) => placeLabel(p) + "|" + placeQuery(p);
+  const same = (a: TripPlace, b?: { address: string } | null) => !!a.address && !!b?.address && normalize(a.address) === normalize(b.address);
+  const varied = (list: string[]) => new Set(list).size > 1;
+  const arriving = (id: string) => trips.filter((t) => t.toConcertId === id);
+  const leaving = (id: string) => trips.filter((t) => t.fromConcertId === id && !t.toConcertId);
+  const legs = (id: string) => leaving(id).filter((t) => !isReturn(t)); // a dormir, abans de tornar
+  const night = (id: string) => { const h = findConcert(concerts, id)?.hotel; return h?.stay ? h : null; };
+  const at = (t: Trip) => { const time = arrivalTime(t, concerts); return time && t.arriveDate + " " + time; };
+
+  const ownOf = (t: Trip) => {
+    const id = t.toConcertId || t.fromConcertId, gig = findConcert(concerts, id), back = isReturn(t);
+    if (!id || (!t.toConcertId && !back)) return { time: "", place: "" };
+    const there = arriving(id), home = leaving(id).filter(isReturn);
+    const places = varied([...there.map((o) => key(tripEnds(o, concerts).to)), ...home.map((o) => key(tripEnds(o, concerts).from))]);
+    const e = tripEnds(t, concerts), place = back ? e.from : e.to;
+    // De l'allotjament, si ja surt just a sobre, no cal tornar-ho a dir.
+    const known = (!!gig && key(place) === key(concertPlace(gig))) || (back && (same(place, night(id)) || legs(id).some((l) => same(place, l.to))));
+    return {
+      // L'hora de tornada ja la diu cada vehicle.
+      time: back ? (!t.transports.length && varied(home.map((o) => o.departTime)) ? t.departTime : "") : varied(there.map(at)) ? arrivalTime(t, concerts) : "",
+      place: places && !known ? placeLabel(place) : "",
+    };
+  };
+
+  const out: TripStep[] = [], placed = new Set<string>(), gigs = new Set<string>();
+  const stop = (id: string) => {
+    if (gigs.has(id)) return;
+    gigs.add(id);
+    const there = arriving(id), gig = findConcert(concerts, id);
+    there.forEach(place);
+    const first = there.map(at).filter(Boolean).sort()[0];
+    out.push({ kind: "gig", id, there, back: leaving(id), time: there.length ? (first || "").slice(-5) : gig ? defaultArrival(gig).time : "" });
+    if (night(id) && !legs(id).length) out.push({ kind: "stay", id });
+  };
+  const place = (t: Trip) => {
+    if (placed.has(t.id)) return;
+    placed.add(t.id);
+    const from = t.fromConcertId !== t.toConcertId ? t.fromConcertId : null;
+    // El bolo d'on ve un viatge que va a un altre només surt si és d'aquesta llista.
+    if (from && (from === gigId || arriving(from).length || leaving(from).length)) stop(from);
+    if (from && isReturn(t)) legs(from).filter((l) => same(t.from, l.to)).forEach(place);
+    const leg = !!from && legs(from).includes(t), sleeps = leg && same(t.to, night(from));
+    out.push({ kind: "trip", trip: t, hideEnd: !!t.toConcertId || isReturn(t) || sleeps, own: sleeps ? { time: t.arriveTime, place: "" } : ownOf(t) });
+    if (t.toConcertId) stop(t.toConcertId);
+    else if (leg && night(from) && legs(from).every((l) => placed.has(l.id))) out.push({ kind: "stay", id: from });
+  };
+  trips.forEach(place);
+  if (gigId && findConcert(concerts, gigId)) stop(gigId);
   return out;
 }
 
@@ -615,8 +658,9 @@ export function tripWarnings(t: Trip, concerts: TripConcert[], everyone: string[
   const gone = Object.keys(t.assignments).filter((n) => t.assignments[n] !== NOT_GOING && !people.some((p) => normalize(p) === normalize(n)));
   if (gone.length) out.push(`Ja no ${gone.length === 1 ? "està convocat" : "estan convocats"}: ${gone.join(", ")}.`);
 
+  // Anar a dormir, o cap al bolo següent, no és una altra tornada.
   const twin = allTrips.some((o) => o.id !== t.id && (
-    (t.fromConcertId && o.fromConcertId === t.fromConcertId) || (t.toConcertId && o.toConcertId === t.toConcertId)));
+    (isReturn(t) && isReturn(o) && o.fromConcertId === t.fromConcertId) || (t.toConcertId && o.toConcertId === t.toConcertId)));
   if (twin) out.push("Hi ha més d'un viatge d'anada o de tornada per al mateix esdeveniment.");
   return out;
 }

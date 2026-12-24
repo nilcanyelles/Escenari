@@ -8478,6 +8478,7 @@ button.te-place:hover b { color: var(--accent-text); }
 .trip-leg-dots { grid-column: 2; justify-self: center; width: 5px; height: 21px; border: 0; background: radial-gradient(circle, color-mix(in oklab, var(--accent-text) 70%, transparent) 2.4px, transparent 2.6px) center top / 5px 8px repeat-y; }
 .trip-gig + .trip-block { margin-top: 0; }
 .gig-trips > .trip-gig, .trip-list > .trip-gig { margin-block: -8px; }
+.gig-trips > .trip-gig + .trip-gig, .trip-list > .trip-gig + .trip-gig { margin-top: 0; } /* el bolo i la nit a l'allotjament, junts */
 .te-stepper-fixed { gap: 14px; }
 .te-stepper-fixed button { flex: none; }
 .te-stepper-fixed output { flex: none; width: 176px; min-width: 0; white-space: nowrap; overflow: hidden; font-size: 34px; }
@@ -9344,4 +9345,5 @@ input[type="date"].field-input, input[type="time"].field-input { box-sizing: bor
 .trip-goal { display: flex; align-items: flex-start; gap: 8px; font-size: 13.5px; margin-top: 4px; }
 .trip-goal svg { flex: none; width: 15px; height: 15px; margin-top: 2px; color: var(--accent-text); }
 .trip-goal .trip-address { display: block; }
+.trip-own-end { margin-top: 0; }
 .trip-goal.warn, .trip-goal.warn svg { color: var(--amber); }

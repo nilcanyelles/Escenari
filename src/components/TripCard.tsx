@@ -86,7 +86,7 @@ export function StayStop({ hotel: h, navApp, onRemove }: { hotel: TripHotel; nav
 // vehicles (d'on i quan surten i qui hi va) i, a sota, on s'arriba i a quina
 // hora, amb els horaris del full de ruta plegats. Una tornada va al revés: a
 // dalt, d'on surt tothom, i a cada vehicle, on arriba. La mateixa a la fitxa del bolo, al "dia de bolo" i a Rutes.
-export default function TripCard({ trip: t, concerts, everyone, myName = "", canEdit = false, navApp, allTrips, actions, onEdit, opening = false, hideGig = false, hideDate = false, fold = false, photos }: {
+export default function TripCard({ trip: t, concerts, everyone, myName = "", canEdit = false, navApp, allTrips, actions, onEdit, opening = false, hideGig = false, own: ownEnd, hideDate = false, fold = false, photos }: {
   trip: Trip;
   photos?: Record<string, string>; // nom → fitxer de la foto de perfil
   concerts: TripConcert[];
@@ -98,9 +98,10 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
   actions?: ReactNode;
   onEdit?: () => void; // llapis al costat de l'estat
   opening?: boolean;
-  hideGig?: boolean;
+  hideGig?: boolean; // el bolo ja surt a fora, entre les anades i les tornades (TripList)
+  own?: { time: string; place: string }; // l'hora o el lloc d'aquest viatge, si no són els dels altres
   hideDate?: boolean; // la tornada del mateix dia que l'anada: sense tornar a dir el dia
-  fold?: boolean; // cada vehicle plegat: icona, hora, lloc i nom; la resta, en desplegar-lo // el bolo ja surt a fora, entre l'anada i la tornada (TripList)
+  fold?: boolean; // cada vehicle plegat: icona, hora, lloc i nom; la resta, en desplegar-lo
 }) {
   const e = tripEnds(t, concerts);
   const people = tripPeople(t, concerts, everyone);
@@ -116,10 +117,16 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
   const back = isReturn(t), common = back ? e.from : e.to;
   const baseDate = back ? t.date : t.arriveDate;
 
-  const commonRow = !hideGig && (
+  const commonRow = !hideGig ? (
     <TripStop label={back ? "Sortida" : "Arribada"} time={back ? t.departTime : arrivalTime(t, concerts)} place={common}
       schedule={(back ? e.fromConcert : e.toConcert)?.schedule} />
-  );
+  ) : ownEnd && (ownEnd.time || ownEnd.place) ? (
+    <div className="trip-goal trip-own-end">
+      <Icon name={ownEnd.place ? "pin" : "clock"} />
+      <span><span className="t-dim">{back ? "Surt" : "Arriba"} </span>{ownEnd.time && <b>{ownEnd.time}</b>}{ownEnd.time && ownEnd.place && <span className="t-dim"> · </span>}
+        {ownEnd.place && <>{!ownEnd.time && <span className="t-dim">{back ? "de " : "a "}</span>}<b>{ownEnd.place}</b></>}</span>
+    </div>
+  ) : null;
 
   const photoOf = (n: string) => photos?.[n] || photos?.[Object.keys(photos || {}).find((k) => normalize(k) === normalize(n)) || ""];
   const person = (n: string, drives = false, external = false) => (

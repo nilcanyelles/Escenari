@@ -12,7 +12,7 @@ export default async function DiaTrips({ concertId, navApp }: { concertId: strin
   return (
     <div className="dia-card">
       <div className="dia-card-title">Viatges</div>
-      <TripList trips={trips} data={data} navApp={navApp} />
+      <TripList trips={trips} data={data} navApp={navApp} gigId={concertId} />
     </div>
   );
 }
