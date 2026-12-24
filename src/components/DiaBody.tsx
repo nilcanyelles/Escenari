@@ -1,7 +1,9 @@
 import type { Concert, Band, Formation } from "@/lib/types";
 import { normalizeRouteSheet, withLiveConcertStart, type RouteSheet, formatPhoneDisplay, rsFormatDuration, llocItemMapsHref, llocKind, isParkingItem, RS_LLOC_ICONS, venuePointOf } from "@/lib/route-sheet";
+import { dietesIndex, shownMeals } from "@/lib/meals";
 import { mapsHrefFor } from "@/lib/nav-app";
 import DiaQuiVeCard from "@/components/DiaQuiVeCard";
+import Icon from "@/components/Icon";
 
 // Cos de la vista "dia de bolo" (bombolles de mapa, horaris, contactes, qui
 // ve i allotjament/hospitalitat) — separat de la pàgina de gestor
@@ -30,7 +32,12 @@ export default function DiaBody({ concert: c, band, editable = false, linkedName
   const hotelIncluded = !!hotel && hotel.included !== false && !!hotel.value.trim();
   const hotelDigits = hotel?.phone ? hotel.phone.replace(/[^\d+]/g, "") : "";
   const hotelIntl = hotelDigits ? (hotelDigits.indexOf("+") === 0 ? hotelDigits.slice(1) : "34" + hotelDigits) : "";
-  const otherHosp = rs.hospitalitat.filter((h) => h.label.trim().toLowerCase() !== "allotjament" && h.value.trim());
+  // Els restaurants surten sota de Dietes, encara que no hi hagi cap detall.
+  const meals = shownMeals(rs, navApp), dietes = rs.hospitalitat[dietesIndex(rs.hospitalitat)];
+  const otherHosp = rs.hospitalitat.filter((h) => h.label.trim().toLowerCase() !== "allotjament" && (h.value.trim() || (h === dietes && meals.length)));
+  // L'adreça es desa com a text; només les dades antigues hi tenen un enllaç fet.
+  const hotelAddress = (hotel?.location || "").trim();
+  const hotelHref = !hotelAddress ? "" : /^https?:\/\//i.test(hotelAddress) ? hotelAddress : mapsHrefFor(navApp, hotelAddress, hotel);
 
   return (
     <>
@@ -109,7 +116,14 @@ export default function DiaBody({ concert: c, band, editable = false, linkedName
         <div className="dia-card">
           <div className="dia-card-title">Hospitalitat</div>
           {otherHosp.map((h, i) => (
-            <div key={i} className="dia-sched-row"><span style={{ fontWeight: 600 }}>{h.label}</span><span className="t-dim">{h.value}</span></div>
+            <div key={i} className="dia-sched-row"><span style={{ fontWeight: 600 }}>{h.label}</span><span className="t-dim">{h.value}</span>
+              {h === dietes && meals.map((m) => (
+                <div key={m.id} className="dia-meal">
+                  <Icon name="utensils" /><span><b>{m.name}</b>{m.time && ` · ${m.time}`}<small>{m.value}</small></span>
+                  {m.href && <a className="dia-meal-map" href={m.href} target="_blank" rel="noreferrer" title="Obre'l al mapa" aria-label={`Obre ${m.value} al mapa`}><Icon name="map" /></a>}
+                </div>
+              ))}
+            </div>
           ))}
         </div>
       )}
@@ -119,8 +133,8 @@ export default function DiaBody({ concert: c, band, editable = false, linkedName
         <div className="dia-card">
           <div className="dia-card-title">Allotjament</div>
           <div style={{ fontWeight: 600, fontSize: 14 }}>
-            {hotel.location ? (
-              <a href={hotel.location} target="_blank" rel="noreferrer" style={{ color: "inherit" }}>{hotel.value}</a>
+            {hotelHref ? (
+              <a href={hotelHref} target="_blank" rel="noreferrer" style={{ color: "inherit" }}>{hotel.value}</a>
             ) : hotel.value}
           </div>
           {hotel.phone && (

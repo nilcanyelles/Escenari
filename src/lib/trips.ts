@@ -153,7 +153,7 @@ export type TripInput = Omit<Trip, "id"> & { id: string | null };
 export type TripSpot = { id: string; name: string; address: string; lat?: number; lon?: number; parking?: boolean };
 export const GIG_SPOT = "actuacio";
 
-export type TripPhase = { phase: string; start: string; end: string; highlight?: boolean };
+export type TripPhase = { phase: string; start: string; end: string; highlight?: boolean; noArrival?: boolean }; // noArrival: un àpat que no compta per a l'arribada
 
 // L'allotjament del full de ruta d'un esdeveniment, per al recorregut dels
 // viatges. "stay": s'hi queden a dormir (surt entre el bolo i la tornada).
@@ -566,7 +566,7 @@ export function defaultArrival(c: Pick<TripConcert, "date" | "arrival"> & Partia
   const ok = (time: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
   // De matinada compta com a l'últim del dia, no com el primer.
   const key = (time: string) => (time < "06:00" ? "1" : "0") + time;
-  const phases: TripPhase[] = (c.schedule || []).filter((p) => ok(p.start));
+  const phases: TripPhase[] = (c.schedule || []).filter((p) => ok(p.start) && !p.noArrival);
   if (!phases.length && c.exactTime && ok(c.exactTime)) phases.push({ phase: "Concert", start: c.exactTime, end: "" });
   const first = phases.sort((a, b) => key(a.start).localeCompare(key(b.start)))[0];
   const at = first && shiftTime(day(first.start), first.start, -ARRIVAL_MARGIN);

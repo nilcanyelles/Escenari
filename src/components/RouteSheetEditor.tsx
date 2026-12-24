@@ -9,7 +9,11 @@ import {
   type RouteSheet, type HospitalitatItem, type RouteSheetDefaults,
   normalizeRouteSheet, rsIsComplete, rsCompletionPercent, rsSectionStats, stripSectionForDefault, rsItemHasContent, rsRemoveLabel,
 } from "@/lib/route-sheet";
+import { DietesRow, type MealContext } from "@/components/MealBlocks";
+import { dietesIndex, withMealTime } from "@/lib/meals";
 import { nextPhaseTimes } from "@/lib/phase-times";
+import { normalize } from "@/lib/text";
+import { isTime } from "@/lib/wheel";
 import Icon from "@/components/Icon";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { saveRouteSheetAction, searchVenuesAction, addressFromMapsLinkAction, searchVenuesGoogleAction, getPlaceDetailsAction } from "@/app/(app)/concerts/actions";
@@ -218,19 +222,23 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
   ));
 
   // ---- Hospitalitat ----
+  const mealCtx: MealContext = {
+    schedule: rsf.schedule, onTime: (meal, time) => updateSection("schedule", (arr) => withMealTime(arr, meal, time, exactTime)),
+    // Si els horaris diuen quan s'arriba, mana aquella hora.
+    arrival: !rsf.schedule.some((p) => normalize(p.phase || "").trim() === "arribada" && isTime(p.start)),
+    addressSearchAction: searchVenuesAction, mapsLinkAction: addressFromMapsLinkAction,
+  };
+  const dietes = dietesIndex(rsf.hospitalitat);
   let hotelBlock: React.ReactNode = null;
   const regularHospRows: React.ReactNode[] = [];
   rsf.hospitalitat.forEach((it, i) => {
     const isHotel = it.label && it.label.trim().toLowerCase() === "allotjament";
     if (!isHotel) {
-      regularHospRows.push(
-        <HospRow
-          key={i} item={it} fixed={form}
-          onChange={(patch) => updateHosp(i, patch)}
-          onRemove={() => confirmRemove("hospitalitat", i)}
-          dragProps={dragHandlers("hospitalitat", i)}
-        />
-      );
+      const row = {
+        item: it, fixed: form, onChange: (patch: Partial<HospitalitatItem>) => updateHosp(i, patch),
+        onRemove: () => confirmRemove("hospitalitat", i), dragProps: dragHandlers("hospitalitat", i),
+      };
+      regularHospRows.push(i === dietes ? <DietesRow key={i} ctx={mealCtx} {...row} /> : <HospRow key={i} {...row} />);
       return;
     }
     const block = (

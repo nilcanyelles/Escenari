@@ -1,5 +1,6 @@
 import { riderIdsOf } from "@/lib/rider-ids";
 import { db } from "./db";
+import { promoterView } from "./meals";
 import { normalizeRouteSheet, type RouteSheet, type RouteSheetDefaults } from "./route-sheet";
 import type { Vehicle } from "./types";
 import { ALL_SHARE_SECTIONS } from "./share-sections";
@@ -80,7 +81,7 @@ export async function assemblePublicShareData(link: { id: string; concert_id: st
       address: c.address || "",
       exactTime: c.exact_time || "",
     },
-    routeSheet: normalizeRouteSheet(c.route_sheet as RouteSheet | null, { venue: c.venue, time: c.time }, band?.default_route_sheet as RouteSheetDefaults | null),
+    routeSheet: promoterView(normalizeRouteSheet(c.route_sheet as RouteSheet | null, { venue: c.venue, time: c.time }, band?.default_route_sheet as RouteSheetDefaults | null)),
     vehicles: band?.vehicles || [],
     assignedRiders: riders.map((r) => ({ name: r.name, publicToken: r.public_token })),
     agency: ws ? { name: ws.name || "", logo: ws.logo || "" } : null,

@@ -5,6 +5,7 @@ import { geocodePlace } from "./geo-search";
 import { linkCoords } from "./maps-link";
 import { normalize } from "./text";
 import { getTeamPhotosAndIg } from "./person-profile";
+import { mealOf, mealsOffArrival } from "./meals";
 import { defaultRouteSheet, isParkingItem, isPlaceItem, normalizeRouteSheet, venuePointOf, withLiveConcertStart, type RouteSheet, type RouteSheetDefaults } from "./route-sheet";
 import { geocodeCitiesCached, haversineKm, type LatLon } from "./geocode";
 import {
@@ -39,10 +40,11 @@ export function routeSheetArrival(rs: { schedule?: { phase?: string; start?: str
 
 // Horaris que ja tenen hora, els mateixos que ensenya el "dia de bolo": la del
 // concert és sempre l'hora exacta de la fitxa.
-function routeSheetSchedule(rs: Partial<RouteSheet> | null, c: { time: string; exactTime: string; kind: string }): TripPhase[] {
+export function routeSheetSchedule(rs: Partial<RouteSheet> | null, c: { time: string; exactTime: string; kind: string }): TripPhase[] {
   const own = Array.isArray(rs?.schedule) && rs.schedule.length ? rs.schedule : c.kind === "bolo" ? defaultRouteSheet(c).schedule : [];
+  const off = mealsOffArrival(rs), skip = (phase: string) => { const m = mealOf(phase); return !!m && off.includes(m); };
   return withLiveConcertStart(own, c.exactTime).filter((p) => p?.start && (p.phase || "").trim()) // sense nom, encara no surt enlloc
-    .map((p) => ({ phase: String(p.phase || ""), start: String(p.start), end: String(p.end || ""), ...(p.highlight ? { highlight: true } : {}) }));
+    .map((p) => ({ phase: String(p.phase || ""), start: String(p.start), end: String(p.end || ""), ...(p.highlight ? { highlight: true } : {}), ...(skip(p.phase) ? { noArrival: true } : {}) }));
 }
 
 // Els llocs del full de ruta amb adreça: tots els de Lloc menys l'actuació

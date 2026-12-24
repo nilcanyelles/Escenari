@@ -3,7 +3,9 @@
 import Icon from "@/components/Icon";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Vehicle, Contact } from "@/lib/types";
-import { rsItemHasContent, rsRemoveLabel, rsSectionStats, type RouteSheet, type VenuePoint } from "@/lib/route-sheet";
+import { rsItemHasContent, rsRemoveLabel, rsSectionStats, type RouteSheet, type VenuePoint, type HospitalitatItem } from "@/lib/route-sheet";
+import { DietesRow } from "@/components/MealBlocks";
+import { dietesIndex, patchOwned, withMealTime } from "@/lib/meals";
 import { nextPhaseTimes } from "@/lib/phase-times";
 import { formatDateFull, capitalize, today } from "@/lib/format";
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -530,18 +532,20 @@ export default function PublicShareForm({ token, sections, recipientName, alread
         <>
           <div className="rs-repeater" data-rs-section="hospitalitat">
             {rs.hospitalitat.map((it, i) => {
-              const update = (patch: object) => updateSection("hospitalitat", (arr) => arr.map((x, xi) => xi === i ? { ...x, ...patch } : x));
+              const update = (patch: Partial<HospitalitatItem>) => updateSection("hospitalitat", (arr) => arr.map((x, xi) => xi === i ? patchOwned(x, patch) : x));
+              const row = { item: it, fixed: true, editName: true, onChange: update, onRemove: () => confirmedRemove("hospitalitat", i), dragProps: dragHandlers("hospitalitat", i) };
               return (it.label || "").trim().toLowerCase() === "allotjament" ? (
                 <HotelBlock
                   key={i} item={it} fixed vehicles={vehicles} parkingVehiclesEditable={false} restrictToNameForGroup onUpdate={update}
                   addressSearchAction={addressSearchAction} mapsLinkAction={mapsLinkAction}
                 />
               ) : (
-                <HospRow
-                  key={i} item={it} fixed editName onChange={update}
-                  onRemove={() => confirmedRemove("hospitalitat", i)}
-                  dragProps={dragHandlers("hospitalitat", i)}
-                />
+                i === dietesIndex(rs.hospitalitat) ? (
+                  <DietesRow key={i} {...row} ctx={{
+                    schedule: rs.schedule, onTime: (meal, time) => updateSection("schedule", (arr) => withMealTime(arr, meal, time, exactTime)),
+                    canTime: sections.includes("schedule"), promoter: true, addressSearchAction, mapsLinkAction,
+                  }} />
+                ) : <HospRow key={i} {...row} />
               );
             })}
           </div>

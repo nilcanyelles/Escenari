@@ -1,3 +1,4 @@
+import { dietesIndex, keepHidden, mergeMeals } from "./meals";
 import { isVehicleCount, packLloc, rsItemHasContent, type HospitalitatItem, type LlocItem, type RouteSheet, type ScheduleItem, type TecnicItem } from "./route-sheet";
 
 // Què pot canviar el promotor des del formulari compartit. El que hi ha desat
@@ -6,7 +7,8 @@ import { isVehicleCount, packLloc, rsItemHasContent, type HospitalitatItem, type
 //    quants vehicles.
 //  - Horaris: noms i hores. El que el grup ha ressaltat o comentat es conserva.
 //  - Hospitalitat i Detalls tècnics: noms, sí/no i detalls. Les matrícules i
-//    l'estat del contrarider són cosa de l'agència.
+//    l'estat del contrarider són cosa de l'agència; l'allotjament i els
+//    restaurants a càrrec del grup, també (vegeu keepHidden).
 // Les seccions que no arriben es queden com estan.
 export function mergePromoterSheet(current: RouteSheet, sent: Partial<RouteSheet>, allowed: string[]): RouteSheet {
   const out: RouteSheet = { ...current };
@@ -32,11 +34,21 @@ export function mergePromoterSheet(current: RouteSheet, sent: Partial<RouteSheet
   const named = <T extends { label: string }>(key: "hospitalitat" | "tecnic", items: T[]) =>
     items.filter((it) => (it.label || "").trim() || rsItemHasContent(key, it)); // una fila sense nom ni res no es guarda
   if (can("hospitalitat") && Array.isArray(sent.hospitalitat)) {
-    const own = pair(current.hospitalitat, sent.hospitalitat, (it) => it.label).to;
-    out.hospitalitat = named("hospitalitat", sent.hospitalitat.map((it, i): HospitalitatItem => {
+    // Dietes es reconeix per la marca, encara que li hagi canviat el nom.
+    const dCur = current.hospitalitat[dietesIndex(current.hospitalitat)], dSent = sent.hospitalitat[dietesIndex(sent.hospitalitat)];
+    const own = pair(current.hospitalitat, sent.hospitalitat, (it) => (it === dCur || it === dSent ? "\0dietes" : it.label)).to;
+    out.hospitalitat = named("hospitalitat", sent.hospitalitat.map((raw, i): HospitalitatItem => {
       const cur = current.hospitalitat[own[i] ?? -1];
-      return { ...it, ...(it.parkingPlates || cur?.parkingPlates ? { parkingPlates: cur?.parkingPlates || "" } : {}) };
+      const { dietes: _, meals: __, ...it } = keepHidden(cur, raw, "hotel");
+      return {
+        ...it, ...(it.parkingPlates || cur?.parkingPlates ? { parkingPlates: cur?.parkingPlates || "" } : {}),
+        ...(cur?.dietes !== undefined ? { dietes: cur.dietes } : {}),
+        ...(raw === dSent && Array.isArray(raw.meals) ? { meals: mergeMeals(cur?.meals, raw.meals) } : cur?.meals ? { meals: cur.meals } : {}),
+      };
     }));
+    // Si hi ha restaurants del grup, no es pot quedar sense la fila.
+    const kept = dCur && !own.includes(current.hospitalitat.indexOf(dCur)) ? (dCur.meals || []).filter((m) => m.arrangedBy === "grup") : [];
+    if (kept.length) out.hospitalitat.splice(Math.min(current.hospitalitat.indexOf(dCur), out.hospitalitat.length), 0, { ...dCur, meals: kept });
   }
   if (can("tecnic") && Array.isArray(sent.tecnic)) {
     const own = pair(current.tecnic, sent.tecnic, (it) => it.label).to;

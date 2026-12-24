@@ -1,5 +1,6 @@
 import type { Concert } from "./types";
 import { mapsHrefFor } from "./nav-app";
+import { cleanMeals, dietesIndex, type MealPlace } from "./meals";
 import { normalize } from "./text";
 
 export const RS_SECTION_ICONS: Record<string, string> = {
@@ -57,6 +58,11 @@ export type HospitalitatItem = {
   // Qui gestiona l'allotjament — al formulari públic de regidor, si és el
   // grup, només se'n veu el nom (vegeu HotelBlock a RouteSheetFields.tsx).
   arrangedBy?: "grup" | "promotor";
+  hidden?: string[]; // només al formulari del promotor (vegeu promoterView)
+  // La fila de Dietes (es reconeix per la marca, no pel nom, que es pot canviar)
+  // i els seus restaurants: vegeu meals.ts.
+  dietes?: boolean;
+  meals?: MealPlace[];
   // S'hi queden a dormir: la nit a l'allotjament surt al recorregut dels viatges
   // del bolo, entre el bolo i la tornada (vegeu setHotelStayAction).
   stay?: boolean;
@@ -162,6 +168,8 @@ export function stripSectionForDefault<K extends keyof RouteSheet>(section: K, i
     return (items as HospitalitatItem[]).map((it) => ({
       label: it.label, value: "", included: it.included,
       parkingAvailable: it.parkingAvailable, breakfastAvailable: it.breakfastAvailable,
+      // Els restaurants són d'aquest bolo: no es copien.
+      ...(it.dietes && normalize(it.label || "").trim() !== "dietes" ? { dietes: true } : {}),
     })) as RouteSheet[K];
   }
   return (items as TecnicItem[]).map((it) => ({ label: it.label, value: "", included: it.included })) as RouteSheet[K];
@@ -216,6 +224,12 @@ export function normalizeRouteSheet(rs: RouteSheet | null | undefined, c: { venu
     (removed[section] || []).some((l) => l.trim().toLowerCase() === label.trim().toLowerCase());
 
   out.hospitalitat.forEach((it) => { if (it.label && it.label.trim().toLowerCase() === "hotel") it.label = "Allotjament"; });
+  // Una sola fila és la de Dietes, i ho continua sent encara que se li canviï el nom.
+  const dietes = dietesIndex(out.hospitalitat);
+  out.hospitalitat = out.hospitalitat.map(({ dietes: _, meals, ...it }, i) => ({
+    ...it, ...(i === dietes ? { dietes: true } : normalize(it.label || "").trim() === "dietes" ? { dietes: false } : {}),
+    ...(i === dietes && Array.isArray(meals) ? { meals: cleanMeals(meals) } : {}),
+  }));
   let seenAllotjament = false;
   out.hospitalitat = out.hospitalitat.filter((it) => {
     const isAllotjament = it.label && it.label.trim().toLowerCase() === "allotjament";
@@ -451,7 +465,8 @@ export function rsItemHasContent(section: keyof RouteSheet, item: unknown, live?
   if (section === "schedule") return !label ? has(it.notes) : has(it.end) || (label === "concert" ? has(live?.exactTime) : has(it.start));
   if (section === "hospitalitat") {
     return has(it.value) || it.included !== undefined || has(it.phone) || has(it.location) || has(it.checkIn) || has(it.checkOut)
-      || has(it.breakfastTime) || has(it.parkingPlates) || it.parkingAvailable !== undefined || it.breakfastAvailable !== undefined || has(it.arrangedBy);
+      || has(it.breakfastTime) || has(it.parkingPlates) || it.parkingAvailable !== undefined || it.breakfastAvailable !== undefined || has(it.arrangedBy)
+      || (Array.isArray(it.meals) && it.meals.length > 0);
   }
   if (section === "tecnic") return has(it.value) || it.included !== undefined || has(it.status) || has(it.counterFileName);
   return false;
