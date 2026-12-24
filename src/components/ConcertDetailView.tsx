@@ -15,7 +15,7 @@ import { formatCurrency, formatDate, formatDateFull, formatDateLong, capitalize,
 import { bandColor, personPhotoDataUri, instrumentsFor, instrumentIconFor } from "@/lib/tags";
 import { instrumentIconKey } from "@/lib/instruments";
 import { InstrumentIcon } from "@/components/InstrumentPicker";
-import { rsCompletionPercent, rsSectionChecks, venuePointOf, type RouteSheet, type VenuePoint } from "@/lib/route-sheet";
+import { normalizeRouteSheet, rsCompletionPercent, rsSectionChecks, venuePointOf, type RouteSheet, type RouteSheetDefaults, type VenuePoint } from "@/lib/route-sheet";
 import { normalize } from "@/lib/text";
 import type { LinkedMember, BackupRequest } from "@/lib/group-data";
 import type { Rider, RiderApproval } from "@/lib/material-types";
@@ -41,6 +41,7 @@ import { saveTransactionAction, setTransactionAmountAction, deleteTransactionAct
 import TripsPanel from "@/components/TripsPanel";
 import RouteSheetEditor from "@/components/RouteSheetEditor";
 import FoldPanel from "@/components/FoldPanel";
+import FillProgress from "@/components/FillProgress";
 import SharePhone from "@/components/SharePhone";
 import usePhone from "@/components/usePhone";
 import ContractPanel from "@/components/ContractPanel";
@@ -734,7 +735,16 @@ export default function ConcertDetailView({
   const liveConcert: Concert = { ...concert, ...cf, amount: parseInt(cf.amount, 10) || 0, status: cf.status as Concert["status"], attendance: attendance as Concert["attendance"], substitutes, noSubstitute, convocatoriaExcluded, formationId, formationAssignments, contact, canAnnounce: cf.canAnnounce as Concert["canAnnounce"], ticketType: cf.ticketType as Concert["ticketType"], routeSheet: liveRs ?? concert.routeSheet };
   // Amb el tipus triat ara mateix (pot ser que encara no hagi tornat del servidor).
   const info = infoCompletion({ ...liveConcert, kind: kind as Concert["kind"] }, { amountFilled: cf.amount.trim() !== "" });
-  const rsPercent = rsCompletionPercent(liveConcert);
+  // Tot el bolo junt (Informació i Full de ruta), per a la barra de dalt. Es
+  // compta camp per camp, i un full de ruta encara sense desar hi compta igual.
+  const wholeConcert: Concert = { ...liveConcert, routeSheet: normalizeRouteSheet(liveConcert.routeSheet as RouteSheet | null, { venue: liveConcert.venue, time: liveConcert.time }, band?.defaultRouteSheet as RouteSheetDefaults | null | undefined) as Concert["routeSheet"] };
+  const rsPercent = liveConcert.routeSheet ? rsCompletionPercent(wholeConcert) : 0;
+  const fill = (() => {
+    const parts = [{ title: "Informació general", ...info }, ...ALL_RS_SECTIONS.map((s) => ({ title: SHARE_SECTION_LABELS[s], ...rsSectionTracking(wholeConcert, s) }))];
+    const done = parts.reduce((n, g) => n + g.filled.length, 0), total = done + parts.reduce((n, g) => n + g.missing.length, 0);
+    const short = (l: string) => (l === "Contacte" ? "Dades del contacte" : l.replace(/^(Horari|Contacte): /, ""));
+    return { percent: total ? Math.round((done / total) * 100) : 100, missing: parts.map((g) => ({ title: g.title, items: g.missing.map(short) })) };
+  })();
   // Seguiment de l'enllaç de regidor a Comparteix: què s'ha anat omplenant
   // (del formulari en si, mai del codi d'accés) — nomes de les seccions que
   // aquest enllaç en concret dona, no de tot el formulari (un enllaç amb
@@ -1349,6 +1359,7 @@ export default function ConcertDetailView({
       <Dropdown className="field-input cd-status-select" title="Estat" value={cf.status} style={{ color: sc.color, borderColor: sc.color }} onChange={(e) => setField("status", e.target.value)}>
         {STATUS_CYCLE.map((st) => <option key={st} value={st} style={{ color: statusColors(st).color }}>{capitalize(st)}</option>)}
       </Dropdown>
+      {kind === "bolo" && <FillProgress percent={fill.percent} missing={fill.missing} />}
     </div>
   );
   const tabBadge: Partial<Record<string, string>> = {
