@@ -9222,3 +9222,36 @@ input[type="date"].field-input, input[type="time"].field-input { box-sizing: bor
   .rs-hosp-line.named { grid-template-columns: minmax(0, 1fr) auto 38px; column-gap: 10px; }
   .rs-hosp-line.named .rs-param-btn { grid-column: 3; }
 }
+
+/* Un panell obert fora de qualsevol editor: per sobre de tota la pàgina. */
+.te-scrim.alone { z-index: 200; }
+
+/* Compartir el formulari del promotor, al mòbil (SharePhone) */
+.sh-info { all: unset; box-sizing: border-box; cursor: pointer; flex: none; position: relative; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--border-input); color: var(--text-dim); font: italic 700 14px/1 Georgia, serif; }
+.sh-info::after { content: ""; position: absolute; inset: -10px; }
+.sh-info:focus-visible, .sh-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sh-link { display: flex; flex-direction: column; gap: 10px; }
+.sh-link + .sh-link { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border-soft); }
+.sh-scope { font-size: 13px; font-weight: 600; color: var(--accent-text); }
+.sh-state { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: 14px; margin-bottom: 4px; }
+.sh-state > span:last-of-type { font-size: 13px; color: var(--text-muted); }
+.sh-state .pf-progress-track { grid-column: 1 / -1; height: 6px; }
+.sh-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--text-ghost); }
+.sh-dot.obert { background: var(--amber); }
+.sh-dot.respost { background: var(--green); }
+.sh-main { width: 100%; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 9px; border-radius: 14px; font-size: 15.5px; font-weight: 700; }
+.sh-note { margin: 0; text-align: center; font-size: 13px; color: var(--amber); }
+.sh-more { all: unset; box-sizing: border-box; cursor: pointer; align-self: center; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 16px; border-radius: 999px; background: oklch(1 0 0 / 0.06); color: var(--text-dim); font-size: 13.5px; font-weight: 600; }
+.sh-more svg { transition: transform .15s; }
+.sh-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+.sh-options { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
+.sh-block { font-size: 13.5px; line-height: 1.5; color: var(--text-dim); padding-bottom: 10px; border-bottom: 1px solid var(--border-soft); overflow-wrap: anywhere; }
+.sh-block h4 { margin: 0 0 4px; font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
+.sh-block .cd-change-recipient { display: block; margin: 8px 0 0; }
+.sh-block .cd-recipient-edit .compact-field { max-width: none; flex: 1 1 100%; }
+.sh-block .link-btn { min-height: 36px; padding: 0 14px; border-radius: 999px; background: oklch(1 0 0 / 0.06); color: var(--text-dim); font-weight: 600; text-decoration: none; }
+.sh-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 6px 14px; border-radius: 12px; text-align: left; font-size: 14.5px; }
+.sh-row svg { flex: none; width: 18px; height: 18px; }
+.sh-row small { display: block; font-size: 12px; font-weight: 400; color: var(--text-faint); overflow-wrap: anywhere; }
+.sh-help { margin: 0; font-size: 15px; line-height: 1.6; color: var(--text-dim); }
+.te-sheet .cd-newlink { background: none; border: 0; padding: 0; margin: 0; }

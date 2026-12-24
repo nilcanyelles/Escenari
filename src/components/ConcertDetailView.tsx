@@ -41,6 +41,8 @@ import { saveTransactionAction, setTransactionAmountAction, deleteTransactionAct
 import TripsPanel from "@/components/TripsPanel";
 import RouteSheetEditor from "@/components/RouteSheetEditor";
 import FoldPanel from "@/components/FoldPanel";
+import SharePhone from "@/components/SharePhone";
+import usePhone from "@/components/usePhone";
 import ContractPanel from "@/components/ContractPanel";
 import PlanLock from "@/components/PlanLock";
 import type { BillingInfo } from "@/lib/plans";
@@ -495,6 +497,7 @@ export default function ConcertDetailView({
   const [codeMenuId, setCodeMenuId] = useState<string | null>(null);
   const [codeValidity, setCodeValidity] = useState<CodeValidity>("event");
   const [savingCode, setSavingCode] = useState(false);
+  const phone = usePhone();
   const [lastCode, setLastCode] = useState<{ id: string; code: string } | null>(null);
   // Avís "genera un codi abans de compartir" quan es prova de copiar/enviar
   // un enllaç sense codi actiu — l'id de l'enllaç que l'ha disparat.
@@ -1227,10 +1230,19 @@ export default function ConcertDetailView({
     window.setTimeout(() => setCopied((v) => (v === id ? null : v)), 1600);
   }
 
-  function whatsappLink(l: ShareLink) {
+  // El missatge que s'envia al promotor, amb l'enllaç i el codi.
+  function shareText(l: ShareLink): string {
     const codeLine = shareLinkCodeStatus(l) === "vigent" ? ` El codi d'accés és: ${l.accessCode}` : "";
-    const text = `Hola${l.recipientName ? " " + l.recipientName : ""}! Ens falten dades del concert de ${concert.bandName} (${capitalize(formatDateFull(concert.date))}${concert.city ? ", " + concert.city : ""}). Les pots omplir aquí: ${linkUrl(l.id)}${codeLine}`;
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
+    return `Hola${l.recipientName ? " " + l.recipientName : ""}! Ens falten dades del concert de ${concert.bandName} (${capitalize(formatDateFull(concert.date))}${concert.city ? ", " + concert.city : ""}). Les pots omplir aquí: ${linkUrl(l.id)}${codeLine}`;
+  }
+  function whatsappLink(l: ShareLink) {
+    window.open(`https://wa.me/?text=${encodeURIComponent(shareText(l))}`, "_blank");
+  }
+  // El menú de compartir del mòbil. Si el navegador no en té, copia l'enllaç.
+  async function shareLink(l: ShareLink) {
+    if (!navigator.share) { await copyLink(l.id); return; }
+    try { await navigator.share({ title: `Dades del concert de ${concert.bandName}`, text: shareText(l) }); }
+    catch (e) { if ((e as Error)?.name !== "AbortError") await copyLink(l.id); }
   }
 
   async function handleSendEmail(id: string) {
@@ -1476,6 +1488,138 @@ export default function ConcertDetailView({
       </div>
     );
   }
+
+  // Peces de cada enllaç del formulari del promotor: les mateixes a
+  // l'escriptori i al mòbil (SharePhone), que només les col·loca diferent.
+  const shareInfo = (
+    <>
+      Aquest enllaç serveix perquè el promotor de l&apos;esdeveniment pugui omplir les dades que falten — envia&apos;l exclusivament a gent que forma part de l&apos;organització.
+      El formulari es pot editar mentre l&apos;enllaç sigui vàlid, encara que ja s&apos;hagi enviat. Es pot generar algun enllaç més amb un abast concret (només algunes seccions).
+    </>
+  );
+  const openNewLink = () => { setNewLinkOpen(true); setNewLinkName(contact.name); setNewLinkEmail(contact.email); };
+  const newLinkForm = (
+    <div className="cd-newlink">
+      <div className="cd-field">
+        <label className="form-label">Quines seccions pot veure i omplir</label>
+        <div className="cd-newlink-sections">
+          <button
+            type="button" className={"access-chip" + (newLinkSections.length === ALL_SHARE_SECTIONS.length ? " active" : "")}
+            onClick={() => setNewLinkSections(newLinkSections.length === ALL_SHARE_SECTIONS.length ? [] : ALL_SHARE_SECTIONS)}
+          ><AllSectionsIcon /> Tot</button>
+          {ALL_SHARE_SECTIONS.map((s) => (
+            <button key={s} type="button" className={"access-chip" + (newLinkSections.includes(s) ? " active" : "")} onClick={() => toggleNewLinkSection(s)}>
+              <SectionIcon title={SHARE_SECTION_ICON_TITLE[s]} size={13} /> {SHARE_SECTION_LABELS[s]}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="cd-newlink-fields">
+        <div className="cd-field">
+          <label className="form-label">Nom del destinatari</label>
+          <input className="field-input form-field" value={newLinkName} onChange={(e) => setNewLinkName(e.target.value)} placeholder="Maria (Aj. de Reus)" />
+        </div>
+        <div className="cd-field">
+          <label className="form-label">Correu electrònic</label>
+          <input className="field-input form-field" type="email" value={newLinkEmail} onChange={(e) => setNewLinkEmail(e.target.value)} placeholder="cultura@ajuntament.cat" />
+        </div>
+        <div className="cd-field">
+          <label className="form-label">Validesa del codi</label>
+          <Dropdown className="field-input form-field" value={newLinkCodeValidity} onChange={(e) => setNewLinkCodeValidity(e.target.value as CodeValidity)}>
+            {(["7", "14", "30", "90", "event"] as CodeValidity[]).map((v) => <option key={v} value={v}>{codeValidityLabels[v]}</option>)}
+          </Dropdown>
+        </div>
+      </div>
+      <div style={{ display: "flex", gap: 10 }}>
+        <button type="button" className="btn-outline" onClick={() => setNewLinkOpen(false)}>Cancel·la</button>
+        <button type="button" className="btn-save" disabled={creatingLink || !newLinkSections.length} onClick={handleCreateLink}>
+          {creatingLink ? "Creant…" : "Crea l'enllaç i el codi"}
+        </button>
+      </div>
+    </div>
+  );
+  const linkWho = (l: ShareLink) => {
+    const st = shareLinkStatus(l);
+    return editRecipientId === l.id ? (
+      <span className="cd-recipient-edit">
+        <input className="field-input compact-field" placeholder="Nom" value={recipientDraft.name} onChange={(e) => setRecipientDraft((d) => ({ ...d, name: e.target.value }))} />
+        <input className="field-input compact-field" type="email" placeholder="Correu" value={recipientDraft.email} onChange={(e) => setRecipientDraft((d) => ({ ...d, email: e.target.value }))} />
+        <button type="button" className="cd-icon-btn" title="Desa" disabled={savingRecipient} onClick={() => saveRecipient(l.id)}><CheckIcon /></button>
+        <button type="button" className="cd-icon-btn" title="Cancel·la" onClick={() => setEditRecipientId(null)}><XIcon /></button>
+      </span>
+    ) : (
+      <>
+        {l.recipientName && l.recipientEmail ? `${l.recipientName} · ${l.recipientEmail}` : l.recipientName || l.recipientEmail || "Sense destinatari"}
+        {" · caduca "}{new Date(l.expiresAt).toLocaleDateString("ca-ES")}
+        {l.emailSentAt ? " · correu enviat" : ""}
+        {st === "activa" && (
+          <button type="button" className="link-btn cd-change-recipient" onClick={() => openEditRecipient(l)}>Envia-ho a un altre contacte</button>
+        )}
+      </>
+    );
+  };
+  const linkCode = (l: ShareLink) => {
+    const st = shareLinkStatus(l);
+    const cst = shareLinkCodeStatus(l);
+    if (cst === "cap") {
+      return (
+        <div className="cd-link-code-row cd-link-code-empty">
+          {st === "activa" && codeMenuId !== l.id && (
+            <button type="button" className="btn-save" onClick={() => { setCodeMenuId(l.id); setCodeValidity("event"); }}>Genera codi</button>
+          )}
+          {codeMenuId === l.id && (
+            <span className="cd-code-menu">
+              <span className="t-dim" style={{ fontSize: 12 }}>Validesa:</span>
+              <Dropdown className="field-input compact-field" value={codeValidity} onChange={(e) => setCodeValidity(e.target.value as CodeValidity)}>
+                {(["7", "14", "30", "90", "event"] as CodeValidity[]).map((v) => <option key={v} value={v}>{codeValidityLabels[v]}</option>)}
+              </Dropdown>
+              <button type="button" className="btn-save" disabled={savingCode} onClick={() => saveCode(l.id)}>{savingCode ? "Generant…" : "Confirma"}</button>
+            </span>
+          )}
+        </div>
+      );
+    }
+    return (
+      <div className="cd-link-code-row">
+        {cst === "vigent" && (
+          <>
+            <span className="t-dim" style={{ fontSize: 12 }}>Codi d&apos;accés</span>
+            <code className="cd-access-code">{l.accessCode}</code>
+            <span className="t-dim" style={{ fontSize: 11.5 }}>caduca {new Date(l.codeExpiresAt!).toLocaleDateString("ca-ES")}</span>
+          </>
+        )}
+        {cst === "caducat" && <span className="badge" style={{ background: "oklch(0.78 0.15 80 / 0.16)", color: "var(--amber)" }}>codi caducat</span>}
+        {st === "activa" && (
+          <button type="button" className="link-btn" onClick={() => { setCodeMenuId(codeMenuId === l.id ? null : l.id); setCodeValidity("event"); }}>Regenera</button>
+        )}
+        {codeMenuId === l.id && (
+          <span className="cd-code-menu">
+            <Dropdown className="field-input compact-field" value={codeValidity} onChange={(e) => setCodeValidity(e.target.value as CodeValidity)}>
+              {(["7", "14", "30", "90", "event"] as CodeValidity[]).map((v) => <option key={v} value={v}>{codeValidityLabels[v]}</option>)}
+            </Dropdown>
+            <button type="button" className="btn-save" disabled={savingCode} onClick={() => saveCode(l.id)}>{savingCode ? "Generant…" : "Confirma"}</button>
+          </span>
+        )}
+        {st === "activa" && (
+          <button type="button" className="cd-icon-btn" title="Elimina el codi" onClick={() => clearCode(l.id)}><XIcon /></button>
+        )}
+      </div>
+    );
+  };
+  const linkTrack = (l: ShareLink) => {
+    if (!l.lastOpenedAt) return "Encara no s'ha obert.";
+    const track = trackingForSections(l.sections);
+    return (
+      <>
+        {new Date(l.lastOpenedAt).toLocaleDateString("ca-ES")} · enllaç obert{l.openCount > 1 ? ` (${l.openCount} cops)` : ""}
+        {" · informació emplenada: "}
+        {track.filled.length
+          ? track.filled.slice(0, 6).join(", ") + (track.filled.length > 6 ? ` +${track.filled.length - 6} més` : "")
+          : "cap encara"}
+        {` · ${track.percent}% emplenat`}
+      </>
+    );
+  };
 
   return (
     <div className="glow concert-detail" style={{ ["--band-accent" as string]: accent }}>
@@ -2079,56 +2223,43 @@ export default function ConcertDetailView({
           d'aquí també se'n poden generar més amb un abast concret. */}
       {kind === "bolo" && (tab === "info" || tab === "ruta") && (() => {
         const activeShareLinks = shareLinks.filter((l) => shareLinkStatus(l) === "activa");
+        if (phone) {
+          return (
+            <SharePhone
+              info={shareInfo} copied={copied}
+              links={activeShareLinks.map((l) => {
+                const track = trackingForSections(l.sections);
+                return {
+                  id: l.id, scope: shareSectionsLabel(l.sections), percent: track.percent,
+                  state: l.submittedAt ? "respost" as const : l.lastOpenedAt ? "obert" as const : "pendent" as const,
+                  track: linkTrack(l), who: linkWho(l), code: linkCode(l),
+                  email: { on: emailReady && !!l.recipientEmail && emailStatus[l.id] !== "enviant…", note: !l.recipientEmail ? "Posa un correu al destinatari primer" : emailStatus[l.id] || (emailReady ? `A ${l.recipientEmail}` : "El correu no està configurat") },
+                  onShare: () => requireActiveCode(l, () => { void shareLink(l); }),
+                  onCopy: () => requireActiveCode(l, () => { void copyLink(l.id); }),
+                  onWhatsApp: () => requireActiveCode(l, () => whatsappLink(l)),
+                  onEmail: () => requireActiveCode(l, () => { void handleSendEmail(l.id); }),
+                  onOpen: () => window.open(linkUrl(l.id), "_blank"),
+                  onRemove: () => setRevokeLinkId(l.id),
+                };
+              })}
+              created={lastCreatedLink}
+              more={activeLinks.reached
+                ? <PlanLock billing={billing} required="grup" compact canUpgrade={canUpgrade} title={`Has arribat als ${activeLinks.cap} enllaços actius del pla gratuït`} />
+                : <button type="button" className="btn-outline sh-row" onClick={openNewLink}><Icon name="link" /><span>Generar un altre enllaç</span></button>}
+              form={newLinkOpen ? newLinkForm : null} onCloseForm={() => setNewLinkOpen(false)}
+            />
+          );
+        }
         return (
       <FoldPanel variant="section" id="cd-comparteix" title="Comparteix — formularis per omplir dades" summary={activeShareLinks.length ? `${activeShareLinks.length} ${activeShareLinks.length === 1 ? "enllaç actiu" : "enllaços actius"}${activeLinks.cap != null ? ` · ${activeLinks.count}/${activeLinks.cap} al pla gratuït` : ""}` : "Cap enllaç"} defaultOpen
         action={!newLinkOpen && (activeLinks.reached
           ? <PlanLock billing={billing} required="grup" compact canUpgrade={canUpgrade} title={`Has arribat als ${activeLinks.cap} enllaços actius del pla gratuït`} />
-          : <button type="button" className="glow-cta" onClick={() => { setNewLinkOpen(true); setNewLinkName(contact.name); setNewLinkEmail(contact.email); }}>+ Generar enllaç</button>)}>
+          : <button type="button" className="glow-cta" onClick={openNewLink}>+ Generar enllaç</button>)}>
         <div className="t-dim" style={{ fontSize: 13, marginBottom: 14 }}>
-          Aquest enllaç serveix perquè el promotor de l&apos;esdeveniment pugui omplir les dades que falten — envia&apos;l exclusivament a gent que forma part de l&apos;organització.
-          El formulari es pot editar mentre l&apos;enllaç sigui vàlid, encara que ja s&apos;hagi enviat. Es pot generar algun enllaç més amb un abast concret (només algunes seccions).
+          {shareInfo}
         </div>
 
-        {newLinkOpen && (
-          <div className="cd-newlink">
-            <div className="cd-field">
-              <label className="form-label">Quines seccions pot veure i omplir</label>
-              <div className="cd-newlink-sections">
-                <button
-                  type="button" className={"access-chip" + (newLinkSections.length === ALL_SHARE_SECTIONS.length ? " active" : "")}
-                  onClick={() => setNewLinkSections(newLinkSections.length === ALL_SHARE_SECTIONS.length ? [] : ALL_SHARE_SECTIONS)}
-                ><AllSectionsIcon /> Tot</button>
-                {ALL_SHARE_SECTIONS.map((s) => (
-                  <button key={s} type="button" className={"access-chip" + (newLinkSections.includes(s) ? " active" : "")} onClick={() => toggleNewLinkSection(s)}>
-                    <SectionIcon title={SHARE_SECTION_ICON_TITLE[s]} size={13} /> {SHARE_SECTION_LABELS[s]}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="cd-newlink-fields">
-              <div className="cd-field">
-                <label className="form-label">Nom del destinatari</label>
-                <input className="field-input form-field" value={newLinkName} onChange={(e) => setNewLinkName(e.target.value)} placeholder="Maria (Aj. de Reus)" />
-              </div>
-              <div className="cd-field">
-                <label className="form-label">Correu electrònic</label>
-                <input className="field-input form-field" type="email" value={newLinkEmail} onChange={(e) => setNewLinkEmail(e.target.value)} placeholder="cultura@ajuntament.cat" />
-              </div>
-              <div className="cd-field">
-                <label className="form-label">Validesa del codi</label>
-                <Dropdown className="field-input form-field" value={newLinkCodeValidity} onChange={(e) => setNewLinkCodeValidity(e.target.value as CodeValidity)}>
-                  {(["7", "14", "30", "90", "event"] as CodeValidity[]).map((v) => <option key={v} value={v}>{codeValidityLabels[v]}</option>)}
-                </Dropdown>
-              </div>
-            </div>
-            <div style={{ display: "flex", gap: 10 }}>
-              <button type="button" className="btn-outline" onClick={() => setNewLinkOpen(false)}>Cancel·la</button>
-              <button type="button" className="btn-save" disabled={creatingLink || !newLinkSections.length} onClick={handleCreateLink}>
-                {creatingLink ? "Creant…" : "Crea l'enllaç i el codi"}
-              </button>
-            </div>
-          </div>
-        )}
+        {newLinkOpen && newLinkForm}
 
         {lastCreatedLink && (
           <div className="cd-created-banner">
@@ -2155,85 +2286,11 @@ export default function ConcertDetailView({
                       {l.lastOpenedAt && !l.submittedAt && <span className="t-dim" style={{ fontSize: 11 }}>obert</span>}
                     </div>
                     <div className="t-dim" style={{ fontSize: 12 }}>
-                      {editRecipientId === l.id ? (
-                        <span className="cd-recipient-edit">
-                          <input className="field-input compact-field" placeholder="Nom" value={recipientDraft.name} onChange={(e) => setRecipientDraft((d) => ({ ...d, name: e.target.value }))} />
-                          <input className="field-input compact-field" type="email" placeholder="Correu" value={recipientDraft.email} onChange={(e) => setRecipientDraft((d) => ({ ...d, email: e.target.value }))} />
-                          <button type="button" className="cd-icon-btn" title="Desa" disabled={savingRecipient} onClick={() => saveRecipient(l.id)}><CheckIcon /></button>
-                          <button type="button" className="cd-icon-btn" title="Cancel·la" onClick={() => setEditRecipientId(null)}><XIcon /></button>
-                        </span>
-                      ) : (
-                        <>
-                          {l.recipientName && l.recipientEmail ? `${l.recipientName} · ${l.recipientEmail}` : l.recipientName || l.recipientEmail || "Sense destinatari"}
-                          {" · caduca "}{new Date(l.expiresAt).toLocaleDateString("ca-ES")}
-                          {l.emailSentAt ? " · correu enviat" : ""}
-                          {st === "activa" && (
-                            <button type="button" className="link-btn cd-change-recipient" onClick={() => openEditRecipient(l)}>Envia-ho a un altre contacte</button>
-                          )}
-                        </>
-                      )}
+                      {linkWho(l)}
                     </div>
-                    {(() => {
-                      const cst = shareLinkCodeStatus(l);
-                      if (cst === "cap") {
-                        return (
-                          <div className="cd-link-code-row cd-link-code-empty">
-                            {st === "activa" && codeMenuId !== l.id && (
-                              <button type="button" className="btn-save" onClick={() => { setCodeMenuId(l.id); setCodeValidity("event"); }}>Genera codi</button>
-                            )}
-                            {codeMenuId === l.id && (
-                              <span className="cd-code-menu">
-                                <span className="t-dim" style={{ fontSize: 12 }}>Validesa:</span>
-                                <Dropdown className="field-input compact-field" value={codeValidity} onChange={(e) => setCodeValidity(e.target.value as CodeValidity)}>
-                                  {(["7", "14", "30", "90", "event"] as CodeValidity[]).map((v) => <option key={v} value={v}>{codeValidityLabels[v]}</option>)}
-                                </Dropdown>
-                                <button type="button" className="btn-save" disabled={savingCode} onClick={() => saveCode(l.id)}>{savingCode ? "Generant…" : "Confirma"}</button>
-                              </span>
-                            )}
-                          </div>
-                        );
-                      }
-                      return (
-                        <div className="cd-link-code-row">
-                          {cst === "vigent" && (
-                            <>
-                              <span className="t-dim" style={{ fontSize: 12 }}>Codi d&apos;accés</span>
-                              <code className="cd-access-code">{l.accessCode}</code>
-                              <span className="t-dim" style={{ fontSize: 11.5 }}>caduca {new Date(l.codeExpiresAt!).toLocaleDateString("ca-ES")}</span>
-                            </>
-                          )}
-                          {cst === "caducat" && <span className="badge" style={{ background: "oklch(0.78 0.15 80 / 0.16)", color: "var(--amber)" }}>codi caducat</span>}
-                          {st === "activa" && (
-                            <button type="button" className="link-btn" onClick={() => { setCodeMenuId(codeMenuId === l.id ? null : l.id); setCodeValidity("event"); }}>Regenera</button>
-                          )}
-                          {codeMenuId === l.id && (
-                            <span className="cd-code-menu">
-                              <Dropdown className="field-input compact-field" value={codeValidity} onChange={(e) => setCodeValidity(e.target.value as CodeValidity)}>
-                                {(["7", "14", "30", "90", "event"] as CodeValidity[]).map((v) => <option key={v} value={v}>{codeValidityLabels[v]}</option>)}
-                              </Dropdown>
-                              <button type="button" className="btn-save" disabled={savingCode} onClick={() => saveCode(l.id)}>{savingCode ? "Generant…" : "Confirma"}</button>
-                            </span>
-                          )}
-                          {st === "activa" && (
-                            <button type="button" className="cd-icon-btn" title="Elimina el codi" onClick={() => clearCode(l.id)}><XIcon /></button>
-                          )}
-                        </div>
-                      );
-                    })()}
+                    {linkCode(l)}
                     <div className="cd-link-track">
-                      {l.lastOpenedAt ? (() => {
-                        const track = trackingForSections(l.sections);
-                        return (
-                        <>
-                          {new Date(l.lastOpenedAt).toLocaleDateString("ca-ES")} · enllaç obert{l.openCount > 1 ? ` (${l.openCount} cops)` : ""}
-                          {" · informació emplenada: "}
-                          {track.filled.length
-                            ? track.filled.slice(0, 6).join(", ") + (track.filled.length > 6 ? ` +${track.filled.length - 6} més` : "")
-                            : "cap encara"}
-                          {` · ${track.percent}% emplenat`}
-                        </>
-                        );
-                      })() : "Encara no s'ha obert."}
+                      {linkTrack(l)}
                     </div>
                   </div>
                   {st === "activa" && (

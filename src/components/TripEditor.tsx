@@ -16,6 +16,7 @@ import { theEvent } from "@/lib/event-kind";
 import { addDays, capitalize, formatDateFull, formatDateShort, formatConcertTime } from "@/lib/format";
 import { normalize } from "@/lib/text";
 import DeleteButton from "@/components/DeleteButton";
+import Sheet from "@/components/Sheet";
 import { compactNames } from "@/lib/names";
 import {
   isVerified, arrivalPoint, arrivalTime, assignmentOf, blankTransport, compareConcerts, concertPlace, concertShortName, defaultArrival, defaultSeats, EMPTY_PLACE, findConcert, formatMinutes, hasTickets, isOwnVehicle, MAX_SEATS, isReturn, isUsablePlace, meetingPoint, modeMeta, NOT_GOING, ON_OWN, outboundOf, placeLabel, realDate, REST_MINUTES, restMinutes, reverseTrip, routeKey, routeVia, seatPlan, tripChain, stopTimes, shiftTime, timeWithMargin, TRANSPORT_MODES,
@@ -139,79 +140,6 @@ function Steps({ at, done, mode, go }: { at: 1 | 2 | 3; done: boolean[]; mode?: 
         );
       })}
     </ol>
-  );
-}
-
-// Com una persiana: arrossegant-la cap avall (des de dalt de tot del seu
-// contingut) es tanca. Si no s'arrossega prou, torna al seu lloc. Les rodes,
-// els camps i els botons de més i menys no l'arrosseguen.
-function useDragToClose(onClose: () => void) {
-  const ref = useRef<HTMLDivElement>(null);
-  const close = useRef(onClose);
-  close.current = onClose;
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    let y0 = -1, t0 = 0, dy = 0;
-    const reset = (animate: boolean) => {
-      el.style.transition = animate ? "transform 0.18s ease-out" : "";
-      el.style.transform = "";
-      y0 = -1; dy = 0;
-    };
-    const start = (e: TouchEvent) => {
-      const target = e.target as HTMLElement;
-      if (e.touches.length !== 1 || el.scrollTop > 0 || target.closest("input, textarea, select, .te-roll-col, .te-stepper")) { y0 = -1; return; }
-      y0 = e.touches[0].clientY; t0 = Date.now(); dy = 0;
-      el.style.transition = "";
-    };
-    const move = (e: TouchEvent) => {
-      if (y0 < 0) return;
-      const d = e.touches[0].clientY - y0;
-      if (d <= 0 || el.scrollTop > 0) { if (dy) { el.style.transform = ""; dy = 0; } return; }
-      e.preventDefault(); // no fa scroll: arrossega la persiana
-      dy = d;
-      el.style.transform = `translateY(${d}px)`;
-    };
-    const end = () => {
-      if (y0 < 0) return;
-      const fast = dy > 40 && dy / Math.max(1, Date.now() - t0) > 0.6;
-      if (dy > Math.min(140, el.offsetHeight * 0.3) || fast) {
-        el.style.transition = "transform 0.16s ease-in";
-        el.style.transform = `translateY(${el.offsetHeight}px)`;
-        window.setTimeout(() => close.current(), 150);
-        y0 = -1;
-      } else reset(true);
-    };
-    el.addEventListener("touchstart", start, { passive: true });
-    el.addEventListener("touchmove", move, { passive: false });
-    el.addEventListener("touchend", end);
-    el.addEventListener("touchcancel", () => reset(true));
-    return () => {
-      el.removeEventListener("touchstart", start);
-      el.removeEventListener("touchmove", move);
-      el.removeEventListener("touchend", end);
-    };
-  }, []);
-  return ref;
-}
-
-// Un panell que puja des de baix (al mòbil) amb una sola cosa per fer.
-function Sheet({ title, sub, step, tall, onClose, children }: {
-  title: string; sub?: ReactNode; step?: ReactNode; tall?: boolean; onClose: () => void; children: ReactNode;
-}) {
-  const drag = useDragToClose(onClose);
-  return (
-    <div className="te-scrim" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div ref={drag} className={"te-sheet" + (tall ? " tall" : "")} role="dialog" aria-modal="true" aria-label={title}>
-        <div className="te-grab" aria-hidden="true" />
-        {step}
-        <div className="te-sheet-head">
-          <div><h3>{title}</h3>{sub && <p className="te-sub">{sub}</p>}</div>
-          <button type="button" className="cf-head-close" aria-label="Tanca" onClick={onClose}>✕</button>
-        </div>
-        {children}
-      </div>
-    </div>
   );
 }
 
