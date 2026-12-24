@@ -11,6 +11,7 @@ import InstrumentPicker from "@/components/InstrumentPicker";
 import CrewRolePicker from "@/components/CrewRolePicker";
 import { InstrumentSvg } from "@/lib/instruments";
 import { CrewRoleSvg, crewRoleIconKey } from "@/lib/crewRoles";
+import NumberField from "@/components/NumberField";
 
 type Bf = {
   name: string;
@@ -404,7 +405,7 @@ export default function BandModal({
                     </>
                   )}
                 </div>
-                <div><label className="form-label">Catxet (€)</label><input className="field-input form-field" type="text" inputMode="numeric" value={bf.rate} onChange={(e) => setBf((prev) => ({ ...prev, rate: e.target.value }))} /></div>
+                <div><label className="form-label">Catxet (€)</label><NumberField className="field-input form-field" placeholder="0" value={bf.rate} onChange={(_, rate) => setBf((prev) => ({ ...prev, rate }))} /></div>
               </div>
               <div>
                 <label className="form-label">Músics</label>

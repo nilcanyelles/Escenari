@@ -2,13 +2,15 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect } from "react";
-import { ALWAYS_DARK, type Theme } from "@/lib/theme";
+import { ALWAYS_DARK, BAR_COLOR, type Theme } from "@/lib/theme";
 
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 export function applyTheme(theme: Theme, path: string) {
-  if (theme === "light" && !ALWAYS_DARK.test(path)) document.documentElement.dataset.theme = "light";
+  const light = theme === "light" && !ALWAYS_DARK.test(path);
+  if (light) document.documentElement.dataset.theme = "light";
   else delete document.documentElement.dataset.theme;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", BAR_COLOR[light ? "light" : "dark"]);
 }
 
 // En canviar de pantalla sense recarregar: les que són sempre fosques treuen

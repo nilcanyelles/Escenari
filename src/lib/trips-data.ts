@@ -5,11 +5,11 @@ import { geocodePlace } from "./geo-search";
 import { linkCoords } from "./maps-link";
 import { normalize } from "./text";
 import { getTeamPhotosAndIg } from "./person-profile";
-import { defaultRouteSheet, isPlaceItem, llocKind, normalizeRouteSheet, venuePointOf, withLiveConcertStart, type RouteSheet } from "./route-sheet";
+import { defaultRouteSheet, isParkingItem, isPlaceItem, normalizeRouteSheet, venuePointOf, withLiveConcertStart, type RouteSheet, type RouteSheetDefaults } from "./route-sheet";
 import { geocodeCitiesCached, haversineKm, type LatLon } from "./geocode";
 import {
   arrivalPoint, canSeeTrip, cityFactor, cleanPlace, routeVia, upgradeRoad, compareTrips, concertPeople, concertPlace, EMPTY_PLACE, isOwnVehicle, isVerified, meetingPoint, onlyCalled,
-  type BandTrips, type KmSource, type Trip, type TripConcert, type TripHotel, type TripPhase, type TripPlace,
+  type BandTrips, type KmSource, type Trip, type TripConcert, type TripHotel, type TripPhase, type TripPlace, type TripSpot,
 } from "./trips";
 
 function dateStr(d: Date | string): string {
@@ -60,6 +60,20 @@ export function routeSheetSpots(raw: Partial<RouteSheet> | null): TripPlace[] {
   return out;
 }
 
+// Tots els llocs de l'apartat «Lloc» menys l'actuació, amb adreça o sense, per
+// triar-los com a destí d'un vehicle. Un bolo que encara no té full de ruta desat
+// té els del grup, igual que a la fitxa.
+export function routeSheetLloc(raw: Partial<RouteSheet> | null, bandDefault: RouteSheetDefaults | null, kind: string): TripSpot[] {
+  if (kind !== "bolo" && !Array.isArray(raw?.lloc)) return [];
+  return normalizeRouteSheet(raw as RouteSheet | null, {}, bandDefault).lloc.filter((it) => it.id && isPlaceItem(it) && (it.label || "").trim()).map((it) => {
+    const address = (it.address || "").trim(), real = !!address && !/^https?:\/\//i.test(address);
+    return {
+      id: it.id!, name: it.label.trim(), address: real ? address : "",
+      ...(real && typeof it.lat === "number" && typeof it.lon === "number" ? { lat: it.lat, lon: it.lon } : {}), ...(isParkingItem(it) ? { parking: true } : {}),
+    };
+  });
+}
+
 // L'allotjament del full de ruta, si n'hi ha (no descartat amb la creu i amb
 // nom o adreça).
 export function routeSheetHotel(raw: Partial<RouteSheet> | null): TripHotel | null {
@@ -80,7 +94,7 @@ export function routeSheetHotel(raw: Partial<RouteSheet> | null): TripHotel | nu
 // diners ni contactes: això també arriba als músics).
 export async function getTripConcerts(bandId: string): Promise<TripConcert[]> {
   const [band, concerts] = await Promise.all([
-    db().query("select members, crew from bands where id=$1", [bandId]),
+    db().query("select members, crew, default_route_sheet from bands where id=$1", [bandId]),
     db().query(
       `select id, band_id, date, time, exact_time, venue, city, address, festa_entitat, status, kind,
               invited, attendance, substitutes, convocatoria_excluded, route_sheet, formation_assignments,
@@ -94,7 +108,7 @@ export async function getTripConcerts(bandId: string): Promise<TripConcert[]> {
   return concerts.rows.map((r) => ({
     id: r.id, bandId: r.band_id, date: dateStr(r.date), time: r.time || "", exactTime: r.exact_time || "",
     venue: r.venue || "", city: r.city || "", address: r.address || "", title: r.festa_entitat || "",
-    status: r.status, kind: r.kind || "bolo", arrival: routeSheetArrival(r.route_sheet), spots: routeSheetSpots(r.route_sheet), hotel: routeSheetHotel(r.route_sheet),
+    status: r.status, kind: r.kind || "bolo", arrival: routeSheetArrival(r.route_sheet), spots: routeSheetSpots(r.route_sheet), lloc: routeSheetLloc(r.route_sheet, band.rows[0]?.default_route_sheet || null, r.kind || "bolo"), hotel: routeSheetHotel(r.route_sheet),
     schedule: routeSheetSchedule(r.route_sheet, { time: r.time || "", exactTime: r.exact_time || "", kind: r.kind || "bolo" }),
     people: concertPeople(b, {
       kind: r.kind || "bolo", invited: r.invited || [], attendance: r.attendance || {},
@@ -357,7 +371,7 @@ export async function concertPlaces(id: string): Promise<{ spot: MapSpot | null;
     // Tots els llocs del full de ruta (Descàrrega, Pàrquing o els que s'hi afegeixin).
     if (!isPlaceItem(it)) return null;
     const label = (it.label || "").trim() || "Lloc";
-    const icon = llocKind(it.label) === "parking" ? "parking" as const : undefined;
+    const icon = isParkingItem(it) ? "parking" as const : undefined;
     const p = typeof it.lat === "number" && typeof it.lon === "number" && it.address?.trim() ? { lat: it.lat, lon: it.lon }
       : it.address?.trim() ? await find(it.address.trim())
       : it.link ? near(await linkCoords(it.link)) : null;

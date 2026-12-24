@@ -29,6 +29,8 @@
   --tint-l: 0.32;
   --tint-c: 0.1;
   --agency-l: 0.88;
+  --expenses-l: 0.6;
+  --left-l: 0.36;
 }
 
 /* Mode clar (es tria al perfil personal). Aquí només hi ha els colors amb
@@ -61,7 +63,9 @@
   --tag-l: 0.5;
   --tint-l: 0.88;
   --tint-c: 0.06;
-  --agency-l: 0.5;
+  --agency-l: 0.45;
+  --expenses-l: 0.68;
+  --left-l: 0.87;
 }
 
 * { box-sizing: border-box; }
@@ -918,12 +922,6 @@ body:has(.event-preview) { overflow: hidden; }
 }
 .cf-rs-progress { width: 28px; height: 4px; border-radius: 999px; background: oklch(1 0 0 / 0.14); overflow: hidden; flex: none; }
 .cf-rs-progress-fill { display: block; height: 100%; border-radius: 999px; transition: width .2s, background .2s; }
-.cf-delete-btn {
-  align-self: flex-end; display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 10px;
-  background: oklch(0.58 0.2 25); color: white; border: none; border-radius: var(--radius-sm);
-  padding: 6px 12px; font-size: 11.5px; font-weight: 600; cursor: pointer;
-}
-.cf-delete-btn:hover { background: oklch(0.54 0.2 25); }
 .modal.share-story-modal { width: 720px; max-width: 95vw; }
 .share-story-preview-wrap {
   position: relative; flex: none; height: min(64vh, 640px); aspect-ratio: 1080 / 1920;
@@ -1150,6 +1148,8 @@ body:has(.event-preview) { overflow: hidden; }
 .rs-hotel-head > :nth-child(2) { margin-top: 7px; }
 .rs-hotel-head .rs-maps-btn { align-self: center; }
 .rs-plate-input { width: 130px; flex: none; height: 32px; padding: 4px 12px; border-radius: 999px; text-transform: uppercase; }
+.rs-attached-row.with-count { display: flex; align-items: center; gap: 8px; }
+.rs-attached-row.with-count .field-input:last-child { flex: 1; min-width: 0; }
 .rs-parking-vehicles { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 13px; color: var(--text-dim); }
 .rs-maps-btn:hover { color: var(--accent-text); }
 .rs-maps-btn.off { opacity: .35; pointer-events: none; }
@@ -1166,12 +1166,6 @@ body:has(.event-preview) { overflow: hidden; }
 .rs-hotel-subgroup-row > * { flex: 1; min-width: 0; }
 .rs-autofill-note { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: oklch(0.62 0.15 80); }
 .rs-hotel-subgroup .rs-hotel-specs-row { margin-left: 0; margin-top: 0; }
-/* Formulari de regidor: el contenidor (.pf-container) fa 680px com a molt,
-   molt més estret que la fitxa del concert — apila les files de
-   l'allotjament en comptes d'encabir-les totes en una línia, perquè es
-   puguin veure senceres. El formulari normal no porta .pf-hotel-compact. */
-.pf-hotel-compact .rs-hotel-subgroup > div:first-child { flex-wrap: wrap; }
-.pf-hotel-compact .rs-hotel-specs-row { margin-left: 0; }
 /* Bombola petita per triar quants vehicles calen (normalment 1-5), al
    costat del desplegable de "quins" vehicles concrets del grup. */
 .rs-vehicle-count-input { width: 52px; flex: none; text-align: center; border-radius: 999px; padding: 9px 4px; }
@@ -1452,8 +1446,8 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .glow-cta:hover { transform: translateY(-1px); box-shadow: 0 14px 34px -8px oklch(0.6 0.27 330 / 0.75); }
 .glow-cta:active { transform: translateY(0); }
 .glow-cta:focus-visible { outline: 2px solid oklch(0.75 0.2 330); outline-offset: 2px; }
-/* «+ Nou esdeveniment» a Esdeveniments: rodó i fix a dalt a la dreta
-   (vegeu FloatingSlot a ConcertsView). El forat a la barra li guarda lloc. */
+/* «Nou esdeveniment» a Esdeveniments: rodó i fix a dalt a la dreta (vegeu
+   NewEventTrigger a ConcertsView). El forat a la barra li guarda lloc. */
 .ev-fab-slot { display: inline-block; width: 48px; height: 48px; flex: none; margin-left: auto; }
 .ev-fab-wrap { position: fixed; z-index: 15; }
 /* Selector «Esdeveniments | Rutes i gires», a dalt de les dues vistes. */
@@ -1465,7 +1459,7 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .te-mode.ne-import { border-style: dashed; color: var(--text-dim); }
 .te-mode:disabled { opacity: 0.5; cursor: default; }
 .glow-cta.ev-fab {
-  width: 48px; height: 48px; padding: 0; border-radius: 50%;
+  width: 48px; height: 48px; padding: 0; border-radius: 999px;
   display: inline-flex; align-items: center; justify-content: center;
 }
 
@@ -2513,16 +2507,6 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 
 .cd-section-title { margin-bottom: 16px; }
 .cd-info-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-/* Només al formulari de regidor (.pf-container fa 680px com a molt, molt
-   més estret que la fitxa del concert) — amb 3 columnes com al formulari
-   normal, l'hora exacta quedava massa encaixada per veure's sencera.
-   El formulari normal es queda amb .cd-info-grid tal qual. */
-.pf-info-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.pf-info-grid .cd-time-pair-field, .pf-info-grid .pf-field-wide-cd { grid-column: 1 / -1; }
-/* Un cop fixada, l'adreça ja no necessita tota l'amplada (és només
-   lectura) — torna a la seva columna, així pot compartir fila amb el
-   Recinte i la secció ocupa menys espai. */
-.pf-locked-body .pf-info-grid .pf-field-wide-cd { grid-column: auto; }
 .cd-field { display: flex; flex-direction: column; justify-content: center; }
 /* Dues caselles (etiqueta + control) una al costat de l'altra dins d'un
    mateix camp — cada etiqueta va sempre enganxada al seu propi control
@@ -2841,62 +2825,6 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .pf-card-badge.done { color: oklch(0.78 0.14 155); background: oklch(0.72 0.15 155 / 0.16); }
 .pf-card-chevron { flex: none; color: var(--text-faint); display: flex; transition: transform 0.15s; }
 .pf-card-chevron.open { transform: rotate(90deg); }
-/* Llapis d'una secció ja fixada (completa) — clicar-lo la desbloqueja. */
-.pf-card-lock-btn {
-  all: unset; box-sizing: border-box; cursor: pointer; flex: none;
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 22px; height: 22px; border-radius: 50%; color: var(--text-faint);
-}
-.pf-card-lock-btn:hover { background: oklch(1 0 0 / 0.08); color: var(--text-dim); }
-.pf-card-confirm-btn:hover { background: oklch(0.72 0.15 155 / 0.16); color: oklch(0.78 0.15 155); }
-/* fieldset sense el seu estil natiu, per als camps d'una secció ja
-   fixada — disabled (natiu: cap input/botó/select respon, ni per teclat)
-   + opacitat i pointer-events per si de cas (drag-handles, que no són
-   controls de formulari i disabled no els toca). */
-.pf-section-fieldset { border: none; margin: 0; padding: 0; min-width: 0; }
-/* Secció fixada: no en gris — semblen camps ja no editables perquè
-   desapareixen les "bombolles" (fons/vora) de darrere de cada valor, en
-   comptes d'enfosquir-ho tot. */
-.pf-locked-body { pointer-events: none; }
-/* .rs-field-row/.rs-contact-row/.rs-phase-row són graella amb columnes
-   fixes (18px pel drag-handle, la darrera per al botó d'eliminar) —
-   amagar-los amb display:none els treia de la graella i desplaçava tota
-   la resta de camps una columna, fent-los solapar-se o quedar tallats.
-   visibility:hidden deixa la cel·la reservada (buida) al seu lloc. */
-.pf-locked-body .rs-drag-handle,
-.pf-locked-body .rs-mini-btn { visibility: hidden; }
-.pf-locked-body .rs-add-btn,
-.pf-locked-body .rs-vehicle-add-btn,
-.pf-locked-body .rs-vehicle-chip-remove { display: none; }
-.pf-locked-body .field-input {
-  background: transparent; border-color: transparent; padding-left: 0; color: var(--text);
-}
-.pf-locked-body .rs-vehicle-chip { background: transparent; border-color: transparent; padding-left: 0; }
-/* Parelles de botons (Sí/No, Grup/Promotor...): només queda visible el
-   triat — l'altre desapareix del tot en comptes de quedar-hi en gris. */
-.pf-locked-body .rs-tick-cross-btn:not(.active),
-.pf-locked-body .rs-arranged-btn:not(.active),
-.pf-locked-body .cd-att-btn:not(.active) { display: none; }
-.pf-locked-body .rs-arranged-btn.active,
-.pf-locked-body .cd-att-btn.active { background: transparent; border: none; padding-left: 0; }
-.pf-locked-body .rs-status-btn:not(.rs-status-aprovat):not(.rs-status-no-rebut):not(.rs-status-esperant-canvis) { background: transparent; }
-/* Una opció (Sí/No, Grup/Promotor...) sense cap resposta, un cop fixada. */
-.rs-locked-dash { color: var(--text-ghost); font-size: 14px; }
-/* "Informació general" fixada: separa visualment el títol del valor
-   (majúscules + apagat vs. text normal) i dona-hi un petit espai entre
-   tots dos, perquè la secció es llegeixi com una fitxa neta i endreçada
-   en comptes d'un formulari sense els seus controls. Només afecta
-   aquesta targeta fixada — la vista d'edició i la resta de seccions
-   no canvien. */
-.pf-locked-body .pf-info-grid .cd-field,
-.pf-locked-body .pf-info-grid .cd-time-pair-col { gap: 5px; }
-.pf-locked-body .pf-info-grid .form-label {
-  font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; font-size: 10.5px;
-}
-.pf-locked-body .pf-info-grid .cd-field > span,
-.pf-locked-body .pf-info-grid .cd-time-pair-col-body > span {
-  font-size: 14px; font-weight: 500; color: var(--text);
-}
 .pf-card-icon {
   width: 38px; height: 38px;
   border-radius: 11px;
@@ -3754,12 +3682,9 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
   font-size: 13px;
   line-height: 1;
 }
-.studio-sel-tools .studio-del {
-  width: auto;
-  padding: 0 10px;
-  color: var(--red);
-  border-color: oklch(0.68 0.18 25 / 0.4);
-  font-size: 12px;
+.studio-sel-tools .delete-btn {
+  width: auto; min-height: 0; padding: 0 12px; font-size: 12.5px;
+  background: oklch(0.62 0.2 25 / 0.12); color: oklch(0.8 0.12 25); border-color: oklch(0.62 0.2 25 / 0.42);
 }
 
 .studio-area {
@@ -7457,8 +7382,6 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .pf-save-state.pending, .pf-save-state.saving { color: var(--text-faint); }
 .pf-save-state.saved { color: oklch(0.78 0.15 155); }
 .pf-save-state.error { color: oklch(0.78 0.14 25); }
-/* Avís d'una pàgina ja completa i fixada (sota el títol). */
-.pf-locked-hint { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-faint); margin: -8px 0 16px; line-height: 1.4; }
 @media (max-width: 560px) {
   .pf-nav { flex-wrap: wrap; }
   .pf-nav.top .pf-nav-center { order: -1; flex-basis: 100%; }
@@ -7541,12 +7464,11 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .atl-item-sub { color: var(--text-faint); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .atl-actions { display: flex; gap: 10px; justify-content: flex-end; }
 
-/* ============ Fitxa del concert: mesuradors clicables, zona de perill ============ */
+/* ============ Fitxa del concert: mesuradors clicables ============ */
 .cd-meter.clickable, .cd-hero-amount.clickable { cursor: pointer; border-radius: 8px; transition: color .15s, transform .12s; }
 .cd-meter.clickable:hover .cd-meter-head span:first-child { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 .cd-meter.clickable:focus-visible, .cd-hero-amount.clickable:focus-visible { outline: 2px solid oklch(0.68 0.19 290 / 0.55); outline-offset: 3px; }
 .cd-hero-amount.clickable:hover { color: var(--accent-text); transform: translateY(-1px); }
-.cd-danger-zone { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; border-color: oklch(0.68 0.18 25 / 0.35); }
 .cf-confirm-title { font-family: "Space Grotesk", sans-serif; font-size: 16px; font-weight: 700; margin-bottom: 8px; }
 
 /* ============ Equip: "Edita membres" ============ */
@@ -7635,7 +7557,6 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .ga-aspect-option { display: flex; align-items: center; gap: 10px; }
 .ga-aspect-swatch-ghost { background: transparent; border: 1.5px dashed currentColor; }
 .ga-danger-zone { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--border-soft); }
-.ga-danger-zone .btn-danger-outline { display: inline-flex; align-items: center; gap: 7px; }
 .ga-cover.draggable { cursor: grab; touch-action: none; user-select: none; }
 .ga-cover.draggable:active { cursor: grabbing; }
 .ga-cover-pos-hint {
@@ -8159,7 +8080,7 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
    desplaça), i els camps fan 16 px perquè l'iPhone no s'hi apropi sol. */
 @media (max-width: 899px) {
   html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: 16px !important; }
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea, .wheel-field { font-size: 16px !important; }
 }
 
 /* Mapa ampliat: a baix a l'esquerra, la llista dels llocs del full de ruta.
@@ -8293,7 +8214,6 @@ button.te-place:hover b { color: var(--accent-text); }
 .te-chip.taken { padding-block: 4px; }
 .te-empty { color: var(--text-faint); font-size: 14px; padding: 2px; }
 .te-notes { resize: vertical; min-height: 80px; }
-.te-delete { align-self: flex-end; margin-top: 2px; }
 .te-mirror, .te-opt { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--border-input); background: var(--bg-card-2); cursor: pointer; text-align: left; }
 .te-mirror { border-color: oklch(0.68 0.19 290 / 0.45); background: var(--lilac-bg); }
 .te-mirror b, .te-opt b { display: block; font-weight: 600; }
@@ -8302,8 +8222,6 @@ button.te-place:hover b { color: var(--accent-text); }
 .te-opt .te-car-ic { width: 36px; height: 36px; }
 .te-opt:hover:not(:disabled) { border-color: var(--accent); }
 .te-opt:disabled { opacity: 0.5; cursor: default; }
-.te-opt.danger { margin-top: 8px; }
-.te-opt.danger b, .te-opt.danger .te-car-ic { color: var(--red); }
 .te .trip-credits { margin-top: 6px; }
 .te-bar { position: sticky; bottom: 0; z-index: 2; margin: 2px calc(-1 * var(--te-px)) 0; padding: 10px var(--te-px) calc(10px + env(safe-area-inset-bottom)); background: oklch(0.2 0.02 258 / 0.94); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-top: 1px solid var(--border-input); }
 .te-bar-btns { display: grid; grid-template-columns: 1fr 1.3fr; gap: 10px; }
@@ -8502,7 +8420,6 @@ button.te-place:hover b { color: var(--accent-text); }
 .trip-suggest .rs-address-tick { font-size: 16px; font-family: inherit; }
 
 /* Editor de viatges, tanda 5. */
-.te-delete { align-self: center; }
 .te-pop-scrim { z-index: 55; align-items: center !important; justify-content: center; }
 .te-pop { width: min(360px, 100%); background: oklch(0.19 0.02 258); border: 1px solid var(--border-input); border-radius: 18px; padding: 14px 16px 16px; color: var(--text); box-shadow: 0 18px 50px rgba(0,0,0,0.5); --lilac-bg: oklch(0.68 0.19 290 / 0.16); animation: te-tip-in 0.12s ease-out; }
 @media (prefers-reduced-motion: reduce) { .te-pop { animation: none; } }
@@ -8653,6 +8570,25 @@ button.te-place:hover b { color: var(--accent-text); }
   .t-row.ccols .cc-c-del { position: absolute; right: 8px; bottom: 8px; }
 }
 
+/* Al mòbil, cada targeta agafa el color del seu tipus, molt suau: una capa
+   transparent damunt del fons de l'app, la mateixa en fosc i en clar. Els tons
+   són els de KIND_META (CalendariView). Les cancel·lades no en tenen: així
+   Premsa no es confon amb un esdeveniment cancel·lat ni amb un error. */
+@media (max-width: 640px) {
+  .ck-bolo { --ck: 0.6 0.2 290; }
+  .ck-assaig { --ck: 0.62 0.14 155; }
+  .ck-reunio { --ck: 0.72 0.14 80; }
+  .ck-premsa { --ck: 0.58 0.19 12; }
+  .ck-altre { --ck: 0.6 0.13 240; }
+  .concerts-list .t-row.ccols:is(.ck-bolo, .ck-assaig, .ck-reunio, .ck-premsa, .ck-altre) { background: oklch(var(--ck) / 0.13); border-color: oklch(var(--ck) / 0.3); }
+  .concerts-list .t-row.ccols.ck-off { background: none; border-style: dashed; }
+  .concerts-list .t-row.ccols { --text-faint: var(--text-muted); }
+  .concerts-list .t-row.ccols .cc-paid-btn.paid { color: oklch(var(--tag-l) 0.15 155); }
+  /* En clar, les lletres de color una mica més fosques: 4,5:1 damunt del fons. */
+  :root[data-theme="light"] .concerts-list .t-row.ccols { --tag-l: 0.45; --red: oklch(0.47 0.18 25); }
+  .ck-off :is(.cc-c-city, .cc-c-title, .cc-c-venue) { text-decoration: line-through; text-decoration-thickness: 1px; }
+}
+
 /* La llegenda del mapa ampliat: què vol dir cada color de línia. */
 .trip-map-places li.trip-map-line-key { flex-direction: row; align-items: center; gap: 9px; padding: 5px 8px 5px 5px; color: var(--text); font-size: 13px; }
 .trip-map-line-swatch { flex: none; width: 26px; height: 4px; border-radius: 4px; box-shadow: 0 0 0 2px #12101f; }
@@ -8672,9 +8608,6 @@ button.te-place:hover b { color: var(--accent-text); }
 .te-chip.te-chip-all { padding-block: 4px; }
 .te-chip.te-chip-all i svg { width: 15px; height: 15px; }
 
-/* Eliminar el viatge: vermell, però només ressaltat (vora i text), no tot ple. */
-.cf-delete-btn.te-delete { background: oklch(0.62 0.2 25 / 0.08); color: oklch(0.74 0.16 25); border: 1px solid oklch(0.62 0.2 25 / 0.5); box-shadow: none; }
-.cf-delete-btn.te-delete:hover:not(:disabled) { background: oklch(0.62 0.2 25 / 0.16); border-color: oklch(0.62 0.2 25 / 0.75); color: oklch(0.8 0.14 25); }
 
 /* «Tota la ruta» a la llegenda: torna a enquadrar el recorregut sencer. */
 .trip-map-overview-ic { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--border-input); color: var(--text); }
@@ -8747,9 +8680,6 @@ button.te-place:hover b { color: var(--accent-text); }
 .ev-filters-done { color: oklch(0.99 0.01 330); background: linear-gradient(135deg, oklch(0.66 0.25 330), oklch(0.58 0.23 295)); }
 @media (max-width: 640px) {
   .ev-search-row { flex-basis: 100%; }
-  /* Al mòbil, tot en una fila: cercador, «Filtres» i el «+» a la dreta. */
-  .concerts-filterbar { flex-wrap: nowrap; }
-  .concerts-filterbar .ev-search-row { flex: 1 1 0; }
   .ev-filters-pop.sheet .ev-chip { min-height: 40px; font-size: 14px; }
   .ev-filters-pop.sheet .ev-filters-chips.one-line .ev-chip { font-size: clamp(11px, 3.4vw, 13px); }
   .ev-filters-pop.sheet .ev-filters-foot button { height: 44px; flex: 1; justify-content: center; }
@@ -8922,13 +8852,35 @@ button.te-place:hover b { color: var(--accent-text); }
 .glow-cta.ev-fab svg { width: 18px; height: 18px; }
 .concerts-filterbar .ev-filters-btn { height: 34px; }
 @media (max-width: 640px) {
-  .glow .concerts-filterbar { padding: 3px 3px 3px 10px; border-radius: 999px; }
+  /* Al mòbil la bombolla és només la del cercador, amb «Filtres» a la dreta
+     del tot. */
+  .glow .concerts-filterbar { padding: 0; border: 0; border-radius: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; margin-bottom: 4px; }
+  .concerts-filterbar .ev-search-row { padding: 3px 4px 3px 10px; border-radius: 999px; background: oklch(1 0 0 / 0.04); border: 1px solid oklch(1 0 0 / 0.09); }
   .glow .concerts-filterbar .input.search { padding-top: 4px; padding-bottom: 4px; }
-  .ev-fab-slot, .glow-cta.ev-fab { width: 34px; height: 34px; }
-  .glow-cta.ev-fab svg { width: 16px; height: 16px; }
+  .ev-fab-slot { display: block; width: auto; min-width: 82px; height: 38px; }
+  .ev-fab-slot.in-line { display: none; }
+  /* «+ Nou», a la dreta de la línia del primer títol: no ocupa cap fila. */
+  .concerts-section-divider:has(.ev-new-line) { width: 100%; }
+  .concerts-section-divider > span:has(> .ev-new-line) { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .ev-new-line { flex: none; height: 38px; margin-block: -4px; font-style: normal; text-transform: none; }
+  .glow-cta.ev-new-big { display: flex; align-items: center; justify-content: center; height: 38px; padding: 0 15px 0 11px; font-size: 15px; }
+  .glow-cta:is(.ev-new-big, .ev-fab) svg { flex: none; width: 18px; height: 18px; }
+  .glow-cta:is(.ev-new-big, .ev-fab) span { overflow: hidden; max-width: 40px; margin-left: 5px; }
+  .glow-cta.ev-new-big.away { visibility: hidden; }
+  .glow-cta.ev-fab { width: 44px; height: 44px; font-size: 15px; }
+  .glow-cta.ev-fab span { max-width: 0; margin-left: 0; opacity: 0; }
+  /* De «+ Nou» al rodó de la cantonada, i al revés en tornar a dalt. */
+  .glow-cta.ev-fab { animation: ev-new-shrink .32s cubic-bezier(0.3, 0, 0.2, 1); }
+  .glow-cta.ev-fab span { animation: ev-new-word-out .24s ease-out; }
+  .glow-cta.ev-new-big.back { animation: ev-new-grow .32s cubic-bezier(0.3, 0, 0.2, 1); }
+  .glow-cta.ev-new-big.back span { animation: ev-new-word-in .32s ease-in; }
   /* Al mòbil, «Filtres» és una rodoneta amb només la icona. */
-  .concerts-filterbar .ev-filters-btn { position: relative; width: 28px; height: 28px; padding: 0; justify-content: center; gap: 0; }
-  .concerts-filterbar .ev-filters-btn svg { width: 14px; height: 14px; }
+  .concerts-filterbar .ev-filters-btn { position: relative; width: 32px; height: 32px; padding: 0; justify-content: center; gap: 0; }
+  /* La rodona es toca també pel voltant (44 px). */
+  .concerts-filterbar .ev-filters-btn::after { content: ""; position: absolute; inset: -6px; }
+  .concerts-filterbar .ev-filters-btn svg { width: 15px; height: 15px; }
+  /* Amb algun filtre posat, plena de color i amb el número. */
+  .concerts-filterbar .ev-filters-btn.on { color: oklch(0.99 0.01 330); border-color: transparent; background: linear-gradient(135deg, oklch(0.66 0.25 330), oklch(0.58 0.23 295)); }
   /* Només l'exemple: el que s'escriu continua a 16 px (l'iPhone no hi amplia). */
   .glow .concerts-filterbar .input.search::placeholder { font-size: clamp(11px, 3.2vw, 12.5px); letter-spacing: -0.01em; }
   .glow .concerts-filterbar .input.search { padding-left: 4px; padding-right: 0; }
@@ -8936,7 +8888,13 @@ button.te-place:hover b { color: var(--accent-text); }
   .concerts-filterbar .input.search:placeholder-shown::-webkit-search-cancel-button { display: none; }
   .concerts-filterbar .ev-filters-label { display: none; }
   .concerts-filterbar .ev-filters-count { position: absolute; top: -4px; right: -4px; min-width: 17px; height: 17px; padding: 0 4px; font-size: 10.5px; }
+  .concerts-filterbar .ev-filters-btn.on .ev-filters-count { color: var(--bg-deep); background: var(--text); }
 }
+@keyframes ev-new-shrink { from { width: var(--w); height: 38px; } to { width: 44px; height: 44px; } }
+@keyframes ev-new-grow { from { width: 44px; padding: 0; } to { width: var(--w); } }
+@keyframes ev-new-word-out { from { max-width: 40px; margin-left: 5px; opacity: 1; } to { max-width: 0; margin-left: 0; opacity: 0; } }
+@keyframes ev-new-word-in { from { max-width: 0; margin-left: 0; opacity: 0; } to { max-width: 40px; margin-left: 5px; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .glow-cta:is(.ev-new-big, .ev-fab), .glow-cta:is(.ev-new-big, .ev-fab) span { animation: none !important; } }
 
 /* Horaris amb columna de Comentaris (fitxa del bolo). */
 .rs-phase-row.with-notes, .rs-phase-header.with-notes { grid-template-columns: 18px 1.2fr 0.7fr 0.7fr 1.6fr auto; }
@@ -8983,7 +8941,9 @@ button.te-place:hover b { color: var(--accent-text); }
 .rs-param-box { position: relative; flex: 1; min-width: 0; }
 .rs-param-box .field-input, .rs-param-fixed { display: block; box-sizing: border-box; width: 100%; margin: 0; padding-left: 42px !important; }
 .rs-param-fixed { height: 40px; line-height: 38px; padding-right: 12px; border: 1px solid var(--border-soft); border-radius: var(--radius-sm); font-size: 14px; font-weight: 600; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rs-param-grip { all: unset; box-sizing: border-box; position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; width: 42px; display: grid; place-items: center; color: var(--text-faint); cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; border-radius: var(--radius-sm); }
+.rs-param-grip { all: unset; box-sizing: border-box; position: absolute; z-index: 1; left: 0; top: 0; height: 40px; width: 42px; display: grid; place-items: center; color: var(--text-faint); cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; border-radius: var(--radius-sm); }
+.rs-param-name { display: block; }
+.rs-param-name small { display: block; margin: 5px 0 2px 42px; font-size: 12px; line-height: 1.3; color: var(--text-faint); }
 .rs-param-grip:hover { color: var(--text); }
 .rs-param-grip:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .rs-param-list.dragging { -webkit-user-select: none; user-select: none; }
@@ -9067,6 +9027,13 @@ button.te-place:hover b { color: var(--accent-text); }
 .cd-split-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
 .cd-split-center span { font-size: 12.5px; color: var(--text-faint); }
 .cd-split-center strong { font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cd-split-key { width: 100%; max-width: 340px; margin: 0 auto; display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.cd-split-key > div { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto 52px; align-items: center; gap: 8px; }
+.cd-split-key i { width: 12px; height: 12px; border-radius: 4px; }
+.cd-split-key span { color: var(--text-dim); }
+.cd-split-key strong { font-weight: 650; }
+.cd-split-key em { font-style: normal; text-align: right; color: var(--text-muted); }
+.cd-split-key p { margin: 4px 0 0; padding: 8px 12px; border-radius: 10px; color: var(--red); font-weight: 600; background: oklch(0.68 0.18 25 / 0.12); }
 .cd-split-row { display: grid; grid-template-columns: 10px 34px minmax(0, 1fr) 118px 84px; gap: 10px; align-items: center; padding: 6px 0; }
 .cd-split-row .member-photo, .cd-split-row .cd-payout-agency-icon { width: 34px; height: 34px; border-radius: 50%; }
 .cd-split-name { min-width: 0; display: flex; flex-direction: column; font-size: 14px; font-weight: 600; }
@@ -9111,6 +9078,7 @@ button.te-place:hover b { color: var(--accent-text); }
   .rs-form [data-rs-section="tecnic"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; }
   .rs-form [data-rs-section="tecnic"] > .rs-ff:not(.half) { grid-column: 1 / -1; }
   .rs-param-fixed { height: 44px; line-height: 42px; }
+  .rs-param-grip { height: 44px; }
   .rs-param-btn { width: 38px; height: 38px; }
   .rs-form .rs-tick-cross-btn, .cd-att-tc .rs-tick-cross-btn { width: 38px; height: 38px; }
 
@@ -9242,3 +9210,134 @@ button.te-place:hover b { color: var(--accent-text); }
 .cd-head-pill { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border: 1px solid; border-radius: 8px; font-size: 13px; font-weight: 600; }
 .cd-head-place { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; color: var(--text-dim); text-decoration: none; }
 .cd-head-place:hover { color: var(--text); }
+
+/* Selector de rodes (WheelPicker): per sobre de qualsevol finestra. Al mòbil,
+   totes les caselles de data i hora són un botó que l'obre. */
+.wheel-scrim { z-index: 1100; padding: 16px !important; }
+.wheel-pop { outline: none; max-height: calc(100dvh - 32px); overflow-y: auto; }
+.te-tip-head .wheel-sub { margin-top: 4px; }
+.te-roll.date { grid-template-columns: 1fr 1.5fr 1.2fr; }
+.te-reset.wheel-clear { border-color: var(--border-input); background: none; color: var(--text-dim); }
+.wheel-field { font-family: inherit; text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.wheel-field.empty { color: var(--text-faint); }
+.wheel-field:disabled { cursor: default; }
+/* Les del sistema (ordinador i tauleta) tampoc no surten mai de la seva casella. */
+input[type="date"].field-input, input[type="time"].field-input { box-sizing: border-box; min-width: 0; max-width: 100%; }
+
+/* Tots els botons d'eliminar amb text (DeleteButton): centrats, de vora fina i
+   vermells però apagats, amb la paperera a la dreta. */
+.delete-btn {
+  align-self: center; justify-self: center; display: flex; width: fit-content; align-items: center; justify-content: center; gap: 7px;
+  margin: 8px auto 0; min-height: 32px; padding: 5px 14px; border-radius: 10px; cursor: pointer;
+  font: inherit; font-size: 13px; font-weight: 600; line-height: 1.2;
+  background: oklch(0.62 0.2 25 / 0.12); color: oklch(0.8 0.12 25); border: 1px solid oklch(0.62 0.2 25 / 0.42);
+}
+.delete-btn svg { flex: none; }
+.delete-btn:hover:not(:disabled) { background: oklch(0.62 0.2 25 / 0.2); border-color: oklch(0.62 0.2 25 / 0.65); }
+.delete-btn:disabled { opacity: 0.55; cursor: default; }
+/* En una fila amb altres botons, sense marges propis. */
+:is(.studio-sel-tools, .modal-foot, .ss-score-head, .tour-head, .route-tools, .team-edit-actions) .delete-btn { margin: 0; }
+.team-edit-actions .delete-btn { width: auto; min-height: 42px; }
+.te-sub.te-delete-note { text-align: center; margin: 8px 0 0; }
+@media (max-width: 640px) { .delete-btn { min-height: 40px; padding: 8px 16px; border-radius: 12px; } }
+
+/* Formulari del promotor (/f): les mateixes caselles que la fitxa del bolo, en
+   una columna més estreta i, al mòbil, amb els marges justos. */
+.pf-card .cd-fgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pf-card .rs-hotel-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pf-card .rs-contact-card { grid-template-columns: 18px repeat(2, minmax(0, 1fr)) 32px; }
+.pf-card .rs-contact-card > .cd-f:nth-child(even) { grid-column: 2; }
+.pf-card .rs-contact-card > .cd-f:nth-child(odd) { grid-column: 3; }
+.pf-card .rs-contact-card > .rs-param-btn { grid-column: 4; grid-row: 1; }
+.pf-card .pf-tecnic-bubbles { margin-top: 10px; }
+/* El sí/no de l'Allotjament (que no es pot treure) en línia amb els altres. */
+.pf-card .rs-hosp-hotel > .rs-tick-cross { margin-right: 48px; }
+/* El nom d'un camp, editable, amb la paperera per treure'l. */
+.rs-name-cell { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.rs-name-cell .field-input { flex: 1; min-width: 0; font-weight: 600; }
+.rs-ff.named { grid-template-columns: 220px minmax(0, 1fr); }
+.rs-hosp-line.named { grid-template-columns: 170px auto minmax(0, 1fr) 32px; }
+.rs-hosp-line.named > .rs-name-cell { display: contents; }
+.rs-hosp-line.named .rs-param-btn { grid-column: 4; grid-row: 1; }
+@media (max-width: 640px) {
+  .pf-screen { padding: 20px 10px 40px; }
+  .pf-container { gap: 14px; }
+  .pf-hero { margin-bottom: 0; }
+  .pf-hero-date { font-size: 21px; margin: 4px 0 8px; }
+  .pf-hero-text { margin-bottom: 12px; }
+  .pf-hero-privacy { margin: -4px auto 12px; }
+  .pf-card { padding: 14px 10px; border-radius: 14px; }
+  .pf-card-head { gap: 10px; margin-bottom: 14px; }
+  .pf-card .rs-phase-header-inner > :last-child { flex-basis: 30px; }
+  .pf-card .rs-contact-card { grid-template-columns: minmax(0, 1fr) 38px; }
+  .pf-card .rs-contact-card > .cd-f:nth-child(n) { grid-column: 1 / -1; }
+  .pf-card .rs-contact-card > .cd-f:nth-child(2) { grid-column: 1; }
+  .pf-card .rs-contact-card > .rs-param-btn { grid-column: 2; }
+  .rs-ff.named { grid-template-columns: minmax(0, 1fr); }
+  .rs-hosp-line.named { grid-template-columns: minmax(0, 1fr) auto 38px; column-gap: 10px; }
+  .rs-hosp-line.named .rs-param-btn { grid-column: 3; }
+}
+
+/* Un panell obert fora de qualsevol editor: per sobre de tota la pàgina. */
+.te-scrim.alone { z-index: 200; }
+
+/* Compartir el formulari del promotor, al mòbil (SharePhone) */
+.sh-info { all: unset; box-sizing: border-box; cursor: pointer; flex: none; position: relative; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--border-input); color: var(--text-dim); font: italic 700 14px/1 Georgia, serif; }
+.sh-info::after { content: ""; position: absolute; inset: -10px; }
+.sh-info:focus-visible, .sh-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sh-link { display: flex; flex-direction: column; gap: 10px; }
+.sh-link + .sh-link { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border-soft); }
+.sh-scope { font-size: 13px; font-weight: 600; color: var(--accent-text); }
+.sh-state { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: 14px; margin-bottom: 4px; }
+.sh-state > span:last-of-type { font-size: 13px; color: var(--text-muted); }
+.sh-state .pf-progress-track { grid-column: 1 / -1; height: 6px; }
+.sh-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--text-ghost); }
+.sh-dot.obert { background: var(--amber); }
+.sh-dot.respost { background: var(--green); }
+.sh-main { width: 100%; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 9px; border-radius: 14px; font-size: 15.5px; font-weight: 700; }
+.sh-note { margin: 0; text-align: center; font-size: 13px; color: var(--amber); }
+.sh-more { all: unset; box-sizing: border-box; cursor: pointer; align-self: center; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 16px; border-radius: 999px; background: oklch(1 0 0 / 0.06); color: var(--text-dim); font-size: 13.5px; font-weight: 600; }
+.sh-more svg { transition: transform .15s; }
+.sh-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+.sh-options { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
+.sh-block { font-size: 13.5px; line-height: 1.5; color: var(--text-dim); padding-bottom: 10px; border-bottom: 1px solid var(--border-soft); overflow-wrap: anywhere; }
+.sh-block h4 { margin: 0 0 4px; font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
+.sh-block .cd-change-recipient { display: block; margin: 8px 0 0; }
+.sh-block .cd-recipient-edit .compact-field { max-width: none; flex: 1 1 100%; }
+.sh-block .link-btn { min-height: 36px; padding: 0 14px; border-radius: 999px; background: oklch(1 0 0 / 0.06); color: var(--text-dim); font-weight: 600; text-decoration: none; }
+.sh-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 6px 14px; border-radius: 12px; text-align: left; font-size: 14.5px; }
+.sh-row svg { flex: none; width: 18px; height: 18px; }
+.sh-row small { display: block; font-size: 12px; font-weight: 400; color: var(--text-faint); overflow-wrap: anywhere; }
+.sh-help { margin: 0; font-size: 15px; line-height: 1.6; color: var(--text-dim); }
+.te-sheet .cd-newlink { background: none; border: 0; padding: 0; margin: 0; }
+
+/* Quant n'hi ha d'emplenat del bolo, al costat del tipus i l'estat (FillProgress) */
+.cd-fill { position: relative; flex: none; width: 160px; display: flex; }
+.cd-fill-btn { all: unset; box-sizing: border-box; cursor: pointer; flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 0 11px; border: 1px solid var(--border-input); border-radius: var(--radius-sm); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-dim); }
+.cd-fill-btn:hover, .cd-fill-btn[aria-expanded="true"] { border-color: var(--accent); }
+.cd-fill-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cd-fill-btn .pf-progress-track { flex: 1; min-width: 0; height: 6px; }
+.cd-fill-btn .pf-progress-fill { display: block; }
+.cd-fill-tip { position: absolute; z-index: 30; top: calc(100% + 8px); left: 0; width: min(320px, calc(100vw - 24px)); max-height: min(420px, 60dvh); overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 10px; padding: 13px 15px 14px; border-radius: 14px; border: 1px solid var(--border-input); background: oklch(0.19 0.02 258); color: var(--text); box-shadow: 0 18px 50px rgba(0,0,0,0.5); font-size: 13.5px; line-height: 1.45; }
+.cd-fill-tip > b { font-size: 14.5px; }
+.cd-fill-tip h4 { margin: 0 0 1px; font-size: 12.5px; font-weight: 600; color: var(--accent-text); }
+.cd-fill-tip p { margin: 0; color: var(--text-dim); }
+@media (max-width: 640px) { .cd-kind-mob .cd-fill { flex: 1 1 96px; width: auto; min-width: 96px; } }
+
+/* Formulari de viatge: qui hi va en dues pestanyes, on va cada vehicle i els horaris */
+.te-who { margin-bottom: 14px; }
+.te-who button svg { width: 15px; height: 15px; }
+.te-opt[aria-pressed="true"] { border-color: var(--accent); background: var(--lilac-bg); }
+.te-warn, .te-opt small.te-warn, .te-place span.te-warn { color: var(--amber); }
+.te-sheet .te-opt + .trip-place { margin-top: 4px; }
+.te-hours { align-self: center; justify-self: center; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--border-input); background: var(--bg-card-2); color: var(--text); font-weight: 600; font-size: 14px; cursor: pointer; }
+.te-hours:hover { border-color: var(--accent); }
+.te-hours svg { width: 16px; height: 16px; color: var(--accent-text); }
+.te-sheet .trip-schedule { margin: 4px 0 8px; font-size: 15px; gap: 0; }
+.te-sheet .trip-phase { padding: 10px 2px; border-bottom: 1px solid var(--border-soft); }
+.te-sheet .trip-phase:last-child { border-bottom: 0; }
+.te-sheet .trip-phase span { min-width: 116px; }
+.trip-goal { display: flex; align-items: flex-start; gap: 8px; font-size: 13.5px; margin-top: 4px; }
+.trip-goal svg { flex: none; width: 15px; height: 15px; margin-top: 2px; color: var(--accent-text); }
+.trip-goal .trip-address { display: block; }
+.trip-goal.warn, .trip-goal.warn svg { color: var(--amber); }

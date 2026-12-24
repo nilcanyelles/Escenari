@@ -3,7 +3,7 @@
 import Icon from "@/components/Icon";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Vehicle, Contact } from "@/lib/types";
-import { rsSectionStats, type RouteSheet, type VenuePoint } from "@/lib/route-sheet";
+import { rsItemHasContent, rsRemoveLabel, rsSectionStats, type RouteSheet, type VenuePoint } from "@/lib/route-sheet";
 import { formatDateFull, capitalize, today } from "@/lib/format";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import {
@@ -18,6 +18,7 @@ import VenueSearchField, { linkToVenue, type VenuePick } from "@/components/Venu
 import AddressInput from "@/components/AddressInput";
 import InlineDatePicker from "@/components/InlineDatePicker";
 import TimePeriodBubble from "@/components/TimePeriodBubble";
+import { TimeField } from "@/components/WheelPicker";
 
 function RiderIcon() {
   return (
@@ -35,14 +36,8 @@ function PaperclipIcon() {
     </svg>
   );
 }
-function PencilIcon() {
-  return <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>;
-}
 function CheckIcon({ size = 13 }: { size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>;
-}
-function LockIcon() {
-  return <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ flex: "none" }}><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>;
 }
 function ChevronLeft() {
   return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>;
@@ -88,13 +83,18 @@ const PAGE_META: Record<Section, { title: string; sub: string; icon: string }> =
 };
 
 type SaveState = "idle" | "pending" | "saving" | "saved" | "error";
-// Temps sense tocar res abans de desar sol (cada canvi el torna a comptar).
-const SAVE_DELAY_MS = 800;
+type FormState = { info: ShareInfoPayload; rs: RouteSheet; address: string; exactTime: string; venuePoint: VenuePoint | null };
+// El formulari a trossos: només es desa el que ha canviat, per no trepitjar el
+// que el grup hagi canviat mentrestant.
+const partsOf = ({ rs, ...rest }: FormState): Record<string, unknown> =>
+  ({ ...rest, lloc: rs.lloc, contacts: rs.contacts, schedule: rs.schedule, hospitalitat: rs.hospitalitat, tecnic: rs.tecnic, llocNotes: rs.llocNotes, removedDefaults: rs.removedDefaults });
+const freeze = (st: FormState): Record<string, string> => Object.fromEntries(Object.entries(partsOf(st)).map(([k, v]) => [k, JSON.stringify(v) ?? ""]));
 
 // Formulari públic (sense sessió) per pàgines: una secció per pàgina, amb
-// Enrere/Següent a dalt i a baix, i tot desat automàticament a mesura que
-// s'omple — no cal cap botó d'enviar fins al "Finalitza" de l'última
-// pàgina (que només tanca amb el missatge de gràcies; les dades ja hi són).
+// Enrere/Següent a dalt i a baix. Sempre és editable i es desa sol en sortir de
+// cada casella i en canviar de pàgina: el "Finalitza" de l'última només tanca
+// amb el missatge de gràcies. Els camps són els mateixos que els de la fitxa
+// del bolo (RouteSheetFields).
 export default function PublicShareForm({ token, sections, recipientName, alreadySubmitted, concert, routeSheet, vehicles = [], assignedRiders = [], agency = null }: {
   token: string;
   sections: string[];
@@ -128,8 +128,11 @@ export default function PublicShareForm({ token, sections, recipientName, alread
   // (diàleg propi, mai el del navegador); una de buida s'esborra
   // directament. El mateix per al document de contrarider ja penjat.
   const [pendingRemove, setPendingRemove] = useState<{ kind: "item"; section: RsSection; index: number } | { kind: "file" } | null>(null);
+  const removing = !pendingRemove ? null : pendingRemove.kind === "file" ? { full: "el document", short: "el document" }
+    : rsRemoveLabel(pendingRemove.section, (rs[pendingRemove.section] as unknown[])[pendingRemove.index]);
   function confirmedRemove(section: RsSection, i: number) {
-    setPendingRemove({ kind: "item", section, index: i });
+    if (rsItemHasContent(section, (rs[section] as unknown[])[i], { address, exactTime })) setPendingRemove({ kind: "item", section, index: i });
+    else removeItem(section, i);
   }
   function removeCounterFile() {
     updateSection("tecnic", (arr) => arr.map((x, xi) => xi === counterRiderIndex ? { ...x, counterFileUrl: undefined, counterFileMime: undefined, counterFileName: undefined } : x));
@@ -236,17 +239,6 @@ export default function PublicShareForm({ token, sections, recipientName, alread
   });
   const current: Section = pages[Math.min(page, pages.length - 1)];
 
-  // Una pàgina completa es "fixa" en entrar-hi — els seus camps deixen de
-  // poder-se editar, per protegir-la d'un canvi per error un cop ja s'ha
-  // donat per bona — fins que es clica el llapis de dalt a la dreta, que la
-  // desbloqueja mentre s'hi és (en tornar-hi més tard, si segueix
-  // completa, es torna a fixar sola).
-  const [locked, setLocked] = useState<Record<Section, boolean>>(() => {
-    const out = {} as Record<Section, boolean>;
-    ALL_SECTIONS.forEach((s) => { out[s] = isComplete(s); });
-    return out;
-  });
-
   // Progrés global del formulari (què queda per omplir) — només de les
   // seccions que aquest enllaç de veres dona.
   const progress = useMemo(() => {
@@ -262,34 +254,35 @@ export default function PublicShareForm({ token, sections, recipientName, alread
   }, [info, rs, address, exactTime, showInfo, sections]);
 
   // ---- Desat automàtic ----
-  // Cada canvi programa un desat al cap de SAVE_DELAY_MS sense tocar res;
-  // canviar de pàgina o "Finalitza" el força a l'instant. Mai dos desats
-  // alhora: si n'arriba un mentre un altre és en curs, s'espera i només
-  // torna a desar si de veres hi ha hagut canvis des de l'últim que ha
-  // anat bé (es compara amb una foto del que es va enviar).
+  // En sortir d'una casella, en tocar un botó o triar una hora, en canviar de
+  // pàgina i en deixar el navegador. Mai dos desats alhora: si n'arriba un
+  // mentre un altre és en curs, s'espera i desa el que hagi canviat des de
+  // llavors.
   const [saveState, setSaveState] = useState<SaveState>("idle");
-  const latest = useRef({ info, rs, address, exactTime, venuePoint });
+  const latest = useRef<FormState>({ info, rs, address, exactTime, venuePoint });
   latest.current = { info, rs, address, exactTime, venuePoint };
-  const lastSaved = useRef<string | null>(null);
-  const saveTimer = useRef<number | null>(null);
+  const lastSaved = useRef<Record<string, string> | null>(null);
+  lastSaved.current ??= freeze(latest.current); // el que ve del servidor ja és desat
+  const card = useRef<HTMLDivElement>(null);
   const inFlight = useRef<Promise<boolean> | null>(null);
 
   const persist = useCallback(async (): Promise<boolean> => {
     while (inFlight.current) await inFlight.current;
-    const snap = JSON.stringify(latest.current);
-    if (snap === lastSaved.current) return true;
+    const cur = latest.current, snap = freeze(cur), parts = partsOf(cur);
+    const changed = Object.keys(snap).filter((k) => snap[k] !== lastSaved.current![k]);
+    if (!changed.length) { setSaveState((st) => (st === "pending" ? "saved" : st)); return true; }
     setSaveState("saving");
     const run = (async () => {
-      const cur = latest.current;
+      // "Adreça" i l'hora exacta són camps compartits (Informació general ↔ Full
+      // de ruta): es poden editar des de qualsevol pàgina que hi hagi.
+      const own = ["info", "address", "exactTime", "venuePoint"], sheet = changed.filter((k) => !own.includes(k));
       const res = await submitShareFormAction(token, {
-        info: showInfo ? cur.info : undefined,
-        routeSheet: showRuta ? cur.rs : undefined,
-        // Camps compartits (Informació general ↔ Full de ruta) — sempre es
-        // desen, independentment de l'àmbit de l'enllaç, perquè es poden
-        // editar des de qualsevol pàgina que hi hagi al formulari.
-        exactTime: cur.exactTime, address: cur.address,
+        info: showInfo && changed.includes("info") ? cur.info : undefined,
+        routeSheet: showRuta && sheet.length ? Object.fromEntries(sheet.map((k) => [k, parts[k]])) as Partial<RouteSheet> : undefined,
+        exactTime: changed.includes("exactTime") ? cur.exactTime : undefined,
+        address: changed.includes("address") ? cur.address : undefined,
         venuePoint: cur.venuePoint?.address === cur.address ? cur.venuePoint : null,
-      });
+      }).catch(() => ({ ok: false, error: "No s'ha pogut desar. Mira si tens connexió." }));
       if (res.ok) { lastSaved.current = snap; setSaveState("saved"); setError(null); }
       else { setSaveState("error"); setError(res.error || "No s'ha pogut desar."); }
       return res.ok;
@@ -298,34 +291,38 @@ export default function PublicShareForm({ token, sections, recipientName, alread
     try { return await run; } finally { if (inFlight.current === run) inFlight.current = null; }
   }, [token, showInfo, showRuta]);
 
+  // Mentre s'escriu en una casella, s'espera que se'n surti.
+  const typing = () => { const a = document.activeElement; return !!a && !!card.current?.contains(a) && a.matches("input, textarea"); };
   useEffect(() => {
-    const snap = JSON.stringify({ info, rs, address, exactTime });
-    // Primera passada: el que ve del servidor ja és "desat".
-    if (lastSaved.current === null) { lastSaved.current = snap; return; }
-    if (snap === lastSaved.current) return;
+    const snap = freeze(latest.current);
+    if (Object.keys(snap).every((k) => snap[k] === lastSaved.current![k])) return;
     setSaveState("pending");
-    if (saveTimer.current) window.clearTimeout(saveTimer.current);
-    saveTimer.current = window.setTimeout(() => { saveTimer.current = null; void persist(); }, SAVE_DELAY_MS);
-    return () => { if (saveTimer.current) { window.clearTimeout(saveTimer.current); saveTimer.current = null; } };
-  }, [info, rs, address, exactTime, persist]);
-
-  function flushSave(): Promise<boolean> {
-    if (saveTimer.current) { window.clearTimeout(saveTimer.current); saveTimer.current = null; }
-    return persist();
+    if (typing()) return;
+    const timer = window.setTimeout(() => { void persist(); }, 150);
+    return () => window.clearTimeout(timer);
+  }, [info, rs, address, exactTime, venuePoint, persist]);
+  const blurTimer = useRef<number | null>(null);
+  function saveOnLeave() {
+    if (blurTimer.current) window.clearTimeout(blurTimer.current);
+    // Un instant després: en sortir, algunes caselles encara acaben de posar el valor.
+    blurTimer.current = window.setTimeout(() => { blurTimer.current = null; void persist(); }, 60);
   }
+  useEffect(() => {
+    const leave = () => { if (document.visibilityState === "hidden") void persist(); };
+    document.addEventListener("visibilitychange", leave);
+    return () => document.removeEventListener("visibilitychange", leave);
+  }, [persist]);
 
   function goTo(next: number) {
     if (next < 0 || next >= pages.length || next === page) return;
-    void flushSave();
-    const target = pages[next];
-    setLocked((prev) => ({ ...prev, [target]: isComplete(target) }));
+    void persist();
     setPage(next);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   async function handleFinish() {
     setSending(true);
-    const ok = await flushSave();
+    const ok = await persist();
     setSending(false);
     if (ok) { setSent(true); window.scrollTo({ top: 0, behavior: "smooth" }); }
   }
@@ -335,7 +332,7 @@ export default function PublicShareForm({ token, sections, recipientName, alread
     : saveState === "saving" ? "Desant…"
     : saveState === "saved" ? "Desat automàticament ✓"
     : saveState === "error" ? "No s'ha pogut desar — es tornarà a provar"
-    : "Tot es desa sol a mesura que ho omples";
+    : "Es desa sol en sortir de cada casella";
 
   function renderNav(position: "top" | "bottom") {
     const isFirst = page === 0, isLast = page === pages.length - 1;
@@ -393,21 +390,7 @@ export default function PublicShareForm({ token, sections, recipientName, alread
             <div className="pf-card-sub">{meta.sub}</div>
           </div>
           <span className={"pf-card-badge" + (complete ? " done" : "")}>{complete ? "✓ complet" : `${st.filled}/${st.total}`}</span>
-          {locked[section] ? (
-            <button type="button" className="pf-card-lock-btn" title="Aquesta pàgina està fixada — clica per editar-la"
-              onClick={() => setLocked((p) => ({ ...p, [section]: false }))}>
-              <PencilIcon />
-            </button>
-          ) : (
-            <button type="button" className="pf-card-lock-btn pf-card-confirm-btn" title="Confirma i fixa aquesta pàgina"
-              onClick={() => setLocked((p) => ({ ...p, [section]: true }))}>
-              <CheckIcon />
-            </button>
-          )}
         </div>
-        {locked[section] && (
-          <div className="pf-locked-hint"><LockIcon /> Aquesta pàgina ja està completa i s&apos;ha fixat — clica el llapis de dalt a la dreta per editar-la.</div>
-        )}
       </>
     );
   }
@@ -415,144 +398,94 @@ export default function PublicShareForm({ token, sections, recipientName, alread
   function renderBody(section: Section) {
     if (section === "info") {
       return (
-        <fieldset disabled={locked.info} className={"pf-section-fieldset" + (locked.info ? " pf-locked-body" : "")}>
-          <div className="cd-info-grid pf-info-grid">
-            <div className="cd-field">
-              <label className="form-label">Títol</label>
-              <input className="field-input form-field" value={info.festaEntitat} onChange={(e) => setInfoField("festaEntitat", e.target.value)} placeholder="Festa major, ajuntament…" />
-            </div>
-            <div className="cd-field">
-              <label className="form-label">Data</label>
-              <InlineDatePicker value={info.date} onChange={(v) => setInfoField("date", v)} today={today()} />
-            </div>
-            <div className="cd-field cd-time-pair-field">
-              <div className="cd-time-pair-row">
-                <div className="cd-time-pair-col" style={{ flex: 1 }}>
-                  <label className="form-label">Hora aproximada</label>
-                  <div className="cd-time-pair-col-body">
-                    <TimePeriodBubble time={info.time} onChange={(v) => setInfoField("time", v)} />
-                  </div>
-                </div>
-                <div className="cd-time-pair-col grow">
-                  <label className="form-label">Hora exacta</label>
-                  <div className="cd-time-pair-col-body">
-                    <input type="time" className="field-input form-field" value={exactTime} onChange={(e) => setExactTime(e.target.value)} />
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div className="cd-field">
-              <label className="form-label">Recinte</label>
-              <VenueSearchField
-                venue={info.venue} onCommit={handleInfoVenueCommit}
-                searchAction={searchAction} detailsAction={detailsAction} reverseGeocodeAction={reverseGeocodeAction} linkAction={mapsLinkAction}
-              />
-            </div>
-            <div className="cd-field pf-field-wide-cd">
-              <label className="form-label">Adreça</label>
-              <AddressInput value={address} read={mapsLinkAction} onText={(v) => { setAddress(v); setAddressAutofilled(false); }}
-                onPlace={(p) => { const v = linkToVenue(p); handleInfoVenueCommit({ ...v, venue: info.venue || v.venue }); }} />
-              {addressAutofilled && (
-                <div className="rs-autofill-note" style={{ marginTop: 4 }}><WarnIcon />Adreça generada automàticament, comprova que sigui correcta</div>
-              )}
-            </div>
-            {concert.kind === "bolo" && (
-              <>
-                {locked.info ? (
-                  <>
-                    {/* Fixat: sense l'estructura sempre muntada per
-                        a "Fins al dia" (només fa falta de veres si
-                        la resposta és "No") — així pot compartir
-                        fila amb la resta de camps curts. */}
-                    <div className="cd-field">
-                      <label className="form-label">Es pot anunciar?</label>
-                      {info.canAnnounce ? <span>{info.canAnnounce === "yes" ? "Sí" : "No"}</span> : <span className="rs-locked-dash">—</span>}
-                    </div>
-                    {info.canAnnounce === "no" && (
-                      <div className="cd-field">
-                        <label className="form-label">Fins al dia</label>
-                        <span>{info.announceAfter || "—"}</span>
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <div className="cd-field cd-time-pair-field">
-                    <div className="cd-time-pair-row">
-                      <div className="cd-time-pair-col">
-                        <label className="form-label">Es pot anunciar?</label>
-                        <div className="cd-time-pair-col-body">
-                          <div className="cd-att-controls">
-                            <button type="button" className={"cd-att-btn yes" + (info.canAnnounce === "yes" ? " active" : "")} onClick={() => setInfoField("canAnnounce", info.canAnnounce === "yes" ? "" : "yes")}>Sí</button>
-                            <button type="button" className={"cd-att-btn no" + (info.canAnnounce === "no" ? " active" : "")} onClick={() => setInfoField("canAnnounce", info.canAnnounce === "no" ? "" : "no")}>No</button>
-                          </div>
-                        </div>
-                      </div>
-                      {/* Sempre muntada (només s'amaga) perquè revelar-la no faci
-                          créixer la fila i desplaci el títol/pestanyes de sí/no. */}
-                      <div className="cd-time-pair-col grow" style={{ visibility: info.canAnnounce === "no" ? "visible" : "hidden" }} aria-hidden={info.canAnnounce !== "no"}>
-                        <label className="form-label">Fins al dia</label>
-                        <div className="cd-time-pair-col-body">
-                          <InlineDatePicker value={info.announceAfter || ""} onChange={(v) => setInfoField("announceAfter", v)} today={today()} />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-                <div className="cd-field">
-                  <label className="form-label">Tipus d&apos;entrada</label>
-                  {locked.info && !info.ticketType ? (
-                    <span className="rs-locked-dash">—</span>
-                  ) : locked.info ? (
-                    <span>{info.ticketType === "gratuit" ? "Gratuïta" : "De pagament"}</span>
-                  ) : (
-                    <div className="cd-att-controls">
-                      <button type="button" className={"cd-att-btn neutral" + (info.ticketType === "gratuit" ? " active" : "")} onClick={() => setInfoField("ticketType", info.ticketType === "gratuit" ? "" : "gratuit")}>Gratuïta</button>
-                      <button type="button" className={"cd-att-btn neutral" + (info.ticketType === "pagament" ? " active" : "")} onClick={() => setInfoField("ticketType", info.ticketType === "pagament" ? "" : "pagament")}>De pagament</button>
-                    </div>
-                  )}
-                </div>
-              </>
+        <div className="cd-fgrid">
+          <div className="cd-f span-2">
+            <label className="cd-flabel" htmlFor="pf-title">Títol</label>
+            <input id="pf-title" className="field-input" value={info.festaEntitat} onChange={(e) => setInfoField("festaEntitat", e.target.value)} placeholder="Festa major, ajuntament…" />
+          </div>
+          <div className="cd-f span-2">
+            <span className="cd-flabel">Data</span>
+            <InlineDatePicker value={info.date} onChange={(v) => setInfoField("date", v)} today={today()} />
+          </div>
+          <div className="cd-f half">
+            <span className="cd-flabel">Hora aproximada</span>
+            <TimePeriodBubble time={info.time} onChange={(v) => setInfoField("time", v)} />
+          </div>
+          <div className="cd-f half">
+            <label className="cd-flabel" htmlFor="pf-exact">Hora exacta</label>
+            <TimeField id="pf-exact" title="Hora exacta" suggest={info.time} value={exactTime} onChange={setExactTime} />
+          </div>
+          <div className="cd-f span-2">
+            <span className="cd-flabel">Recinte</span>
+            <VenueSearchField
+              venue={info.venue} onCommit={handleInfoVenueCommit}
+              searchAction={searchAction} detailsAction={detailsAction} reverseGeocodeAction={reverseGeocodeAction} linkAction={mapsLinkAction}
+            />
+          </div>
+          <div className="cd-f span-2">
+            <span className="cd-flabel">Adreça</span>
+            <AddressInput value={address} read={mapsLinkAction} onText={(v) => { setAddress(v); setAddressAutofilled(false); }}
+              onPlace={(p) => { const v = linkToVenue(p); handleInfoVenueCommit({ ...v, venue: info.venue || v.venue }); }} />
+            {addressAutofilled && (
+              <div className="rs-autofill-note"><WarnIcon />Adreça generada automàticament, comprova que sigui correcta</div>
             )}
           </div>
-        </fieldset>
+          {concert.kind === "bolo" && (
+            <>
+              <div className="cd-f half">
+                <span className="cd-flabel">Es pot anunciar?</span>
+                <div className="cd-seg compact" role="group" aria-label="Es pot anunciar?">
+                  <button type="button" aria-pressed={info.canAnnounce === "yes"} className={"cd-seg-btn yes" + (info.canAnnounce === "yes" ? " on" : "")} onClick={() => setInfoField("canAnnounce", info.canAnnounce === "yes" ? "" : "yes")}>Sí</button>
+                  <button type="button" aria-pressed={info.canAnnounce === "no"} className={"cd-seg-btn no" + (info.canAnnounce === "no" ? " on" : "")} onClick={() => setInfoField("canAnnounce", info.canAnnounce === "no" ? "" : "no")}>No</button>
+                </div>
+              </div>
+              {/* Sempre muntat (només s'amaga) perquè en sortir no mogui res. */}
+              <div className={"cd-f half" + (info.canAnnounce === "no" ? "" : " ghost")} aria-hidden={info.canAnnounce !== "no"}>
+                <span className="cd-flabel">Fins al dia</span>
+                <InlineDatePicker value={info.announceAfter || ""} onChange={(v) => setInfoField("announceAfter", v)} today={today()} title="No es pot anunciar fins al dia" optional base={info.date} />
+              </div>
+              <div className="cd-f span-2">
+                <span className="cd-flabel">Tipus d&apos;entrada</span>
+                <div className="cd-seg compact" role="group" aria-label="Tipus d'entrada">
+                  <button type="button" aria-pressed={info.ticketType === "gratuit"} className={"cd-seg-btn" + (info.ticketType === "gratuit" ? " on" : "")} onClick={() => setInfoField("ticketType", info.ticketType === "gratuit" ? "" : "gratuit")}>Gratuïta</button>
+                  <button type="button" aria-pressed={info.ticketType === "pagament"} className={"cd-seg-btn" + (info.ticketType === "pagament" ? " on" : "")} onClick={() => setInfoField("ticketType", info.ticketType === "pagament" ? "" : "pagament")}>De pagament</button>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
       );
     }
 
     if (section === "lloc") {
+      // Les files i els noms els decideix el grup: aquí només s'hi posa l'adreça
+      // (i, al Pàrquing, quants vehicles).
+      const pack = llocPack(rs.lloc);
+      const set = (i: number) => (patch: object) => updateSection("lloc", (arr) => arr.map((x, xi) => xi === i ? { ...x, ...patch } : x) as never);
       return (
-        <fieldset disabled={locked.lloc} className={"pf-section-fieldset" + (locked.lloc ? " pf-locked-body" : "")}>
-          <div className="rs-repeater" data-rs-section="lloc">
-            {(() => {
-              // El Número de vehicles va dins del Pàrquing.
-              const pack = llocPack(rs.lloc);
-              const set = (i: number) => (patch: object) => updateSection("lloc", (arr) => arr.map((x, xi) => xi === i ? { ...x, ...patch } : x) as never);
-              return rs.lloc.map((it, i) => {
-                if (pack.skip.has(i)) return null;
-                const vi = pack.inside.get(i);
-                return (
-                  <FieldRow
-                    key={i} section="lloc" item={it} ctx={{ ...fieldRowCtx, locked: locked.lloc }}
-                    onChange={set(i)}
-                    onRemove={() => confirmedRemove("lloc", i)}
-                    dragProps={dragHandlers("lloc", i)}
-                    vehicles={vi != null ? { item: rs.lloc[vi], onChange: set(vi) } : undefined}
-                  />
-                );
-              });
-            })()}
-            <AddRowBtn label="Afegeix camp" onClick={() => addItem("lloc")} />
-          </div>
-        </fieldset>
+        <div className="rs-repeater" data-rs-section="lloc">
+          {rs.lloc.map((it, i) => {
+            if (pack.skip.has(i)) return null;
+            const vi = pack.inside.get(i);
+            return (
+              <FieldRow
+                key={i} section="lloc" item={it} ctx={fieldRowCtx} fixed
+                onChange={set(i)} onRemove={() => {}} dragProps={dragHandlers("lloc", i)}
+                vehicles={vi != null ? { item: rs.lloc[vi], onChange: set(vi) } : undefined}
+              />
+            );
+          })}
+        </div>
       );
     }
 
     if (section === "contacts") {
       return (
-        <fieldset disabled={locked.contacts} className={"pf-section-fieldset" + (locked.contacts ? " pf-locked-body" : "")}>
-          <div className="rs-repeater">
+        <>
+          <div className="rs-repeater" data-rs-section="contacts">
             {rs.contacts.map((ct, i) => (
               <ContactRow
-                key={i} item={ct} contacts={NO_CONTACTS}
+                key={i} item={ct} contacts={NO_CONTACTS} stacked
                 searchAction={contactSearchAction}
                 onCreateContact={(it) => createContactPublicAction(token, it)}
                 onChange={(patch) => updateSection("contacts", (arr) => arr.map((x, xi) => xi === i ? { ...x, ...patch } : x))}
@@ -560,89 +493,76 @@ export default function PublicShareForm({ token, sections, recipientName, alread
                 dragProps={dragHandlers("contacts", i)}
               />
             ))}
-            <AddRowBtn label="Afegeix contacte" onClick={() => addItem("contacts")} />
           </div>
-        </fieldset>
+          <AddRowBtn label="Afegeix contacte" onClick={() => addItem("contacts")} />
+        </>
       );
     }
 
     if (section === "schedule") {
       return (
-        <fieldset disabled={locked.schedule} className={"pf-section-fieldset" + (locked.schedule ? " pf-locked-body" : "")}>
-          <div>
-            <div className="rs-phase-header rs-phase-header-inner">
-              <span></span>
-              <span className="rs-col-label">Fase</span>
-              <span className="rs-col-label">Inici</span>
-              <span className="rs-col-label">Fi</span>
-              <span></span>
-            </div>
-            <div className="rs-repeater">
-              {rs.schedule.map((ph, i) => (
-                <PhaseRow
-                  key={i} item={ph} exactTime={exactTime} onExactTimeChange={setExactTime}
-                  onChange={(patch) => updateSection("schedule", (arr) => arr.map((x, xi) => xi === i ? { ...x, ...patch } : x))}
-                  onRemove={() => confirmedRemove("schedule", i)}
-                  dragProps={dragHandlers("schedule", i)}
-                />
-              ))}
-            </div>
-            <AddRowBtn label="Afegeix fase" onClick={() => addItem("schedule")} />
+        <>
+          <div className="rs-phase-header rs-phase-header-inner">
+            <span></span>
+            <span className="rs-col-label">Fase</span>
+            <span className="rs-col-label">Inici</span>
+            <span className="rs-col-label">Fi</span>
+            <span></span>
           </div>
-        </fieldset>
+          <div className="rs-repeater" data-rs-section="schedule">
+            {rs.schedule.map((ph, i) => (
+              <PhaseRow
+                key={i} item={ph} exactTime={exactTime} onExactTimeChange={setExactTime} canHighlight={false}
+                onChange={(patch) => updateSection("schedule", (arr) => arr.map((x, xi) => xi === i ? { ...x, ...patch } : x))}
+                onRemove={() => confirmedRemove("schedule", i)}
+                dragProps={dragHandlers("schedule", i)}
+              />
+            ))}
+          </div>
+          <AddRowBtn label="Afegeix fase" onClick={() => addItem("schedule")} />
+        </>
       );
     }
 
     if (section === "hospitalitat") {
       return (
-        <fieldset disabled={locked.hospitalitat} className={"pf-section-fieldset" + (locked.hospitalitat ? " pf-locked-body" : "")}>
+        <>
           <div className="rs-repeater" data-rs-section="hospitalitat">
             {rs.hospitalitat.map((it, i) => {
-              const isHotel = it.label && it.label.trim().toLowerCase() === "allotjament";
-              if (isHotel) {
-                return (
-                  <div key={i} className="pf-hotel-compact">
-                    <HotelBlock
-                      item={it} vehicles={vehicles} parkingVehiclesEditable={false} restrictToNameForGroup phoneNextToAddress locked={locked.hospitalitat}
-                      onUpdate={(patch) => updateSection("hospitalitat", (arr) => arr.map((x, xi) => xi === i ? { ...x, ...patch } : x))}
-                      addressSearchAction={addressSearchAction} mapsLinkAction={mapsLinkAction}
-                    />
-                  </div>
-                );
-              }
-              return (
+              const update = (patch: object) => updateSection("hospitalitat", (arr) => arr.map((x, xi) => xi === i ? { ...x, ...patch } : x));
+              return (it.label || "").trim().toLowerCase() === "allotjament" ? (
+                <HotelBlock
+                  key={i} item={it} fixed vehicles={vehicles} parkingVehiclesEditable={false} restrictToNameForGroup onUpdate={update}
+                  addressSearchAction={addressSearchAction} mapsLinkAction={mapsLinkAction}
+                />
+              ) : (
                 <HospRow
-                  key={i} item={it} locked={locked.hospitalitat}
-                  onChange={(patch) => updateSection("hospitalitat", (arr) => arr.map((x, xi) => xi === i ? { ...x, ...patch } : x))}
+                  key={i} item={it} fixed editName onChange={update}
                   onRemove={() => confirmedRemove("hospitalitat", i)}
                   dragProps={dragHandlers("hospitalitat", i)}
                 />
               );
             })}
-            <AddRowBtn label="Afegeix camp" onClick={() => addItem("hospitalitat")} />
           </div>
-        </fieldset>
+          <AddRowBtn label="Afegeix camp" onClick={() => addItem("hospitalitat")} />
+        </>
       );
     }
 
-    // tecnic
+    // Detalls tècnics: els que l'app necessita pel seu nom no es poden canviar.
     return (
-      <div>
-        <fieldset disabled={locked.tecnic} className={"pf-section-fieldset" + (locked.tecnic ? " pf-locked-body" : "")}>
-          <div className="rs-repeater">
-            {rs.tecnic.map((it, i) => (
-              <FieldRow
-                key={i} section="tecnic" item={it} ctx={{ ...fieldRowCtx, locked: locked.tecnic }}
-                onChange={(patch) => updateSection("tecnic", (arr) => arr.map((x, xi) => xi === i ? { ...x, ...patch } : x) as never)}
-                onRemove={() => confirmedRemove("tecnic", i)}
-                dragProps={dragHandlers("tecnic", i)}
-              />
-            ))}
-            <AddRowBtn label="Afegeix camp" onClick={() => addItem("tecnic")} />
-          </div>
-        </fieldset>
-        {/* Sempre disponibles: veure el rider i penjar el
-            contrarider no formen part del que es "fixa". */}
+      <>
+        <div className="rs-repeater" data-rs-section="tecnic">
+          {rs.tecnic.map((it, i) => (
+            <FieldRow
+              key={i} section="tecnic" item={it} ctx={fieldRowCtx} fixed editName={!["pantalla led", "contra rider"].includes((it.label || "").trim().toLowerCase())}
+              onChange={(patch) => updateSection("tecnic", (arr) => arr.map((x, xi) => xi === i ? { ...x, ...patch } : x) as never)}
+              onRemove={() => confirmedRemove("tecnic", i)}
+              dragProps={dragHandlers("tecnic", i)}
+            />
+          ))}
+        </div>
+        <AddRowBtn label="Afegeix camp" onClick={() => addItem("tecnic")} />
         <div className="pf-tecnic-bubbles">
           {assignedRiders.length === 0 && (
             <button type="button" className="pf-bubble-btn" disabled title="El grup encara no ha assignat cap rider">
@@ -686,11 +606,11 @@ export default function PublicShareForm({ token, sections, recipientName, alread
         </div>
         {counterError && <div className="pf-error" style={{ marginTop: 8 }}>{counterError}</div>}
         {/* Detalls: un apartat extra al final, opcional (no compta per completar). */}
-        <fieldset disabled={locked.lloc} className="pf-section-fieldset pf-notes">
+        <div className="pf-notes">
           <div className="pf-notes-title"><SectionIcon title="Detalls" /> Detalls</div>
           <LlocNotesField value={rs.llocNotes || ""} onChange={(v) => setRs((r) => ({ ...r, llocNotes: v }))} />
-        </fieldset>
-      </div>
+        </div>
+      </>
     );
   }
 
@@ -737,9 +657,9 @@ export default function PublicShareForm({ token, sections, recipientName, alread
         ) : (
           <>
             {renderNav("top")}
-            <div className="pf-card" key={current}>
+            <div className="pf-card" key={current} ref={card} onBlur={saveOnLeave}>
               {renderHead(current)}
-              {renderBody(current)}
+              <div className="rs-form"><div className="rs-form-box">{renderBody(current)}</div></div>
             </div>
             {error && <div className="pf-error">{error}</div>}
             {renderNav("bottom")}
@@ -747,11 +667,11 @@ export default function PublicShareForm({ token, sections, recipientName, alread
           </>
         )}
       </div>
-      {pendingRemove && (
+      {pendingRemove && removing && (
         <ConfirmDialog
-          title={pendingRemove.kind === "file" ? "Eliminar el document?" : "Estàs segur?"}
-          message={pendingRemove.kind === "file" ? "El document de contrarider es traurà del full de ruta." : "Aquest camp s'eliminarà del formulari."}
-          confirmLabel="Elimina"
+          title={`Eliminar ${removing.full}`}
+          message={pendingRemove.kind === "file" ? "El document de contrarider es traurà del full de ruta." : "S'esborrarà del full de ruta amb el que hi ha escrit. La resta es queda com està."}
+          confirmLabel={`Eliminar ${removing.short}`}
           onCancel={() => setPendingRemove(null)}
           onConfirm={() => {
             if (pendingRemove.kind === "file") removeCounterFile();

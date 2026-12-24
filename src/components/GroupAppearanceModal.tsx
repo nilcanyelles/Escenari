@@ -9,6 +9,7 @@ import { removeSimpleBackground } from "@/lib/image-bg-remove";
 import { LOGO_ASPECTS, logoRatio } from "@/lib/logo";
 import ImageCropModal from "@/components/ImageCropModal";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import DeleteButton from "@/components/DeleteButton";
 
 function CameraIcon() {
   return (
@@ -22,16 +23,6 @@ function ChevronIcon({ open }: { open: boolean }) {
     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"
       style={{ transform: open ? "rotate(180deg)" : undefined, transition: "transform .15s", flex: "none" }}>
       <polyline points="6 9 12 15 18 9"></polyline>
-    </svg>
-  );
-}
-function TrashIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <polyline points="3 6 5 6 21 6"></polyline>
-      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-      <line x1="10" y1="11" x2="10" y2="17"></line>
-      <line x1="14" y1="11" x2="14" y2="17"></line>
     </svg>
   );
 }
@@ -251,9 +242,7 @@ export default function GroupAppearanceModal({ band, canDelete = false, onClose 
 
           {canDelete && (
             <div className="ga-danger-zone">
-              <button type="button" className="btn-danger-outline" onClick={() => setDeleteOpen(true)}>
-                <TrashIcon /> Elimina el grup
-              </button>
+              <DeleteButton onClick={() => setDeleteOpen(true)}>Eliminar grup</DeleteButton>
             </div>
           )}
         </div>
@@ -278,7 +267,7 @@ export default function GroupAppearanceModal({ band, canDelete = false, onClose 
               {deleteError && <div className="fin-neg" style={{ fontSize: 13, marginTop: 8 }}>{deleteError}</div>}
             </>
           }
-          confirmLabel="Elimina" busy={deleting}
+          confirmLabel="Eliminar el grup" busy={deleting}
           onCancel={() => { setDeleteOpen(false); setDeleteText(""); setDeleteError(""); }}
           onConfirm={async () => {
             if (deleteText.trim() !== band.name) { setDeleteError("El nom no coincideix exactament."); return; }

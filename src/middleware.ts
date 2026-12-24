@@ -19,6 +19,6 @@ export default clerkMiddleware(async (auth, request) => {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icon.png|logo-mark.png|logo-escenari.png|instruments/|landing/|pdf.worker.min.mjs).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|manifest.webmanifest|app-icon/|logo-mark.png|logo-escenari.png|instruments/|landing/|pdf.worker.min.mjs).*)",
   ],
 };

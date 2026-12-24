@@ -6,14 +6,16 @@ import SaveChangesDialog from "@/components/SaveChangesDialog";
 import type { Concert, Contact } from "@/lib/types";
 import {
   type RouteSheet, type LlocItem, type ContactItem, type ScheduleItem, type HospitalitatItem, type TecnicItem,
-  normalizeRouteSheet, rsBlankItem, rsIsComplete, RS_SECTION_ICONS, llocKind,
+  normalizeRouteSheet, rsIsComplete, RS_SECTION_ICONS, llocKind,
 } from "@/lib/route-sheet";
 import { saveRouteSheetAction } from "@/app/(app)/concerts/actions";
 import ContactAutocomplete from "@/components/ContactAutocomplete";
-import { AddRowBtn, PhaseHighlight } from "@/components/RouteSheetFields";
+import { AddRowBtn, PhaseHighlight, llocPack, useRouteSheetOps } from "@/components/RouteSheetFields";
+import NumberField from "@/components/NumberField";
+import { TimeField } from "@/components/WheelPicker";
+import usePhone from "@/components/usePhone";
 
 type Section = "lloc" | "contacts" | "schedule" | "hospitalitat" | "tecnic";
-type DragInfo = { section: Section; index: number };
 
 function SectionIcon({ title }: { title: string }) {
   const path = RS_SECTION_ICONS[title];
@@ -41,7 +43,12 @@ function ToggleIcon({ yes }: { yes: boolean }) {
   );
 }
 
-function TimePairInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+// A l'ordinador, dues caselles d'escriure; al mòbil, les rodes de tota l'app.
+function TimePairInput(p: { value: string; onChange: (v: string) => void; title: string }) {
+  const phone = usePhone();
+  return phone ? <div className="rs-time-pair"><TimeField className="field-input rs-time-box" {...p} /></div> : <TypedTime {...p} />;
+}
+function TypedTime({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const parts = (value || "").split(":");
   const [h, setH] = useState(parts[0] || "");
   const [m, setM] = useState(parts[1] || "");
@@ -81,48 +88,7 @@ export default function RouteSheetModal({ concert, onClose, onOpenPreview, conta
     if (dirty) setAskSave(true);
     else onClose();
   }
-  const [dragInfo, setDragInfo] = useState<DragInfo | null>(null);
-
-  function updateSection<K extends Section>(section: K, updater: (items: RouteSheet[K]) => RouteSheet[K]) {
-    setRsf((prev) => ({ ...prev, [section]: updater(prev[section]) }));
-  }
-
-  function addItem(section: Section) {
-    setRsf((prev) => ({ ...prev, [section]: [...(prev[section] as unknown[]), rsBlankItem(section)] }));
-  }
-  function removeItem(section: Section, index: number) {
-    setRsf((prev) => {
-      const items = prev[section] as unknown[];
-      const removedItem = items[index] as { label?: string; phase?: string };
-      const label = (removedItem?.label || removedItem?.phase || "").trim();
-      const removedDefaults = { ...(prev.removedDefaults || {}) };
-      if (label) removedDefaults[section] = [...(removedDefaults[section] || []), label];
-      return { ...prev, [section]: items.filter((_, i) => i !== index), removedDefaults };
-    });
-  }
-  function reorder(section: Section, from: number, to: number) {
-    setRsf((prev) => {
-      const arr = (prev[section] as unknown[]).slice();
-      const [moved] = arr.splice(from, 1);
-      arr.splice(to, 0, moved);
-      return { ...prev, [section]: arr };
-    });
-  }
-
-  function dragHandlers(section: Section, index: number) {
-    return {
-      onDragStart: () => setDragInfo({ section, index }),
-      onDragOver: (e: React.DragEvent) => {
-        if (!dragInfo || dragInfo.section !== section) return;
-        e.preventDefault();
-        if (dragInfo.index === index) return;
-        reorder(section, dragInfo.index, index);
-        setDragInfo({ section, index });
-      },
-      onDrop: (e: React.DragEvent) => { e.preventDefault(); setDragInfo(null); },
-      onDragEnd: () => setDragInfo(null),
-    };
-  }
+  const { updateSection, addItem, removeItem, dragHandlers } = useRouteSheetOps(setRsf);
 
   async function handleSave() {
     setSaving(true);
@@ -140,13 +106,16 @@ export default function RouteSheetModal({ concert, onClose, onOpenPreview, conta
   }
 
   function fieldRows(section: "lloc" | "tecnic", items: (LlocItem | TecnicItem)[]) {
+    const pack = section === "lloc" ? llocPack(items as LlocItem[]) : null;
     return items.map((it, i) => {
-      const isParking = section === "lloc" && llocKind(it.label) === "parking";
+      // El número de vehicles va dins del bloc del Pàrquing.
+      if (pack?.skip.has(i)) return null;
+      const vi = pack?.inside.get(i);
       const isPantallaLed = section === "tecnic" && it.label && it.label.trim().toLowerCase() === "pantalla led";
       return (
         <div key={i}>
           <div className="rs-field-row" {...dragHandlers(section, i)}>
-            <DragHandle onDragStart={() => setDragInfo({ section, index: i })} />
+            <DragHandle onDragStart={dragHandlers(section, i).onDragStart} />
             {isPantallaLed ? (
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 <input className="field-input" style={{ flex: 1, minWidth: 0 }} type="text" placeholder="Camp" value={it.label}
@@ -169,8 +138,10 @@ export default function RouteSheetModal({ concert, onClose, onOpenPreview, conta
             )}
             <button type="button" className="rs-mini-btn danger" title="Elimina" onClick={() => removeItem(section, i)}><XIcon /></button>
           </div>
-          {isParking && (
-            <div className="rs-attached-row">
+          {vi != null && (
+            <div className="rs-attached-row with-count">
+              <NumberField className="field-input rs-vehicle-count-input" showZero placeholder="N." title="Quants vehicles hi van" aria-label="Número de vehicles" value={items[vi].value}
+                onChange={(_, value) => updateSection("lloc", (arr) => arr.map((x, xi) => xi === vi ? { ...x, value } : x))} />
               <input className="field-input" type="text" placeholder="Matrícules autoritzades, separades per comes" value={(it as LlocItem).plates || ""}
                 onChange={(e) => updateSection("lloc", (arr) => arr.map((x, xi) => xi === i ? { ...x, plates: e.target.value } : x))} />
             </div>
@@ -183,7 +154,7 @@ export default function RouteSheetModal({ concert, onClose, onOpenPreview, conta
   // ---- Contacts ----
   const contactRows = rsf.contacts.map((ct, i) => (
     <div key={i} className="rs-contact-row" {...dragHandlers("contacts", i)}>
-      <DragHandle onDragStart={() => setDragInfo({ section: "contacts", index: i })} />
+      <DragHandle onDragStart={dragHandlers("contacts", i).onDragStart} />
       <input className="field-input" type="text" placeholder="Càrrec" value={ct.role}
         onChange={(e) => updateSection("contacts", (arr) => arr.map((x, xi) => xi === i ? { ...x, role: e.target.value } : x))} />
       <ContactAutocomplete className="field-input" placeholder="Nom" value={ct.name} contacts={contacts}
@@ -200,11 +171,11 @@ export default function RouteSheetModal({ concert, onClose, onOpenPreview, conta
   // ---- Schedule ----
   const phaseRows = rsf.schedule.map((ph, i) => (
     <div key={i} className={"rs-phase-row" + (ph.highlight ? " hl" : "")} {...dragHandlers("schedule", i)}>
-      <DragHandle onDragStart={() => setDragInfo({ section: "schedule", index: i })} />
+      <DragHandle onDragStart={dragHandlers("schedule", i).onDragStart} />
       <input className={"field-input" + (ph.highlight ? " rs-phase-hl" : "")} type="text" placeholder="Fase" value={ph.phase}
         onChange={(e) => updateSection("schedule", (arr) => arr.map((x, xi) => xi === i ? { ...x, phase: e.target.value } : x))} />
-      <TimePairInput value={ph.start} onChange={(v) => updateSection("schedule", (arr) => arr.map((x, xi) => xi === i ? { ...x, start: v } : x))} />
-      <TimePairInput value={ph.end} onChange={(v) => updateSection("schedule", (arr) => arr.map((x, xi) => xi === i ? { ...x, end: v } : x))} />
+      <TimePairInput title={`${ph.phase || "Fase"}: inici`} value={ph.start} onChange={(v) => updateSection("schedule", (arr) => arr.map((x, xi) => xi === i ? { ...x, start: v } : x))} />
+      <TimePairInput title={`${ph.phase || "Fase"}: final`} value={ph.end} onChange={(v) => updateSection("schedule", (arr) => arr.map((x, xi) => xi === i ? { ...x, end: v } : x))} />
       <div className="rs-phase-actions">
         <PhaseHighlight on={!!ph.highlight} phase={ph.phase} onChange={(v) => updateSection("schedule", (arr) => arr.map((x, xi) => xi === i ? { ...x, highlight: v } : x))} />
         <button type="button" className="rs-mini-btn danger" title="Elimina" onClick={() => removeItem("schedule", i)}><XIcon /></button>
@@ -225,7 +196,7 @@ export default function RouteSheetModal({ concert, onClose, onOpenPreview, conta
       const isFixedToggle = it.label && FIXED_TOGGLE_LABELS.indexOf(it.label.trim().toLowerCase()) !== -1;
       regularHospRows.push(
         <div key={i} className="rs-field-row" {...dragHandlers("hospitalitat", i)}>
-          <DragHandle onDragStart={() => setDragInfo({ section: "hospitalitat", index: i })} />
+          <DragHandle onDragStart={dragHandlers("hospitalitat", i).onDragStart} />
           {isFixedToggle ? (
             <div style={{ gridColumn: "2 / span 2", display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
               <button type="button" className={"rs-toggle-pill rs-toggle-pill-fixed " + (it.included !== false ? "yes" : "no")}
@@ -289,11 +260,11 @@ export default function RouteSheetModal({ concert, onClose, onOpenPreview, conta
             <div className="rs-hotel-specs-row">
               <div className="rs-hotel-checkinout-item">
                 <span className="rs-col-label" style={{ textAlign: "left" }}>Check-in</span>
-                <TimePairInput value={it.checkIn || ""} onChange={(v) => updateHosp(i, { checkIn: v })} />
+                <TimePairInput title="Check-in" value={it.checkIn || ""} onChange={(v) => updateHosp(i, { checkIn: v })} />
               </div>
               <div className="rs-hotel-checkinout-item">
                 <span className="rs-col-label" style={{ textAlign: "left" }}>Check-out</span>
-                <TimePairInput value={it.checkOut || ""} onChange={(v) => updateHosp(i, { checkOut: v })} />
+                <TimePairInput title="Check-out" value={it.checkOut || ""} onChange={(v) => updateHosp(i, { checkOut: v })} />
               </div>
             </div>
             <div className="rs-hotel-parking-row">
@@ -302,7 +273,7 @@ export default function RouteSheetModal({ concert, onClose, onOpenPreview, conta
                 <span>Esmorzar</span>
                 <ToggleIcon yes={breakfastAvailable} />
               </button>
-              {breakfastAvailable && <TimePairInput value={it.breakfastTime || ""} onChange={(v) => updateHosp(i, { breakfastTime: v })} />}
+              {breakfastAvailable && <TimePairInput title="Esmorzar" value={it.breakfastTime || ""} onChange={(v) => updateHosp(i, { breakfastTime: v })} />}
             </div>
           </>
         )}

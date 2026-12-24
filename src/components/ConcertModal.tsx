@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Band, Concert, Person } from "@/lib/types";
+import { bareEvent, deleteEventText, theEvent } from "@/lib/event-kind";
 import { MONTH_FULL, WEEKDAY_SHORT, pad2, capitalize, formatDateLong, statusColors, today } from "@/lib/format";
 import { saveConcertAction, deleteConcertAction, searchCitiesAction, searchVenuesAction } from "@/app/(app)/concerts/actions";
 import { rsIsComplete, rsCompletionPercent } from "@/lib/route-sheet";
@@ -10,6 +11,8 @@ import { bandColorHue } from "@/lib/tags";
 import RouteSheetEditor from "@/components/RouteSheetEditor";
 import ShareStoryModal from "@/components/ShareStoryModal";
 import WhatsappShareModal from "@/components/WhatsappShareModal";
+import DeleteButton from "@/components/DeleteButton";
+import NumberField from "@/components/NumberField";
 
 type Cf = {
   bandId: string;
@@ -538,7 +541,7 @@ export default function ConcertModal({
                 </div>
                 <div className="form-row">
                   <div><label className="form-label">Colla/Festa</label><input className="field-input form-field" type="text" value={cf.festaEntitat} onChange={(e) => setCf((prev) => ({ ...prev, festaEntitat: e.target.value }))} /></div>
-                  <div><label className="form-label">Catxet (€)</label><input className="field-input form-field" type="text" inputMode="numeric" value={cf.amount} onChange={(e) => setCf((prev) => ({ ...prev, amount: e.target.value }))} /></div>
+                  <div><label className="form-label">Catxet (€)</label><NumberField className="field-input form-field" placeholder="0" value={cf.amount} onChange={(_, amount) => setCf((prev) => ({ ...prev, amount }))} /></div>
                 </div>
                 <div className="form-row">
                   <div>
@@ -597,10 +600,7 @@ export default function ConcertModal({
 
 
           {mode === "edit" && (
-            <button type="button" className="cf-delete-btn" disabled={saving} onClick={() => setShowDeleteConfirm(true)}>
-              <span>Eliminar concert</span>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
-            </button>
+            <DeleteButton disabled={saving} onClick={() => setShowDeleteConfirm(true)}>Eliminar {bareEvent(concert?.kind)}</DeleteButton>
           )}
         </div>
       </div>
@@ -625,9 +625,10 @@ export default function ConcertModal({
       {showDeleteConfirm && (
         <div className="modal-overlay cf-confirm-overlay" onClick={(e) => { e.stopPropagation(); setShowDeleteConfirm(false); }}>
           <div className="modal cf-confirm-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="cf-confirm-message">Estàs segur que vols eliminar el concert?</div>
+            <div className="cf-confirm-title">Eliminar {theEvent(concert?.kind)}</div>
+            <div className="cf-confirm-message">{deleteEventText(concert?.kind)}</div>
             <div className="modal-actions cf-confirm-actions">
-              <button type="button" className="btn-danger-outline" disabled={saving} onClick={confirmDelete}>Eliminar</button>
+              <button type="button" className="btn-danger-outline" disabled={saving} onClick={confirmDelete}>Eliminar {theEvent(concert?.kind)}</button>
               <button type="button" className="btn-outline" onClick={() => setShowDeleteConfirm(false)}>Torna enrere</button>
             </div>
           </div>

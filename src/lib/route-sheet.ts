@@ -1,5 +1,6 @@
 import type { Concert } from "./types";
 import { mapsHrefFor } from "./nav-app";
+import { normalize } from "./text";
 
 export const RS_SECTION_ICONS: Record<string, string> = {
   "Informació general": '<circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line>',
@@ -34,10 +35,17 @@ export function llocKind(label?: string | null): LlocKind {
 // lloc fix. A l'Actuació, l'adreça és la del concert: les coordenades només
 // valen mentre "address" hi coincideixi.
 export type LlocItem = {
+  // Identificador fix de la fila: el destí d'un viatge hi queda vinculat, i no
+  // canvia encara que se li canviï el nom o l'adreça (vegeu withLlocIds).
+  id?: string;
   label: string; value: string; plates?: string; link?: string; address?: string; lat?: number; lon?: number; placeId?: string;
   // La fila de l'actuació (l'adreça del concert): es reconeix per aquesta
   // marca, no pel nom, que es pot canviar.
   actuacio?: boolean;
+  // El pàrquing dels vehicles, amb la mateixa idea. El número de vehicles n'és
+  // una extensió: va en una fila a part de la llista, però fan un sol bloc
+  // (vegeu packLloc).
+  parking?: boolean;
 };
 export type ContactItem = { role: string; name: string; phone: string; company: string };
 export type ScheduleItem = { phase: string; start: string; end: string; highlight?: boolean; notes?: string }; // highlight: ressaltada, surt en negreta; notes: comentaris de la fase
@@ -142,7 +150,7 @@ export function defaultRouteSheet(c: { venue?: string; time?: string }, bandDefa
 // matrícules, hores, noms de contacte...).
 export function stripSectionForDefault<K extends keyof RouteSheet>(section: K, items: RouteSheet[K]): RouteSheet[K] {
   if (section === "lloc") {
-    return (items as LlocItem[]).map((it) => ({ label: it.label, value: "" })) as RouteSheet[K];
+    return (items as LlocItem[]).map((it) => ({ label: it.label, value: "", ...(it.parking && llocKind(it.label) !== "parking" ? { parking: true } : {}) })) as RouteSheet[K];
   }
   if (section === "contacts") {
     return (items as ContactItem[]).map((it) => ({ role: it.role, name: "", phone: "", company: "" })) as RouteSheet[K];
@@ -167,8 +175,8 @@ export function rsBlankItem(section: keyof RouteSheet) {
 }
 
 export function normalizeRouteSheet(rs: RouteSheet | null | undefined, c: { venue?: string; time?: string }, bandDefault?: RouteSheetDefaults | null): RouteSheet {
-  if (!rs) return defaultRouteSheet(c, bandDefault);
   const def = defaultRouteSheet(c, bandDefault);
+  if (!rs) return { ...def, lloc: withLlocIds(def.lloc) };
   const out: RouteSheet = JSON.parse(JSON.stringify(rs));
   out.lloc = out.lloc && out.lloc.length ? out.lloc : def.lloc;
   // Noms d'abans: "Adreça" ara és "Actuació" i "Parking", "Pàrquing".
@@ -231,11 +239,7 @@ export function normalizeRouteSheet(rs: RouteSheet | null | undefined, c: { venu
   // Camps nous que un full de ruta ja desat abans de la seva existència no
   // té: s'afegeixen (un cop) al final, mai duplicats — tret que l'usuari ja
   // els hagi esborrat expressament per a aquest concert.
-  const hasVehicleCount = out.lloc.some((it) => it.label && it.label.trim().toLowerCase() === "número de vehicles");
-  if (!hasVehicleCount && !isRemoved("lloc", "número de vehicles")) {
-    const def2 = def.lloc.find((it) => it.label.trim().toLowerCase() === "número de vehicles");
-    if (def2) out.lloc = out.lloc.concat([def2]);
-  }
+  out.lloc = withLlocIds(packLloc(out.lloc));
   const hasBackline = out.tecnic.some((it) => it.label && it.label.trim().toLowerCase() === "backline");
   if (!hasBackline && !wasCleared.tecnic && !isRemoved("tecnic", "backline")) {
     const def3 = def.tecnic.find((it) => it.label.trim().toLowerCase() === "backline");
@@ -243,6 +247,22 @@ export function normalizeRouteSheet(rs: RouteSheet | null | undefined, c: { venu
   }
 
   return out;
+}
+
+// Posa identificador a les files de Lloc que encara no en tenen. Surt del nom
+// (i sempre és el mateix mentre no es desi), de manera que els bolos d'abans no
+// s'han de tocar: en desar el full de ruta ja queda escrit.
+export function withLlocIds(items: LlocItem[]): LlocItem[] {
+  const used = new Set<string>();
+  const taken = new Set(items.map((it) => it.id).filter(Boolean));
+  return items.map((it) => {
+    if (it.id && !used.has(it.id)) { used.add(it.id); return it; }
+    const base = normalize(it.label || "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "lloc";
+    let id = base;
+    for (let n = 2; used.has(id) || taken.has(id); n++) id = `${base}-${n}`;
+    used.add(id);
+    return { ...it, id };
+  });
 }
 
 // L'"Adreça" del full de ruta és el mateix camp que "Informació general"
@@ -260,6 +280,29 @@ export function withLiveAddress(lloc: LlocItem[] | undefined, address: string): 
 // encara no s'ha normalitzat, la que es diu Actuació/Adreça.
 export function isActuacioItem(it: LlocItem): boolean {
   return it.actuacio === true || (it.actuacio === undefined && llocKind(it.label) === "actuacio");
+}
+// El Pàrquing i el Número de vehicles són un sol bloc: sempre van junts, i el
+// número no hi és mai sense el pàrquing. Si un bolo antic només té el número, es
+// torna a posar el pàrquing; si no hi ha res escrit, no es mostra cap dels dos.
+export const isVehicleCount = (it: LlocItem): boolean => (it.label || "").trim().toLowerCase() === "número de vehicles";
+export const isParkingItem = (it: LlocItem): boolean => it.parking === true || (it.parking === undefined && llocKind(it.label) === "parking");
+export function packLloc(items: LlocItem[]): LlocItem[] {
+  const count = items.find(isVehicleCount), rest = items.filter((it) => it !== count);
+  let at = rest.findIndex((it) => it.parking === true);
+  if (at < 0) at = rest.findIndex(isParkingItem);
+  if (at < 0) {
+    if (!count || !(String(count.value || "").trim() || (count.plates || "").trim())) return rest;
+    at = items.indexOf(count);
+    rest.splice(at, 0, { label: "Pàrquing", value: "" });
+  }
+  return rest.flatMap((it, i) => (i === at ? [{ ...it, parking: true }, count || { label: "Número de vehicles", value: "", plates: "" }] : [it.parking ? { ...it, parking: undefined } : it]));
+}
+// Què diu el bloc dels vehicles al full de ruta: «2 vehicles» i les matrícules.
+export function parkingInfo(lloc: LlocItem[]): { count: string; plates: string[] } {
+  const rows = [lloc.find(isParkingItem), lloc.find(isVehicleCount)];
+  const n = String(rows[1]?.value || "").trim();
+  const plates = rows.flatMap((it) => (it?.plates || "").split(/[,;\n]+/)).map((p) => p.trim()).filter(Boolean);
+  return { count: !n ? "" : /^\d+$/.test(n) ? `${n} ${n === "1" ? "vehicle" : "vehicles"}` : n, plates: [...new Set(plates)] };
 }
 // El punt exacte del recinte, desat en triar-lo d'una llista o d'un enllaç. Va
 // lligat a l'adreça: si s'ha canviat després, ja no val. És el que obren els
@@ -279,8 +322,7 @@ export function venuePointOf(c: { address?: string; routeSheet?: unknown }): { l
 // Una fila de Lloc amb adreça (Descàrrega, Pàrquing o qualsevol altra, es digui
 // com es digui): totes menys l'actuació, el Número de vehicles i el Recinte.
 export function isPlaceItem(it: LlocItem): boolean {
-  const l = (it.label || "").trim().toLowerCase();
-  return !isActuacioItem(it) && l !== "número de vehicles" && l !== "recinte";
+  return !isActuacioItem(it) && !isVehicleCount(it) && (it.label || "").trim().toLowerCase() !== "recinte";
 }
 
 // Enllaç de Google Maps d'un camp de Lloc (Descàrrega/Parking): l'"Enllaç"
@@ -326,7 +368,7 @@ export function rsSectionChecks(rs: Partial<RouteSheet> | null | undefined, sect
   const has = (v: unknown) => v !== undefined && v !== null && String(v).trim() !== "";
   if (section === "lloc") {
     return ((rs.lloc || []) as LlocItem[])
-      .filter((it) => (it.label || "").trim().toLowerCase() !== "número de vehicles")
+      .filter((it) => !isVehicleCount(it))
       .map((it) => ({
         label: it.label || "Lloc",
         done: isActuacioItem(it) ? has(live.address) || has(it.address) || has(it.value)
@@ -412,6 +454,15 @@ export function rsItemHasContent(section: keyof RouteSheet, item: unknown, live?
   }
   if (section === "tecnic") return has(it.value) || it.included !== undefined || has(it.status) || has(it.counterFileName);
   return false;
+}
+
+// Què s'elimina en treure una fila del full de ruta: "la fase «Arribada»",
+// "el contacte «Marta»"... "short" és el mateix sense el nom, per al botó.
+export function rsRemoveLabel(section: string, item: unknown): { full: string; short: string } {
+  const it = (item && typeof item === "object" ? item : {}) as Record<string, unknown>;
+  const short = section === "contacts" ? "el contacte" : section === "schedule" ? "la fase" : "el camp";
+  const name = String((section === "contacts" ? it.name || it.role : it.phase || it.label) || "").trim();
+  return { short, full: name ? `${short} «${name}»` : short };
 }
 
 export function rsFormatDuration(start?: string, end?: string): string {

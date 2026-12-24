@@ -15,6 +15,7 @@ import {
 } from "@/app/(app)/rutes/actions";
 import { formatDate, formatDateShort } from "@/lib/format";
 import { showEventPreview } from "@/lib/event-preview";
+import DeleteButton from "@/components/DeleteButton";
 import {
   compareConcerts, concertShortName, concertsOfTrips, findConcert, LEVEL_LABELS, levelFor, realDate, routeName, splitIntoRoutes,
   type BandTrips, type Tour, type Trip, type TripInput, type TripPlace, type TripRoute,
@@ -231,7 +232,7 @@ export default function RoutesView({ bands, today, base = "", navApp }: { bands:
               </Dropdown>
             )}
             <span className="spacer"></span>
-            <button type="button" className="btn-danger-outline" onClick={() => setPending({ kind: "ruta", id: r.id, name: r.name, trips: trips.length })}>Elimina</button>
+            <DeleteButton onClick={() => setPending({ kind: "ruta", id: r.id, name: r.name, trips: trips.length })}>Eliminar ruta</DeleteButton>
           </div>
         )}
       </details>
@@ -250,7 +251,7 @@ export default function RoutesView({ bands, today, base = "", navApp }: { bands:
           <span className="route-level gira">Gira</span>
           <EditableName key={g.name} kind="gira" id={g.id} name={g.name} canEdit={data.canEdit} onDone={() => router.refresh()} />
           <span className="t-dim route-summary">{routes.length ? `${plural(routes.length, "ruta", "rutes")} · ${summary(trips, data)}` : "Encara sense rutes"}</span>
-          {data.canEdit && <button type="button" className="btn-danger-outline trip-btn" onClick={() => setPending({ kind: "gira", id: g.id, name: g.name, trips: 0 })}>Elimina</button>}
+          {data.canEdit && <DeleteButton onClick={() => setPending({ kind: "gira", id: g.id, name: g.name, trips: 0 })}>Eliminar gira</DeleteButton>}
         </div>
         {routes.map((r) => routeBlock(r, data))}
       </section>
@@ -307,7 +308,8 @@ export default function RoutesView({ bands, today, base = "", navApp }: { bands:
       {editing && <TripEditor data={editing.data} initial={editing.trip} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); router.refresh(); }} />}
       {pending && (
         <ConfirmDialog
-          title={`Elimina «${pending.name}»`}
+          title={`Eliminar la ${pending.kind} «${pending.name}»`}
+          confirmLabel={`Eliminar la ${pending.kind}`}
           message={pending.kind === "gira" ? "Les rutes de la gira no s'eliminen: quedaran soltes." : `S'eliminarà la ruta${pending.trips ? (pending.trips === 1 ? " i el seu viatge" : ` i els seus ${pending.trips} viatges`) : ""}. Els esdeveniments no es toquen. No es pot desfer.`}
           busy={busy}
           onConfirm={async () => { await run(() => deleteGroupingAction(pending.kind, pending.id)); setPending(null); }}

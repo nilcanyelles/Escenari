@@ -15,7 +15,7 @@ import { formatCurrency, formatDate, formatDateFull, formatDateLong, capitalize,
 import { bandColor, personPhotoDataUri, instrumentsFor, instrumentIconFor } from "@/lib/tags";
 import { instrumentIconKey } from "@/lib/instruments";
 import { InstrumentIcon } from "@/components/InstrumentPicker";
-import { rsCompletionPercent, rsSectionChecks, venuePointOf, type RouteSheet, type VenuePoint } from "@/lib/route-sheet";
+import { normalizeRouteSheet, rsCompletionPercent, rsSectionChecks, venuePointOf, type RouteSheet, type RouteSheetDefaults, type VenuePoint } from "@/lib/route-sheet";
 import { normalize } from "@/lib/text";
 import type { LinkedMember, BackupRequest } from "@/lib/group-data";
 import type { Rider, RiderApproval } from "@/lib/material-types";
@@ -36,11 +36,15 @@ import type { AttendanceLinkConcert } from "@/app/conf/actions";
 import { publishBackupRequestAction, setBackupRequestStatusAction, saveDefaultPayoutSplitAction, respondBackupApplicationAction } from "@/app/(app)/grup/actions";
 import { calledPeople, callupSize, excludedAfterFormation, excludedNames } from "@/lib/callup";
 import { defaultShare, shareOut } from "@/lib/payouts";
+import { feeParts, feePercent } from "@/lib/fee-chart";
 import { EXPENSE_PAYER_LABELS, type Transaction, type ExpensePayer } from "@/lib/finance";
 import { saveTransactionAction, setTransactionAmountAction, deleteTransactionAction, setTransactionPayerAction } from "@/app/(app)/estadistiques/finance-actions";
 import TripsPanel from "@/components/TripsPanel";
 import RouteSheetEditor from "@/components/RouteSheetEditor";
 import FoldPanel from "@/components/FoldPanel";
+import FillProgress from "@/components/FillProgress";
+import SharePhone from "@/components/SharePhone";
+import usePhone from "@/components/usePhone";
 import ContractPanel from "@/components/ContractPanel";
 import PlanLock from "@/components/PlanLock";
 import type { BillingInfo } from "@/lib/plans";
@@ -49,11 +53,16 @@ import InlineDatePicker from "@/components/InlineDatePicker";
 import { linkToVenue, resolvePlaceToVenueFields, type VenuePick } from "@/components/VenueSearchField";
 import type { LinkPlace } from "@/lib/maps-link";
 import { KIND_META } from "@/components/CalendariView";
+import { bareEvent, deleteEventText, theEvent } from "@/lib/event-kind";
 import TimePeriodBubble from "@/components/TimePeriodBubble";
 import ContactAutocomplete from "@/components/ContactAutocomplete";
 import VerifiedTick from "@/components/VerifiedTick";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import BackLink from "@/components/BackLink";
+import { TimeField } from "@/components/WheelPicker";
+import DeleteButton from "@/components/DeleteButton";
+import NumberField from "@/components/NumberField";
+import { compactNames } from "@/lib/names";
 
 const STATUS_CYCLE = ["pendent", "reservat", "confirmat", "cancel·lat"];
 const EVENT_KINDS = ["bolo", "assaig", "reunio", "premsa", "altre"] as const;
@@ -246,15 +255,17 @@ function toCents(x: number): number {
 // personalitzat pel grup): l'agència s'emporta sempre un 20% fix i la resta
 // es reparteix a parts iguals entre tothom més.
 const AGENCY_DEFAULT_PCT = 20;
-// Gràfic del repartiment: un tros per persona i un per a l'agència. En passar-hi
-// per sobre en diu el nom i l'import. L'anell sencer és el que es reparteix.
+// Gràfic del repartiment: l'anell sencer és el caixet. Hi ha un tros per persona
+// i, en tons neutres, les despeses, la comissió de l'agència i el que quedi per
+// repartir. En passar-hi per sobre en diu el nom, l'import i el percentatge.
 const AGENCY_COLOR = "oklch(var(--agency-l) 0.02 280)"; // neutre: no es confon amb cap persona
+const EXPENSES_COLOR = "oklch(var(--expenses-l) 0.02 280)", LEFT_COLOR = "oklch(var(--left-l) 0.015 280)";
 const payoutColor = (i: number) => `oklch(0.7 0.14 ${(i * 47 + 250) % 360})`;
-function PayoutDonut({ segments, total }: { segments: { color: string; amount: number; label: string }[]; total: number }) {
+function PayoutDonut({ segments, total, fee }: { segments: { color: string; amount: number; label: string }[]; total: number; fee: number }) {
   const r = 42, c = 2 * Math.PI * r;
   let offset = 0;
   return (
-    <svg viewBox="0 0 100 100" role="img" aria-label={"Repartiment: " + segments.filter((s) => s.amount > 0).map((s) => `${s.label} ${formatCurrency(s.amount)}`).join(", ")}>
+    <svg viewBox="0 0 100 100" role="img" aria-label={`Repartiment del caixet, ${formatCurrency(fee)}: ` + segments.filter((s) => s.amount > 0).map((s) => `${s.label} ${formatCurrency(s.amount)}`).join(", ")}>
       <circle cx="50" cy="50" r={r} fill="none" style={{ stroke: "var(--border)" }} strokeWidth="13" />
       {segments.map((s, i) => {
         if (s.amount <= 0 || total <= 0) return null;
@@ -265,7 +276,7 @@ function PayoutDonut({ segments, total }: { segments: { color: string; amount: n
         return (
           <circle key={i} cx="50" cy="50" r={r} fill="none" stroke={s.color} strokeWidth="13"
             strokeDasharray={`${dash} ${c - dash}`} strokeDashoffset={at} transform="rotate(-90 50 50)">
-            <title>{`${s.label}: ${formatCurrency(s.amount)}`}</title>
+            <title>{[`${s.label}: ${formatCurrency(s.amount)}`, feePercent(s.amount, fee)].filter(Boolean).join(" · ")}</title>
           </circle>
         );
       })}
@@ -412,8 +423,6 @@ export default function ConcertDetailView({
   const [nudging, setNudging] = useState(false);
   const [nudgeResult, setNudgeResult] = useState<string | null>(null);
   const [kind, setKind] = useState<string>(concert.kind || "bolo");
-  // "Bolo" surt com a "concert"; la resta amb el seu propi nom.
-  const kindArticle: Record<string, string> = { bolo: "el concert", assaig: "l'assaig", reunio: "la reunió", altre: "l'altre", premsa: "l'acció de premsa" };
   // Repetició d'assajos: no és cap dada del concert (cada ocurrència creada
   // és un concert independent i propi), és només l'acció puntual de
   // generar-los fins a la data triada.
@@ -492,6 +501,7 @@ export default function ConcertDetailView({
   const [codeMenuId, setCodeMenuId] = useState<string | null>(null);
   const [codeValidity, setCodeValidity] = useState<CodeValidity>("event");
   const [savingCode, setSavingCode] = useState(false);
+  const phone = usePhone();
   const [lastCode, setLastCode] = useState<{ id: string; code: string } | null>(null);
   // Avís "genera un codi abans de compartir" quan es prova de copiar/enviar
   // un enllaç sense codi actiu — l'id de l'enllaç que l'ha disparat.
@@ -531,7 +541,6 @@ export default function ConcertDetailView({
   // Imports canviats a la taula: el nou es veu (i es compta) a l'acte, sense
   // esperar que torni del servidor.
   const [expenseAmounts, setExpenseAmounts] = useState<Record<string, number>>({});
-  const [expenseDraft, setExpenseDraft] = useState<{ id: string; value: string } | null>(null);
   useEffect(() => {
     setExpenseAmounts((prev) => {
       const left = Object.entries(prev).filter(([id, v]) => expenseList.some((t) => t.id === id && t.amount !== v));
@@ -568,9 +577,7 @@ export default function ConcertDetailView({
     router.refresh();
   }
   // En sortir de la casella (o amb Retorn). Buida o a zero, torna a l'import que hi havia.
-  async function commitExpenseAmount(t: Transaction) {
-    const amount = expenseDraft?.id === t.id ? parseInt(expenseDraft.value, 10) || 0 : 0;
-    setExpenseDraft(null);
+  async function commitExpenseAmount(t: Transaction, amount: number) {
     if (amount <= 0 || amount === t.amount) return;
     setExpenseAmounts((prev) => ({ ...prev, [t.id]: amount }));
     setExpenseSaving(true);
@@ -731,7 +738,16 @@ export default function ConcertDetailView({
   const liveConcert: Concert = { ...concert, ...cf, amount: parseInt(cf.amount, 10) || 0, status: cf.status as Concert["status"], attendance: attendance as Concert["attendance"], substitutes, noSubstitute, convocatoriaExcluded, formationId, formationAssignments, contact, canAnnounce: cf.canAnnounce as Concert["canAnnounce"], ticketType: cf.ticketType as Concert["ticketType"], routeSheet: liveRs ?? concert.routeSheet };
   // Amb el tipus triat ara mateix (pot ser que encara no hagi tornat del servidor).
   const info = infoCompletion({ ...liveConcert, kind: kind as Concert["kind"] }, { amountFilled: cf.amount.trim() !== "" });
-  const rsPercent = rsCompletionPercent(liveConcert);
+  // Tot el bolo junt (Informació i Full de ruta), per a la barra de dalt. Es
+  // compta camp per camp, i un full de ruta encara sense desar hi compta igual.
+  const wholeConcert: Concert = { ...liveConcert, routeSheet: normalizeRouteSheet(liveConcert.routeSheet as RouteSheet | null, { venue: liveConcert.venue, time: liveConcert.time }, band?.defaultRouteSheet as RouteSheetDefaults | null | undefined) as Concert["routeSheet"] };
+  const rsPercent = liveConcert.routeSheet ? rsCompletionPercent(wholeConcert) : 0;
+  const fill = (() => {
+    const parts = [{ title: "Informació general", ...info }, ...ALL_RS_SECTIONS.map((s) => ({ title: SHARE_SECTION_LABELS[s], ...rsSectionTracking(wholeConcert, s) }))];
+    const done = parts.reduce((n, g) => n + g.filled.length, 0), total = done + parts.reduce((n, g) => n + g.missing.length, 0);
+    const short = (l: string) => (l === "Contacte" ? "Dades del contacte" : l.replace(/^(Horari|Contacte): /, ""));
+    return { percent: total ? Math.round((done / total) * 100) : 100, missing: parts.map((g) => ({ title: g.title, items: g.missing.map(short) })) };
+  })();
   // Seguiment de l'enllaç de regidor a Comparteix: què s'ha anat omplenant
   // (del formulari en si, mai del codi d'accés) — nomes de les seccions que
   // aquest enllaç en concret dona, no de tot el formulari (un enllaç amb
@@ -1227,10 +1243,19 @@ export default function ConcertDetailView({
     window.setTimeout(() => setCopied((v) => (v === id ? null : v)), 1600);
   }
 
-  function whatsappLink(l: ShareLink) {
+  // El missatge que s'envia al promotor, amb l'enllaç i el codi.
+  function shareText(l: ShareLink): string {
     const codeLine = shareLinkCodeStatus(l) === "vigent" ? ` El codi d'accés és: ${l.accessCode}` : "";
-    const text = `Hola${l.recipientName ? " " + l.recipientName : ""}! Ens falten dades del concert de ${concert.bandName} (${capitalize(formatDateFull(concert.date))}${concert.city ? ", " + concert.city : ""}). Les pots omplir aquí: ${linkUrl(l.id)}${codeLine}`;
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
+    return `Hola${l.recipientName ? " " + l.recipientName : ""}! Ens falten dades del concert de ${concert.bandName} (${capitalize(formatDateFull(concert.date))}${concert.city ? ", " + concert.city : ""}). Les pots omplir aquí: ${linkUrl(l.id)}${codeLine}`;
+  }
+  function whatsappLink(l: ShareLink) {
+    window.open(`https://wa.me/?text=${encodeURIComponent(shareText(l))}`, "_blank");
+  }
+  // El menú de compartir del mòbil. Si el navegador no en té, copia l'enllaç.
+  async function shareLink(l: ShareLink) {
+    if (!navigator.share) { await copyLink(l.id); return; }
+    try { await navigator.share({ title: `Dades del concert de ${concert.bandName}`, text: shareText(l) }); }
+    catch (e) { if ((e as Error)?.name !== "AbortError") await copyLink(l.id); }
   }
 
   async function handleSendEmail(id: string) {
@@ -1337,6 +1362,7 @@ export default function ConcertDetailView({
       <Dropdown className="field-input cd-status-select" title="Estat" value={cf.status} style={{ color: sc.color, borderColor: sc.color }} onChange={(e) => setField("status", e.target.value)}>
         {STATUS_CYCLE.map((st) => <option key={st} value={st} style={{ color: statusColors(st).color }}>{capitalize(st)}</option>)}
       </Dropdown>
+      {kind === "bolo" && <FillProgress percent={fill.percent} missing={fill.missing} />}
     </div>
   );
   const tabBadge: Partial<Record<string, string>> = {
@@ -1353,8 +1379,16 @@ export default function ConcertDetailView({
   // ---- Repartiment ----
   const splitTotal = round2(agencyAmt + bandPool);
   const splitPct = (v: number) => (sharedNet ? (v / sharedNet) * 100 : 0);
+  // El gràfic: tot el caixet, amb el que se'n va abans d'arribar a músics i crew.
+  const parts = feeParts({ fee: amountNum, expenses: expenseSplit, commission: agencyAmt, people: bandNames.map((n) => payouts[n] || 0) });
+  const neutral = [
+    { color: EXPENSES_COLOR, amount: parts.expenses, label: "Despeses" },
+    { color: AGENCY_COLOR, amount: parts.commission, label: "Comissió de l'agència" },
+    { color: LEFT_COLOR, amount: parts.left, label: "Per repartir" },
+  ].filter((x) => x.amount > 0);
   // Qui és crew (o hi va en lloc seu); qui també és músic compta com a músic.
   const crewNames = new Set(crew.filter((m) => !members.some((x) => x.name === m.name)).map((m) => (attendance[m.name] === "no" ? substitutes[m.name] || "" : m.name)));
+  const compactName = compactNames(bandNames); // al mòbil, «Maria P.»
   function splitRow(name: string, o: {
     color: string; detail: string; amount: number | undefined; pct: number; tick?: boolean; picture: React.ReactNode;
     onAmount: (v: number) => void; onPct: (v: number) => void; onDone?: () => void;
@@ -1364,13 +1398,13 @@ export default function ConcertDetailView({
         <span className="cd-payout-dot" style={{ background: o.color }}></span>
         {o.picture}
         <span className="cd-split-name">
-          <span>{name}{o.tick && <VerifiedTick size={12} />}</span>
+          <span><span className="cd-wide-only">{name}</span><span className="cd-narrow-only" title={name}>{compactName(name)}</span>{o.tick && <VerifiedTick size={12} />}</span>
           {o.detail && <small>{o.detail}</small>}
         </span>
-        <label className="cd-split-num"><input type="number" min={0} step={0.01} inputMode="decimal" className="field-input cd-payout-input" aria-label={`Import de ${name}`} placeholder="0"
-          value={o.amount ?? ""} onChange={(e) => o.onAmount(parseFloat(e.target.value) || 0)} onBlur={o.onDone} /><span>€</span></label>
-        <label className="cd-split-num pct"><input type="number" min={0} inputMode="decimal" className="field-input cd-payout-pct-input" aria-label={`Percentatge de ${name}`} placeholder="0"
-          value={Math.round(o.pct * 10) / 10} onChange={(e) => o.onPct(parseFloat(e.target.value) || 0)} onBlur={o.onDone} /><span>%</span></label>
+        <label className="cd-split-num"><NumberField decimals={2} className="field-input cd-payout-input" aria-label={`Import de ${name}`} placeholder="0"
+          value={o.amount} onChange={o.onAmount} onBlur={o.onDone} /><span>€</span></label>
+        <label className="cd-split-num pct"><NumberField decimals={1} className="field-input cd-payout-pct-input" aria-label={`Percentatge de ${name}`} placeholder="0"
+          value={o.pct} onChange={o.onPct} onBlur={o.onDone} /><span>%</span></label>
       </div>
     );
   }
@@ -1476,6 +1510,138 @@ export default function ConcertDetailView({
     );
   }
 
+  // Peces de cada enllaç del formulari del promotor: les mateixes a
+  // l'escriptori i al mòbil (SharePhone), que només les col·loca diferent.
+  const shareInfo = (
+    <>
+      Aquest enllaç serveix perquè el promotor de l&apos;esdeveniment pugui omplir les dades que falten — envia&apos;l exclusivament a gent que forma part de l&apos;organització.
+      El formulari es pot editar mentre l&apos;enllaç sigui vàlid, encara que ja s&apos;hagi enviat. Es pot generar algun enllaç més amb un abast concret (només algunes seccions).
+    </>
+  );
+  const openNewLink = () => { setNewLinkOpen(true); setNewLinkName(contact.name); setNewLinkEmail(contact.email); };
+  const newLinkForm = (
+    <div className="cd-newlink">
+      <div className="cd-field">
+        <label className="form-label">Quines seccions pot veure i omplir</label>
+        <div className="cd-newlink-sections">
+          <button
+            type="button" className={"access-chip" + (newLinkSections.length === ALL_SHARE_SECTIONS.length ? " active" : "")}
+            onClick={() => setNewLinkSections(newLinkSections.length === ALL_SHARE_SECTIONS.length ? [] : ALL_SHARE_SECTIONS)}
+          ><AllSectionsIcon /> Tot</button>
+          {ALL_SHARE_SECTIONS.map((s) => (
+            <button key={s} type="button" className={"access-chip" + (newLinkSections.includes(s) ? " active" : "")} onClick={() => toggleNewLinkSection(s)}>
+              <SectionIcon title={SHARE_SECTION_ICON_TITLE[s]} size={13} /> {SHARE_SECTION_LABELS[s]}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="cd-newlink-fields">
+        <div className="cd-field">
+          <label className="form-label">Nom del destinatari</label>
+          <input className="field-input form-field" value={newLinkName} onChange={(e) => setNewLinkName(e.target.value)} placeholder="Maria (Aj. de Reus)" />
+        </div>
+        <div className="cd-field">
+          <label className="form-label">Correu electrònic</label>
+          <input className="field-input form-field" type="email" value={newLinkEmail} onChange={(e) => setNewLinkEmail(e.target.value)} placeholder="cultura@ajuntament.cat" />
+        </div>
+        <div className="cd-field">
+          <label className="form-label">Validesa del codi</label>
+          <Dropdown className="field-input form-field" value={newLinkCodeValidity} onChange={(e) => setNewLinkCodeValidity(e.target.value as CodeValidity)}>
+            {(["7", "14", "30", "90", "event"] as CodeValidity[]).map((v) => <option key={v} value={v}>{codeValidityLabels[v]}</option>)}
+          </Dropdown>
+        </div>
+      </div>
+      <div style={{ display: "flex", gap: 10 }}>
+        <button type="button" className="btn-outline" onClick={() => setNewLinkOpen(false)}>Cancel·la</button>
+        <button type="button" className="btn-save" disabled={creatingLink || !newLinkSections.length} onClick={handleCreateLink}>
+          {creatingLink ? "Creant…" : "Crea l'enllaç i el codi"}
+        </button>
+      </div>
+    </div>
+  );
+  const linkWho = (l: ShareLink) => {
+    const st = shareLinkStatus(l);
+    return editRecipientId === l.id ? (
+      <span className="cd-recipient-edit">
+        <input className="field-input compact-field" placeholder="Nom" value={recipientDraft.name} onChange={(e) => setRecipientDraft((d) => ({ ...d, name: e.target.value }))} />
+        <input className="field-input compact-field" type="email" placeholder="Correu" value={recipientDraft.email} onChange={(e) => setRecipientDraft((d) => ({ ...d, email: e.target.value }))} />
+        <button type="button" className="cd-icon-btn" title="Desa" disabled={savingRecipient} onClick={() => saveRecipient(l.id)}><CheckIcon /></button>
+        <button type="button" className="cd-icon-btn" title="Cancel·la" onClick={() => setEditRecipientId(null)}><XIcon /></button>
+      </span>
+    ) : (
+      <>
+        {l.recipientName && l.recipientEmail ? `${l.recipientName} · ${l.recipientEmail}` : l.recipientName || l.recipientEmail || "Sense destinatari"}
+        {" · caduca "}{new Date(l.expiresAt).toLocaleDateString("ca-ES")}
+        {l.emailSentAt ? " · correu enviat" : ""}
+        {st === "activa" && (
+          <button type="button" className="link-btn cd-change-recipient" onClick={() => openEditRecipient(l)}>Envia-ho a un altre contacte</button>
+        )}
+      </>
+    );
+  };
+  const linkCode = (l: ShareLink) => {
+    const st = shareLinkStatus(l);
+    const cst = shareLinkCodeStatus(l);
+    if (cst === "cap") {
+      return (
+        <div className="cd-link-code-row cd-link-code-empty">
+          {st === "activa" && codeMenuId !== l.id && (
+            <button type="button" className="btn-save" onClick={() => { setCodeMenuId(l.id); setCodeValidity("event"); }}>Genera codi</button>
+          )}
+          {codeMenuId === l.id && (
+            <span className="cd-code-menu">
+              <span className="t-dim" style={{ fontSize: 12 }}>Validesa:</span>
+              <Dropdown className="field-input compact-field" value={codeValidity} onChange={(e) => setCodeValidity(e.target.value as CodeValidity)}>
+                {(["7", "14", "30", "90", "event"] as CodeValidity[]).map((v) => <option key={v} value={v}>{codeValidityLabels[v]}</option>)}
+              </Dropdown>
+              <button type="button" className="btn-save" disabled={savingCode} onClick={() => saveCode(l.id)}>{savingCode ? "Generant…" : "Confirma"}</button>
+            </span>
+          )}
+        </div>
+      );
+    }
+    return (
+      <div className="cd-link-code-row">
+        {cst === "vigent" && (
+          <>
+            <span className="t-dim" style={{ fontSize: 12 }}>Codi d&apos;accés</span>
+            <code className="cd-access-code">{l.accessCode}</code>
+            <span className="t-dim" style={{ fontSize: 11.5 }}>caduca {new Date(l.codeExpiresAt!).toLocaleDateString("ca-ES")}</span>
+          </>
+        )}
+        {cst === "caducat" && <span className="badge" style={{ background: "oklch(0.78 0.15 80 / 0.16)", color: "var(--amber)" }}>codi caducat</span>}
+        {st === "activa" && (
+          <button type="button" className="link-btn" onClick={() => { setCodeMenuId(codeMenuId === l.id ? null : l.id); setCodeValidity("event"); }}>Regenera</button>
+        )}
+        {codeMenuId === l.id && (
+          <span className="cd-code-menu">
+            <Dropdown className="field-input compact-field" value={codeValidity} onChange={(e) => setCodeValidity(e.target.value as CodeValidity)}>
+              {(["7", "14", "30", "90", "event"] as CodeValidity[]).map((v) => <option key={v} value={v}>{codeValidityLabels[v]}</option>)}
+            </Dropdown>
+            <button type="button" className="btn-save" disabled={savingCode} onClick={() => saveCode(l.id)}>{savingCode ? "Generant…" : "Confirma"}</button>
+          </span>
+        )}
+        {st === "activa" && (
+          <button type="button" className="cd-icon-btn" title="Elimina el codi" onClick={() => clearCode(l.id)}><XIcon /></button>
+        )}
+      </div>
+    );
+  };
+  const linkTrack = (l: ShareLink) => {
+    if (!l.lastOpenedAt) return "Encara no s'ha obert.";
+    const track = trackingForSections(l.sections);
+    return (
+      <>
+        {new Date(l.lastOpenedAt).toLocaleDateString("ca-ES")} · enllaç obert{l.openCount > 1 ? ` (${l.openCount} cops)` : ""}
+        {" · informació emplenada: "}
+        {track.filled.length
+          ? track.filled.slice(0, 6).join(", ") + (track.filled.length > 6 ? ` +${track.filled.length - 6} més` : "")
+          : "cap encara"}
+        {` · ${track.percent}% emplenat`}
+      </>
+    );
+  };
+
   return (
     <div className="glow concert-detail" style={{ ["--band-accent" as string]: accent }}>
 
@@ -1536,7 +1702,7 @@ export default function ConcertDetailView({
             <div className="cd-f">
               <label className="cd-flabel" htmlFor="cd-f-amount">Import (sense IVA)</label>
               <div className="cd-money">
-                <input id="cd-f-amount" type="number" inputMode="decimal" className="field-input" value={cf.amount} onChange={(e) => setField("amount", e.target.value)} />
+                <NumberField id="cd-f-amount" showZero className="field-input" value={cf.amount} onChange={(_, text) => setField("amount", text)} />
                 <span aria-hidden="true">€</span>
               </div>
             </div>
@@ -1547,7 +1713,7 @@ export default function ConcertDetailView({
           </div>
           <div className="cd-f half">
             <label className="cd-flabel" htmlFor="cd-f-exact">Hora exacta</label>
-            <input id="cd-f-exact" type="time" className="field-input" value={cf.exactTime} onChange={(e) => setField("exactTime", e.target.value)} />
+            <TimeField id="cd-f-exact" title="Hora exacta" suggest={cf.time} value={cf.exactTime} onChange={(v) => setField("exactTime", v)} />
           </div>
           <div className="cd-f span-2">
             <span className="cd-flabel">Recinte</span>
@@ -1568,7 +1734,7 @@ export default function ConcertDetailView({
               {/* Sempre muntat (només s'amaga) perquè en sortir no mogui res. */}
               <div className={"cd-f half" + (cf.canAnnounce === "no" ? "" : " ghost")} aria-hidden={cf.canAnnounce !== "no"}>
                 <span className="cd-flabel"><span className="cd-wide-only">No es pot anunciar fins al dia</span><span className="cd-narrow-only">Fins al dia</span></span>
-                <InlineDatePicker value={cf.announceAfter} onChange={(v) => setField("announceAfter", v)} today={today} />
+                <InlineDatePicker value={cf.announceAfter} onChange={(v) => setField("announceAfter", v)} today={today} title="No es pot anunciar fins al dia" optional base={cf.date} />
               </div>
               <div className="cd-f span-2">
                 <span className="cd-flabel">Tipus d&apos;entrada</span>
@@ -1594,7 +1760,7 @@ export default function ConcertDetailView({
                 <span className="cd-flabel">Fins al dia</span>
                 <InlineDatePicker
                   value={repeatUntil} onChange={(v) => { setRepeatUntil(v); handleRepeat(v); }} today={today}
-                  minDate={cf.date} initialMonth={cf.date} highlightDates={repeatOccurrences}
+                  title="Es repeteix fins al dia" minDate={cf.date} initialMonth={cf.date} highlightDates={repeatOccurrences}
                 />
                 {(repeating || repeatResult) && (
                   <div className="t-dim" style={{ fontSize: 11.5 }}>{repeating ? "Creant…" : repeatResult}</div>
@@ -1912,12 +2078,8 @@ export default function ConcertDetailView({
                       </span>
                     </div>
                     <label className={"cd-split-num" + (payer === "altre" ? " t-dim" : "")}>
-                      <input type="number" min={0} step={1} inputMode="numeric" className="field-input cd-payout-input" title="Canvia l'import" aria-label={`Import de ${t.category}`}
-                        value={expenseDraft?.id === t.id ? expenseDraft.value : t.amount}
-                        onFocus={(e) => e.target.select()}
-                        onChange={(e) => setExpenseDraft({ id: t.id, value: e.target.value })}
-                        onBlur={() => commitExpenseAmount(t)}
-                        onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+                      <NumberField className="field-input cd-payout-input" title="Canvia l'import" aria-label={`Import de ${t.category}`}
+                        value={t.amount} onFocus={(e) => e.target.select()} onCommit={(v) => commitExpenseAmount(t, v)} />
                       <span>€</span>
                     </label>
                     <button type="button" className="rs-param-btn danger" title="Elimina la despesa" aria-label={`Elimina la despesa ${t.category}`} onClick={() => removeExpense(t.id)}>✕</button>
@@ -1935,7 +2097,7 @@ export default function ConcertDetailView({
               <datalist id="cd-expense-kinds">{["Peatges", "Gasolina", "Dietes", "Lloguer", "Hotel"].map((k) => <option key={k} value={k} />)}</datalist>
             </label>
             <label className="cd-f"><span className="cd-flabel">Import (€)</span>
-              <input type="number" min={0} inputMode="numeric" className="field-input cd-payout-input" placeholder="0" value={expenseForm.amount} onChange={(e) => setExpenseForm({ ...expenseForm, amount: e.target.value })} />
+              <NumberField className="field-input cd-payout-input" placeholder="0" value={expenseForm.amount} onChange={(_, amount) => setExpenseForm({ ...expenseForm, amount })} />
             </label>
             <div className="cd-f cd-exp-who"><span className="cd-flabel">Qui ho paga</span>
               <div className="cd-seg" role="group" aria-label="Qui ho paga">
@@ -1959,9 +2121,9 @@ export default function ConcertDetailView({
           </div>
         </section>
 
-        {/* Repartiment: tot el que queda del caixet, amb l'agència com una part
-            més. Els % són tots sobre la mateixa base (el caixet menys les
-            despeses compartides), i així sumen 100. */}
+        {/* Repartiment: el gràfic és de tot el caixet; la llista, del que en queda,
+            amb l'agència com una part més. Els % de la llista són tots sobre la
+            mateixa base (el caixet menys les despeses compartides). */}
         <section className="cd-fsec" id="cd-repartiment">
           <div className="cd-fsec-head">
             <FoldTitle desktop>Repartiment</FoldTitle>
@@ -1971,14 +2133,26 @@ export default function ConcertDetailView({
           </div>
           <div className="cd-fbox cd-split">
             <div className="cd-split-chart">
-              <PayoutDonut total={splitTotal}
+              <PayoutDonut total={parts.whole} fee={amountNum}
                 segments={[
-                  { color: AGENCY_COLOR, amount: agencyAmt, label: AGENCY_PAYOUT_NAME },
+                  ...neutral.filter((x) => x.color !== LEFT_COLOR),
                   ...bandNames.map((n, i) => ({ color: payoutColor(i), amount: payouts[n] || 0, label: n })),
+                  ...neutral.filter((x) => x.color === LEFT_COLOR),
                 ]}
               />
-              <div className="cd-split-center"><span>A repartir</span><strong>{formatCurrency(splitTotal)}</strong></div>
+              <div className="cd-split-center"><span>Caixet</span><strong>{formatCurrency(amountNum)}</strong></div>
             </div>
+            {(neutral.length > 0 || parts.over > 0) && (
+              <div className="cd-split-key">
+                {neutral.map((x) => (
+                  <div key={x.label}>
+                    <i style={{ background: x.color }} aria-hidden="true" /><span>{x.label}</span>
+                    <strong>{formatCurrency(x.amount)}</strong><em>{feePercent(x.amount, amountNum)}</em>
+                  </div>
+                ))}
+                {parts.over > 0 && <p role="alert">La suma passa del caixet: hi ha {formatCurrency(parts.over)} de més.</p>}
+              </div>
+            )}
             <div className="cd-split-list">
               {splitRow(AGENCY_PAYOUT_NAME, {
                 color: AGENCY_COLOR, detail: "Comissió", amount: agencyAmt, pct: agencyPct,
@@ -2082,56 +2256,43 @@ export default function ConcertDetailView({
           d'aquí també se'n poden generar més amb un abast concret. */}
       {kind === "bolo" && (tab === "info" || tab === "ruta") && (() => {
         const activeShareLinks = shareLinks.filter((l) => shareLinkStatus(l) === "activa");
+        if (phone) {
+          return (
+            <SharePhone
+              info={shareInfo} copied={copied}
+              links={activeShareLinks.map((l) => {
+                const track = trackingForSections(l.sections);
+                return {
+                  id: l.id, scope: shareSectionsLabel(l.sections), percent: track.percent,
+                  state: l.submittedAt ? "respost" as const : l.lastOpenedAt ? "obert" as const : "pendent" as const,
+                  track: linkTrack(l), who: linkWho(l), code: linkCode(l),
+                  email: { on: emailReady && !!l.recipientEmail && emailStatus[l.id] !== "enviant…", note: !l.recipientEmail ? "Posa un correu al destinatari primer" : emailStatus[l.id] || (emailReady ? `A ${l.recipientEmail}` : "El correu no està configurat") },
+                  onShare: () => requireActiveCode(l, () => { void shareLink(l); }),
+                  onCopy: () => requireActiveCode(l, () => { void copyLink(l.id); }),
+                  onWhatsApp: () => requireActiveCode(l, () => whatsappLink(l)),
+                  onEmail: () => requireActiveCode(l, () => { void handleSendEmail(l.id); }),
+                  onOpen: () => window.open(linkUrl(l.id), "_blank"),
+                  onRemove: () => setRevokeLinkId(l.id),
+                };
+              })}
+              created={lastCreatedLink}
+              more={activeLinks.reached
+                ? <PlanLock billing={billing} required="grup" compact canUpgrade={canUpgrade} title={`Has arribat als ${activeLinks.cap} enllaços actius del pla gratuït`} />
+                : <button type="button" className="btn-outline sh-row" onClick={openNewLink}><Icon name="link" /><span>Generar un altre enllaç</span></button>}
+              form={newLinkOpen ? newLinkForm : null} onCloseForm={() => setNewLinkOpen(false)}
+            />
+          );
+        }
         return (
       <FoldPanel variant="section" id="cd-comparteix" title="Comparteix — formularis per omplir dades" summary={activeShareLinks.length ? `${activeShareLinks.length} ${activeShareLinks.length === 1 ? "enllaç actiu" : "enllaços actius"}${activeLinks.cap != null ? ` · ${activeLinks.count}/${activeLinks.cap} al pla gratuït` : ""}` : "Cap enllaç"} defaultOpen
         action={!newLinkOpen && (activeLinks.reached
           ? <PlanLock billing={billing} required="grup" compact canUpgrade={canUpgrade} title={`Has arribat als ${activeLinks.cap} enllaços actius del pla gratuït`} />
-          : <button type="button" className="glow-cta" onClick={() => { setNewLinkOpen(true); setNewLinkName(contact.name); setNewLinkEmail(contact.email); }}>+ Generar enllaç</button>)}>
+          : <button type="button" className="glow-cta" onClick={openNewLink}>+ Generar enllaç</button>)}>
         <div className="t-dim" style={{ fontSize: 13, marginBottom: 14 }}>
-          Aquest enllaç serveix perquè el promotor de l&apos;esdeveniment pugui omplir les dades que falten — envia&apos;l exclusivament a gent que forma part de l&apos;organització.
-          El formulari es pot editar mentre l&apos;enllaç sigui vàlid, encara que ja s&apos;hagi enviat. Es pot generar algun enllaç més amb un abast concret (només algunes seccions).
+          {shareInfo}
         </div>
 
-        {newLinkOpen && (
-          <div className="cd-newlink">
-            <div className="cd-field">
-              <label className="form-label">Quines seccions pot veure i omplir</label>
-              <div className="cd-newlink-sections">
-                <button
-                  type="button" className={"access-chip" + (newLinkSections.length === ALL_SHARE_SECTIONS.length ? " active" : "")}
-                  onClick={() => setNewLinkSections(newLinkSections.length === ALL_SHARE_SECTIONS.length ? [] : ALL_SHARE_SECTIONS)}
-                ><AllSectionsIcon /> Tot</button>
-                {ALL_SHARE_SECTIONS.map((s) => (
-                  <button key={s} type="button" className={"access-chip" + (newLinkSections.includes(s) ? " active" : "")} onClick={() => toggleNewLinkSection(s)}>
-                    <SectionIcon title={SHARE_SECTION_ICON_TITLE[s]} size={13} /> {SHARE_SECTION_LABELS[s]}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="cd-newlink-fields">
-              <div className="cd-field">
-                <label className="form-label">Nom del destinatari</label>
-                <input className="field-input form-field" value={newLinkName} onChange={(e) => setNewLinkName(e.target.value)} placeholder="Maria (Aj. de Reus)" />
-              </div>
-              <div className="cd-field">
-                <label className="form-label">Correu electrònic</label>
-                <input className="field-input form-field" type="email" value={newLinkEmail} onChange={(e) => setNewLinkEmail(e.target.value)} placeholder="cultura@ajuntament.cat" />
-              </div>
-              <div className="cd-field">
-                <label className="form-label">Validesa del codi</label>
-                <Dropdown className="field-input form-field" value={newLinkCodeValidity} onChange={(e) => setNewLinkCodeValidity(e.target.value as CodeValidity)}>
-                  {(["7", "14", "30", "90", "event"] as CodeValidity[]).map((v) => <option key={v} value={v}>{codeValidityLabels[v]}</option>)}
-                </Dropdown>
-              </div>
-            </div>
-            <div style={{ display: "flex", gap: 10 }}>
-              <button type="button" className="btn-outline" onClick={() => setNewLinkOpen(false)}>Cancel·la</button>
-              <button type="button" className="btn-save" disabled={creatingLink || !newLinkSections.length} onClick={handleCreateLink}>
-                {creatingLink ? "Creant…" : "Crea l'enllaç i el codi"}
-              </button>
-            </div>
-          </div>
-        )}
+        {newLinkOpen && newLinkForm}
 
         {lastCreatedLink && (
           <div className="cd-created-banner">
@@ -2158,85 +2319,11 @@ export default function ConcertDetailView({
                       {l.lastOpenedAt && !l.submittedAt && <span className="t-dim" style={{ fontSize: 11 }}>obert</span>}
                     </div>
                     <div className="t-dim" style={{ fontSize: 12 }}>
-                      {editRecipientId === l.id ? (
-                        <span className="cd-recipient-edit">
-                          <input className="field-input compact-field" placeholder="Nom" value={recipientDraft.name} onChange={(e) => setRecipientDraft((d) => ({ ...d, name: e.target.value }))} />
-                          <input className="field-input compact-field" type="email" placeholder="Correu" value={recipientDraft.email} onChange={(e) => setRecipientDraft((d) => ({ ...d, email: e.target.value }))} />
-                          <button type="button" className="cd-icon-btn" title="Desa" disabled={savingRecipient} onClick={() => saveRecipient(l.id)}><CheckIcon /></button>
-                          <button type="button" className="cd-icon-btn" title="Cancel·la" onClick={() => setEditRecipientId(null)}><XIcon /></button>
-                        </span>
-                      ) : (
-                        <>
-                          {l.recipientName && l.recipientEmail ? `${l.recipientName} · ${l.recipientEmail}` : l.recipientName || l.recipientEmail || "Sense destinatari"}
-                          {" · caduca "}{new Date(l.expiresAt).toLocaleDateString("ca-ES")}
-                          {l.emailSentAt ? " · correu enviat" : ""}
-                          {st === "activa" && (
-                            <button type="button" className="link-btn cd-change-recipient" onClick={() => openEditRecipient(l)}>Envia-ho a un altre contacte</button>
-                          )}
-                        </>
-                      )}
+                      {linkWho(l)}
                     </div>
-                    {(() => {
-                      const cst = shareLinkCodeStatus(l);
-                      if (cst === "cap") {
-                        return (
-                          <div className="cd-link-code-row cd-link-code-empty">
-                            {st === "activa" && codeMenuId !== l.id && (
-                              <button type="button" className="btn-save" onClick={() => { setCodeMenuId(l.id); setCodeValidity("event"); }}>Genera codi</button>
-                            )}
-                            {codeMenuId === l.id && (
-                              <span className="cd-code-menu">
-                                <span className="t-dim" style={{ fontSize: 12 }}>Validesa:</span>
-                                <Dropdown className="field-input compact-field" value={codeValidity} onChange={(e) => setCodeValidity(e.target.value as CodeValidity)}>
-                                  {(["7", "14", "30", "90", "event"] as CodeValidity[]).map((v) => <option key={v} value={v}>{codeValidityLabels[v]}</option>)}
-                                </Dropdown>
-                                <button type="button" className="btn-save" disabled={savingCode} onClick={() => saveCode(l.id)}>{savingCode ? "Generant…" : "Confirma"}</button>
-                              </span>
-                            )}
-                          </div>
-                        );
-                      }
-                      return (
-                        <div className="cd-link-code-row">
-                          {cst === "vigent" && (
-                            <>
-                              <span className="t-dim" style={{ fontSize: 12 }}>Codi d&apos;accés</span>
-                              <code className="cd-access-code">{l.accessCode}</code>
-                              <span className="t-dim" style={{ fontSize: 11.5 }}>caduca {new Date(l.codeExpiresAt!).toLocaleDateString("ca-ES")}</span>
-                            </>
-                          )}
-                          {cst === "caducat" && <span className="badge" style={{ background: "oklch(0.78 0.15 80 / 0.16)", color: "var(--amber)" }}>codi caducat</span>}
-                          {st === "activa" && (
-                            <button type="button" className="link-btn" onClick={() => { setCodeMenuId(codeMenuId === l.id ? null : l.id); setCodeValidity("event"); }}>Regenera</button>
-                          )}
-                          {codeMenuId === l.id && (
-                            <span className="cd-code-menu">
-                              <Dropdown className="field-input compact-field" value={codeValidity} onChange={(e) => setCodeValidity(e.target.value as CodeValidity)}>
-                                {(["7", "14", "30", "90", "event"] as CodeValidity[]).map((v) => <option key={v} value={v}>{codeValidityLabels[v]}</option>)}
-                              </Dropdown>
-                              <button type="button" className="btn-save" disabled={savingCode} onClick={() => saveCode(l.id)}>{savingCode ? "Generant…" : "Confirma"}</button>
-                            </span>
-                          )}
-                          {st === "activa" && (
-                            <button type="button" className="cd-icon-btn" title="Elimina el codi" onClick={() => clearCode(l.id)}><XIcon /></button>
-                          )}
-                        </div>
-                      );
-                    })()}
+                    {linkCode(l)}
                     <div className="cd-link-track">
-                      {l.lastOpenedAt ? (() => {
-                        const track = trackingForSections(l.sections);
-                        return (
-                        <>
-                          {new Date(l.lastOpenedAt).toLocaleDateString("ca-ES")} · enllaç obert{l.openCount > 1 ? ` (${l.openCount} cops)` : ""}
-                          {" · informació emplenada: "}
-                          {track.filled.length
-                            ? track.filled.slice(0, 6).join(", ") + (track.filled.length > 6 ? ` +${track.filled.length - 6} més` : "")
-                            : "cap encara"}
-                          {` · ${track.percent}% emplenat`}
-                        </>
-                        );
-                      })() : "Encara no s'ha obert."}
+                      {linkTrack(l)}
                     </div>
                   </div>
                   {st === "activa" && (
@@ -2267,26 +2354,17 @@ export default function ConcertDetailView({
         );
       })()}
 
-      {/* Zona de perill: eliminar l'esdeveniment sencer — "bolo" com a
-          "concert"; la resta amb el seu propi nom (assaig, reunió, altre). */}
-      <div className="panel cd-section cd-danger-zone">
-        <div>
-          <div className="panel-title" style={{ marginBottom: 4 }}>Elimina {kindArticle[kind] || `aquest ${KIND_META[kind]?.label.toLowerCase() || "esdeveniment"}`}</div>
-          <div className="t-dim" style={{ fontSize: 12.5 }}>S&apos;esborra del tot, amb el full de ruta, el repartiment i els documents que hi hagi. No es pot desfer.</div>
-        </div>
-        <button type="button" className="btn-danger-outline" title="Elimina" aria-label="Elimina" onClick={() => setDeleteOpen(true)}>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="3 6 5 6 21 6"></polyline>
-            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-            <line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line>
-          </svg>
-        </button>
-      </div>
+      {/* Eliminar l'esdeveniment sencer: només a Informació i sempre amb el nom
+          escrit. A les altres pestanyes quedava just a sota dels viatges i es
+          podia confondre amb eliminar-ne un. */}
+      {tab === "info" && (
+        <DeleteButton className="cd-delete-event" onClick={() => setDeleteOpen(true)}>Eliminar {bareEvent(kind)}</DeleteButton>
+      )}
       {deleteOpen && (
         <ConfirmDialog
-          title={`Eliminar ${kindArticle[kind] || `aquest ${KIND_META[kind]?.label.toLowerCase() || "esdeveniment"}`}?`}
-          message="S'esborrarà tota la informació."
-          confirmLabel="Elimina" busy={deleting}
+          title={`Eliminar ${theEvent(kind)}`}
+          message={deleteEventText(kind)}
+          confirmLabel={`Eliminar ${theEvent(kind)}`} busy={deleting}
           onCancel={() => setDeleteOpen(false)}
           onConfirm={async () => {
             setDeleting(true);
@@ -2320,9 +2398,9 @@ export default function ConcertDetailView({
       )}
       {revokeLinkId && (
         <ConfirmDialog
-          title="Estàs segur?"
-          message="S'eliminarà aquest enllaç del formulari — qui el tingui ja no hi podrà entrar."
-          confirmLabel="Elimina" busy={revoking}
+          title="Eliminar l'enllaç del formulari"
+          message="Qui el tingui ja no hi podrà entrar. Les dades que ja hagi omplert no s'esborren."
+          confirmLabel="Eliminar l'enllaç" busy={revoking}
           onCancel={() => setRevokeLinkId(null)}
           onConfirm={async () => {
             setRevoking(true);

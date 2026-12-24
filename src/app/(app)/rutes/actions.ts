@@ -7,10 +7,10 @@ import { getProfile } from "@/lib/current-user";
 import { requireBandAccess, requireConcertAccess, type BandAccess } from "@/lib/band-access";
 import { searchAddresses, type AddressHit } from "@/lib/address-search";
 import { deleteUnusedTickets, ownTickets, ticketIds } from "@/lib/trip-tickets";
-import { getBandTrips, getTripConcerts, roadDistance, routeSheetArrival, rowToTrip } from "@/lib/trips-data";
+import { getBandTrips, getTripConcerts, roadDistance, routeSheetArrival, routeSheetLloc, rowToTrip } from "@/lib/trips-data";
 import {
-  blankTransport, buildLegs, cleanPlace, cleanTripFields, concertPlace, defaultArrival, EMPTY_PLACE, isReturn, isUsablePlace, isVerified, kmKeyFor, levelFor, routeKey, routeVia, modeMeta, placeQuery, routeName, splitIntoRoutes, tripSummary,
-  type BandTrips, type KmSource, type Trip, type TripInput, type TripLevel, type TripPlace, type TripTransport,
+  arrivalPoint, blankTransport, buildLegs, cleanPlace, cleanTripFields, concertPlace, defaultArrival, EMPTY_PLACE, isReturn, isUsablePlace, isVerified, kmKeyFor, levelFor, routeKey, routeVia, modeMeta, placeQuery, routeName, splitIntoRoutes, tripSummary,
+  type BandTrips, type KmSource, type Trip, type TripConcert, type TripInput, type TripLevel, type TripPlace, type TripTransport,
 } from "@/lib/trips";
 
 // Viatges, rutes i gires. Es veuen amb accés al grup; es creen i s'editen amb
@@ -73,7 +73,7 @@ export async function saveTripAction(input: TripInput): Promise<{ trip?: Trip; e
   // Els esdeveniments i la ruta han de ser d'aquest mateix grup.
   const ids = [input.fromConcertId, input.toConcertId].filter(Boolean) as string[];
   const found = ids.length
-    ? (await db().query("select id, venue, city, address, coalesce(kind, 'bolo') as kind, to_char(date, 'YYYY-MM-DD') as date, route_sheet from concerts where id = any($1) and band_id=$2", [ids, bandId])).rows : [];
+    ? (await db().query("select id, venue, city, address, coalesce(kind, 'bolo') as kind, to_char(date, 'YYYY-MM-DD') as date, route_sheet, (select default_route_sheet from bands where id=band_id) as defaults from concerts where id = any($1) and band_id=$2", [ids, bandId])).rows : [];
   const fromC = found.find((c) => c.id === input.fromConcertId) || null;
   const toC = found.find((c) => c.id === input.toConcertId) || null;
   if ((input.fromConcertId && !fromC) || (input.toConcertId && !toC)) return { error: "Aquest esdeveniment ja no existeix." };
@@ -86,14 +86,17 @@ export async function saveTripAction(input: TripInput): Promise<{ trip?: Trip; e
   const start = fromC ? (back && f.from.custom ? f.from : concertPlace(fromC)) : EMPTY_PLACE;
   if (back && start.custom && !isUsablePlace(start, fromC)) return { error: "Tria de la llista l'adreça del punt de partida." };
   if (!back && (!toC || to.custom) && !isUsablePlace(to, toC)) return { error: "Tria de la llista l'adreça del destí." };
+  // On va cada vehicle: el lloc del full de ruta que té triat, tal com és ara.
+  const gigs = found.map((c) => ({ ...c, lloc: routeSheetLloc(c.route_sheet, c.defaults, c.kind) })) as TripConcert[];
+  const goal = (x: TripTransport) => (back ? x.to || to : arrivalPoint({ fromConcertId: input.fromConcertId, toConcertId: input.toConcertId, from: start, to, transports: [] }, x, gigs));
   const arrival = `${f.arriveDate} ${f.arriveTime || "99"}`;
   for (const x of f.transports) {
     const label = modeMeta(x.mode).label + (x.name ? ` (${x.name})` : "");
     if (x.from?.address && !isUsablePlace(x.from, fromC)) return { error: `${label}: tria de la llista l'adreça del punt de trobada.` };
-    if (x.to?.address && !isVerified(x.to)) return { error: `${label}: tria de la llista l'adreça del punt d'arribada.` };
+    if (x.to?.address && !isUsablePlace(x.to, back ? null : toC)) return { error: `${label}: tria de la llista l'adreça del ${back ? "punt d'arribada" : "destí"}.` };
     if (!back && `${x.departDate} ${x.departTime}` > arrival) return { error: `${label}: surt després de l'hora d'arribada.` };
     // Uns km d'un altre trajecte no s'han de desar mai.
-    if (x.kmKey !== routeKey(x.from || start, routeVia(x), x.to || to)) Object.assign(x, { km: null, minutes: null, kmSource: "", kmKey: "", legs: undefined });
+    if (x.kmKey !== routeKey(x.from || start, routeVia(x), goal(x))) Object.assign(x, { km: null, minutes: null, kmSource: "", kmKey: "", legs: undefined });
   }
   // Si l'hora és la del full de ruta no es desa: així, si allà canvia, el
   // viatge la segueix. Només es desa la que s'ha posat expressament.

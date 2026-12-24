@@ -8,6 +8,7 @@ import type { Band, Concert, Invoice } from "@/lib/types";
 import { formatCurrency, formatDate, today } from "@/lib/format";
 import { INCOME_CATEGORIES, EXPENSE_CATEGORIES, type Transaction } from "@/lib/finance";
 import { saveTransactionAction, deleteTransactionAction, uploadReceiptAction } from "@/app/(app)/estadistiques/finance-actions";
+import { DateField } from "@/components/WheelPicker";
 
 // CSV per al gestor/comptable, amb BOM perquè l'Excel l'obri bé.
 function downloadCsv(name: string, headers: string[], rows: (string | number)[][]) {
@@ -159,7 +160,7 @@ export default function FinancePanel({ transactions, bands, concerts, invoices =
                 {cats.map((c) => <option key={c}>{c}</option>)}
               </Dropdown>
               <input className="field-input compact-field" type="number" placeholder="Import €" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
-              <input className="field-input compact-field" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
+              <DateField className="field-input compact-field" title="Data" value={form.date} onChange={(date) => setForm({ ...form, date })} />
               <Dropdown className="field-input compact-field" value={form.concertId} onChange={(e) => setForm({ ...form, concertId: e.target.value })}>
                 <option value="">Sense concert</option>
                 {concerts.slice(0, 60).map((c) => <option key={c.id} value={c.id}>{formatDate(c.date)} · {c.city || c.venue}</option>)}

@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Concert, Vehicle, Contact } from "@/lib/types";
 import {
   type RouteSheet, type HospitalitatItem, type RouteSheetDefaults,
-  normalizeRouteSheet, rsIsComplete, rsCompletionPercent, rsSectionStats, stripSectionForDefault, rsItemHasContent,
+  normalizeRouteSheet, rsIsComplete, rsCompletionPercent, rsSectionStats, stripSectionForDefault, rsItemHasContent, rsRemoveLabel,
 } from "@/lib/route-sheet";
 import Icon from "@/components/Icon";
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -15,7 +15,7 @@ import { saveRouteSheetAction, searchVenuesAction, addressFromMapsLinkAction, se
 import { saveDefaultRouteSheetSectionAction } from "@/app/(app)/grup/actions";
 import { createRouteSheetContactAction } from "@/app/(app)/contactes/actions";
 import {
-  type RsSection, useRouteSheetOps, SectionIcon, FieldRow, AddRowBtn, isFixedHospLabel, ContactRow, PhaseRow, HospRow, HotelBlock, LlocNotesField, llocPack,
+  type RsSection, useRouteSheetOps, SectionIcon, FieldRow, AddRowBtn, ContactRow, PhaseRow, HospRow, HotelBlock, LlocNotesField, llocPack,
 } from "@/components/RouteSheetFields";
 
 type Section = RsSection;
@@ -66,7 +66,9 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
   const [pendingRemove, setPendingRemove] = useState<{ section: Section; index: number } | null>(null);
   function confirmRemove(section: Section, index: number) {
     const item = (rsf[section] as unknown[])[index];
-    if (rsItemHasContent(section, item, { address, exactTime })) setPendingRemove({ section, index });
+    // Amb el Pàrquing se'n va també el número de vehicles.
+    const count = section === "lloc" ? llocPack(rsf.lloc).inside.get(index) : undefined;
+    if (rsItemHasContent(section, item, { address, exactTime }) || (count != null && rsItemHasContent("lloc", rsf.lloc[count]))) setPendingRemove({ section, index });
     else removeItem(section, index);
   }
   const [saving, setSaving] = useState(false);
@@ -270,11 +272,12 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
     });
   }
 
-  const removeDialog = pendingRemove && (
+  const removing = pendingRemove && rsRemoveLabel(pendingRemove.section, (rsf[pendingRemove.section] as unknown[])[pendingRemove.index]);
+  const removeDialog = pendingRemove && removing && (
     <ConfirmDialog
-      title="Eliminar aquest camp?"
-      message="Aquest camp ja té informació escrita. Segur que el vols eliminar?"
-      confirmLabel="Elimina"
+      title={`Eliminar ${removing.full}`}
+      message={(pendingRemove.section === "lloc" && llocPack(rsf.lloc).inside.has(pendingRemove.index) ? "S'esborrarà el que hi ha escrit, també el número de vehicles." : "S'esborrarà el que hi ha escrit.") + " La resta del full de ruta i l'esdeveniment es queden com estan."}
+      confirmLabel={`Eliminar ${removing.short}`}
       onCancel={() => setPendingRemove(null)}
       onConfirm={() => { removeItem(pendingRemove.section, pendingRemove.index); setPendingRemove(null); }}
     />
@@ -285,14 +288,17 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
     const paramRows = (key: "lloc" | "hospitalitat" | "tecnic") => {
       const locked = (label: string) => {
         const l = label.trim().toLowerCase();
-        return key === "hospitalitat" ? isFixedHospLabel(label) || l === "allotjament" : l === "número de vehicles" || l === "pantalla led" || l === "contra rider";
+        return key === "hospitalitat" ? l === "allotjament" : l === "pantalla led" || l === "contra rider";
       };
+      // El número de vehicles no és un camp a part: va i ve amb el Pàrquing.
+      const all = rsf[key] as { label: string }[], pack = key === "lloc" ? llocPack(rsf.lloc) : null;
+      const shown = all.map((_, i) => i).filter((i) => !pack?.skip.has(i));
       return (
         <ParamList
-          items={(rsf[key] as { label: string }[]).map((it) => ({ label: it.label || "", locked: locked(it.label || "") }))}
-          onLabel={(i, v) => updateSection(key, (arr) => (arr as { label: string }[]).map((x, xi) => xi === i ? { ...x, label: v } : x) as never)}
-          onMove={(from, to) => reorder(key, from, to)}
-          onRemove={(i) => confirmRemove(key, i)}
+          items={shown.map((i) => ({ label: all[i].label || "", locked: locked(all[i].label || ""), note: pack?.inside.has(i) ? "Amb el número de vehicles" : undefined }))}
+          onLabel={(i, v) => updateSection(key, (arr) => (arr as { label: string }[]).map((x, xi) => xi === shown[i] ? { ...x, label: v } : x) as never)}
+          onMove={(from, to) => reorder(key, shown[from], shown[to])}
+          onRemove={(i) => confirmRemove(key, shown[i])}
         />
       );
     };

@@ -6,6 +6,7 @@ import type { Band, Concert, Invoice, ClientDetails } from "@/lib/types";
 import { formatDate, formatCurrency, statusColors, pad2, capitalize, MONTH_FULL, WEEKDAY_SHORT, today } from "@/lib/format";
 import { tagColors } from "@/lib/tags";
 import { DeleteConcertBtn } from "@/components/ConcertsView";
+import NumberField from "@/components/NumberField";
 import {
   updateConcertFieldAction, cycleConcertStatusAction, updateBandFieldAction, upsertClientDetailsAction,
 } from "@/app/(app)/base-de-dades/actions";
@@ -162,8 +163,8 @@ export default function BaseDeDadesView({
                   <button type="button" className="status-cycle-btn" style={{ background: sc.bg, color: sc.color }}
                     onClick={async () => { await cycleConcertStatusAction(r.id); refresh(); }}>{r.status}</button>
                   <div className="db-amount-wrap">
-                    <input className="field-input db-cell-input db-amount-input" type="number" defaultValue={r.amount}
-                      onBlur={async (e) => { const v = parseFloat(e.target.value) || 0; if (v !== r.amount) { await updateConcertFieldAction(r.id, "amount", v); refresh(); } }} />
+                    <NumberField className="field-input db-cell-input db-amount-input" value={r.amount} placeholder="0"
+                      onCommit={async (v) => { if (v !== r.amount) { await updateConcertFieldAction(r.id, "amount", v); refresh(); } }} />
                     <span className="db-amount-suffix">€</span>
                   </div>
                   <div className="t-dim">{invByConcert[r.id] || "—"}</div>
@@ -197,8 +198,8 @@ export default function BaseDeDadesView({
                   }) : <span className="t-dim">—</span>}
                 </div>
                 <div className="db-amount-wrap">
-                  <input className="field-input db-cell-input db-amount-input" type="number" defaultValue={b.rate}
-                    onBlur={async (e) => { const v = parseFloat(e.target.value) || 0; if (v !== b.rate) { await updateBandFieldAction(b.id, "rate", v); refresh(); } }} />
+                  <NumberField className="field-input db-cell-input db-amount-input" value={b.rate} placeholder="0"
+                    onCommit={async (v) => { if (v !== b.rate) { await updateBandFieldAction(b.id, "rate", v); refresh(); } }} />
                   <span className="db-amount-suffix">€</span>
                 </div>
                 <div className="t-dim">{(b.members || []).length}</div>

@@ -48,6 +48,7 @@ import { normalize } from "@/lib/text";
 import { bandColor } from "@/lib/tags";
 import type { Person } from "@/lib/types";
 import { openPersonProfileAction } from "@/app/p/profile-actions";
+import DeleteButton from "@/components/DeleteButton";
 
 // Icones per als botons rodons de capçalera de l'equip (edita, afegeix) —
 // sols icona, sense text, amb el títol com a tooltip. ICON_MAIL i
@@ -1546,18 +1547,18 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
                   <button type="button" className="btn-outline" disabled={teamBusy} onClick={moveTeamPersonToBackups}>
                     {teamBusy ? "Un moment…" : "Passa a suplent de confiança"}
                   </button>
-                  <button type="button" className="btn-danger-outline" disabled={teamBusy} onClick={() => setTeamStep("remove")}>Treu del grup</button>
+                  <DeleteButton disabled={teamBusy} onClick={() => setTeamStep("remove")}>Eliminar del grup</DeleteButton>
                   <button type="button" className="link-btn" disabled={teamBusy} onClick={() => setTeamTarget(null)}>Cancel·la</button>
                 </div>
               </>
             ) : (
               <>
                 <div className="cf-confirm-message">
-                  Segur que vols treure <strong>{teamTarget.person.name}</strong> del grup? Deixarà de veure el grup.
+                  Segur que vols eliminar <strong>{teamTarget.person.name}</strong> del grup? Deixarà de veure el grup.
                 </div>
                 <div className="modal-actions cf-confirm-actions">
                   <button type="button" className="btn-outline" disabled={teamBusy} onClick={() => setTeamStep("choose")}>Enrere</button>
-                  <button type="button" className="btn-danger-outline" disabled={teamBusy} onClick={removeTeamPerson}>{teamBusy ? "Un moment…" : "Treu del grup"}</button>
+                  <button type="button" className="btn-danger-outline" disabled={teamBusy} onClick={removeTeamPerson}>{teamBusy ? "Un moment…" : "Eliminar del grup"}</button>
                 </div>
               </>
             )}
