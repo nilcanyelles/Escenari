@@ -57,6 +57,8 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import BackLink from "@/components/BackLink";
 import { TimeField } from "@/components/WheelPicker";
 import DeleteButton from "@/components/DeleteButton";
+import NumberField from "@/components/NumberField";
+import { compactNames } from "@/lib/names";
 
 const STATUS_CYCLE = ["pendent", "reservat", "confirmat", "cancel·lat"];
 const EVENT_KINDS = ["bolo", "assaig", "reunio", "premsa", "altre"] as const;
@@ -532,7 +534,6 @@ export default function ConcertDetailView({
   // Imports canviats a la taula: el nou es veu (i es compta) a l'acte, sense
   // esperar que torni del servidor.
   const [expenseAmounts, setExpenseAmounts] = useState<Record<string, number>>({});
-  const [expenseDraft, setExpenseDraft] = useState<{ id: string; value: string } | null>(null);
   useEffect(() => {
     setExpenseAmounts((prev) => {
       const left = Object.entries(prev).filter(([id, v]) => expenseList.some((t) => t.id === id && t.amount !== v));
@@ -569,9 +570,7 @@ export default function ConcertDetailView({
     router.refresh();
   }
   // En sortir de la casella (o amb Retorn). Buida o a zero, torna a l'import que hi havia.
-  async function commitExpenseAmount(t: Transaction) {
-    const amount = expenseDraft?.id === t.id ? parseInt(expenseDraft.value, 10) || 0 : 0;
-    setExpenseDraft(null);
+  async function commitExpenseAmount(t: Transaction, amount: number) {
     if (amount <= 0 || amount === t.amount) return;
     setExpenseAmounts((prev) => ({ ...prev, [t.id]: amount }));
     setExpenseSaving(true);
@@ -1356,6 +1355,7 @@ export default function ConcertDetailView({
   const splitPct = (v: number) => (sharedNet ? (v / sharedNet) * 100 : 0);
   // Qui és crew (o hi va en lloc seu); qui també és músic compta com a músic.
   const crewNames = new Set(crew.filter((m) => !members.some((x) => x.name === m.name)).map((m) => (attendance[m.name] === "no" ? substitutes[m.name] || "" : m.name)));
+  const compactName = compactNames(bandNames); // al mòbil, «Maria P.»
   function splitRow(name: string, o: {
     color: string; detail: string; amount: number | undefined; pct: number; tick?: boolean; picture: React.ReactNode;
     onAmount: (v: number) => void; onPct: (v: number) => void; onDone?: () => void;
@@ -1365,13 +1365,13 @@ export default function ConcertDetailView({
         <span className="cd-payout-dot" style={{ background: o.color }}></span>
         {o.picture}
         <span className="cd-split-name">
-          <span>{name}{o.tick && <VerifiedTick size={12} />}</span>
+          <span><span className="cd-wide-only">{name}</span><span className="cd-narrow-only" title={name}>{compactName(name)}</span>{o.tick && <VerifiedTick size={12} />}</span>
           {o.detail && <small>{o.detail}</small>}
         </span>
-        <label className="cd-split-num"><input type="number" min={0} step={0.01} inputMode="decimal" className="field-input cd-payout-input" aria-label={`Import de ${name}`} placeholder="0"
-          value={o.amount ?? ""} onChange={(e) => o.onAmount(parseFloat(e.target.value) || 0)} onBlur={o.onDone} /><span>€</span></label>
-        <label className="cd-split-num pct"><input type="number" min={0} inputMode="decimal" className="field-input cd-payout-pct-input" aria-label={`Percentatge de ${name}`} placeholder="0"
-          value={Math.round(o.pct * 10) / 10} onChange={(e) => o.onPct(parseFloat(e.target.value) || 0)} onBlur={o.onDone} /><span>%</span></label>
+        <label className="cd-split-num"><NumberField decimals={2} className="field-input cd-payout-input" aria-label={`Import de ${name}`} placeholder="0"
+          value={o.amount} onChange={o.onAmount} onBlur={o.onDone} /><span>€</span></label>
+        <label className="cd-split-num pct"><NumberField decimals={1} className="field-input cd-payout-pct-input" aria-label={`Percentatge de ${name}`} placeholder="0"
+          value={o.pct} onChange={o.onPct} onBlur={o.onDone} /><span>%</span></label>
       </div>
     );
   }
@@ -1537,7 +1537,7 @@ export default function ConcertDetailView({
             <div className="cd-f">
               <label className="cd-flabel" htmlFor="cd-f-amount">Import (sense IVA)</label>
               <div className="cd-money">
-                <input id="cd-f-amount" type="number" inputMode="decimal" className="field-input" value={cf.amount} onChange={(e) => setField("amount", e.target.value)} />
+                <NumberField id="cd-f-amount" showZero className="field-input" value={cf.amount} onChange={(_, text) => setField("amount", text)} />
                 <span aria-hidden="true">€</span>
               </div>
             </div>
@@ -1913,12 +1913,8 @@ export default function ConcertDetailView({
                       </span>
                     </div>
                     <label className={"cd-split-num" + (payer === "altre" ? " t-dim" : "")}>
-                      <input type="number" min={0} step={1} inputMode="numeric" className="field-input cd-payout-input" title="Canvia l'import" aria-label={`Import de ${t.category}`}
-                        value={expenseDraft?.id === t.id ? expenseDraft.value : t.amount}
-                        onFocus={(e) => e.target.select()}
-                        onChange={(e) => setExpenseDraft({ id: t.id, value: e.target.value })}
-                        onBlur={() => commitExpenseAmount(t)}
-                        onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+                      <NumberField className="field-input cd-payout-input" title="Canvia l'import" aria-label={`Import de ${t.category}`}
+                        value={t.amount} onFocus={(e) => e.target.select()} onCommit={(v) => commitExpenseAmount(t, v)} />
                       <span>€</span>
                     </label>
                     <button type="button" className="rs-param-btn danger" title="Elimina la despesa" aria-label={`Elimina la despesa ${t.category}`} onClick={() => removeExpense(t.id)}>✕</button>
@@ -1936,7 +1932,7 @@ export default function ConcertDetailView({
               <datalist id="cd-expense-kinds">{["Peatges", "Gasolina", "Dietes", "Lloguer", "Hotel"].map((k) => <option key={k} value={k} />)}</datalist>
             </label>
             <label className="cd-f"><span className="cd-flabel">Import (€)</span>
-              <input type="number" min={0} inputMode="numeric" className="field-input cd-payout-input" placeholder="0" value={expenseForm.amount} onChange={(e) => setExpenseForm({ ...expenseForm, amount: e.target.value })} />
+              <NumberField className="field-input cd-payout-input" placeholder="0" value={expenseForm.amount} onChange={(_, amount) => setExpenseForm({ ...expenseForm, amount })} />
             </label>
             <div className="cd-f cd-exp-who"><span className="cd-flabel">Qui ho paga</span>
               <div className="cd-seg" role="group" aria-label="Qui ho paga">

@@ -12,6 +12,7 @@ import { useMapsLink, type ReadMapsLink } from "@/components/useMapsLink";
 import type { LinkPlace } from "@/lib/maps-link";
 import { TimeField } from "@/components/WheelPicker";
 import { roundHour } from "@/lib/wheel";
+import NumberField from "@/components/NumberField";
 
 export type RsSection = "lloc" | "contacts" | "schedule" | "hospitalitat" | "tecnic";
 export type RsDragInfo = { section: RsSection; index: number };
@@ -621,11 +622,11 @@ type FieldRowContext = {
 function VehicleCountField({ item, ctx, onChange }: { item: LlocItem; ctx: FieldRowContext; onChange: (patch: Partial<LlocItem>) => void }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0, flexWrap: "wrap" }}>
-      <input
-        className="field-input rs-vehicle-count-input" type="number" min={0} placeholder="N."
+      <NumberField
+        className="field-input rs-vehicle-count-input" showZero placeholder="N."
         title="Quants vehicles calen (normalment entre 1 i 5)" aria-label="Número de vehicles"
         value={item.value}
-        onChange={(e) => onChange({ value: e.target.value })}
+        onChange={(_, value) => onChange({ value })}
       />
       <VehicleChips vehicles={ctx.vehicles} plates={item.plates || ""} onChange={(plates) => onChange({ plates })} readOnly={ctx.vehiclesEditable === false} />
     </div>

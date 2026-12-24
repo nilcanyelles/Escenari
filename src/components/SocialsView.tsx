@@ -12,6 +12,7 @@ import { saveSocialSettingsAction, saveManualSocialStatsAction, refreshBandSocia
 import { InstagramIcon, YoutubeIcon, TiktokIcon, SpotifyIcon } from "@/components/SocialIcons";
 import PlanLock from "@/components/PlanLock";
 import type { BillingInfo } from "@/lib/plans";
+import NumberField from "@/components/NumberField";
 
 // Pàgina de xarxes socials del grup: per a cada plataforma, l'enllaç, si
 // se'n fa seguiment i les xifres (llegides soles de la pàgina pública de
@@ -243,10 +244,9 @@ export default function SocialsView({ band, snapshots: initialSnapshots, today, 
                       {m.label}
                       {p === "instagram" ? <span className="sx-manual-badge">manual</span> : isAuto(p) && <span className="sx-auto">auto</span>}
                     </span>
-                    <input
-                      className="field-input compact-field" type="number" min={0} placeholder="—"
-                      value={stats[m.key] ?? ""}
-                      onChange={(e) => setManual(m.key, e.target.value === "" ? undefined : Number(e.target.value))}
+                    <NumberField
+                      className="field-input compact-field" decimals={2} showZero placeholder="—"
+                      value={stats[m.key]} onChange={(v, text) => setManual(m.key, text === "" ? undefined : v)}
                     />
                     <Delta current={stats[m.key]} prev={previousMonthValue(snapshots, m.key, today)} />
                   </div>

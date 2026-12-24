@@ -12,6 +12,7 @@ import RouteSheetEditor from "@/components/RouteSheetEditor";
 import ShareStoryModal from "@/components/ShareStoryModal";
 import WhatsappShareModal from "@/components/WhatsappShareModal";
 import DeleteButton from "@/components/DeleteButton";
+import NumberField from "@/components/NumberField";
 
 type Cf = {
   bandId: string;
@@ -540,7 +541,7 @@ export default function ConcertModal({
                 </div>
                 <div className="form-row">
                   <div><label className="form-label">Colla/Festa</label><input className="field-input form-field" type="text" value={cf.festaEntitat} onChange={(e) => setCf((prev) => ({ ...prev, festaEntitat: e.target.value }))} /></div>
-                  <div><label className="form-label">Catxet (€)</label><input className="field-input form-field" type="text" inputMode="numeric" value={cf.amount} onChange={(e) => setCf((prev) => ({ ...prev, amount: e.target.value }))} /></div>
+                  <div><label className="form-label">Catxet (€)</label><NumberField className="field-input form-field" placeholder="0" value={cf.amount} onChange={(_, amount) => setCf((prev) => ({ ...prev, amount }))} /></div>
                 </div>
                 <div className="form-row">
                   <div>

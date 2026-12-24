@@ -12,6 +12,7 @@ import { saveRiderAction } from "@/app/(app)/grup/material-actions";
 import SpecularButton from "@/components/SpecularButton";
 import ContactAutocomplete from "@/components/ContactAutocomplete";
 import DeleteButton from "@/components/DeleteButton";
+import NumberField from "@/components/NumberField";
 
 let idCounter = 0;
 function nextId(): string {
@@ -276,12 +277,12 @@ function StageCanvas({ stage, onChange, onItemAdded }: {
       <div className="studio-canvas-col">
         <div className="studio-stage-controls">
           <label>Amplada
-            <input type="number" min={2} max={30} step={0.5} className="field-input compact-field studio-dim" value={stage.widthM}
-              onChange={(e) => onChange({ ...stage, widthM: parseFloat(e.target.value) || 8 })} /> m
+            <NumberField decimals={2} className="field-input compact-field studio-dim" value={stage.widthM}
+              onChange={(v) => { if (v >= 2) onChange({ ...stage, widthM: Math.min(30, v) }); }} /> m
           </label>
           <label>Fons
-            <input type="number" min={2} max={20} step={0.5} className="field-input compact-field studio-dim" value={stage.depthM}
-              onChange={(e) => onChange({ ...stage, depthM: parseFloat(e.target.value) || 6 })} /> m
+            <NumberField decimals={2} className="field-input compact-field studio-dim" value={stage.depthM}
+              onChange={(v) => { if (v >= 2) onChange({ ...stage, depthM: Math.min(20, v) }); }} /> m
           </label>
           {selectedItem && (
             <div className="studio-sel-tools">
