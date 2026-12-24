@@ -1442,8 +1442,8 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .glow-cta:hover { transform: translateY(-1px); box-shadow: 0 14px 34px -8px oklch(0.6 0.27 330 / 0.75); }
 .glow-cta:active { transform: translateY(0); }
 .glow-cta:focus-visible { outline: 2px solid oklch(0.75 0.2 330); outline-offset: 2px; }
-/* «+ Nou esdeveniment» a Esdeveniments: rodó i fix a dalt a la dreta
-   (vegeu FloatingSlot a ConcertsView). El forat a la barra li guarda lloc. */
+/* «Nou esdeveniment» a Esdeveniments: rodó i fix a dalt a la dreta (vegeu
+   NewEventTrigger a ConcertsView). El forat a la barra li guarda lloc. */
 .ev-fab-slot { display: inline-block; width: 48px; height: 48px; flex: none; margin-left: auto; }
 .ev-fab-wrap { position: fixed; z-index: 15; }
 /* Selector «Esdeveniments | Rutes i gires», a dalt de les dues vistes. */
@@ -8601,6 +8601,7 @@ button.te-place:hover b { color: var(--accent-text); }
   .concerts-list .t-row.ccols .row-delete-btn { color: oklch(0.94 0.006 290); /* sempre-fosc */ }
   /* On no et convoquen: apagada, però que es continuï llegint. */
   .concerts-list .t-row-not-convoked { filter: grayscale(0.9); opacity: 0.78; }
+  :root[data-theme="light"] .concerts-list .t-row-not-convoked { opacity: 0.9; }
 }
 
 /* La llegenda del mapa ampliat: què vol dir cada color de línia. */
@@ -8694,9 +8695,6 @@ button.te-place:hover b { color: var(--accent-text); }
 .ev-filters-done { color: oklch(0.99 0.01 330); background: linear-gradient(135deg, oklch(0.66 0.25 330), oklch(0.58 0.23 295)); }
 @media (max-width: 640px) {
   .ev-search-row { flex-basis: 100%; }
-  /* Al mòbil, tot en una fila: cercador, «Filtres» i el «+» a la dreta. */
-  .concerts-filterbar { flex-wrap: nowrap; }
-  .concerts-filterbar .ev-search-row { flex: 1 1 0; }
   .ev-filters-pop.sheet .ev-chip { min-height: 40px; font-size: 14px; }
   .ev-filters-pop.sheet .ev-filters-chips.one-line .ev-chip { font-size: clamp(11px, 3.4vw, 13px); }
   .ev-filters-pop.sheet .ev-filters-foot button { height: 44px; flex: 1; justify-content: center; }
@@ -8869,13 +8867,24 @@ button.te-place:hover b { color: var(--accent-text); }
 .glow-cta.ev-fab svg { width: 18px; height: 18px; }
 .concerts-filterbar .ev-filters-btn { height: 34px; }
 @media (max-width: 640px) {
-  .glow .concerts-filterbar { padding: 3px 3px 3px 10px; border-radius: 999px; }
+  /* Al mòbil la bombolla és només la del cercador, amb «Filtres» a la dreta
+     del tot; a sota, «+ Nou» a tota l'amplada (si es pot crear). */
+  .glow .concerts-filterbar { padding: 0; border: 0; border-radius: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; margin-bottom: 4px; }
+  .concerts-filterbar .ev-search-row { padding: 3px 4px 3px 10px; border-radius: 999px; background: oklch(1 0 0 / 0.04); border: 1px solid oklch(1 0 0 / 0.09); }
   .glow .concerts-filterbar .input.search { padding-top: 4px; padding-bottom: 4px; }
-  .ev-fab-slot, .glow-cta.ev-fab { width: 34px; height: 34px; }
-  .glow-cta.ev-fab svg { width: 16px; height: 16px; }
+  .ev-fab-slot { display: block; width: 100%; height: 48px; margin: 0; }
+  .glow-cta.ev-new-big { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 100%; padding: 0 20px; font-size: 16.5px; }
+  .glow-cta.ev-new-big svg { width: 19px; height: 19px; }
+  .glow-cta.ev-fab { width: 44px; height: 44px; }
+  .glow-cta.ev-fab svg { width: 20px; height: 20px; }
+  .ev-fab-wrap.in { animation: ev-fab-in .2s cubic-bezier(0.16, 1, 0.3, 1); }
   /* Al mòbil, «Filtres» és una rodoneta amb només la icona. */
-  .concerts-filterbar .ev-filters-btn { position: relative; width: 28px; height: 28px; padding: 0; justify-content: center; gap: 0; }
-  .concerts-filterbar .ev-filters-btn svg { width: 14px; height: 14px; }
+  .concerts-filterbar .ev-filters-btn { position: relative; width: 32px; height: 32px; padding: 0; justify-content: center; gap: 0; }
+  /* La rodona es toca també pel voltant (44 px). */
+  .concerts-filterbar .ev-filters-btn::after { content: ""; position: absolute; inset: -6px; }
+  .concerts-filterbar .ev-filters-btn svg { width: 15px; height: 15px; }
+  /* Amb algun filtre posat, plena de color i amb el número. */
+  .concerts-filterbar .ev-filters-btn.on { color: oklch(0.99 0.01 330); border-color: transparent; background: linear-gradient(135deg, oklch(0.66 0.25 330), oklch(0.58 0.23 295)); }
   /* Només l'exemple: el que s'escriu continua a 16 px (l'iPhone no hi amplia). */
   .glow .concerts-filterbar .input.search::placeholder { font-size: clamp(11px, 3.2vw, 12.5px); letter-spacing: -0.01em; }
   .glow .concerts-filterbar .input.search { padding-left: 4px; padding-right: 0; }
@@ -8883,7 +8892,10 @@ button.te-place:hover b { color: var(--accent-text); }
   .concerts-filterbar .input.search:placeholder-shown::-webkit-search-cancel-button { display: none; }
   .concerts-filterbar .ev-filters-label { display: none; }
   .concerts-filterbar .ev-filters-count { position: absolute; top: -4px; right: -4px; min-width: 17px; height: 17px; padding: 0 4px; font-size: 10.5px; }
+  .concerts-filterbar .ev-filters-btn.on .ev-filters-count { color: var(--bg-deep); background: var(--text); }
 }
+@keyframes ev-fab-in { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ev-fab-wrap.in { animation: none; } }
 
 /* Horaris amb columna de Comentaris (fitxa del bolo). */
 .rs-phase-row.with-notes, .rs-phase-header.with-notes { grid-template-columns: 18px 1.2fr 0.7fr 0.7fr 1.6fr auto; }

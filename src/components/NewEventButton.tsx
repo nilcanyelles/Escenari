@@ -30,10 +30,10 @@ const KINDS: { kind: "bolo" | "assaig" | "reunio" | "altre" | "premsa"; label: s
 // "+ Nou esdeveniment": primer es tria el tipus. Un bolo obre la fitxa
 // completa; assaig/reunió/altre es creen en un moment des d'un popup amb
 // data, convidats i repetició estil Google Calendar.
-export default function NewEventButton({ bands, selectedBandId = "", allowBolo = true, defaultDate, detailBase = "/concerts", round = false, onImport }: {
+export default function NewEventButton({ bands, selectedBandId = "", allowBolo = true, defaultDate, detailBase = "/concerts", trigger, onImport }: {
   bands: Band[];
   onImport?: () => void; // afegeix «Importa Excel» al final del menú
-  round?: boolean; // botó rodó només amb el «+» (pestanya Esdeveniments)
+  trigger?: (open: () => void) => React.ReactNode; // un altre botó per obrir-lo (pestanya Esdeveniments)
   selectedBandId?: string;
   allowBolo?: boolean; // els músics amb permís creen assajos/reunions, no bolos
   defaultDate?: string;
@@ -99,6 +99,8 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
     if (created) openEvent(router, `${detailBase}/${created.id}`, created);
   }
 
+  function openKinds() { setDate(defaultDate || todayStr); setStep("kind"); }
+
   async function chooseKind(k: "bolo" | "assaig" | "reunio" | "altre" | "premsa") {
     if (k === "bolo") {
       // Amb més d'un grup i cap de preseleccionat, primer cal triar a
@@ -130,14 +132,7 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
 
   return (
     <>
-      {round ? (
-        <button className="glow-cta ev-fab" aria-label="Nou esdeveniment" title="Nou esdeveniment"
-          onClick={() => { setDate(defaultDate || todayStr); setStep("kind"); }}>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-        </button>
-      ) : (
-        <button className="glow-cta" onClick={() => { setDate(defaultDate || todayStr); setStep("kind"); }}>+ Nou esdeveniment</button>
-      )}
+      {trigger ? trigger(openKinds) : <button className="glow-cta" onClick={openKinds}>+ Nou esdeveniment</button>}
 
       {/* «Nou esdeveniment»: mateix format que triar el transport d'un
           vehicle nou a una ruta — fitxes amb icona i nom, sense explicacions. */}

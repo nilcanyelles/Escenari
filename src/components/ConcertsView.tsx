@@ -40,14 +40,16 @@ function AttTooltipPortal() {
 // la llum hi caigui de veres sigui quina sigui la mida de la finestra). No tapa
 // res: tot es pot clicar, i al primer clic o tecla la pàgina s'il·lumina.
 const SPOT_MARGIN = 14;
-// Botó que no es mou de la pantalla: té el seu lloc a la barra de filtres
-// (a la dreta), i en fer scroll es queda enganxat a dalt a la dreta, just
-// sota la capçalera. Es dibuixa a <body> perquè cap contenidor amb
-// transform/filtre li canviï la referència del «fixed».
-function FloatingSlot({ slotRef, children }: { slotRef: React.RefObject<HTMLSpanElement>; children: React.ReactNode }) {
-  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
+// El botó de crear. A l'ordinador, rodó i sempre a la vista: té el seu lloc a
+// la barra de filtres i, en baixar, es queda a dalt a la dreta, just sota la
+// capçalera. Al mòbil, gran i amb «+ Nou» a sota del cercador; quan ja no es
+// veu, queda el rodó a la mateixa cantonada. El rodó es dibuixa a <body> perquè
+// cap contenidor amb transform/filtre li canviï la referència del «fixed».
+function NewEventTrigger({ slotRef, open }: { slotRef: React.RefObject<HTMLSpanElement>; open: () => void }) {
+  const [pos, setPos] = useState<{ top: number; right: number; phone: boolean; away: boolean } | null>(null);
   useEffect(() => {
     let raf = 0;
+    const phoneQuery = window.matchMedia("(max-width: 640px)");
     const place = () => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
@@ -59,8 +61,9 @@ function FloatingSlot({ slotRef, children }: { slotRef: React.RefObject<HTMLSpan
           const h = document.querySelector<HTMLElement>(sel);
           if (h && getComputedStyle(h).display !== "none") headerBottom = Math.max(headerBottom, h.getBoundingClientRect().bottom);
         }
-        const vw = document.documentElement.clientWidth;
-        setPos({ top: Math.max(r.top, Math.max(0, headerBottom) + 12), right: Math.max(12, vw - r.right) });
+        const vw = document.documentElement.clientWidth, phone = phoneQuery.matches, corner = Math.max(0, headerBottom) + 12;
+        const next = { top: phone ? corner : Math.max(r.top, corner), right: Math.max(12, vw - r.right), phone, away: r.bottom < headerBottom + 10 };
+        setPos((p) => (p && p.top === next.top && p.right === next.right && p.phone === next.phone && p.away === next.away ? p : next));
       });
     };
     place();
@@ -75,10 +78,18 @@ function FloatingSlot({ slotRef, children }: { slotRef: React.RefObject<HTMLSpan
       ro.disconnect();
     };
   }, [slotRef]);
+  const plus = <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>;
   return (
     <>
-      <span ref={slotRef} className="ev-fab-slot" aria-hidden="true" />
-      {pos && createPortal(<div className="ev-fab-wrap" style={{ top: pos.top, right: pos.right }}>{children}</div>, document.body)}
+      <span ref={slotRef} className="ev-fab-slot">
+        {pos?.phone && (
+          <button type="button" className="glow-cta ev-new-big" aria-label="Nou esdeveniment" aria-hidden={pos.away || undefined} tabIndex={pos.away ? -1 : undefined} onClick={open}>{plus}Nou</button>
+        )}
+      </span>
+      {pos && (!pos.phone || pos.away) && createPortal(
+        <div className={"ev-fab-wrap" + (pos.phone ? " in" : "")} style={{ top: pos.top, right: pos.right }}>
+          <button type="button" className="glow-cta ev-fab" aria-label="Nou esdeveniment" title="Nou esdeveniment" onClick={open}>{plus}</button>
+        </div>, document.body)}
     </>
   );
 }
@@ -666,12 +677,10 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
           />
         </div>
         {canCreate && (
-          <FloatingSlot slotRef={newEventBtnRef}>
-            <NewEventButton round
-              // Importar, dins del menú del «+». Al músic, només als grups on és Admin.
-              onImport={isMgr || importBands.length > 0 ? () => setImportOpen(true) : undefined}
-              bands={creatableBands ?? bands} selectedBandId={selectedBandId} allowBolo={allowBolo ?? isMgr} defaultDate={today} detailBase={detailBase} />
-          </FloatingSlot>
+          <NewEventButton trigger={(open) => <NewEventTrigger slotRef={newEventBtnRef} open={open} />}
+            // Importar, dins del menú del «+». Al músic, només als grups on és Admin.
+            onImport={isMgr || importBands.length > 0 ? () => setImportOpen(true) : undefined}
+            bands={creatableBands ?? bands} selectedBandId={selectedBandId} allowBolo={allowBolo ?? isMgr} defaultDate={today} detailBase={detailBase} />
         )}
         {canCreate && concerts.length === 0 && <EmptySpotlight targetRef={newEventBtnRef} />}
       </div>
