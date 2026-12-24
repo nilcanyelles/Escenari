@@ -16,12 +16,14 @@ export async function copyText(text: string | Promise<string>): Promise<boolean>
   try { return document.execCommand("copy"); } catch { return false; } finally { box.remove(); }
 }
 
-// Obre la finestra ara i hi posa l'adreça quan se sap. Si el navegador no en
-// deixa obrir cap, hi va des d'aquesta mateixa.
-export function openLater(): { go: (url: string) => void; cancel: () => void } {
-  const w = window.open("", "_blank");
-  return {
-    go: (url) => { if (w && !w.closed) { w.opener = null; w.location.href = url; } else window.location.href = url; },
-    cancel: () => w?.close(),
-  };
+// Obre una adreça en una finestra nova. Si encara no se sap, obre la finestra ara
+// i l'hi posa després. Si el navegador no en deixa obrir cap, hi va des d'aquesta.
+export async function openUrl(url: string | Promise<string>): Promise<void> {
+  const w = window.open(typeof url === "string" ? url : "", "_blank");
+  if (w) w.opener = null;
+  if (typeof url === "string") { if (!w) window.location.href = url; return; }
+  try {
+    const u = await url;
+    if (w && !w.closed) w.location.href = u; else window.location.href = u;
+  } catch (e) { w?.close(); throw e; }
 }

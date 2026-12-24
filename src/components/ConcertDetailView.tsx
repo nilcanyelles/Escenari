@@ -11,7 +11,7 @@ import Link from "next/link";
 import Dropdown from "@/components/Dropdown";
 import { CONCERT_TABS } from "@/lib/event-preview";
 import type { Band, Concert, CompanyInfo, ClientDetails, Contact, Formation } from "@/lib/types";
-import { formatCurrency, formatDate, formatDateFull, formatDateLong, capitalize, statusColors, pad2, formatConcertTimePhrase } from "@/lib/format";
+import { formatCurrency, formatDate, formatDateFull, capitalize, statusColors, pad2 } from "@/lib/format";
 import { bandColor, personPhotoDataUri, instrumentsFor, instrumentIconFor } from "@/lib/tags";
 import { instrumentIconKey } from "@/lib/instruments";
 import { InstrumentIcon } from "@/components/InstrumentPicker";
@@ -29,9 +29,7 @@ import { saveConcertAction, setVenuePointAction, savePayoutsAction, setConcertKi
 import { upsertClientDetailsAction } from "@/app/(app)/base-de-dades/actions";
 import { ALL_SHARE_SECTIONS, SHARE_SECTION_LABELS } from "@/lib/share-sections";
 import { CheckedAddressField, MapsCheckButton, TickCrossButtons, type RsSection } from "@/components/RouteSheetFields";
-import { createAttendanceLinkAction, listAttendanceLinkConcertsAction } from "@/app/conf/actions";
-import AttendanceLinkModal, { type AttendanceLinkIntent } from "@/components/AttendanceLinkModal";
-import type { AttendanceLinkConcert } from "@/app/conf/actions";
+import ConvocatoriaShare from "@/components/ConvocatoriaShare";
 import { publishBackupRequestAction, setBackupRequestStatusAction, saveDefaultPayoutSplitAction, respondBackupApplicationAction } from "@/app/(app)/grup/actions";
 import { calledPeople, callupSize, excludedAfterFormation, excludedNames } from "@/lib/callup";
 import { defaultShare, shareOut } from "@/lib/payouts";
@@ -546,58 +544,9 @@ export default function ConcertDetailView({
   // tenien entre ells si ja n'hi havia).
   const [editedPayoutNames, setEditedPayoutNames] = useState<Set<string>>(new Set());
 
-  // ---- Comparteix per confirmar (assistència) ----
-  const [attToken, setAttToken] = useState(concert.attToken || "");
-  const [attBusy, setAttBusy] = useState(false);
-  const [attCopied, setAttCopied] = useState(false);
-
-  // Pregunta "per a quins concerts?" (AttendanceLinkModal) — només si el
-  // grup té més concerts propers a part d'aquest; si no, l'enllaç d'aquest
-  // concert es crea (o es recupera) directament.
-  const [attModal, setAttModal] = useState<{ intent: AttendanceLinkIntent; others: AttendanceLinkConcert[] } | null>(null);
-
   // ---- Eliminar l'esdeveniment sencer (zona de perill, al peu) ----
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
-
-  function attWaText(url: string, multi: boolean): string {
-    if (multi) {
-      const what = concert.kind === "assaig" ? "propers assajos" : concert.kind === "reunio" ? "properes reunions" : concert.kind === "premsa" ? "properes accions de premsa" : "propers bolos";
-      return `Hola! Confirmeu si sereu als ${what} de ${concert.bandName}: ${url}`;
-    }
-    return `Hola! Confirmeu si sereu al ${concert.kind === "assaig" ? "assaig" : concert.kind === "reunio" ? "la reunió" : concert.kind === "premsa" ? "l'acció de premsa" : "bolo"} de ${concert.bandName} el ${capitalize(formatDateFull(concert.date))}${concert.city ? " a " + concert.city.split(",")[0] : ""}: ${url}`;
-  }
-
-  async function runAttIntent(intent: AttendanceLinkIntent, token: string, multi: boolean) {
-    const url = `${window.location.origin}/conf/${token}`;
-    if (intent === "copy") {
-      await navigator.clipboard.writeText(url);
-      setAttCopied(true);
-      window.setTimeout(() => setAttCopied(false), 1600);
-    } else if (intent === "wa") {
-      window.open(`https://wa.me/?text=${encodeURIComponent(attWaText(url, multi))}`, "_blank");
-    } else {
-      window.open(url, "_blank");
-    }
-  }
-
-  async function startAtt(intent: AttendanceLinkIntent) {
-    if (attBusy) return;
-    setAttBusy(true);
-    try {
-      const list = await listAttendanceLinkConcertsAction(concert.id);
-      const others = list.filter((c) => c.id !== concert.id);
-      if (others.length === 0) {
-        let t = attToken;
-        if (!t) { t = (await createAttendanceLinkAction(concert.id)).token; setAttToken(t); }
-        await runAttIntent(intent, t, false);
-      } else {
-        setAttModal({ intent, others });
-      }
-    } finally {
-      setAttBusy(false);
-    }
-  }
 
   // ---- Riders del bolo (se'n pot triar més d'un) ----
   const [riderIds, setRiderIds] = useState<string[]>(() => (concert.riderIds ?? (concert.riderId ? [concert.riderId] : [])).filter((id) => riders.some((r) => r.id === id)));
@@ -1595,34 +1544,7 @@ export default function ConcertDetailView({
           </section>
         )}
 
-        {/* Comparteix per confirmar */}
-        {members.length > 0 && (
-          <div className="cd-fbox cfm-share-box">
-            <div>
-              <div className="cd-subtitle" style={{ marginBottom: 4 }}>Comparteix per confirmar</div>
-              <div className="t-dim" style={{ fontSize: 12.5 }}>
-                Un enllaç per al grup: cada músic es marca, entra amb el seu compte i confirma si hi serà —
-                per a aquest concert o per a uns quants de propers alhora.
-                Qui no tingui compte se&apos;l crea en un moment i queda vinculat al grup.
-              </div>
-            </div>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-              <button type="button" className="btn-save cd-send-convocatoria-btn" disabled={attBusy} onClick={() => startAtt("wa")}>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
-                {attBusy ? "Creant…" : "Enviar convocatòria"}
-              </button>
-              <button type="button" className="btn-outline cd-copy-link-btn" disabled={attBusy} onClick={() => startAtt("copy")}>
-                {attCopied ? (
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                ) : (
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
-                )}
-                {attCopied ? "Copiat ✓" : "Copia l'enllaç"}
-              </button>
-              <button type="button" className="link-btn" disabled={attBusy} onClick={() => startAtt("open")}>Obre</button>
-            </div>
-          </div>
-        )}
+        {members.length > 0 && <ConvocatoriaShare concert={concert} />}
       </div>
       )}
 
@@ -1970,18 +1892,6 @@ export default function ConcertDetailView({
       )}
       {rsPreviewOpen && (
         <RouteSheetPreview concert={concert} onClose={() => setRsPreviewOpen(false)} onEdit={() => setRsPreviewOpen(false)} />
-      )}
-      {attModal && (
-        <AttendanceLinkModal
-          concert={concert} others={attModal.others} intent={attModal.intent}
-          onClose={() => setAttModal(null)}
-          onDone={(token, multi) => {
-            const intent = attModal.intent;
-            if (!multi) setAttToken(token);
-            setAttModal(null);
-            void runAttIntent(intent, token, multi);
-          }}
-        />
       )}
     </div>
   );

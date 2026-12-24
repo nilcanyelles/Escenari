@@ -16,7 +16,7 @@ export function ShareButton({ icon, label, done = "", tone = "", disabled, onCli
   );
 }
 
-export type InfoRow = { icon: IconName; title: string; text: string };
+export type InfoRow = { icon: IconName; title?: string; text: string };
 
 // La «i» del costat d'un títol: l'explicació, en unes quantes files curtes.
 export function InfoButton({ title, rows }: { title: string; rows: InfoRow[] }) {
@@ -27,7 +27,7 @@ export function InfoButton({ title, rows }: { title: string; rows: InfoRow[] }) 
       {open && (
         <Sheet alone title={title} onClose={() => setOpen(false)}>
           <ul className="sh-tips">
-            {rows.map((r) => <li key={r.title}><span className="sh-tip-ico"><Icon name={r.icon} /></span><div><b>{r.title}</b><p>{r.text}</p></div></li>)}
+            {rows.map((r) => <li key={r.text} className={r.title ? undefined : "plain"}><span className="sh-tip-ico"><Icon name={r.icon} /></span><div>{r.title && <b>{r.title}</b>}<p>{r.text}</p></div></li>)}
           </ul>
           <div className="te-sheet-foot"><button type="button" className="btn-save" onClick={() => setOpen(false)}>Entesos</button></div>
         </Sheet>

@@ -7,8 +7,8 @@ import { KIND_META } from "@/components/CalendariView";
 import { createAttendanceLinkAction, type AttendanceLinkConcert } from "@/app/conf/actions";
 import { normalize } from "@/lib/text";
 
-export type AttendanceLinkIntent = "wa" | "copy" | "open";
-const INTENT_LABEL: Record<AttendanceLinkIntent, string> = { wa: "Envia per WhatsApp", copy: "Copia l'enllaç", open: "Obre l'enllaç" };
+export type AttendanceLinkIntent = "wa" | "copy";
+const INTENT_LABEL: Record<AttendanceLinkIntent, string> = { wa: "Envia per WhatsApp", copy: "Copia l'enllaç" };
 
 function concertSub(c: { kind: string; festaEntitat: string; city: string; venue: string }): string {
   const kind = c.kind && c.kind !== "bolo" ? KIND_META[c.kind]?.label : "";
@@ -22,14 +22,16 @@ function concertSub(c: { kind: string; festaEntitat: string; city: string; venue
 // aquest concert, o aquest i altres de propers del grup (fins i tot "tots
 // els propers", que inclou els que s'afegeixin després). Només surt quan el
 // grup té més concerts propers a part d'aquest — si no, l'enllaç es crea
-// directament (vegeu startAtt a ConcertDetailView).
-export default function AttendanceLinkModal({ concert, others, intent, onClose, onDone }: {
+// directament (vegeu ConvocatoriaShare).
+export default function AttendanceLinkModal({ concert, others, intent, onClose, onLink }: {
   concert: Concert;
   // Altres concerts propers del grup (sense aquest), ordenats per data.
   others: AttendanceLinkConcert[];
   intent: AttendanceLinkIntent;
   onClose: () => void;
-  onDone: (token: string, multi: boolean) => void;
+  // Rep l'enllaç quan encara s'està creant: copiar i obrir WhatsApp s'han de
+  // demanar dins del mateix clic.
+  onLink: (token: Promise<string>, multi: boolean) => Promise<void>;
 }) {
   const [mode, setMode] = useState<"single" | "multi">("single");
   const [allFuture, setAllFuture] = useState(false);
@@ -59,10 +61,9 @@ export default function AttendanceLinkModal({ concert, others, intent, onClose, 
     setBusy(true);
     setError(null);
     try {
-      const { token } = await createAttendanceLinkAction(concert.id, multi ? { concertIds: Array.from(picked), allFuture } : undefined);
-      onDone(token, multi);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "No s'ha pogut crear l'enllaç.");
+      await onLink(createAttendanceLinkAction(concert.id, multi ? { concertIds: Array.from(picked), allFuture } : undefined).then((r) => r.token), multi);
+    } catch {
+      setError("No s'ha pogut crear l'enllaç. Torna-ho a provar.");
       setBusy(false);
     }
   }
@@ -71,7 +72,7 @@ export default function AttendanceLinkModal({ concert, others, intent, onClose, 
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal narrow" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
-          <div className="modal-title">Comparteix per confirmar</div>
+          <div className="modal-title">Compartir convocatòria</div>
           <button className="cf-head-close" title="Tancar" aria-label="Tancar" onClick={onClose}>✕</button>
         </div>
         <div className="modal-form">

@@ -14,7 +14,7 @@ import {
 } from "@/app/(app)/concerts/share-actions";
 import { capitalize, formatDate, formatDateFull, formatDateShort } from "@/lib/format";
 import { shareLinkCodeStatus, type ShareLink } from "@/lib/share-data";
-import { copyText } from "@/lib/share-out";
+import { copyText, openUrl } from "@/lib/share-out";
 import { cleanRecipient, followsContact, sameEmail, type Recipient } from "@/lib/share-recipient";
 import { SHARE_SECTION_ICON_TITLE, SHARE_SECTION_LABELS, shareSectionsLabel, type ShareSection } from "@/lib/share-sections";
 import type { Concert } from "@/lib/types";
@@ -152,7 +152,7 @@ function PromoterLink({ link: l, first, several, concert, contact, savedContact,
           </>}
         </div>
         <div className="sh-icons">
-          <ShareButton icon="whatsapp" tone="wa" label="Envia per WhatsApp" onClick={() => withCode(() => window.open(`https://wa.me/?text=${encodeURIComponent(text())}`, "_blank"))} />
+          <ShareButton icon="whatsapp" tone="wa" label="Envia per WhatsApp" onClick={() => withCode(() => void openUrl(`https://wa.me/?text=${encodeURIComponent(text())}`))} />
           <ShareButton icon="mail" label="Envia per correu" done={done === "enviat" ? "Enviat" : ""} onClick={() => withCode(mail)} />
           <ShareButton icon="external" label="Obre el formulari" onClick={() => window.open(url(), "_blank")} />
           <ShareButton icon="link" label="Copia l'enllaç" done={done === "copiat" ? "Copiat" : ""} onClick={() => withCode(copy)} />

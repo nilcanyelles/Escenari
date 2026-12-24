@@ -1111,7 +1111,6 @@ body:has(.event-preview) { overflow: hidden; }
   background: var(--accent); color: var(--bg-deep); border: none; border-radius: var(--radius-sm);
   padding: 11px 18px; font-size: 13px; font-weight: 600; cursor: pointer;
 }
-.cd-send-convocatoria-btn, .cd-copy-link-btn { display: inline-flex; align-items: center; gap: 7px; }
 .spacer { flex: 1; }
 
 .rs-section-title {
@@ -6504,18 +6503,6 @@ img:is([src$="/gralla.png"], [src$="/dolcaina.png"], [src$="/tarota.png"], [src$
 .cfm-footer .brand-mark { height: 15px; }
 .cfm-footer .brand-name { font-size: 10px; letter-spacing: 0.28em; }
 
-/* Caixa "comparteix per confirmar" dins la fitxa del concert */
-.cfm-share-box {
-  margin-top: 18px;
-  padding-top: 16px;
-  border-top: 1px solid var(--border-soft);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
 /* ============ Permisos per membre (targeta d'equip i perfil) ============ */
 .chroma-footer { position: relative; z-index: 2; padding: 8px 10px 10px; }
 .perm-row { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -8743,7 +8730,11 @@ button.te-place:hover b { color: var(--accent-text); }
 .cd-att-tc .rs-tick-cross-btn { width: 32px; height: 32px; }
 .cd-att-tc .rs-tick-cross-btn svg { width: 15px; height: 15px; }
 .cd-att-table .cd-att-sub { padding-left: 48px; }
-.cd-fbox.cfm-share-box { margin-top: 0; border-top: 1px solid oklch(1 0 0 / 0.09); padding-top: 16px; }
+.cv-share-row { display: flex; align-items: center; gap: 11px; }
+.cv-share-row .cd-subtitle { margin: 0; min-width: 0; }
+.cv-share-row .sh-icons { margin-left: auto; flex: none; }
+.cv-share-row .sh-ico { flex: none; width: 46px; height: 44px; }
+.cv-share .sh-error { margin-top: 10px; }
 
 /* Despeses i facturació: franja de resum */
 .cd-fbox.cd-money-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 0; }
@@ -9319,6 +9310,8 @@ input[type="date"].field-input, input[type="time"].field-input { box-sizing: bor
 .sh-tip-ico { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: oklch(0.68 0.19 290 / 0.13); color: var(--accent-text); font-size: 17px; }
 .sh-tips b { font-size: 15px; }
 .sh-tips p { margin: 2px 0 0; font-size: 14px; line-height: 1.45; color: var(--text-dim); }
+.sh-tips .plain { align-items: center; }
+.sh-tips .plain p { margin: 0; font-size: 14.5px; color: var(--text); }
 @media (max-width: 640px) {
   .sh-main { flex-direction: column; align-items: stretch; }
   .sh-code-until { flex: 1; }
