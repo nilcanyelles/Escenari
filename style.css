@@ -9443,9 +9443,16 @@ input[type="date"].field-input, input[type="time"].field-input { box-sizing: bor
 .te-opt[aria-pressed="true"] { border-color: var(--accent); background: var(--lilac-bg); }
 .te-warn, .te-opt small.te-warn, .te-place span.te-warn { color: var(--amber); }
 .te-sheet .te-opt + .trip-place { margin-top: 4px; }
-.te-hours { align-self: center; justify-self: center; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--border-input); background: var(--bg-card-2); color: var(--text); font-weight: 600; font-size: 14px; cursor: pointer; }
+/* Els horaris, a la línia del tipus i l'estat i amb la mateixa alçada. */
+.te-poster { container-type: inline-size; }
+.te-poster .cd-head-actions { flex-wrap: nowrap; }
+.te-hours { position: relative; flex: none; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border-input); background: var(--bg-card-2); color: var(--text); font-weight: 600; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.te-hours::after { content: ""; position: absolute; inset: -8px -4px; } /* més lloc per tocar-lo */
+.te-hours > span::first-letter { text-transform: uppercase; }
+.te-hours > span { display: inline-block; }
 .te-hours:hover { border-color: var(--accent); }
-.te-hours svg { width: 16px; height: 16px; color: var(--accent-text); }
+.te-hours svg { width: 14px; height: 14px; color: var(--accent-text); }
+@container (max-width: 314px) { .te-hours-see { display: none; } }
 .te-sheet .trip-schedule { margin: 4px 0 8px; font-size: 15px; gap: 0; }
 .te-sheet .trip-phase { padding: 10px 2px; border-bottom: 1px solid var(--border-soft); }
 .te-sheet .trip-phase:last-child { border-bottom: 0; }

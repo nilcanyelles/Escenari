@@ -1392,6 +1392,9 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
     const el = tabs.current, on = el?.querySelector<HTMLElement>('[aria-selected="true"]');
     if (el && on) el.scrollTo({ left: on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2 });
   }, [tab, order.length]);
+  const hours = scheduleGig && (
+    <button type="button" className="te-hours" aria-haspopup="dialog" aria-label="Veure horaris" onClick={() => setPanel({ kind: "schedule" })}><Icon name="clock" /><span><span className="te-hours-see">Veure </span>horaris</span></button>
+  );
   return createPortal(
     <div className="modal-overlay trip-overlay" onClick={(e) => e.stopPropagation()}>
       <div className="modal trip-modal te" role="dialog" aria-modal="true" aria-label={t.id ? "Edita el viatge" : "Nou viatge"} onScroll={() => { if (tipRef.current) setTip(null); }}>
@@ -1406,10 +1409,10 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
           {posterGig ? (
             <EventHead city={posterGig.city} venue={posterGig.venue} kind={posterGig.kind} bandName={data.bandName} date={posterGig.date}
               sub={[posterGig.title, posterGig.exactTime || (posterGig.time ? formatConcertTime(posterGig.time) : "")].filter(Boolean).join(" · ")}>
-              <EventPills kind={posterGig.kind} status={posterGig.status} />
+              <EventPills kind={posterGig.kind} status={posterGig.status} />{hours}
             </EventHead>
           ) : (
-            <EventHead city={destName} bandName={data.bandName} date={back ? t.date : t.arriveDate} sub={[back ? "Sortida" : "", goalName(posterPlace) && placeDetail(posterPlace)].filter(Boolean).join(" · ") || "Destí"} />
+            <EventHead city={destName} bandName={data.bandName} date={back ? t.date : t.arriveDate} sub={[back ? "Sortida" : "", goalName(posterPlace) && placeDetail(posterPlace)].filter(Boolean).join(" · ") || "Destí"}>{hours}</EventHead>
           )}
         </div>
 
@@ -1425,10 +1428,6 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
               <button type="button" className="te-tab-add" aria-label="Afegeix un tram" title="Afegeix un tram" disabled={busy || uploading > 0} onClick={() => setPanel({ kind: "leg" })}><Plus /></button>
             )}
           </div>
-        )}
-
-        {scheduleGig && (
-          <button type="button" className="te-hours" aria-haspopup="dialog" onClick={() => setPanel({ kind: "schedule" })}><Icon name="clock" /> Veure horaris</button>
         )}
 
         {back && pair.there && pair.back && pair.there.transports.length > 0 && (
