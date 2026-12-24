@@ -8566,6 +8566,43 @@ button.te-place:hover b { color: var(--accent-text); }
   .t-row.ccols .cc-c-del { position: absolute; right: 8px; bottom: 8px; }
 }
 
+/* Al mòbil, cada targeta té el color fosc del seu tipus, també en mode clar.
+   Els tons són els de KIND_META (CalendariView); el text, sempre clar, hi fa
+   4,5:1 o més. Les cancel·lades perden el color: així el granat de Premsa no
+   es confon amb un esdeveniment cancel·lat ni amb un error. */
+@media (max-width: 640px) {
+  .ck-bolo { --ck: oklch(0.37 0.15 290); }
+  .ck-assaig { --ck: oklch(0.36 0.08 158); }
+  .ck-reunio { --ck: oklch(0.44 0.09 88); }
+  .ck-premsa { --ck: oklch(0.36 0.125 12); }
+  .ck-altre { --ck: oklch(0.37 0.095 248); }
+  .ck-off { --ck: oklch(0.3 0.012 275); }
+  :root[data-theme="light"] .ck-bolo { --ck: oklch(0.47 0.19 290); }
+  :root[data-theme="light"] .ck-assaig { --ck: oklch(0.44 0.1 158); }
+  :root[data-theme="light"] .ck-reunio { --ck: oklch(0.5 0.1 85); }
+  :root[data-theme="light"] .ck-premsa { --ck: oklch(0.43 0.155 12); }
+  :root[data-theme="light"] .ck-altre { --ck: oklch(0.45 0.12 248); }
+  :root[data-theme="light"] .ck-off { --ck: oklch(0.45 0.012 275); }
+  .concerts-list .t-row.ccols:is(.ck-bolo, .ck-assaig, .ck-reunio, .ck-premsa, .ck-altre, .ck-off) {
+    /* sempre-fosc */
+    --text: oklch(0.985 0.004 290); --text-dim: oklch(0.94 0.006 290); --text-muted: oklch(0.91 0.008 290); --text-faint: oklch(0.91 0.008 290);
+    --tag-l: 0.87; --border-input: oklch(1 0 0 / 0.32); --red: oklch(0.82 0.11 25);
+    color: var(--text); background: var(--ck); border-color: oklch(1 0 0 / 0.12);
+  }
+  .concerts-list .t-row.ccols.ck-off { border-style: dashed; border-color: oklch(1 0 0 / 0.3); /* sempre-fosc */ }
+  .ck-off :is(.cc-c-city, .cc-c-title, .cc-c-venue) { text-decoration: line-through; text-decoration-thickness: 1px; }
+  /* Etiquetes i botons: el seu color, damunt d'una taca fosca. */
+  .concerts-list .t-row.ccols :is(.cc-kind, .badge, .badge-btn, .cc-paid-btn, .cc-paid-btn.paid) { background: oklch(0 0 0 / 0.34) !important; /* sempre-fosc */ }
+  .concerts-list .t-row.ccols .cc-paid-btn.paid { color: oklch(0.87 0.13 155); /* sempre-fosc */ }
+  .concerts-list .t-row.ccols .cd-att-btn { background: oklch(0 0 0 / 0.28); color: oklch(0.97 0.01 290); /* sempre-fosc */ }
+  .concerts-list .t-row.ccols .cd-att-btn.yes.active { background: oklch(0.3 0.08 155); color: oklch(0.9 0.12 155); border-color: oklch(0.8 0.13 155); /* sempre-fosc */ }
+  .concerts-list .t-row.ccols .cd-att-btn.no.active { background: oklch(0.3 0.09 25); color: oklch(0.88 0.09 25); border-color: oklch(0.78 0.13 25); /* sempre-fosc */ }
+  .concerts-list .t-row.ccols .cc-att-track { background: oklch(0 0 0 / 0.4); /* sempre-fosc */ }
+  .concerts-list .t-row.ccols .row-delete-btn { color: oklch(0.94 0.006 290); /* sempre-fosc */ }
+  /* On no et convoquen: apagada, però que es continuï llegint. */
+  .concerts-list .t-row-not-convoked { filter: grayscale(0.9); opacity: 0.78; }
+}
+
 /* La llegenda del mapa ampliat: què vol dir cada color de línia. */
 .trip-map-places li.trip-map-line-key { flex-direction: row; align-items: center; gap: 9px; padding: 5px 8px 5px 5px; color: var(--text); font-size: 13px; }
 .trip-map-line-swatch { flex: none; width: 26px; height: 4px; border-radius: 4px; box-shadow: 0 0 0 2px #12101f; }

@@ -475,11 +475,11 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
     return (
       <div
         ref={(el) => { rowRefs.current[c.id] = el; }}
-        className={"t-row " + colsClass + " clickable" + (isSelected ? " selected" : "") + (notConvoked ? " t-row-not-convoked" : "") + (kind === "assaig" ? (c.festaEntitat ? " by-title" : c.venue ? " by-venue" : "") : "")}
+        className={"t-row " + colsClass + " clickable " + (displayStatus === "cancel·lat" ? "ck-off" : "ck-" + kind) + (isSelected ? " selected" : "") + (notConvoked ? " t-row-not-convoked" : "") + (kind === "assaig" ? (c.festaEntitat ? " by-title" : c.venue ? " by-venue" : "") : "")}
         onClick={() => openEvent(router, `${detailBase}/${c.id}`, c)}
         onClickCapture={guardScroll}
       >
-        {/* Les classes cc-c-*: al mòbil, la fila es torna una targeta (vegeu style.css). */}
+        {/* Les classes cc-c-* i ck-*: al mòbil, la fila es torna una targeta del color del tipus (vegeu style.css). */}
         <div className="t-dim cc-c-date">{formatDate(c.date)}{c.time ? <span className="cc-time"> · {c.time}</span> : ""}</div>
         <div className="cc-c-kind">
           <span className="cc-kind" style={{ background: KIND_META[kind].bg, color: KIND_META[kind].color }}>{KIND_META[kind].label}</span>
