@@ -9,6 +9,7 @@ import {
   type RouteSheet, type HospitalitatItem, type RouteSheetDefaults,
   normalizeRouteSheet, rsIsComplete, rsCompletionPercent, rsSectionStats, stripSectionForDefault, rsItemHasContent, rsRemoveLabel,
 } from "@/lib/route-sheet";
+import { nextPhaseTimes } from "@/lib/phase-times";
 import Icon from "@/components/Icon";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { saveRouteSheetAction, searchVenuesAction, addressFromMapsLinkAction, searchVenuesGoogleAction, getPlaceDetailsAction } from "@/app/(app)/concerts/actions";
@@ -203,6 +204,9 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
     />
   ));
 
+  // Una fase nova neix a continuació de l'última.
+  const add = (section: Section) => addItem(section, section === "schedule" ? nextPhaseTimes(rsf.schedule, exactTime) : undefined);
+
   // ---- Schedule ----
   const phaseRows = rsf.schedule.map((ph, i) => (
     <PhaseRow
@@ -347,7 +351,7 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
           ) : (
             <div className="cd-fbox rs-form-box">
               {params && !s.stats.total && !(rsf[params] as unknown[]).length ? <div className="t-dim">Cap camp. Afegeix-ne amb el llapis.</div> : s.body}
-              {!params && <AddRowBtn label={s.addLabel} onClick={() => addItem(key)} />}
+              {!params && <AddRowBtn label={s.addLabel} onClick={() => add(key)} />}
             </div>
           )}
         </section>
@@ -404,7 +408,7 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
               <div className="rs-fold-body">
                 <div className="rs-fold-toolbar"><SectionDefaultBtn section={s.key} /></div>
                 {s.body}
-                <AddRowBtn label={s.addLabel} onClick={() => addItem(s.key)} />
+                <AddRowBtn label={s.addLabel} onClick={() => add(s.key)} />
                 {s.footer}
               </div>
             )}

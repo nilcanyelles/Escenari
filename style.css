@@ -1121,7 +1121,7 @@ body:has(.event-preview) { overflow: hidden; }
 .rs-section-title:first-child { margin-top: 0; padding-top: 0; border-top: none; }
 .rs-save-default-btn { flex: none; white-space: nowrap; margin-left: auto; text-transform: none; letter-spacing: normal; font-weight: 500; }
 .rs-phase-header {
-  display: grid; grid-template-columns: 18px 1.4fr 0.85fr 0.85fr auto; gap: 8px; align-items: center;
+  display: grid; grid-template-columns: 18px 1.4fr 0.8fr minmax(150px, 1.2fr) auto; gap: 8px; align-items: center;
 }
 .rs-phase-header > span:first-child { grid-column: 1 / span 2; }
 .rs-col-label { font-size: 10px; font-weight: 600; color: var(--text-fainter); text-transform: uppercase; letter-spacing: 0.03em; }
@@ -1283,7 +1283,7 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .rs-hotel-checkinout-item { display: flex; flex-direction: column; gap: 4px; }
 .rs-hotel-checkinout-item .rs-time-pair { width: 110px; }
 .rs-contact-row { display: grid; grid-template-columns: 18px 1fr 1fr 1fr 1fr auto; gap: 8px; align-items: center; }
-.rs-phase-row { display: grid; grid-template-columns: 18px 1.4fr 0.85fr 0.85fr auto; gap: 8px; align-items: center; }
+.rs-phase-row { display: grid; grid-template-columns: 18px 1.4fr 0.8fr minmax(150px, 1.2fr) auto; gap: 8px; align-items: center; }
 /* Ressaltar una fase: el botó B al costat d'eliminar, i la fase en negreta. */
 .rs-phase-actions { display: flex; align-items: center; gap: 2px; }
 .rs-phase-hl-btn { display: inline-flex; align-items: center; justify-content: center; }
@@ -1293,6 +1293,13 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .rs-phase-row.hl .field-input { color: var(--accent-text); }
 .rs-time-pair { display: flex; align-items: center; }
 .rs-time-box { width: 100%; min-width: 0; color-scheme: dark; font-family: inherit; }
+/* +15' al costat de la fi (a la fila, i a la finestra del mòbil) */
+.rs-time-end { gap: 6px; }
+@media (min-width: 641px) { .rs-phase-header > .rs-col-label:nth-child(4) { padding-right: 52px; } }
+.rs-quarter { all: unset; box-sizing: border-box; cursor: pointer; flex: none; display: inline-grid; place-items: center; height: 30px; padding: 0 9px; border-radius: 999px; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; background: oklch(0.68 0.19 290 / 0.13); color: var(--accent-text); transition: background .15s; }
+.rs-quarter:hover:not(:disabled) { background: oklch(0.68 0.19 290 / 0.23); }
+.rs-quarter:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rs-quarter:disabled { opacity: 0.4; cursor: default; }
 .rs-time-box::-webkit-calendar-picker-indicator {
   filter: invert(74%) sepia(23%) saturate(1000%) hue-rotate(215deg) brightness(1.15);
   cursor: pointer; opacity: 0.9; border-radius: 4px;
@@ -8841,7 +8848,7 @@ button.te-place:hover b { color: var(--accent-text); }
 @media (prefers-reduced-motion: reduce) { .glow-cta:is(.ev-new-big, .ev-fab), .glow-cta:is(.ev-new-big, .ev-fab) span { animation: none !important; } }
 
 /* Horaris amb columna de Comentaris (fitxa del bolo). */
-.rs-phase-row.with-notes, .rs-phase-header.with-notes { grid-template-columns: 18px 1.2fr 0.7fr 0.7fr 1.6fr auto; }
+.rs-phase-row.with-notes, .rs-phase-header.with-notes { grid-template-columns: 18px 1.2fr 0.65fr minmax(150px, 1fr) 1.4fr auto; }
 
 .cd-fbox.cd-formation-empty { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px; }
 
@@ -9181,6 +9188,19 @@ button.te-place:hover b { color: var(--accent-text); }
 .wheel-scrim { z-index: 1100; padding: 16px !important; }
 .wheel-pop { outline: none; max-height: calc(100dvh - 32px); overflow-y: auto; }
 .te-tip-head .wheel-sub { margin-top: 4px; }
+/* Inici i fi d'una fase, de costat (SpanPicker) */
+.span-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 4px; }
+.span-half { min-width: 0; padding: 8px 8px 8px; border-radius: 16px; background: oklch(1 0 0 / 0.045); }
+.span-half .te-roll { margin: 0; }
+.span-head { display: flex; align-items: center; gap: 6px; min-height: 34px; margin-bottom: 6px; padding-left: 5px; }
+.span-head b { margin-right: auto; font-size: 14px; }
+.span-x { all: unset; box-sizing: border-box; cursor: pointer; position: relative; flex: none; display: grid; place-items: center; width: 28px; height: 30px; border-radius: 50%; font-size: 13px; color: var(--text-muted); }
+.span-x::after { content: ""; position: absolute; inset: -5px -4px; }
+.span-x:hover { color: var(--text); }
+.span-x:focus-visible, .span-add:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.span-add { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; height: 180px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border-radius: 14px; border: 1.5px dashed var(--border-input); color: var(--text-muted); font-size: 13.5px; font-weight: 600; }
+.span-add svg { width: 20px; height: 20px; }
+.span-add:hover { color: var(--text); border-color: var(--accent); }
 .te-roll.date { grid-template-columns: 1fr 1.5fr 1.2fr; }
 .te-reset.wheel-clear { border-color: var(--border-input); background: none; color: var(--text-dim); }
 .wheel-field { font-family: inherit; text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }

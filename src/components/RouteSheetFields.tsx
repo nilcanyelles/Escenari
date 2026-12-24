@@ -10,8 +10,9 @@ import { mapsLinkIn } from "@/lib/maps-url";
 import { mapsHrefFor, type MapPoint } from "@/lib/nav-app";
 import { useMapsLink, type ReadMapsLink } from "@/components/useMapsLink";
 import type { LinkPlace } from "@/lib/maps-link";
-import { TimeField } from "@/components/WheelPicker";
-import { roundHour } from "@/lib/wheel";
+import { FieldButton, SpanPicker, TimeField } from "@/components/WheelPicker";
+import usePhone from "@/components/usePhone";
+import { endFor, isConcertPhase, laterEnd } from "@/lib/phase-times";
 import NumberField from "@/components/NumberField";
 
 export type RsSection = "lloc" | "contacts" | "schedule" | "hospitalitat" | "tecnic";
@@ -29,10 +30,10 @@ export function useRouteSheetOps(setRsf: (updater: (prev: RouteSheet) => RouteSh
   function updateSection<K extends RsSection>(section: K, updater: (items: RouteSheet[K]) => RouteSheet[K]) {
     setRsf((prev) => ({ ...prev, [section]: tidy(section, updater(prev[section])) }));
   }
-  function addItem(section: RsSection) {
+  function addItem(section: RsSection, fill: object = {}) {
     // Un lloc nou neix amb el seu identificador (vegeu withLlocIds): així no pot
     // acabar sent el d'un altre que s'hagi tret.
-    const item = section === "lloc" ? { ...rsBlankItem(section), id: "l" + Math.random().toString(36).slice(2, 12) } : rsBlankItem(section);
+    const item = section === "lloc" ? { ...rsBlankItem(section), id: "l" + Math.random().toString(36).slice(2, 12) } : { ...rsBlankItem(section), ...fill };
     setRsf((prev) => ({ ...prev, [section]: [...(prev[section] as unknown[]), item] }));
   }
   function removeItem(section: RsSection, index: number) {
@@ -807,6 +808,41 @@ export function AddRowBtn({ label, onClick }: { label: string; onClick: () => vo
   );
 }
 
+// L'inici i la fi d'una fase. Al mòbil, tots dos obren la mateixa finestra; a
+// l'ordinador s'escriuen, amb +15' al costat de la fi. Les regles (la fi que es
+// posa sola) es miren en sortir de la casella, no a cada xifra.
+function PhaseTimes({ phase, start, end, suggest, onTimes }: { phase: string; start: string; end: string; suggest?: string; onTimes: (t: { start?: string; end?: string }) => void }) {
+  const phone = usePhone();
+  const [side, setSide] = useState<"start" | "end" | null>(null);
+  const before = useRef(start);
+  const name = phase.trim() || "Fase";
+  if (phone) {
+    const field = (s: "start" | "end", v: string) => (
+      <div className="rs-time-pair"><FieldButton className="field-input rs-time-box" title={`${name}: ${s === "start" ? "inici" : "fi"}`} text={v ? v.slice(0, 5) : "--:--"} empty={!v} onClick={() => setSide(s)} /></div>
+    );
+    return (
+      <>
+        {field("start", start)}{field("end", end)}
+        {side && <SpanPicker title={name} start={start} end={end} side={side} suggest={suggest} onClose={() => setSide(null)}
+          onDone={(s, e) => { if (s !== start || e !== end) onTimes({ ...(s !== start ? { start: s } : {}), ...(e !== end ? { end: e } : {}) }); }} />}
+      </>
+    );
+  }
+  return (
+    <>
+      <div className="rs-time-pair">
+        <input type="time" className="field-input rs-time-box" title={`${name}: inici`} aria-label={`${name}: inici`} value={start}
+          onFocus={() => { before.current = start; }} onChange={(e) => onTimes({ start: e.target.value })}
+          onBlur={() => { const e = endFor(start, end); if (start !== before.current && e !== end) onTimes({ end: e }); before.current = start; }} />
+      </div>
+      <div className="rs-time-pair rs-time-end">
+        <input type="time" className="field-input rs-time-box" title={`${name}: fi`} aria-label={`${name}: fi`} value={end} onChange={(e) => onTimes({ end: e.target.value })} />
+        <button type="button" className="rs-quarter" title="Un quart d'hora més" aria-label={`${name}: un quart d'hora més`} disabled={!start && !end} onClick={() => onTimes({ end: laterEnd(start, end) })}>+15&apos;</button>
+      </div>
+    </>
+  );
+}
+
 // Una fila d'Horaris — la fase "Concert" es lliga a l'hora exacta
 // d'Informació general (exactTime/onExactTimeChange), mai un valor propi.
 export function PhaseRow({ item, exactTime, onExactTimeChange, onChange, onRemove, dragProps, showNotes = false, canHighlight = true }: {
@@ -820,17 +856,17 @@ export function PhaseRow({ item, exactTime, onExactTimeChange, onChange, onRemov
   dragProps?: { onDragStart: () => void; onDragOver: (e: React.DragEvent) => void; onDrop: (e: React.DragEvent) => void; onDragEnd: () => void };
 }) {
   const hl = canHighlight && !!item.highlight;
-  const isConcertPhase = item.phase && item.phase.trim().toLowerCase() === "concert";
+  const concert = isConcertPhase(item);
   return (
     <div className={"rs-phase-row" + (hl ? " hl" : "") + (showNotes ? " with-notes" : "")} {...dragProps}>
       {dragProps && <DragHandle onDragStart={dragProps.onDragStart} />}
       <input className={"field-input" + (hl ? " rs-phase-hl" : "")} type="text" placeholder="Fase" value={item.phase} onChange={(e) => onChange({ phase: e.target.value })} />
-      {isConcertPhase ? (
-        <TimePairInput title="Hora del concert" suggest={item.end} value={exactTime} onChange={onExactTimeChange} />
-      ) : (
-        <TimePairInput title={`${item.phase || "Fase"}: inici`} suggest={item.end || exactTime} value={item.start} onChange={(v) => onChange({ start: v })} />
-      )}
-      <TimePairInput title={`${item.phase || "Fase"}: final`} suggest={roundHour((isConcertPhase ? exactTime : item.start) || undefined, 1)} value={item.end} onChange={(v) => onChange({ end: v })} />
+      <PhaseTimes phase={item.phase || ""} start={(concert ? exactTime : item.start) || ""} end={item.end || ""} suggest={item.end || exactTime}
+        onTimes={(t) => {
+          if (concert && t.start !== undefined) onExactTimeChange(t.start);
+          const own = concert ? { end: t.end } : t;
+          if (own.end !== undefined || !concert) onChange(own as { start?: string; end?: string });
+        }} />
       {showNotes && (
         <input className="field-input rs-phase-notes" type="text" placeholder="Comentaris" aria-label={`Comentaris de ${item.phase || "la fase"}`}
           value={item.notes || ""} onChange={(e) => onChange({ notes: e.target.value })} />

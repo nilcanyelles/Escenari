@@ -4,6 +4,7 @@ import Icon from "@/components/Icon";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Vehicle, Contact } from "@/lib/types";
 import { rsItemHasContent, rsRemoveLabel, rsSectionStats, type RouteSheet, type VenuePoint } from "@/lib/route-sheet";
+import { nextPhaseTimes } from "@/lib/phase-times";
 import { formatDateFull, capitalize, today } from "@/lib/format";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import {
@@ -519,7 +520,7 @@ export default function PublicShareForm({ token, sections, recipientName, alread
               />
             ))}
           </div>
-          <AddRowBtn label="Afegeix fase" onClick={() => addItem("schedule")} />
+          <AddRowBtn label="Afegeix fase" onClick={() => addItem("schedule", nextPhaseTimes(rs.schedule, exactTime))} />
         </>
       );
     }

@@ -41,7 +41,7 @@ export function routeSheetArrival(rs: { schedule?: { phase?: string; start?: str
 // concert és sempre l'hora exacta de la fitxa.
 function routeSheetSchedule(rs: Partial<RouteSheet> | null, c: { time: string; exactTime: string; kind: string }): TripPhase[] {
   const own = Array.isArray(rs?.schedule) && rs.schedule.length ? rs.schedule : c.kind === "bolo" ? defaultRouteSheet(c).schedule : [];
-  return withLiveConcertStart(own, c.exactTime).filter((p) => p?.start)
+  return withLiveConcertStart(own, c.exactTime).filter((p) => p?.start && (p.phase || "").trim()) // sense nom, encara no surt enlloc
     .map((p) => ({ phase: String(p.phase || ""), start: String(p.start), end: String(p.end || ""), ...(p.highlight ? { highlight: true } : {}) }));
 }
 

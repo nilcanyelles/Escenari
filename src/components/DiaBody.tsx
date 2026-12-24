@@ -1,5 +1,5 @@
 import type { Concert, Band, Formation } from "@/lib/types";
-import { normalizeRouteSheet, type RouteSheet, formatPhoneDisplay, rsFormatDuration, llocItemMapsHref, llocKind, isParkingItem, RS_LLOC_ICONS, venuePointOf } from "@/lib/route-sheet";
+import { normalizeRouteSheet, withLiveConcertStart, type RouteSheet, formatPhoneDisplay, rsFormatDuration, llocItemMapsHref, llocKind, isParkingItem, RS_LLOC_ICONS, venuePointOf } from "@/lib/route-sheet";
 import { mapsHrefFor } from "@/lib/nav-app";
 import DiaQuiVeCard from "@/components/DiaQuiVeCard";
 
@@ -17,6 +17,8 @@ export default function DiaBody({ concert: c, band, editable = false, linkedName
   // L'adreça és el mateix camp que "Informació general" (mai un text lliure
   // propi del full de ruta) — es fa servir sempre la del concert.
   const address = c.address || "";
+  // La del concert és sempre l'hora exacta; una fase sense nom encara no surt.
+  const phases = withLiveConcertStart(rs.schedule, c.exactTime).filter((p) => p.start && (p.phase || "").trim());
   const mapsQuery = [c.venue, address, c.city].filter(Boolean).join(", ");
   const descarregaHref = llocItemMapsHref(rs.lloc.find((l) => llocKind(l.label) === "descarrega"), navApp);
   const parkingHref = llocItemMapsHref(rs.lloc.find((l) => isParkingItem(l)), navApp);
@@ -54,10 +56,10 @@ export default function DiaBody({ concert: c, band, editable = false, linkedName
       {/* Horaris */}
       <div className="dia-card">
         <div className="dia-card-title">Horaris</div>
-        {rs.schedule.filter((p) => p.start).length === 0 ? (
+        {phases.length === 0 ? (
           <div className="t-dim" style={{ fontSize: 13 }}>Sense horaris al full de ruta{c.time ? ` — concert a les ${c.time}h` : ""}.</div>
         ) : (
-          rs.schedule.filter((p) => p.start).map((p, i) => (
+          phases.map((p, i) => (
             <div key={i} className={"dia-sched-row" + (p.highlight ? " hl" : "")}>
               <span className="dia-sched-time">{p.start}{p.end ? ` – ${p.end}` : ""}</span>
               <span>{p.phase}</span>
