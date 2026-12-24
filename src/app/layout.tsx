@@ -8,19 +8,30 @@ import { resetCustomInstruments } from "@/lib/tags";
 import InstrumentRegistry from "@/components/InstrumentRegistry";
 import NoPageZoom from "@/components/NoPageZoom";
 import ThemeSync from "@/components/ThemeSync";
-import { ALWAYS_DARK, THEME_COOKIE, type Theme } from "@/lib/theme";
+import { ALWAYS_DARK, BAR_COLOR, THEME_COOKIE, type Theme } from "@/lib/theme";
 import "../../style.css";
 
-export const metadata: Metadata = {
-  title: "Escenari",
-  description: "Gestió d'actuacions musicals",
-};
+const savedTheme = async (): Promise<Theme> => ((await cookies()).get(THEME_COOKIE)?.value === "light" ? "light" : "dark");
+
+// A la pantalla d'inici del mòbil, com una aplicació (vegeu manifest.ts). La
+// barra d'estat de l'iPhone és negra en mode fosc i blanca en mode clar.
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: "Escenari",
+    description: "Gestió d'actuacions musicals",
+    appleWebApp: { capable: true, title: "Escenari", statusBarStyle: (await savedTheme()) === "light" ? "default" : "black" },
+    other: { "apple-mobile-web-app-capable": "yes" },
+  };
+}
 
 // Pantalla fixa al mòbil, com una app: sense ampliar amb dos dits ni en tocar
 // un camp d'un formulari.
-export const viewport: Viewport = {
-  width: "device-width", initialScale: 1, maximumScale: 1, userScalable: false, viewportFit: "cover",
-};
+export async function generateViewport(): Promise<Viewport> {
+  return {
+    width: "device-width", initialScale: 1, maximumScale: 1, userScalable: false, viewportFit: "cover",
+    themeColor: BAR_COLOR[await savedTheme()],
+  };
+}
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Instruments personalitzats: només els del compte que fa la petició. Es
@@ -30,7 +41,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const { userId } = await auth();
   const customInstruments = await getCustomInstruments(userId);
   resetCustomInstruments(customInstruments);
-  const theme: Theme = (await cookies()).get(THEME_COOKIE)?.value === "light" ? "light" : "dark";
+  const theme = await savedTheme();
   return (
     <ClerkProvider localization={caES}>
       <html lang="ca" data-theme={theme === "light" ? "light" : undefined} suppressHydrationWarning>
