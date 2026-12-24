@@ -7541,12 +7541,11 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .atl-item-sub { color: var(--text-faint); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .atl-actions { display: flex; gap: 10px; justify-content: flex-end; }
 
-/* ============ Fitxa del concert: mesuradors clicables, zona de perill ============ */
+/* ============ Fitxa del concert: mesuradors clicables ============ */
 .cd-meter.clickable, .cd-hero-amount.clickable { cursor: pointer; border-radius: 8px; transition: color .15s, transform .12s; }
 .cd-meter.clickable:hover .cd-meter-head span:first-child { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 .cd-meter.clickable:focus-visible, .cd-hero-amount.clickable:focus-visible { outline: 2px solid oklch(0.68 0.19 290 / 0.55); outline-offset: 3px; }
 .cd-hero-amount.clickable:hover { color: var(--accent-text); transform: translateY(-1px); }
-.cd-danger-zone { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; border-color: oklch(0.68 0.18 25 / 0.35); }
 .cf-confirm-title { font-family: "Space Grotesk", sans-serif; font-size: 16px; font-weight: 700; margin-bottom: 8px; }
 
 /* ============ Equip: "Edita membres" ============ */

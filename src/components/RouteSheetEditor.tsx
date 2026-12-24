@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Concert, Vehicle, Contact } from "@/lib/types";
 import {
   type RouteSheet, type HospitalitatItem, type RouteSheetDefaults,
-  normalizeRouteSheet, rsIsComplete, rsCompletionPercent, rsSectionStats, stripSectionForDefault, rsItemHasContent,
+  normalizeRouteSheet, rsIsComplete, rsCompletionPercent, rsSectionStats, stripSectionForDefault, rsItemHasContent, rsRemoveLabel,
 } from "@/lib/route-sheet";
 import Icon from "@/components/Icon";
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -270,11 +270,12 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
     });
   }
 
-  const removeDialog = pendingRemove && (
+  const removing = pendingRemove && rsRemoveLabel(pendingRemove.section, (rsf[pendingRemove.section] as unknown[])[pendingRemove.index]);
+  const removeDialog = pendingRemove && removing && (
     <ConfirmDialog
-      title="Eliminar aquest camp?"
-      message="Aquest camp ja té informació escrita. Segur que el vols eliminar?"
-      confirmLabel="Elimina"
+      title={`Eliminar ${removing.full}`}
+      message="S'esborrarà el que hi ha escrit. La resta del full de ruta i l'esdeveniment es queden com estan."
+      confirmLabel={`Eliminar ${removing.short}`}
       onCancel={() => setPendingRemove(null)}
       onConfirm={() => { removeItem(pendingRemove.section, pendingRemove.index); setPendingRemove(null); }}
     />

@@ -307,7 +307,8 @@ export default function RoutesView({ bands, today, base = "", navApp }: { bands:
       {editing && <TripEditor data={editing.data} initial={editing.trip} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); router.refresh(); }} />}
       {pending && (
         <ConfirmDialog
-          title={`Elimina «${pending.name}»`}
+          title={`Eliminar la ${pending.kind} «${pending.name}»`}
+          confirmLabel={`Eliminar la ${pending.kind}`}
           message={pending.kind === "gira" ? "Les rutes de la gira no s'eliminen: quedaran soltes." : `S'eliminarà la ruta${pending.trips ? (pending.trips === 1 ? " i el seu viatge" : ` i els seus ${pending.trips} viatges`) : ""}. Els esdeveniments no es toquen. No es pot desfer.`}
           busy={busy}
           onConfirm={async () => { await run(() => deleteGroupingAction(pending.kind, pending.id)); setPending(null); }}

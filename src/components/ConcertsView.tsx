@@ -8,6 +8,7 @@ import { useRouter, usePathname } from "next/navigation";
 import type { Band, Concert, Contact, Formation } from "@/lib/types";
 import { formatDate, statusColors, isConcertOver, formatCurrency } from "@/lib/format";
 import { KIND_META, KIND_ORDER } from "@/components/CalendariView";
+import { bareEvent, deleteEventText, theEvent } from "@/lib/event-kind";
 
 // Plural de cada tipus, per al desglossament "Bolos X, Assajos Y..." de les
 // capçaleres de secció (propers / realitzats).
@@ -226,18 +227,12 @@ export function DeleteConcertBtn({ id, label, kind, onDeleted }: { id: string; l
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  // "Bolo" surt com a "concert"; la resta (assaig, reunió, altre) amb el
-  // seu propi nom en comptes del genèric "concert".
-  const kindArticle: Record<string, string> = { concert: "el concert", assaig: "l'assaig", reunio: "la reunió", altre: "l'altre", premsa: "l'acció de premsa" };
-  const kindKey = kind && KIND_META[kind] && kind !== "bolo" ? kind : "concert";
-  const kindLabel = kindKey === "concert" ? "concert" : KIND_META[kindKey].label.toLowerCase();
-  const kindPhrase = kindArticle[kindKey] || `el ${kindLabel}`;
   return (
     <>
       <button
         className="row-delete-btn"
-        title={`Eliminar ${kindLabel}`}
-        aria-label={`Eliminar ${kindLabel}`}
+        title={`Eliminar ${bareEvent(kind)}`}
+        aria-label={`Eliminar ${bareEvent(kind)}`}
         onClick={(e) => { e.stopPropagation(); setOpen(true); }}
       >
         <svg className="del-trash" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -246,9 +241,9 @@ export function DeleteConcertBtn({ id, label, kind, onDeleted }: { id: string; l
       </button>
       {open && (
         <ConfirmDialog
-          title={`Eliminar ${kindPhrase}?`}
-          message={<>{label && <><strong>{label}</strong><br /></>}S&apos;esborrarà tota la informació.</>}
-          confirmLabel="Elimina" busy={busy}
+          title={`Eliminar ${theEvent(kind)}`}
+          message={<>{label && <><strong>{label}</strong><br /></>}{deleteEventText(kind)}</>}
+          confirmLabel={`Eliminar ${theEvent(kind)}`} busy={busy}
           onCancel={() => setOpen(false)}
           onConfirm={async () => {
             setBusy(true);

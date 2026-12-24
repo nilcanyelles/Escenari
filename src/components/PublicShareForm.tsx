@@ -3,7 +3,7 @@
 import Icon from "@/components/Icon";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Vehicle, Contact } from "@/lib/types";
-import { rsSectionStats, type RouteSheet, type VenuePoint } from "@/lib/route-sheet";
+import { rsRemoveLabel, rsSectionStats, type RouteSheet, type VenuePoint } from "@/lib/route-sheet";
 import { formatDateFull, capitalize, today } from "@/lib/format";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import {
@@ -128,6 +128,8 @@ export default function PublicShareForm({ token, sections, recipientName, alread
   // (diàleg propi, mai el del navegador); una de buida s'esborra
   // directament. El mateix per al document de contrarider ja penjat.
   const [pendingRemove, setPendingRemove] = useState<{ kind: "item"; section: RsSection; index: number } | { kind: "file" } | null>(null);
+  const removing = !pendingRemove ? null : pendingRemove.kind === "file" ? { full: "el document", short: "el document" }
+    : rsRemoveLabel(pendingRemove.section, (rs[pendingRemove.section] as unknown[])[pendingRemove.index]);
   function confirmedRemove(section: RsSection, i: number) {
     setPendingRemove({ kind: "item", section, index: i });
   }
@@ -747,11 +749,11 @@ export default function PublicShareForm({ token, sections, recipientName, alread
           </>
         )}
       </div>
-      {pendingRemove && (
+      {pendingRemove && removing && (
         <ConfirmDialog
-          title={pendingRemove.kind === "file" ? "Eliminar el document?" : "Estàs segur?"}
-          message={pendingRemove.kind === "file" ? "El document de contrarider es traurà del full de ruta." : "Aquest camp s'eliminarà del formulari."}
-          confirmLabel="Elimina"
+          title={`Eliminar ${removing.full}`}
+          message={pendingRemove.kind === "file" ? "El document de contrarider es traurà del full de ruta." : "S'esborrarà del full de ruta amb el que hi ha escrit. La resta es queda com està."}
+          confirmLabel={`Eliminar ${removing.short}`}
           onCancel={() => setPendingRemove(null)}
           onConfirm={() => {
             if (pendingRemove.kind === "file") removeCounterFile();

@@ -414,6 +414,15 @@ export function rsItemHasContent(section: keyof RouteSheet, item: unknown, live?
   return false;
 }
 
+// Què s'elimina en treure una fila del full de ruta: "la fase «Arribada»",
+// "el contacte «Marta»"... "short" és el mateix sense el nom, per al botó.
+export function rsRemoveLabel(section: string, item: unknown): { full: string; short: string } {
+  const it = (item && typeof item === "object" ? item : {}) as Record<string, unknown>;
+  const short = section === "contacts" ? "el contacte" : section === "schedule" ? "la fase" : "el camp";
+  const name = String((section === "contacts" ? it.name || it.role : it.phase || it.label) || "").trim();
+  return { short, full: name ? `${short} «${name}»` : short };
+}
+
 export function rsFormatDuration(start?: string, end?: string): string {
   if (!start || !end) return "";
   const sp = start.split(":").map(Number), ep = end.split(":").map(Number);
