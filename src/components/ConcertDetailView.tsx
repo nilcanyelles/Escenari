@@ -36,6 +36,7 @@ import type { AttendanceLinkConcert } from "@/app/conf/actions";
 import { publishBackupRequestAction, setBackupRequestStatusAction, saveDefaultPayoutSplitAction, respondBackupApplicationAction } from "@/app/(app)/grup/actions";
 import { calledPeople, callupSize, excludedAfterFormation, excludedNames } from "@/lib/callup";
 import { defaultShare, shareOut } from "@/lib/payouts";
+import { feeParts, feePercent } from "@/lib/fee-chart";
 import { EXPENSE_PAYER_LABELS, type Transaction, type ExpensePayer } from "@/lib/finance";
 import { saveTransactionAction, setTransactionAmountAction, deleteTransactionAction, setTransactionPayerAction } from "@/app/(app)/estadistiques/finance-actions";
 import TripsPanel from "@/components/TripsPanel";
@@ -254,15 +255,17 @@ function toCents(x: number): number {
 // personalitzat pel grup): l'agència s'emporta sempre un 20% fix i la resta
 // es reparteix a parts iguals entre tothom més.
 const AGENCY_DEFAULT_PCT = 20;
-// Gràfic del repartiment: un tros per persona i un per a l'agència. En passar-hi
-// per sobre en diu el nom i l'import. L'anell sencer és el que es reparteix.
+// Gràfic del repartiment: l'anell sencer és el caixet. Hi ha un tros per persona
+// i, en tons neutres, les despeses, la comissió de l'agència i el que quedi per
+// repartir. En passar-hi per sobre en diu el nom, l'import i el percentatge.
 const AGENCY_COLOR = "oklch(var(--agency-l) 0.02 280)"; // neutre: no es confon amb cap persona
+const EXPENSES_COLOR = "oklch(var(--expenses-l) 0.02 280)", LEFT_COLOR = "oklch(var(--left-l) 0.015 280)";
 const payoutColor = (i: number) => `oklch(0.7 0.14 ${(i * 47 + 250) % 360})`;
-function PayoutDonut({ segments, total }: { segments: { color: string; amount: number; label: string }[]; total: number }) {
+function PayoutDonut({ segments, total, fee }: { segments: { color: string; amount: number; label: string }[]; total: number; fee: number }) {
   const r = 42, c = 2 * Math.PI * r;
   let offset = 0;
   return (
-    <svg viewBox="0 0 100 100" role="img" aria-label={"Repartiment: " + segments.filter((s) => s.amount > 0).map((s) => `${s.label} ${formatCurrency(s.amount)}`).join(", ")}>
+    <svg viewBox="0 0 100 100" role="img" aria-label={`Repartiment del caixet, ${formatCurrency(fee)}: ` + segments.filter((s) => s.amount > 0).map((s) => `${s.label} ${formatCurrency(s.amount)}`).join(", ")}>
       <circle cx="50" cy="50" r={r} fill="none" style={{ stroke: "var(--border)" }} strokeWidth="13" />
       {segments.map((s, i) => {
         if (s.amount <= 0 || total <= 0) return null;
@@ -273,7 +276,7 @@ function PayoutDonut({ segments, total }: { segments: { color: string; amount: n
         return (
           <circle key={i} cx="50" cy="50" r={r} fill="none" stroke={s.color} strokeWidth="13"
             strokeDasharray={`${dash} ${c - dash}`} strokeDashoffset={at} transform="rotate(-90 50 50)">
-            <title>{`${s.label}: ${formatCurrency(s.amount)}`}</title>
+            <title>{[`${s.label}: ${formatCurrency(s.amount)}`, feePercent(s.amount, fee)].filter(Boolean).join(" · ")}</title>
           </circle>
         );
       })}
@@ -1376,6 +1379,13 @@ export default function ConcertDetailView({
   // ---- Repartiment ----
   const splitTotal = round2(agencyAmt + bandPool);
   const splitPct = (v: number) => (sharedNet ? (v / sharedNet) * 100 : 0);
+  // El gràfic: tot el caixet, amb el que se'n va abans d'arribar a músics i crew.
+  const parts = feeParts({ fee: amountNum, expenses: expenseSplit, commission: agencyAmt, people: bandNames.map((n) => payouts[n] || 0) });
+  const neutral = [
+    { color: EXPENSES_COLOR, amount: parts.expenses, label: "Despeses" },
+    { color: AGENCY_COLOR, amount: parts.commission, label: "Comissió de l'agència" },
+    { color: LEFT_COLOR, amount: parts.left, label: "Per repartir" },
+  ].filter((x) => x.amount > 0);
   // Qui és crew (o hi va en lloc seu); qui també és músic compta com a músic.
   const crewNames = new Set(crew.filter((m) => !members.some((x) => x.name === m.name)).map((m) => (attendance[m.name] === "no" ? substitutes[m.name] || "" : m.name)));
   const compactName = compactNames(bandNames); // al mòbil, «Maria P.»
@@ -2111,9 +2121,9 @@ export default function ConcertDetailView({
           </div>
         </section>
 
-        {/* Repartiment: tot el que queda del caixet, amb l'agència com una part
-            més. Els % són tots sobre la mateixa base (el caixet menys les
-            despeses compartides), i així sumen 100. */}
+        {/* Repartiment: el gràfic és de tot el caixet; la llista, del que en queda,
+            amb l'agència com una part més. Els % de la llista són tots sobre la
+            mateixa base (el caixet menys les despeses compartides). */}
         <section className="cd-fsec" id="cd-repartiment">
           <div className="cd-fsec-head">
             <FoldTitle desktop>Repartiment</FoldTitle>
@@ -2123,14 +2133,26 @@ export default function ConcertDetailView({
           </div>
           <div className="cd-fbox cd-split">
             <div className="cd-split-chart">
-              <PayoutDonut total={splitTotal}
+              <PayoutDonut total={parts.whole} fee={amountNum}
                 segments={[
-                  { color: AGENCY_COLOR, amount: agencyAmt, label: AGENCY_PAYOUT_NAME },
+                  ...neutral.filter((x) => x.color !== LEFT_COLOR),
                   ...bandNames.map((n, i) => ({ color: payoutColor(i), amount: payouts[n] || 0, label: n })),
+                  ...neutral.filter((x) => x.color === LEFT_COLOR),
                 ]}
               />
-              <div className="cd-split-center"><span>A repartir</span><strong>{formatCurrency(splitTotal)}</strong></div>
+              <div className="cd-split-center"><span>Caixet</span><strong>{formatCurrency(amountNum)}</strong></div>
             </div>
+            {(neutral.length > 0 || parts.over > 0) && (
+              <div className="cd-split-key">
+                {neutral.map((x) => (
+                  <div key={x.label}>
+                    <i style={{ background: x.color }} aria-hidden="true" /><span>{x.label}</span>
+                    <strong>{formatCurrency(x.amount)}</strong><em>{feePercent(x.amount, amountNum)}</em>
+                  </div>
+                ))}
+                {parts.over > 0 && <p role="alert">La suma passa del caixet: hi ha {formatCurrency(parts.over)} de més.</p>}
+              </div>
+            )}
             <div className="cd-split-list">
               {splitRow(AGENCY_PAYOUT_NAME, {
                 color: AGENCY_COLOR, detail: "Comissió", amount: agencyAmt, pct: agencyPct,
