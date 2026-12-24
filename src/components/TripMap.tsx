@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Icon from "@/components/Icon";
 import PlaceDot, { PIN_ICONS } from "@/components/PlaceDot";
-import type { ExpressionSpecification, FilterSpecification, Map as LiveMap } from "maplibre-gl";
+import type { ExpressionSpecification, FilterSpecification, Map as LiveMap, LngLat } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import TripSketch, { shortPlace } from "@/components/TripSketch";
-import { around, cameraFor, evenInsets, fitAround, flyMinZoom, FLY_MS, growInsets, HOME_MS, IDLE_MS, smooth, type Camera, type Insets, type LonLat, type Rect } from "@/lib/map-camera";
+import { around, cameraFor, evenInsets, fitAround, flyMinZoom, HOME_MS, IDLE_MS, planMove, smooth, straightPath, type Camera, type Insets, type LonLat, type Rect } from "@/lib/map-camera";
 import { DARK_MAP, LIGHT_MAP } from "@/lib/map-style";
 import { mapsHrefFor, NAV_APP_OPTIONS, readNavAppCookie } from "@/lib/nav-app";
 import { arrivalPoint, hasOwnGoal, isReturn, meetingPoint, placeLabel, type Trip, type TripConcert } from "@/lib/trips";
@@ -119,6 +119,7 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
 }) {
   const [enlarged, setEnlarged] = useState(false);
   const live = useRef<LiveMap | null>(null);
+  const lib = useRef<{ LngLat: typeof LngLat } | null>(null); // la biblioteca de mapes, un cop descarregada
   const root = useRef<HTMLDivElement>(null);
   // Com es veu tota la ruta amb la mida i els panells d'ara, i si és el que s'hi veu.
   const home = useRef<(() => { camera: Camera; insets: Insets }) | null>(null);
@@ -159,19 +160,30 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
     return { size: { width: box.current?.clientWidth || 0, height: box.current?.clientHeight || 0 }, panels: rects(".trip-map-places"), buttons: rects(".trip-map-toggle, .trip-map-legend-show, .maplibregl-ctrl-attrib-button") };
   }
 
-  // A un lloc de la llegenda, en un sol moviment seguit. Si amb el zoom d'ara ja
-  // hi caben on s'és i on es va, hi va dret; si no, s'allunya just el que cal
-  // perquè hi càpiguen, sencers i arran de la vora. Si ja s'estava movent, surt d'on és.
+  // A un lloc de la llegenda, en un sol moviment seguit. Si el lloc ja es veu (des
+  // de tota la ruta, sempre) o si amb el zoom d'ara ja hi caben on s'és i on es va,
+  // hi va dret; si no, s'allunya just el que cal perquè hi càpiguen, sencers i
+  // arran de la vora. Si ja s'estava movent, surt d'on és.
   function goTo(i: number, at: LonLat) {
     const m = live.current;
     if (!m) return;
-    const { size, panels, buttons } = covers(), here = m.getCenter();
-    const { camera, insets } = fitAround({ pins: [at], path: around(at), size, edge: evenInsets(30), panels, buttons, maxZoom: 18 });
-    const both = cameraFor([[here.lng, here.lat], at], size, growInsets(insets, -14), 18), zoom = m.getZoom();
+    const { size, panels, buttons } = covers();
+    const to = fitAround({ pins: [at], path: around(at), size, edge: evenInsets(30), panels, buttons, maxZoom: 18 });
+    m.stop();
+    const c = m.getCenter(), here: Camera = { center: [c.lng, c.lat], zoom: m.getZoom() }, p = m.project(at);
+    const seen = p.x > 0 && p.y > 0 && p.x < size.width && p.y < size.height && !panels.some((b) => p.x > b.left && p.x < b.right && p.y > b.top && p.y < b.bottom);
+    const { straight, top, ms } = planMove(here, at, to, size, seen);
     atHome.current = false;
     setPicked(i);
-    const view = { ...camera, padding: insets, duration: FLY_MS, easing: smooth };
-    if (both.zoom >= zoom) m.easeTo(view); else m.flyTo({ ...view, minZoom: flyMinZoom(zoom, both.zoom) });
+    const view = { ...to.camera, padding: to.insets, duration: ms, easing: smooth };
+    if (!straight) { m.flyTo({ ...view, minZoom: flyMinZoom(here.zoom, top) }); return; }
+    // La biblioteca porta el zoom i el temps; el centre de cada moment el posem nosaltres.
+    const path = straightPath(here, to.camera), Point = lib.current?.LngLat;
+    if (path && Point) {
+      m.transformCameraUpdate = ({ zoom }) => ({ center: new Point(...path(zoom)) });
+      m.once("moveend", () => { m.transformCameraUpdate = null; });
+    }
+    m.easeTo(view);
   }
 
   // El mapa petit, quan fa estona que ningú no el toca, torna a tota la ruta.
@@ -198,6 +210,7 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
     const timer = window.setTimeout(fail, 12000);
     import("maplibre-gl").then(({ default: gl }) => {
       if (!alive || !box.current) return;
+      lib.current = gl;
       const path: LonLat[] = lines.flatMap((l) => l.line), pins = geo.places.features.map((f) => f.geometry.coordinates as LonLat);
       // Sense viatge: els llocs del full de ruta; si només hi ha el bolo, uns
       // 200 km d'un cantó a l'altre, per situar-lo; i si encara no se'n sap cap

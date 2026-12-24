@@ -2,7 +2,8 @@
 // biblioteca de mapes (vegeu TripMap i tests/mapa.test.mjs).
 
 // Durades i espera del mapa, en mil·lisegons.
-export const FLY_MS = 2000; // d'un lloc de la llegenda a un altre
+export const FLY_MS = 2000; // d'un lloc de la llegenda a un altre que és lluny
+export const NEAR_MS = 800; // i a un que és al costat (vegeu planMove)
 export const HOME_MS = 1200; // tornar a tota la ruta
 export const IDLE_MS = 30000; // sense tocar-lo, el mapa petit torna sol a tota la ruta
 
@@ -75,6 +76,32 @@ export const smooth = (t: number) => (1 - Math.cos(Math.PI * t)) / 2;
 export function flyMinZoom(from: number, top: number): number {
   const out = 2 ** (from - top + 0.03);
   return from - Math.log2(Math.sqrt(out * out - 1));
+}
+
+// Com s'hi va, d'on s'és («here») a un lloc («to», centrat a la zona que deixen
+// els marges). Dret, si el lloc ja es veu («seen») o si amb el zoom d'ara hi caben
+// tots dos; si no, allunyant-se fins a «top», on ja hi caben. La durada depèn del
+// que s'ha de moure la pantalla, no dels quilòmetres: el que es desplaça (vist
+// des de dalt de tot) i el que canvia el zoom.
+export function planMove(here: Camera, at: LonLat, to: { camera: Camera; insets: Insets }, size: Size, seen: boolean): { straight: boolean; top: number; ms: number } {
+  const both = cameraFor([here.center, at], size, growInsets(to.insets, -14), 18).zoom, straight = seen || both >= here.zoom;
+  const top = straight ? Math.min(here.zoom, to.camera.zoom) : both;
+  const px = Math.hypot(mx(here.center[0]) - mx(at[0]), my(here.center[1]) - my(at[1])) * TILE * 2 ** top;
+  const shift = px / Math.max(1, Math.min(size.width, size.height)), levels = here.zoom + to.camera.zoom - 2 * top;
+  return { straight, top, ms: Math.round(NEAR_MS + (FLY_MS - NEAR_MS) * Math.min(1, shift * 0.4 + levels / 8)) };
+}
+
+// El camí dret: on ha de mirar el mapa a cada zoom perquè el lloc vagi en línia
+// recta cap al centre de la pantalla. Primer pesa el desplaçament i després el
+// zoom: si tots dos anessin al mateix ritme, el lloc sortiria de la pantalla.
+// Sense canvi de zoom no cal: el moviment del mapa ja és recte (null).
+export function straightPath(from: Camera, to: Camera): ((zoom: number) => LonLat) | null {
+  const x = mx(to.center[0]), y = my(to.center[1]), dx = mx(from.center[0]) - x, dy = my(from.center[1]) - y, rise = to.zoom - from.zoom;
+  if (Math.abs(rise) < 0.01) return null;
+  return (zoom) => {
+    const left = (1 - Math.min(1, Math.max(0, (zoom - from.zoom) / rise))) * 2 ** (from.zoom - zoom);
+    return [lonOf(x + dx * left), latOf(y + dy * left)];
+  };
 }
 
 // Els quatre cantons de la zona d'uns 2 km al voltant d'un lloc.

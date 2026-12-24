@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import "./support/app.mjs";
 
-const { around, cameraFor, evenInsets, fitAround, growInsets, onScreen, smooth } = await import("../src/lib/map-camera.ts");
+const { around, cameraFor, evenInsets, fitAround, FLY_MS, growInsets, NEAR_MS, onScreen, planMove, smooth, straightPath } = await import("../src/lib/map-camera.ts");
 const VIC = [2.25, 41.93], GIRONA = [2.82, 41.98], TARRAGONA = [1.25, 41.12];
 const inside = (p, size, m) => p[0] >= m - 0.01 && p[1] >= m - 0.01 && p[0] <= size.width - m + 0.01 && p[1] <= size.height - m + 0.01;
 
@@ -57,4 +57,45 @@ test("el moviment no va mai enrere ni frena pel mig", () => {
   assert.ok(Math.abs(smooth(0)) < 1e-9 && Math.abs(smooth(1) - 1) < 1e-9);
   const speed = (t) => smooth(t + 0.01) - smooth(t);
   for (let t = 0; t < 0.48; t += 0.02) assert.ok(speed(t + 0.02) > speed(t));
+});
+
+// Un lloc a uns quants quilòmetres, en una direcció.
+const away = (km, deg) => { const a = (deg * Math.PI) / 180, dy = km / 111.32; return [GIRONA[0] + (dy * Math.cos(a)) / Math.cos((GIRONA[1] * Math.PI) / 180), GIRONA[1] + dy * Math.sin(a)]; };
+const SMALL = { size: { width: 340, height: 300 }, panels: [] }, BIG = { size: { width: 360, height: 740 }, panels: [{ left: 10, top: 390, right: 160, bottom: 730 }] }, DESK = { size: { width: 1100, height: 700 }, panels: [{ left: 10, top: 420, right: 230, bottom: 690 }] };
+const placeView = (at, { size, panels }) => fitAround({ pins: [at], path: around(at), size, edge: evenInsets(30), panels, buttons: [], maxZoom: 18 });
+
+test("de tota la ruta a un lloc: hi va dret, sense allunyar-se'n mai ni passar per sota de la llegenda", () => {
+  for (const map of [SMALL, BIG, DESK]) for (const km of [5, 30, 100]) for (let deg = 0; deg < 360; deg += 15) {
+    const ends = [GIRONA, away(km, deg)], { size, panels } = map;
+    const home = fitAround({ pins: ends, path: [], size, edge: { top: 24, bottom: 24, left: 28, right: 28 }, panels, buttons: [], maxZoom: 13 });
+    for (const at of ends) {
+      const to = placeView(at, map), path = straightPath(home.camera, to.camera), what = `${km} km, ${deg}°, ${size.width}`;
+      assert.ok(planMove(home.camera, at, to, size, true).straight, what);
+      let last = Infinity, lastKm = Infinity;
+      for (let i = 0; i <= 60; i++) {
+        const k = smooth(i / 60), mix = (a, b) => a + (b - a) * k, zoom = mix(home.camera.zoom, to.camera.zoom);
+        const center = path ? path(zoom) : [0, 1].map((n) => mix(home.camera.center[n], to.camera.center[n]));
+        const insets = Object.fromEntries(Object.keys(home.insets).map((s) => [s, home.insets[s] + (to.insets[s] - home.insets[s]) * k]));
+        const [x, y] = onScreen(at, { center, zoom }, size, insets), [cx, cy] = onScreen(center, { center, zoom }, size, insets);
+        const px = Math.hypot(x - cx, y - cy), far = Math.hypot(center[0] - at[0], center[1] - at[1]);
+        assert.ok(px <= last + 0.01 && far <= lastKm + 1e-9, "se n'allunya: " + what);
+        assert.ok(inside([x, y], size, 15), "surt de la pantalla: " + what);
+        assert.ok(!panels.some((b) => x > b.left && x < b.right && y > b.top && y < b.bottom), "a sota de la llegenda: " + what);
+        last = px; lastKm = far;
+      }
+      assert.ok(last < 0.5, "no hi acaba d'arribar: " + what);
+    }
+  }
+});
+
+test("entre dos llocs, com més s'ha de moure la pantalla, més estona; lluny, com sempre", () => {
+  for (const map of [SMALL, BIG, DESK]) {
+    const ms = (km) => { const from = placeView(GIRONA, map), at = away(km, 20); return planMove(from.camera, at, placeView(at, map), map.size, false).ms; };
+    const list = [0.1, 0.3, 1, 2, 5, 10, 30, 100].map(ms);
+    for (let i = 1; i < list.length; i++) assert.ok(list[i] >= list[i - 1], list.join(" "));
+    assert.ok(list[0] >= NEAR_MS && list[0] < NEAR_MS + 100 && list[2] < 1300, list.join(" "));
+    assert.deepEqual(list.slice(-2), [FLY_MS, FLY_MS]);
+    // Sense salts: un quilòmetre més mai no canvia gaire la durada.
+    for (let km = 0.5; km < 30; km += 0.5) assert.ok(ms(km + 0.5) - ms(km) < 260, String(km));
+  }
 });
