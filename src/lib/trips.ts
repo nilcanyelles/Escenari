@@ -377,14 +377,6 @@ export function formatMinutes(min: number): string {
 
 // Temps que es compta per a un trajecte: la durada aproximada més 10 minuts de
 // marge per cada mitja hora començada (15 min són 25; 30, 40; una hora, 1 h 20).
-// Als vehicles, el nom i la inicial del primer cognom: «Anna Puig Vila» → «Anna P.».
-const NAME_LINKS = new Set(["de", "del", "dels", "la", "les", "i", "y", "d'"]);
-export function shortName(full: string): string {
-  const w = full.trim().split(/\s+/);
-  const surname = w.slice(1).find((x) => !NAME_LINKS.has(x.toLowerCase()));
-  return surname ? `${w[0]} ${surname.replace(/^d'/i, "").charAt(0).toUpperCase()}.` : full.trim();
-}
-
 // 10 minuts per cada hora de carretera, proporcional (mitja hora, 5; una hora
 // i mitja, 15), de 5 en 5 i com a mínim 5.
 export function timeWithMargin(minutes: number): number {

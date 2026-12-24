@@ -5,8 +5,9 @@ import type { ReactNode } from "react";
 import { capitalize, formatDateFull, formatDateShort } from "@/lib/format";
 import { mapsHrefFor } from "@/lib/nav-app";
 import { normalize } from "@/lib/text";
+import { compactNames } from "@/lib/names";
 import {
-  shortName, arrivalPoint, arrivalTime, assignmentOf, formatKm, isOwnVehicle, isReturn, meetingPoint, modeMeta, ON_OWN, formatMinutes, placeLabel, placeQuery, restMinutes, routeVia, shiftTime, stopTimes, tripEnds, tripPeople, tripWarnings,
+  arrivalPoint, arrivalTime, assignmentOf, formatKm, isOwnVehicle, isReturn, meetingPoint, modeMeta, ON_OWN, formatMinutes, placeLabel, placeQuery, restMinutes, routeVia, shiftTime, stopTimes, tripEnds, tripPeople, tripWarnings,
   type Trip, type TripConcert, type TripHotel, type TripPhase, type TripPlace, type TripTransport,
 } from "@/lib/trips";
 
@@ -101,6 +102,7 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
   const on = (value: string) => names.filter((n) => assignmentOf(t, n) === value);
   const own = on(ON_OWN), pending = people.filter((n) => !assignmentOf(t, n));
   const warnings = canEdit ? tripWarnings(t, concerts, everyone, allTrips) : [];
+  const compact = compactNames([...names, ...t.transports.map((x) => x.driver)]);
   const isMe = (n: string) => !!myName && normalize(n) === normalize(myName);
   const mine = myName ? assignmentOf(t, myName) : "";
   // El lloc comú a tots els vehicles: on van o, en una tornada, d'on surten.
@@ -130,7 +132,7 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
           {pic ? <img src={`/api/file/${pic}`} alt="" loading="lazy" /> : drives && !pic ? <Icon name="wheel" /> : n.trim().slice(0, 2).toUpperCase()}
           {pic && drives && <span className="trip-seat-wheel"><Icon name="wheel" /></span>}
         </i>
-        <small title={n}>{drives && <span className="sr-only">Condueix: </span>}{shortName(n)}{isMe(n) ? " (tu)" : ""}</small>
+        <small title={n}>{drives && <span className="sr-only">Condueix: </span>}{compact(n)}{isMe(n) ? " (tu)" : ""}</small>
       </span>
     );
   };

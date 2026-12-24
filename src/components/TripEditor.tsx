@@ -16,8 +16,9 @@ import { theEvent } from "@/lib/event-kind";
 import { addDays, capitalize, formatDateFull, formatDateShort, formatConcertTime } from "@/lib/format";
 import { normalize } from "@/lib/text";
 import DeleteButton from "@/components/DeleteButton";
+import { compactNames } from "@/lib/names";
 import {
-  shortName, isVerified, arrivalPoint, arrivalTime, assignmentOf, blankTransport, compareConcerts, concertPlace, concertShortName, defaultArrival, defaultSeats, EMPTY_PLACE, findConcert, formatMinutes, hasTickets, isOwnVehicle, MAX_SEATS, isReturn, isUsablePlace, meetingPoint, modeMeta, NOT_GOING, ON_OWN, outboundOf, placeLabel, realDate, REST_MINUTES, restMinutes, reverseTrip, routeKey, routeVia, seatPlan, tripChain, stopTimes, shiftTime, timeWithMargin, TRANSPORT_MODES,
+  isVerified, arrivalPoint, arrivalTime, assignmentOf, blankTransport, compareConcerts, concertPlace, concertShortName, defaultArrival, defaultSeats, EMPTY_PLACE, findConcert, formatMinutes, hasTickets, isOwnVehicle, MAX_SEATS, isReturn, isUsablePlace, meetingPoint, modeMeta, NOT_GOING, ON_OWN, outboundOf, placeLabel, realDate, REST_MINUTES, restMinutes, reverseTrip, routeKey, routeVia, seatPlan, tripChain, stopTimes, shiftTime, timeWithMargin, TRANSPORT_MODES,
   tripEnds, tripPeople, type BandTrips, type TransportMode, type Trip, type TripConcert, type TripInput, type StopKind, type TripPlace, type TripStop, type TripTicket, type TripTransport,
 } from "@/lib/trips";
 
@@ -366,6 +367,7 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
     return [...b, ...Object.keys(v.assignments).filter((n) => !b.some((p) => normalize(p) === normalize(n)) && v.transports.some((x) => x.id === v.assignments[n]))];
   };
   const people = peopleOf(t);
+  const compact = compactNames([...people, ...t.transports.map((x) => x.driver)]); // «Maria P.»
 
   const back = isReturn(t), gig = back ? ends.fromConcert : null;
   // El que es diu abans d'eliminar el viatge: res més no es toca.
@@ -897,7 +899,7 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
         <button key={i} type="button" className={"te-seat" + (driverSeat(i) ? " drv" : "") + (pic ? " pic" : "")} title={driverSeat(i) ? (ext ? "Condueix (extern)" : "Condueix") : undefined}
           onClick={() => setPanel(ext ? { kind: "people", id: x.id } : { kind: "person", name: n })}>
           <i aria-hidden="true">{pic ? <Face name={n} photo={pic} /> : driverSeat(i) ? <Icon name="wheel" /> : initials(n)}{pic && driverSeat(i) && <span className="te-wheel"><Icon name="wheel" /></span>}</i>
-          <small title={n}>{shortName(n)}</small>
+          <small title={n}>{compact(n)}</small>
         </button>
       );
     };
@@ -1369,7 +1371,7 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
                 return (
                   <button key={n} type="button" className={"te-seat" + (pic ? " pic" : "") + (a ? " set" : "")} onClick={() => setPanel({ kind: "person", name: n })}>
                     <i aria-hidden="true">{pic ? <Face name={n} photo={pic} /> : initials(n)}</i>
-                    <small>{n}</small>
+                    <small title={n}><span className="cd-wide-only">{n}</span><span className="cd-narrow-only">{compact(n)}</span></small>
                     {a && <em>{a === ON_OWN ? "Pel seu compte" : "No fa el viatge"}</em>}
                   </button>
                 );
