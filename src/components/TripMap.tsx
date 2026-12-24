@@ -9,7 +9,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import TripSketch, { shortPlace } from "@/components/TripSketch";
 import { DARK_MAP, LIGHT_MAP } from "@/lib/map-style";
 import { mapsHrefFor, NAV_APP_OPTIONS, readNavAppCookie } from "@/lib/nav-app";
-import { arrivalPoint, isReturn, meetingPoint, placeLabel, type Trip, type TripConcert } from "@/lib/trips";
+import { arrivalPoint, hasOwnGoal, isReturn, meetingPoint, placeLabel, type Trip, type TripConcert } from "@/lib/trips";
 import type { MapSpot, TripLine } from "@/lib/trips-data";
 
 // Camí de cada vehicle i els llocs on comença i acaba. Un lloc comú a uns
@@ -34,7 +34,7 @@ function tripGeo(lines: TripLine[], trips: Trip[], concerts: TripConcert[], spot
     const t = trips.find((v) => v.id === l.tripId), x = t?.transports.find((v) => v.id === l.transportId);
     if (!t || !x) continue;
     pin(l.from, placeLabel(meetingPoint(t, x, concerts)), !!t.fromConcertId, true);
-    pin(l.to, placeLabel(arrivalPoint(t, x, concerts)), !!t.toConcertId);
+    pin(l.to, placeLabel(arrivalPoint(t, x, concerts)), !!t.toConcertId && !hasOwnGoal(x));
   }
   // Les parades del camí: un punt petit, com els altres llocs del full de ruta.
   const seen = new Set<string>();

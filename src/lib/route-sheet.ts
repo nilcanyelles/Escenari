@@ -1,5 +1,6 @@
 import type { Concert } from "./types";
 import { mapsHrefFor } from "./nav-app";
+import { normalize } from "./text";
 
 export const RS_SECTION_ICONS: Record<string, string> = {
   "Informació general": '<circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line>',
@@ -34,6 +35,9 @@ export function llocKind(label?: string | null): LlocKind {
 // lloc fix. A l'Actuació, l'adreça és la del concert: les coordenades només
 // valen mentre "address" hi coincideixi.
 export type LlocItem = {
+  // Identificador fix de la fila: el destí d'un viatge hi queda vinculat, i no
+  // canvia encara que se li canviï el nom o l'adreça (vegeu withLlocIds).
+  id?: string;
   label: string; value: string; plates?: string; link?: string; address?: string; lat?: number; lon?: number; placeId?: string;
   // La fila de l'actuació (l'adreça del concert): es reconeix per aquesta
   // marca, no pel nom, que es pot canviar.
@@ -171,8 +175,8 @@ export function rsBlankItem(section: keyof RouteSheet) {
 }
 
 export function normalizeRouteSheet(rs: RouteSheet | null | undefined, c: { venue?: string; time?: string }, bandDefault?: RouteSheetDefaults | null): RouteSheet {
-  if (!rs) return defaultRouteSheet(c, bandDefault);
   const def = defaultRouteSheet(c, bandDefault);
+  if (!rs) return { ...def, lloc: withLlocIds(def.lloc) };
   const out: RouteSheet = JSON.parse(JSON.stringify(rs));
   out.lloc = out.lloc && out.lloc.length ? out.lloc : def.lloc;
   // Noms d'abans: "Adreça" ara és "Actuació" i "Parking", "Pàrquing".
@@ -235,7 +239,7 @@ export function normalizeRouteSheet(rs: RouteSheet | null | undefined, c: { venu
   // Camps nous que un full de ruta ja desat abans de la seva existència no
   // té: s'afegeixen (un cop) al final, mai duplicats — tret que l'usuari ja
   // els hagi esborrat expressament per a aquest concert.
-  out.lloc = packLloc(out.lloc);
+  out.lloc = withLlocIds(packLloc(out.lloc));
   const hasBackline = out.tecnic.some((it) => it.label && it.label.trim().toLowerCase() === "backline");
   if (!hasBackline && !wasCleared.tecnic && !isRemoved("tecnic", "backline")) {
     const def3 = def.tecnic.find((it) => it.label.trim().toLowerCase() === "backline");
@@ -243,6 +247,22 @@ export function normalizeRouteSheet(rs: RouteSheet | null | undefined, c: { venu
   }
 
   return out;
+}
+
+// Posa identificador a les files de Lloc que encara no en tenen. Surt del nom
+// (i sempre és el mateix mentre no es desi), de manera que els bolos d'abans no
+// s'han de tocar: en desar el full de ruta ja queda escrit.
+export function withLlocIds(items: LlocItem[]): LlocItem[] {
+  const used = new Set<string>();
+  const taken = new Set(items.map((it) => it.id).filter(Boolean));
+  return items.map((it) => {
+    if (it.id && !used.has(it.id)) { used.add(it.id); return it; }
+    const base = normalize(it.label || "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "lloc";
+    let id = base;
+    for (let n = 2; used.has(id) || taken.has(id); n++) id = `${base}-${n}`;
+    used.add(id);
+    return { ...it, id };
+  });
 }
 
 // L'"Adreça" del full de ruta és el mateix camp que "Informació general"

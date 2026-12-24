@@ -30,7 +30,10 @@ export function useRouteSheetOps(setRsf: (updater: (prev: RouteSheet) => RouteSh
     setRsf((prev) => ({ ...prev, [section]: tidy(section, updater(prev[section])) }));
   }
   function addItem(section: RsSection) {
-    setRsf((prev) => ({ ...prev, [section]: [...(prev[section] as unknown[]), rsBlankItem(section)] }));
+    // Un lloc nou neix amb el seu identificador (vegeu withLlocIds): així no pot
+    // acabar sent el d'un altre que s'hagi tret.
+    const item = section === "lloc" ? { ...rsBlankItem(section), id: "l" + Math.random().toString(36).slice(2, 12) } : rsBlankItem(section);
+    setRsf((prev) => ({ ...prev, [section]: [...(prev[section] as unknown[]), item] }));
   }
   function removeItem(section: RsSection, index: number) {
     setRsf((prev) => {

@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { MAP_REGIONS, type MapRegionKey } from "@/lib/map-regions";
-import { arrivalPoint, meetingPoint, modeMeta, placeLabel, type Trip, type TripConcert } from "@/lib/trips";
+import { arrivalPoint, hasOwnGoal, meetingPoint, modeMeta, placeLabel, type Trip, type TripConcert } from "@/lib/trips";
 import type { TripLine } from "@/lib/trips-data";
 
 const W = 400, H = 236, PAD = 34;
@@ -48,7 +48,7 @@ export default function TripSketch({ lines, trips, concerts }: { lines: TripLine
       const t = trips.find((v) => v.id === l.tripId), x = t?.transports.find((v) => v.id === l.transportId);
       if (!t || !x) return [];
       pin(l.from.lat, l.from.lon, placeLabel(meetingPoint(t, x, concerts)), !!t.fromConcertId);
-      pin(l.to.lat, l.to.lon, placeLabel(arrivalPoint(t, x, concerts)), !!t.toConcertId);
+      pin(l.to.lat, l.to.lon, placeLabel(arrivalPoint(t, x, concerts)), !!t.toConcertId && !hasOwnGoal(x));
       return [{ key: l.tripId + l.transportId, d: path(l.line), road: l.road, name: modeMeta(x.mode).label }];
     });
     // Els noms van cap a dins del mapa i, si dos es trepitgen, el segon baixa.

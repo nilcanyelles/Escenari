@@ -7,7 +7,7 @@ import { mapsHrefFor } from "@/lib/nav-app";
 import { normalize } from "@/lib/text";
 import { compactNames } from "@/lib/names";
 import {
-  arrivalPoint, arrivalTime, assignmentOf, formatKm, isOwnVehicle, isReturn, meetingPoint, modeMeta, ON_OWN, formatMinutes, placeLabel, placeQuery, restMinutes, routeVia, shiftTime, stopTimes, tripEnds, tripPeople, tripWarnings,
+  arrivalPoint, arrivalTime, assignmentOf, formatKm, goalIssue, hasOwnGoal, isOwnVehicle, isReturn, meetingPoint, modeMeta, ON_OWN, formatMinutes, placeLabel, placeQuery, restMinutes, routeKey, routeVia, shiftTime, stopTimes, tripEnds, tripPeople, tripWarnings,
   type Trip, type TripConcert, type TripHotel, type TripPhase, type TripPlace, type TripTransport,
 } from "@/lib/trips";
 
@@ -18,6 +18,17 @@ function directionsHref(navApp: string | undefined, from: string, to: string, vi
   if (navApp === "waze") return mapsHrefFor("waze", to);
   if (navApp === "apple") return `https://maps.apple.com/?saddr=${a}&daddr=${b}`;
   return `https://www.google.com/maps/dir/?api=1&origin=${a}&destination=${b}${via.length ? `&waypoints=${encodeURIComponent(via.join("|"))}` : ""}`;
+}
+
+// Els horaris del full de ruta, només per llegir, amb les fases ressaltades.
+export function PhaseList({ schedule }: { schedule: TripPhase[] }) {
+  return (
+    <div className="trip-schedule">
+      {schedule.map((p, i) => (
+        <div key={i} className={"trip-phase" + (p.highlight ? " hl" : "")}><span>{p.start}{p.end ? ` – ${p.end}` : ""}</span><b>{p.phase}</b></div>
+      ))}
+    </div>
+  );
 }
 
 // El lloc comú d'un viatge (el bolo, normalment): l'hora, el nom i l'adreça,
@@ -38,11 +49,7 @@ export function TripStop({ label, time, place, schedule = [], sub }: {
   return (
     <details className="trip-dest">
       <summary className="trip-end">{row}</summary>
-      <div className="trip-schedule">
-        {schedule.map((p, i) => (
-          <div key={i} className={"trip-phase" + (p.highlight ? " hl" : "")}><span>{p.start}{p.end ? ` – ${p.end}` : ""}</span><b>{p.phase}</b></div>
-        ))}
-      </div>
+      <PhaseList schedule={schedule} />
     </details>
   );
 }
@@ -137,8 +144,11 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
     );
   };
 
-  const transportRow = (x: TripTransport, i: number) => {
+  const transportRow = (saved: TripTransport, i: number) => {
     const first = i === 0;
+    // Els km d'un destí vinculat deixen de valdre si al full de ruta n'han canviat l'adreça.
+    const x = saved.toSpot && saved.kmKey !== routeKey(meetingPoint(t, saved, concerts), routeVia(saved), arrivalPoint(t, saved, concerts)) ? { ...saved, km: null, minutes: null, legs: undefined } : saved;
+    const issue = goalIssue(t, x, concerts);
     const m = modeMeta(x.mode);
     const own = isOwnVehicle(x.mode), riders = on(x.id), passengers = own ? riders.filter((n) => normalize(n) !== normalize(x.driver)) : riders;
     const from = meetingPoint(t, x, concerts), to = arrivalPoint(t, x, concerts), fromQ = placeQuery(from), toQ = placeQuery(to), km = formatKm(x);
@@ -189,10 +199,17 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
         {place.name || placeQ ? <b>{place.name || placeQ}</b> : <span>{placeName} per decidir</span>}
       </div>
     );
+    // On va, si no és a l'actuació (que ja surt a part, amb el bolo).
+    const goalLine = !back && hasOwnGoal(x) && (
+      <div className={"trip-goal" + (issue ? " warn" : "")}>
+        <Icon name="map" /><span>{issue === "spot" ? <b>Destí per definir</b> : <><span className="t-dim">Va a </span><b>{placeLabel(to)}</b>{issue ? <span> · Falta l&apos;adreça</span> : toQ && toQ !== to.name ? <span className="t-dim trip-address">{toQ}</span> : null}</>}</span>
+      </div>
+    );
     const details = (
       <>
         {place.name && placeQ && placeQ !== place.name && <div className="t-dim trip-address">{placeQ}</div>}
         {stops}
+        {goalLine}
         {when && <div className="trip-transport-when">{when.charAt(0).toUpperCase() + when.slice(1)}</div>}
         {km && <div className="trip-km" title={x.kmSource === "aprox" ? "Estimació a partir de la distància en línia recta" : undefined}>{km}</div>}
       </>
@@ -206,6 +223,7 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
       <div className="trip-facts">
         {placeQ && placeQ !== place.name && <div className="trip-fact trip-fact-plain"><span className="sr-only">{placeName}: </span><span>{placeQ}</span></div>}
         {foldStops}
+        {goalLine}
         {foldWhen && <div className="trip-fact"><Icon name="calendar" /><span>{foldWhen.charAt(0).toUpperCase() + foldWhen.slice(1)}</span></div>}
         {x.km != null && <div className="trip-fact" title={approx}><Icon name="road" /><span className="sr-only">Distància: </span><span>{x.kmSource === "aprox" ? "≈ " : ""}{x.km} km</span></div>}
         {!!x.minutes && <div className="trip-fact"><Icon name="clock" /><span className="sr-only">Durada: </span><span>aprox. {formatMinutes(x.minutes + (own ? restMinutes(x) : 0))}{own && restMinutes(x) > 0 ? <span className="t-dim"> amb parades</span> : null}</span></div>}
