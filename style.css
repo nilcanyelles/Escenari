@@ -9252,3 +9252,5 @@ button.te-place:hover b { color: var(--accent-text); }
 .wheel-field { font-family: inherit; text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .wheel-field.empty { color: var(--text-faint); }
 .wheel-field:disabled { cursor: default; }
+/* Les del sistema (ordinador i tauleta) tampoc no surten mai de la seva casella. */
+input[type="date"].field-input, input[type="time"].field-input { box-sizing: border-box; min-width: 0; max-width: 100%; }
