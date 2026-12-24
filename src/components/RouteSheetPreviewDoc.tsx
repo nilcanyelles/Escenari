@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { Concert } from "@/lib/types";
 import {
   type RouteSheet, type LlocItem, type ContactItem, type HospitalitatItem, type TecnicItem,
-  normalizeRouteSheet, rsIsComplete, withLiveAddress, withLiveConcertStart, formatPhoneDisplay, rsFormatDuration, RS_SECTION_ICONS, RS_LLOC_ICONS, llocKind, isActuacioItem, venuePointOf,
+  normalizeRouteSheet, rsIsComplete, withLiveAddress, withLiveConcertStart, formatPhoneDisplay, rsFormatDuration, RS_SECTION_ICONS, RS_LLOC_ICONS, llocKind, isActuacioItem, venuePointOf, isParkingItem, isVehicleCount, parkingInfo,
 } from "@/lib/route-sheet";
 import { capitalize, formatDateFull } from "@/lib/format";
 import { getAgencyNameAction } from "@/app/(app)/concerts/actions";
@@ -75,11 +75,11 @@ function MapLinkBtn({ href, title, iconPath }: { href: string; title: string; ic
   );
 }
 
-function LlocLine({ item, navApp, venuePoint }: { item: LlocItem; navApp: NavApp; venuePoint?: MapPoint | null }) {
+function LlocLine({ item, navApp, venuePoint, vehicles }: { item: LlocItem; navApp: NavApp; venuePoint?: MapPoint | null; vehicles?: { count: string; plates: string[] } }) {
   const label = item.label, value = item.value;
-  const isParking = llocKind(label) === "parking";
   const isAdreça = isActuacioItem(item);
-  const plateList = isParking && item.plates ? item.plates.split(/[,;\n]+/).map((p) => p.trim()).filter((p) => p) : [];
+  // Amb el Pàrquing, quants vehicles hi van i les matrícules.
+  const count = vehicles?.count || "", plateList = vehicles?.plates || [];
   // L'enllaç ara és una casella pròpia ("link"), separada dels detalls de
   // text lliure ("value") — abans era tot junt a "value", així que un full
   // de ruta antic on encara hi hagi un enllaç aparcat allà (mai migrat) es
@@ -91,7 +91,7 @@ function LlocLine({ item, navApp, venuePoint }: { item: LlocItem; navApp: NavApp
   const picked = !isAdreça && item.address?.trim() ? item.address.trim() : "";
   const details = legacyValueIsLink ? "" : value;
   const shownValue = picked ? [picked, details].filter((x) => x.trim()).join(" · ") : details;
-  if (!shownValue && !link && !plateList.length) return null;
+  if (!shownValue && !link && !plateList.length && !count) return null;
   // Un lloc amb un nom propi ("Plantada") porta la icona de l'adreça.
   const iconPath = RS_LLOC_ICONS[(label || "").trim().toLowerCase()] || (picked || link ? RS_LLOC_ICONS["actuació"] : undefined);
   // L'adreça no és un enllaç guardat com Descàrrega/Parking — el mapa
@@ -111,6 +111,7 @@ function LlocLine({ item, navApp, venuePoint }: { item: LlocItem; navApp: NavApp
       {/* Sense text de detalls però amb enllaç: la pròpia icona del camp
           (caixa, pàrquing…) fa de botó per obrir-lo. */}
       {!shownValue && iconPath && link && <MapLinkBtn href={link} title={label + " — obre la ubicació"} iconPath={iconPath} />}
+      {count && <span style={{ color: RS_VALUE_COLOR, flex: "none" }}>{(shownValue ? "· " : "") + count}</span>}
       {plateList.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 1, color: RS_VALUE_COLOR }}>
           {plateList.map((p, i) => <span key={i}>{p}</span>)}
@@ -218,7 +219,8 @@ export default function RouteSheetPreviewDoc({ concert }: { concert: Concert }) 
     ? [concert.venue, concert.address].filter((x) => (x || "").trim()).join(", ")
     : concert.address || concert.venue || "";
   const venuePoint = venuePointOf(concert);
-  const llocLines = withLiveAddress(rs.lloc, actuacio).map((f, i) => <LlocLine key={i} item={f} navApp={navApp} venuePoint={venuePoint} />);
+  const llocLines = withLiveAddress(rs.lloc, actuacio).map((f, i) => (isVehicleCount(f) ? null
+    : <LlocLine key={i} item={f} navApp={navApp} venuePoint={venuePoint} vehicles={isParkingItem(f) ? parkingInfo(rs.lloc) : undefined} />));
   const contacts = rs.contacts.filter((ct) => ct.role || ct.name);
   const contactsHtml = contacts.length ? (
     <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", columnGap: 6, rowGap: 8 }}>

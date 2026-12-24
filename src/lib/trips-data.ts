@@ -5,7 +5,7 @@ import { geocodePlace } from "./geo-search";
 import { linkCoords } from "./maps-link";
 import { normalize } from "./text";
 import { getTeamPhotosAndIg } from "./person-profile";
-import { defaultRouteSheet, isPlaceItem, llocKind, normalizeRouteSheet, venuePointOf, withLiveConcertStart, type RouteSheet } from "./route-sheet";
+import { defaultRouteSheet, isParkingItem, isPlaceItem, normalizeRouteSheet, venuePointOf, withLiveConcertStart, type RouteSheet } from "./route-sheet";
 import { geocodeCitiesCached, haversineKm, type LatLon } from "./geocode";
 import {
   arrivalPoint, canSeeTrip, cityFactor, cleanPlace, routeVia, upgradeRoad, compareTrips, concertPeople, concertPlace, EMPTY_PLACE, isOwnVehicle, isVerified, meetingPoint, onlyCalled,
@@ -357,7 +357,7 @@ export async function concertPlaces(id: string): Promise<{ spot: MapSpot | null;
     // Tots els llocs del full de ruta (Descàrrega, Pàrquing o els que s'hi afegeixin).
     if (!isPlaceItem(it)) return null;
     const label = (it.label || "").trim() || "Lloc";
-    const icon = llocKind(it.label) === "parking" ? "parking" as const : undefined;
+    const icon = isParkingItem(it) ? "parking" as const : undefined;
     const p = typeof it.lat === "number" && typeof it.lon === "number" && it.address?.trim() ? { lat: it.lat, lon: it.lon }
       : it.address?.trim() ? await find(it.address.trim())
       : it.link ? near(await linkCoords(it.link)) : null;

@@ -1,5 +1,5 @@
 import type { Concert, Band, Formation } from "@/lib/types";
-import { normalizeRouteSheet, type RouteSheet, formatPhoneDisplay, rsFormatDuration, llocItemMapsHref, llocKind, RS_LLOC_ICONS, venuePointOf } from "@/lib/route-sheet";
+import { normalizeRouteSheet, type RouteSheet, formatPhoneDisplay, rsFormatDuration, llocItemMapsHref, llocKind, isParkingItem, RS_LLOC_ICONS, venuePointOf } from "@/lib/route-sheet";
 import { mapsHrefFor } from "@/lib/nav-app";
 import DiaQuiVeCard from "@/components/DiaQuiVeCard";
 
@@ -19,7 +19,7 @@ export default function DiaBody({ concert: c, band, editable = false, linkedName
   const address = c.address || "";
   const mapsQuery = [c.venue, address, c.city].filter(Boolean).join(", ");
   const descarregaHref = llocItemMapsHref(rs.lloc.find((l) => llocKind(l.label) === "descarrega"), navApp);
-  const parkingHref = llocItemMapsHref(rs.lloc.find((l) => llocKind(l.label) === "parking"), navApp);
+  const parkingHref = llocItemMapsHref(rs.lloc.find((l) => isParkingItem(l)), navApp);
 
   // Allotjament té la seva pròpia targeta amb tots els detalls (telèfon,
   // check-in/out, pàrquing, esmorzar) — la resta d'hospitalitat es queda a

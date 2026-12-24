@@ -4,7 +4,7 @@ import Icon from "@/components/Icon";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Vehicle, Contact } from "@/lib/types";
-import { RS_SECTION_ICONS, llocKind, isActuacioItem, isPlaceItem, rsBlankItem, type RouteSheet, type LlocItem, type TecnicItem, type HospitalitatItem } from "@/lib/route-sheet";
+import { RS_SECTION_ICONS, llocKind, isActuacioItem, isParkingItem, isPlaceItem, isVehicleCount as isCountItem, packLloc, rsBlankItem, type RouteSheet, type LlocItem, type TecnicItem, type HospitalitatItem } from "@/lib/route-sheet";
 import ContactAutocomplete from "@/components/ContactAutocomplete";
 import { mapsLinkIn } from "@/lib/maps-url";
 import { mapsHrefFor, type MapPoint } from "@/lib/nav-app";
@@ -24,8 +24,10 @@ export type RsDragInfo = { section: RsSection; index: number };
 export function useRouteSheetOps(setRsf: (updater: (prev: RouteSheet) => RouteSheet) => void) {
   const [dragInfo, setDragInfo] = useState<RsDragInfo | null>(null);
 
+  // A Lloc, el Pàrquing i el seu número de vehicles sempre van junts.
+  const tidy = <T,>(section: RsSection, items: T): T => (section === "lloc" ? packLloc(items as LlocItem[]) as T : items);
   function updateSection<K extends RsSection>(section: K, updater: (items: RouteSheet[K]) => RouteSheet[K]) {
-    setRsf((prev) => ({ ...prev, [section]: updater(prev[section]) }));
+    setRsf((prev) => ({ ...prev, [section]: tidy(section, updater(prev[section])) }));
   }
   function addItem(section: RsSection) {
     setRsf((prev) => ({ ...prev, [section]: [...(prev[section] as unknown[]), rsBlankItem(section)] }));
@@ -37,10 +39,11 @@ export function useRouteSheetOps(setRsf: (updater: (prev: RouteSheet) => RouteSh
       // tornarien a afegir sols en recarregar la pàgina si no es recorda que
       // s'han eliminat expressament — vegeu normalizeRouteSheet.
       const removedItem = items[index] as { label?: string; phase?: string };
+      const count = section === "lloc" && isParkingItem(removedItem as LlocItem) ? llocPack(prev.lloc).inside.get(index) : undefined;
       const label = (removedItem?.label || removedItem?.phase || "").trim();
       const removedDefaults = { ...(prev.removedDefaults || {}) };
       if (label) removedDefaults[section] = [...(removedDefaults[section] || []), label];
-      return { ...prev, [section]: items.filter((_, i) => i !== index), removedDefaults };
+      return { ...prev, [section]: tidy(section, items.filter((_, i) => i !== index && i !== count)), removedDefaults };
     });
   }
   function reorder(section: RsSection, from: number, to: number) {
@@ -48,7 +51,7 @@ export function useRouteSheetOps(setRsf: (updater: (prev: RouteSheet) => RouteSh
       const arr = (prev[section] as unknown[]).slice();
       const [moved] = arr.splice(from, 1);
       arr.splice(to, 0, moved);
-      return { ...prev, [section]: arr };
+      return { ...prev, [section]: tidy(section, arr) };
     });
   }
   function dragHandlers(section: RsSection, index: number) {
@@ -637,8 +640,7 @@ function VehicleCountField({ item, ctx, onChange }: { item: LlocItem; ctx: Field
 // del pàrquing. "inside" diu quina fila de vehicles va dins de cada pàrquing, i
 // "skip", les que llavors no es pinten soles.
 export function llocPack(items: LlocItem[]): { inside: Map<number, number>; skip: Set<number> } {
-  const parking = items.findIndex((it) => llocKind(it.label) === "parking");
-  const count = items.findIndex((it) => (it.label || "").trim().toLowerCase() === "número de vehicles");
+  const parking = items.findIndex(isParkingItem), count = items.findIndex(isCountItem);
   return parking >= 0 && count >= 0 ? { inside: new Map([[parking, count]]), skip: new Set([count]) } : { inside: new Map(), skip: new Set() };
 }
 
@@ -660,9 +662,9 @@ export function FieldRow({ section, item, ctx, onChange, onRemove, dragProps, ve
   // un camp de text lliure com la resta, sinó la mateixa cerca de
   // recintes, en aquesta mateixa fila (no se n'afegeix cap de nova).
   const isRecinte = section === "lloc" && item.label && item.label.trim().toLowerCase() === "recinte";
-  const kind = section === "lloc" ? llocKind(item.label) : "";
+  const kind = section !== "lloc" ? "" : isParkingItem(item as LlocItem) ? "parking" : llocKind(item.label);
   const isAdreça = section === "lloc" && isActuacioItem(item as LlocItem);
-  const isVehicleCount = section === "lloc" && item.label && item.label.trim().toLowerCase() === "número de vehicles";
+  const isVehicleCount = section === "lloc" && isCountItem(item as LlocItem);
   // Descàrrega/Pàrquing: adreça comprovada i, a sota, detalls de text lliure.
   // L'enllaç de Google Maps d'abans es conserva per al botó del mapa.
   // Totes les files de Lloc són llocs amb adreça, es diguin com es diguin.
