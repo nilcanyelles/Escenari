@@ -1847,6 +1847,10 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
   cursor: pointer; transition: all .12s;
 }
 .instr-pill svg { color: var(--accent-text); opacity: 0.85; flex: none; width: 17px; height: 17px; }
+/* Les icones d'instrument amb imatge (public/instruments) no són totes quadrades:
+   mai s'estiren. Les molt estretes van en diagonal, que dretes gairebé no es veuen. */
+:where(img[src*="/instruments/"]) { object-fit: contain; flex: none; }
+img:is([src$="/gralla.png"], [src$="/dolcaina.png"], [src$="/tarota.png"], [src$="/tenora.png"], [src$="/tible.png"]) { rotate: 45deg; scale: 1.2; }
 .instr-pill img.instr-photo-icon { width: 17px; height: 17px; object-fit: contain; flex: none; border-radius: 4px; }
 .instr-pill:hover { color: var(--text); border-color: oklch(0.68 0.19 290 / 0.55); }
 .instr-pill.active {
@@ -2531,7 +2535,7 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 
 /* Assistència */
 .cd-formation-picker { display: flex; flex-direction: column; margin-bottom: 16px; }
-.cd-formation-slots-row { display: flex; flex-direction: column; gap: 8px; }
+.cd-formation-slots-row { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
 .cd-formation-slot-card { display: flex; align-items: center; gap: 10px; }
 .cd-formation-slot-namebox {
   display: flex; align-items: center; gap: 8px; min-width: 180px;

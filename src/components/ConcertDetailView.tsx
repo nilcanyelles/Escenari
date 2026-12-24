@@ -1825,38 +1825,33 @@ export default function ConcertDetailView({
               const f = formations.find((x) => x.id === formationId);
               if (!f) return null;
               return (
-                <>
-                  <div className="t-dim" style={{ fontSize: 11.5, margin: "6px 0 10px" }}>
-                    Clica l&apos;instrument il·luminat d&apos;un músic per assignar-lo a una plaça, o escriu un suplent directament a la casella buida — &quot;Assignació automàtica&quot; només omple les places que encara quedin lliures. Els músics sense plaça queden fora de la convocatòria.
-                  </div>
-                  <div className="cd-formation-slots-row">
-                    {f.slots.map((s) => {
-                      const assignedName = formationAssignments[s.id];
-                      return (
-                        <div key={s.id} className="cd-formation-slot-card">
-                          <span className="cd-formation-slot-instrument">
-                            <InstrumentIcon name={s.instrument} icon={instrumentIconKey(s.instrument)} size={18} />
-                            {s.instrument}
-                          </span>
-                          <div className={"cd-formation-slot-namebox" + (assignedName ? "" : " empty")}>
-                            {assignedName ? (
-                              <>
-                                <img className="member-photo" src={photosByName[normalize(assignedName)] ? `/api/file/${photosByName[normalize(assignedName)]}` : personPhotoDataUri(assignedName)} alt="" />
-                                <span>{assignedName}</span>
-                                <button type="button" className="cd-formation-slot-clear" title="Buida la plaça" onClick={(e) => { e.stopPropagation(); setSlotSubstitute(s.id, ""); }}>✕</button>
-                              </>
-                            ) : (
-                              <BackupSuggestInput
-                                value="" backups={backups} placeholder="Assigna un suplent…"
-                                onCommit={(v) => { if (v) setSlotSubstitute(s.id, v); }}
-                              />
-                            )}
-                          </div>
+                <div className="cd-formation-slots-row">
+                  {f.slots.map((s) => {
+                    const assignedName = formationAssignments[s.id];
+                    return (
+                      <div key={s.id} className="cd-formation-slot-card">
+                        <span className="cd-formation-slot-instrument">
+                          <InstrumentIcon name={s.instrument} icon={instrumentIconKey(s.instrument)} size={30} />
+                          {s.instrument}
+                        </span>
+                        <div className={"cd-formation-slot-namebox" + (assignedName ? "" : " empty")}>
+                          {assignedName ? (
+                            <>
+                              <img className="member-photo" src={photosByName[normalize(assignedName)] ? `/api/file/${photosByName[normalize(assignedName)]}` : personPhotoDataUri(assignedName)} alt="" />
+                              <span>{assignedName}</span>
+                              <button type="button" className="cd-formation-slot-clear" title="Buida la plaça" onClick={(e) => { e.stopPropagation(); setSlotSubstitute(s.id, ""); }}>✕</button>
+                            </>
+                          ) : (
+                            <BackupSuggestInput
+                              value="" backups={backups} placeholder="Assigna un suplent…"
+                              onCommit={(v) => { if (v) setSlotSubstitute(s.id, v); }}
+                            />
+                          )}
                         </div>
-                      );
-                    })}
-                  </div>
-                </>
+                      </div>
+                    );
+                  })}
+                </div>
               );
             })()}
           </div>
