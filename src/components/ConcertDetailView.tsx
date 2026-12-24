@@ -2,7 +2,7 @@
 
 import EventHead from "@/components/EventHead";
 import FoldTitle from "@/components/FoldTitle";
-import Icon from "@/components/Icon";
+import Icon, { type IconName } from "@/components/Icon";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import SaveChangesDialog from "@/components/SaveChangesDialog";
 import { setLeaveGuard, clearLeaveGuard } from "@/lib/leave-guard";
@@ -30,10 +30,11 @@ import { upsertClientDetailsAction } from "@/app/(app)/base-de-dades/actions";
 import { ALL_SHARE_SECTIONS, SHARE_SECTION_LABELS } from "@/lib/share-sections";
 import { CheckedAddressField, MapsCheckButton, TickCrossButtons, type RsSection } from "@/components/RouteSheetFields";
 import ConvocatoriaShare from "@/components/ConvocatoriaShare";
-import { publishBackupRequestAction, setBackupRequestStatusAction, saveDefaultPayoutSplitAction, respondBackupApplicationAction } from "@/app/(app)/grup/actions";
+import { publishBackupRequestAction, setBackupRequestStatusAction, respondBackupApplicationAction } from "@/app/(app)/grup/actions";
 import { calledPeople, callupSize, excludedAfterFormation, excludedNames } from "@/lib/callup";
-import { defaultShare, shareOut } from "@/lib/payouts";
+import { shareOut } from "@/lib/payouts";
 import { feeParts, feePercent } from "@/lib/fee-chart";
+import { numberText } from "@/lib/number-text";
 import { EXPENSE_PAYER_LABELS, type Transaction, type ExpensePayer } from "@/lib/finance";
 import { saveTransactionAction, setTransactionAmountAction, deleteTransactionAction, setTransactionPayerAction } from "@/app/(app)/estadistiques/finance-actions";
 import TripsPanel from "@/components/TripsPanel";
@@ -190,8 +191,7 @@ function round2(x: number): number {
 function toCents(x: number): number {
   return Math.round(x * 100);
 }
-// Repartiment predeterminat de fàbrica (quan no n'hi ha cap de desat ni de
-// personalitzat pel grup): l'agència s'emporta sempre un 20% fix i la resta
+// Repartiment de fàbrica (quan el bolo no en té cap de desat): l'agència s'emporta sempre un 20% fix i la resta
 // es reparteix a parts iguals entre tothom més.
 const AGENCY_DEFAULT_PCT = 20;
 // Gràfic del repartiment: l'anell sencer és el caixet. Hi ha un tros per persona
@@ -516,11 +516,9 @@ export default function ConcertDetailView({
   const [agencyPct, setAgencyPct] = useState(concert.agencyPct ?? AGENCY_DEFAULT_PCT);
 
   // ---- Pagaments ----
-  // Si el concert encara no té cap repartiment desat, s'omple amb els
-  // percentatges predeterminats del grup (si n'hi ha) escalats al caixet
-  // NET d'aquest concert (menys les seves despeses); si el grup tampoc en
-  // té cap de personalitzat, es fa servir el predeterminat de fàbrica
-  // (agència 20%, la resta a parts iguals). Res d'això es desa fins que
+  // Si el concert encara no té cap repartiment desat, s'omple amb el de
+  // fàbrica sobre el caixet NET d'aquest concert (menys les seves despeses):
+  // agència 20%, la resta a parts iguals. Res d'això es desa fins que
   // l'usuari toqui res.
   const [payouts, setPayouts] = useState<Record<string, number>>(() => {
     if (Object.keys(concert.payouts || {}).length) return { ...concert.payouts };
@@ -531,13 +529,11 @@ export default function ConcertDetailView({
     const agency0 = round2(((concert.agencyPct ?? AGENCY_DEFAULT_PCT) / 100) * sharedNet0);
     const slots0 = concert.formationId ? formations.find((f) => f.id === concert.formationId)?.slots : null;
     const names0 = calledPeople(band, concert, slots0, concert.formationAssignments).map((p) => p.name);
-    return { ...defaultShare(names0, Math.max(0, sharedNet0 - agency0 - exp0.grup), band), [AGENCY_PAYOUT_NAME]: agency0 };
+    return { ...shareOut(names0, Math.max(0, sharedNet0 - agency0 - exp0.grup), {}), [AGENCY_PAYOUT_NAME]: agency0 };
   });
   const splitSavedRef = useRef(Object.keys(concert.payouts || {}).some((n) => n !== AGENCY_PAYOUT_NAME));
   const splitFollowsRef = useRef(false); // ha canviat perquè ha canviat la convocatòria
   const [payoutsSaving, setPayoutsSaving] = useState(false);
-  const [savingDefaultSplit, setSavingDefaultSplit] = useState(false);
-  const [defaultSplitSaved, setDefaultSplitSaved] = useState(false);
   // Qui ha editat el seu import/% a mà en aquesta sessió — els que encara no
   // hi són es reparteixen automàticament el que queda entre ells (per parts
   // iguals si encara no tenien res, o mantenint les proporcions que ja
@@ -979,19 +975,6 @@ export default function ConcertDetailView({
     setPayoutsSaving(false);
   }
 
-  async function saveAsDefaultSplit() {
-    if (!band) return;
-    const split: Record<string, number> = {};
-    split[AGENCY_PAYOUT_NAME] = agencyPct;
-    bandNames.forEach((n) => { split[n] = bandPool ? Math.round(((payouts[n] || 0) / bandPool) * 100) : 0; });
-    setSavingDefaultSplit(true);
-    await saveDefaultPayoutSplitAction(band.id, split);
-    router.refresh();
-    setSavingDefaultSplit(false);
-    setDefaultSplitSaved(true);
-    window.setTimeout(() => setDefaultSplitSaved(false), 2500);
-  }
-
   // Si canvia el que queda per repartir entre músics i crew (bandPool —
   // perquè canvien les despeses, el caixet, o la pròpia comissió de
   // l'agència), es reescala tot el seu repartiment ja fet
@@ -1154,25 +1137,33 @@ export default function ConcertDetailView({
   // Qui és crew (o hi va en lloc seu); qui també és músic compta com a músic.
   const crewNames = new Set(crew.filter((m) => !members.some((x) => x.name === m.name)).map((m) => (attendance[m.name] === "no" ? substitutes[m.name] || "" : m.name)));
   const compactName = compactNames(bandNames); // al mòbil, «Maria P.»
+  // Una fila de la llista. Sense «onAmount», només de lectura: els imports hi
+  // cauen a la mateixa columna que els de les caselles.
   function splitRow(name: string, o: {
-    color: string; detail: string; amount: number | undefined; pct: number; tick?: boolean; picture: React.ReactNode;
-    onAmount: (v: number) => void; onPct: (v: number) => void; onDone?: () => void;
+    color: string; detail?: React.ReactNode; amount: number | undefined; pct?: number; tick?: boolean; picture: React.ReactNode;
+    onAmount?: (v: number) => void; onPct?: (v: number) => void; onDone?: () => void;
   }) {
+    const read = (text: string, unit: string) => <span className="cd-split-num read"><b>{text}</b><span>{unit}</span></span>;
     return (
       <div key={name} className="cd-split-row">
-        <span className="cd-payout-dot" style={{ background: o.color }}></span>
+        <i className="cd-split-color" style={{ background: o.color }} aria-hidden="true" />
         {o.picture}
         <span className="cd-split-name">
-          <span><span className="cd-wide-only">{name}</span><span className="cd-narrow-only" title={name}>{compactName(name)}</span>{o.tick && <VerifiedTick size={12} />}</span>
+          <span><span className="cd-wide-only">{name}</span><span className="cd-narrow-only" title={name}>{bandNames.includes(name) ? compactName(name) : name}</span>{o.tick && <VerifiedTick size={12} />}</span>
           {o.detail && <small>{o.detail}</small>}
         </span>
-        <label className="cd-split-num"><NumberField decimals={2} className="field-input cd-payout-input" aria-label={`Import de ${name}`} placeholder="0"
-          value={o.amount} onChange={o.onAmount} onBlur={o.onDone} /><span>€</span></label>
-        <label className="cd-split-num pct"><NumberField decimals={1} className="field-input cd-payout-pct-input" aria-label={`Percentatge de ${name}`} placeholder="0"
-          value={o.pct} onChange={o.onPct} onBlur={o.onDone} /><span>%</span></label>
+        {o.onAmount ? (
+          <label className="cd-split-num"><NumberField decimals={2} className="field-input cd-payout-input" aria-label={`Import de ${name}`} placeholder="0"
+            value={o.amount} onChange={o.onAmount} onBlur={o.onDone} /><span>€</span></label>
+        ) : read(numberText(o.amount, 2, true).replace("-", "−"), "€")}
+        {o.onPct ? (
+          <label className="cd-split-num pct"><NumberField decimals={1} className="field-input cd-payout-pct-input" aria-label={`Percentatge de ${name}`} placeholder="0"
+            value={o.pct} onChange={o.onPct} onBlur={o.onDone} /><span>%</span></label>
+        ) : o.pct !== undefined && read(numberText(o.pct, 1, true), "%")}
       </div>
     );
   }
+  const splitIcon = (name: IconName) => <span className="cd-payout-agency-icon" aria-hidden="true"><Icon name={name} /></span>;
 
   // ---- Convocatòria: una fila per persona (músics i crew, igual) ----
   const activeFormation = formationId ? formations.find((f) => f.id === formationId) || null : null;
@@ -1743,21 +1734,16 @@ export default function ConcertDetailView({
               />
               <div className="cd-split-center"><span>Caixet</span><strong>{formatCurrency(amountNum)}</strong></div>
             </div>
-            {(neutral.length > 0 || parts.over > 0) && (
-              <div className="cd-split-key">
-                {neutral.map((x) => (
-                  <div key={x.label}>
-                    <i style={{ background: x.color }} aria-hidden="true" /><span>{x.label}</span>
-                    <strong>{formatCurrency(x.amount)}</strong><em>{feePercent(x.amount, amountNum)}</em>
-                  </div>
-                ))}
-                {parts.over > 0 && <p role="alert">La suma passa del caixet: hi ha {formatCurrency(parts.over)} de més.</p>}
-              </div>
-            )}
+            {parts.over > 0 && <p className="cd-split-over" role="alert">La suma passa del caixet: hi ha {formatCurrency(parts.over)} de més.</p>}
             <div className="cd-split-list">
+              {/* Sense percentatge: el seu seria sobre tot el caixet, i els altres no. */}
+              {parts.expenses > 0 && splitRow("Despeses", {
+                color: EXPENSES_COLOR, amount: -parts.expenses, picture: splitIcon("receipt"),
+                detail: expenseSplit.grup <= 0 ? "Compartides" : expenseSplit.ambdos <= 0 ? "Del grup" : "Compartides i del grup",
+              })}
               {splitRow(AGENCY_PAYOUT_NAME, {
-                color: AGENCY_COLOR, detail: "Comissió", amount: agencyAmt, pct: agencyPct,
-                picture: <span className="cd-payout-agency-icon" aria-hidden="true"><Icon name="building" /></span>,
+                color: AGENCY_COLOR, amount: agencyAmt, pct: agencyPct, picture: splitIcon("building"),
+                detail: expenseSplit.agencia > 0 ? <>Comissió · <span className="cd-split-net">nets {formatCurrency(agencyNet)}</span></> : "Comissió",
                 onAmount: editAgencyAmount, onPct: editAgencyPct,
               })}
               {([["Músics", bandNames.filter((n) => !crewNames.has(n))], ["Crew", bandNames.filter((n) => crewNames.has(n))]] as [string, string[]][]).map(([title, names]) => names.length > 0 && (
@@ -1771,22 +1757,15 @@ export default function ConcertDetailView({
                   }))}
                 </div>
               ))}
+              {parts.left > 0 && (
+                <div className="cd-split-group">
+                  {splitRow("Per repartir", { color: LEFT_COLOR, amount: parts.left, pct: splitPct(parts.left), picture: splitIcon("users") })}
+                </div>
+              )}
               {bandNames.length === 0 && <div className="t-dim">Encara no hi ha ningú per repartir: marca qui hi va a Convocatòria.</div>}
             </div>
-            {(expenseSplit.ambdos > 0 || expenseSplit.grup > 0 || expenseSplit.agencia > 0) && (
-              <div className="cd-split-notes">
-                {expenseSplit.ambdos > 0 && <div><span>Despeses compartides, tretes del caixet abans de repartir</span><span className="fin-neg">−{formatCurrency(expenseSplit.ambdos)}</span></div>}
-                {expenseSplit.grup > 0 && <div><span>Despeses a càrrec del grup, ja tretes de la part de músics i crew</span><span className="fin-neg">−{formatCurrency(expenseSplit.grup)}</span></div>}
-                {expenseSplit.agencia > 0 && <div><span>Despeses que paga l&apos;agència: li queden nets {formatCurrency(agencyNet)}</span><span className="fin-neg">−{formatCurrency(expenseSplit.agencia)}</span></div>}
-              </div>
-            )}
             <div className="cd-split-tools">
               <button type="button" className="btn-outline cd-split-btn" disabled={!bandNames.length || !bandPool} onClick={equalSplit}>A parts iguals</button>
-              {band && (
-                <button type="button" className="btn-outline cd-split-btn" disabled={savingDefaultSplit} title="Els bolos nous del grup es repartiran amb aquestes proporcions" onClick={saveAsDefaultSplit}>
-                  {defaultSplitSaved ? "Desat com a predeterminat ✓" : savingDefaultSplit ? "Desant…" : "Desa com a predeterminat"}
-                </button>
-              )}
             </div>
           </div>
         </section>

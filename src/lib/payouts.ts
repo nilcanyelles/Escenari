@@ -64,14 +64,6 @@ export function shareOut(names: string[], pool: number, weights: Record<string, 
   return out;
 }
 
-// El repartiment d'un bolo que encara no en té cap de desat: els convocats, a
-// parts iguals o segons els percentatges predeterminats del grup.
-export function defaultShare(names: string[], pool: number, band: Pick<Band, "defaultPayoutSplit"> | null): Record<string, number> {
-  const weights = { ...(band?.defaultPayoutSplit || {}) };
-  delete weights[AGENCY_PAYOUT_NAME];
-  return shareOut(names, pool, weights);
-}
-
 export function computePayouts(
   concert: Pick<Concert, "attendance" | "substitutes"> & { convocatoriaExcluded?: Record<string, boolean>; amount: number; payouts?: Record<string, number>; agencyPct?: number; agencyAssumesExpenses?: boolean },
   band: Band | null,
@@ -92,7 +84,7 @@ export function computePayouts(
   const saved = Object.keys(payouts).some((k) => k !== AGENCY_PAYOUT_NAME);
   if (!saved) {
     const names = calledPeople(band, concert, formation?.formation.slots, formation?.assignments).map((p) => p.name);
-    Object.assign(payouts, defaultShare(names, bandPool, band));
+    Object.assign(payouts, shareOut(names, bandPool, {})); // sense repartiment desat: a parts iguals
   }
   payouts[AGENCY_PAYOUT_NAME] = agencyAmt;
 

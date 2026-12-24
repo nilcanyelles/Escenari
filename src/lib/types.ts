@@ -69,9 +69,6 @@ export type Band = {
   // triats a "Edita el grup".
   logoAspect?: string;
   coverPos?: string;
-  // Percentatges de repartiment del caixet predeterminats (nom -> %),
-  // aplicats als concerts que encara no tinguin cap repartiment desat.
-  defaultPayoutSplit?: Record<string, number>;
   vehicles?: Vehicle[];
   // Plantilla d'"opcions" del full de ruta (etiquetes/fases/càrrecs i
   // interruptors, mai detalls ni enllaços) que s'aplica als concerts nous
