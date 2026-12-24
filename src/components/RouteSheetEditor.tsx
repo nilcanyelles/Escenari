@@ -1,7 +1,7 @@
 "use client";
 
 import ParamList from "@/components/ParamList";
-import FoldTitle from "@/components/FoldTitle";
+import { FoldBar } from "@/components/FoldTitle";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Concert, Vehicle, Contact } from "@/lib/types";
@@ -120,9 +120,19 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
   }
   function SectionDefaultBtn({ section }: { section: Section }) {
     if (!isSectionDirty(section) && savedSection !== section) return null;
+    const saved = savedSection === section;
+    // A la barra de la fitxa; al mòbil només la icona, que la barra no es parteixi.
+    if (form) {
+      const label = saved ? "Desat com a predeterminat" : "Desa com a predeterminat";
+      return (
+        <button type="button" className={"rs-default-btn" + (saved ? " done" : "")} aria-label={label} title={saved ? label : "Els bolos nous d'aquest grup sortiran amb aquests camps"} onClick={() => saveSectionAsDefault(section)}>
+          <Icon name={saved ? "check" : "pin"} /><span>{label}</span>
+        </button>
+      );
+    }
     return (
       <button type="button" className="link-btn rs-save-default-btn" onClick={() => saveSectionAsDefault(section)}>
-        {savedSection === section ? "Desat com a predeterminat ✓" : "Desa les opcions com a predeterminades"}
+        {saved ? "Desat com a predeterminat ✓" : "Desa les opcions com a predeterminades"}
       </button>
     );
   }
@@ -314,13 +324,15 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
       const s = byKey[key];
       const done = s.stats.filled >= s.stats.total;
       const params = key === "lloc" || key === "hospitalitat" || key === "tecnic" ? key : null;
-      if (params && editing[key]) {
-        return (
-          <section key={key} className="cd-fsec" id={`rs-${key}`}>
-            <div className="cd-fsec-head">
-              <h2 className="cd-fsec-title">{s.title}</h2>
-              <div className="cd-fsec-tools"><button type="button" className="btn-save rs-param-done" onClick={() => closeParams(params)}>Fet</button></div>
-            </div>
+      const pencil = !!params && !!editing[key];
+      return (
+        <section key={key} className="cd-fsec" id={`rs-${key}`}>
+          <FoldBar title={s.title} icon={<SectionIcon title={s.title} />} count={<span className={"cd-fsec-count" + (done ? " done" : "")}>{`${s.stats.filled}/${s.stats.total}`}</span>}>
+            {!params ? <SectionDefaultBtn section={key} />
+              : pencil ? <button type="button" className="btn-save rs-param-done" onClick={() => closeParams(params)}>Fet</button>
+              : <button type="button" className="rs-param-btn" aria-label={`Edita els camps de ${s.title}`} title="Edita els camps" onClick={() => setEditing((e) => ({ ...e, [key]: true }))}><Icon name="pencil" size={15} /></button>}
+          </FoldBar>
+          {params && pencil ? (
             <div className="cd-fbox rs-form-box">
               {paramRows(params)}
               <div className="rs-param-foot">
@@ -332,25 +344,12 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
               </div>
               <div className="rs-param-hint">«Desa com a predeterminat» fa que els bolos nous del grup surtin amb aquests camps. El que hi ha escrit en aquest bolo no es copia.</div>
             </div>
-          </section>
-        );
-      }
-      return (
-        <section key={key} className="cd-fsec" id={`rs-${key}`}>
-          <div className="cd-fsec-head">
-            <FoldTitle desktop>{s.title}</FoldTitle>
-            <span className={"cd-fsec-count" + (done ? " done" : "")}>{`${s.stats.filled}/${s.stats.total}`}</span>
-            <div className="cd-fsec-tools">
-              {!params && <SectionDefaultBtn section={key} />}
-              {params && (
-                <button type="button" className="rs-param-btn" aria-label={`Edita els camps de ${s.title}`} title="Edita els camps" onClick={() => setEditing((e) => ({ ...e, [key]: true }))}><Icon name="pencil" size={15} /></button>
-              )}
+          ) : (
+            <div className="cd-fbox rs-form-box">
+              {params && !s.stats.total && !(rsf[params] as unknown[]).length ? <div className="t-dim">Cap camp. Afegeix-ne amb el llapis.</div> : s.body}
+              {!params && <AddRowBtn label={s.addLabel} onClick={() => addItem(key)} />}
             </div>
-          </div>
-          <div className="cd-fbox rs-form-box">
-            {params && !s.stats.total && !(rsf[params] as unknown[]).length ? <div className="t-dim">Cap camp. Afegeix-ne amb el llapis.</div> : s.body}
-            {!params && <AddRowBtn label={s.addLabel} onClick={() => addItem(key)} />}
-          </div>
+          )}
         </section>
       );
     };
@@ -365,7 +364,7 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
         {formSection("contacts")}
         {/* Detalls: opcional, no compta per completar el full de ruta. */}
         <section className="cd-fsec">
-          <FoldTitle desktop>Detalls</FoldTitle>
+          <FoldBar title="Detalls" icon={<SectionIcon title="Detalls" />} />
           <div className="cd-fbox">
             <LlocNotesField value={rsf.llocNotes || ""} onChange={(v) => setRsf((r) => ({ ...r, llocNotes: v }))} />
           </div>
