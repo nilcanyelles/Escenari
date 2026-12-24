@@ -81,10 +81,11 @@ export async function saveTripAction(input: TripInput): Promise<{ trip?: Trip; e
   // adreça real, triada del cercador. Un vehicle pot quedar sense punt de
   // trobada mentre no es decideix, però no amb una adreça que no existeix.
   // En una tornada, el lloc comú és el de sortida i l'arribada és de cada vehicle.
-  const back = isReturn(input);
+  // Un tram que no va a cap esdeveniment pot sortir, com la tornada, d'on va acabar el d'abans.
+  const back = isReturn(input), away = !!fromC && !toC && !!f.from.custom;
   const to = toC && !f.to.custom ? concertPlace(toC) : f.to;
-  const start = fromC ? (back && f.from.custom ? f.from : concertPlace(fromC)) : EMPTY_PLACE;
-  if (back && start.custom && !isUsablePlace(start, fromC)) return { error: "Tria de la llista l'adreça del punt de partida." };
+  const start = fromC ? (away ? f.from : concertPlace(fromC)) : EMPTY_PLACE;
+  if (away && !isUsablePlace(start, fromC)) return { error: "Tria de la llista l'adreça del punt de partida." };
   if (!back && (!toC || to.custom) && !isUsablePlace(to, toC)) return { error: "Tria de la llista l'adreça del destí." };
   // On va cada vehicle: el lloc del full de ruta que té triat, tal com és ara.
   const gigs = found.map((c) => ({ ...c, lloc: routeSheetLloc(c.route_sheet, c.defaults, c.kind) })) as TripConcert[];

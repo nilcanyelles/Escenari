@@ -104,6 +104,13 @@ export function shownMeals(rs: Partial<RouteSheet> | null | undefined, navApp?: 
     };
   });
 }
+// Els que tenen adreça, per anar-hi amb un viatge. Un text lliure («Pizzes al
+// camerino») no és cap lloc.
+export function mealStops(rs: Partial<RouteSheet> | null | undefined): { goal: MealKind | "restaurant"; name: string; address: string; city: string; lat?: number; lon?: number }[] {
+  const order = (m: MealPlace) => (m.meal ? MEALS.indexOf(m.meal) : MEALS.length);
+  return mealsOf(rs).filter((m) => m.location && !m.asText && !/^https?:\/\//i.test(m.location)).sort((a, b) => order(a) - order(b))
+    .map((m) => ({ goal: m.meal || "restaurant", name: mapsLinkIn(m.value) ? "" : m.value.trim(), address: m.location!, city: "", ...(m.lat != null && m.lon != null ? { lat: m.lat, lon: m.lon } : {}) }));
+}
 // Els àpats que no compten per a l'hora d'arribada d'aquest bolo.
 export const mealsOffArrival = (rs: Partial<RouteSheet> | null | undefined): MealKind[] => mealsOf(rs).flatMap((m) => (m.noArrival && m.meal ? [m.meal] : []));
 

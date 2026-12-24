@@ -8169,6 +8169,18 @@ button.te-place:hover b { color: var(--accent-text); }
 .te-opt .te-car-ic { width: 36px; height: 36px; }
 .te-opt:hover:not(:disabled) { border-color: var(--accent); }
 .te-opt:disabled { opacity: 0.5; cursor: default; }
+/* Un altre lloc, a part de les opcions del full de ruta. */
+.te-opt-other { margin: 16px 0 0; }
+/* El recorregut a dalt d'«Afegeix un tram», amb el «+» on anirà el nou. */
+.te-way { list-style: none; margin: 2px 0 14px; padding: 2px 0 4px; position: relative; display: flex; overflow-x: auto; scrollbar-width: none; }
+.te-way::-webkit-scrollbar { display: none; }
+.te-way li { flex: 1 0 76px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; position: relative; }
+.te-way li + li::before { content: ""; position: absolute; top: 20px; right: calc(50% + 25px); width: calc(100% - 50px); border-top: 2px dashed var(--border-input); }
+.te-way-ic { width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--border-input); background: var(--bg-card-2); color: var(--text-dim); }
+.te-way-ic > svg { width: 19px; height: 19px; }
+.te-way .now .te-way-ic { border-color: transparent; background: var(--accent); color: oklch(0.18 0.05 290); }
+.te-way-name { max-width: 100%; padding: 0 3px; font-size: 12px; font-weight: 600; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.te-way .now .te-way-name { color: var(--accent-text); }
 .te .trip-credits { margin-top: 6px; }
 .te-bar { position: sticky; bottom: 0; z-index: 2; margin: 2px calc(-1 * var(--te-px)) 0; padding: 10px var(--te-px) calc(10px + env(safe-area-inset-bottom)); background: oklch(0.2 0.02 258 / 0.94); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-top: 1px solid var(--border-input); }
 .te-bar-btns { display: grid; grid-template-columns: 1fr 1.3fr; gap: 10px; }
@@ -8292,12 +8304,12 @@ button.te-place:hover b { color: var(--accent-text); }
 .te-poster .cd-head-band { font-size: 15px; }
 
 /* Pestanyes: l'anada, els trams i la tornada, i el botó d'afegir-ne un. */
-.te-tabs { display: flex; overflow-x: auto; scrollbar-width: none; }
+.te-tabs { position: relative; display: flex; overflow-x: auto; scrollbar-width: none; }
 .te-tabs::-webkit-scrollbar { display: none; }
 .te-tabs button[role="tab"] { flex: 1 0 auto; padding: 0 14px; min-width: 96px; }
 .te-tab-name { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.te-tabs .te-tab-add { flex: none; width: 40px; padding: 0; color: var(--accent-text) !important; }
-.te-tabs .te-tab-add:hover { background: oklch(1 0 0 / 0.06); }
+.te-tabs .te-tab-add { flex: none; width: 44px; margin-right: -4px; padding: 0 4px 0 0; color: var(--accent-text) !important; position: sticky; right: -4px; border-radius: 0 999px 999px 0; background: var(--bg-card-2); box-shadow: -3px 0 4px var(--bg-card-2); } /* sempre a mà, encara que hi hagi molts trams */
+.te-tabs .te-tab-add:hover { background: linear-gradient(oklch(1 0 0 / 0.06), oklch(1 0 0 / 0.06)), var(--bg-card-2); }
 .te-tab-add svg { width: 18px; height: 18px; }
 
 /* Sense transport: tothom com als seients, i a sota de cadascú què fa. */

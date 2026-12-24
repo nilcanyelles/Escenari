@@ -2,6 +2,7 @@ import type { Band, FormationSlot } from "./types";
 import type { IconName } from "@/components/Icon";
 import { normalize } from "./text";
 import { calledPeople } from "./callup";
+import { MEAL_NAMES, MEALS, type MealKind } from "./meals";
 import { bandRoster } from "./roster";
 import { addDays, daysBetween } from "./format";
 
@@ -68,9 +69,13 @@ export const NOT_GOING = "no";  // no fa aquest viatge
 
 // lat/lon: només si l'adreça s'ha triat del cercador. "custom": en un extrem
 // enllaçat a un esdeveniment, s'ha canviat a mà el lloc que se'n suggeria.
-// "stay": el destí d'un tram on es queden (un allotjament d'una altra ciutat
-// entre dos bolos). Un viatge així no és la tornada a casa.
-export type TripPlace = { name: string; address: string; city: string; lat?: number; lon?: number; custom?: boolean; stay?: boolean };
+// "stay": el destí d'un tram que no va a cap esdeveniment (l'allotjament, un
+// restaurant o un altre lloc). Un viatge així no és la tornada a casa.
+// "goal": quina mena de lloc és, i per tant com se'n diu (vegeu goalName).
+export type TripPlace = { name: string; address: string; city: string; lat?: number; lon?: number; custom?: boolean; stay?: boolean; goal?: PlaceGoal };
+// "restaurant": un de Dietes que no diu de quin àpat és. "altre": qualsevol altre lloc.
+export type PlaceGoal = "hotel" | MealKind | "restaurant" | "altre";
+const GOALS: PlaceGoal[] = ["hotel", ...MEALS, "restaurant", "altre"];
 
 export type TripTicket = { id: string; name: string }; // id del fitxer
 
@@ -182,6 +187,7 @@ export type TripConcert = {
   spots?: TripPlace[];
   lloc?: TripSpot[]; // els mateixos, amb identificador i també els que no tenen adreça
   hotel?: TripHotel | null; // l'allotjament del full de ruta, si n'hi ha
+  meals?: TripPlace[]; // els restaurants de Dietes amb adreça, per anar-hi (només per a qui edita viatges)
   schedule: TripPhase[]; // horaris del full de ruta que ja tenen hora
   people: string[]; // convocats (i suplents)
 };
@@ -222,8 +228,32 @@ export function concertShortName(c: { city: string; venue: string; title: string
   return (c.city || "").split(",")[0].trim() || c.venue || c.title || "Esdeveniment";
 }
 
+// L'allotjament i els àpats es diuen pel que són; el nom del lloc va a sota.
+export function goalName(p: Pick<TripPlace, "goal">): string {
+  return p.goal === "hotel" ? "Allotjament" : p.goal === "restaurant" ? "Restaurant" : p.goal && p.goal !== "altre" ? MEAL_NAMES[p.goal] : "";
+}
+
 export function placeLabel(p: TripPlace): string {
-  return p.name || p.address || (p.city || "").split(",")[0].trim() || "Per decidir";
+  return goalName(p) || p.name || p.address || (p.city || "").split(",")[0].trim() || "Per decidir";
+}
+
+// El que va a sota del nom: l'adreça i, si és un allotjament o un àpat, també
+// com es diu el lloc.
+export function placeDetail(p: TripPlace): string {
+  const label = placeLabel(p), address = placeQuery(p), name = goalName(p) ? p.name.trim() : "";
+  return [name && name !== label && !normalize(address).includes(normalize(name)) ? name : "", address === label ? "" : address].filter(Boolean).join(" · ");
+}
+
+const sameAddress = (a: string, b?: string) => !!a && !!b && normalize(a).trim() === normalize(b).trim();
+// Quina mena de lloc és una adreça, segons el full de ruta del bolo d'on es ve.
+export function goalOf(p: TripPlace, c: Pick<TripConcert, "hotel" | "meals"> | null): PlaceGoal {
+  return sameAddress(p.address, c?.hotel?.address) ? "hotel" : (c?.meals || []).find((m) => sameAddress(p.address, m.address))?.goal || "altre";
+}
+// Els viatges d'abans no ho tenen desat: si és l'adreça de l'allotjament, ho és.
+function withGoal(p: TripPlace, concerts: (TripConcert | null)[]): TripPlace {
+  if (p.goal || !p.address || !(p.stay || p.custom)) return p;
+  const c = concerts.find((v) => v && sameAddress(p.address, v.hotel?.address) && (p.stay || !sameAddress(p.address, concertPlace(v).address)));
+  return c ? { ...p, goal: "hotel" } : p;
 }
 
 // Text per buscar un lloc al mapa: sempre l'adreça, mai el títol (que pot ser
@@ -238,9 +268,10 @@ export function isVerified(p: TripPlace): boolean {
 }
 
 // Un lloc amb què es pot calcular i desar: adreça triada del cercador, o la
-// mateixa de l'esdeveniment (encara que se n'hagi canviat el títol).
+// mateixa de l'esdeveniment (encara que se n'hagi canviat el títol), o
+// l'allotjament o un restaurant del full de ruta, encara que s'hi escrivís a mà.
 export function isUsablePlace(p: TripPlace, concert: Pick<TripConcert, "venue" | "address" | "city" | "kind"> | null): boolean {
-  return isVerified(p) || (!!concert && !!p.address && p.address === concertPlace(concert).address);
+  return isVerified(p) || (!!p.address && !!goalName(p)) || (!!concert && !!p.address && p.address === concertPlace(concert).address);
 }
 
 export function findConcert(concerts: TripConcert[], id: string | null): TripConcert | null {
@@ -252,8 +283,9 @@ export function findConcert(concerts: TripConcert[], id: string | null): TripCon
 export function tripEnds(t: Pick<Trip, "fromConcertId" | "toConcertId" | "from" | "to">, concerts: TripConcert[]) {
   const fromConcert = findConcert(concerts, t.fromConcertId);
   const toConcert = findConcert(concerts, t.toConcertId);
-  const from = fromConcert && !t.from.custom ? concertPlace(fromConcert) : t.from;
-  const to = toConcert && !t.to.custom ? concertPlace(toConcert) : t.to;
+  const sheets = [fromConcert, toConcert];
+  const from = fromConcert && !t.from.custom ? concertPlace(fromConcert) : withGoal(t.from, sheets);
+  const to = toConcert && !t.to.custom ? concertPlace(toConcert) : withGoal(t.to, sheets);
   return {
     fromConcert, toConcert, from, to,
     fromLabel: placeLabel(from),
@@ -277,7 +309,7 @@ export function tripSteps(trips: Trip[], concerts: TripConcert[], gigId?: string
   const varied = (list: string[]) => new Set(list).size > 1;
   const arriving = (id: string) => trips.filter((t) => t.toConcertId === id);
   const leaving = (id: string) => trips.filter((t) => t.fromConcertId === id && !t.toConcertId);
-  const legs = (id: string) => leaving(id).filter((t) => !isReturn(t)); // a dormir, abans de tornar
+  const legs = (id: string) => leaving(id).filter((t) => !isReturn(t)); // a sopar, a dormir..., abans de tornar
   const night = (id: string) => { const h = findConcert(concerts, id)?.hotel; return h?.stay ? h : null; };
   const at = (t: Trip) => { const time = arrivalTime(t, concerts); return time && t.arriveDate + " " + time; };
 
@@ -312,11 +344,14 @@ export function tripSteps(trips: Trip[], concerts: TripConcert[], gigId?: string
     const from = t.fromConcertId !== t.toConcertId ? t.fromConcertId : null;
     // El bolo d'on ve un viatge que va a un altre només surt si és d'aquesta llista.
     if (from && (from === gigId || arriving(from).length || leaving(from).length)) stop(from);
-    if (from && isReturn(t)) legs(from).filter((l) => same(t.from, l.to)).forEach(place);
+    // Primer, el tram que porta fins al lloc d'on surt aquest.
+    if (from && !t.toConcertId) legs(from).filter((l) => l !== t && same(t.from, l.to)).forEach(place);
     const leg = !!from && legs(from).includes(t), sleeps = leg && same(t.to, night(from));
+    // La nit va just després d'arribar a l'allotjament; si cap tram no hi va, després de tots.
+    const last = !leg || !from ? [] : legs(from).some((l) => same(l.to, night(from))) ? legs(from).filter((l) => same(l.to, night(from))) : legs(from);
     out.push({ kind: "trip", trip: t, hideEnd: !!t.toConcertId || isReturn(t) || sleeps, own: sleeps ? { time: t.arriveTime, place: "" } : ownOf(t) });
     if (t.toConcertId) stop(t.toConcertId);
-    else if (leg && night(from) && legs(from).every((l) => placed.has(l.id))) out.push({ kind: "stay", id: from });
+    else if (from && night(from) && last.includes(t) && last.every((l) => placed.has(l.id))) out.push({ kind: "stay", id: from });
   };
   trips.forEach(place);
   if (gigId && findConcert(concerts, gigId)) stop(gigId);
@@ -384,17 +419,17 @@ export function isReturn(t: Pick<Trip, "fromConcertId" | "toConcertId"> & { to?:
 }
 
 // Els trams seguits d'un viatge de bolos (fora de les rutes), en ordre:
-// l'anada, els que van d'un bolo a un altre (o a dormir a un allotjament i
+// l'anada, els que van d'un bolo a un altre (o a sopar, a dormir..., i
 // d'allà al bolo següent) i, al final, la tornada.
 export function tripChain(trips: Trip[], id: string): Trip[] {
   const free = trips.filter((t) => !t.routeId);
   const me = free.find((t) => t.id === id);
   if (!me) return [];
   const at = (p?: TripPlace | null) => (p?.address ? "p:" + normalize(p.address) : "");
-  // On acaba: en un bolo, en un allotjament o (la tornada) a casa de cadascú.
+  // On acaba: en un bolo, en un altre lloc o (la tornada) a casa de cadascú.
   const end = (t: Trip) => (t.toConcertId ? "c:" + t.toConcertId : t.to?.stay ? at(t.to) : "");
-  // On comença: d'un allotjament (pot ser la tornada que en surt) o d'un bolo.
-  const starts = (t: Trip) => [!t.fromConcertId || (isReturn(t) && t.from?.custom) ? at(t.from) : "", t.fromConcertId ? "c:" + t.fromConcertId : ""].filter(Boolean);
+  // On comença: d'on va acabar el tram d'abans o, si no n'hi ha, del bolo.
+  const starts = (t: Trip) => [!t.fromConcertId || (!t.toConcertId && t.from?.custom) ? at(t.from) : "", t.fromConcertId ? "c:" + t.fromConcertId : ""].filter(Boolean);
   const used = new Set([me.id]);
   const out = [me];
   for (let t = me; out.length < 20;) {
@@ -404,7 +439,8 @@ export function tripChain(trips: Trip[], id: string): Trip[] {
   }
   for (let t = me; end(t) && out.length < 20;) {
     const k = end(t), next = free.filter((o) => !used.has(o.id) && starts(o).includes(k));
-    const n = next.find((o) => end(o)) || next.find((o) => isReturn(o));
+    // Dos trams seguits (a sopar i a dormir) són tots dos d'aquest bolo: primer, el que en surt.
+    const n = next.find((o) => end(o) && starts(o)[0] === k) || next.find((o) => end(o)) || next.find((o) => isReturn(o));
     if (!n) break;
     used.add(n.id); out.push(n); t = n;
   }
@@ -758,6 +794,7 @@ export function cleanPlace(p: unknown): TripPlace {
   return {
     name: str(o.name), address: str(o.address, 300), city: str(o.city),
     ...(ok ? { lat: o.lat, lon: o.lon } : {}), ...(o.custom === true ? { custom: true } : {}), ...(o.stay === true ? { stay: true } : {}),
+    ...(GOALS.includes(o.goal as PlaceGoal) ? { goal: o.goal } : {}),
   };
 }
 

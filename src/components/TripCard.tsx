@@ -7,7 +7,7 @@ import { mapsHrefFor } from "@/lib/nav-app";
 import { normalize } from "@/lib/text";
 import { compactNames } from "@/lib/names";
 import {
-  arrivalPoint, arrivalTime, assignmentOf, formatKm, goalIssue, hasOwnGoal, isOwnVehicle, isReturn, meetingPoint, modeMeta, ON_OWN, formatMinutes, placeLabel, placeQuery, restMinutes, routeKey, routeVia, shiftTime, stopTimes, tripEnds, tripPeople, tripWarnings,
+  arrivalPoint, arrivalTime, assignmentOf, formatKm, goalIssue, hasOwnGoal, isOwnVehicle, isReturn, meetingPoint, modeMeta, ON_OWN, formatMinutes, placeDetail, placeLabel, placeQuery, restMinutes, routeKey, routeVia, shiftTime, stopTimes, tripEnds, tripPeople, tripWarnings,
   type Trip, type TripConcert, type TripHotel, type TripPhase, type TripPlace, type TripTransport,
 } from "@/lib/trips";
 
@@ -38,7 +38,7 @@ export function TripStop({ label, time, place, schedule = [], sub }: {
   label: string; time: string; place: TripPlace; schedule?: TripPhase[];
   sub?: string; // la línia de sota el nom, en lloc de l'adreça
 }) {
-  const name = placeLabel(place), address = sub ?? placeQuery(place);
+  const name = placeLabel(place), address = sub ?? placeDetail(place);
   const row = (
     <>
       <span className="trip-time"><span className="sr-only">{label}: </span>{time || "--:--"}</span>
@@ -203,7 +203,7 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
     const placeLine = (
       <div className={"trip-meeting-place" + (place.name || placeQ ? "" : " t-dim")}>
         <Icon name="pin" /><span className="sr-only">{placeName}: </span>
-        {place.name || placeQ ? <b>{place.name || placeQ}</b> : <span>{placeName} per decidir</span>}
+        {place.name || placeQ ? <b>{placeLabel(place)}</b> : <span>{placeName} per decidir</span>}
       </div>
     );
     // On va, si no és a l'actuació (que ja surt a part, amb el bolo).
@@ -214,7 +214,7 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
     );
     const details = (
       <>
-        {place.name && placeQ && placeQ !== place.name && <div className="t-dim trip-address">{placeQ}</div>}
+        {placeQ && placeDetail(place) && <div className="t-dim trip-address">{placeDetail(place)}</div>}
         {stops}
         {goalLine}
         {when && <div className="trip-transport-when">{when.charAt(0).toUpperCase() + when.slice(1)}</div>}
@@ -228,7 +228,7 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
     const approx = x.kmSource === "aprox" ? "Estimació a partir de la distància en línia recta" : undefined;
     const foldDetails = (
       <div className="trip-facts">
-        {placeQ && placeQ !== place.name && <div className="trip-fact trip-fact-plain"><span className="sr-only">{placeName}: </span><span>{placeQ}</span></div>}
+        {placeQ && placeDetail(place) && <div className="trip-fact trip-fact-plain"><span className="sr-only">{placeName}: </span><span>{placeDetail(place)}</span></div>}
         {foldStops}
         {goalLine}
         {foldWhen && <div className="trip-fact"><Icon name="calendar" /><span>{foldWhen.charAt(0).toUpperCase() + foldWhen.slice(1)}</span></div>}
