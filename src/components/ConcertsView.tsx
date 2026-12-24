@@ -42,18 +42,20 @@ function AttTooltipPortal() {
 const SPOT_MARGIN = 14;
 // El botó de crear. A l'ordinador, rodó i sempre a la vista: té el seu lloc a
 // la barra de filtres i, en baixar, es queda a dalt a la dreta, just sota la
-// capçalera. Al mòbil, gran i amb «+ Nou» a sota del cercador; quan ja no es
-// veu, queda el rodó a la mateixa cantonada. El rodó es dibuixa a <body> perquè
+// capçalera. Al mòbil hi diu «+ Nou» i va a la línia del primer títol de la
+// llista (line); si no n'hi ha cap, a sota del cercador. Quan en baixar arriba
+// a la cantonada, s'hi queda i s'encongeix fins al rodó; en tornar, al revés. El rodó es dibuixa a <body> perquè
 // cap contenidor amb transform/filtre li canviï la referència del «fixed».
-function NewEventTrigger({ slotRef, open }: { slotRef: React.RefObject<HTMLSpanElement>; open: () => void }) {
-  const [pos, setPos] = useState<{ top: number; right: number; phone: boolean; away: boolean } | null>(null);
+function NewEventTrigger({ slotRef, line, open }: { slotRef: React.RefObject<HTMLSpanElement>; line: HTMLElement | null; open: () => void }) {
+  const [pos, setPos] = useState<{ top: number; right: number; width: number; phone: boolean; away: boolean } | null>(null);
+  const wasAway = useRef(false);
   useEffect(() => {
     let raf = 0;
     const phoneQuery = window.matchMedia("(max-width: 640px)");
     const place = () => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
-        const slot = slotRef.current;
+        const phone = phoneQuery.matches, slot = (phone && line) || slotRef.current;
         if (!slot) return;
         const r = slot.getBoundingClientRect();
         let headerBottom = 0;
@@ -61,9 +63,11 @@ function NewEventTrigger({ slotRef, open }: { slotRef: React.RefObject<HTMLSpanE
           const h = document.querySelector<HTMLElement>(sel);
           if (h && getComputedStyle(h).display !== "none") headerBottom = Math.max(headerBottom, h.getBoundingClientRect().bottom);
         }
-        const vw = document.documentElement.clientWidth, phone = phoneQuery.matches, corner = Math.max(0, headerBottom) + 12;
-        const next = { top: phone ? corner : Math.max(r.top, corner), right: Math.max(12, vw - r.right), phone, away: r.bottom < headerBottom + 10 };
-        setPos((p) => (p && p.top === next.top && p.right === next.right && p.phone === next.phone && p.away === next.away ? p : next));
+        const vw = document.documentElement.clientWidth, corner = Math.max(0, headerBottom) + 12;
+        const next = { top: phone ? corner : Math.max(r.top, corner), right: Math.max(12, vw - r.right), width: phone ? Math.round(r.width) : 0, phone, away: phone && r.top <= corner };
+        // Amagat no s'encongeix, o sigui que l'amplada és sempre la del botó sencer.
+        if (next.away) wasAway.current = true;
+        setPos((p) => (p && p.top === next.top && p.right === next.right && p.width === next.width && p.phone === next.phone && p.away === next.away ? p : next));
       });
     };
     place();
@@ -77,18 +81,17 @@ function NewEventTrigger({ slotRef, open }: { slotRef: React.RefObject<HTMLSpanE
       window.removeEventListener("resize", place);
       ro.disconnect();
     };
-  }, [slotRef]);
+  }, [slotRef, line]);
   const plus = <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>;
+  const width = { "--w": (pos?.width || 82) + "px" } as React.CSSProperties;
+  const big = <button type="button" className={"glow-cta ev-new-big" + (pos?.away ? " away" : wasAway.current ? " back" : "")} style={width} aria-label="Nou esdeveniment" onClick={open}>{plus}<span>Nou</span></button>;
   return (
     <>
-      <span ref={slotRef} className="ev-fab-slot">
-        {pos?.phone && (
-          <button type="button" className="glow-cta ev-new-big" aria-label="Nou esdeveniment" aria-hidden={pos.away || undefined} tabIndex={pos.away ? -1 : undefined} onClick={open}>{plus}Nou</button>
-        )}
-      </span>
+      <span ref={slotRef} className={"ev-fab-slot" + (line ? " in-line" : "")}>{pos?.phone && !line && big}</span>
+      {pos?.phone && line && createPortal(big, line)}
       {pos && (!pos.phone || pos.away) && createPortal(
-        <div className={"ev-fab-wrap" + (pos.phone ? " in" : "")} style={{ top: pos.top, right: pos.right }}>
-          <button type="button" className="glow-cta ev-fab" aria-label="Nou esdeveniment" title="Nou esdeveniment" onClick={open}>{plus}</button>
+        <div className="ev-fab-wrap" style={{ top: pos.top, right: pos.right, ...width }}>
+          <button type="button" className="glow-cta ev-fab" aria-label="Nou esdeveniment" title="Nou esdeveniment" onClick={open}>{plus}{pos.phone && <span>Nou</span>}</button>
         </div>, document.body)}
     </>
   );
@@ -334,6 +337,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
   const [rsPreviewConcertId, setRsPreviewConcertId] = useState<string | null>(null);
   const rowRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const newEventBtnRef = useRef<HTMLSpanElement>(null);
+  const [newLine, setNewLine] = useState<HTMLElement | null>(null); // la línia del primer títol, on va «+ Nou» al mòbil
 
   useEffect(() => {
     if (modal?.concertId) {
@@ -677,7 +681,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
           />
         </div>
         {canCreate && (
-          <NewEventButton trigger={(open) => <NewEventTrigger slotRef={newEventBtnRef} open={open} />}
+          <NewEventButton trigger={(open) => <NewEventTrigger slotRef={newEventBtnRef} line={newLine} open={open} />}
             // Importar, dins del menú del «+». Al músic, només als grups on és Admin.
             onImport={isMgr || importBands.length > 0 ? () => setImportOpen(true) : undefined}
             bands={creatableBands ?? bands} selectedBandId={selectedBandId} allowBolo={allowBolo ?? isMgr} defaultDate={today} detailBase={detailBase} />
@@ -695,7 +699,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
         <div className="concerts-list">
           {upcomingList.length > 0 && (
             <div className="concerts-section-divider">
-              <span>Propers esdeveniments</span>
+              <span>Propers esdeveniments{canCreate && <i ref={setNewLine} className="ev-new-line" />}</span>
               {KIND_ORDER.filter((k) => upcomingKindCounts[k] > 0).map((k) => (
                 <span key={k} className="cc-kind concerts-kind-count" style={{ background: KIND_META[k].bg, color: KIND_META[k].color }}>
                   {KIND_PLURAL[k]}
@@ -720,7 +724,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
           {pastList.length > 0 && (
             <>
               <div className="concerts-section-divider">
-                <span>Esdeveniments realitzats</span>
+                <span>Esdeveniments realitzats{canCreate && upcomingList.length === 0 && <i ref={setNewLine} className="ev-new-line" />}</span>
                 {KIND_ORDER.filter((k) => pastKindCounts[k] > 0).map((k) => (
                   <span key={k} className="cc-kind concerts-kind-count" style={{ background: KIND_META[k].bg, color: KIND_META[k].color }}>
                     {KIND_PLURAL[k]}
