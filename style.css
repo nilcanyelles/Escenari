@@ -8158,7 +8158,7 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
    desplaça), i els camps fan 16 px perquè l'iPhone no s'hi apropi sol. */
 @media (max-width: 899px) {
   html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: 16px !important; }
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea, .wheel-field { font-size: 16px !important; }
 }
 
 /* Mapa ampliat: a baix a l'esquerra, la llista dels llocs del full de ruta.
@@ -9241,3 +9241,14 @@ button.te-place:hover b { color: var(--accent-text); }
 .cd-head-pill { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border: 1px solid; border-radius: 8px; font-size: 13px; font-weight: 600; }
 .cd-head-place { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; color: var(--text-dim); text-decoration: none; }
 .cd-head-place:hover { color: var(--text); }
+
+/* Selector de rodes (WheelPicker): per sobre de qualsevol finestra. Al mòbil,
+   totes les caselles de data i hora són un botó que l'obre. */
+.wheel-scrim { z-index: 1100; padding: 16px !important; }
+.wheel-pop { outline: none; max-height: calc(100dvh - 32px); overflow-y: auto; }
+.te-tip-head .wheel-sub { margin-top: 4px; }
+.te-roll.date { grid-template-columns: 1fr 1.5fr 1.2fr; }
+.te-reset.wheel-clear { border-color: var(--border-input); background: none; color: var(--text-dim); }
+.wheel-field { font-family: inherit; text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.wheel-field.empty { color: var(--text-faint); }
+.wheel-field:disabled { cursor: default; }

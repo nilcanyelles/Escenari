@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Concert, Band } from "@/lib/types";
 import { MONTH_FULL } from "@/lib/format";
 import { getStreetWaysAction, geocodePosterVenueAction, savePosterScheduleAction } from "@/app/(app)/concerts/actions";
+import { TimeField } from "@/components/WheelPicker";
 
 // Pòster del concert per a Instagram: PNG 1080×1920 amb fons transparent,
 // tipografia gran de cartell i un mini-mapa amb la ubicació marcada
@@ -557,8 +558,8 @@ export default function ConcertPosterEditor({ concert, band, onClose }: { concer
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               {scheduleItems.map((it, i) => (
                 <div key={i} style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                  <input type="time" className="field-input compact-field" style={{ width: 100, flex: "none" }}
-                    value={it.time} onChange={(e) => updateScheduleItem(i, { time: e.target.value })} />
+                  <TimeField className="field-input compact-field" style={{ width: 100, flex: "none" }} title={it.label || "Hora"}
+                    value={it.time} onChange={(time) => updateScheduleItem(i, { time })} />
                   <input type="text" className="field-input compact-field" style={{ flex: 1, minWidth: 0 }} placeholder="Grup / actuació"
                     value={it.label} onChange={(e) => updateScheduleItem(i, { label: e.target.value })} />
                   <button type="button" className="row-delete-btn" title="Elimina" onClick={() => removeScheduleItem(i)}>

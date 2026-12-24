@@ -11,6 +11,8 @@ import {
 import { saveRouteSheetAction } from "@/app/(app)/concerts/actions";
 import ContactAutocomplete from "@/components/ContactAutocomplete";
 import { AddRowBtn, PhaseHighlight } from "@/components/RouteSheetFields";
+import { TimeField } from "@/components/WheelPicker";
+import usePhone from "@/components/usePhone";
 
 type Section = "lloc" | "contacts" | "schedule" | "hospitalitat" | "tecnic";
 type DragInfo = { section: Section; index: number };
@@ -41,7 +43,12 @@ function ToggleIcon({ yes }: { yes: boolean }) {
   );
 }
 
-function TimePairInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+// A l'ordinador, dues caselles d'escriure; al mòbil, les rodes de tota l'app.
+function TimePairInput(p: { value: string; onChange: (v: string) => void; title: string }) {
+  const phone = usePhone();
+  return phone ? <div className="rs-time-pair"><TimeField className="field-input rs-time-box" {...p} /></div> : <TypedTime {...p} />;
+}
+function TypedTime({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const parts = (value || "").split(":");
   const [h, setH] = useState(parts[0] || "");
   const [m, setM] = useState(parts[1] || "");
@@ -203,8 +210,8 @@ export default function RouteSheetModal({ concert, onClose, onOpenPreview, conta
       <DragHandle onDragStart={() => setDragInfo({ section: "schedule", index: i })} />
       <input className={"field-input" + (ph.highlight ? " rs-phase-hl" : "")} type="text" placeholder="Fase" value={ph.phase}
         onChange={(e) => updateSection("schedule", (arr) => arr.map((x, xi) => xi === i ? { ...x, phase: e.target.value } : x))} />
-      <TimePairInput value={ph.start} onChange={(v) => updateSection("schedule", (arr) => arr.map((x, xi) => xi === i ? { ...x, start: v } : x))} />
-      <TimePairInput value={ph.end} onChange={(v) => updateSection("schedule", (arr) => arr.map((x, xi) => xi === i ? { ...x, end: v } : x))} />
+      <TimePairInput title={`${ph.phase || "Fase"}: inici`} value={ph.start} onChange={(v) => updateSection("schedule", (arr) => arr.map((x, xi) => xi === i ? { ...x, start: v } : x))} />
+      <TimePairInput title={`${ph.phase || "Fase"}: final`} value={ph.end} onChange={(v) => updateSection("schedule", (arr) => arr.map((x, xi) => xi === i ? { ...x, end: v } : x))} />
       <div className="rs-phase-actions">
         <PhaseHighlight on={!!ph.highlight} phase={ph.phase} onChange={(v) => updateSection("schedule", (arr) => arr.map((x, xi) => xi === i ? { ...x, highlight: v } : x))} />
         <button type="button" className="rs-mini-btn danger" title="Elimina" onClick={() => removeItem("schedule", i)}><XIcon /></button>
@@ -289,11 +296,11 @@ export default function RouteSheetModal({ concert, onClose, onOpenPreview, conta
             <div className="rs-hotel-specs-row">
               <div className="rs-hotel-checkinout-item">
                 <span className="rs-col-label" style={{ textAlign: "left" }}>Check-in</span>
-                <TimePairInput value={it.checkIn || ""} onChange={(v) => updateHosp(i, { checkIn: v })} />
+                <TimePairInput title="Check-in" value={it.checkIn || ""} onChange={(v) => updateHosp(i, { checkIn: v })} />
               </div>
               <div className="rs-hotel-checkinout-item">
                 <span className="rs-col-label" style={{ textAlign: "left" }}>Check-out</span>
-                <TimePairInput value={it.checkOut || ""} onChange={(v) => updateHosp(i, { checkOut: v })} />
+                <TimePairInput title="Check-out" value={it.checkOut || ""} onChange={(v) => updateHosp(i, { checkOut: v })} />
               </div>
             </div>
             <div className="rs-hotel-parking-row">
@@ -302,7 +309,7 @@ export default function RouteSheetModal({ concert, onClose, onOpenPreview, conta
                 <span>Esmorzar</span>
                 <ToggleIcon yes={breakfastAvailable} />
               </button>
-              {breakfastAvailable && <TimePairInput value={it.breakfastTime || ""} onChange={(v) => updateHosp(i, { breakfastTime: v })} />}
+              {breakfastAvailable && <TimePairInput title="Esmorzar" value={it.breakfastTime || ""} onChange={(v) => updateHosp(i, { breakfastTime: v })} />}
             </div>
           </>
         )}

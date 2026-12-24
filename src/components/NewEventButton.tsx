@@ -17,6 +17,7 @@ import TimePeriodBubble from "@/components/TimePeriodBubble";
 import VenueSearchField, { linkToVenue, type VenuePick } from "@/components/VenueSearchField";
 import AddressInput from "@/components/AddressInput";
 import type { VenuePoint } from "@/lib/route-sheet";
+import { TimeField } from "@/components/WheelPicker";
 
 const KINDS: { kind: "bolo" | "assaig" | "reunio" | "altre" | "premsa"; label: string; icon: React.ReactNode }[] = [
   { kind: "bolo", label: "Bolo", icon: <Icon name="mic" /> },
@@ -231,7 +232,7 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
                   <div className="cd-time-pair-col grow">
                     <label className="form-label">Hora exacta</label>
                     <div className="cd-time-pair-col-body">
-                      <input type="time" className="field-input form-field" value={exactTime} onChange={(e) => setExactTime(e.target.value)} />
+                      <TimeField className="field-input form-field" title="Hora exacta" suggest={time} value={exactTime} onChange={setExactTime} />
                     </div>
                   </div>
                 </div>

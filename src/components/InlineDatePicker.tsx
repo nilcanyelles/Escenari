@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { DateField } from "@/components/WheelPicker";
+import usePhone from "@/components/usePhone";
 import { capitalize, MONTH_FULL, WEEKDAY_SHORT, pad2 } from "@/lib/format";
 
 // Calendari propi (mateixa icona/popover arreu de l'app) per triar una data —
 // cada instància porta el seu propi mes/estat obert, així que se'n poden fer
 // servir tantes com calgui a la mateixa pàgina (fitxa del concert, nou
-// esdeveniment...).
-export default function InlineDatePicker({ value, onChange, today, highlightDates, initialMonth, minDate }: {
+// esdeveniment...). Al mòbil, en comptes del calendari s'obren les rodes.
+export default function InlineDatePicker({ value, onChange, today, highlightDates, initialMonth, minDate, title = "Data", optional, base }: {
   value: string; onChange: (v: string) => void; today: string;
   // Dies a ressaltar al calendari a banda del sel·leccionat (per exemple,
   // les properes ocurrències d'una repetició) i mes amb què s'obre la
@@ -15,9 +17,15 @@ export default function InlineDatePicker({ value, onChange, today, highlightDate
   highlightDates?: Set<string>;
   initialMonth?: string;
   minDate?: string;
+  // Per a les rodes del mòbil: el títol, si es pot deixar buida i la data que
+  // s'hi proposa quan encara no n'hi ha cap.
+  title?: string; optional?: boolean; base?: string;
 }) {
+  const phone = usePhone();
   const [open, setOpen] = useState(false);
   const [pickerYM, setPickerYM] = useState((value || initialMonth || today).slice(0, 7));
+
+  if (phone) return <DateField value={value} onChange={onChange} title={title} optional={optional} base={base || initialMonth || today} min={minDate} className="field-input form-field" />;
 
   const dpY = parseInt(pickerYM.slice(0, 4), 10), dpMIdx = parseInt(pickerYM.slice(5, 7), 10) - 1;
   const dpMonthLabel = capitalize(MONTH_FULL[dpMIdx]) + " " + dpY;

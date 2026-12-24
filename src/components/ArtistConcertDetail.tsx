@@ -29,6 +29,7 @@ import AttendanceButtons from "@/app/(artist)/artista/AttendanceButtons";
 import VerifiedTick from "@/components/VerifiedTick";
 import BackLink from "@/components/BackLink";
 import DiaTopActions from "@/components/DiaTopActions";
+import { DateField, TimeField } from "@/components/WheelPicker";
 
 const KIND_LABELS: Record<string, string> = { bolo: "Bolo", assaig: "Assaig", reunio: "Reunió", altre: "Esdeveniment", premsa: "Premsa" };
 const STATUS_OPTIONS = ["pendent", "reservat", "confirmat", "cancel·lat"];
@@ -202,9 +203,9 @@ export default function ArtistConcertDetail({ concert, band, slots, myName, myAm
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                 <div><label className="form-label">Data</label>
-                  <input className="field-input compact-field" type="date" value={form.date} onChange={(e) => persistInfo({ date: e.target.value })} /></div>
+                  <DateField className="field-input compact-field" title="Data" value={form.date} onChange={(date) => persistInfo({ date })} /></div>
                 <div><label className="form-label">Hora exacta</label>
-                  <input className="field-input compact-field" type="time" value={form.exactTime} onChange={(e) => persistInfo({ exactTime: e.target.value })} /></div>
+                  <TimeField className="field-input compact-field" title="Hora exacta" suggest={form.time} value={form.exactTime} onChange={(exactTime) => persistInfo({ exactTime })} /></div>
               </div>
               <div><label className="form-label">Recinte</label>
                 <VenueSearchField venue={form.venue} onCommit={commitVenue} /></div>

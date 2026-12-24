@@ -10,6 +10,8 @@ import { mapsLinkIn } from "@/lib/maps-url";
 import { mapsHrefFor, type MapPoint } from "@/lib/nav-app";
 import { useMapsLink, type ReadMapsLink } from "@/components/useMapsLink";
 import type { LinkPlace } from "@/lib/maps-link";
+import { TimeField } from "@/components/WheelPicker";
+import { roundHour } from "@/lib/wheel";
 
 export type RsSection = "lloc" | "contacts" | "schedule" | "hospitalitat" | "tecnic";
 export type RsDragInfo = { section: RsSection; index: number };
@@ -110,10 +112,10 @@ export function DragHandle({ onDragStart }: { onDragStart: () => void }) {
     </div>
   );
 }
-export function TimePairInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+export function TimePairInput({ value, onChange, title = "Hora", suggest }: { value: string; onChange: (v: string) => void; title?: string; suggest?: string }) {
   return (
     <div className="rs-time-pair">
-      <input type="time" className="field-input rs-time-box" value={value || ""} onChange={(e) => onChange(e.target.value)} />
+      <TimeField className="field-input rs-time-box" title={title} suggest={suggest} value={value || ""} onChange={onChange} />
     </div>
   );
 }
@@ -479,14 +481,14 @@ export function HotelBlock({ item, vehicles, onUpdate, addressSearchAction, maps
               <>
                 <label className="cd-f wide"><span className="cd-flabel">Telèfon</span>
                   <input className="field-input" type="tel" value={item.phone || ""} onChange={(e) => onUpdate({ phone: e.target.value })} /></label>
-                <div className="cd-f"><span className="cd-flabel">Check-in</span><TimePairInput value={item.checkIn || ""} onChange={(v) => onUpdate({ checkIn: v })} /></div>
-                <div className="cd-f"><span className="cd-flabel">Check-out</span><TimePairInput value={item.checkOut || ""} onChange={(v) => onUpdate({ checkOut: v })} /></div>
+                <div className="cd-f"><span className="cd-flabel">Check-in</span><TimePairInput title="Check-in" suggest="15:00" value={item.checkIn || ""} onChange={(v) => onUpdate({ checkIn: v })} /></div>
+                <div className="cd-f"><span className="cd-flabel">Check-out</span><TimePairInput title="Check-out" suggest="11:00" value={item.checkOut || ""} onChange={(v) => onUpdate({ checkOut: v })} /></div>
                 <div className="cd-f"><span className="cd-flabel">A càrrec de</span>
                   <div className="rs-hotel-ctl"><ArrangedByToggle value={item.arrangedBy} onChange={(v) => onUpdate({ arrangedBy: v })} locked={locked} /></div></div>
                 <div className="cd-f"><span className="cd-flabel">Esmorzar</span>
                   <div className="rs-hotel-ctl">
                     <TickCrossButtons value={item.breakfastAvailable} onChange={(v) => onUpdate({ breakfastAvailable: v })} locked={locked} />
-                    {breakfastAvailable && <TimePairInput value={item.breakfastTime || ""} onChange={(v) => onUpdate({ breakfastTime: v })} />}
+                    {breakfastAvailable && <TimePairInput title="Esmorzar" suggest="09:00" value={item.breakfastTime || ""} onChange={(v) => onUpdate({ breakfastTime: v })} />}
                   </div></div>
                 {showParking && (
                   <div className="cd-f wide"><span className="cd-flabel">Pàrquing</span>
@@ -546,11 +548,11 @@ export function HotelBlock({ item, vehicles, onUpdate, addressSearchAction, maps
                 <div className="rs-hotel-specs-row">
                   <div className="rs-hotel-checkinout-item">
                     <span className="rs-col-label" style={{ textAlign: "left" }}>Check-in</span>
-                    <TimePairInput value={item.checkIn || ""} onChange={(v) => onUpdate({ checkIn: v })} />
+                    <TimePairInput title="Check-in" suggest="15:00" value={item.checkIn || ""} onChange={(v) => onUpdate({ checkIn: v })} />
                   </div>
                   <div className="rs-hotel-checkinout-item">
                     <span className="rs-col-label" style={{ textAlign: "left" }}>Check-out</span>
-                    <TimePairInput value={item.checkOut || ""} onChange={(v) => onUpdate({ checkOut: v })} />
+                    <TimePairInput title="Check-out" suggest="11:00" value={item.checkOut || ""} onChange={(v) => onUpdate({ checkOut: v })} />
                   </div>
                 </div>
               )}
@@ -558,11 +560,11 @@ export function HotelBlock({ item, vehicles, onUpdate, addressSearchAction, maps
                 <div className="rs-hotel-specs-row">
                   <div className="rs-hotel-checkinout-item">
                     <span className="rs-col-label" style={{ textAlign: "left" }}>Check-in</span>
-                    <TimePairInput value={item.checkIn || ""} onChange={(v) => onUpdate({ checkIn: v })} />
+                    <TimePairInput title="Check-in" suggest="15:00" value={item.checkIn || ""} onChange={(v) => onUpdate({ checkIn: v })} />
                   </div>
                   <div className="rs-hotel-checkinout-item">
                     <span className="rs-col-label" style={{ textAlign: "left" }}>Check-out</span>
-                    <TimePairInput value={item.checkOut || ""} onChange={(v) => onUpdate({ checkOut: v })} />
+                    <TimePairInput title="Check-out" suggest="11:00" value={item.checkOut || ""} onChange={(v) => onUpdate({ checkOut: v })} />
                   </div>
                 </div>
               )}
@@ -576,7 +578,7 @@ export function HotelBlock({ item, vehicles, onUpdate, addressSearchAction, maps
               <div className="rs-hotel-parking-row">
                 <span className="rs-hosp-fixed-label" style={{ flex: "none" }}>Esmorzar</span>
                 <TickCrossButtons value={item.breakfastAvailable} onChange={(v) => onUpdate({ breakfastAvailable: v })} locked={locked} />
-                {breakfastAvailable && <TimePairInput value={item.breakfastTime || ""} onChange={(v) => onUpdate({ breakfastTime: v })} />}
+                {breakfastAvailable && <TimePairInput title="Esmorzar" suggest="09:00" value={item.breakfastTime || ""} onChange={(v) => onUpdate({ breakfastTime: v })} />}
               </div>
             </>
           )}
@@ -845,11 +847,11 @@ export function PhaseRow({ item, exactTime, onExactTimeChange, onChange, onRemov
       {dragProps && <DragHandle onDragStart={dragProps.onDragStart} />}
       <input className={"field-input" + (item.highlight ? " rs-phase-hl" : "")} type="text" placeholder="Fase" value={item.phase} onChange={(e) => onChange({ phase: e.target.value })} />
       {isConcertPhase ? (
-        <TimePairInput value={exactTime} onChange={onExactTimeChange} />
+        <TimePairInput title="Hora del concert" suggest={item.end} value={exactTime} onChange={onExactTimeChange} />
       ) : (
-        <TimePairInput value={item.start} onChange={(v) => onChange({ start: v })} />
+        <TimePairInput title={`${item.phase || "Fase"}: inici`} suggest={item.end || exactTime} value={item.start} onChange={(v) => onChange({ start: v })} />
       )}
-      <TimePairInput value={item.end} onChange={(v) => onChange({ end: v })} />
+      <TimePairInput title={`${item.phase || "Fase"}: final`} suggest={roundHour((isConcertPhase ? exactTime : item.start) || undefined, 1)} value={item.end} onChange={(v) => onChange({ end: v })} />
       {showNotes && (
         <input className="field-input rs-phase-notes" type="text" placeholder="Comentaris" aria-label={`Comentaris de ${item.phase || "la fase"}`}
           value={item.notes || ""} onChange={(e) => onChange({ notes: e.target.value })} />

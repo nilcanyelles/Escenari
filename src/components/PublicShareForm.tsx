@@ -18,6 +18,7 @@ import VenueSearchField, { linkToVenue, type VenuePick } from "@/components/Venu
 import AddressInput from "@/components/AddressInput";
 import InlineDatePicker from "@/components/InlineDatePicker";
 import TimePeriodBubble from "@/components/TimePeriodBubble";
+import { TimeField } from "@/components/WheelPicker";
 
 function RiderIcon() {
   return (
@@ -438,7 +439,7 @@ export default function PublicShareForm({ token, sections, recipientName, alread
                 <div className="cd-time-pair-col grow">
                   <label className="form-label">Hora exacta</label>
                   <div className="cd-time-pair-col-body">
-                    <input type="time" className="field-input form-field" value={exactTime} onChange={(e) => setExactTime(e.target.value)} />
+                    <TimeField className="field-input form-field" title="Hora exacta" suggest={info.time} value={exactTime} onChange={setExactTime} />
                   </div>
                 </div>
               </div>
@@ -494,7 +495,7 @@ export default function PublicShareForm({ token, sections, recipientName, alread
                       <div className="cd-time-pair-col grow" style={{ visibility: info.canAnnounce === "no" ? "visible" : "hidden" }} aria-hidden={info.canAnnounce !== "no"}>
                         <label className="form-label">Fins al dia</label>
                         <div className="cd-time-pair-col-body">
-                          <InlineDatePicker value={info.announceAfter || ""} onChange={(v) => setInfoField("announceAfter", v)} today={today()} />
+                          <InlineDatePicker value={info.announceAfter || ""} onChange={(v) => setInfoField("announceAfter", v)} today={today()} title="No es pot anunciar fins al dia" optional base={info.date} />
                         </div>
                       </div>
                     </div>

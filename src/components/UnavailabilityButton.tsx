@@ -70,7 +70,7 @@ export default function UnavailabilityButton({ defaultDate }: { defaultDate?: st
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                 <div>
                   <label className="form-label">Data d&apos;inici</label>
-                  <InlineDatePicker value={startDate} onChange={(v) => { setStartDate(v); if (endDate < v) setEndDate(v); }} today={todayStr} />
+                  <InlineDatePicker value={startDate} onChange={(v) => { setStartDate(v); if (endDate < v) setEndDate(v); }} today={todayStr} title="Data d'inici" />
                 </div>
                 <div>
                   <label className="form-label">Hora aproximada</label>
@@ -87,7 +87,7 @@ export default function UnavailabilityButton({ defaultDate }: { defaultDate?: st
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                 <div>
                   <label className="form-label">Data de finalització</label>
-                  <InlineDatePicker value={endDate} onChange={setEndDate} today={todayStr} minDate={startDate} />
+                  <InlineDatePicker value={endDate} onChange={setEndDate} today={todayStr} minDate={startDate} title="Data de finalització" />
                 </div>
                 <div>
                   <label className="form-label">Hora aproximada</label>

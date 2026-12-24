@@ -6,6 +6,7 @@ import type { PracticeGoal, PracticeEntry } from "@/lib/practice";
 import { addDays, formatDate } from "@/lib/format";
 import { addPracticeGoalAction, deletePracticeGoalAction, logPracticeAction, deletePracticeEntryAction } from "../practice-actions";
 import Dropdown from "@/components/Dropdown";
+import { DateField } from "@/components/WheelPicker";
 
 function fmtMin(min: number): string {
   if (min >= 60) return Math.floor(min / 60) + "h " + String(min % 60).padStart(2, "0") + "'";
@@ -57,7 +58,7 @@ export default function PracticeView({ goals, entries, today }: { goals: Practic
             <option value="">Sense objectiu concret</option>
             {goals.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
           </Dropdown>
-          <input className="field-input compact-field" type="date" value={log.date} onChange={(e) => setLog({ ...log, date: e.target.value })} />
+          <DateField className="field-input compact-field" title="Data" value={log.date} onChange={(date) => setLog({ ...log, date })} />
           <input className="field-input compact-field" type="number" placeholder="Minuts" value={log.minutes} onChange={(e) => setLog({ ...log, minutes: e.target.value })} />
           <input className="field-input compact-field" placeholder="Notes" value={log.notes} onChange={(e) => setLog({ ...log, notes: e.target.value })} />
         </div>

@@ -55,6 +55,7 @@ import ContactAutocomplete from "@/components/ContactAutocomplete";
 import VerifiedTick from "@/components/VerifiedTick";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import BackLink from "@/components/BackLink";
+import { TimeField } from "@/components/WheelPicker";
 
 const STATUS_CYCLE = ["pendent", "reservat", "confirmat", "cancel·lat"];
 const EVENT_KINDS = ["bolo", "assaig", "reunio", "premsa", "altre"] as const;
@@ -1546,7 +1547,7 @@ export default function ConcertDetailView({
           </div>
           <div className="cd-f half">
             <label className="cd-flabel" htmlFor="cd-f-exact">Hora exacta</label>
-            <input id="cd-f-exact" type="time" className="field-input" value={cf.exactTime} onChange={(e) => setField("exactTime", e.target.value)} />
+            <TimeField id="cd-f-exact" title="Hora exacta" suggest={cf.time} value={cf.exactTime} onChange={(v) => setField("exactTime", v)} />
           </div>
           <div className="cd-f span-2">
             <span className="cd-flabel">Recinte</span>
@@ -1567,7 +1568,7 @@ export default function ConcertDetailView({
               {/* Sempre muntat (només s'amaga) perquè en sortir no mogui res. */}
               <div className={"cd-f half" + (cf.canAnnounce === "no" ? "" : " ghost")} aria-hidden={cf.canAnnounce !== "no"}>
                 <span className="cd-flabel"><span className="cd-wide-only">No es pot anunciar fins al dia</span><span className="cd-narrow-only">Fins al dia</span></span>
-                <InlineDatePicker value={cf.announceAfter} onChange={(v) => setField("announceAfter", v)} today={today} />
+                <InlineDatePicker value={cf.announceAfter} onChange={(v) => setField("announceAfter", v)} today={today} title="No es pot anunciar fins al dia" optional base={cf.date} />
               </div>
               <div className="cd-f span-2">
                 <span className="cd-flabel">Tipus d&apos;entrada</span>
@@ -1593,7 +1594,7 @@ export default function ConcertDetailView({
                 <span className="cd-flabel">Fins al dia</span>
                 <InlineDatePicker
                   value={repeatUntil} onChange={(v) => { setRepeatUntil(v); handleRepeat(v); }} today={today}
-                  minDate={cf.date} initialMonth={cf.date} highlightDates={repeatOccurrences}
+                  title="Es repeteix fins al dia" minDate={cf.date} initialMonth={cf.date} highlightDates={repeatOccurrences}
                 />
                 {(repeating || repeatResult) && (
                   <div className="t-dim" style={{ fontSize: 11.5 }}>{repeating ? "Creant…" : repeatResult}</div>
