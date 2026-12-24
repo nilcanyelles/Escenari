@@ -9294,7 +9294,9 @@ input[type="date"].field-input, input[type="time"].field-input { box-sizing: bor
 .sh-who small { font-size: 12px; color: var(--text-muted); }
 .sh-edit { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .sh-edit .field-input { flex: 1 1 170px; min-width: 0; max-width: 300px; margin: 0; }
-.sh-del { align-self: center; }
+/* Discret: a sota mateix hi ha el d'eliminar el bolo sencer. */
+.delete-btn.sh-del { align-self: center; min-height: 36px; font-size: 13px; color: var(--text-muted); background: none; border-color: transparent; }
+.delete-btn.sh-del:hover { color: var(--red); background: oklch(0.68 0.18 25 / 0.1); }
 .sh-none { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; font-size: 14px; }
 .sh-none .btn-save { display: inline-flex; align-items: center; gap: 8px; }
 .sh-error { font-size: 13px; color: var(--red); }
