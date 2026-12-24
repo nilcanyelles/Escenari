@@ -15,6 +15,7 @@ import {
 } from "@/app/(app)/rutes/actions";
 import { formatDate, formatDateShort } from "@/lib/format";
 import { showEventPreview } from "@/lib/event-preview";
+import DeleteButton from "@/components/DeleteButton";
 import {
   compareConcerts, concertShortName, concertsOfTrips, findConcert, LEVEL_LABELS, levelFor, realDate, routeName, splitIntoRoutes,
   type BandTrips, type Tour, type Trip, type TripInput, type TripPlace, type TripRoute,
@@ -231,7 +232,7 @@ export default function RoutesView({ bands, today, base = "", navApp }: { bands:
               </Dropdown>
             )}
             <span className="spacer"></span>
-            <button type="button" className="btn-danger-outline" onClick={() => setPending({ kind: "ruta", id: r.id, name: r.name, trips: trips.length })}>Elimina</button>
+            <DeleteButton onClick={() => setPending({ kind: "ruta", id: r.id, name: r.name, trips: trips.length })}>Eliminar ruta</DeleteButton>
           </div>
         )}
       </details>
@@ -250,7 +251,7 @@ export default function RoutesView({ bands, today, base = "", navApp }: { bands:
           <span className="route-level gira">Gira</span>
           <EditableName key={g.name} kind="gira" id={g.id} name={g.name} canEdit={data.canEdit} onDone={() => router.refresh()} />
           <span className="t-dim route-summary">{routes.length ? `${plural(routes.length, "ruta", "rutes")} · ${summary(trips, data)}` : "Encara sense rutes"}</span>
-          {data.canEdit && <button type="button" className="btn-danger-outline trip-btn" onClick={() => setPending({ kind: "gira", id: g.id, name: g.name, trips: 0 })}>Elimina</button>}
+          {data.canEdit && <DeleteButton onClick={() => setPending({ kind: "gira", id: g.id, name: g.name, trips: 0 })}>Eliminar gira</DeleteButton>}
         </div>
         {routes.map((r) => routeBlock(r, data))}
       </section>

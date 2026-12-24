@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getBandAudioUsageAction, deleteSongAudioTracksAction, deleteFileAction, type BandAudioUsage } from "@/app/(app)/grup/songs-actions";
+import DeleteButton from "@/components/DeleteButton";
 
 function fmtSize(bytes: number): string {
   if (bytes > 1024 * 1024) return (bytes / 1024 / 1024).toFixed(1) + " MB";
@@ -70,10 +71,7 @@ export default function StorageManagerModal({ bandId, onClose, onChanged }: {
                       <span className={"ss-audios-arrow" + (expanded[s.songId] ? " open" : "")}>▸</span>
                       {s.title} ({s.tracks.length}, {fmtSize(s.totalSize)})
                     </button>
-                    <button type="button" className="btn-danger-outline" disabled={busy === s.songId}
-                      onClick={() => handleDeleteSong(s.songId)}>
-                      {busy === s.songId ? "Eliminant…" : "Elimina totes les pistes"}
-                    </button>
+                    <DeleteButton disabled={busy === s.songId} onClick={() => handleDeleteSong(s.songId)}>{busy === s.songId ? "Eliminant…" : "Eliminar totes les pistes"}</DeleteButton>
                   </div>
                   {expanded[s.songId] && (
                     <div className="ss-audios-list">

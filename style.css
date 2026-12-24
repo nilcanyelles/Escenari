@@ -918,12 +918,6 @@ body:has(.event-preview) { overflow: hidden; }
 }
 .cf-rs-progress { width: 28px; height: 4px; border-radius: 999px; background: oklch(1 0 0 / 0.14); overflow: hidden; flex: none; }
 .cf-rs-progress-fill { display: block; height: 100%; border-radius: 999px; transition: width .2s, background .2s; }
-.cf-delete-btn {
-  align-self: flex-end; display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 10px;
-  background: oklch(0.58 0.2 25); color: white; border: none; border-radius: var(--radius-sm);
-  padding: 6px 12px; font-size: 11.5px; font-weight: 600; cursor: pointer;
-}
-.cf-delete-btn:hover { background: oklch(0.54 0.2 25); }
 .modal.share-story-modal { width: 720px; max-width: 95vw; }
 .share-story-preview-wrap {
   position: relative; flex: none; height: min(64vh, 640px); aspect-ratio: 1080 / 1920;
@@ -3754,12 +3748,9 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
   font-size: 13px;
   line-height: 1;
 }
-.studio-sel-tools .studio-del {
-  width: auto;
-  padding: 0 10px;
-  color: var(--red);
-  border-color: oklch(0.68 0.18 25 / 0.4);
-  font-size: 12px;
+.studio-sel-tools .delete-btn {
+  width: auto; min-height: 0; padding: 0 12px; font-size: 12.5px;
+  background: oklch(0.62 0.2 25 / 0.12); color: oklch(0.8 0.12 25); border-color: oklch(0.62 0.2 25 / 0.42);
 }
 
 .studio-area {
@@ -7634,7 +7625,6 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .ga-aspect-option { display: flex; align-items: center; gap: 10px; }
 .ga-aspect-swatch-ghost { background: transparent; border: 1.5px dashed currentColor; }
 .ga-danger-zone { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--border-soft); }
-.ga-danger-zone .btn-danger-outline { display: inline-flex; align-items: center; gap: 7px; }
 .ga-cover.draggable { cursor: grab; touch-action: none; user-select: none; }
 .ga-cover.draggable:active { cursor: grabbing; }
 .ga-cover-pos-hint {
@@ -8292,7 +8282,6 @@ button.te-place:hover b { color: var(--accent-text); }
 .te-chip.taken { padding-block: 4px; }
 .te-empty { color: var(--text-faint); font-size: 14px; padding: 2px; }
 .te-notes { resize: vertical; min-height: 80px; }
-.te-delete { align-self: flex-end; margin-top: 2px; }
 .te-mirror, .te-opt { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--border-input); background: var(--bg-card-2); cursor: pointer; text-align: left; }
 .te-mirror { border-color: oklch(0.68 0.19 290 / 0.45); background: var(--lilac-bg); }
 .te-mirror b, .te-opt b { display: block; font-weight: 600; }
@@ -8301,8 +8290,6 @@ button.te-place:hover b { color: var(--accent-text); }
 .te-opt .te-car-ic { width: 36px; height: 36px; }
 .te-opt:hover:not(:disabled) { border-color: var(--accent); }
 .te-opt:disabled { opacity: 0.5; cursor: default; }
-.te-opt.danger { margin-top: 8px; }
-.te-opt.danger b, .te-opt.danger .te-car-ic { color: var(--red); }
 .te .trip-credits { margin-top: 6px; }
 .te-bar { position: sticky; bottom: 0; z-index: 2; margin: 2px calc(-1 * var(--te-px)) 0; padding: 10px var(--te-px) calc(10px + env(safe-area-inset-bottom)); background: oklch(0.2 0.02 258 / 0.94); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-top: 1px solid var(--border-input); }
 .te-bar-btns { display: grid; grid-template-columns: 1fr 1.3fr; gap: 10px; }
@@ -8501,7 +8488,6 @@ button.te-place:hover b { color: var(--accent-text); }
 .trip-suggest .rs-address-tick { font-size: 16px; font-family: inherit; }
 
 /* Editor de viatges, tanda 5. */
-.te-delete { align-self: center; }
 .te-pop-scrim { z-index: 55; align-items: center !important; justify-content: center; }
 .te-pop { width: min(360px, 100%); background: oklch(0.19 0.02 258); border: 1px solid var(--border-input); border-radius: 18px; padding: 14px 16px 16px; color: var(--text); box-shadow: 0 18px 50px rgba(0,0,0,0.5); --lilac-bg: oklch(0.68 0.19 290 / 0.16); animation: te-tip-in 0.12s ease-out; }
 @media (prefers-reduced-motion: reduce) { .te-pop { animation: none; } }
@@ -8671,9 +8657,6 @@ button.te-place:hover b { color: var(--accent-text); }
 .te-chip.te-chip-all { padding-block: 4px; }
 .te-chip.te-chip-all i svg { width: 15px; height: 15px; }
 
-/* Eliminar el viatge: vermell, però només ressaltat (vora i text), no tot ple. */
-.cf-delete-btn.te-delete { background: oklch(0.62 0.2 25 / 0.08); color: oklch(0.74 0.16 25); border: 1px solid oklch(0.62 0.2 25 / 0.5); box-shadow: none; }
-.cf-delete-btn.te-delete:hover:not(:disabled) { background: oklch(0.62 0.2 25 / 0.16); border-color: oklch(0.62 0.2 25 / 0.75); color: oklch(0.8 0.14 25); }
 
 /* «Tota la ruta» a la llegenda: torna a enquadrar el recorregut sencer. */
 .trip-map-overview-ic { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--border-input); color: var(--text); }
@@ -9254,3 +9237,20 @@ button.te-place:hover b { color: var(--accent-text); }
 .wheel-field:disabled { cursor: default; }
 /* Les del sistema (ordinador i tauleta) tampoc no surten mai de la seva casella. */
 input[type="date"].field-input, input[type="time"].field-input { box-sizing: border-box; min-width: 0; max-width: 100%; }
+
+/* Tots els botons d'eliminar amb text (DeleteButton): centrats, de vora fina i
+   vermells però apagats, amb la paperera a la dreta. */
+.delete-btn {
+  align-self: center; justify-self: center; display: flex; width: fit-content; align-items: center; justify-content: center; gap: 7px;
+  margin: 8px auto 0; min-height: 32px; padding: 5px 14px; border-radius: 10px; cursor: pointer;
+  font: inherit; font-size: 13px; font-weight: 600; line-height: 1.2;
+  background: oklch(0.62 0.2 25 / 0.12); color: oklch(0.8 0.12 25); border: 1px solid oklch(0.62 0.2 25 / 0.42);
+}
+.delete-btn svg { flex: none; }
+.delete-btn:hover:not(:disabled) { background: oklch(0.62 0.2 25 / 0.2); border-color: oklch(0.62 0.2 25 / 0.65); }
+.delete-btn:disabled { opacity: 0.55; cursor: default; }
+/* En una fila amb altres botons, sense marges propis. */
+:is(.studio-sel-tools, .modal-foot, .ss-score-head, .tour-head, .route-tools, .team-edit-actions) .delete-btn { margin: 0; }
+.team-edit-actions .delete-btn { width: auto; min-height: 42px; }
+.te-sub.te-delete-note { text-align: center; margin: 8px 0 0; }
+@media (max-width: 640px) { .delete-btn { min-height: 40px; padding: 8px 16px; border-radius: 12px; } }

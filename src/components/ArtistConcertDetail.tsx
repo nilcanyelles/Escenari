@@ -30,6 +30,7 @@ import VerifiedTick from "@/components/VerifiedTick";
 import BackLink from "@/components/BackLink";
 import DiaTopActions from "@/components/DiaTopActions";
 import { DateField, TimeField } from "@/components/WheelPicker";
+import DeleteButton from "@/components/DeleteButton";
 
 const KIND_LABELS: Record<string, string> = { bolo: "Bolo", assaig: "Assaig", reunio: "Reunió", altre: "Esdeveniment", premsa: "Premsa" };
 const STATUS_OPTIONS = ["pendent", "reservat", "confirmat", "cancel·lat"];
@@ -277,10 +278,7 @@ export default function ArtistConcertDetail({ concert, band, slots, myName, myAm
             {shareLink.accessCode ? (
               <>
                 <span className="t-dim" style={{ fontSize: 13 }}>Codi d&apos;accés: <strong className="t-strong">{shareLink.accessCode}</strong></span>
-                <button
-                  type="button" className="btn-outline" disabled={shareBusy}
-                  onClick={async () => { setShareBusy(true); await clearShareLinkCodeAction(shareLink!.id); setShareBusy(false); router.refresh(); }}
-                >Treu el codi</button>
+                <DeleteButton disabled={shareBusy} onClick={async () => { setShareBusy(true); await clearShareLinkCodeAction(shareLink!.id); setShareBusy(false); router.refresh(); }}>Eliminar codi</DeleteButton>
               </>
             ) : (
               <button

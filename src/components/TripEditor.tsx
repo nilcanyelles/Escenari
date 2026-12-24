@@ -15,6 +15,7 @@ import { deleteTripAction, discardTicketsAction, saveTripAction } from "@/app/(a
 import { theEvent } from "@/lib/event-kind";
 import { addDays, capitalize, formatDateFull, formatDateShort, formatConcertTime } from "@/lib/format";
 import { normalize } from "@/lib/text";
+import DeleteButton from "@/components/DeleteButton";
 import {
   shortName, isVerified, arrivalPoint, arrivalTime, assignmentOf, blankTransport, compareConcerts, concertPlace, concertShortName, defaultArrival, defaultSeats, EMPTY_PLACE, findConcert, formatMinutes, hasTickets, isOwnVehicle, MAX_SEATS, isReturn, isUsablePlace, meetingPoint, modeMeta, NOT_GOING, ON_OWN, outboundOf, placeLabel, realDate, REST_MINUTES, restMinutes, reverseTrip, routeKey, routeVia, seatPlan, tripChain, stopTimes, shiftTime, timeWithMargin, TRANSPORT_MODES,
   tripEnds, tripPeople, type BandTrips, type TransportMode, type Trip, type TripConcert, type TripInput, type StopKind, type TripPlace, type TripStop, type TripTicket, type TripTransport,
@@ -1287,9 +1288,8 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
             onAdd={(k) => { uploadedRef.current.push(k.id); setTickets(x.id, (l) => [...l, k]); }}
             onRemove={(id) => setTickets(x.id, (l) => l.filter((k) => k.id !== id))} />
         )}
-        <button type="button" className="te-opt danger" onClick={() => { removeTransport(x.id); setPanel(null); }}>
-          <span className="te-car-ic"><Icon name="x" /></span><span><b>Treu aquest vehicle</b><small>La gent torna a «Sense transport»</small></span>
-        </button>
+        <DeleteButton onClick={() => { removeTransport(x.id); setPanel(null); }}>Eliminar vehicle</DeleteButton>
+        <p className="te-sub te-delete-note">La gent torna a «Sense transport».</p>
         {done}
       </Sheet>
     );
@@ -1380,10 +1380,7 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
         <div className="te-sec"><h4><label htmlFor="te-notes">Comentaris</label></h4></div>
         <textarea id="te-notes" className="field-input form-field te-notes" rows={3} placeholder="Material que s'ha de carregar, on es queda la furgoneta…" value={t.notes} onChange={(e) => set({ notes: e.target.value })} />
         {(t.id || tab.startsWith("m")) && (
-          <button type="button" className="cf-delete-btn te-delete" disabled={busy} onClick={() => setConfirm(tab.startsWith("m") ? "leg" : "delete")}>
-            <span>{tab.startsWith("m") ? "Eliminar tram" : `Eliminar viatge ${back ? "de tornada" : "d'anada"}`}</span>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /><line x1="10" y1="11" x2="10" y2="17" /><line x1="14" y1="11" x2="14" y2="17" /></svg>
-          </button>
+          <DeleteButton disabled={busy} onClick={() => setConfirm(tab.startsWith("m") ? "leg" : "delete")}>{tab.startsWith("m") ? "Eliminar tram" : `Eliminar viatge ${back ? "de tornada" : "d'anada"}`}</DeleteButton>
         )}
 
         <div className="trip-credits">Adreces i rutes: ICGC · OSRM (FOSSGIS) · CartoCiudad CC-BY 4.0 scne.es · © OpenStreetMap</div>

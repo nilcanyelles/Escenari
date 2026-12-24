@@ -6,6 +6,7 @@ import SaveChangesDialog from "@/components/SaveChangesDialog";
 import type { Contact } from "@/lib/types";
 import { personPhotoDataUri, personColorHue } from "@/lib/tags";
 import { saveContactAction, deleteContactAction } from "@/app/(app)/contactes/actions";
+import DeleteButton from "@/components/DeleteButton";
 
 const KIND_META: Record<string, { label: string; hue: number }> = {
   grup: { label: "Artista", hue: 290 },
@@ -140,10 +141,7 @@ export default function ContactModal({ contact, onClose, defaults }: { contact: 
         )}
 
         {!isNew && (
-          <button type="button" className="cf-delete-btn" disabled={saving} onClick={() => setShowDeleteConfirm(true)}>
-            <span>Eliminar contacte</span>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
-          </button>
+          <DeleteButton disabled={saving} onClick={() => setShowDeleteConfirm(true)}>Eliminar contacte</DeleteButton>
         )}
       </div>
 
@@ -152,7 +150,7 @@ export default function ContactModal({ contact, onClose, defaults }: { contact: 
           <div className="modal cf-confirm-modal" onClick={(e) => e.stopPropagation()}>
             <div className="cf-confirm-message">Estàs segur que vols eliminar aquest contacte?</div>
             <div className="modal-actions cf-confirm-actions">
-              <button type="button" className="btn-danger-outline" disabled={saving} onClick={handleDelete}>Eliminar</button>
+              <button type="button" className="btn-danger-outline" disabled={saving} onClick={handleDelete}>Eliminar el contacte</button>
               <button type="button" className="btn-outline" onClick={() => setShowDeleteConfirm(false)}>Torna enrere</button>
             </div>
           </div>

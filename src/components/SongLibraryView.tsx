@@ -481,7 +481,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
         <ConfirmDialog
           title="Eliminar la setlist?"
           message={<>Segur que vols eliminar la setlist <strong>{deleteSetlistTarget.setlist.name}</strong>?</>}
-          confirmLabel="Elimina" busy={deletingSetlist}
+          confirmLabel="Eliminar la setlist" busy={deletingSetlist}
           onCancel={() => setDeleteSetlistTarget(null)}
           onConfirm={async () => {
             setDeletingSetlist(true);
@@ -515,7 +515,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
         <ConfirmDialog
           title="Eliminar les cançons?"
           message={<>Segur que vols eliminar les <strong>{selectedItems.length}</strong> cançons sel·leccionades?</>}
-          confirmLabel="Elimina" busy={bulkDeleting}
+          confirmLabel="Eliminar les cançons" busy={bulkDeleting}
           onCancel={() => setBulkDeleteConfirm(false)}
           onConfirm={bulkDelete}
         />
@@ -525,7 +525,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
         <ConfirmDialog
           title="Eliminar la cançó?"
           message={<>Segur que vols eliminar la cançó <strong>{deleteTarget.song.title}</strong>?</>}
-          confirmLabel="Elimina" busy={deleting}
+          confirmLabel="Eliminar la cançó" busy={deleting}
           onCancel={() => setDeleteTarget(null)}
           onConfirm={async () => {
             setDeleting(true);

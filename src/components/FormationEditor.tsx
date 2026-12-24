@@ -7,6 +7,7 @@ import { instrumentsFor } from "@/lib/tags";
 import { instrumentIconKey } from "@/lib/instruments";
 import InstrumentPicker, { InstrumentIcon } from "@/components/InstrumentPicker";
 import { saveFormationAction, deleteFormationAction } from "@/app/(app)/grup/formation-actions";
+import DeleteButton from "@/components/DeleteButton";
 
 let idCounter = 0;
 function nextId(): string {
@@ -152,7 +153,7 @@ export default function FormationEditor({ band, formation, onClose }: { band: Ba
             {selected && (
               <div className="studio-sel-tools">
                 <span className="t-dim" style={{ fontSize: 12 }}>{slots.find((s) => s.id === selected)?.instrument}</span>
-                <button type="button" className="studio-del" onClick={() => { setSlots((prev) => prev.filter((s) => s.id !== selected)); setSelected(null); }}>Elimina</button>
+                <DeleteButton onClick={() => { setSlots((prev) => prev.filter((s) => s.id !== selected)); setSelected(null); }}>Eliminar instrument</DeleteButton>
               </div>
             )}
             <div
@@ -191,7 +192,7 @@ export default function FormationEditor({ band, formation, onClose }: { band: Ba
         </div>
 
         <div className="modal-foot">
-          {formation && <button type="button" className="btn-outline" style={{ color: "var(--red)", borderColor: "var(--red)" }} disabled={saving} onClick={remove}>Elimina la formació</button>}
+          {formation && <DeleteButton disabled={saving} onClick={remove}>Eliminar formació</DeleteButton>}
           <div style={{ flex: 1 }} />
           <button type="button" className="btn-outline" disabled={saving} onClick={onClose}>Cancel·la</button>
           <button type="button" className="btn-save" disabled={saving} onClick={save}>{saving ? "Desant…" : "Desa"}</button>

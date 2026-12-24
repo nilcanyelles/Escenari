@@ -495,7 +495,7 @@ export default function CalendariView({ bands, concerts, selectedBandId = "", ic
         <ConfirmDialog
           title="Treure la marca de no disponible?"
           message={<>Es tornarà a poder convocar-te sense cap avís els dies de &quot;{deleteTarget.title}&quot;.</>}
-          confirmLabel="Elimina"
+          confirmLabel="Treure la marca"
           busy={deleting}
           onConfirm={confirmDeleteUnavailability}
           onCancel={() => setDeleteTarget(null)}

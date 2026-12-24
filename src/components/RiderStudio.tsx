@@ -11,6 +11,7 @@ import { STAGE_LIBRARY, StageItemSvg, stageKindDef, isInstrumentKind } from "@/l
 import { saveRiderAction } from "@/app/(app)/grup/material-actions";
 import SpecularButton from "@/components/SpecularButton";
 import ContactAutocomplete from "@/components/ContactAutocomplete";
+import DeleteButton from "@/components/DeleteButton";
 
 let idCounter = 0;
 function nextId(): string {
@@ -292,7 +293,7 @@ function StageCanvas({ stage, onChange, onItemAdded }: {
                 value={selectedItem.label}
                 onChange={(e) => updateSelected({ label: e.target.value })}
               />
-              <button type="button" className="studio-del" onClick={() => { onChange({ ...stage, items: stage.items.filter((it) => it.id !== selected) }); setSelected(null); }}>Elimina</button>
+              <DeleteButton onClick={() => { onChange({ ...stage, items: stage.items.filter((it) => it.id !== selected) }); setSelected(null); }}>Eliminar element</DeleteButton>
             </div>
           )}
         </div>

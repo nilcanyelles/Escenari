@@ -318,7 +318,7 @@ export default function SongsPanel({ band, songs, canEdit }: { band: Band; songs
         <ConfirmDialog
           title="Eliminar la cançó?"
           message={<>Segur que vols eliminar la cançó <strong>{deleteTarget.title}</strong>?</>}
-          confirmLabel="Elimina" busy={deleting}
+          confirmLabel="Eliminar la cançó" busy={deleting}
           onCancel={() => setDeleteTarget(null)}
           onConfirm={async () => {
             setDeleting(true);

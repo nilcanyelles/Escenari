@@ -341,7 +341,7 @@ export function RidersPanel({ band, riders, linkedMembers, editors, canEdit, isM
           <ConfirmDialog
             title="Eliminar el rider?"
             message={<>S&apos;eliminarà <strong>{pendingDelete.name}</strong>.</>}
-            confirmLabel="Elimina"
+            confirmLabel="Eliminar el rider"
             onCancel={() => setPendingDelete(null)}
             onConfirm={async () => { await deleteRiderAction(band.id, pendingDelete.id); setPendingDelete(null); router.refresh(); }}
           />
