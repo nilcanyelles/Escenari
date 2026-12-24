@@ -10,18 +10,10 @@ import { sendEmail, emailConfigured } from "@/lib/email";
 import { formatDateLong, capitalize } from "@/lib/format";
 import { assemblePublicShareData, type PublicShareFormData } from "@/lib/public-share-data";
 import { ALL_SHARE_SECTIONS, shareSectionsLabel } from "@/lib/share-sections";
+import { recipientOf, sameEmail } from "@/lib/share-recipient";
 
 function newToken(): string {
   return randomBytes(18).toString("base64url");
-}
-
-// "scope" es manté a la taula per compatibilitat (constraint NOT NULL) —
-// és només una aproximació de "sections", que és l'origen de veritat.
-function legacyScopeFor(sections: string[]): "info" | "ruta" | "both" {
-  if (ALL_SHARE_SECTIONS.every((s) => sections.includes(s))) return "both";
-  if (sections.every((s) => s === "info")) return "info";
-  if (!sections.includes("info")) return "ruta";
-  return "both";
 }
 
 // Codi de la pantalla d'avís (/f/[token]) — mateix alfabet que els codis
@@ -37,46 +29,6 @@ function baseUrl(): string {
   if (process.env.NEXT_PUBLIC_APP_URL) return process.env.NEXT_PUBLIC_APP_URL;
   if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
   return "http://localhost:3001";
-}
-
-export type CreateShareLinkInput = {
-  concertId: string;
-  sections: string[];
-  recipientEmail: string;
-  recipientName: string;
-  days: number; // dies de validesa de l'enllaç en si
-  // Si es dona, l'enllaç neix ja amb un codi d'accés d'aquesta validesa —
-  // des del mateix menú de "+ Generar enllaç" es pot generar tot alhora.
-  codeValidity?: CodeValidity;
-};
-
-export async function createShareLinkAction(input: CreateShareLinkInput): Promise<{ id: string; url: string; code?: string; codeExpiresAt?: string }> {
-  // Gestor, o membre amb el permís "Editar esdeveniments" (igual que per
-  // crear-ne un) — no cal ser admin del grup per generar-ne l'enllaç.
-  const { workspaceId } = await requireConcertAccess(input.concertId, "events");
-  const concert = (await db().query("select date from concerts where id=$1 and workspace_id=$2", [input.concertId, workspaceId])).rows[0];
-  if (!concert) throw new Error("Concert no trobat");
-  // Límit d'enllaços actius per grup del pla gratuït.
-  const cap = await activeLinksForConcert(workspaceId, input.concertId);
-  if (cap.reached) throw new Error(`Has arribat al límit de ${cap.cap} enllaços actius del pla gratuït`);
-  const sections = input.sections.length ? input.sections : ALL_SHARE_SECTIONS;
-  const id = newToken();
-  const days = Math.min(Math.max(input.days || 14, 1), 90);
-  let code: string | null = null;
-  let codeDays: string | null = null;
-  if (input.codeValidity) {
-    const concertDate = typeof concert.date === "string" ? concert.date.slice(0, 10) : concert.date.toISOString().slice(0, 10);
-    code = generateAccessCode();
-    codeDays = String(codeDaysFor(input.codeValidity, concertDate));
-  }
-  const row = (await db().query(
-    `insert into share_links (id, workspace_id, concert_id, scope, sections, recipient_email, recipient_name, expires_at, access_code, code_expires_at)
-     values ($1,$2,$3,$4,$5,$6,$7, now() + ($8 || ' days')::interval, $9, case when $10::text is null then null else now() + ($10 || ' days')::interval end)
-     returning code_expires_at`,
-    [id, workspaceId, input.concertId, legacyScopeFor(sections), JSON.stringify(sections), (input.recipientEmail || "").trim(), (input.recipientName || "").trim(), String(days), code, codeDays]
-  )).rows[0];
-  revalidatePath(`/concerts/${input.concertId}`);
-  return { id, url: `${baseUrl()}/f/${id}`, code: code || undefined, codeExpiresAt: code ? row.code_expires_at : undefined };
 }
 
 // Crida des de saveConcertAction en crear un bolo nou: l'enllaç de regidor
@@ -120,6 +72,25 @@ export async function ensureShareLinkForConcert(concertId: string, workspaceId: 
   const contact = c.contact || {};
   const dateStr = typeof c.date === "string" ? c.date.slice(0, 10) : c.date.toISOString().slice(0, 10);
   await autoCreateShareLinkForConcert({ concertId, workspaceId, date: dateStr, recipientName: contact.name, recipientEmail: contact.email });
+}
+
+// "Crear enllaç", quan no en queda cap d'actiu: un de tot el formulari, com el
+// que ve per defecte. Si ja n'hi ha un (dos clics, dues finestres), no en fa cap més.
+export async function createDefaultShareLinkAction(concertId: string): Promise<{ error?: string }> {
+  // Gestor, o membre amb el permís "Editar esdeveniments".
+  const { workspaceId } = await requireConcertAccess(concertId, "events");
+  const c = (await db().query("select date, kind, contact from concerts where id=$1 and workspace_id=$2", [concertId, workspaceId])).rows[0];
+  if (!c || (c.kind || "bolo") !== "bolo") return { error: "Aquest bolo ja no existeix." };
+  const active = (await db().query("select 1 from share_links where concert_id=$1 and not revoked and expires_at > now() limit 1", [concertId])).rows[0];
+  if (!active) {
+    // Límit d'enllaços actius per grup del pla gratuït.
+    const cap = await activeLinksForConcert(workspaceId, concertId);
+    if (cap.reached) return { error: `Has arribat al límit de ${cap.cap} enllaços actius del pla gratuït.` };
+    const date = typeof c.date === "string" ? c.date.slice(0, 10) : c.date.toISOString().slice(0, 10);
+    await autoCreateShareLinkForConcert({ concertId, workspaceId, date, recipientName: c.contact?.name, recipientEmail: c.contact?.email });
+  }
+  revalidatePath(`/concerts/${concertId}`);
+  return {};
 }
 
 // Validesa del codi d'accés triada pel gestor des de Comparteix: dies fixos,
@@ -168,8 +139,8 @@ export async function clearShareLinkCodeAction(linkId: string): Promise<void> {
   revalidatePath(`/concerts/${link.concert_id}`);
 }
 
-// "Envia-ho a un altre contacte": canvia el destinatari de l'enllaç ja
-// existent, en lloc de crear-ne un altre.
+// Canvia el destinatari d'un enllaç. Si es deixa buit, torna a ser el contacte
+// del bolo (vegeu lib/share-recipient).
 export async function updateShareLinkRecipientAction(linkId: string, name: string, email: string): Promise<void> {
   const pre = (await db().query("select concert_id from share_links where id=$1", [linkId])).rows[0];
   if (!pre) throw new Error("Enllaç no trobat");
@@ -219,20 +190,24 @@ export async function isEmailConfiguredAction(): Promise<boolean> {
   return emailConfigured();
 }
 
-// Envia l'enllaç del formulari per correu "des d'Escenari".
-export async function sendShareLinkEmailAction(id: string): Promise<{ ok: boolean; error?: string }> {
+// Envia l'enllaç del formulari per correu "des d'Escenari". "expected" és
+// l'adreça que s'ha ensenyat en demanar confirmació: si mentrestant ha canviat,
+// no s'envia res.
+export async function sendShareLinkEmailAction(id: string, expected: string): Promise<{ ok: boolean; error?: string }> {
   const pre = (await db().query("select concert_id from share_links where id=$1", [id])).rows[0];
   if (!pre) return { ok: false, error: "Enllaç no trobat" };
   const { workspaceId, profile } = await requireConcertAccess(pre.concert_id, "admin");
   const name = profile.name;
   const row = (await db().query(
-    `select sl.*, c.date, c.city, c.venue, c.band_name from share_links sl
+    `select sl.*, c.date, c.city, c.venue, c.band_name, c.contact from share_links sl
      join concerts c on c.id = sl.concert_id
      where sl.id=$1 and sl.workspace_id=$2`,
     [id, workspaceId]
   )).rows[0];
   if (!row) return { ok: false, error: "Enllaç no trobat" };
-  if (!row.recipient_email) return { ok: false, error: "Aquest enllaç no té cap correu de destinatari" };
+  const to = recipientOf({ recipientName: row.recipient_name || "", recipientEmail: row.recipient_email || "" }, row.contact);
+  if (!to.email) return { ok: false, error: "Aquest enllaç no té cap correu de destinatari." };
+  if (!sameEmail(to.email, expected)) return { ok: false, error: `El destinatari ha canviat: ara és ${to.email}. No s'ha enviat res.` };
 
   const dateStr = typeof row.date === "string" ? row.date.slice(0, 10) : row.date.toISOString().slice(0, 10);
   const url = `${baseUrl()}/f/${row.id}`;
@@ -240,7 +215,7 @@ export async function sendShareLinkEmailAction(id: string): Promise<{ ok: boolea
   const scopeLabel = shareSectionsLabel(rowSections) === "Tot" ? "la informació i el full de ruta" : shareSectionsLabel(rowSections);
   const hasCode = !!row.access_code && row.code_expires_at && new Date(row.code_expires_at).getTime() > Date.now();
   const result = await sendEmail({
-    to: row.recipient_email,
+    to: to.email,
     subject: `${row.band_name} — ${capitalize(formatDateLong(dateStr))}: falten dades del concert`,
     html: `
       <div style="font-family: Arial, sans-serif; max-width: 520px; margin: 0 auto; background: #12101f; color: #f5f4fa; padding: 32px; border-radius: 16px;">
@@ -250,7 +225,7 @@ export async function sendShareLinkEmailAction(id: string): Promise<{ ok: boolea
           ${capitalize(formatDateLong(dateStr))}${row.city ? " · " + row.city : ""}${row.venue ? " · " + row.venue : ""}
         </p>
         <p style="color: #d9d6e8; line-height: 1.5;">
-          Hola${row.recipient_name ? " " + row.recipient_name : ""},<br/><br/>
+          Hola${to.name ? " " + to.name : ""},<br/><br/>
           ${name || "L'equip de gestió"} necessita que ompliu ${scopeLabel} d'aquesta actuació.
           És un formulari ràpid i visual — hi podeu tornar tants cops com calgui mentre l'enllaç sigui vàlid.
         </p>

@@ -24,12 +24,11 @@ import { setConcertRidersAction, sendRiderApprovalAction, acceptCounterRiderActi
 import { sendApprovalEmailAction } from "@/app/a/actions";
 import RiderPicker from "@/components/RiderPicker";
 import SpecularButton from "@/components/SpecularButton";
-import { shareLinkStatus, shareLinkCodeStatus } from "@/lib/share-data";
+import { shareLinkStatus } from "@/lib/share-data";
 import { saveConcertAction, setVenuePointAction, savePayoutsAction, setConcertKindAction, nudgeAttendanceAction, setAgencyPctAction, repeatConcertAction, deleteConcertAction, searchVenuesAction, addressFromMapsLinkAction, searchVenuesGoogleAction, getPlaceDetailsAction } from "@/app/(app)/concerts/actions";
 import { upsertClientDetailsAction } from "@/app/(app)/base-de-dades/actions";
-import { createShareLinkAction, revokeShareLinkAction, sendShareLinkEmailAction, setShareLinkCodeAction, clearShareLinkCodeAction, updateShareLinkRecipientAction, type CodeValidity } from "@/app/(app)/concerts/share-actions";
-import { ALL_SHARE_SECTIONS, SHARE_SECTION_LABELS, SHARE_SECTION_ICON_TITLE, shareSectionsLabel, type ShareSection } from "@/lib/share-sections";
-import { SectionIcon, CheckedAddressField, MapsCheckButton, TickCrossButtons, type RsSection } from "@/components/RouteSheetFields";
+import { ALL_SHARE_SECTIONS, SHARE_SECTION_LABELS } from "@/lib/share-sections";
+import { CheckedAddressField, MapsCheckButton, TickCrossButtons, type RsSection } from "@/components/RouteSheetFields";
 import { createAttendanceLinkAction, listAttendanceLinkConcertsAction } from "@/app/conf/actions";
 import AttendanceLinkModal, { type AttendanceLinkIntent } from "@/components/AttendanceLinkModal";
 import type { AttendanceLinkConcert } from "@/app/conf/actions";
@@ -43,8 +42,7 @@ import TripsPanel from "@/components/TripsPanel";
 import RouteSheetEditor from "@/components/RouteSheetEditor";
 import FoldPanel from "@/components/FoldPanel";
 import FillProgress from "@/components/FillProgress";
-import SharePhone from "@/components/SharePhone";
-import usePhone from "@/components/usePhone";
+import PromoterForm, { type SectionTrack } from "@/components/PromoterForm";
 import ContractPanel from "@/components/ContractPanel";
 import PlanLock from "@/components/PlanLock";
 import type { BillingInfo } from "@/lib/plans";
@@ -66,63 +64,6 @@ import { compactNames } from "@/lib/names";
 
 const STATUS_CYCLE = ["pendent", "reservat", "confirmat", "cancel·lat"];
 const EVENT_KINDS = ["bolo", "assaig", "reunio", "premsa", "altre"] as const;
-
-// Icones dels botons de compartir un enllaç (Comparteix): copia, WhatsApp i
-// correu — SVG, mai emoji.
-function CopyIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="9" y="9" width="13" height="13" rx="2"></rect>
-      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-    </svg>
-  );
-}
-function CheckIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-      <polyline points="20 6 9 17 4 12"></polyline>
-    </svg>
-  );
-}
-function WhatsAppIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
-    </svg>
-  );
-}
-function XIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-      <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
-    </svg>
-  );
-}
-function MailIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="2" y="4" width="20" height="16" rx="2"></rect>
-      <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
-    </svg>
-  );
-}
-function ExternalLinkIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
-      <polyline points="15 3 21 3 21 9"></polyline>
-      <line x1="10" y1="14" x2="21" y2="3"></line>
-    </svg>
-  );
-}
-function AllSectionsIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M9 11l3 3L22 4"></path>
-      <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
-    </svg>
-  );
-}
 
 // Percentatge de la pestanya Informació: només compten els camps
 // d'Informació general i de Contacte (els Documents van a part).
@@ -490,34 +431,10 @@ export default function ConcertDetailView({
   const cfRef = useRef(cf);
   useEffect(() => { cfRef.current = cf; }, [cf]);
 
-  // ---- Compartir ----
-  const [copied, setCopied] = useState<string | null>(null);
-  const [emailStatus, setEmailStatus] = useState<Record<string, string>>({});
-  // "Envia-ho a un altre contacte": quin enllaç s'està editant i l'esborrany.
-  const [editRecipientId, setEditRecipientId] = useState<string | null>(null);
-  const [recipientDraft, setRecipientDraft] = useState({ name: "", email: "" });
-  const [savingRecipient, setSavingRecipient] = useState(false);
-  // Regenerar/generar el codi d'accés d'un enllaç.
-  const [codeMenuId, setCodeMenuId] = useState<string | null>(null);
-  const [codeValidity, setCodeValidity] = useState<CodeValidity>("event");
-  const [savingCode, setSavingCode] = useState(false);
-  const phone = usePhone();
-  const [lastCode, setLastCode] = useState<{ id: string; code: string } | null>(null);
-  // Avís "genera un codi abans de compartir" quan es prova de copiar/enviar
-  // un enllaç sense codi actiu — l'id de l'enllaç que l'ha disparat.
-  const [needsCodeWarningId, setNeedsCodeWarningId] = useState<string | null>(null);
-  // "+ Generar enllaç": crea un enllaç addicional amb el seu propi abast
-  // (quines seccions pot veure/omplir) i, si es vol, el seu codi d'accés
-  // ja fet, tot des del mateix menú.
-  const [newLinkOpen, setNewLinkOpen] = useState(false);
-  const [newLinkSections, setNewLinkSections] = useState<ShareSection[]>(ALL_SHARE_SECTIONS);
-  const [newLinkName, setNewLinkName] = useState("");
-  const [newLinkEmail, setNewLinkEmail] = useState("");
-  const [newLinkCodeValidity, setNewLinkCodeValidity] = useState<CodeValidity>("event");
-  const [creatingLink, setCreatingLink] = useState(false);
-  const [lastCreatedLink, setLastCreatedLink] = useState<{ url: string; code?: string } | null>(null);
-  const [revokeLinkId, setRevokeLinkId] = useState<string | null>(null);
-  const [revoking, setRevoking] = useState(false);
+  // El contacte desat, per saber a qui va de debò el formulari del promotor: el
+  // que ha arribat del servidor o, acabat de desar, el d'aquí.
+  const [contactSaved, setContactSaved] = useState<Concert["contact"] | null>(null);
+  useEffect(() => { setContactSaved(null); }, [concert.contact]);
 
   // ---- Despeses ----
   // Cada despesa diu qui la paga: l'agència (surt de la seva comissió), el
@@ -742,29 +659,20 @@ export default function ConcertDetailView({
   // compta camp per camp, i un full de ruta encara sense desar hi compta igual.
   const wholeConcert: Concert = { ...liveConcert, routeSheet: normalizeRouteSheet(liveConcert.routeSheet as RouteSheet | null, { venue: liveConcert.venue, time: liveConcert.time }, band?.defaultRouteSheet as RouteSheetDefaults | null | undefined) as Concert["routeSheet"] };
   const rsPercent = liveConcert.routeSheet ? rsCompletionPercent(wholeConcert) : 0;
+  const shortField = (l: string) => (l === "Contacte" ? "Dades del contacte" : l.replace(/^(Horari|Contacte): /, ""));
   const fill = (() => {
     const parts = [{ title: "Informació general", ...info }, ...ALL_RS_SECTIONS.map((s) => ({ title: SHARE_SECTION_LABELS[s], ...rsSectionTracking(wholeConcert, s) }))];
     const done = parts.reduce((n, g) => n + g.filled.length, 0), total = done + parts.reduce((n, g) => n + g.missing.length, 0);
-    const short = (l: string) => (l === "Contacte" ? "Dades del contacte" : l.replace(/^(Horari|Contacte): /, ""));
-    return { percent: total ? Math.round((done / total) * 100) : 100, missing: parts.map((g) => ({ title: g.title, items: g.missing.map(short) })) };
+    return { percent: total ? Math.round((done / total) * 100) : 100, missing: parts.map((g) => ({ title: g.title, items: g.missing.map(shortField) })) };
   })();
-  // Seguiment de l'enllaç de regidor a Comparteix: què s'ha anat omplenant
-  // (del formulari en si, mai del codi d'accés) — nomes de les seccions que
-  // aquest enllaç en concret dona, no de tot el formulari (un enllaç amb
-  // abast "El lloc" no ha de comptar com a "falta" el que ni tan sols pot
-  // veure). El % surt de comptar els camps de veres (emplenats sobre el
-  // total), no d'una mitjana de percentatges amb pesos diferents.
-  function trackingForSections(sections: string[]): { filled: string[]; percent: number } {
-    let filled: string[] = [];
-    let total = 0;
-    if (sections.includes("info")) { filled = filled.concat(info.filled); total += info.filled.length + info.missing.length; }
-    ALL_RS_SECTIONS.forEach((s) => {
-      if (!sections.includes(s)) return;
-      const t = rsSectionTracking(liveConcert, s);
-      filled = filled.concat(t.filled);
-      total += t.filled.length + t.missing.length;
+  // Seguiment d'un enllaç del formulari del promotor: què hi ha i què hi falta a
+  // cada secció que aquest enllaç dona, i només dels camps que el formulari té.
+  function trackingForSections(sections: string[]): SectionTrack[] {
+    const asked = (l: string) => l !== "Import" && !l.endsWith(" del contacte");
+    return ALL_SHARE_SECTIONS.filter((s) => sections.includes(s)).map((s) => {
+      const t = s === "info" ? { filled: info.filled.filter(asked), missing: info.missing.filter(asked) } : rsSectionTracking(wholeConcert, s);
+      return { key: s, filled: t.filled.map(shortField), missing: t.missing.map(shortField) };
     });
-    return { filled, percent: total > 0 ? Math.round((filled.length / total) * 100) : 0 };
   }
 
   const linkedByName: Record<string, LinkedMember> = {};
@@ -805,7 +713,7 @@ export default function ConcertDetailView({
   // El tick de la capçalera desa (si hi ha res pendent) i torna directament
   // a la pestanya d'on venies (calendari o esdeveniments) — desar i sortir
   // en un sol clic, en comptes de desar i quedar-se a l'edició.
-  async function saveNow() {
+  async function savePending() {
     const p = pendingSaveRef.current;
     if (p) {
       setSaving(true);
@@ -826,9 +734,13 @@ export default function ConcertDetailView({
       if (splitFollowsRef.current && splitSavedRef.current) await savePayoutsAction(concert.id, payouts);
       splitFollowsRef.current = false;
       pendingSaveRef.current = null;
+      setContactSaved(p.cont);
       setDirty(false);
       setSaving(false);
     }
+  }
+  async function saveNow() {
+    await savePending();
     router.back();
   }
 
@@ -1233,101 +1145,6 @@ export default function ConcertDetailView({
   const cd = clientDetails[clientKey] || { clientName: clientKey, cif: "", nom: "", address: "" };
   const [clientForm, setClientForm] = useState({ nom: cd.nom, cif: cd.cif, address: cd.address });
 
-  function linkUrl(id: string): string {
-    return `${window.location.origin}/f/${id}`;
-  }
-
-  async function copyLink(id: string) {
-    await navigator.clipboard.writeText(linkUrl(id));
-    setCopied(id);
-    window.setTimeout(() => setCopied((v) => (v === id ? null : v)), 1600);
-  }
-
-  // El missatge que s'envia al promotor, amb l'enllaç i el codi.
-  function shareText(l: ShareLink): string {
-    const codeLine = shareLinkCodeStatus(l) === "vigent" ? ` El codi d'accés és: ${l.accessCode}` : "";
-    return `Hola${l.recipientName ? " " + l.recipientName : ""}! Ens falten dades del concert de ${concert.bandName} (${capitalize(formatDateFull(concert.date))}${concert.city ? ", " + concert.city : ""}). Les pots omplir aquí: ${linkUrl(l.id)}${codeLine}`;
-  }
-  function whatsappLink(l: ShareLink) {
-    window.open(`https://wa.me/?text=${encodeURIComponent(shareText(l))}`, "_blank");
-  }
-  // El menú de compartir del mòbil. Si el navegador no en té, copia l'enllaç.
-  async function shareLink(l: ShareLink) {
-    if (!navigator.share) { await copyLink(l.id); return; }
-    try { await navigator.share({ title: `Dades del concert de ${concert.bandName}`, text: shareText(l) }); }
-    catch (e) { if ((e as Error)?.name !== "AbortError") await copyLink(l.id); }
-  }
-
-  async function handleSendEmail(id: string) {
-    setEmailStatus((p) => ({ ...p, [id]: "enviant…" }));
-    const res = await sendShareLinkEmailAction(id);
-    setEmailStatus((p) => ({ ...p, [id]: res.ok ? "enviat ✓" : res.error || "error" }));
-    router.refresh();
-  }
-
-  function openEditRecipient(l: ShareLink) {
-    setEditRecipientId(l.id);
-    setRecipientDraft({ name: l.recipientName, email: l.recipientEmail });
-  }
-  async function saveRecipient(id: string) {
-    setSavingRecipient(true);
-    await updateShareLinkRecipientAction(id, recipientDraft.name, recipientDraft.email);
-    setSavingRecipient(false);
-    setEditRecipientId(null);
-    router.refresh();
-  }
-
-  async function saveCode(id: string) {
-    setSavingCode(true);
-    const { code } = await setShareLinkCodeAction(id, codeValidity);
-    setSavingCode(false);
-    setCodeMenuId(null);
-    setLastCode({ id, code });
-    router.refresh();
-  }
-
-  async function clearCode(id: string) {
-    setCodeMenuId(null);
-    setLastCode((v) => (v?.id === id ? null : v));
-    await clearShareLinkCodeAction(id);
-    router.refresh();
-  }
-
-  // Copiar/WhatsApp/correu sense codi actiu obren aquest avís en lloc de
-  // fer l'acció — es pot generar el codi des del mateix avís.
-  function requireActiveCode(l: ShareLink, action: () => void) {
-    if (shareLinkCodeStatus(l) !== "vigent") { setNeedsCodeWarningId(l.id); setCodeValidity("event"); return; }
-    action();
-  }
-  async function generateCodeFromWarning() {
-    if (!needsCodeWarningId) return;
-    setSavingCode(true);
-    const { code } = await setShareLinkCodeAction(needsCodeWarningId, codeValidity);
-    setSavingCode(false);
-    setLastCode({ id: needsCodeWarningId, code });
-    setNeedsCodeWarningId(null);
-    router.refresh();
-  }
-
-  function toggleNewLinkSection(s: ShareSection) {
-    setNewLinkSections((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : [...cur, s]));
-  }
-  async function handleCreateLink() {
-    if (!newLinkSections.length) return;
-    setCreatingLink(true);
-    const daysUntilEvent = Math.max(1, Math.ceil((new Date(concert.date + "T00:00:00").getTime() - Date.now()) / 86400000));
-    const res = await createShareLinkAction({
-      concertId: concert.id, sections: newLinkSections, recipientName: newLinkName, recipientEmail: newLinkEmail,
-      days: Math.min(90, daysUntilEvent + 7), codeValidity: newLinkCodeValidity,
-    });
-    setLastCreatedLink({ url: res.url, code: res.code });
-    setNewLinkOpen(false);
-    setNewLinkSections(ALL_SHARE_SECTIONS);
-    setNewLinkName(""); setNewLinkEmail(""); setNewLinkCodeValidity("event");
-    router.refresh();
-    setCreatingLink(false);
-  }
-
   // Capçalera i pestanyes
   const venueMapsQuery = [cf.venue, cf.address, cf.address.includes((cf.city || "").split(",")[0].trim()) ? "" : cf.city].filter((x) => (x || "").trim()).join(", ");
   // Casella del Recinte: la mateixa a Informació i a l'Actuació del full de ruta.
@@ -1374,7 +1191,6 @@ export default function ConcertDetailView({
   // Les pestanyes amb un 95 % o més es ressalten en lila.
   const tabDone: Partial<Record<string, boolean>> = { info: info.percent >= 95, ruta: rsPercent >= 95 };
 
-  const codeValidityLabels: Record<CodeValidity, string> = { "7": "1 setmana", "14": "2 setmanes", "30": "1 mes", "90": "3 mesos", event: "Fins al dia de l'actuació" };
 
   // ---- Repartiment ----
   const splitTotal = round2(agencyAmt + bandPool);
@@ -1509,138 +1325,6 @@ export default function ConcertDetailView({
       </div>
     );
   }
-
-  // Peces de cada enllaç del formulari del promotor: les mateixes a
-  // l'escriptori i al mòbil (SharePhone), que només les col·loca diferent.
-  const shareInfo = (
-    <>
-      Aquest enllaç serveix perquè el promotor de l&apos;esdeveniment pugui omplir les dades que falten — envia&apos;l exclusivament a gent que forma part de l&apos;organització.
-      El formulari es pot editar mentre l&apos;enllaç sigui vàlid, encara que ja s&apos;hagi enviat. Es pot generar algun enllaç més amb un abast concret (només algunes seccions).
-    </>
-  );
-  const openNewLink = () => { setNewLinkOpen(true); setNewLinkName(contact.name); setNewLinkEmail(contact.email); };
-  const newLinkForm = (
-    <div className="cd-newlink">
-      <div className="cd-field">
-        <label className="form-label">Quines seccions pot veure i omplir</label>
-        <div className="cd-newlink-sections">
-          <button
-            type="button" className={"access-chip" + (newLinkSections.length === ALL_SHARE_SECTIONS.length ? " active" : "")}
-            onClick={() => setNewLinkSections(newLinkSections.length === ALL_SHARE_SECTIONS.length ? [] : ALL_SHARE_SECTIONS)}
-          ><AllSectionsIcon /> Tot</button>
-          {ALL_SHARE_SECTIONS.map((s) => (
-            <button key={s} type="button" className={"access-chip" + (newLinkSections.includes(s) ? " active" : "")} onClick={() => toggleNewLinkSection(s)}>
-              <SectionIcon title={SHARE_SECTION_ICON_TITLE[s]} size={13} /> {SHARE_SECTION_LABELS[s]}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="cd-newlink-fields">
-        <div className="cd-field">
-          <label className="form-label">Nom del destinatari</label>
-          <input className="field-input form-field" value={newLinkName} onChange={(e) => setNewLinkName(e.target.value)} placeholder="Maria (Aj. de Reus)" />
-        </div>
-        <div className="cd-field">
-          <label className="form-label">Correu electrònic</label>
-          <input className="field-input form-field" type="email" value={newLinkEmail} onChange={(e) => setNewLinkEmail(e.target.value)} placeholder="cultura@ajuntament.cat" />
-        </div>
-        <div className="cd-field">
-          <label className="form-label">Validesa del codi</label>
-          <Dropdown className="field-input form-field" value={newLinkCodeValidity} onChange={(e) => setNewLinkCodeValidity(e.target.value as CodeValidity)}>
-            {(["7", "14", "30", "90", "event"] as CodeValidity[]).map((v) => <option key={v} value={v}>{codeValidityLabels[v]}</option>)}
-          </Dropdown>
-        </div>
-      </div>
-      <div style={{ display: "flex", gap: 10 }}>
-        <button type="button" className="btn-outline" onClick={() => setNewLinkOpen(false)}>Cancel·la</button>
-        <button type="button" className="btn-save" disabled={creatingLink || !newLinkSections.length} onClick={handleCreateLink}>
-          {creatingLink ? "Creant…" : "Crea l'enllaç i el codi"}
-        </button>
-      </div>
-    </div>
-  );
-  const linkWho = (l: ShareLink) => {
-    const st = shareLinkStatus(l);
-    return editRecipientId === l.id ? (
-      <span className="cd-recipient-edit">
-        <input className="field-input compact-field" placeholder="Nom" value={recipientDraft.name} onChange={(e) => setRecipientDraft((d) => ({ ...d, name: e.target.value }))} />
-        <input className="field-input compact-field" type="email" placeholder="Correu" value={recipientDraft.email} onChange={(e) => setRecipientDraft((d) => ({ ...d, email: e.target.value }))} />
-        <button type="button" className="cd-icon-btn" title="Desa" disabled={savingRecipient} onClick={() => saveRecipient(l.id)}><CheckIcon /></button>
-        <button type="button" className="cd-icon-btn" title="Cancel·la" onClick={() => setEditRecipientId(null)}><XIcon /></button>
-      </span>
-    ) : (
-      <>
-        {l.recipientName && l.recipientEmail ? `${l.recipientName} · ${l.recipientEmail}` : l.recipientName || l.recipientEmail || "Sense destinatari"}
-        {" · caduca "}{new Date(l.expiresAt).toLocaleDateString("ca-ES")}
-        {l.emailSentAt ? " · correu enviat" : ""}
-        {st === "activa" && (
-          <button type="button" className="link-btn cd-change-recipient" onClick={() => openEditRecipient(l)}>Envia-ho a un altre contacte</button>
-        )}
-      </>
-    );
-  };
-  const linkCode = (l: ShareLink) => {
-    const st = shareLinkStatus(l);
-    const cst = shareLinkCodeStatus(l);
-    if (cst === "cap") {
-      return (
-        <div className="cd-link-code-row cd-link-code-empty">
-          {st === "activa" && codeMenuId !== l.id && (
-            <button type="button" className="btn-save" onClick={() => { setCodeMenuId(l.id); setCodeValidity("event"); }}>Genera codi</button>
-          )}
-          {codeMenuId === l.id && (
-            <span className="cd-code-menu">
-              <span className="t-dim" style={{ fontSize: 12 }}>Validesa:</span>
-              <Dropdown className="field-input compact-field" value={codeValidity} onChange={(e) => setCodeValidity(e.target.value as CodeValidity)}>
-                {(["7", "14", "30", "90", "event"] as CodeValidity[]).map((v) => <option key={v} value={v}>{codeValidityLabels[v]}</option>)}
-              </Dropdown>
-              <button type="button" className="btn-save" disabled={savingCode} onClick={() => saveCode(l.id)}>{savingCode ? "Generant…" : "Confirma"}</button>
-            </span>
-          )}
-        </div>
-      );
-    }
-    return (
-      <div className="cd-link-code-row">
-        {cst === "vigent" && (
-          <>
-            <span className="t-dim" style={{ fontSize: 12 }}>Codi d&apos;accés</span>
-            <code className="cd-access-code">{l.accessCode}</code>
-            <span className="t-dim" style={{ fontSize: 11.5 }}>caduca {new Date(l.codeExpiresAt!).toLocaleDateString("ca-ES")}</span>
-          </>
-        )}
-        {cst === "caducat" && <span className="badge" style={{ background: "oklch(0.78 0.15 80 / 0.16)", color: "var(--amber)" }}>codi caducat</span>}
-        {st === "activa" && (
-          <button type="button" className="link-btn" onClick={() => { setCodeMenuId(codeMenuId === l.id ? null : l.id); setCodeValidity("event"); }}>Regenera</button>
-        )}
-        {codeMenuId === l.id && (
-          <span className="cd-code-menu">
-            <Dropdown className="field-input compact-field" value={codeValidity} onChange={(e) => setCodeValidity(e.target.value as CodeValidity)}>
-              {(["7", "14", "30", "90", "event"] as CodeValidity[]).map((v) => <option key={v} value={v}>{codeValidityLabels[v]}</option>)}
-            </Dropdown>
-            <button type="button" className="btn-save" disabled={savingCode} onClick={() => saveCode(l.id)}>{savingCode ? "Generant…" : "Confirma"}</button>
-          </span>
-        )}
-        {st === "activa" && (
-          <button type="button" className="cd-icon-btn" title="Elimina el codi" onClick={() => clearCode(l.id)}><XIcon /></button>
-        )}
-      </div>
-    );
-  };
-  const linkTrack = (l: ShareLink) => {
-    if (!l.lastOpenedAt) return "Encara no s'ha obert.";
-    const track = trackingForSections(l.sections);
-    return (
-      <>
-        {new Date(l.lastOpenedAt).toLocaleDateString("ca-ES")} · enllaç obert{l.openCount > 1 ? ` (${l.openCount} cops)` : ""}
-        {" · informació emplenada: "}
-        {track.filled.length
-          ? track.filled.slice(0, 6).join(", ") + (track.filled.length > 6 ? ` +${track.filled.length - 6} més` : "")
-          : "cap encara"}
-        {` · ${track.percent}% emplenat`}
-      </>
-    );
-  };
 
   return (
     <div className="glow concert-detail" style={{ ["--band-accent" as string]: accent }}>
@@ -2245,109 +1929,21 @@ export default function ConcertDetailView({
       </div>
       )}
 
-      {/* Comparteix: a Informació i també al final del Full de ruta — només
-          per als bolos (els altres tipus no es comparteixen amb ningú
-          extern). El primer enllaç (tot l'abast) ja hi és per defecte; des
-          d'aquí també se'n poden generar més amb un abast concret. */}
-      {kind === "bolo" && (tab === "info" || tab === "ruta") && (() => {
-        const activeShareLinks = shareLinks.filter((l) => shareLinkStatus(l) === "activa");
-        if (phone) {
-          return (
-            <SharePhone
-              info={shareInfo} copied={copied}
-              links={activeShareLinks.map((l) => {
-                const track = trackingForSections(l.sections);
-                return {
-                  id: l.id, scope: shareSectionsLabel(l.sections), percent: track.percent,
-                  state: l.submittedAt ? "respost" as const : l.lastOpenedAt ? "obert" as const : "pendent" as const,
-                  track: linkTrack(l), who: linkWho(l), code: linkCode(l),
-                  email: { on: emailReady && !!l.recipientEmail && emailStatus[l.id] !== "enviant…", note: !l.recipientEmail ? "Posa un correu al destinatari primer" : emailStatus[l.id] || (emailReady ? `A ${l.recipientEmail}` : "El correu no està configurat") },
-                  onShare: () => requireActiveCode(l, () => { void shareLink(l); }),
-                  onCopy: () => requireActiveCode(l, () => { void copyLink(l.id); }),
-                  onWhatsApp: () => requireActiveCode(l, () => whatsappLink(l)),
-                  onEmail: () => requireActiveCode(l, () => { void handleSendEmail(l.id); }),
-                  onOpen: () => window.open(linkUrl(l.id), "_blank"),
-                  onRemove: () => setRevokeLinkId(l.id),
-                };
-              })}
-              created={lastCreatedLink}
-              more={activeLinks.reached
-                ? <PlanLock billing={billing} required="grup" compact canUpgrade={canUpgrade} title={`Has arribat als ${activeLinks.cap} enllaços actius del pla gratuït`} />
-                : <button type="button" className="btn-outline sh-row" onClick={openNewLink}><Icon name="link" /><span>Generar un altre enllaç</span></button>}
-              form={newLinkOpen ? newLinkForm : null} onCloseForm={() => setNewLinkOpen(false)}
-            />
-          );
-        }
-        return (
-      <FoldPanel variant="section" id="cd-comparteix" title="Comparteix — formularis per omplir dades" summary={activeShareLinks.length ? `${activeShareLinks.length} ${activeShareLinks.length === 1 ? "enllaç actiu" : "enllaços actius"}${activeLinks.cap != null ? ` · ${activeLinks.count}/${activeLinks.cap} al pla gratuït` : ""}` : "Cap enllaç"} defaultOpen
-        action={!newLinkOpen && (activeLinks.reached
-          ? <PlanLock billing={billing} required="grup" compact canUpgrade={canUpgrade} title={`Has arribat als ${activeLinks.cap} enllaços actius del pla gratuït`} />
-          : <button type="button" className="glow-cta" onClick={openNewLink}>+ Generar enllaç</button>)}>
-        <div className="t-dim" style={{ fontSize: 13, marginBottom: 14 }}>
-          {shareInfo}
-        </div>
-
-        {newLinkOpen && newLinkForm}
-
-        {lastCreatedLink && (
-          <div className="cd-created-banner">
-            Enllaç creat: <code>{lastCreatedLink.url}</code>
-            {lastCreatedLink.code && <> · codi: <code className="cd-access-code">{lastCreatedLink.code}</code></>}
-          </div>
-        )}
-
-        {!activeShareLinks.length ? (
-          <div className="t-dim" style={{ fontSize: 13 }}>Generant l&apos;enllaç…</div>
-        ) : (
-          <div className="cd-links-list">
-            {activeShareLinks.map((l) => {
-              const st = shareLinkStatus(l);
-              return (
-                <div key={l.id} className={"cd-link-card" + (st !== "activa" ? " inactive" : "")}>
-                  <div className="cd-link-main">
-                    <div className="cd-link-title">
-                      <span className="badge cd-sections-badge" style={{ background: "oklch(0.68 0.19 290 / 0.16)", color: "var(--accent-text)" }} title={shareSectionsLabel(l.sections)}>
-                        {shareSectionsLabel(l.sections) === "Tot" ? "Tot" : l.sections.map((s) => <SectionIcon key={s} title={SHARE_SECTION_ICON_TITLE[s as ShareSection]} size={13} />)}
-                      </span>
-                      <span className={"cd-link-status " + st}>{st === "activa" ? "actiu" : st === "caducada" ? "caducat" : "revocat"}</span>
-                      {l.submittedAt && <span className="cd-link-status activa">respost ✓</span>}
-                      {l.lastOpenedAt && !l.submittedAt && <span className="t-dim" style={{ fontSize: 11 }}>obert</span>}
-                    </div>
-                    <div className="t-dim" style={{ fontSize: 12 }}>
-                      {linkWho(l)}
-                    </div>
-                    {linkCode(l)}
-                    <div className="cd-link-track">
-                      {linkTrack(l)}
-                    </div>
-                  </div>
-                  {st === "activa" && (
-                    <div className="cd-link-actions">
-                      <button type="button" className="cd-icon-btn" title="Obre l'enllaç" onClick={() => window.open(linkUrl(l.id), "_blank")}><ExternalLinkIcon /></button>
-                      <button type="button" className="cd-icon-btn" title={copied === l.id ? "Copiat" : "Copia l'enllaç"} onClick={() => requireActiveCode(l, () => copyLink(l.id))}>
-                        {copied === l.id ? <CheckIcon /> : <CopyIcon />}
-                      </button>
-                      <button type="button" className="cd-icon-btn cd-wa-btn" title="WhatsApp" onClick={() => requireActiveCode(l, () => whatsappLink(l))}><WhatsAppIcon /></button>
-                      <button
-                        type="button" className="cd-icon-btn" disabled={!emailReady || !l.recipientEmail || emailStatus[l.id] === "enviant…"}
-                        title={
-                          !l.recipientEmail ? "Posa un correu al destinatari primer"
-                          : emailStatus[l.id] && emailStatus[l.id] !== "enviat ✓" ? emailStatus[l.id]
-                          : emailReady ? `Envia a ${l.recipientEmail}` : "Configura RESEND_API_KEY per enviar correus des d'Escenari"
-                        }
-                        onClick={() => requireActiveCode(l, () => handleSendEmail(l.id))}
-                      >{emailStatus[l.id] === "enviat ✓" ? <CheckIcon /> : <MailIcon />}</button>
-                      <button type="button" className="row-delete-btn" title="Elimina l&apos;enllaç" onClick={() => setRevokeLinkId(l.id)}><XIcon /></button>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </FoldPanel>
-        );
-      })()}
+      {/* El formulari del promotor: a Informació i també al final del Full de
+          ruta — només per als bolos (els altres tipus no es comparteixen amb
+          ningú extern). */}
+      {kind === "bolo" && (tab === "info" || tab === "ruta") && (
+        <PromoterForm
+          concert={concert} links={shareLinks.filter((l) => shareLinkStatus(l) === "activa")} contact={contact} savedContact={contactSaved || concert.contact || contact}
+          onSaveGig={async () => { await savePending(); router.refresh(); }} emailReady={emailReady} tracking={trackingForSections}
+          limit={activeLinks.reached && (
+            <div className="sh-none">
+              <span className="t-dim">Has arribat als {activeLinks.cap} enllaços actius del pla gratuït.</span>
+              <PlanLock billing={billing} required="grup" compact canUpgrade={canUpgrade} title={`Has arribat als ${activeLinks.cap} enllaços actius del pla gratuït`} />
+            </div>
+          )}
+        />
+      )}
 
       {/* Eliminar l'esdeveniment sencer: només a Informació i sempre amb el nom
           escrit. A les altres pestanyes quedava just a sota dels viatges i es
@@ -2372,41 +1968,6 @@ export default function ConcertDetailView({
           }}
         />
       )}
-      {needsCodeWarningId && (
-        <ConfirmDialog
-          title="Genera un codi de seguretat"
-          message={
-            <>
-              <p style={{ margin: "0 0 12px" }}>Abans de compartir, genera un codi de seguretat.</p>
-              <span className="cd-code-menu" style={{ justifyContent: "center" }}>
-                <span className="t-dim" style={{ fontSize: 12 }}>Validesa:</span>
-                <Dropdown className="field-input compact-field" value={codeValidity} onChange={(e) => setCodeValidity(e.target.value as CodeValidity)}>
-                  {(["7", "14", "30", "90", "event"] as CodeValidity[]).map((v) => <option key={v} value={v}>{codeValidityLabels[v]}</option>)}
-                </Dropdown>
-              </span>
-            </>
-          }
-          confirmLabel={savingCode ? "Generant…" : "Genera codi"} danger={false} busy={savingCode}
-          onCancel={() => setNeedsCodeWarningId(null)}
-          onConfirm={generateCodeFromWarning}
-        />
-      )}
-      {revokeLinkId && (
-        <ConfirmDialog
-          title="Eliminar l'enllaç del formulari"
-          message="Qui el tingui ja no hi podrà entrar. Les dades que ja hagi omplert no s'esborren."
-          confirmLabel="Eliminar l'enllaç" busy={revoking}
-          onCancel={() => setRevokeLinkId(null)}
-          onConfirm={async () => {
-            setRevoking(true);
-            await revokeShareLinkAction(revokeLinkId);
-            setRevoking(false);
-            setRevokeLinkId(null);
-            router.refresh();
-          }}
-        />
-      )}
-
       {rsPreviewOpen && (
         <RouteSheetPreview concert={concert} onClose={() => setRsPreviewOpen(false)} onEdit={() => setRsPreviewOpen(false)} />
       )}

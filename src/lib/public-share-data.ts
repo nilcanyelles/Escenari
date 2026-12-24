@@ -3,6 +3,7 @@ import { db } from "./db";
 import { normalizeRouteSheet, type RouteSheet, type RouteSheetDefaults } from "./route-sheet";
 import type { Vehicle } from "./types";
 import { ALL_SHARE_SECTIONS } from "./share-sections";
+import { recipientOf } from "./share-recipient";
 
 function toDateStr(d: Date | string): string {
   if (typeof d === "string") return d.slice(0, 10);
@@ -42,7 +43,7 @@ export type PublicShareFormData = {
 // codi d'accés, ja s'ha comprovat) — compartit entre la ruta sense codi
 // (page.tsx la crida directament) i verifyShareLinkAccessCodeAction (la
 // crida un cop el codi és correcte).
-export async function assemblePublicShareData(link: { id: string; concert_id: string; workspace_id: string; sections?: unknown; recipient_name: string; submitted_at: unknown }): Promise<PublicShareFormData | null> {
+export async function assemblePublicShareData(link: { id: string; concert_id: string; workspace_id: string; sections?: unknown; recipient_name: string; recipient_email?: string; submitted_at: unknown }): Promise<PublicShareFormData | null> {
   const pool = db();
   const c = (await pool.query("select * from concerts where id=$1 and workspace_id=$2", [link.concert_id, link.workspace_id])).rows[0];
   if (!c) return null;
@@ -59,7 +60,7 @@ export async function assemblePublicShareData(link: { id: string; concert_id: st
 
   return {
     sections: Array.isArray(link.sections) ? link.sections as string[] : ALL_SHARE_SECTIONS,
-    recipientName: link.recipient_name || "",
+    recipientName: recipientOf({ recipientName: link.recipient_name || "", recipientEmail: link.recipient_email || "" }, c.contact).name,
     alreadySubmitted: !!link.submitted_at,
     concert: {
       id: c.id,

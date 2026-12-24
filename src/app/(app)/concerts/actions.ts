@@ -13,6 +13,7 @@ import { cleanVenuePoint, keepHotelStay, type VenuePoint } from "@/lib/route-she
 import type { ImportedConcert } from "@/lib/concert-import";
 import { geocodeCitiesCached, normalizeForMatch } from "@/lib/geocode";
 import { autoCreateShareLinkForConcert } from "@/app/(app)/concerts/share-actions";
+import { moveRecipientsWithContact } from "@/lib/share-data";
 import { uploadFileBlob } from "@/lib/blob-storage";
 
 // Utilitats de cerca/geocodificació (Photon, Google Places, Overpass): no
@@ -150,6 +151,7 @@ export async function saveConcertAction(data: SaveConcertInput) {
   const canAnnounce = data.canAnnounce === "yes" || data.canAnnounce === "no" ? data.canAnnounce : "";
   const announceAfter = data.announceAfter || "";
   const ticketType = data.ticketType === "pagament" ? "pagament" : data.ticketType === "gratuit" ? "gratuit" : "";
+  const oldContact = data.id ? (await pool.query("select contact from concerts where id=$1 and workspace_id=$2", [id, workspaceId])).rows[0]?.contact : null;
   await pool.query(
     `insert into concerts (id, date, time, exact_time, venue, city, address, festa_entitat, band_id, band_name, tags, status, amount, attendance, substitutes, substitute_confirmed, no_substitute, convocatoria_excluded, contact, can_announce, announce_after, ticket_type, workspace_id, formation_id, formation_assignments)
      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)
@@ -185,8 +187,9 @@ export async function saveConcertAction(data: SaveConcertInput) {
   }
 
   // Concert nou (mai en edicions): l'enllaç de regidor ja hi és, amb el
-  // contacte d'aquí mateix com a destinatari inicial — es pot canviar
-  // després amb "Envia-ho a un altre contacte" a Comparteix.
+  // contacte d'aquí mateix com a destinatari. Si després el contacte canvia,
+  // l'enllaç el segueix, tret que algú n'hagi posat un altre a mà.
+  if (data.id && data.contact) await moveRecipientsWithContact(id, workspaceId, oldContact, contact);
   if (!data.id) {
     await autoCreateShareLinkForConcert({ concertId: id, workspaceId, date: data.date, recipientName: contact.name, recipientEmail: contact.email });
   }
