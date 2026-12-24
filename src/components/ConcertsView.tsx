@@ -64,8 +64,7 @@ function NewEventTrigger({ slotRef, line, open }: { slotRef: React.RefObject<HTM
           if (h && getComputedStyle(h).display !== "none") headerBottom = Math.max(headerBottom, h.getBoundingClientRect().bottom);
         }
         const vw = document.documentElement.clientWidth, corner = Math.max(0, headerBottom) + 12;
-        const next = { top: phone ? corner : Math.max(r.top, corner), right: Math.max(12, vw - r.right), width: phone ? Math.round(r.width) : 0, phone, away: phone && r.top <= corner };
-        // Amagat no s'encongeix, o sigui que l'amplada és sempre la del botó sencer.
+        const next = { top: phone ? corner : Math.max(r.top, corner), right: Math.max(12, vw - r.right), width: phone ? Math.round(r.width) : 0, phone, away: phone && window.scrollY > 0 && r.top <= corner };
         if (next.away) wasAway.current = true;
         setPos((p) => (p && p.top === next.top && p.right === next.right && p.width === next.width && p.phone === next.phone && p.away === next.away ? p : next));
       });
