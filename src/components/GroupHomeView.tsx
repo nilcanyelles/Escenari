@@ -5,6 +5,7 @@ import AttTooltipBox, { type AttTooltipState } from "@/components/AttTooltipBox"
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useUrlParam } from "@/lib/use-url-param";
 import Link from "next/link";
 import type { Band, Concert } from "@/lib/types";
 import { formatDate, formatDateShort, formatConcertTime } from "@/lib/format";
@@ -724,6 +725,8 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   const initialTabParam = searchParams.get("tab");
   const initialTab = initialTabParam === "equip" || initialTabParam === "cancons" || initialTabParam === "documents" || initialTabParam === "permisos" || initialTabParam === "contactes" ? initialTabParam : "inici";
   const [tab, setTab] = useState<"inici" | "equip" | "cancons" | "documents" | "permisos" | "contactes">(initialTab);
+  // Un enllaç a /grup?tab=… quan ja hi ets (la cerca, l'ajuda) també canvia de pestanya.
+  useUrlParam("tab", (v) => { if (v === "inici" || v === "equip" || v === "cancons" || v === "documents" || v === "permisos" || v === "contactes") setTab(v); });
   // Tooltip d'assistència d'una fila: via portal a <body> perquè el
   // "transform" que posa el hover de la targeta (.magic-bento-card) no el
   // deixi tapat per la targeta veïna (context d'apilament nou).

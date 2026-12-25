@@ -2,7 +2,8 @@
 
 import Icon from "@/components/Icon";
 import { useEffect, useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { useUrlParam } from "@/lib/use-url-param";
 import type { Band, Contact, ContactKind } from "@/lib/types";
 import { deleteContactAction } from "@/app/(app)/contactes/actions";
 import Dropdown from "@/components/Dropdown";
@@ -106,8 +107,7 @@ export default function ContactesView({ contacts, allBands, concertCountByPerson
   const [kindFilter, setKindFilter] = useState<"tots" | ContactKind>("tots");
   const [openId, setOpenId] = useState<string | null>(null);
   // ?contacte=<id> (el cercador de la capçalera) obre directament aquell contacte.
-  const wantedContact = useSearchParams().get("contacte");
-  useEffect(() => { if (wantedContact) setOpenId(wantedContact); }, [wantedContact]);
+  useUrlParam("contacte", setOpenId);
   const [profileName, setProfileName] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [visible, setVisible] = useState(PAGE_SIZE);

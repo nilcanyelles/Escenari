@@ -165,7 +165,9 @@ const tests: [string, () => void][] = [
       assert.match(t.route, /^\/[^\s[\]]*$/, `${t.id}: route ${t.route}`);
       assert.ok(t.title.trim() && t.summary.trim(), `${t.id}: title and summary`);
       assert.ok(t.words.length > 0 && t.words.every((w) => w.trim()), `${t.id}: words`);
-      assert.ok(helpLink(t).startsWith(t.route) && helpLink(t).endsWith(`ajuda=${t.id}`), `${t.id}: helpLink`);
+      const link = helpLink(t);
+      // Les tasques de l'inici («/resum», les del menú del compte) passen per /ajuda?tasca=, que no perd el ?ajuda= en redirigir.
+      assert.ok(t.route === "/resum" ? link === `/ajuda?tasca=${t.id}` : link.startsWith(t.route) && link.endsWith(`ajuda=${t.id}`), `${t.id}: helpLink`);
       if (t.id.startsWith("que-")) {
         assert.equal(t.steps.length, 0, `${t.id}: a «Què és…?» has no steps`);
         continue;

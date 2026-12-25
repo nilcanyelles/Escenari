@@ -6,6 +6,7 @@ import Icon, { type IconName } from "@/components/Icon";
 import { flat, searchTasks, taskVisible, type HelpAccess, type HelpTask } from "@/lib/help";
 import { loadTasks, startGuide } from "@/components/Help";
 import type { Found, FoundKind } from "@/lib/search";
+import { goTo } from "@/lib/use-url-param";
 
 // El cercador general: la lupa de la capçalera, Ctrl+K o «/». Porta directe a
 // un bolo, un grup, un contacte, una cançó o una persona, i a qualsevol
@@ -109,7 +110,7 @@ export function SearchDialog({ access }: { access: HelpAccess }) {
   // Ctrl+K (o ⌘K), i «/» fora d'un camp.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if ((e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey) && !e.altKey) || (e.key === "/" && !inField(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey)) {
+      if ((e.key?.toLowerCase() === "k" && (e.ctrlKey || e.metaKey) && !e.altKey) || (e.key === "/" && !inField(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey)) {
         e.preventDefault();
         setOpen(true);
       }
@@ -198,7 +199,7 @@ export function SearchDialog({ access }: { access: HelpAccess }) {
       document.cookie = `escenari_band=${encodeURIComponent(r.bandId)}; path=/; max-age=31536000; samesite=lax`;
       router.push(r.href);
       router.refresh();
-    } else router.push(r.href);
+    } else goTo(router, r.href);
   };
 
   return (

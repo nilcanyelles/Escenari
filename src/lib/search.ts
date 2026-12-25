@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "./db";
-import { getProfile } from "./current-user";
+import { getProfile, hasBandMembership } from "./current-user";
 import { getViewMode } from "./view-mode";
 import { memberPerms } from "./perms";
 import { normalize } from "./text";
@@ -41,7 +41,10 @@ export type SearchWho =
 export async function currentSearchWho(): Promise<SearchWho | null> {
   const profile = await getProfile();
   if (!profile || !profile.username) return null;
-  if (profile.role === "manager" && profile.workspaceId && (await getViewMode()) !== "artist") {
+  // La regla de requireManager: un gestor és a la vista de músic només si l'ha
+  // triada i toca en algun grup (si no, la cookie es queda i ell, a la de gestió).
+  const artistView = (await getViewMode()) === "artist" && (await hasBandMembership(profile.clerkUserId));
+  if (profile.role === "manager" && profile.workspaceId && !artistView) {
     return {
       view: "manager",
       clerkUserId: profile.clerkUserId,

@@ -8,6 +8,7 @@ import Icon, { type IconName } from "@/components/Icon";
 import ThemeSwitch from "@/components/ThemeSwitch";
 import { initialsOf } from "@/lib/nav";
 import { OPEN_PROFILE_MENU } from "@/lib/help";
+import { openHere } from "@/lib/use-url-param";
 
 // El menú del teu compte, a dalt a la dreta: la teva foto o inicials obren el
 // perfil, els usuaris i l'agència (gestors), la connexió amb la IA, la
@@ -97,7 +98,7 @@ export default function ProfileMenu({ user, view }: { user: ProfileMenuUser; vie
           </div>
           <nav className="pmenu-list" aria-label="El teu compte">
             {entries.map((e) => (
-              <Link key={e.href} href={e.href} prefetch={false} className="pmenu-item" data-help={e.help}
+              <Link key={e.href} href={e.href} prefetch={false} className="pmenu-item" data-help={e.help} onClick={(ev) => { setOpen(false); if (openHere(e.href)) ev.preventDefault(); }}
                 aria-current={path === e.href.split("?")[0] && !e.href.includes("?") ? "page" : undefined}>
                 <Icon name={e.icon} /> {e.label}
               </Link>

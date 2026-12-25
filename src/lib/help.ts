@@ -148,5 +148,7 @@ export function searchTasks<T extends HelpTask>(tasks: readonly T[], text: strin
     .map((x) => x.t);
 }
 
-/** L'adreça que obre la tasca a la web i comença la guia. */
-export const helpLink = (t: Pick<HelpTask, "id" | "route">) => `${t.route}${t.route.includes("?") ? "&" : "?"}ajuda=${encodeURIComponent(t.id)}`;
+/** L'adreça que obre la tasca a la web i comença la guia. Les tasques de l'inici ("/resum", les del
+ * menú del compte) passen per /ajuda, que tria l'inici de la vista de qui l'obre sense perdre el ?ajuda=. */
+export const helpLink = (t: Pick<HelpTask, "id" | "route">) =>
+  t.route === "/resum" ? `/ajuda?tasca=${encodeURIComponent(t.id)}` : `${t.route}${t.route.includes("?") ? "&" : "?"}ajuda=${encodeURIComponent(t.id)}`;

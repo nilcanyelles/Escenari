@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useUrlParam } from "@/lib/use-url-param";
 import type { Concert, Invoice, CompanyInfo } from "@/lib/types";
 import { formatCurrency, formatDate, statusColors } from "@/lib/format";
 import { generateInvoiceAction, saveCompanyInfoAction } from "@/app/(app)/facturacio/actions";
@@ -21,8 +22,7 @@ export default function FacturacioView({ concerts, invoices, companyInfo, billin
   const [generating, setGenerating] = useState(false);
   const [previewInvoiceId, setPreviewInvoiceId] = useState<string | null>(null);
   // ?factura=<id> (el cercador de la capçalera) obre directament aquella factura.
-  const wantedInvoice = useSearchParams().get("factura");
-  useEffect(() => { if (wantedInvoice && !invoicesLocked) setPreviewInvoiceId(wantedInvoice); }, [wantedInvoice, invoicesLocked]);
+  useUrlParam("factura", (v) => { if (!invoicesLocked) setPreviewInvoiceId(v); });
 
   const list = invoices.filter((i) => stateFilter === "tots" || i.state === stateFilter)
     .sort((a, b) => b.issueDate.localeCompare(a.issueDate));

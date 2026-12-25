@@ -3,6 +3,7 @@
 import Icon from "@/components/Icon";
 import { useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useUrlParam } from "@/lib/use-url-param";
 import type { AgencyMember, AgencyInvitation } from "@/lib/agency";
 import { personPhotoDataUri, bandPhotoDataUri } from "@/lib/tags";
 import VerifiedTick from "@/components/VerifiedTick";
@@ -368,6 +369,8 @@ export default function AgenciaView({ agency, me, members, invitations, bands, b
   const initialTabParam = searchParams.get("tab");
   const initialTab = initialTabParam === "grups" || initialTabParam === "membres" || initialTabParam === "contactes" ? initialTabParam : "inici";
   const [tab, setTab] = useState<"inici" | "grups" | "membres" | "contactes">(initialTab);
+  // Un enllaç a /agencia?tab=… quan ja hi ets (el menú del compte, la cerca, l'ajuda) també canvia de pestanya.
+  useUrlParam("tab", (v) => { if (v === "inici" || v === "grups" || v === "membres" || v === "contactes") setTab(v); });
 
   const canInvite = billing.caps.agency;
   const createBtn = (cls: string) => groups.reached ? (

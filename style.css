@@ -478,6 +478,7 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
 
 /* El compte de Clerk (correu, contrasenya, sessions): /compte. */
 .compte-container { display: flex; flex-direction: column; gap: 16px; align-items: flex-start; }
+.pf-container.compte-container { max-width: 880px; }
 .compte-container .cl-rootBox { width: 100%; }
 .compte-container .cl-cardBox { width: 100%; max-width: 100%; }
 

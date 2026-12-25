@@ -201,7 +201,7 @@ test("ajuda: the «?» help by role, linked on the connector's own address", asy
   const music = { access: { view: "artist", owner: false, createGroups: false }, alsoMusician: false };
   const pw = answerHelp("canviar contrasenya", owner, "https://x.test");
   assert.ok(pw.data.tasks.length > 0 && pw.data.tasks.length <= 3);
-  assert.equal(pw.data.tasks[0].link, "https://x.test/resum?ajuda=contrasenya-canviar");
+  assert.equal(pw.data.tasks[0].link, "https://x.test/ajuda?tasca=contrasenya-canviar");
   assert.match(pw.data.tasks[0].steps[0], /^1\. /);
   // Un músic no pot crear bolos: es diu primer, i no se li dona cap tasca de gestor.
   const gig = answerHelp("Com creo un bolo?", music, "");
