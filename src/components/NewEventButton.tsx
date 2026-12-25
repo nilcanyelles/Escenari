@@ -26,6 +26,8 @@ const KINDS: { kind: "bolo" | "assaig" | "reunio" | "altre" | "premsa"; label: s
   { kind: "premsa", label: "Premsa", icon: <Icon name="camera" /> },
   { kind: "altre", label: "Altre", icon: <Icon name="sparkles" /> },
 ];
+// Les marques de l'ajuda guiada (data-help) de cada tipus.
+const helpOf: Record<string, string> = { bolo: "esdeveniment-tipus-bolo", assaig: "esdeveniment-tipus-assaig", reunio: "esdeveniment-tipus-reunio", premsa: "esdeveniment-tipus-premsa", altre: "esdeveniment-tipus-altre" };
 
 // "+ Nou esdeveniment": primer es tria el tipus. Un bolo obre la fitxa
 // completa; assaig/reunió/altre es creen en un moment des d'un popup amb
@@ -132,7 +134,7 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
 
   return (
     <>
-      {trigger ? trigger(openKinds) : <button className="glow-cta" onClick={openKinds}>+ Nou esdeveniment</button>}
+      {trigger ? trigger(openKinds) : <button className="glow-cta" onClick={openKinds} data-help="esdeveniment-nou">+ Nou esdeveniment</button>}
 
       {/* «Nou esdeveniment»: mateix format que triar el transport d'un
           vehicle nou a una ruta — fitxes amb icona i nom, sense explicacions. */}
@@ -145,12 +147,12 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
             </div>
             <div className="te-modes">
               {KINDS.filter((k) => allowBolo || k.kind !== "bolo").map((k) => (
-                <button key={k.kind} type="button" className="te-mode" disabled={busy} onClick={() => chooseKind(k.kind)}>
+                <button key={k.kind} type="button" className="te-mode" disabled={busy} onClick={() => chooseKind(k.kind)} data-help={helpOf[k.kind]}>
                   {k.icon}{k.label}
                 </button>
               ))}
               {onImport && (
-                <button type="button" className="te-mode ne-import" onClick={() => { setStep("closed"); onImport(); }}>
+                <button type="button" className="te-mode ne-import" onClick={() => { setStep("closed"); onImport(); }} data-help="esdeveniment-importa">
                   <Icon name="upload" />Importa Excel
                 </button>
               )}
@@ -169,7 +171,7 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
             <div className="modal-form" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               <div>
                 <label className="form-label">Grup</label>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 6 }}>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 6 }} data-help="esdeveniment-grup">
                   {bands.map((b) => (
                     <button key={b.id} type="button" className={"band-chip" + (bandId === b.id ? " active" : "")} onClick={() => setBandId(b.id)}>
                       <img src={b.logo || bandPhotoDataUri(b)} alt="" />
@@ -181,7 +183,7 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
               <div className="modal-actions">
                 <div className="spacer"></div>
                 <button className="btn-outline" onClick={() => setStep("kind")}>← Enrere</button>
-                <button className="btn-save" disabled={busy || !bandId} onClick={createBolo}>{busy ? "Creant…" : "Crea"}</button>
+                <button className="btn-save" disabled={busy || !bandId} onClick={createBolo} data-help="esdeveniment-crea-bolo">{busy ? "Creant…" : "Crea"}</button>
               </div>
             </div>
           </div>
@@ -199,7 +201,7 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
               {!selectedBandId && bands.length > 1 && (
                 <div>
                   <label className="form-label">Grup</label>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 6 }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 6 }} data-help="esdeveniment-grup">
                     {bands.map((b) => (
                       <button key={b.id} type="button" className={"band-chip" + (bandId === b.id ? " active" : "")}
                         onClick={() => { setBandId(b.id); setInvited(new Set((b.members || []).map((m) => m.name))); }}>
@@ -210,12 +212,12 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
                   </div>
                 </div>
               )}
-              <div>
+              <div data-help="esdeveniment-titol">
                 <label className="form-label">Títol (opcional)</label>
                 <input className="field-input form-field" placeholder={kind === "assaig" ? "Assaig general" : "Motiu"} value={title} onChange={(e) => setTitle(e.target.value)} />
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                <div><label className="form-label">Data</label>
+                <div data-help="esdeveniment-data"><label className="form-label">Data</label>
                   <InlineDatePicker value={date} onChange={setDate} today={todayStr} /></div>
                 <div className="cd-time-pair-row">
                   <div className="cd-time-pair-col" style={{ flex: 1.2 }}>
@@ -245,7 +247,7 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
               </div>
 
               {/* Convidats */}
-              <div>
+              <div data-help="esdeveniment-convidats">
                 <label className="form-label">Qui hi convides</label>
                 <div className="ne-invite-grid">
                   {(band?.members || []).map((m) => {
@@ -265,7 +267,7 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
 
               {/* Repetició */}
               <div style={{ display: "grid", gridTemplateColumns: freq === "cap" ? "1fr" : "1fr 1fr", gap: 10 }}>
-                <div>
+                <div data-help="esdeveniment-repeteix">
                   <label className="form-label">Es repeteix</label>
                   <Dropdown className="field-input form-field" value={freq} onChange={(e) => setFreq(e.target.value as typeof freq)}>
                     <option value="cap">No es repeteix</option>
@@ -287,7 +289,7 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
               <div className="modal-actions">
                 <div className="spacer"></div>
                 <button className="btn-outline" onClick={() => setStep("kind")}>← Enrere</button>
-                <button className="btn-save" disabled={busy || !bandId} onClick={handleCreate}>{busy ? "Creant…" : "Crea"}</button>
+                <button className="btn-save" disabled={busy || !bandId} onClick={handleCreate} data-help="esdeveniment-crea">{busy ? "Creant…" : "Crea"}</button>
               </div>
             </div>
           </div>

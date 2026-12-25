@@ -60,7 +60,7 @@ export default function AgendaView({ bands, concerts, invoices, icsToken = "", s
           <div className="agenda-kpi-value">{formatCurrency(monthRevenue)}</div>
           <div className="agenda-kpi-sub">projectat, IVA inclòs</div>
         </div>
-        <button type="button" className="agenda-kpi agenda-kpi-share" onClick={() => setShareOpen(true)}>
+        <button type="button" className="agenda-kpi agenda-kpi-share" onClick={() => setShareOpen(true)} data-help="agenda-comparteix">
           <div className="agenda-kpi-label">Comparteix</div>
           <div className="agenda-kpi-share-icon">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

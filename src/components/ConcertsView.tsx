@@ -83,14 +83,14 @@ function NewEventTrigger({ slotRef, line, open }: { slotRef: React.RefObject<HTM
   }, [slotRef, line]);
   const plus = <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>;
   const width = { "--w": (pos?.width || 82) + "px" } as React.CSSProperties;
-  const big = <button type="button" className={"glow-cta ev-new-big" + (pos?.away ? " away" : wasAway.current ? " back" : "")} style={width} aria-label="Nou esdeveniment" onClick={open}>{plus}<span>Nou</span></button>;
+  const big = <button type="button" className={"glow-cta ev-new-big" + (pos?.away ? " away" : wasAway.current ? " back" : "")} style={width} aria-label="Nou esdeveniment" onClick={open} data-help="esdeveniment-nou">{plus}<span>Nou</span></button>;
   return (
     <>
       <span ref={slotRef} className={"ev-fab-slot" + (line ? " in-line" : "")}>{pos?.phone && !line && big}</span>
       {pos?.phone && line && createPortal(big, line)}
       {pos && (!pos.phone || pos.away) && createPortal(
         <div className="ev-fab-wrap" style={{ top: pos.top, right: pos.right, ...width }}>
-          <button type="button" className="glow-cta ev-fab" aria-label="Nou esdeveniment" title="Nou esdeveniment" onClick={open}>{plus}{pos.phone && <span>Nou</span>}</button>
+          <button type="button" className="glow-cta ev-fab" aria-label="Nou esdeveniment" title="Nou esdeveniment" onClick={open} data-help="esdeveniment-nou">{plus}{pos.phone && <span>Nou</span>}</button>
         </div>, document.body)}
     </>
   );
@@ -508,7 +508,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
           ) : myIsExcluded ? (
             myIsAdmin ? <span className="t-dim">No convocat</span> : <span className="t-dim">—</span>
           ) : showButtons ? (
-            <span className="cd-att-controls" style={{ justifyContent: "center" }}>
+            <span className="cd-att-controls" style={{ justifyContent: "center" }} data-help="assistencia-llista">
               <button
                 type="button" className={"cd-att-btn cd-att-icon-btn yes" + (myAns === "yes" && !attEditingLocal ? " active" : "")}
                 title="Hi seré"
@@ -565,7 +565,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
         <div className="cc-c-status" onClick={(e) => e.stopPropagation()}>
           {isMgr || canCreate ? (
             <button type="button" className="badge-btn" style={{ background: sc.bg, color: sc.color }}
-              title="Canvia l'estat" aria-label="Canvia l'estat"
+              title="Canvia l'estat" aria-label="Canvia l'estat" data-help="bolo-fila-estat"
               onClick={(e) => {
                 e.stopPropagation();
                 const next = nextStatus(displayStatus, kind);
@@ -583,7 +583,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
           {kind === "bolo" && (
             <>
               <span className="cc-fdr-pct" style={{ color: rsPct >= 100 ? "oklch(var(--tag-l) 0.15 155)" : rsPct >= 50 ? "oklch(var(--tag-l) 0.15 80)" : "var(--text-faint)" }}>{rsPct}%</span>
-              <button className="row-rs-btn" title="Previsualitza el full de ruta" aria-label="Previsualitza el full de ruta" onClick={(e) => { e.stopPropagation(); setRsPreviewConcertId(c.id); }}>
+              <button className="row-rs-btn" title="Previsualitza el full de ruta" aria-label="Previsualitza el full de ruta" data-help="bolo-fila-fdr" onClick={(e) => { e.stopPropagation(); setRsPreviewConcertId(c.id); }}>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"></path><circle cx="12" cy="12" r="3"></circle>
                 </svg>
@@ -597,7 +597,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
             <span className="cc-paid-wrap">
               <button
                 type="button"
-                className={"cc-paid-btn" + (displayPaid ? " paid" : "")}
+                className={"cc-paid-btn" + (displayPaid ? " paid" : "")} data-help="bolo-fila-cobrat"
                 disabled={!isMgr}
                 aria-label={displayPaid ? "Pagat" : "No pagat"}
                 onClick={async () => {
@@ -669,7 +669,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
       <div className="glow-blooms" aria-hidden="true"></div>
       <div className="filter-bar concerts-filterbar">
         <div className="ev-search-row">
-          <input className="input search" type="search" placeholder="Cerca població, sala, contacte, músic…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Cerca als esdeveniments" />
+          <input className="input search" type="search" placeholder="Cerca població, sala, contacte, músic…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Cerca als esdeveniments" data-help="esdeveniments-cerca" />
           <EventFilters
             kinds={kindFilter} setKinds={setKindFilter}
             kindOpts={KIND_ORDER.map((k) => ({ value: k, label: KIND_META[k].label, color: KIND_META[k].color, bg: KIND_META[k].bg }))}

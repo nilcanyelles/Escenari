@@ -32,7 +32,7 @@ export default function AttendanceButtons({
   }
 
   return (
-    <div className="attendance-wrap">
+    <div className="attendance-wrap" data-help="assistencia-botons">
       <div className="attendance-btns">
         <button
           className={"attendance-btn yes" + (value === "yes" ? " active" : "")}

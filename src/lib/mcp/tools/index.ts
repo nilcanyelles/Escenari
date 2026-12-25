@@ -21,8 +21,9 @@ import { groups } from "./groups";
 import { events } from "./events";
 import { attendance } from "./attendance";
 import { money } from "./money";
+import { help } from "./help";
 
-export const DOMAINS: ToolDomain[] = [groups, events, attendance, money];
+export const DOMAINS: ToolDomain[] = [groups, events, attendance, money, help];
 
 export const SERVER_INSTRUCTIONS = ROUTER_INSTRUCTIONS;
 

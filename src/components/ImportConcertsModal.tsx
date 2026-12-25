@@ -162,12 +162,12 @@ export default function ImportConcertsModal({ bands = [], asMember = false, onCl
                 <div><strong>1.</strong> Descarrega la plantilla i omple una fila per concert (les dues files d&apos;exemple es poden esborrar).</div>
                 <div><strong>2.</strong> Puja el fitxer omplert aquí sota — es crearan tots els concerts de cop, i els grups que encara no existeixin.</div>
               </div>
-              <button type="button" className="btn-outline" style={{ alignSelf: "flex-start" }} onClick={downloadTemplate}>
+              <button type="button" className="btn-outline" style={{ alignSelf: "flex-start" }} onClick={downloadTemplate} data-help="importa-plantilla">
                 <Icon name="download" /> Descarrega la plantilla (.xlsx)
               </button>
 
               <div
-                className={"imp-drop" + (dragOver ? " dragover" : "")}
+                className={"imp-drop" + (dragOver ? " dragover" : "")} data-help="importa-fitxer"
                 role="button" tabIndex={0}
                 onClick={() => inputRef.current?.click()}
                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); inputRef.current?.click(); } }}
@@ -240,7 +240,7 @@ export default function ImportConcertsModal({ bands = [], asMember = false, onCl
 
               <div className="imp-actions">
                 <button type="button" className="btn-outline" onClick={onClose}>Cancel·la</button>
-                <button type="button" className="btn-save" disabled={importing || !ready || !!parsed?.missing.length} onClick={doImport}>
+                <button type="button" className="btn-save" disabled={importing || !ready || !!parsed?.missing.length} onClick={doImport} data-help="importa-confirma">
                   {importing ? `Important… (${progress?.done ?? 0}/${progress?.total ?? ready})` : ready ? `Importa ${ready} ${ready === 1 ? "concert" : "concerts"}` : "Importa"}
                 </button>
               </div>

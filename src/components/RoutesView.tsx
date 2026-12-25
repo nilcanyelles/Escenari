@@ -116,7 +116,7 @@ function CreateModal({ bands, initialBandId, today, onClose, onDone }: {
             <span>Només bolos</span><span className="trip-switch" aria-hidden="true" />
           </button>
         </div>
-        <div className="route-pick">
+        <div className="route-pick" data-help="rutes-tria">
           {options.length === 0 && <div className="t-dim">No hi ha cap esdeveniment proper.</div>}
           {options.map((c) => {
             const used = inRoute.has(c.id);
@@ -141,14 +141,14 @@ function CreateModal({ bands, initialBandId, today, onClose, onDone }: {
           </div>
         )}
         {level !== "viatge" && (
-          <div className="trip-section"><label className="form-label">Nom de la {level}</label>
+          <div className="trip-section" data-help="rutes-nom"><label className="form-label">Nom de la {level}</label>
             <input className="field-input form-field" placeholder={level === "gira" ? "P. ex. Gira d'estiu" : routeName(groups[0])} value={name} onChange={(e) => setName(e.target.value)} /></div>
         )}
         {error && <div className="trip-error" role="alert">{error}</div>}
         <div className="modal-actions trip-section">
           <span className="spacer"></span>
           <button type="button" className="btn-outline" disabled={busy} onClick={onClose}>Cancel·la</button>
-          <button type="button" className="btn-save" disabled={busy || !picked.size} onClick={create}>{busy ? "Calculant i creant…" : picked.size ? `Crea ${level === "viatge" ? "els viatges" : "la " + level}` : "Tria esdeveniments"}</button>
+          <button type="button" className="btn-save" disabled={busy || !picked.size} onClick={create} data-help="rutes-crea">{busy ? "Calculant i creant…" : picked.size ? `Crea ${level === "viatge" ? "els viatges" : "la " + level}` : "Tria esdeveniments"}</button>
         </div>
       </div>
     </div>,
@@ -295,7 +295,7 @@ export default function RoutesView({ bands, today, base = "", navApp }: { bands:
         <span className="spacer"></span>
         {anyPast && <button type="button" className={"btn-outline" + (showPast ? " active" : "")} onClick={() => setShowPast((v) => !v)}>{showPast ? "Amaga les passades" : "Mostra les passades"}</button>}
         {editable.length === 1 && editable[0].routes.length > 0 && <button type="button" className="btn-outline" disabled={busy} onClick={() => run(() => createTourAction(editable[0].bandId, ""))}>+ Gira buida</button>}
-        {editable.length > 0 && <button type="button" className="glow-cta" onClick={() => setCreating(true)}>+ Planifica viatges</button>}
+        {editable.length > 0 && <button type="button" className="glow-cta" onClick={() => setCreating(true)} data-help="rutes-planifica">+ Planifica viatges</button>}
       </div>
       {msg && <div className="route-msg" role="status">{msg}</div>}
       {anything ? bands.map(bandBlock) : (

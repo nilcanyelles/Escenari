@@ -2,7 +2,7 @@
 
 import Icon from "@/components/Icon";
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import type { Band, Contact, ContactKind } from "@/lib/types";
 import { deleteContactAction } from "@/app/(app)/contactes/actions";
 import Dropdown from "@/components/Dropdown";
@@ -105,6 +105,9 @@ export default function ContactesView({ contacts, allBands, concertCountByPerson
   const [search, setSearch] = useState("");
   const [kindFilter, setKindFilter] = useState<"tots" | ContactKind>("tots");
   const [openId, setOpenId] = useState<string | null>(null);
+  // ?contacte=<id> (el cercador de la capçalera) obre directament aquell contacte.
+  const wantedContact = useSearchParams().get("contacte");
+  useEffect(() => { if (wantedContact) setOpenId(wantedContact); }, [wantedContact]);
   const [profileName, setProfileName] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [visible, setVisible] = useState(PAGE_SIZE);
@@ -161,7 +164,7 @@ export default function ContactesView({ contacts, allBands, concertCountByPerson
           <option value="ruta">Full de ruta</option>
           <option value="empresa">Empreses</option>
         </Dropdown>
-        <button className="glow-cta" onClick={() => setCreating(true)}>+ Nou contacte</button>
+        <button className="glow-cta" onClick={() => setCreating(true)} data-help="contacte-nou">+ Nou contacte</button>
       </div>
 
       {list.length ? (

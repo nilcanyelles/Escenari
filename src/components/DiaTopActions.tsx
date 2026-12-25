@@ -92,9 +92,9 @@ export default function DiaTopActions({ concert, band, iconBtnClass = "dia-top-i
       <div className="dia-top-actions">
         {showRouteSheet && <button type="button" className={iconBtnClass} title="Full de ruta" onClick={() => setRsOpen(true)}><FdrIcon /></button>}
         <div className="dia-share-wrap" ref={shareWrapRef}>
-          <button type="button" className={iconBtnClass} title="Comparteix" onClick={() => setShareMenuOpen((v) => !v)}><ShareIcon /></button>
+          <button type="button" className={iconBtnClass} title="Comparteix" onClick={() => setShareMenuOpen((v) => !v)} data-help="dia-comparteix"><ShareIcon /></button>
           {shareMenuOpen && (
-            <div className="dia-share-menu">
+            <div className="dia-share-menu" data-help="dia-comparteix-menu">
               <button type="button" className="dia-share-menu-item" onClick={() => { setShareMenuOpen(false); if (onInstagramClick) onInstagramClick(); else setPosterOpen(true); }}>
                 <InstagramIcon /> Instagram
               </button>

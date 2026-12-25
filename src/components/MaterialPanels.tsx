@@ -289,12 +289,12 @@ export function RidersPanel({ band, riders, linkedMembers, editors, canEdit, isM
           <div className="panel-title">Riders tècnics</div>
           {canEdit && (
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-              <button type="button" className="btn-outline" disabled={creating} onClick={() => fileInput.current?.click()} title="Puja un PDF ja fet: es desa com a rider tal qual">
+              <button type="button" className="btn-outline" disabled={creating} onClick={() => fileInput.current?.click()} title="Puja un PDF ja fet: es desa com a rider tal qual" data-help="grup-rider-puja">
                 <Icon name="upload" /> Puja un rider (PDF)
               </button>
               <input ref={fileInput} type="file" hidden accept="application/pdf,.pdf" multiple
                 onChange={(e) => { const fs = Array.from(e.target.files || []); if (fs.length) handleDropFiles(fs); e.target.value = ""; }} />
-              <SpecularButton size="md" radius={12} tint="#8b7bff" tintOpacity={0.3} baseColor="#8b7bff" lineColor="#ffffff" disabled={creating} onClick={handleNewRider}>
+              <SpecularButton size="md" radius={12} tint="#8b7bff" tintOpacity={0.3} baseColor="#8b7bff" lineColor="#ffffff" disabled={creating} onClick={handleNewRider} help="grup-rider-nou">
                 {creating ? "Creant…" : "+ Nou rider"}
               </SpecularButton>
             </div>
@@ -379,7 +379,7 @@ export function SetlistsPanel({ band, setlists, linkedMembers, editors, canEdit,
       <div className="panel">
         <div className="panel-header-row" style={{ marginBottom: 12 }}>
           <div className="panel-title">Setlists</div>
-          {canEdit && <button type="button" className="glow-cta" onClick={() => setEditing({ setlist: null })}>+ Nova setlist</button>}
+          {canEdit && <button type="button" className="glow-cta" onClick={() => setEditing({ setlist: null })} data-help="grup-setlist-nova">+ Nova setlist</button>}
         </div>
         {setlists.length === 0 ? (
           <div className="empty-state">Encara no hi ha cap setlist.</div>
@@ -399,7 +399,7 @@ export function SetlistsPanel({ band, setlists, linkedMembers, editors, canEdit,
                     </div>
                   </div>
                   <div className="material-card-actions">
-                    <button type="button" className="btn-outline stage-mode-btn" title="Mode escenari: lletres a pantalla completa amb auto-scroll" onClick={() => router.push(`/escenari-mode/${s.id}`)}><Icon name="play" /> Escenari</button>
+                    <button type="button" className="btn-outline stage-mode-btn" title="Mode escenari: lletres a pantalla completa amb auto-scroll" data-help="setlist-escenari" onClick={() => router.push(`/escenari-mode/${s.id}`)}><Icon name="play" /> Escenari</button>
                     <ShareBtns token={s.publicToken} what="Setlist" bandName={band.name} hideLink />
                     <button type="button" className="row-rs-btn" title="Imprimeix partitures" aria-label="Imprimeix partitures" onClick={() => setPrinting(s)}>
                       <PrinterIcon />

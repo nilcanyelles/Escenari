@@ -3,39 +3,34 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
-import { SignOutButton } from "@clerk/nextjs";
-import { NavIcon, initialsOf, type NavPage } from "@/lib/nav";
+import { NavIcon, type NavPage } from "@/lib/nav";
 import { bandPhotoDataUri } from "@/lib/tags";
-import ManagerProfileModal from "@/components/ManagerProfileModal";
-import { IconSwap } from "@/components/RailIcons";
+import type { HelpAccess } from "@/lib/help";
 import EventPreviewLayer from "@/components/EventPreviewLayer";
+import ProfileMenu from "@/components/ProfileMenu";
+import { HelpButton, HelpDialog, HelpGuide } from "@/components/Help";
+import { SearchButton, SearchDialog } from "@/components/SearchDialog";
 
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 export type ShellUser = {
   name: string;
   roleLabel: string;
-  // Presents només per al gestor: activen el botó "Edita el perfil".
   photoUrl?: string;
   phone?: string;
   whatsapp?: string;
   email?: string;
-  editable?: boolean;
   // Només per a un gestor que també toca en algun grup: alterna entre la
-  // vista de gestió i la de músic sense canviar de compte ni de correu.
+  // vista de gestió i la de músic sense canviar de compte ni de correu (al
+  // menú del perfil, a dalt a la dreta).
   switchView?: { href: string; label: string; mode: "manager" | "artist" };
 };
 export type ShellBand = { id: string; name: string; logo: string; color1: string; tags?: string[] };
 
 const BAND_COOKIE = "escenari_band";
-const VIEW_COOKIE = "escenari_view";
 
 function setBandCookie(id: string) {
   document.cookie = `${BAND_COOKIE}=${encodeURIComponent(id)}; path=/; max-age=31536000; samesite=lax`;
-}
-
-function setViewCookie(mode: "manager" | "artist") {
-  document.cookie = `${VIEW_COOKIE}=${mode}; path=/; max-age=31536000; samesite=lax`;
 }
 
 // Icones SVG — vegeu RailIcons.tsx.
@@ -61,7 +56,7 @@ export default function AppShell({
   agency,
   routeBase = "",
   homeHref = "/resum",
-  showProfileButton = true,
+  access,
   children,
 }: {
   todayLabel: string;
@@ -74,9 +69,9 @@ export default function AppShell({
   agency?: ShellAgency | null; // gestor: l'agència surt on abans hi havia "Tots els grups"
   routeBase?: string;       // "" per al gestor, "/artista" per als músics
   homeHref?: string;
-  // Quan hi ha una pestanya "Perfil personal" pròpia (amb editar/alternar
-  // vista/tancar sessió al seu peu), el desplegable de l'avatar sobra.
-  showProfileButton?: boolean;
+  // Què pot fer qui ha entrat (vista i permisos d'agència): l'ajuda «?» i el
+  // cercador només n'ensenyen el que li toca. Es calcula al servidor (layout).
+  access: HelpAccess;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -87,13 +82,10 @@ export default function AppShell({
   const pageKeyRef = useRef(pathname);
   if (!pathname.startsWith(routeBase + "/concerts/") || pathname.endsWith("/dia")) pageKeyRef.current = pathname;
   const [, startTransition] = useTransition();
-  const [profileOpen, setProfileOpen] = useState(false);
-  const [profileEditOpen, setProfileEditOpen] = useState(false);
   const topnavRef = useRef<HTMLDivElement>(null);
   const [indicator, setIndicator] = useState<{ left: number; width: number; ready: boolean }>({ left: 0, width: 0, ready: false });
   // Selecció optimista: la cookie triga un refresh a arribar al servidor.
   const [localBand, setLocalBand] = useState<string | null>(null);
-  const initials = initialsOf(user.name);
   const activeBand = localBand ?? (selectedBandId || "");
   const activeBandObj = (bands || []).find((b) => b.id === activeBand) || null;
   const hasRail = Array.isArray(bands);
@@ -180,15 +172,16 @@ export default function AppShell({
     });
   }
 
-  function ProfileButton() {
-    return (
-      <button className="profile-btn" onClick={() => setProfileOpen((v) => !v)}>
-        <div className="profile-btn-avatar">
-          {user.photoUrl ? <img className="profile-avatar-img" src={user.photoUrl} alt="" /> : initials}
-        </div>
-      </button>
-    );
-  }
+  // A dalt a la dreta, al mòbil i a l'escriptori: el cercador, l'ajuda «?» i el
+  // menú del compte. Les finestres del cercador i de l'ajuda són una de sola
+  // (més avall); aquests botons només les obren.
+  const headTools = (
+    <div className="head-tools">
+      <SearchButton />
+      <HelpButton />
+      <ProfileMenu user={user} view={access.view} />
+    </div>
+  );
 
   function BandRailItem({ b }: { b: ShellBand }) {
     // A Agència res del grup queda marcat com a actiu: l'única fila
@@ -292,7 +285,7 @@ export default function AppShell({
             <span className="brand-name">ESCENARI</span>
           </Link>
           <div className="spacer"></div>
-          {showProfileButton && <ProfileButton />}
+          {headTools}
         </div>
         {/* Les pestanyes, a dalt com a l'escriptori. */}
         <nav className="mobile-topnav" aria-label="Seccions">
@@ -369,9 +362,9 @@ export default function AppShell({
               );
             })}
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+          <div className="page-header-end">
             <div className="page-date">{todayLabel}</div>
-            {showProfileButton && <ProfileButton />}
+            {headTools}
           </div>
         </div>
 
@@ -381,50 +374,10 @@ export default function AppShell({
         <EventPreviewLayer bands={bands} isArtist={routeBase === "/artista"} />
       </div>
 
-
-      {profileOpen && (
-        <div className="profile-overlay" onClick={() => setProfileOpen(false)}>
-          <div className="profile-popover" onClick={(e) => e.stopPropagation()}>
-            <div className="profile-popover-avatar">
-              {user.photoUrl ? <img className="profile-avatar-img" src={user.photoUrl} alt="" /> : initials}
-            </div>
-            <div className="profile-popover-name">{user.name}</div>
-            <div className="profile-popover-role">{user.roleLabel}</div>
-            {user.editable && (
-              <button
-                type="button" className="btn-outline" style={{ width: "100%", marginBottom: 10 }}
-                onClick={() => { setProfileOpen(false); setProfileEditOpen(true); }}
-              >Edita el perfil</button>
-            )}
-            {user.switchView && (
-              <button
-                type="button" className="btn-outline" style={{ width: "100%", marginBottom: 10, display: "flex", alignItems: "center", justifyContent: "center", gap: 7 }}
-                onClick={() => {
-                  setViewCookie(user.switchView!.mode);
-                  setProfileOpen(false);
-                  startTransition(() => { router.push(user.switchView!.href); router.refresh(); });
-                }}
-              ><IconSwap /> {user.switchView.label}</button>
-            )}
-            <SignOutButton redirectUrl="/">
-              <button className="btn-danger-outline" style={{ width: "100%" }} type="button">
-                Tanca sessió
-              </button>
-            </SignOutButton>
-          </div>
-        </div>
-      )}
-
-      {profileEditOpen && (
-        <ManagerProfileModal
-          profile={{
-            name: user.name, roleLabel: user.roleLabel,
-            photoUrl: user.photoUrl || "", phone: user.phone || "",
-            whatsapp: user.whatsapp || "", email: user.email || "",
-          }}
-          onClose={() => setProfileEditOpen(false)}
-        />
-      )}
+      {/* Una sola finestra de cada: les obren les lupes i els «?» de les dues capçaleres. */}
+      <SearchDialog access={access} />
+      <HelpDialog access={access} />
+      <HelpGuide />
     </div>
   );
 }

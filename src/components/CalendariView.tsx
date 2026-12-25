@@ -317,7 +317,7 @@ export default function CalendariView({ bands, concerts, selectedBandId = "", ic
       <div className="range-pills cal-view-pills">
         <div className="cal-view-pills-left">
           {selectedBandId ? null : (
-          <div className="year-select-wrap">
+          <div className="year-select-wrap" data-help="calendari-grups">
             <button className="pill active" onClick={() => setCalBandFilterOpen((v) => !v)}>{calBandLabel} ▾</button>
             {calBandFilterOpen && (
               <>
@@ -343,7 +343,7 @@ export default function CalendariView({ bands, concerts, selectedBandId = "", ic
           )}
           {icsToken && (
             <button
-              type="button" className="gcal-btn"
+              type="button" className="gcal-btn" data-help="calendari-google"
               title="Afegeix tots els concerts (lloc, hora i grup) al teu Google Calendar — s'actualitza sol quan canviïn"
               onClick={() => {
                 // Google necessita poder llegir el feed: cal el domini públic
@@ -354,7 +354,7 @@ export default function CalendariView({ bands, concerts, selectedBandId = "", ic
             ><Icon name="calendar" /> Afegeix-ho tot a Google Calendar</button>
           )}
         </div>
-        <div className="stats-tabs">
+        <div className="stats-tabs" data-help="calendari-vista">
           <button className={"stats-tab" + (calViewMode === "month" ? " active" : "")} onClick={() => setCalViewMode("month")}>Mes</button>
           <button className={"stats-tab" + (calViewMode === "week" ? " active" : "")} onClick={() => setCalViewMode("week")}>Setmana</button>
           <button className={"stats-tab" + (calViewMode === "year" ? " active" : "")} onClick={() => setCalViewMode("year")}>Any</button>
@@ -377,7 +377,7 @@ export default function CalendariView({ bands, concerts, selectedBandId = "", ic
             </div>
           )}
           <div className="calx-side-title">Llegenda</div>
-          <div className="calx-legend">
+          <div className="calx-legend" data-help="calendari-llegenda">
             {KIND_ORDER.map((k) => (
               <button
                 key={k}
@@ -398,7 +398,7 @@ export default function CalendariView({ bands, concerts, selectedBandId = "", ic
         <div className="calx-main">
           <div className="calx-toolbar">
             <div className="calx-month-label">{calViewMode === "year" ? String(y) : capitalize(calViewMode === "week" ? weekLabel : monthLabel)}</div>
-            <div className="calx-nav">
+            <div className="calx-nav" data-help="calendari-navega">
               <button className="cal-nav-btn" onClick={goPrev}>‹</button>
               <button className="cal-nav-btn" onClick={goNext}>›</button>
             </div>

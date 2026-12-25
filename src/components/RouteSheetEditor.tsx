@@ -24,6 +24,8 @@ import {
 } from "@/components/RouteSheetFields";
 
 type Section = RsSection;
+// La marca de l'ajuda guiada (data-help) de cada apartat del full de ruta.
+const helpOf: Record<Section, string> = { lloc: "ruta-lloc", contacts: "ruta-contactes", schedule: "ruta-horaris", hospitalitat: "ruta-hospitalitat", tecnic: "ruta-tecnic" };
 
 export default function RouteSheetEditor({ layout = "folds", actuacioField, concert, venue, city, onVenueCityChange, address, onAddressChange, exactTime, onExactTimeChange, vehicles = [], bandDefaultRouteSheet = null, contacts = [], onCompleteChange, onPercentChange, onRouteSheetChange, onSaved }: {
   // "folds": cada secció és un desplegable (finestra ràpida, artista).
@@ -338,18 +340,18 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
       const params = key === "lloc" || key === "hospitalitat" || key === "tecnic" ? key : null;
       const pencil = !!params && !!editing[key];
       return (
-        <section key={key} className="cd-fsec" id={`rs-${key}`}>
+        <section key={key} className="cd-fsec" id={`rs-${key}`} data-help={helpOf[key]}>
           <FoldBar title={s.title} icon={<SectionIcon title={s.title} />} count={<span className={"cd-fsec-count" + (done ? " done" : "")}>{`${s.stats.filled}/${s.stats.total}`}</span>}>
             {!params ? <SectionDefaultBtn section={key} />
               : pencil ? <button type="button" className="btn-save rs-param-done" onClick={() => closeParams(params)}>Fet</button>
-              : <button type="button" className="rs-param-btn" aria-label={`Edita els camps de ${s.title}`} title="Edita els camps" onClick={() => setEditing((e) => ({ ...e, [key]: true }))}><Icon name="pencil" size={15} /></button>}
+              : <button type="button" className="rs-param-btn" aria-label={`Edita els camps de ${s.title}`} title="Edita els camps" data-help="ruta-camps-edita" onClick={() => setEditing((e) => ({ ...e, [key]: true }))}><Icon name="pencil" size={15} /></button>}
           </FoldBar>
           {params && pencil ? (
             <div className="cd-fbox rs-form-box">
               {paramRows(params)}
               <div className="rs-param-foot">
                 <AddRowBtn label="Afegeix camp" onClick={() => addItem(key)} />
-                <button type="button" className="btn-outline rs-form-add" title="Els bolos nous d'aquest grup sortiran amb aquests camps"
+                <button type="button" className="btn-outline rs-form-add" title="Els bolos nous d'aquest grup sortiran amb aquests camps" data-help="ruta-predeterminat"
                   onClick={() => saveSectionAsDefault(key)}>
                   {savedSection === key ? "Desat com a predeterminat ✓" : "Desa com a predeterminat"}
                 </button>

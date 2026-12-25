@@ -577,7 +577,7 @@ function PermsMatrix({ band, photosByName, linkedNames, isManager, myName }: {
         <div className="t-dim" style={{ fontSize: 13 }}>Aquest grup encara no té ningú a l&apos;equip.</div>
       ) : (
         <div className="perm-table-wrap">
-          <table className="perm-table">
+          <table className="perm-table" data-help="grup-permisos-taula">
             <thead>
               <tr>
                 <th>Persona</th>
@@ -986,22 +986,22 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
             </div>
           </div>
           <div className="group-hero-actions" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button type="button" className="btn-outline" disabled={shareBusy} onClick={sharePublicPage} title="Pàgina pública del grup, per compartir amb qui vulguis">
+            <button type="button" className="btn-outline" disabled={shareBusy} onClick={sharePublicPage} title="Pàgina pública del grup, per compartir amb qui vulguis" data-help="grup-comparteix">
               {shareBusy ? "Obrint…" : "Comparteix"}
             </button>
-            {isAdminLike && <button type="button" className="btn-outline" onClick={() => setEditOpen(true)}>Edita el grup</button>}
+            {isAdminLike && <button type="button" className="btn-outline" onClick={() => setEditOpen(true)} data-help="grup-edita">Edita el grup</button>}
           </div>
         </div>
       </div>
 
       {/* Subtabs */}
       <div className="stats-tabs group-tabs">
-        <button className={"stats-tab" + (tab === "inici" ? " active" : "")} onClick={() => setTab("inici")}>Inici</button>
-        <button className={"stats-tab" + (tab === "equip" ? " active" : "")} onClick={() => setTab("equip")}>Equip</button>
-        <button className={"stats-tab" + (tab === "cancons" ? " active" : "")} onClick={() => setTab("cancons")}>Cançons</button>
-        <button className={"stats-tab" + (tab === "documents" ? " active" : "")} onClick={() => setTab("documents")}>Documents</button>
-        {can.contacts && <button className={"stats-tab" + (tab === "contactes" ? " active" : "")} onClick={() => setTab("contactes")}>Contactes</button>}
-        {(isMgr || can.perms) && <button className={"stats-tab" + (tab === "permisos" ? " active" : "")} onClick={() => setTab("permisos")}>Permisos</button>}
+        <button className={"stats-tab" + (tab === "inici" ? " active" : "")} onClick={() => setTab("inici")} data-help="grup-tab-inici">Inici</button>
+        <button className={"stats-tab" + (tab === "equip" ? " active" : "")} onClick={() => setTab("equip")} data-help="grup-tab-equip">Equip</button>
+        <button className={"stats-tab" + (tab === "cancons" ? " active" : "")} onClick={() => setTab("cancons")} data-help="grup-tab-cancons">Cançons</button>
+        <button className={"stats-tab" + (tab === "documents" ? " active" : "")} onClick={() => setTab("documents")} data-help="grup-tab-documents">Documents</button>
+        {can.contacts && <button className={"stats-tab" + (tab === "contactes" ? " active" : "")} onClick={() => setTab("contactes")} data-help="grup-tab-contactes">Contactes</button>}
+        {(isMgr || can.perms) && <button className={"stats-tab" + (tab === "permisos" ? " active" : "")} onClick={() => setTab("permisos")} data-help="grup-tab-permisos">Permisos</button>}
       </div>
 
       {attTooltip && <AttTooltipBox state={attTooltip} onClose={closeAttTooltip} />}
@@ -1109,7 +1109,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
             <div className="panel-header-row" style={{ marginBottom: 14 }}>
               <div className="panel-title">Vehicles del grup{savingVehicles ? " · desant…" : ""}</div>
               {can.members && !vehicleDraft && (
-                <button type="button" className="btn-outline" onClick={() => { setVehicleDraft({ type: "", brand: "", color: "", owner: "", plate: "" }); setEditingVehicleIndex(null); }}>+ Afegeix vehicle</button>
+                <button type="button" className="btn-outline" onClick={() => { setVehicleDraft({ type: "", brand: "", color: "", owner: "", plate: "" }); setEditingVehicleIndex(null); }} data-help="grup-vehicle-afegeix">+ Afegeix vehicle</button>
               )}
             </div>
             {vehicles.length === 0 && !vehicleDraft ? (
@@ -1161,7 +1161,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
                 <div style={{ display: "flex", gap: 8 }}>
                   <button type="button" className="btn-outline" onClick={() => { setVehicleDraft(null); setEditingVehicleIndex(null); }}>Cancel·la</button>
                   <button
-                    type="button" className="btn-save"
+                    type="button" className="btn-save" data-help="grup-vehicle-desa"
                     disabled={!vehicleDraft.type.trim() && !vehicleDraft.brand.trim() && !vehicleDraft.color.trim() && !vehicleDraft.owner.trim() && !vehicleDraft.plate.trim()}
                     onClick={async () => {
                       const next = editingVehicleIndex !== null
@@ -1206,12 +1206,12 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
             {can.removeMembers && (band.members.length > 0 || band.crew.length > 0) && (
               <button
                 type="button" className={"icon-round-btn" + (teamEdit ? " active" : "")}
-                title={teamEdit ? "Fet" : "Edita membres"} aria-label={teamEdit ? "Fet" : "Edita membres"}
+                title={teamEdit ? "Fet" : "Edita membres"} aria-label={teamEdit ? "Fet" : "Edita membres"} data-help="grup-membres-edita"
                 onClick={() => { setTeamEdit((v) => !v); setTeamTarget(null); }}
               >{teamEdit ? ICON_CHECK : ICON_PENCIL}</button>
             )}
             {can.members && addKind !== "member" && (
-              <button type="button" className="icon-round-btn" title="Afegeix membre" aria-label="Afegeix membre" onClick={() => setAddKind("member")}>{ICON_PLUS}</button>
+              <button type="button" className="icon-round-btn" title="Afegeix membre" aria-label="Afegeix membre" onClick={() => setAddKind("member")} data-help="grup-membre-afegeix">{ICON_PLUS}</button>
             )}
           </div>
         </div>
@@ -1238,7 +1238,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
         {addKind === "member" && (
           <div className="fin-form" style={{ marginTop: 14 }}>
             <div className="fin-form-grid">
-              <input className="field-input compact-field" placeholder="Nom *" value={addForm.name} onChange={(e) => setAddForm({ ...addForm, name: e.target.value })} />
+              <input className="field-input compact-field" placeholder="Nom *" value={addForm.name} onChange={(e) => setAddForm({ ...addForm, name: e.target.value })} data-help="grup-persona-nom" />
               <input className="field-input compact-field" placeholder="Telèfon" value={addForm.phone} onChange={(e) => setAddForm({ ...addForm, phone: e.target.value })} />
               <input className="field-input compact-field" type="email" placeholder="Correu" value={addForm.email} onChange={(e) => setAddForm({ ...addForm, email: e.target.value })} />
             </div>
@@ -1248,7 +1248,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
             </div>
             <div style={{ display: "flex", gap: 8 }}>
               <button type="button" className="btn-outline" onClick={() => setAddKind(null)}>Cancel·la</button>
-              <button type="button" className="btn-save" disabled={addSaving || !addForm.name.trim()} onClick={handleAddPerson}>{addSaving ? "Desant…" : "Afegeix membre"}</button>
+              <button type="button" className="btn-save" disabled={addSaving || !addForm.name.trim()} onClick={handleAddPerson} data-help="grup-membre-desa">{addSaving ? "Desant…" : "Afegeix membre"}</button>
             </div>
           </div>
         )}
@@ -1264,12 +1264,12 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
             {can.removeMembers && band.crew.length > 0 && (
               <button
                 type="button" className={"icon-round-btn" + (teamEdit ? " active" : "")}
-                title={teamEdit ? "Fet" : "Edita membres"} aria-label={teamEdit ? "Fet" : "Edita membres"}
+                title={teamEdit ? "Fet" : "Edita membres"} aria-label={teamEdit ? "Fet" : "Edita membres"} data-help="grup-membres-edita"
                 onClick={() => { setTeamEdit((v) => !v); setTeamTarget(null); }}
               >{teamEdit ? ICON_CHECK : ICON_PENCIL}</button>
             )}
             {can.members && addKind !== "crew" && (
-              <button type="button" className="icon-round-btn" title="Afegeix tècnic" aria-label="Afegeix tècnic" onClick={() => setAddKind("crew")}>{ICON_PLUS}</button>
+              <button type="button" className="icon-round-btn" title="Afegeix tècnic" aria-label="Afegeix tècnic" onClick={() => setAddKind("crew")} data-help="grup-crew-afegeix">{ICON_PLUS}</button>
             )}
           </div>
         </div>
@@ -1296,14 +1296,14 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
         {addKind === "crew" && (
           <div className="fin-form" style={{ marginTop: 14 }}>
             <div className="fin-form-grid">
-              <input className="field-input compact-field" placeholder="Nom *" value={addForm.name} onChange={(e) => setAddForm({ ...addForm, name: e.target.value })} />
+              <input className="field-input compact-field" placeholder="Nom *" value={addForm.name} onChange={(e) => setAddForm({ ...addForm, name: e.target.value })} data-help="grup-persona-nom" />
               <input className="field-input compact-field" placeholder="Funció (so, llums, backliner…)" value={addForm.role} onChange={(e) => setAddForm({ ...addForm, role: e.target.value })} />
               <input className="field-input compact-field" placeholder="Telèfon" value={addForm.phone} onChange={(e) => setAddForm({ ...addForm, phone: e.target.value })} />
               <input className="field-input compact-field" type="email" placeholder="Correu" value={addForm.email} onChange={(e) => setAddForm({ ...addForm, email: e.target.value })} />
             </div>
             <div style={{ display: "flex", gap: 8 }}>
               <button type="button" className="btn-outline" onClick={() => setAddKind(null)}>Cancel·la</button>
-              <button type="button" className="btn-save" disabled={addSaving || !addForm.name.trim()} onClick={handleAddPerson}>{addSaving ? "Desant…" : "Afegeix tècnic"}</button>
+              <button type="button" className="btn-save" disabled={addSaving || !addForm.name.trim()} onClick={handleAddPerson} data-help="grup-crew-desa">{addSaving ? "Desant…" : "Afegeix tècnic"}</button>
             </div>
           </div>
         )}
@@ -1317,7 +1317,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
             {savingBackups ? " · desant…" : ""}
           </div>
           {can.members && !backupDraft && (
-            <button type="button" className="btn-outline" onClick={() => setBackupDraft({ name: "", instruments: [], phone: "", email: "", role: "" })}>+ Afegeix suplent</button>
+            <button type="button" className="btn-outline" onClick={() => setBackupDraft({ name: "", instruments: [], phone: "", email: "", role: "" })} data-help="grup-suplent-afegeix">+ Afegeix suplent</button>
           )}
         </div>
         {backups.length === 0 && !backupDraft ? (
@@ -1364,7 +1364,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
             <div style={{ display: "flex", gap: 8 }}>
               <button type="button" className="btn-outline" onClick={() => setBackupDraft(null)}>Cancel·la</button>
               <button
-                type="button" className="btn-save" disabled={!backupDraft.name.trim()}
+                type="button" className="btn-save" disabled={!backupDraft.name.trim()} data-help="grup-suplent-desa"
                 onClick={async () => { await persistBackups(backups.concat([backupDraft])); setBackupDraft(null); }}
               >Desa</button>
             </div>
@@ -1386,7 +1386,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
         </div>
         {effectiveJoinActive && effectiveJoinCode ? (
           <>
-            <div className="join-box">
+            <div className="join-box" data-help="grup-codi">
               <span className="join-code">{effectiveJoinCode}</span>
               <button type="button" className="btn-outline"
                 onClick={async () => {
@@ -1402,7 +1402,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
             </div>
           </>
         ) : (
-          <button type="button" className="btn-primary" disabled={codeBusy} onClick={handleGenerateCode}>
+          <button type="button" className="btn-primary" disabled={codeBusy} onClick={handleGenerateCode} data-help="grup-codi-genera">
             {codeBusy ? "Generant…" : "Genera codi"}
           </button>
         )}
@@ -1468,7 +1468,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
         <div className="panel-header-row" style={{ marginBottom: 14 }}>
           <div className="panel-title">Formacions <span className="panel-title-count">· {formations.length} {formations.length === 1 ? "formació" : "formacions"}</span></div>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            {(isMgr || can.members) && <button type="button" className="icon-round-btn" title="Nova formació" onClick={() => { setEditingFormation(null); setFormationEditorOpen(true); }}>{ICON_PLUS}</button>}
+            {(isMgr || can.members) && <button type="button" className="icon-round-btn" title="Nova formació" onClick={() => { setEditingFormation(null); setFormationEditorOpen(true); }} data-help="grup-formacio-nova">{ICON_PLUS}</button>}
           </div>
         </div>
         {formations.length === 0 ? (

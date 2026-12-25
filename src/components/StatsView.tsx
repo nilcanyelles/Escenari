@@ -498,10 +498,10 @@ export default function StatsView({ bands, concerts, invoices, transactions = []
 
       <div className="range-pills" style={{ justifyContent: "space-between" }}>
         <div className="stats-tabs">
-          <button className={"stats-tab" + (tab === "concerts" ? " active" : "")} onClick={() => setTab("concerts")}>Concerts</button>
-          <button className={"stats-tab" + (tab === "diners" ? " active" : "")} onClick={() => setTab("diners")}>Diners</button>
+          <button className={"stats-tab" + (tab === "concerts" ? " active" : "")} onClick={() => setTab("concerts")} data-help="estadistiques-tab-concerts">Concerts</button>
+          <button className={"stats-tab" + (tab === "diners" ? " active" : "")} onClick={() => setTab("diners")} data-help="estadistiques-tab-diners">Diners</button>
         </div>
-        <div className="year-select-wrap">
+        <div className="year-select-wrap" data-help="estadistiques-any">
           <button className="pill active" onClick={() => setYearPickerOpen((v) => !v)}>{selectorLabel} ▾</button>
           {yearPickerOpen && (
             <>

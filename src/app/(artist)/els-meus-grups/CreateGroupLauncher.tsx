@@ -16,7 +16,7 @@ export default function CreateGroupLauncher({ selfName, selfInstruments }: { sel
           Crea&apos;l aquí: en tindràs el control total (equip, repertori, riders, codi d&apos;unió…), sense deixar de ser músic dels teus altres grups.
         </div>
       </div>
-      <button type="button" className="glow-cta" onClick={() => setOpen(true)}>+ Crea el teu grup</button>
+      <button type="button" className="glow-cta" onClick={() => setOpen(true)} data-help="music-grup-crea">+ Crea el teu grup</button>
       {open && <CreateGroupModal mode="musician" selfName={selfName} selfInstruments={selfInstruments} onClose={() => setOpen(false)} />}
     </div>
   );

@@ -45,14 +45,14 @@ export default function AvailabilityBox({ open, visible, prefs: initialPrefs, pr
     <div className="panel" style={{ marginBottom: 18 }}>
       <div className="panel-title" style={{ marginBottom: 10 }}>La teva disponibilitat</div>
       <div className="avail-rows">
-        <button type="button" className={"avail-row" + (state.open ? " on" : "")} onClick={() => toggle("open")}>
+        <button type="button" className={"avail-row" + (state.open ? " on" : "")} onClick={() => toggle("open")} data-help="suplencies-disponible">
           <span className="avail-check">{state.open ? "✓" : ""}</span>
           <span className="avail-main">
             <span className="avail-label">Disponible per a suplències</span>
             <span className="avail-desc">Els grups poden comptar amb tu quan els falti algú del teu instrument.</span>
           </span>
         </button>
-        <button type="button" className={"avail-row" + (state.visible ? " on" : "")} onClick={() => toggle("visible")}>
+        <button type="button" className={"avail-row" + (state.visible ? " on" : "")} onClick={() => toggle("visible")} data-help="suplencies-visible">
           <span className="avail-check">{state.visible ? "✓" : ""}</span>
           <span className="avail-main">
             <span className="avail-label">Perfil visible</span>
@@ -61,7 +61,7 @@ export default function AvailabilityBox({ open, visible, prefs: initialPrefs, pr
         </button>
       </div>
 
-      <div className="subs-prefs">
+      <div className="subs-prefs" data-help="suplencies-preferencies">
         <div className="subs-prefs-block">
           <div className="cd-subtitle">Fins on et poden contactar</div>
           <div className="subs-prefs-row">
@@ -100,7 +100,7 @@ export default function AvailabilityBox({ open, visible, prefs: initialPrefs, pr
         </div>
 
         <div className="subs-prefs-actions">
-          <button type="button" className="btn-save" disabled={savingPrefs} onClick={savePrefs}>{savingPrefs ? "Desant…" : "Desa les preferències"}</button>
+          <button type="button" className="btn-save" disabled={savingPrefs} onClick={savePrefs} data-help="suplencies-desa">{savingPrefs ? "Desant…" : "Desa les preferències"}</button>
           {savedPrefs && <span className="t-dim" style={{ fontSize: 12.5 }}>Desat ✓</span>}
           <span className="t-dim" style={{ fontSize: 12.5 }}>
             La disponibilitat dia a dia es marca al teu <Link href="/artista/agenda" className="quick-link">Calendari</Link>.

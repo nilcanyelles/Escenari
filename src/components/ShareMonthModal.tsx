@@ -1310,11 +1310,11 @@ export default function ShareMonthModal({ bands, concerts, today, onClose }: { b
             <canvas ref={canvasRef} width={W} height={H} className="share-month-canvas" />
           </div>
           <div className="share-month-controls">
-            <div className="stats-tabs" style={{ alignSelf: "flex-start" }}>
+            <div className="stats-tabs" style={{ alignSelf: "flex-start" }} data-help="mes-fons">
               <button className={"stats-tab" + (mode === "story" ? " active" : "")} onClick={() => setMode("story")}>Fons negre</button>
               <button className={"stats-tab" + (mode === "poster" ? " active" : "")} onClick={() => setMode("poster")}>Fons transparent</button>
             </div>
-            <div className="stats-tabs share-month-period-tabs" style={{ alignSelf: "flex-start" }}>
+            <div className="stats-tabs share-month-period-tabs" style={{ alignSelf: "flex-start" }} data-help="mes-periode">
               {PERIOD_OPTIONS.map((p) => (
                 <button key={p} className={"stats-tab" + (period === p ? " active" : "")} onClick={() => setPeriod(p)}>{PERIOD_LABELS[p]}</button>
               ))}
@@ -1386,8 +1386,8 @@ export default function ShareMonthModal({ bands, concerts, today, onClose }: { b
               </div>
             )}
             <div className="share-month-actions">
-              <button type="button" className="btn-outline" disabled={busy} onClick={handleDownload}>Descarrega PNG</button>
-              <button type="button" className="btn-save" disabled={busy} onClick={handleShare}>Comparteix</button>
+              <button type="button" className="btn-outline" disabled={busy} onClick={handleDownload} data-help="mes-descarrega">Descarrega PNG</button>
+              <button type="button" className="btn-save" disabled={busy} onClick={handleShare} data-help="mes-comparteix">Comparteix</button>
             </div>
             <div className="t-dim" style={{ fontSize: 12 }}>
               {mode === "poster" ? "1080×1920 amb transparència — llest per a la story." : "1080×1920 — perfecte com a story o fons de pantalla."}

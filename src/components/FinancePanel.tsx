@@ -122,7 +122,7 @@ export default function FinancePanel({ transactions, bands, concerts, invoices =
           <div className="panel-title">Moviments (ingressos i despeses)</div>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
             <button
-              type="button" className="btn-outline" title="Exporta les factures en CSV per al gestor"
+              type="button" className="btn-outline" title="Exporta les factures en CSV per al gestor" data-help="csv-factures"
               onClick={() => downloadCsv(
                 "factures-escenari.csv",
                 ["Factura", "Client", "Grup", "Emissió", "Venciment", "Base", "IVA %", "IRPF %", "Total", "Estat"],
@@ -130,14 +130,14 @@ export default function FinancePanel({ transactions, bands, concerts, invoices =
               )}
             >Factures CSV</button>
             <button
-              type="button" className="btn-outline" title="Exporta els moviments en CSV"
+              type="button" className="btn-outline" title="Exporta els moviments en CSV" data-help="csv-moviments"
               onClick={() => downloadCsv(
                 "moviments-escenari.csv",
                 ["Data", "Tipus", "Categoria", "Import", "Membre", "Fons", "Notes"],
                 transactions.map((t) => [t.date, t.kind, t.category, (t.kind === "despesa" ? -1 : 1) * t.amount, t.member, t.fund, t.notes])
               )}
             >Moviments CSV</button>
-            {!formOpen && <button type="button" className="glow-cta" onClick={() => setFormOpen(true)}>+ Nou moviment</button>}
+            {!formOpen && <button type="button" className="glow-cta" onClick={() => setFormOpen(true)} data-help="moviment-nou">+ Nou moviment</button>}
           </div>
         </div>
 
@@ -151,11 +151,11 @@ export default function FinancePanel({ transactions, bands, concerts, invoices =
 
         {formOpen && (
           <div className="fin-form">
-            <div className="stats-tabs">
+            <div className="stats-tabs" data-help="moviment-tipus">
               <button className={"stats-tab" + (form.kind === "ingres" ? " active" : "")} onClick={() => setForm({ ...form, kind: "ingres", category: INCOME_CATEGORIES[0] })}>Ingrés</button>
               <button className={"stats-tab" + (form.kind === "despesa" ? " active" : "")} onClick={() => setForm({ ...form, kind: "despesa", category: EXPENSE_CATEGORIES[0] })}>Despesa</button>
             </div>
-            <div className="fin-form-grid">
+            <div className="fin-form-grid" data-help="moviment-import">
               <Dropdown className="field-input compact-field" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
                 {cats.map((c) => <option key={c}>{c}</option>)}
               </Dropdown>
@@ -176,7 +176,7 @@ export default function FinancePanel({ transactions, bands, concerts, invoices =
             </div>
             <div style={{ display: "flex", gap: 8 }}>
               <button type="button" className="btn-outline" onClick={() => setFormOpen(false)}>Cancel·la</button>
-              <button type="button" className="btn-save" disabled={saving || !form.amount} onClick={handleSave}>{saving ? "Desant…" : "Desa"}</button>
+              <button type="button" className="btn-save" disabled={saving || !form.amount} onClick={handleSave} data-help="moviment-desa">{saving ? "Desant…" : "Desa"}</button>
             </div>
           </div>
         )}

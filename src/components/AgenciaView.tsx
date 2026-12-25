@@ -95,9 +95,9 @@ function BillingCard({ billing, isOwner, notice }: { billing: BillingInfo; isOwn
         </div>
         {isOwner && billing.status !== "comped" && (
           <div className="bill-actions">
-            <button type="button" className="btn-save" onClick={() => setUpgradeOpen(true)}>{billing.plan === "free" ? "Tria un pla" : "Canvia de pla"}</button>
+            <button type="button" className="btn-save" onClick={() => setUpgradeOpen(true)} data-help="pla-tria">{billing.plan === "free" ? "Tria un pla" : "Canvia de pla"}</button>
             {billing.hasSubscription && (
-              <button type="button" className="btn-outline" disabled={portalBusy} onClick={portal}>{portalBusy ? "Obrint…" : "Gestiona la subscripció"}</button>
+              <button type="button" className="btn-outline" disabled={portalBusy} onClick={portal} data-help="pla-portal">{portalBusy ? "Obrint…" : "Gestiona la subscripció"}</button>
             )}
           </div>
         )}
@@ -153,7 +153,7 @@ function AgencyHeader({ agency, canEdit }: { agency: { name: string; logo: strin
   return (
     <div className="ag-head">
       {editing ? (
-        <button type="button" className="ag-logo-edit" onClick={() => logoRef.current?.click()} title="Canvia el logotip de l'agència">
+        <button type="button" className="ag-logo-edit" onClick={() => logoRef.current?.click()} title="Canvia el logotip de l'agència" data-help="agencia-logo">
           {shownLogo ? <img src={shownLogo} alt="" /> : <span><Icon name="building" /></span>}
           <span className="ag-logo-edit-hint">Canvia</span>
         </button>
@@ -176,7 +176,7 @@ function AgencyHeader({ agency, canEdit }: { agency: { name: string; logo: strin
           <div className="sx-title" style={{ fontSize: 22, display: "flex", alignItems: "center", gap: 8 }}>
             {agency.name || "La teva agència"}
             {canEdit && (
-              <button type="button" className="ag-edit-pencil" onClick={() => setEditing(true)} title="Edita el nom i el logotip">
+              <button type="button" className="ag-edit-pencil" onClick={() => setEditing(true)} title="Edita el nom i el logotip" data-help="agencia-edita">
                 <PencilIcon />
               </button>
             )}
@@ -188,7 +188,7 @@ function AgencyHeader({ agency, canEdit }: { agency: { name: string; logo: strin
       {editing && (
         <div style={{ display: "flex", gap: 8, flex: "none" }}>
           <button type="button" className="btn-outline" disabled={busy} onClick={cancel}>Cancel·la</button>
-          <button type="button" className="btn-save" disabled={busy} onClick={save}>{busy ? "Desant…" : "Desa"}</button>
+          <button type="button" className="btn-save" disabled={busy} onClick={save} data-help="agencia-desa">{busy ? "Desant…" : "Desa"}</button>
         </div>
       )}
     </div>
@@ -264,13 +264,13 @@ function MemberRow({ m, bands, canEdit, isMe }: { m: AgencyMember; bands: BandOp
           ) : <span style={{ fontSize: 13 }}>{state.agencyRole || "—"}</span>}
         </label>
         {!state.agencyOwner && (
-          <div className="ag-field">
+          <div className="ag-field" data-help="agencia-membre-crear-grups">
             <span className="form-label">Pot crear grups</span>
             <Switch on={state.canCreateGroups} disabled={!editable || busy} onChange={(v) => patch({ canCreateGroups: v })} />
           </div>
         )}
         {canEdit && (
-          <div className="ag-field">
+          <div className="ag-field" data-help="agencia-membre-admin">
             <span className="form-label">Admin de l&apos;agència</span>
             <button
               type="button" role="checkbox" aria-checked={state.agencyOwner} className={"ag-tick-checkbox" + (state.agencyOwner ? " checked" : "")}
@@ -279,7 +279,7 @@ function MemberRow({ m, bands, canEdit, isMe }: { m: AgencyMember; bands: BandOp
             >{state.agencyOwner && <CheckIcon />}</button>
           </div>
         )}
-        <div className="ag-field" style={{ position: "relative" }}>
+        <div className="ag-field" style={{ position: "relative" }} data-help="agencia-membre-grups">
           <span className="form-label">Grups</span>
           <button type="button" className="field-input compact-field ag-groups-trigger" disabled={!editable} onClick={() => setGroupsOpen((v) => !v)}>
             <span>
@@ -374,7 +374,7 @@ export default function AgenciaView({ agency, me, members, invitations, bands, b
     <PlanLock billing={billing} required={nextAgencyTier(billing.effective)} compact canUpgrade={me.agencyOwner}
       title={`El pla ${PLANS[billing.effective].label} permet ${groups.cap} ${groups.cap === 1 ? "grup" : "grups"}`} />
   ) : (
-    <button type="button" className={cls} onClick={() => setCreateOpen(true)}>+ Crea un grup</button>
+    <button type="button" className={cls} onClick={() => setCreateOpen(true)} data-help="agencia-grup-crea">+ Crea un grup</button>
   );
   const [createOpen, setCreateOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -399,10 +399,10 @@ export default function AgenciaView({ agency, me, members, invitations, bands, b
       <AgencyHeader agency={agency} canEdit={me.agencyOwner} />
 
       <div className="stats-tabs group-tabs">
-        <button className={"stats-tab" + (tab === "inici" ? " active" : "")} onClick={() => setTab("inici")}>Inici</button>
-        <button className={"stats-tab" + (tab === "grups" ? " active" : "")} onClick={() => setTab("grups")}>Grups</button>
-        <button className={"stats-tab" + (tab === "membres" ? " active" : "")} onClick={() => setTab("membres")}>Membres</button>
-        <button className={"stats-tab" + (tab === "contactes" ? " active" : "")} onClick={() => setTab("contactes")}>Contactes</button>
+        <button className={"stats-tab" + (tab === "inici" ? " active" : "")} onClick={() => setTab("inici")} data-help="agencia-tab-inici">Inici</button>
+        <button className={"stats-tab" + (tab === "grups" ? " active" : "")} onClick={() => setTab("grups")} data-help="agencia-tab-grups">Grups</button>
+        <button className={"stats-tab" + (tab === "membres" ? " active" : "")} onClick={() => setTab("membres")} data-help="agencia-tab-membres">Membres</button>
+        <button className={"stats-tab" + (tab === "contactes" ? " active" : "")} onClick={() => setTab("contactes")} data-help="agencia-tab-contactes">Contactes</button>
       </div>
 
       {tab === "inici" && (
@@ -443,12 +443,12 @@ export default function AgenciaView({ agency, me, members, invitations, bands, b
                 </div>
               </div>
               {me.agencyOwner && (canInvite
-                ? <button type="button" className="btn-outline" onClick={() => setInviteOpen((v) => !v)}>{inviteOpen ? "Tanca" : "+ Convida algú"}</button>
+                ? <button type="button" className="btn-outline" onClick={() => setInviteOpen((v) => !v)} data-help="agencia-convida">{inviteOpen ? "Tanca" : "+ Convida algú"}</button>
                 : <PlanLock billing={billing} feature="agency" compact canUpgrade title="Convidar membres de l'agència necessita un pla d'Agència" />)}
             </div>
 
             {inviteOpen && me.agencyOwner && canInvite && (
-              <div className="ag-invite-form">
+              <div className="ag-invite-form" data-help="agencia-convida-form">
                 <div className="fin-form-grid">
                   <input className="field-input compact-field" placeholder="Nom *" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
                   <input className="field-input compact-field" placeholder="Càrrec" value={draft.role} onChange={(e) => setDraft({ ...draft, role: e.target.value })} />
@@ -481,7 +481,7 @@ export default function AgenciaView({ agency, me, members, invitations, bands, b
                   </div>
                 </div>
                 <div style={{ display: "flex", gap: 8, marginTop: 10, alignItems: "center" }}>
-                  <button type="button" className="btn-save" disabled={inviting || (!draft.name.trim() && !draft.email.trim())} onClick={sendInvite}>{inviting ? "Creant…" : "Crea la invitació"}</button>
+                  <button type="button" className="btn-save" disabled={inviting || (!draft.name.trim() && !draft.email.trim())} onClick={sendInvite} data-help="agencia-convida-crea">{inviting ? "Creant…" : "Crea la invitació"}</button>
                   <span className="t-dim" style={{ fontSize: 12 }}>Obtindràs un enllaç per passar-li; amb correu, també se li envia.</span>
                 </div>
                 {lastLinks.length > 0 && (

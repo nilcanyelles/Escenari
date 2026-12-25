@@ -90,6 +90,8 @@ export type SpecularButtonProps = {
   className?: string;
   type?: "button" | "submit" | "reset";
   title?: string;
+  /** La marca de l'ajuda guiada (data-help). */
+  help?: string;
 };
 
 const SpecularButton = ({
@@ -115,6 +117,7 @@ const SpecularButton = ({
   className = "",
   type = "button",
   title,
+  help,
 }: SpecularButtonProps) => {
   const btnRef = useRef<HTMLButtonElement>(null);
   const fxRef = useRef<HTMLSpanElement>(null);
@@ -267,6 +270,7 @@ const SpecularButton = ({
       disabled={disabled}
       onClick={onClick}
       title={title}
+      data-help={help}
       className={`specular-button specular-button--${size}${className ? ` ${className}` : ""}`}
       style={{
         ["--sb-radius" as string]: `${radius}px`,

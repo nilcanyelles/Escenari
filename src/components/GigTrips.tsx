@@ -94,7 +94,7 @@ export default function GigTrips({ concertId, data, people, onChanged }: { conce
       )}
       {error && <div className="trip-error" role="alert">{error}</div>}
       {trips.length === 0 && (data.canEdit
-        ? <button type="button" className="trip-plan" disabled={!!opening} onClick={plan}>
+        ? <button type="button" className="trip-plan" disabled={!!opening} onClick={plan} data-help="viatge-programa">
             <Icon name="wheel" />
             {opening === "+anada" ? "Obrint…" : "Programa el viatge"}
           </button>

@@ -31,7 +31,7 @@ export default function SaveChangesDialog({ busy = false, onSave, onDiscard, onS
       <div className="modal cf-confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="save-changes-title" onClick={(e) => e.stopPropagation()}>
         <div className="cf-confirm-title" id="save-changes-title">Vols desar els canvis?</div>
         <div className="modal-actions cf-confirm-actions cf-confirm-save">
-          <button type="button" className="btn-save" disabled={busy} onClick={onSave}>{busy ? "Desant…" : "Sí"}</button>
+          <button type="button" className="btn-save" disabled={busy} onClick={onSave} data-help="desar-si">{busy ? "Desant…" : "Sí"}</button>
           <button type="button" className="btn-outline" disabled={busy} onClick={onDiscard}>Sortir sense desar</button>
         </div>
       </div>

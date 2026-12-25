@@ -159,7 +159,7 @@ export default function SongsPanel({ band, songs, canEdit }: { band: Band; songs
           <div className="panel-title">Repertori <span className="t-dim" style={{ fontWeight: 400 }}>· {songs.length} {songs.length === 1 ? "cançó" : "cançons"}</span></div>
           {canEdit && (
             <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-              <SpecularButton size="md" radius={12} tint="#8b7bff" tintOpacity={0.3} baseColor="#8b7bff" lineColor="#ffffff" disabled={creating}
+              <SpecularButton size="md" radius={12} tint="#8b7bff" tintOpacity={0.3} baseColor="#8b7bff" lineColor="#ffffff" disabled={creating} help="grup-canco-nova"
                 onClick={async () => {
                   setCreating(true);
                   const { id } = await saveSongAction({
