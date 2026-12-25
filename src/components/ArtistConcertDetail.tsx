@@ -14,7 +14,7 @@ import { setShareLinkCodeAction, clearShareLinkCodeAction } from "@/app/(app)/co
 import type { ShareLink } from "@/lib/share-data";
 import { formatCurrency, formatDateFull, capitalize, formatDate, formatConcertTime } from "@/lib/format";
 import { personPhotoDataUri, instrumentsFor, instrumentIconFor } from "@/lib/tags";
-import { callupSize, excludedNames } from "@/lib/callup";
+import { callupCount, excludedNames } from "@/lib/callup";
 import { normalize } from "@/lib/text";
 import { rsCompletionPercent, venuePointOf } from "@/lib/route-sheet";
 import { EXPENSE_PAYER_LABELS } from "@/lib/finance";
@@ -75,6 +75,7 @@ export default function ArtistConcertDetail({ concert, band, slots, myName, myAm
   const attExcluded = excludedNames(band, concert.convocatoriaExcluded, slots, concert.formationAssignments);
   const members = (band?.members || []).filter((m) => !attExcluded[m.name]);
   const attendance = concert.attendance || {};
+  const callup = callupCount(band, attendance, concert.convocatoriaExcluded, slots, concert.formationAssignments);
   const rsPct = rsCompletionPercent(concert);
   const isFuture = concert.date >= today;
   const myAnswer = attendance[myName] === "yes" ? "yes" : attendance[myName] === "no" ? "no" : null;
@@ -324,7 +325,7 @@ export default function ArtistConcertDetail({ concert, band, slots, myName, myAm
           <div className="panel-header-row cd-section-title">
             <div className="panel-title">Assistència</div>
             <div className="t-dim" style={{ fontSize: 12 }}>
-              {members.filter((m) => attendance[m.name] === "yes").length}/{callupSize({ members: band?.members || [] }, concert.convocatoriaExcluded, slots, concert.formationAssignments).music} confirmats
+              {callup.music.yes}/{callup.music.total} confirmats
             </div>
           </div>
           <div className="cd-attendance-list">

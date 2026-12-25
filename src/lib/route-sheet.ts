@@ -1,5 +1,6 @@
 import type { Concert } from "./types";
 import { mapsHrefFor } from "./nav-app";
+import { cleanMeals, dietesIndex, type MealPlace } from "./meals";
 import { normalize } from "./text";
 
 export const RS_SECTION_ICONS: Record<string, string> = {
@@ -57,6 +58,11 @@ export type HospitalitatItem = {
   // Qui gestiona l'allotjament — al formulari públic de regidor, si és el
   // grup, només se'n veu el nom (vegeu HotelBlock a RouteSheetFields.tsx).
   arrangedBy?: "grup" | "promotor";
+  hidden?: string[]; // només al formulari del promotor (vegeu promoterView)
+  // La fila de Dietes (es reconeix per la marca, no pel nom, que es pot canviar)
+  // i els seus restaurants: vegeu meals.ts.
+  dietes?: boolean;
+  meals?: MealPlace[];
   // S'hi queden a dormir: la nit a l'allotjament surt al recorregut dels viatges
   // del bolo, entre el bolo i la tornada (vegeu setHotelStayAction).
   stay?: boolean;
@@ -156,12 +162,14 @@ export function stripSectionForDefault<K extends keyof RouteSheet>(section: K, i
     return (items as ContactItem[]).map((it) => ({ role: it.role, name: "", phone: "", company: "" })) as RouteSheet[K];
   }
   if (section === "schedule") {
-    return (items as ScheduleItem[]).map((it) => ({ phase: it.phase, start: "", end: "", ...(it.highlight ? { highlight: true } : {}) })) as RouteSheet[K];
+    return (items as ScheduleItem[]).filter((it) => (it.phase || "").trim()).map((it) => ({ phase: it.phase, start: "", end: "", ...(it.highlight ? { highlight: true } : {}) })) as RouteSheet[K];
   }
   if (section === "hospitalitat") {
     return (items as HospitalitatItem[]).map((it) => ({
       label: it.label, value: "", included: it.included,
       parkingAvailable: it.parkingAvailable, breakfastAvailable: it.breakfastAvailable,
+      // Els restaurants són d'aquest bolo: no es copien.
+      ...(it.dietes && normalize(it.label || "").trim() !== "dietes" ? { dietes: true } : {}),
     })) as RouteSheet[K];
   }
   return (items as TecnicItem[]).map((it) => ({ label: it.label, value: "", included: it.included })) as RouteSheet[K];
@@ -216,6 +224,12 @@ export function normalizeRouteSheet(rs: RouteSheet | null | undefined, c: { venu
     (removed[section] || []).some((l) => l.trim().toLowerCase() === label.trim().toLowerCase());
 
   out.hospitalitat.forEach((it) => { if (it.label && it.label.trim().toLowerCase() === "hotel") it.label = "Allotjament"; });
+  // Una sola fila és la de Dietes, i ho continua sent encara que se li canviï el nom.
+  const dietes = dietesIndex(out.hospitalitat);
+  out.hospitalitat = out.hospitalitat.map(({ dietes: _, meals, ...it }, i) => ({
+    ...it, ...(i === dietes ? { dietes: true } : normalize(it.label || "").trim() === "dietes" ? { dietes: false } : {}),
+    ...(i === dietes && Array.isArray(meals) ? { meals: cleanMeals(meals) } : {}),
+  }));
   let seenAllotjament = false;
   out.hospitalitat = out.hospitalitat.filter((it) => {
     const isAllotjament = it.label && it.label.trim().toLowerCase() === "allotjament";
@@ -358,7 +372,7 @@ export function withLiveConcertStart(schedule: ScheduleItem[] | undefined, exact
 //    (Descàrrega, Pàrquing...), la seva ubicació. El número de vehicles i les
 //    matrícules són informació addicional: no compten.
 //  - Contactes: una fila feta quan té càrrec, nom, telèfon i empresa.
-//  - Horaris: una fase feta quan té alguna hora (la del Concert, l'hora exacta).
+//  - Horaris: una fase feta quan té nom i alguna hora (la del Concert, l'hora exacta).
 //  - Hospitalitat: un detall escrit o el sí/no ja marcat.
 //  - Tècnic: un detall escrit; la Pantalla LED, el sí/no; el Contra rider, aprovat.
 // Una secció sense cap camp (0/0) és completa: no hi ha res a dir.
@@ -383,7 +397,7 @@ export function rsSectionChecks(rs: Partial<RouteSheet> | null | undefined, sect
   }
   if (section === "schedule") {
     return withLiveConcertStart(rs.schedule as ScheduleItem[] | undefined, live.exactTime || "").map((it) => ({
-      label: "Horari: " + (it.phase || "fase"), done: has(it.start) || has(it.end),
+      label: "Horari: " + (it.phase || "fase"), done: has(it.phase) && (has(it.start) || has(it.end)),
     }));
   }
   if (section === "hospitalitat") {
@@ -447,10 +461,12 @@ export function rsItemHasContent(section: keyof RouteSheet, item: unknown, live?
   const label = String(it.label || it.phase || "").trim().toLowerCase();
   if (section === "lloc") return has(it.value) || has(it.link) || has(it.plates) || has(it.address) || (isActuacioItem(it as unknown as LlocItem) && has(live?.address));
   if (section === "contacts") return has(it.name) || has(it.phone) || has(it.company);
-  if (section === "schedule") return has(it.end) || (label === "concert" ? has(live?.exactTime) : has(it.start));
+  // Una fase nova neix amb hora: mentre no té nom, no hi ha res escrit.
+  if (section === "schedule") return !label ? has(it.notes) : has(it.end) || (label === "concert" ? has(live?.exactTime) : has(it.start));
   if (section === "hospitalitat") {
     return has(it.value) || it.included !== undefined || has(it.phone) || has(it.location) || has(it.checkIn) || has(it.checkOut)
-      || has(it.breakfastTime) || has(it.parkingPlates) || it.parkingAvailable !== undefined || it.breakfastAvailable !== undefined || has(it.arrangedBy);
+      || has(it.breakfastTime) || has(it.parkingPlates) || it.parkingAvailable !== undefined || it.breakfastAvailable !== undefined || has(it.arrangedBy)
+      || (Array.isArray(it.meals) && it.meals.length > 0);
   }
   if (section === "tecnic") return has(it.value) || it.included !== undefined || has(it.status) || has(it.counterFileName);
   return false;

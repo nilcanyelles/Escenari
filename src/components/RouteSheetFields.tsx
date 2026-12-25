@@ -1,7 +1,7 @@
 "use client";
 
 import Icon from "@/components/Icon";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Vehicle, Contact } from "@/lib/types";
 import { RS_SECTION_ICONS, llocKind, isActuacioItem, isParkingItem, isPlaceItem, isVehicleCount as isCountItem, packLloc, rsBlankItem, type RouteSheet, type LlocItem, type TecnicItem, type HospitalitatItem } from "@/lib/route-sheet";
@@ -10,8 +10,9 @@ import { mapsLinkIn } from "@/lib/maps-url";
 import { mapsHrefFor, type MapPoint } from "@/lib/nav-app";
 import { useMapsLink, type ReadMapsLink } from "@/components/useMapsLink";
 import type { LinkPlace } from "@/lib/maps-link";
-import { TimeField } from "@/components/WheelPicker";
-import { roundHour } from "@/lib/wheel";
+import { FieldButton, SpanPicker, TimeField } from "@/components/WheelPicker";
+import usePhone from "@/components/usePhone";
+import { endFor, isConcertPhase, laterEnd } from "@/lib/phase-times";
 import NumberField from "@/components/NumberField";
 
 export type RsSection = "lloc" | "contacts" | "schedule" | "hospitalitat" | "tecnic";
@@ -29,10 +30,10 @@ export function useRouteSheetOps(setRsf: (updater: (prev: RouteSheet) => RouteSh
   function updateSection<K extends RsSection>(section: K, updater: (items: RouteSheet[K]) => RouteSheet[K]) {
     setRsf((prev) => ({ ...prev, [section]: tidy(section, updater(prev[section])) }));
   }
-  function addItem(section: RsSection) {
+  function addItem(section: RsSection, fill: object = {}) {
     // Un lloc nou neix amb el seu identificador (vegeu withLlocIds): així no pot
     // acabar sent el d'un altre que s'hagi tret.
-    const item = section === "lloc" ? { ...rsBlankItem(section), id: "l" + Math.random().toString(36).slice(2, 12) } : rsBlankItem(section);
+    const item = section === "lloc" ? { ...rsBlankItem(section), id: "l" + Math.random().toString(36).slice(2, 12) } : { ...rsBlankItem(section), ...fill };
     setRsf((prev) => ({ ...prev, [section]: [...(prev[section] as unknown[]), item] }));
   }
   function removeItem(section: RsSection, index: number) {
@@ -324,7 +325,7 @@ export function RecinteSearchField({ venue, onVenueCityChange, searchAction, det
 // mapa del viatge) si es tria de la llista del cercador.
 // Un enllaç de Google Maps enganxat a la casella (vegeu src/lib/maps-link.ts).
 
-export function CheckedAddressField({ value, verified, placeholder = "Adreça", searchAction, linkAction, onText, onPick, after, okText = "Adreça comprovada" }: {
+export function CheckedAddressField({ value, verified, placeholder = "Adreça", searchAction, linkAction, onText, onPick, after, okText = "Adreça comprovada", asText = false, onAsText }: {
   value: string; verified: boolean; placeholder?: string; after?: React.ReactNode; // al costat de la casella (el botó del mapa)
   okText?: string; // l'avís quan està comprovada
   searchAction: (query: string) => Promise<VenueResult[]>;
@@ -332,6 +333,9 @@ export function CheckedAddressField({ value, verified, placeholder = "Adreça", 
   linkAction?: ReadMapsLink;
   onText: (v: string) => void;
   onPick: (v: LinkPlace) => void;
+  // Un restaurant també pot ser un text («Pizzes al camerino»): la llista ho
+  // ofereix i llavors no es demana comprovar res.
+  asText?: boolean; onAsText?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -377,6 +381,7 @@ export function CheckedAddressField({ value, verified, placeholder = "Adreça", 
                   setSearch(""); setOpen(false);
                 }}>{v.description}</button>
               )) : <div className="cf-band-noresults">Cap adreça hi coincideix. Prova-ho amb el carrer i la població.</div>}
+            {onAsText && !asText && <button type="button" className="year-option rs-as-text" onClick={() => { onAsText(); setSearch(""); setOpen(false); }}><Icon name="pencil" /> Deixa-ho com a text</button>}
           </div>
         )}
       </div>
@@ -384,7 +389,8 @@ export function CheckedAddressField({ value, verified, placeholder = "Adreça", 
       </div>
       {link === "busy" ? <div className="rs-address-hint">Llegint l&apos;enllaç de Google Maps…</div>
         : link === "fail" ? <div className="rs-address-hint warn">No s&apos;ha pogut treure l&apos;adreça de l&apos;enllaç. Escriu-la i tria-la de la llista.</div>
-        : value.trim() && !verified && <div className="rs-address-hint warn">Tria l&apos;adreça de la llista per comprovar-la.</div>}
+        : value.trim() && !verified && !asText && <div className="rs-address-hint warn">Tria l&apos;adreça de la llista per comprovar-la.
+          {onAsText && !shown && <button type="button" className="rs-as-text-btn" onClick={() => { onAsText(); setSearch(""); }}>Deixa-ho com a text</button>}</div>}
     </div>
   );
 }
@@ -414,11 +420,11 @@ export function MapsCheckButton({ query, at }: { query: string; at?: MapPoint | 
 // "A càrrec de: Grup/Promotor" — qui gestiona l'allotjament. Compartit
 // (formulari normal i de regidor); el que canvia és què es pot veure/tocar
 // segons qui hi és a càrrec, no el propi interruptor.
-function ArrangedByToggle({ value, onChange }: { value: "grup" | "promotor" | undefined; onChange: (v: "grup" | "promotor") => void }) {
+export function ArrangedByToggle({ value, onChange }: { value: "grup" | "promotor" | undefined; onChange: (v: "grup" | "promotor") => void }) {
   return (
     <div className="rs-arranged-toggle">
-      <button type="button" className={"rs-arranged-btn" + (value === "grup" ? " active" : "")} onClick={() => onChange("grup")}>Grup</button>
-      <button type="button" className={"rs-arranged-btn" + (value === "promotor" ? " active" : "")} onClick={() => onChange("promotor")}>Promotor</button>
+      <button type="button" className={"rs-arranged-btn" + (value === "grup" ? " active" : "")} aria-pressed={value === "grup"} onClick={() => onChange("grup")}>Grup</button>
+      <button type="button" className={"rs-arranged-btn" + (value === "promotor" ? " active" : "")} aria-pressed={value === "promotor"} onClick={() => onChange("promotor")}>Promotor</button>
     </div>
   );
 }
@@ -807,6 +813,41 @@ export function AddRowBtn({ label, onClick }: { label: string; onClick: () => vo
   );
 }
 
+// L'inici i la fi d'una fase. Al mòbil, tots dos obren la mateixa finestra; a
+// l'ordinador s'escriuen, amb +15' al costat de la fi. Les regles (la fi que es
+// posa sola) es miren en sortir de la casella, no a cada xifra.
+function PhaseTimes({ phase, start, end, suggest, onTimes }: { phase: string; start: string; end: string; suggest?: string; onTimes: (t: { start?: string; end?: string }) => void }) {
+  const phone = usePhone();
+  const [side, setSide] = useState<"start" | "end" | null>(null);
+  const before = useRef(start);
+  const name = phase.trim() || "Fase";
+  if (phone) {
+    const field = (s: "start" | "end", v: string) => (
+      <div className="rs-time-pair"><FieldButton className="field-input rs-time-box" title={`${name}: ${s === "start" ? "inici" : "fi"}`} text={v ? v.slice(0, 5) : "--:--"} empty={!v} onClick={() => setSide(s)} /></div>
+    );
+    return (
+      <>
+        {field("start", start)}{field("end", end)}
+        {side && <SpanPicker title={name} start={start} end={end} side={side} suggest={suggest} onClose={() => setSide(null)}
+          onDone={(s, e) => { if (s !== start || e !== end) onTimes({ ...(s !== start ? { start: s } : {}), ...(e !== end ? { end: e } : {}) }); }} />}
+      </>
+    );
+  }
+  return (
+    <>
+      <div className="rs-time-pair">
+        <input type="time" className="field-input rs-time-box" title={`${name}: inici`} aria-label={`${name}: inici`} value={start}
+          onFocus={() => { before.current = start; }} onChange={(e) => onTimes({ start: e.target.value })}
+          onBlur={() => { const e = endFor(start, end); if (start !== before.current && e !== end) onTimes({ end: e }); before.current = start; }} />
+      </div>
+      <div className="rs-time-pair rs-time-end">
+        <input type="time" className="field-input rs-time-box" title={`${name}: fi`} aria-label={`${name}: fi`} value={end} onChange={(e) => onTimes({ end: e.target.value })} />
+        <button type="button" className="rs-quarter" title="Un quart d'hora més" aria-label={`${name}: un quart d'hora més`} disabled={!start && !end} onClick={() => onTimes({ end: laterEnd(start, end) })}>+15&apos;</button>
+      </div>
+    </>
+  );
+}
+
 // Una fila d'Horaris — la fase "Concert" es lliga a l'hora exacta
 // d'Informació general (exactTime/onExactTimeChange), mai un valor propi.
 export function PhaseRow({ item, exactTime, onExactTimeChange, onChange, onRemove, dragProps, showNotes = false, canHighlight = true }: {
@@ -820,17 +861,17 @@ export function PhaseRow({ item, exactTime, onExactTimeChange, onChange, onRemov
   dragProps?: { onDragStart: () => void; onDragOver: (e: React.DragEvent) => void; onDrop: (e: React.DragEvent) => void; onDragEnd: () => void };
 }) {
   const hl = canHighlight && !!item.highlight;
-  const isConcertPhase = item.phase && item.phase.trim().toLowerCase() === "concert";
+  const concert = isConcertPhase(item);
   return (
     <div className={"rs-phase-row" + (hl ? " hl" : "") + (showNotes ? " with-notes" : "")} {...dragProps}>
       {dragProps && <DragHandle onDragStart={dragProps.onDragStart} />}
       <input className={"field-input" + (hl ? " rs-phase-hl" : "")} type="text" placeholder="Fase" value={item.phase} onChange={(e) => onChange({ phase: e.target.value })} />
-      {isConcertPhase ? (
-        <TimePairInput title="Hora del concert" suggest={item.end} value={exactTime} onChange={onExactTimeChange} />
-      ) : (
-        <TimePairInput title={`${item.phase || "Fase"}: inici`} suggest={item.end || exactTime} value={item.start} onChange={(v) => onChange({ start: v })} />
-      )}
-      <TimePairInput title={`${item.phase || "Fase"}: final`} suggest={roundHour((isConcertPhase ? exactTime : item.start) || undefined, 1)} value={item.end} onChange={(v) => onChange({ end: v })} />
+      <PhaseTimes phase={item.phase || ""} start={(concert ? exactTime : item.start) || ""} end={item.end || ""} suggest={item.end || exactTime}
+        onTimes={(t) => {
+          if (concert && t.start !== undefined) onExactTimeChange(t.start);
+          const own = concert ? { end: t.end } : t;
+          if (own.end !== undefined || !concert) onChange(own as { start?: string; end?: string });
+        }} />
       {showNotes && (
         <input className="field-input rs-phase-notes" type="text" placeholder="Comentaris" aria-label={`Comentaris de ${item.phase || "la fase"}`}
           value={item.notes || ""} onChange={(e) => onChange({ notes: e.target.value })} />
@@ -859,19 +900,40 @@ export function isFixedHospLabel(label?: string): boolean {
 
 // El nom d'un camp, editable a la mateixa fila, i la paperera per treure'l (una
 // creu es confondria amb el «no» del costat).
-function NameCell({ name, onName, onRemove }: { name: string; onName: (v: string) => void; onRemove: () => void }) {
+function NameCell({ name, onName, onRemove, locked = false }: { name: string; onName: (v: string) => void; onRemove: () => void; locked?: boolean }) {
   return (
     <span className="rs-name-cell">
       <input className="field-input" type="text" placeholder="Nom del camp" aria-label="Nom del camp" value={name} onChange={(e) => onName(e.target.value)} />
-      <button type="button" className="rs-param-btn danger" aria-label={`Elimina ${name.trim() || "aquest camp"}`} title="Elimina" onClick={onRemove}><Icon name="trash" size={15} /></button>
+      {/* A Hospitalitat, al mòbil només surt mentre es toca el nom: sense el
+          preventDefault, es perdria el focus i marxaria abans de prémer-la. */}
+      {!locked && <button type="button" className="rs-param-btn danger" aria-label={`Elimina ${name.trim() || "aquest camp"}`} title="Elimina" onMouseDown={(e) => e.preventDefault()} onClick={onRemove}><Icon name="trash" size={15} /></button>}
     </span>
+  );
+}
+
+// Els detalls d'un camp: una línia que creix cap avall si el text no hi cap.
+function GrowField({ value, label, onChange }: { value: string; label: string; onChange: (v: string) => void }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const fit = () => { const el = ref.current; if (!el) return; el.style.height = "auto"; el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`; };
+  useLayoutEffect(fit, [value]);
+  useEffect(() => {
+    let width = 0;
+    const seen = new ResizeObserver(([e]) => { if (e.contentRect.width !== width) { width = e.contentRect.width; fit(); } });
+    seen.observe(ref.current!);
+    return () => seen.disconnect();
+  }, []);
+  return (
+    <textarea ref={ref} className="field-input rs-grow" rows={1} placeholder="Detalls" aria-label={`Detalls: ${label}`} value={value}
+      onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} onChange={(e) => onChange(e.target.value.replace(/\s*\n\s*/g, " "))} />
   );
 }
 
 // Una fila d'Hospitalitat (que no sigui Allotjament, que té el seu propi
 // HotelBlock) — Dietes/Catering/Camerino amb etiqueta fixa, la resta amb
 // etiqueta editable, totes amb el mateix tick/creu + detalls opcionals.
-export function HospRow({ item, onChange, onRemove, dragProps, fixed = false, editName = false }: {
+export function HospRow({ item, onChange, onRemove, dragProps, fixed = false, editName = false, locked = false, children }: {
+  locked?: boolean; // aquesta fila no es pot treure
+  children?: React.ReactNode; // el que va a sota la fila (els restaurants de Dietes)
   fixed?: boolean; // fitxa del bolo: nom fix i detalls només si n'hi ha (vegeu FieldRow)
   editName?: boolean; // com a FieldRow
   item: HospitalitatItem;
@@ -884,16 +946,16 @@ export function HospRow({ item, onChange, onRemove, dragProps, fixed = false, ed
     const label = (item.label || "").trim() || "Camp sense nom";
     return (
       <div className={"rs-hosp-line" + (editName ? " named" : "")}>
-        {editName ? <NameCell name={item.label} onName={(v) => onChange({ label: v })} onRemove={onRemove} /> : <span className="rs-hosp-name">{label}</span>}
-        <TickCrossButtons value={item.included} onChange={(v) => onChange({ included: v })} />
+        {editName ? <NameCell name={item.label} onName={(v) => onChange({ label: v })} onRemove={onRemove} locked={locked} /> : <span className="rs-hosp-name">{label}</span>}
         {/* Amb la creu no hi ha res a detallar; el que ja hi hagués escrit no s'amaga. */}
-        {(item.included === true || !!item.value) && (
-          <input className="field-input" type="text" placeholder="Detalls" aria-label={`Detalls: ${label}`} value={item.value} onChange={(e) => onChange({ value: e.target.value })} />
-        )}
+        {(item.included === true || !!item.value) && <GrowField label={label} value={item.value} onChange={(v) => onChange({ value: v })} />}
+        <TickCrossButtons value={item.included} onChange={(v) => onChange({ included: v })} />
+        {children}
       </div>
     );
   }
   return (
+    <>
     <div className="rs-field-row" {...dragProps}>
       <DragHandle onDragStart={dragProps.onDragStart} />
       <div className="rs-hosp-label-cell">
@@ -907,5 +969,7 @@ export function HospRow({ item, onChange, onRemove, dragProps, fixed = false, ed
       <input className="field-input" type="text" placeholder="Detalls (opcional)" value={item.value} onChange={(e) => onChange({ value: e.target.value })} />
       <button type="button" className="rs-mini-btn danger" title="Elimina" onClick={onRemove}><XIcon /></button>
     </div>
+    {children}
+    </>
   );
 }

@@ -20,7 +20,7 @@ import Sheet from "@/components/Sheet";
 import { compactNames } from "@/lib/names";
 import { PhaseList } from "@/components/TripCard";
 import {
-  GIG_SPOT, goalIssue, hasOwnGoal, isVerified, arrivalPoint, arrivalTime, assignmentOf, blankTransport, compareConcerts, concertPlace, concertShortName, defaultArrival, defaultSeats, EMPTY_PLACE, findConcert, formatMinutes, hasTickets, isOwnVehicle, MAX_SEATS, isReturn, isUsablePlace, meetingPoint, modeMeta, NOT_GOING, ON_OWN, outboundOf, placeLabel, realDate, REST_MINUTES, restMinutes, reverseTrip, routeKey, routeVia, seatPlan, tripChain, stopTimes, shiftTime, timeWithMargin, TRANSPORT_MODES,
+  GIG_SPOT, goalIssue, hasOwnGoal, isVerified, arrivalPoint, arrivalTime, assignmentOf, blankTransport, compareConcerts, concertPlace, concertShortName, defaultArrival, defaultSeats, EMPTY_PLACE, findConcert, formatMinutes, goalName, goalOf, hasTickets, isOwnVehicle, MAX_SEATS, isReturn, isUsablePlace, meetingPoint, modeMeta, NOT_GOING, ON_OWN, outboundOf, placeDetail, placeLabel, realDate, REST_MINUTES, restMinutes, reverseTrip, routeKey, routeVia, seatPlan, tripChain, stopTimes, shiftTime, timeWithMargin, TRANSPORT_MODES,
   tripEnds, tripPeople, type BandTrips, type TransportMode, type Trip, type TripConcert, type TripInput, type StopKind, type TripPlace, type TripStop, type TripTicket, type TripTransport,
 } from "@/lib/trips";
 
@@ -102,7 +102,7 @@ function PlaceField({ label, concertId, not, place, data, date, linkEvents, gigO
 }
 
 // "there": l'anada; "back": la tornada; "m1", "m2"...: els trams entremig
-// (d'un bolo a un altre, o a dormir a un allotjament).
+// (d'un bolo a un altre, a dormir, a sopar o a un altre lloc).
 type Tab = string;
 type Pair = Record<string, TripInput | null>;
 type Panel =
@@ -120,6 +120,26 @@ type Step = 1 | 2 | 3 | 4;
 const Dots = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>;
 const Plus = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>;
 const initials = (n: string) => n.trim().slice(0, 2).toUpperCase();
+
+// El recorregut a l'hora d'afegir un tram: l'anada, els trams que ja hi ha, on
+// anirà el nou (el «+», destacat) i la tornada.
+function Way({ stops }: { stops: { key: string; name: string; icon: ReactNode; now?: boolean }[] }) {
+  // Si no hi cap tot, a la vista queda on va el tram nou.
+  const list = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const el = list.current, now = el?.querySelector<HTMLElement>(".now");
+    if (el && now) el.scrollLeft = now.offsetLeft - (el.clientWidth - now.offsetWidth) / 2;
+  }, []);
+  return (
+    <ol className="te-way" ref={list} tabIndex={stops.length > 4 ? 0 : undefined} aria-label="Recorregut">
+      {stops.map((s) => (
+        <li key={s.key} className={s.now ? "now" : undefined} aria-current={s.now ? "step" : undefined}>
+          <span className="te-way-ic" aria-hidden="true">{s.icon}</span><span className="te-way-name">{s.name}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 // En afegir un vehicle: els passos (transport, qui hi va, d'on surt i, a
 // l'anada d'un bolo, on va), amb un tic als que ja estan fets.
@@ -199,7 +219,7 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
     if (!isReturn(last)) {
       const g = findConcert(data.concerts, last.toConcertId);
       const b = g ? { date: realDate(g), fromConcertId: g.id }
-        : last.to?.stay && last.fromConcertId ? { date: last.arriveDate || last.date, fromConcertId: last.fromConcertId, from: { ...last.to, stay: undefined, custom: true } } : null;
+        : last.to?.stay && last.fromConcertId ? { date: last.arriveDate || last.date, fromConcertId: last.fromConcertId, from: { ...tripEnds(last, data.concerts).to, stay: undefined, custom: true } } : null;
       if (b) { order.push("back"); legs.back = prep(newTripInput(data, b)); }
     }
     return { order, legs, tab };
@@ -411,9 +431,12 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
   const follow = () => t.transports.forEach((x) => { if (isOwnVehicle(x.mode)) auto.current.add(x.id); });
   function setDestination(id: string | null, to: TripPlace) {
     const stay = !id && !!t.to?.stay;
-    const patch: Partial<TripInput> = { toConcertId: id, to: stay ? { ...to, stay: true } : to };
-    // La tornada surt de l'allotjament on acaba l'últim tram.
-    if (stay && order[order.indexOf("back") - 1] === tab) setPair((p) => ({ ...p, back: p.back && { ...p.back, from: { ...to, stay: undefined, custom: true } } }));
+    // Un altre lloc pot ser d'una altra mena; el mateix, amb un altre nom, no.
+    const dest: TripPlace = stay ? { ...to, stay: true, goal: to.address && to.address === t.to.address && t.to.goal ? t.to.goal : goalOf(to, ends.fromConcert) } : to;
+    const patch: Partial<TripInput> = { toConcertId: id, to: dest };
+    // El tram que ve després surt d'on acaba aquest.
+    const nk = order[order.indexOf(tab) + 1], next = pair[nk];
+    if (stay && next && !next.toConcertId) setPair((p) => ({ ...p, [nk]: p[nk] && { ...p[nk]!, from: { ...dest, stay: undefined, custom: true } } }));
     follow();
     const c = findConcert(data.concerts, id);
     // Un altre esdeveniment porta la seva data i hora d'arribada.
@@ -549,8 +572,15 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
   function tabName(k: Tab): string {
     if (k === "there") return "Anada";
     if (k === "back") return "Tornada";
-    const v = pair[k], c = v && findConcert(data.concerts, v.toConcertId);
-    return c ? concertShortName(c) : (v && placeLabel(v.to)) || "Tram";
+    const v = pair[k], e = v && tripEnds(v, data.concerts);
+    return e?.toConcert ? concertShortName(e.toConcert) : (e && placeLabel(e.to)) || "Tram";
+  }
+  // I la seva icona, al dibuix del recorregut.
+  function legIcon(k: Tab): ReactNode {
+    if (k === "there") return <Icon name={modeMeta(pair.there?.transports[0]?.mode || "cotxe").icon} />;
+    if (k === "back") return <Icon name="home" />;
+    const e = pair[k] && tripEnds(pair[k]!, data.concerts);
+    return e?.toConcert ? <PlaceDot icon="gig" /> : e?.to.goal === "hotel" ? <PlaceDot icon="hotel" /> : e && goalName(e.to) ? <Icon name="utensils" /> : <Icon name="pin" />;
   }
   // Un tram nou amb els mateixos vehicles i la mateixa gent que el d'abans.
   function legFrom(prev: TripInput, patch: Partial<TripInput>, from?: TripPlace): TripInput {
@@ -567,17 +597,19 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
       .map(([n, v]) => [n, ids.get(v) || (v === ON_OWN || v === NOT_GOING ? v : "")]).filter(([, v]) => v));
     return prep(newTripInput(data, { ...patch, transports, assignments }));
   }
-  // Afegeix un tram just abans de la tornada: a un altre bolo o a dormir a un
-  // lloc. La tornada passa a sortir d'on acaba el tram nou.
+  // Afegeix un tram just abans de la tornada: a un altre bolo o a un lloc (a
+  // sopar, a dormir...). La tornada passa a sortir d'on acaba el tram nou.
   function addLeg(to: { gig?: TripConcert; place?: TripPlace }) {
     const bi = order.indexOf("back"), prev = pair[order[bi - 1]], b = pair.back;
     if (bi < 1 || !prev || !b) return;
     const endGig = findConcert(data.concerts, prev.toConcertId);
     const day = endGig ? realDate(endGig) : prev.arriveDate || prev.date;
+    // Un tram entre dos llocs (de sopar a dormir) continua sent d'aquest bolo.
     const patch: Partial<TripInput> = to.gig
       ? { date: to.gig.date, toConcertId: to.gig.id, fromConcertId: endGig?.id || null }
-      : { date: day, arriveDate: day, arriveTime: "", fromConcertId: endGig?.id || null, to: { ...to.place!, stay: true } };
-    const leg = legFrom(prev, patch, endGig ? undefined : prev.to);
+      : { date: day, arriveDate: day, arriveTime: "", fromConcertId: endGig?.id || prev.fromConcertId || b.fromConcertId, to: { goal: "altre", ...to.place!, stay: true },
+          ...(endGig ? {} : { from: { ...tripEnds(prev, data.concerts).to, stay: undefined, custom: true } }) };
+    const leg = legFrom(prev, patch, endGig || !to.gig ? undefined : tripEnds(prev, data.concerts).to);
     const k = "m" + legNo.current++;
     // Un tram a un altre lloc que es tanca sense dir quin no es queda: tot torna a ser com era.
     if (to.place && !to.place.address) legUndo.current = { k, pair, order, tab };
@@ -607,12 +639,14 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
     let n: TripInput | null = null;
     if (next) {
       const ret = isReturn(next);
-      const fromGig = gone.fromConcertId || (ret ? pair[order[i - 1]]?.fromConcertId || next.fromConcertId : null);
+      // D'on sortia el tram tret: d'un lloc (el sopar, per exemple) o del bolo.
+      const spot = !gone.fromConcertId || gone.from.custom ? gone.from : null;
+      const fromGig = !spot ? gone.fromConcertId : next.toConcertId ? null : gone.fromConcertId || pair[order[i - 1]]?.fromConcertId || next.fromConcertId;
       const g = ret && fromGig !== next.fromConcertId ? findConcert(data.concerts, fromGig) : null;
       n = {
         ...next, fromConcertId: fromGig, ...(g ? { date: realDate(g), arriveDate: realDate(g) } : {}),
-        from: gone.fromConcertId ? EMPTY_PLACE : ret ? { ...gone.from, custom: true } : gone.from,
-        transports: next.transports.map((x) => (x.from && gone.to.address && x.from.address === gone.to.address ? { ...x, from: gone.fromConcertId ? undefined : { ...gone.from } } : x)),
+        from: !spot ? EMPTY_PLACE : next.toConcertId ? spot : { ...spot, custom: true },
+        transports: next.transports.map((x) => (x.from && gone.to.address && x.from.address === gone.to.address ? { ...x, from: spot ? { ...spot, custom: undefined } : undefined } : x)),
       };
     }
     setPair((p) => { const c = { ...p }; delete c[k]; if (n) c[nk] = n; return c; });
@@ -777,10 +811,13 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
     if (g) return { c: g, name: gigPlace(g).name };
     const c = [ends.toConcert, ends.fromConcert].find((v) => v && isSpot(p, v));
     const s = c && ((c.spots || []).find((v) => v.address === p.address && v.name === p.name) || (c.spots || []).find((v) => v.address === p.address));
-    return c && s ? { c, name: (c.hotel && s.address === c.hotel.address ? "Allotjament" : s.name) || "Lloc" } : null;
+    return c && s ? { c, name: s.name || "Lloc" } : null;
   };
-  const label = (p: TripPlace) => { const sp = sheetSpot(p); return sp ? concertPlace(sp.c).name : placeLabel(p); };
-  const placeSub = (p: TripPlace, what: string) => { const sp = sheetSpot(p); return sp ? `${sp.name} del full de ruta` : what; };
+  // L'allotjament i els àpats es diuen pel que són, amb el nom i l'adreça a sota;
+  // un altre lloc, com s'hi hagi posat.
+  const named = (p: TripPlace): TripPlace => (p.goal || !p.address || gigOf(p) || ![ends.toConcert, ends.fromConcert].some((c) => c?.hotel?.address === p.address) ? p : { ...p, goal: "hotel" });
+  const label = (p: TripPlace) => { const n = named(p), sp = n.goal ? null : sheetSpot(p); return sp ? concertPlace(sp.c).name : placeLabel(n); };
+  const placeSub = (p: TripPlace, what: string) => { const n = named(p), sp = n.goal ? null : sheetSpot(p); return sp ? `${sp.name} del full de ruta` : (goalName(n) && placeDetail(n)) || what; };
   const photo = (n: string) => data.photos?.[n] || data.photos?.[Object.keys(data.photos || {}).find((k) => normalize(k) === normalize(n)) || ""] || undefined;
 
   // A un vehicle: a la primera plaça lliure, si en té.
@@ -806,7 +843,7 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
         if (back) { if (id) setDestination(id, p); else setTransport(x.id, { to: { ...p, custom: undefined } }); return; }
         // Un altre esdeveniment d'origen val per a tot el viatge.
         if (id !== t.fromConcertId) set({ fromConcertId: id, transports: t.transports.map((v) => (v.id === x.id ? { ...v, from: undefined } : v)) });
-        else setTransport(x.id, { from: id && !p.custom ? undefined : { ...p, custom: undefined } });
+        else setTransport(x.id, { from: id && !p.custom && !ends.from.custom ? undefined : { ...p, custom: undefined } });
       }}>{null}</PlaceField>
   );
 
@@ -918,12 +955,12 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
 
   // Qui encara no va enlloc, i a sota qui va pel seu compte o no fa el viatge.
   const loose = people.filter((n) => { const a = placeOf(n); return !a || a === ON_OWN || a === NOT_GOING; });
-  // La tornada que ve just després d'un tram a dormir surt de l'allotjament.
+  // La tornada que ve just després d'un tram a sopar o a dormir surt d'allà.
   const fromStay = back && !!pair[order[order.indexOf(tab) - 1]]?.to?.stay;
   const destName = back
     ? (ends.fromConcert && !fromStay ? concertShortName(ends.fromConcert) : placeLabel(ends.from)) || "Tria d'on surten"
     : (ends.toConcert ? concertShortName(ends.toConcert) : placeLabel(ends.to)) || "Tria el destí";
-  // Una tornada que surt d'un allotjament no surt del bolo.
+  // Una tornada que surt d'un altre lloc no surt del bolo.
   const posterGig = back ? (fromStay ? null : ends.fromConcert) : ends.toConcert;
   const posterPlace = back ? ends.from : ends.to;
   // Els horaris que es poden consultar mentre s'edita: els del bolo on es va o d'on es torna.
@@ -1095,9 +1132,20 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
       const inChain = new Set(order.map((k) => pair[k]?.toConcertId).filter(Boolean));
       const week = (d: string) => d >= day && Date.parse(d) - Date.parse(day) <= 7 * 86400000;
       const gigs = data.concerts.filter((c) => c.status !== "cancel·lat" && !inChain.has(c.id) && week(c.date)).sort(compareConcerts);
-      const h = (endGig || findConcert(data.concerts, prev.fromConcertId))?.hotel;
+      // L'allotjament i els restaurants del full de ruta, si tenen adreça i no és on ja s'és.
+      const sheetGig = endGig || findConcert(data.concerts, prev.fromConcertId || pair.back?.fromConcertId || null), h = sheetGig?.hotel;
+      const away = (p: TripPlace) => !!p.address && (!!endGig || p.address !== prev.to.address);
+      const beds: TripPlace[] = h ? [{ name: h.name, address: h.address, city: "", goal: "hotel" as const, ...(h.lat != null && h.lon != null ? { lat: h.lat, lon: h.lon } : {}) }].filter(away) : [];
+      const tables = (sheetGig?.meals || []).filter(away);
+      const option = (p: TripPlace, i: number) => (
+        <button key={p.goal! + i} type="button" className="te-opt" onClick={() => addLeg({ place: p })}>
+          <span className="te-car-ic">{p.goal === "hotel" ? <PlaceDot icon="hotel" /> : <Icon name="utensils" />}</span>
+          <span><b>{p.goal === "hotel" ? p.name || goalName(p) : [goalName(p), p.name].filter(Boolean).join(" · ")}</b>{p.address !== p.name && <small>{p.address}</small>}</span>
+        </button>
+      );
       return (
-        <Sheet title="Afegeix un tram" sub={`Després de ${endGig ? concertShortName(endGig) : placeLabel(prev.to) || "l'últim tram"}. La tornada sortirà d'on acabi.`} onClose={closeIt}>
+        <Sheet title="Afegeix un tram" onClose={closeIt}>
+          <Way stops={[...order.slice(0, bi).map((k) => ({ key: k, name: tabName(k), icon: legIcon(k) })), { key: "+", name: "Tram nou", icon: <Plus />, now: true }, { key: "back", name: tabName("back"), icon: legIcon("back") }]} />
           <div className="te-label">A un altre esdeveniment</div>
           {gigs.map((c) => (
             <button key={c.id} type="button" className="te-opt" onClick={() => addLeg({ gig: c })}>
@@ -1106,14 +1154,10 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
             </button>
           ))}
           {!gigs.length && <p className="te-sub">No hi ha cap altre esdeveniment fins a una setmana després.</p>}
-          <div className="te-label">A dormir</div>
-          {h?.address && (
-            <button type="button" className="te-opt" onClick={() => addLeg({ place: { name: h.name || "Allotjament", address: h.address, city: "", ...(h.lat != null && h.lon != null ? { lat: h.lat, lon: h.lon } : {}) } })}>
-              <span className="te-car-ic"><PlaceDot icon="hotel" /></span><span><b>{h.name || "Allotjament"}</b><small>{h.address}</small></span>
-            </button>
-          )}
-          <button type="button" className="te-opt" onClick={() => addLeg({ place: EMPTY_PLACE })}>
-            <span className="te-car-ic"><Icon name="pin" /></span><span><b>Un altre lloc</b><small>Un hotel d&apos;una altra ciutat, una casa…</small></span>
+          {beds.length > 0 && <><div className="te-label">A dormir</div>{beds.map(option)}</>}
+          {tables.length > 0 && <><div className="te-label">A menjar</div>{tables.map(option)}</>}
+          <button type="button" className="te-opt te-opt-other" onClick={() => addLeg({ place: EMPTY_PLACE })}>
+            <span className="te-car-ic"><Icon name="pin" /></span><b>Un altre lloc</b>
           </button>
         </Sheet>
       );
@@ -1342,6 +1386,15 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
   }
 
   const pub = t.published;
+  // Amb molts trams, la pestanya triada sempre es veu sencera.
+  const tabs = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = tabs.current, on = el?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (el && on) el.scrollTo({ left: on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2 });
+  }, [tab, order.length]);
+  const hours = scheduleGig && (
+    <button type="button" className="te-hours" aria-haspopup="dialog" aria-label="Veure horaris" onClick={() => setPanel({ kind: "schedule" })}><Icon name="clock" /><span><span className="te-hours-see">Veure </span>horaris</span></button>
+  );
   return createPortal(
     <div className="modal-overlay trip-overlay" onClick={(e) => e.stopPropagation()}>
       <div className="modal trip-modal te" role="dialog" aria-modal="true" aria-label={t.id ? "Edita el viatge" : "Nou viatge"} onScroll={() => { if (tipRef.current) setTip(null); }}>
@@ -1356,15 +1409,15 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
           {posterGig ? (
             <EventHead city={posterGig.city} venue={posterGig.venue} kind={posterGig.kind} bandName={data.bandName} date={posterGig.date}
               sub={[posterGig.title, posterGig.exactTime || (posterGig.time ? formatConcertTime(posterGig.time) : "")].filter(Boolean).join(" · ")}>
-              <EventPills kind={posterGig.kind} status={posterGig.status} />
+              <EventPills kind={posterGig.kind} status={posterGig.status} />{hours}
             </EventHead>
           ) : (
-            <EventHead city={destName} bandName={data.bandName} date={back ? t.date : t.arriveDate} sub={t.to?.stay ? "A dormir" : back ? "Sortida" : "Destí"} />
+            <EventHead city={destName} bandName={data.bandName} date={back ? t.date : t.arriveDate} sub={[back ? "Sortida" : "", goalName(posterPlace) && placeDetail(posterPlace)].filter(Boolean).join(" · ") || "Destí"}>{hours}</EventHead>
           )}
         </div>
 
         {multi && (
-          <div className="te-tabs" role="tablist">
+          <div className="te-tabs" role="tablist" ref={tabs}>
             {order.map((k) => (
               <button key={k} type="button" role="tab" aria-selected={tab === k} disabled={busy || uploading > 0} onClick={() => { setTab(k); setPanel(null); setTip(null); setError(""); }}>
                 <span className="te-tab-name">{tabName(k)}</span>
@@ -1372,13 +1425,9 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
               </button>
             ))}
             {order.includes("back") && (
-              <button type="button" className="te-tab-add" aria-label="Afegeix un tram" title="Afegeix un tram (un altre bolo o un allotjament)" disabled={busy || uploading > 0} onClick={() => setPanel({ kind: "leg" })}><Plus /></button>
+              <button type="button" className="te-tab-add" aria-label="Afegeix un tram" title="Afegeix un tram" disabled={busy || uploading > 0} onClick={() => setPanel({ kind: "leg" })}><Plus /></button>
             )}
           </div>
-        )}
-
-        {scheduleGig && (
-          <button type="button" className="te-hours" aria-haspopup="dialog" onClick={() => setPanel({ kind: "schedule" })}><Icon name="clock" /> Veure horaris</button>
         )}
 
         {back && pair.there && pair.back && pair.there.transports.length > 0 && (

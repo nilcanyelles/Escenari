@@ -18,7 +18,7 @@ import { generateJoinCodeAction } from "@/app/(app)/grups/actions";
 import { setMyAttendanceAction, leaveBandAction } from "@/app/(artist)/actions";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { memberPerms, PERM_LABELS, DEFAULT_PERMS, ALL_PERMS } from "@/lib/perms";
-import { callupSize, excludedNames } from "@/lib/callup";
+import { callupCount, confirmedPeople, excludedNames } from "@/lib/callup";
 import { bandRoster } from "@/lib/roster";
 import VerifiedTick from "@/components/VerifiedTick";
 import { logoBox } from "@/lib/logo";
@@ -334,8 +334,9 @@ function GigAttendance({
     if (override === "yes") adjYes++;
     if (override === "no") adjNo++;
   }
-  const attYesPct = attTotal ? (adjYes / attTotal) * 100 : 0;
-  const attNoPct = attTotal ? (adjNo / attTotal) * 100 : 0;
+  const attWhole = Math.max(attTotal, adjYes + adjNo); // poden dir que sí més músics que places
+  const attYesPct = attWhole ? (adjYes / attWhole) * 100 : 0;
+  const attNoPct = attWhole ? (adjNo / attWhole) * 100 : 0;
 
   // La llista de noms del tooltip, també ajustada amb la teva pròpia
   // resposta nova — així, si el tornes a obrir (o ja l'estaves passant per
@@ -869,15 +870,14 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
     const slots = c.formationId ? formations.find((f) => f.id === c.formationId)?.slots : null;
     const attExcluded = excludedNames(band, c.convocatoriaExcluded, slots, c.formationAssignments);
     const attPeople = bandRoster(band).filter((p) => !attExcluded[p.name]);
-    const attTotal = callupSize(band, c.convocatoriaExcluded, slots, c.formationAssignments).total;
     const attendanceMap = c.attendance || {};
+    const att = callupCount(band, attendanceMap, c.convocatoriaExcluded, slots, c.formationAssignments);
     const attSubs = c.substitutes || {};
-    const attYesNames = attPeople.filter((p) => attendanceMap[p.name] === "yes").map((p) => p.name);
+    const attYesNames = confirmedPeople(band, attendanceMap, c.convocatoriaExcluded, slots, c.formationAssignments).all;
     const attNoNames = attPeople.filter((p) => attendanceMap[p.name] === "no").map((p) => p.name);
     const attNoSubNames = attNoNames.filter((n) => attSubs[n]);
     const attNoPlainNames = attNoNames.filter((n) => !attSubs[n]);
     const attPendingNames = attPeople.filter((p) => attendanceMap[p.name] !== "yes" && attendanceMap[p.name] !== "no").map((p) => p.name);
-    const attYes = attYesNames.length;
     // Exclòs d'aquest bolo en concret, o fora de la llista d'invitats d'un
     // assaig/reunió/altre — en qualsevol cas, no hi estàs convocat.
     const myExcluded = !isMgr && !!myName && (
@@ -892,7 +892,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
         <span className="bento-gig-place">{c.city || c.venue || "—"}{c.venue && c.city ? ` · ${c.venue}` : ""}</span>
         <GigAttendance
           concertId={c.id} isMgr={isMgr} myName={myName} myExcluded={myExcluded} serverAns={myAns} km={km}
-          attTotal={attTotal} attYes={attYes} attNo={attNoNames.length}
+          attTotal={att.total} attYes={att.yes} attNo={att.no}
           attYesNames={attYesNames} attNoPlainNames={attNoPlainNames} attNoSubNames={attNoSubNames} attPendingNames={attPendingNames} attSubs={attSubs}
           onShowTooltip={(anchor, content, touch, onClosed) => setAttTooltip({ anchor, content, interactive: touch, onClosed })}
           onHideTooltip={() => setAttTooltip(null)}

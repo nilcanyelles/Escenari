@@ -5,6 +5,8 @@ import { createPortal, flushSync } from "react-dom";
 import Icon from "@/components/Icon";
 import usePhone from "@/components/usePhone";
 import { capitalize, formatDate, formatDateShort, MONTH_FULL } from "@/lib/format";
+import { openSpan, spanEnd, spanLater, spanStart, spanTimes } from "@/lib/phase-times";
+import { rsFormatDuration } from "@/lib/route-sheet";
 import { dayIso, dayNumber, isDate, isTime, mod, roundHour, stepDays, stepMinutes, stepMonths, timeOf, wheelState, type WheelState } from "@/lib/wheel";
 
 // El selector de data i hora de tota l'app: unes rodes per lliscar, com la del
@@ -106,6 +108,36 @@ const MONTH_TEXT = (i: number) => capitalize(MONTH_FULL[mod(i, 12)]);
 const HOUR_TEXT = (i: number) => two(mod(i, 24));
 const MINUTE_TEXT = (i: number) => two(mod(i, 60));
 
+// La finestra de les rodes: la capçalera amb el que hi ha triat, i «Fet». Agafa
+// el focus en obrir-se i el torna, i «Esc» o la «X» la tanquen sense canviar res.
+function WheelWindow({ title, value, sub, onDone, onClose, children }: { title: string; value: string; sub?: ReactNode; onDone: () => void; onClose: () => void; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    box.current?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopImmediatePropagation(); close.current(); } };
+    window.addEventListener("keydown", onKey, true);
+    return () => { window.removeEventListener("keydown", onKey, true); if (before?.isConnected) before.focus({ preventScroll: true }); };
+  }, []);
+  const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
+  return createPortal(
+    <div className="te-scrim te-pop-scrim wheel-scrim" onClick={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) onClose(); }}
+      onPointerDown={stop} onMouseDown={stop} onTouchStart={stop} onTouchMove={stop} onKeyDown={stop} onFocus={stop} onBlur={stop} onChange={stop}>
+      <div ref={box} className="te-pop wheel-pop" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}>
+        <div className="te-tip-head">
+          <span><small>{title}</small><b aria-live="polite">{value}</b>{sub && <small className="wheel-sub">{sub}</small>}</span>
+          <button type="button" className="cf-head-close" aria-label="Tanca sense desar" onClick={onClose}>✕</button>
+        </div>
+        {children}
+        <div className="te-sheet-foot"><button type="button" className="btn-save" onClick={() => { onDone(); onClose(); }}>Fet</button></div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 // "kind": quines rodes hi ha. "base": la data que es proposa si no n'hi ha cap;
 // "suggest", l'hora. "min": la primera data que es pot triar. "fixDay": l'últim
 // retoc del dia en girar les hores. "note" i "links" surten sota les rodes.
@@ -119,17 +151,6 @@ export default function WheelPicker({ title, sub, kind, date = "", time = "", ba
   const [s, setS] = useState<WheelState>(() => wheelState(
     isDate(date) ? date : isDate(base) ? base : new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" }).format(new Date()),
     isTime(time) ? time : roundHour(suggest)));
-  const box = useRef<HTMLDivElement>(null);
-  const close = useRef(onClose);
-  close.current = onClose;
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
-    box.current?.focus({ preventScroll: true });
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopImmediatePropagation(); close.current(); } };
-    window.addEventListener("keydown", onKey, true);
-    return () => { window.removeEventListener("keydown", onKey, true); if (before?.isConnected) before.focus({ preventScroll: true }); };
-  }, []);
-
   const bound = (n: WheelState) => (isDate(min) && n.day < dayNumber(min) ? { ...n, day: dayNumber(min) } : n);
   const byMinutes = (by: number) => setS((p) => {
     const n = stepMinutes(p, by);
@@ -140,15 +161,8 @@ export default function WheelPicker({ title, sub, kind, date = "", time = "", ba
 
   const d = dayIso(s.day), h = timeOf(s), year = Number(d.slice(0, 4)), month = year * 12 + Number(d.slice(5, 7)) - 1;
   const more = links?.(d, h, (nd, nh) => setS(wheelState(nd, nh)));
-  const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
-  return createPortal(
-    <div className="te-scrim te-pop-scrim wheel-scrim" onClick={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) onClose(); }}
-      onPointerDown={stop} onMouseDown={stop} onTouchStart={stop} onTouchMove={stop} onKeyDown={stop} onFocus={stop} onBlur={stop} onChange={stop}>
-      <div ref={box} className="te-pop wheel-pop" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}>
-        <div className="te-tip-head">
-          <span><small>{title}</small><b aria-live="polite">{kind === "date" ? `${dayLabel(d)} ${year}` : h}</b>{sub && <small className="wheel-sub">{sub}</small>}</span>
-          <button type="button" className="cf-head-close" aria-label="Tanca sense desar" onClick={onClose}>✕</button>
-        </div>
+  return (
+    <WheelWindow title={title} sub={sub} value={kind === "date" ? `${dayLabel(d)} ${year}` : h} onDone={() => onDone(d, h)} onClose={onClose}>
         <div className={"te-roll" + (kind === "time" ? " two" : kind === "date" ? " date" : "")}>
           {kind === "date" ? (
             <>
@@ -169,10 +183,40 @@ export default function WheelPicker({ title, sub, kind, date = "", time = "", ba
           {more}
           {onClear && <button type="button" className="te-reset wheel-clear" onClick={() => { onClear(); onClose(); }}><Icon name="x" /><span>{clearLabel || (kind === "date" ? "Deixa-ho sense data" : "Deixa-ho sense hora")}</span></button>}
         </div>
-        <div className="te-sheet-foot"><button type="button" className="btn-save" onClick={() => { onDone(d, h); onClose(); }}>Fet</button></div>
+    </WheelWindow>
+  );
+}
+
+// L'inici i la fi d'una fase, en una sola finestra: una roda per a cada hora i,
+// al costat de la fi, +15'. Com es mouen l'una amb l'altra ho diu phase-times.
+export function SpanPicker({ title, start, end, side, suggest, onDone, onClose }: {
+  title: string; start: string; end: string; side: "start" | "end"; suggest?: string;
+  onDone: (start: string, end: string) => void; onClose: () => void;
+}) {
+  const [s, setS] = useState(() => openSpan(start, end, side, roundHour(suggest)));
+  const t = spanTimes(s), base = roundHour(suggest);
+  const at = (time: string) => wheelState("1970-01-01", time).min;
+  const half = (name: string, min: number | null, set: (min: number | null) => void, propose: () => number, by: (n: number) => void, extra?: ReactNode) => (
+    <div className="span-half" role="group" aria-label={name}>
+      <div className="span-head"><b>{name}</b>{extra}
+        {min !== null && <button type="button" className="span-x" title="Deixa-ho sense hora" aria-label={`${name}: deixa-ho sense hora`} onClick={() => set(null)}><Icon name="x" /></button>}
       </div>
-    </div>,
-    document.body,
+      {min === null ? <button type="button" className="span-add" onClick={() => set(propose())}><Icon name="clock" /><span>Posa-hi hora</span></button> : (
+        <div className="te-roll two">
+          <Wheel label={`${name}: hora`} pos={Math.floor(min / 60)} text={HOUR_TEXT} onStep={(n) => by(n * 60)} />
+          <Wheel label={`${name}: minuts`} pos={min} text={MINUTE_TEXT} onStep={by} />
+        </div>
+      )}
+    </div>
+  );
+  return (
+    <WheelWindow title={title} value={`${t.start || "--:--"} – ${t.end || "--:--"}`} sub={rsFormatDuration(t.start, t.end) || " "} onDone={() => onDone(t.start, t.end)} onClose={onClose}>
+      <div className="span-pair">
+        {half("Inici", s.start, (m) => setS((p) => spanStart(p, m)), () => s.end !== null ? s.end - 15 : at(base), (n) => setS((p) => spanStart(p, (p.start ?? 0) + n)))}
+        {half("Fi", s.end, (m) => setS((p) => spanEnd(p, m)), () => s.start !== null ? s.start + 15 : at(base), (n) => setS((p) => spanEnd(p, (p.end ?? 0) + n)),
+          <button type="button" className="rs-quarter" title="Un quart d'hora més" aria-label="Fi: un quart d'hora més" disabled={s.end === null && s.start === null} onClick={() => setS(spanLater)}>+15&apos;</button>)}
+      </div>
+    </WheelWindow>
   );
 }
 
@@ -182,7 +226,7 @@ type FieldProps = {
   className?: string; style?: CSSProperties; id?: string;
 };
 
-function FieldButton({ text, empty, title, className, style, id, onClick }: { text: string; empty: boolean; title: string; className?: string; style?: CSSProperties; id?: string; onClick: () => void }) {
+export function FieldButton({ text, empty, title, className, style, id, onClick }: { text: string; empty: boolean; title: string; className?: string; style?: CSSProperties; id?: string; onClick: () => void }) {
   return (
     <button type="button" id={id} className={(className || "field-input") + " wheel-field" + (empty ? " empty" : "")} style={style} aria-haspopup="dialog"
       aria-label={`${title}: ${empty ? "per posar" : text}`} onClick={onClick}>{text}</button>

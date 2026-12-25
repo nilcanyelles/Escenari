@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { Concert } from "@/lib/types";
+import { dietesIndex, shownMeals } from "@/lib/meals";
 import {
   type RouteSheet, type LlocItem, type ContactItem, type HospitalitatItem, type TecnicItem,
   normalizeRouteSheet, rsIsComplete, withLiveAddress, withLiveConcertStart, formatPhoneDisplay, rsFormatDuration, RS_SECTION_ICONS, RS_LLOC_ICONS, llocKind, isActuacioItem, venuePointOf, isParkingItem, isVehicleCount, parkingInfo,
@@ -242,7 +243,14 @@ export default function RouteSheetPreviewDoc({ concert }: { concert: Concert }) 
     </div>
   ) : null;
 
-  const hospLines = rs.hospitalitat.map((f, i) => <HotelLine key={i} it={f} navApp={navApp} />).filter((n) => n !== null);
+  // Els restaurants que ja tenen lloc, sota de Dietes: àpat, hora i on.
+  const meals = shownMeals(rs, navApp), dietes = dietesIndex(rs.hospitalitat);
+  const hospLines = rs.hospitalitat.flatMap((f, i) => [<HotelLine key={i} it={f} navApp={navApp} />, ...(i !== dietes ? [] : meals.map((m) => (
+    <div key={m.id} style={{ display: "flex", alignItems: "baseline", gap: 6, paddingLeft: 12 }}>
+      <span style={{ color: RS_LABEL_COLOR, fontWeight: 600, flex: "none" }}>{[m.name, m.time].filter(Boolean).join(" ")}</span>
+      <span style={{ color: RS_VALUE_COLOR }}>{m.href ? <a href={m.href} target="_blank" rel="noopener" title="Obre'l al mapa" style={{ color: "oklch(0.5 0.17 290)" }}>{m.value}</a> : m.value}</span>
+    </div>
+  )))]);
   const tecLines = rs.tecnic.map((f, i) => <TecnicLine key={i} it={f} />);
 
   const phases = withLiveConcertStart(rs.schedule, concert.exactTime).filter((ph) => ph.phase && (ph.start || ph.end));

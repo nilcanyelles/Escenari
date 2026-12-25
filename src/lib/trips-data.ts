@@ -5,6 +5,7 @@ import { geocodePlace } from "./geo-search";
 import { linkCoords } from "./maps-link";
 import { normalize } from "./text";
 import { getTeamPhotosAndIg } from "./person-profile";
+import { mealOf, mealsOffArrival, mealStops } from "./meals";
 import { defaultRouteSheet, isParkingItem, isPlaceItem, normalizeRouteSheet, venuePointOf, withLiveConcertStart, type RouteSheet, type RouteSheetDefaults } from "./route-sheet";
 import { geocodeCitiesCached, haversineKm, type LatLon } from "./geocode";
 import {
@@ -39,10 +40,11 @@ export function routeSheetArrival(rs: { schedule?: { phase?: string; start?: str
 
 // Horaris que ja tenen hora, els mateixos que ensenya el "dia de bolo": la del
 // concert és sempre l'hora exacta de la fitxa.
-function routeSheetSchedule(rs: Partial<RouteSheet> | null, c: { time: string; exactTime: string; kind: string }): TripPhase[] {
+export function routeSheetSchedule(rs: Partial<RouteSheet> | null, c: { time: string; exactTime: string; kind: string }): TripPhase[] {
   const own = Array.isArray(rs?.schedule) && rs.schedule.length ? rs.schedule : c.kind === "bolo" ? defaultRouteSheet(c).schedule : [];
-  return withLiveConcertStart(own, c.exactTime).filter((p) => p?.start)
-    .map((p) => ({ phase: String(p.phase || ""), start: String(p.start), end: String(p.end || ""), ...(p.highlight ? { highlight: true } : {}) }));
+  const off = mealsOffArrival(rs), skip = (phase: string) => { const m = mealOf(phase); return !!m && off.includes(m); };
+  return withLiveConcertStart(own, c.exactTime).filter((p) => p?.start && (p.phase || "").trim()) // sense nom, encara no surt enlloc
+    .map((p) => ({ phase: String(p.phase || ""), start: String(p.start), end: String(p.end || ""), ...(p.highlight ? { highlight: true } : {}), ...(skip(p.phase) ? { noArrival: true } : {}) }));
 }
 
 // Els llocs del full de ruta amb adreça: tots els de Lloc menys l'actuació
@@ -108,7 +110,7 @@ export async function getTripConcerts(bandId: string): Promise<TripConcert[]> {
   return concerts.rows.map((r) => ({
     id: r.id, bandId: r.band_id, date: dateStr(r.date), time: r.time || "", exactTime: r.exact_time || "",
     venue: r.venue || "", city: r.city || "", address: r.address || "", title: r.festa_entitat || "",
-    status: r.status, kind: r.kind || "bolo", arrival: routeSheetArrival(r.route_sheet), spots: routeSheetSpots(r.route_sheet), lloc: routeSheetLloc(r.route_sheet, band.rows[0]?.default_route_sheet || null, r.kind || "bolo"), hotel: routeSheetHotel(r.route_sheet),
+    status: r.status, kind: r.kind || "bolo", arrival: routeSheetArrival(r.route_sheet), spots: routeSheetSpots(r.route_sheet), lloc: routeSheetLloc(r.route_sheet, band.rows[0]?.default_route_sheet || null, r.kind || "bolo"), hotel: routeSheetHotel(r.route_sheet), meals: mealStops(r.route_sheet),
     schedule: routeSheetSchedule(r.route_sheet, { time: r.time || "", exactTime: r.exact_time || "", kind: r.kind || "bolo" }),
     people: concertPeople(b, {
       kind: r.kind || "bolo", invited: r.invited || [], attendance: r.attendance || {},
@@ -139,6 +141,8 @@ export async function getBandTrips(bandId: string, access: BandAccess): Promise<
   let tours = tourRes.rows.map((r) => ({ id: r.id, bandId: r.band_id, name: r.name }));
   let visibleConcerts = concerts;
   if (!canEdit) {
+    // Els restaurants només hi són per triar-los de destí.
+    for (const c of concerts) delete c.meals;
     // Els esdeveniments dels seus viatges i aquells on és convocat (encara
     // sense cap viatge: el bolo i els seus horaris es veuen igualment).
     const cIds = new Set(trips.flatMap((t) => [t.fromConcertId, t.toConcertId]));
@@ -155,7 +159,7 @@ export async function getBandTrips(bandId: string, access: BandAccess): Promise<
   const places: TripPlace[] = [];
   for (const t of [...all].reverse()) {
     for (const p of [...t.transports.flatMap((x) => [x.from, x.to]), t.toConcertId && !t.to.custom ? null : t.to]) {
-      if (p && isVerified(p) && !places.some((x) => x.name === p.name && x.address === p.address)) places.push({ ...p, custom: undefined });
+      if (p && isVerified(p) && !places.some((x) => x.name === p.name && x.address === p.address)) places.push({ ...p, custom: undefined, stay: undefined, goal: undefined });
     }
   }
   const lastBase = [...all].reverse().filter((t) => !t.fromConcertId)

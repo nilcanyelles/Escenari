@@ -32,6 +32,15 @@ export function formationSummary(f: Formation): string {
 // Editor d'una formació: pla d'escenari (mateix sistema de coordenades en %
 // que l'StageCanvas del rider) amb una paleta d'instruments del grup a la
 // dreta — arrossegar-ne un cap al pla hi afegeix una posició nova.
+// En tocar un instrument, va al primer lloc lliure: davant, al mig i darrere,
+// del centre cap enfora. Si tot és ple, al centre.
+function freeSpot(slots: FormationSlot[]): { x: number; y: number } {
+  for (const y of [68, 40, 14]) for (const x of [50, 28, 72, 10, 90]) {
+    if (!slots.some((s) => Math.abs(s.x - x) < 16 && Math.abs(s.y - y) < 20)) return { x, y };
+  }
+  return { x: 50, y: 45 };
+}
+
 export default function FormationEditor({ band, formation, onClose }: { band: Band; formation: Formation | null; onClose: () => void }) {
   const [name, setName] = useState(formation?.name || "Formació");
   const [preferred, setPreferred] = useState(formation?.preferred || false);
@@ -63,8 +72,8 @@ export default function FormationEditor({ band, formation, onClose }: { band: Ba
     };
   }
 
-  function addSlot(instrument: string, x = 50, y = 45) {
-    const slot: FormationSlot = { id: nextId(), instrument, x, y };
+  function addSlot(instrument: string, at = freeSpot(slots)) {
+    const slot: FormationSlot = { id: nextId(), instrument, ...at };
     setSlots((prev) => [...prev, slot]);
     setSelected(slot.id);
   }
@@ -125,7 +134,7 @@ export default function FormationEditor({ band, formation, onClose }: { band: Ba
 
         <div className="studio-stage">
           <div className="formation-palette">
-            <div className="t-dim" style={{ fontSize: 12, marginBottom: 6 }}>Arrossega un instrument al pla</div>
+            <div className="t-dim" style={{ fontSize: 12, marginBottom: 6 }}>Toca un instrument o arrossega&apos;l fins al pla</div>
             <div className="formation-palette-items">
               {palette.map((inst) => (
                 <button
@@ -164,7 +173,7 @@ export default function FormationEditor({ band, formation, onClose }: { band: Ba
               onDrop={(e) => {
                 e.preventDefault();
                 const inst = e.dataTransfer.getData("text/formation-instrument");
-                if (inst) { const { x, y } = dropCoords(e); addSlot(inst, x, y); }
+                if (inst) addSlot(inst, dropCoords(e));
               }}
               onPointerMove={onPointerMove}
               onPointerUp={() => { dragRef.current = null; }}
@@ -185,7 +194,7 @@ export default function FormationEditor({ band, formation, onClose }: { band: Ba
                 </div>
               ))}
               {slots.length === 0 && (
-                <div className="sp-empty">Arrossega instruments de la paleta fins al pla (o fes-hi clic)</div>
+                <div className="sp-empty">Aquí es van col·locant els instruments</div>
               )}
             </div>
           </div>

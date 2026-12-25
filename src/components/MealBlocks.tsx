@@ -1,0 +1,129 @@
+"use client";
+
+import { useState } from "react";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import Icon from "@/components/Icon";
+import { ArrangedByToggle, CheckedAddressField, HospRow, MapsCheckButton, TimePairInput, type VenueResult } from "@/components/RouteSheetFields";
+import type { ReadMapsLink } from "@/components/useMapsLink";
+import usePhone from "@/components/usePhone";
+import { MEAL_HOURS, MEAL_NAMES, MEALS, mealOf, mealsFromSchedule, mealTime, newMeal, patchOwned, type MealKind, type MealPlace } from "@/lib/meals";
+import type { HospitalitatItem, ScheduleItem } from "@/lib/route-sheet";
+
+export type MealContext = {
+  schedule: ScheduleItem[];
+  onTime: (meal: MealKind, time: string) => void; // l'inici de la fase d'Horaris
+  canTime?: boolean; // un promotor sense accés a Horaris veu l'hora i no la canvia
+  promoter?: boolean; // el que porta el grup, només el nom
+  arrival?: boolean; // cap «Arribada» als horaris: cada àpat pot comptar-hi o no
+  addressSearchAction: (query: string) => Promise<VenueResult[]>;
+  mapsLinkAction?: ReadMapsLink;
+};
+
+// La fila de Dietes, amb els restaurants a sota quan n'hi ha. La fan servir igual
+// la fitxa i el formulari del promotor.
+export function DietesRow({ ctx, item, onChange, ...row }: Parameters<typeof HospRow>[0] & { ctx: MealContext }) {
+  const meals = item.meals || [];
+  const change = (patch: Partial<HospitalitatItem>) => {
+    const on = patch.included === true && item.included !== true ? mealsFromSchedule(ctx.schedule, meals) : meals;
+    onChange(on.length > meals.length ? { ...patch, meals: on } : patch);
+  };
+  // El promotor no pot treure una fila que té restaurants del grup.
+  const locked = ctx.promoter && meals.some((m) => m.arrangedBy === "grup");
+  return (
+    <HospRow {...row} item={item} onChange={change} locked={locked}>
+      {item.included === true && (
+        <div className="rs-meals">
+          {meals.map((m) => (
+            <MealCard key={m.id} meal={m} ctx={ctx} used={meals.flatMap((x) => (x.meal && x.id !== m.id ? [x.meal] : []))}
+              onChange={(patch) => onChange({ meals: meals.map((x) => (x.id === m.id ? patchOwned(x, patch) : x)) })}
+              onRemove={() => onChange({ meals: meals.filter((x) => x.id !== m.id) })} />
+          ))}
+          {meals.length < MEALS.length && (
+            <button type="button" className="rs-meal-add" onClick={() => onChange({ meals: [...meals, newMeal(ctx.schedule, meals)] })}><span aria-hidden="true">+</span> Afegir restaurant</button>
+          )}
+        </div>
+      )}
+    </HospRow>
+  );
+}
+
+function MealCard({ meal: m, ctx, used, onChange, onRemove }: { meal: MealPlace; ctx: MealContext; used: MealKind[]; onChange: (patch: Partial<MealPlace>) => void; onRemove: () => void }) {
+  const [asking, setAsking] = useState(false);
+  const name = m.meal ? MEAL_NAMES[m.meal] : "Restaurant", place = m.value.trim(), address = (m.location || "").trim();
+  const time = mealTime(ctx.schedule, m.meal);
+  const restricted = !!ctx.promoter && m.arrangedBy === "grup";
+  const arrival = !!ctx.arrival && !!time;
+  const by = <div className="cd-f"><span className="cd-flabel">A càrrec de</span><div className="rs-hotel-ctl"><ArrangedByToggle value={m.arrangedBy} onChange={(v) => onChange({ arrangedBy: v })} /></div></div>;
+  return (
+    <div className="rs-meal" role="group" aria-label={place ? `${name}: ${place}` : name}>
+      <div className="rs-meal-head">
+        <Icon name="utensils" /><b>{name}</b>
+        {!restricted && <button type="button" className="rs-param-btn danger" aria-label={`Elimina el restaurant${m.meal ? ` del ${name.toLowerCase()}` : ""}`} title="Elimina el restaurant" onClick={() => (place ? setAsking(true) : onRemove())}><Icon name="trash" size={15} /></button>}
+      </div>
+      {restricted ? (
+        <div className="rs-hotel-fields">
+          <div className="cd-f wide"><span className="cd-flabel">Lloc</span><div className="rs-hotel-ctl">{place || "Encara per decidir"}</div></div>
+          {by}
+        </div>
+      ) : (
+        <div className="rs-hotel-fields">
+          <div className="cd-f wide">
+            <span className="cd-flabel">Lloc</span>
+            <CheckedAddressField
+              value={m.value} verified={!!address && typeof m.lat === "number" && typeof m.lon === "number"} placeholder="Restaurant, adreça o text"
+              searchAction={ctx.addressSearchAction} linkAction={ctx.mapsLinkAction}
+              okText={address && address !== place ? `Adreça comprovada: ${address}` : "Adreça comprovada"}
+              onText={(v) => onChange({ value: v, location: undefined, lat: undefined, lon: undefined, placeId: undefined, ...(v.trim() ? {} : { asText: undefined }) })}
+              onPick={(p) => onChange({ value: (p.name || "").trim() || p.address, location: p.address, lat: p.lat, lon: p.lon, placeId: p.placeId, asText: undefined })}
+              asText={!!m.asText} onAsText={() => onChange({ asText: true })}
+              after={m.asText ? undefined : <MapsCheckButton query={address || place} at={address ? m : null} />}
+            />
+          </div>
+          <div className="cd-f wide">
+            <span className="cd-flabel">Àpat</span>
+            <div className="rs-hotel-ctl rs-meal-kinds">
+              {MEALS.map((k) => (
+                <button key={k} type="button" className={"rs-arranged-btn" + (m.meal === k ? " active" : "")} aria-pressed={m.meal === k} disabled={used.includes(k)}
+                  title={used.includes(k) ? "Aquest àpat ja té restaurant" : undefined} onClick={() => onChange({ meal: m.meal === k ? undefined : k })}>{MEAL_NAMES[k]}</button>
+              ))}
+            </div>
+          </div>
+          <div className={"cd-f" + (arrival ? " wide" : "")}>
+            <span className="cd-flabel">Hora</span>
+            <div className="rs-hotel-ctl">
+              {!m.meal ? <span className="rs-meal-wait">Tria l&apos;àpat</span>
+                : ctx.canTime === false ? <span className="rs-meal-wait">{time || "Encara per decidir"}</span>
+                : <MealTime key={m.meal} name={name} suggest={MEAL_HOURS[m.meal]} value={time} onChange={(v) => ctx.onTime(m.meal!, v)} />}
+              {arrival && (
+                <button type="button" className={"rs-meal-arrival" + (m.noArrival ? "" : " on")} aria-pressed={!m.noArrival}
+                  title={m.noArrival ? "L'hora d'arribada surt de la primera altra cosa dels horaris" : "Si és el primer dels horaris, s'hi arriba abans d'aquest àpat"}
+                  onClick={() => onChange({ noArrival: m.noArrival ? undefined : true })}><Icon name={m.noArrival ? "x" : "check"} /> Compta per a l&apos;arribada</button>
+              )}
+            </div>
+          </div>
+          {by}
+        </div>
+      )}
+      {asking && (
+        <ConfirmDialog title="Eliminar el restaurant" confirmLabel="Eliminar el restaurant"
+          message={<>S&apos;esborrarà «{place}».{m.meal && ctx.schedule.some((p) => mealOf(p.phase) === m.meal) ? ` La fase «${name}» dels horaris es queda com està.` : ""}</>}
+          onCancel={() => setAsking(false)} onConfirm={() => { setAsking(false); onRemove(); }} />
+      )}
+    </div>
+  );
+}
+
+// L'hora d'un àpat. A l'ordinador es desa en sortir de la casella: mentre
+// s'escriu, encara no se sap a quin lloc dels horaris va la fase.
+function MealTime({ name, value, suggest, onChange }: { name: string; value: string; suggest: string; onChange: (v: string) => void }) {
+  const phone = usePhone();
+  const [draft, setDraft] = useState<string | null>(null);
+  if (phone) return <TimePairInput title={`Hora: ${name.toLowerCase()}`} suggest={suggest} value={value} onChange={onChange} />;
+  const done = () => { if (draft !== null && draft !== value) onChange(draft); setDraft(null); };
+  return (
+    <div className="rs-time-pair">
+      <input type="time" className="field-input rs-time-box" title={`Hora: ${name.toLowerCase()}`} aria-label={`Hora: ${name.toLowerCase()}`} value={draft ?? value}
+        onChange={(e) => setDraft(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === "Enter") done(); }} />
+    </div>
+  );
+}

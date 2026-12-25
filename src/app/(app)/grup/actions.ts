@@ -286,19 +286,6 @@ export async function setShowFeesAction(bandId: string, show: boolean) {
   revalidatePath("/artista");
 }
 
-// Percentatges de repartiment del caixet predeterminats del grup (nom -> %):
-// es fan servir per omplir el repartiment dels concerts que encara no en
-// tinguin cap de desat.
-export async function saveDefaultPayoutSplitAction(bandId: string, split: Record<string, number>) {
-  const { workspaceId } = await requireBandAccess(bandId, "admin");
-  await db().query(
-    "update bands set default_payout_split=$1 where id=$2 and workspace_id=$3",
-    [JSON.stringify(split || {}), bandId, workspaceId]
-  );
-  revalidatePath("/concerts");
-  revalidatePath("/grup");
-}
-
 // Desa una secció del full de ruta com a plantilla predeterminada del grup
 // (només les seves "opcions" — etiquetes/fases/càrrecs i interruptors — mai
 // detalls ni enllaços concrets, que ja s'han retallat abans de cridar això).

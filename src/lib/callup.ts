@@ -1,11 +1,13 @@
 import { bandRoster } from "./roster";
+import { instrumentsFor } from "./tags";
 import { normalize } from "./text";
 import type { FormationSlot, Person } from "./types";
 
-// Qui està convocat a un bolo. Quan hi ha una formació triada i algú
-// assignat a alguna plaça, els músics que no en tenen cap queden fora de la
-// convocatòria; el crew no va per places i no es toca. Tot el que depèn de
-// qui hi va (recomptes, desplaçaments, repartiment...) surt d'aquí.
+// Qui està convocat a un bolo. Amb una formació triada, un músic hi és mentre
+// tingui plaça o en pugui ocupar alguna de lliure: d'entrada queden fora els
+// que no toquen cap instrument de la formació i, a mesura que s'omple, els que
+// sobren. El crew no va per places i no es toca. Tot el que depèn de qui hi va
+// (recomptes, desplaçaments, repartiment...) surt d'aquí.
 //
 // convocatoriaExcluded: true = fora; false = tornat a posar a mà encara que no
 // tingui plaça; sense valor = el que toqui segons la formació.
@@ -22,37 +24,42 @@ export function slotPeople(slots: Slots, assignments: Assignments): { name: stri
   return (slots || []).map((s) => ({ name: ((assignments || {})[s.id] || "").trim(), instrument: s.instrument })).filter((s) => s.name);
 }
 
+// Si la formació deixa fora aquest músic: no hi té plaça ni en queda cap de
+// lliure d'un instrument seu.
+export function leftOut(m: Person, slots: Slots, assignments: Assignments): boolean {
+  if (!slots?.length || slotPeople(slots, assignments).some((s) => same(s.name, m.name))) return false;
+  const open = slots.filter((s) => !((assignments || {})[s.id] || "").trim());
+  return !instrumentsFor(m).some((i) => open.some((s) => same(s.instrument, i)));
+}
+
 // Els noms que queden fora de la convocatòria.
 export function excludedNames(team: Team, excluded: Excluded | null | undefined, slots: Slots, assignments: Assignments): Excluded {
   const out: Excluded = {};
   Object.entries(excluded || {}).forEach(([n, v]) => { if (v) out[n] = true; });
-  const inSlots = slotPeople(slots, assignments);
-  if (inSlots.length) {
-    (team?.members || []).forEach((m) => {
-      if ((excluded || {})[m.name] === undefined && !inSlots.some((s) => same(s.name, m.name))) out[m.name] = true;
-    });
-  }
+  (team?.members || []).forEach((m) => { if ((excluded || {})[m.name] === undefined && leftOut(m, slots, assignments)) out[m.name] = true; });
   return out;
 }
 
-// El que s'ha de desar quan canvia la formació o qui hi toca. En quedar-se
-// sense ningú assignat, tots els músics tornen a estar convocats.
-export function excludedAfterFormation(team: Team, excluded: Excluded, slots: Slots, before: Assignments, after: Assignments): Excluded {
+// El que s'ha de desar quan canvia la formació o qui hi toca. Qui havia quedat
+// fora perquè no hi cabia torna si s'allibera una plaça seva; qui s'ha tret a
+// mà (n'hi hauria hagut lloc) continua fora. En treure la formació, tothom torna.
+type Formation = { slots: Slots; assignments: Assignments };
+export function excludedAfterFormation(team: Team, excluded: Excluded, before: Formation, after: Formation): Excluded {
   const next = { ...excluded };
-  const inSlots = slotPeople(slots, after);
-  const had = Object.values(before || {}).some(Boolean);
+  const inSlots = slotPeople(after.slots, after.assignments);
+  const had = slotPeople(before.slots, before.assignments).length > 0;
   (team?.members || []).forEach((m) => {
-    if (inSlots.length) {
-      if (inSlots.some((s) => same(s.name, m.name))) delete next[m.name];
-      else if (next[m.name] !== false) next[m.name] = true;
-    } else if (had) delete next[m.name];
+    const was = leftOut(m, before.slots, before.assignments), now = leftOut(m, after.slots, after.assignments);
+    if (inSlots.some((s) => same(s.name, m.name)) || (!after.slots?.length && (had || was))) delete next[m.name];
+    else if (next[m.name] === undefined) { if (now) next[m.name] = true; }
+    else if (next[m.name] && was && !now) delete next[m.name];
   });
   return next;
 }
 
-// Quanta gent és la convocatòria: els convocats, els de fora del grup que
-// ocupen una plaça i les places que encara són buides. Mentre no s'ha triat
-// ningú per a la formació, encara hi són tots.
+// Quanta gent és la convocatòria. Amb una formació triada, dels músics són les
+// seves places, plenes o buides (no tots els que encara en podrien ocupar una),
+// i qui s'hi ha tornat a posar a mà sense tenir-ne.
 export function callupSize(team: Team, excluded: Excluded | null | undefined, slots: Slots, assignments: Assignments): { music: number; crew: number; total: number } {
   const members = bandRoster({ members: team?.members || [], crew: [] });
   const roster = bandRoster({ members: team?.members || [], crew: team?.crew || [] });
@@ -60,9 +67,39 @@ export function callupSize(team: Team, excluded: Excluded | null | undefined, sl
   const inSlots = slotPeople(slots, assignments);
   const outsiders = new Set(inSlots.filter((s) => !roster.some((p) => same(p.name, s.name))).map((s) => normalize(s.name))).size;
   const crew = roster.slice(members.length).filter((p) => !out[p.name]).length;
-  const empty = inSlots.length ? (slots || []).length - inSlots.length : 0;
-  const music = members.filter((p) => !out[p.name]).length + outsiders + empty;
+  const places = (slots || []).length;
+  const placed = (p: Person) => inSlots.some((s) => same(s.name, p.name));
+  const called = members.filter((p) => !out[p.name] && (!places || placed(p) || (excluded || {})[p.name] === false)).length;
+  const music = called + outsiders + (places - inSlots.length);
   return { music, crew, total: music + crew };
+}
+
+// Qui ha dit que hi va, només dels convocats. Mentre queden places buides hi
+// compten tots els que encara en poden ocupar una, i per això poden ser més que
+// la convocatòria («6/5»); qui queda desconvocat deixa de comptar.
+export function confirmedPeople(team: Team, attendance: Record<string, string> | null | undefined, excluded: Excluded | null | undefined, slots: Slots, assignments: Assignments): { music: string[]; crew: string[]; all: string[] } {
+  const members = bandRoster({ members: team?.members || [], crew: [] });
+  const out = excludedNames(team, excluded, slots, assignments);
+  const yes = (name: string) => (attendance || {})[name] === "yes";
+  const music = members.filter((p) => yes(p.name) && !out[p.name]).map((p) => p.name);
+  const crew = bandRoster({ members: team?.members || [], crew: team?.crew || [] }).slice(members.length).filter((p) => yes(p.name) && !out[p.name]).map((p) => p.name);
+  return { music, crew, all: [...music, ...crew] };
+}
+
+// Els comptadors de la convocatòria: quants han dit que sí i quants n'hi ha
+// d'anar, dels músics («4/5») i del crew («0/3»). El de dalt és la suma («4/8»).
+export function callupCount(team: Team, attendance: Record<string, string> | null | undefined, excluded: Excluded | null | undefined, slots: Slots, assignments: Assignments): { yes: number; no: number; total: number; music: { yes: number; total: number }; crew: { yes: number; total: number } } {
+  const size = callupSize(team, excluded, slots, assignments);
+  const confirmed = confirmedPeople(team, attendance, excluded, slots, assignments);
+  const out = excludedNames(team, excluded, slots, assignments);
+  const roster = bandRoster({ members: team?.members || [], crew: team?.crew || [] });
+  return {
+    yes: confirmed.all.length,
+    no: roster.filter((p) => !out[p.name] && (attendance || {})[p.name] === "no").length,
+    total: size.total,
+    music: { yes: confirmed.music.length, total: size.music },
+    crew: { yes: confirmed.crew.length, total: size.crew },
+  };
 }
 
 // Qui hi va de veritat, amb què hi fa: primer els de la formació, després la

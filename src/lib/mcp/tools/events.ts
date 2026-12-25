@@ -7,6 +7,7 @@ import "server-only";
 import * as z from "zod";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { db } from "../../db";
+import { dietesIndex, shownMeals } from "../../meals";
 import { rsItemHasContent, type RouteSheet } from "../../route-sheet";
 import {
   createEventAction, deleteConcertAction, saveConcertAction, setConcertPaidAction, setConcertStatusAction, type SaveConcertInput,
@@ -84,13 +85,14 @@ function routeSheetOf(e: EventRow, g: GroupAccess): Record<string, unknown> | un
   const live = { address: e.address, exactTime: e.exactTime };
   const pick = <K extends keyof RouteSheet>(section: K) =>
     ((rs[section] || []) as unknown[]).filter((it) => rsItemHasContent(section, it, live)) as Record<string, unknown>[];
+  const dietes = rs.hospitalitat?.[dietesIndex(rs.hospitalitat)] as unknown;
   const out = nonEmpty({
     place: pick("lloc").map((i) => nonEmpty({ label: i.label, value: i.value, plates: i.plates, link: i.link })),
     schedule: pick("schedule").map((i) => nonEmpty({ phase: i.phase, start: i.start, end: i.end, highlighted: i.highlight ? true : undefined })),
     contacts: can.contacts(g) ? pick("contacts").map((i) => nonEmpty({ role: i.role, name: i.name, phone: i.phone, company: i.company })) : undefined,
     hospitality: pick("hospitalitat").map((i) => nonEmpty({
       label: i.label, value: i.value, included: i.included, phone: i.phone, location: i.location, check_in: i.checkIn, check_out: i.checkOut,
-      arranged_by: i.arrangedBy,
+      arranged_by: i.arrangedBy, restaurants: i === dietes ? shownMeals(rs).map((m) => nonEmpty({ meal: m.name, time: m.time, place: m.value, map: m.href })) : undefined,
     })),
     technical: pick("tecnic").map((i) => nonEmpty({ label: i.label, value: i.value, included: i.included, status: i.status })),
   });

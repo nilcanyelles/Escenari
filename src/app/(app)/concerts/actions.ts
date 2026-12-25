@@ -13,6 +13,7 @@ import { cleanVenuePoint, keepHotelStay, type VenuePoint } from "@/lib/route-she
 import type { ImportedConcert } from "@/lib/concert-import";
 import { geocodeCitiesCached, normalizeForMatch } from "@/lib/geocode";
 import { autoCreateShareLinkForConcert } from "@/app/(app)/concerts/share-actions";
+import { moveRecipientsWithContact } from "@/lib/share-data";
 import { uploadFileBlob } from "@/lib/blob-storage";
 
 // Utilitats de cerca/geocodificació (Photon, Google Places, Overpass): no
@@ -150,6 +151,7 @@ export async function saveConcertAction(data: SaveConcertInput) {
   const canAnnounce = data.canAnnounce === "yes" || data.canAnnounce === "no" ? data.canAnnounce : "";
   const announceAfter = data.announceAfter || "";
   const ticketType = data.ticketType === "pagament" ? "pagament" : data.ticketType === "gratuit" ? "gratuit" : "";
+  const oldContact = data.id ? (await pool.query("select contact from concerts where id=$1 and workspace_id=$2", [id, workspaceId])).rows[0]?.contact : null;
   await pool.query(
     `insert into concerts (id, date, time, exact_time, venue, city, address, festa_entitat, band_id, band_name, tags, status, amount, attendance, substitutes, substitute_confirmed, no_substitute, convocatoria_excluded, contact, can_announce, announce_after, ticket_type, workspace_id, formation_id, formation_assignments)
      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)
@@ -185,8 +187,9 @@ export async function saveConcertAction(data: SaveConcertInput) {
   }
 
   // Concert nou (mai en edicions): l'enllaç de regidor ja hi és, amb el
-  // contacte d'aquí mateix com a destinatari inicial — es pot canviar
-  // després amb "Envia-ho a un altre contacte" a Comparteix.
+  // contacte d'aquí mateix com a destinatari. Si després el contacte canvia,
+  // l'enllaç el segueix, tret que algú n'hagi posat un altre a mà.
+  if (data.id && data.contact) await moveRecipientsWithContact(id, workspaceId, oldContact, contact);
   if (!data.id) {
     await autoCreateShareLinkForConcert({ concertId: id, workspaceId, date: data.date, recipientName: contact.name, recipientEmail: contact.email });
   }
@@ -237,44 +240,6 @@ export async function saveRouteSheetAction(concertId: string, routeSheet: unknow
   if (contacts) await syncRouteSheetContactsToContacts(workspaceId, contacts);
   revalidateAll();
   revalidatePath("/contactes");
-}
-
-// Recordatori d'assistència: correu als membres vinculats que encara no han
-// dit ni sí ni no a un bolo.
-// "names": els convocats tal com es veuen a la fitxa (pot tenir canvis sense
-// desar). Qui és fora de la convocatòria no rep mai el recordatori.
-export async function nudgeAttendanceAction(concertId: string, names?: string[]): Promise<{ ok: boolean; sent?: number; error?: string }> {
-  const { workspaceId } = await requireConcertAccess(concertId, "admin");
-  const { emailConfigured, sendEmail } = await import("@/lib/email");
-  if (!emailConfigured()) return { ok: false, error: "Configura RESEND_API_KEY per enviar correus" };
-  const { rows } = await db().query(
-    `select c.date, c.time, c.city, c.venue, c.band_name, c.attendance, c.convocatoria_excluded, bm.member_name, p.email
-     from concerts c
-     join band_members bm on bm.band_id = c.band_id
-     join profiles p on p.clerk_user_id = bm.clerk_user_id
-     where c.id=$1 and c.workspace_id=$2 and p.email <> ''`,
-    [concertId, workspaceId]
-  );
-  let sent = 0;
-  for (const r of rows) {
-    const answer = (r.attendance || {})[r.member_name];
-    if (answer === "yes" || answer === "no") continue;
-    if (names ? !names.includes(r.member_name) : (r.convocatoria_excluded || {})[r.member_name]) continue;
-    const dateStr = typeof r.date === "string" ? r.date.slice(0, 10) : r.date.toISOString().slice(0, 10);
-    const res = await sendEmail({
-      to: r.email,
-      subject: `Pots venir al bolo de ${r.band_name} el ${dateStr}?`,
-      html: `
-        <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; background: #12101f; color: #f5f4fa; padding: 28px; border-radius: 16px;">
-          <div style="letter-spacing: 4px; font-size: 12px; color: #a99df5; margin-bottom: 18px;">ESCENARI</div>
-          <h2 style="margin: 0 0 6px; font-size: 18px;">Encara no has confirmat</h2>
-          <p style="color: #b9b5cc; margin: 0 0 16px;">${r.band_name} · ${dateStr}${r.time ? " · " + r.time + "h" : ""}${r.city ? " · " + r.city : ""}</p>
-          <p style="color: #d9d6e8;">Entra a Escenari i digues si hi seràs — el gestor necessita tancar la formació.</p>
-        </div>`,
-    });
-    if (res.ok) sent++;
-  }
-  return { ok: true, sent };
 }
 
 // Importació ràpida de bolos passats o futurs: una línia per concert,
