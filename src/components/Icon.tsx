@@ -59,6 +59,10 @@ const PATHS = {
   utensils: <><path d="M3 2v7c0 1.100 0.900 2 2 2h4a2 2 0 0 0 2-2V2" /><path d="M7 2v20" /><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.100 0.900 2 2 2h3Zm0 0v7" /></>,
   refresh: <><path d="M21 3v6h-6" /><path d="M20.500 9A9 9 0 1 0 21 13.500" /></>,
   external: <><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><path d="M15 3h6v6" /><path d="M10 14L21 3" /></>,
+  plus: <><path d="M12 5v14" /><path d="M5 12h14" /></>,
+  star: <path d="M12 2l3.090 6.630 6.910 .610-5.500 4.730L18.180 21 12 17.270 5.820 21l1.680-7.030L2 9.240l6.910-.610z" />,
+  printer: <><path d="M6 9V2h12v7" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect x="6" y="14" width="12" height="8" /></>,
+  exit: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="M16 17l5-5-5-5" /><path d="M21 12H9" /></>,
   edit: <><path d="M12 20h9" /><path d="M16.500 3.500a2.120 2.120 0 0 1 3 3L7 19l-4 1 1-4z" /></>,
 } as const;
 
