@@ -62,6 +62,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <ThemeSync theme={theme} />
           <InstrumentRegistry items={customInstruments} />
           {children}
+          {/* LLM Manager feedback mode: a small Feedback button, clients sign in through their portal */}
+          <script dangerouslySetInnerHTML={{ __html: `(function(){try{var k="lm_fb",m=location.hash.match(/lm_fb=([\\w.-]+)/);if(m){sessionStorage.setItem(k,m[1]);localStorage.setItem(k,m[1]);history.replaceState(history.state,"",location.pathname+location.search)}}catch(e){}var s=document.createElement("script");s.src="https://adriallm.com/widget.js";s.async=true;document.head.appendChild(s)})();` }} />
         </body>
       </html>
     </ClerkProvider>
