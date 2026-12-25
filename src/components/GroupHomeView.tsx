@@ -5,18 +5,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { Band, Concert } from "@/lib/types";
-import { formatDate } from "@/lib/format";
-import { personPhotoDataUri, personPhotoDataUriColored, instrumentsFor, instrumentIconFor } from "@/lib/tags";
 import type { LinkedMember, BackupRequest } from "@/lib/group-data";
 import type { Rider, Setlist, BandEditor } from "@/lib/material-types";
 import type { Song, BandFile } from "@/lib/songs";
-import { saveBandBackupsAction, saveBandVehiclesAction, setBackupRequestStatusAction, respondBackupApplicationAction, addBandPersonAction, removeBandPersonAction, moveMemberToBackupsAction, invitePersonAction, setMemberPermAction, type BackupPerson } from "@/app/(app)/grup/actions";
 import { openBandPublicPageAction } from "@/app/g/actions";
 import { generateJoinCodeAction } from "@/app/(app)/grups/actions";
 import { leaveBandAction } from "@/app/(artist)/actions";
 import ConfirmDialog from "@/components/ConfirmDialog";
-import { memberPerms, PERM_LABELS, DEFAULT_PERMS, ALL_PERMS } from "@/lib/perms";
-import VerifiedTick from "@/components/VerifiedTick";
+import { memberPerms, DEFAULT_PERMS, ALL_PERMS } from "@/lib/perms";
 import type { MemberPerms, Vehicle, SocialStats, Formation, Contact } from "@/lib/types";
 import type { ContactInteraction } from "@/lib/contacts-data";
 import ContactesView from "@/components/ContactesView";
@@ -31,12 +27,7 @@ import { RidersPanel, SetlistsPanel } from "@/components/MaterialPanels";
 import SetlistEditor from "@/components/SetlistEditor";
 import { setConcertMaterialAction } from "@/app/(app)/grup/material-actions";
 import SongsPanel from "@/components/SongsPanel";
-import InstrumentPicker from "@/components/InstrumentPicker";
 import { normalize } from "@/lib/text";
-import { bandColor } from "@/lib/tags";
-import type { Person } from "@/lib/types";
-import { openPersonProfileAction } from "@/app/p/profile-actions";
-import DeleteButton from "@/components/DeleteButton";
 
 function SetlistIcon() {
   return (

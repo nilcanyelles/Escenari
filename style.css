@@ -313,7 +313,6 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
 .card-value { font-family: 'Space Grotesk', sans-serif; font-size: 28px; font-weight: 600; margin-top: 6px; }
 .panel { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
 .panel-title { font-size: 13px; font-weight: 600; margin-bottom: 16px; }
-.panel-title-count { font-weight: 400; color: var(--text-faint); font-size: 12px; }
 .panel-header-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 .panel-header-row .panel-title { margin-bottom: 0; }
 .panel-icon-btn {
@@ -1423,8 +1422,7 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .glow .concerts-filterbar,
 .glow .grups-filterbar,
 .glow .db-filterbar,
-.glow .facturacio-filterbar,
-.glow .contactes-filterbar {
+.glow .facturacio-filterbar {
   background: oklch(1 0 0 / 0.04); border: 1px solid oklch(1 0 0 / 0.09);
   -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
   border-radius: 999px; padding: 8px 8px 8px 20px; margin-bottom: 20px;
@@ -1432,15 +1430,13 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .glow .concerts-filterbar .input,
 .glow .grups-filterbar .input,
 .glow .db-filterbar .input,
-.glow .facturacio-filterbar .input,
-.glow .contactes-filterbar .input {
+.glow .facturacio-filterbar .input {
   background: transparent; border: none; color: var(--text); padding: 8px 10px;
 }
 .glow .concerts-filterbar .input.search,
 .glow .grups-filterbar .input.search,
 .glow .db-filterbar .input.search,
-.glow .facturacio-filterbar .input.search,
-.glow .contactes-filterbar .input.search { min-width: 200px; }
+.glow .facturacio-filterbar .input.search { min-width: 200px; }
 .glow .input:focus, .glow select.input:focus { outline: none; }
 .glow select.input {
   background: oklch(1 0 0 / 0.05); border: 1px solid oklch(1 0 0 / 0.1); border-radius: 999px;
@@ -1560,10 +1556,9 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 @media (max-width: 640px) {
   .glow-blooms { height: 320px; }
   .glow .concerts-filterbar,
-  .glow .grups-filterbar,
-  .glow .db-filterbar,
-  .glow .facturacio-filterbar,
-  .glow .contactes-filterbar { border-radius: 20px; padding: 10px; }
+.glow .grups-filterbar,
+.glow .db-filterbar,
+.glow .facturacio-filterbar { border-radius: 20px; padding: 10px; }
 }
 
 /* ---------- AUTH (Clerk) ---------- */
@@ -2348,50 +2343,8 @@ img:is([src$="/gralla.png"], [src$="/dolcaina.png"], [src$="/tarota.png"], [src$
   -webkit-mask: var(--alert) center / contain no-repeat; mask: var(--alert) center / contain no-repeat;
 }
 
-/* Músics i crew (Equip): dues columnes a l'escriptori (músics a l'esquerra;
-   crew i, a sota amb la mateixa amplada, els suplents de confiança a la
-   dreta), una de sola al mòbil — vegeu .backup-row, el mateix format de
-   fila que els suplents. */
-.team-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
-.team-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-@media (max-width: 900px) {
-  .team-cols { grid-template-columns: 1fr; }
-}
-.backup-list { display: flex; flex-direction: column; gap: 8px; }
-.backup-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  background: var(--bg-card-2);
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius-sm);
-  padding: 8px 12px;
-}
+/* La cara d'algú en una fila (suplents, qui ve...). */
 .backup-photo { width: 36px; height: 36px; border-radius: 10px; }
-.backup-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-/* Fa clicable la foto+nom d'un suplent o candidat per obrir-ne el perfil,
-   sense interferir amb els botons d'acció (treure, acceptar, rebutjar) que
-   són germans, no fills. */
-.backup-row-click {
-  flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px;
-  background: none; border: none; padding: 0; margin: 0; text-align: left; cursor: pointer; font: inherit; color: inherit;
-}
-.backup-add-form { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
-.backup-add-form .field-input { width: 200px; }
-
-.backup-request-list { display: flex; flex-direction: column; gap: 12px; }
-.backup-request-card {
-  background: var(--bg-card-2);
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius-sm);
-  padding: 14px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.backup-request-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.backup-apps { display: flex; flex-direction: column; gap: 8px; }
-.backup-app-row { display: flex; align-items: center; gap: 12px; }
 
 .group-upcoming-list { display: flex; flex-direction: column; }
 .group-upcoming-row {
@@ -2890,30 +2843,6 @@ img:is([src$="/gralla.png"], [src$="/dolcaina.png"], [src$="/tarota.png"], [src$
 
 /* ============ Riders i setlists ============ */
 .group-tabs { align-self: flex-start; }
-
-.material-list { display: flex; flex-direction: column; gap: 10px; }
-.material-card {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
-  background: var(--bg-card-2);
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius-sm);
-  padding: 12px 16px;
-}
-.material-card-icon {
-  width: 40px; height: 40px;
-  border-radius: 11px;
-  background: oklch(0.68 0.19 290 / 0.14);
-  display: inline-flex; align-items: center; justify-content: center;
-  font-size: 18px;
-  flex-shrink: 0;
-  overflow: hidden;
-}
-.material-card-icon img { width: 100%; height: 100%; object-fit: cover; }
-.material-card-main { flex: 1; min-width: 160px; display: flex; flex-direction: column; gap: 3px; }
-.material-card-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
 .access-box-title { font-size: 13px; font-weight: 600; color: var(--text-dim); margin-bottom: 10px; }
 .access-box-list { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -3736,7 +3665,6 @@ img:is([src$="/gralla.png"], [src$="/dolcaina.png"], [src$="/tarota.png"], [src$
 
 /* Repertori */
 .song-cols { grid-template-columns: 2fr 1.2fr 0.5fr 0.5fr 0.6fr 0.6fr 34px; }
-.song-chord-badge { margin-left: 7px; color: var(--accent-text); font-size: 12px; }
 .song-editor { max-width: 820px; width: min(820px, 96vw); max-height: 92vh; display: flex; flex-direction: column; }
 .song-editor-body { overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding: 4px 2px 10px; }
 .song-meta-row { display: flex; gap: 12px; flex-wrap: wrap; }
@@ -3803,14 +3731,6 @@ img:is([src$="/gralla.png"], [src$="/dolcaina.png"], [src$="/tarota.png"], [src$
 .settle-pending { margin-left: auto; font-size: 13px; font-weight: 700; }
 
 /* Seguiments de contactes */
-.followup-list, .followup-history { display: flex; flex-direction: column; gap: 6px; }
-.followup-row {
-  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-  background: var(--bg-card-2); border: 1px solid var(--border-soft);
-  border-radius: var(--radius-sm); padding: 7px 12px;
-}
-.followup-row.due { border-color: oklch(0.78 0.15 80 / 0.5); background: oklch(0.78 0.15 80 / 0.07); }
-.followup-date { font-size: 12px; font-weight: 700; color: var(--text-muted); min-width: 92px; }
 .quick-link { color: inherit; text-decoration: none; border-bottom: 1px dotted var(--text-ghost); }
 .quick-link:hover { color: var(--accent-text); }
 
@@ -5161,13 +5081,6 @@ img:is([src$="/gralla.png"], [src$="/dolcaina.png"], [src$="/tarota.png"], [src$
   border-radius: 10px;
   transition: background 0.15s;
 }
-.sp-empty-toast {
-  position: absolute; top: calc(100% - 2px); left: 90px; z-index: 30;
-  background: oklch(0.22 0.02 258); color: var(--text); border: 1px solid var(--border-input);
-  border-radius: 8px; padding: 6px 12px; font-size: 12.5px; font-weight: 600; white-space: nowrap;
-  box-shadow: 0 4px 14px rgba(0,0,0,0.35); pointer-events: none;
-  animation: copy-toast-in .12s ease-out;
-}
 .sp-row:has(.sp-actions) { grid-template-columns: 34px 44px minmax(0, 1fr) 62px; }
 /* Setlist editor: mateixa estètica de fila que el Repertori, però amb un
    comentari editable en lloc de la columna To·BPM — calen les dues
@@ -5176,7 +5089,6 @@ img:is([src$="/gralla.png"], [src$="/dolcaina.png"], [src$="/tarota.png"], [src$
 .sp-row:not(.sp-head):hover { background: oklch(1 0 0 / 0.06); }
 .sp-row.playing { background: oklch(0.68 0.19 290 / 0.12); }
 .sp-row.clickable { cursor: pointer; }
-.sp-row-dragging { opacity: 0.4; }
 .sp-drag-handle { cursor: grab; }
 .sp-head {
   font-size: 10.5px;
@@ -5358,20 +5270,6 @@ img:is([src$="/gralla.png"], [src$="/dolcaina.png"], [src$="/tarota.png"], [src$
   padding: 3px;
 }
 .ga-swatch { flex: 1; min-width: 120px; height: 38px; border-radius: 10px; align-self: flex-end; }
-
-/* Codi per unir-se al grup */
-.join-box { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.join-code {
-  font-family: "JetBrains Mono", Consolas, monospace;
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: 0.25em;
-  background: oklch(0.68 0.19 290 / 0.12);
-  border: 1px dashed oklch(0.68 0.19 290 / 0.5);
-  color: var(--accent-text);
-  border-radius: 12px;
-  padding: 8px 18px;
-}
 
 /* Accions a les targetes chroma (trucar, WhatsApp, correu, reclamar) */
 .chroma-actions {
@@ -6333,8 +6231,6 @@ img:is([src$="/gralla.png"], [src$="/dolcaina.png"], [src$="/tarota.png"], [src$
 
 /* Codi d'unió: codi, copiar, WhatsApp i "genera un codi nou", tot en una
    sola fila (només es trenca en pantalles estretes). */
-.join-box { flex-wrap: nowrap; }
-@media (max-width: 720px) { .join-box { flex-wrap: wrap; } }
 
 /* ============ Perfil de músic: permisos (gestor) i cançons visibles ============ */
 .pv-perm-list { display: flex; flex-direction: column; gap: 10px; }
@@ -6359,19 +6255,6 @@ img:is([src$="/gralla.png"], [src$="/dolcaina.png"], [src$="/tarota.png"], [src$
 .pv-songvis-row .b { font-size: 11px; color: var(--text-faint); white-space: nowrap; }
 
 /* ============ Pestanya Permisos del grup (taula d'interruptors) ============ */
-.perm-table-wrap { overflow-x: auto; }
-.perm-table { width: 100%; border-collapse: collapse; min-width: 860px; }
-.perm-table th {
-  text-align: center; font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase;
-  color: var(--text-ghost); font-weight: 700; padding: 6px 8px 10px; border-bottom: 1px solid var(--border-soft);
-  max-width: 90px; white-space: normal; line-height: 1.3;
-}
-.perm-table th:first-child { text-align: left; }
-.perm-table td { padding: 8px; text-align: center; border-bottom: 1px solid var(--border-soft); }
-.perm-table td:first-child { text-align: left; }
-.perm-table tr:last-child td { border-bottom: none; }
-.perm-person { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.perm-person img { width: 34px; height: 34px; border-radius: 10px; object-fit: cover; flex: none; }
 .perm-switch {
   display: inline-flex; align-items: center; gap: 6px;
   border: 1px solid var(--border-input); background: oklch(1 0 0 / 0.05);
@@ -6458,15 +6341,6 @@ img:is([src$="/gralla.png"], [src$="/dolcaina.png"], [src$="/tarota.png"], [src$
 .lib-print-round:disabled { opacity: 0.45; cursor: default; }
 /* Botó rodó amb una sola icona (sense text) — capçaleres de panell amb
    diverses accions curtes (correu, edita, afegeix...). */
-.icon-round-btn {
-  all: unset; box-sizing: border-box; cursor: pointer; flex: none; text-decoration: none;
-  width: 32px; height: 32px; border-radius: 50%;
-  border: 1px solid var(--border-input); background: var(--bg-card-2); color: var(--text-dim);
-  display: inline-flex; align-items: center; justify-content: center;
-  transition: background .15s, color .15s, border-color .15s;
-}
-.icon-round-btn:hover { background: oklch(0.68 0.19 290 / 0.16); color: var(--accent-text); border-color: transparent; }
-.icon-round-btn.active { background: var(--accent); color: #fff; border-color: transparent; }
 .cd-save-btn { background: oklch(0.72 0.15 155 / 0.16); color: oklch(0.78 0.15 155); border-color: transparent; width: 36px; height: 36px; }
 .cd-save-btn:hover { background: oklch(0.72 0.15 155 / 0.28); color: oklch(0.82 0.15 155); }
 .cd-save-btn:disabled { opacity: 0.6; cursor: default; }
@@ -6617,7 +6491,6 @@ img:is([src$="/gralla.png"], [src$="/dolcaina.png"], [src$="/tarota.png"], [src$
 .ag-member { background: var(--bg-card-2); border: 1px solid var(--border-soft); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
 .ag-member.owner { border-color: oklch(0.68 0.19 290 / 0.4); }
 .ag-member-head { display: flex; align-items: center; gap: 12px; }
-.perm-admin-star { flex: none; color: oklch(0.8 0.15 95); }
 .ag-owner-badge { background: oklch(0.68 0.19 290 / 0.18); color: var(--accent-text); display: inline-flex; align-items: center; gap: 4px; }
 .ag-owner-badge svg { flex: none; }
 .ag-member-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; align-items: end; }
@@ -6778,8 +6651,6 @@ img:is([src$="/gralla.png"], [src$="/dolcaina.png"], [src$="/tarota.png"], [src$
   .cg-two { grid-template-columns: 1fr; }
   .cg-identity { flex-direction: column; }
   .modal.wide, .modal.cg-modal { width: 96vw; max-width: 96vw; padding: 16px; }
-  .join-box { flex-direction: column; align-items: stretch; }
-  .join-code { text-align: center; }
   .subs-filterbar .input.search { min-width: 0; width: 100%; }
   .ob-link-row { flex-wrap: wrap; }
   .ag-head { flex-direction: column; align-items: flex-start; }
@@ -6798,7 +6669,6 @@ img:is([src$="/gralla.png"], [src$="/dolcaina.png"], [src$="/tarota.png"], [src$
   .cd-info-grid { gap: 10px; }
   .pv-cal-day { min-height: 44px; }
   .av-reason { display: none; }
-  .perm-table { min-width: 560px; }
   .ss-title-row { flex-wrap: wrap; }
 }
 
@@ -6927,28 +6797,6 @@ img:is([src$="/gralla.png"], [src$="/dolcaina.png"], [src$="/tarota.png"], [src$
 .cd-meter.clickable:focus-visible, .cd-hero-amount.clickable:focus-visible { outline: 2px solid oklch(0.68 0.19 290 / 0.55); outline-offset: 3px; }
 .cd-hero-amount.clickable:hover { color: var(--accent-text); transform: translateY(-1px); }
 .cf-confirm-title { font-family: "Space Grotesk", sans-serif; font-size: 16px; font-weight: 700; margin-bottom: 8px; }
-
-/* ============ Equip: "Edita membres" ============ */
-.team-editing .chroma-card:not(.chroma-add-tile) { cursor: pointer; }
-.team-editing .chroma-card:not(.chroma-add-tile)::after {
-  content: ""; position: absolute; inset: 0; z-index: 3; border-radius: inherit;
-  background: oklch(0.58 0.2 25 / 0.38); pointer-events: none;
-}
-.team-editing .chroma-compact .chroma-actions {
-  display: flex; position: absolute; inset: 0; z-index: 6; padding: 0;
-  align-items: center; justify-content: center;
-  opacity: 0; transition: opacity .15s;
-}
-.team-editing .chroma-card:not(.chroma-add-tile):hover .chroma-actions { opacity: 1; }
-.team-editing .chroma-action {
-  width: 42px; height: 42px; border-radius: 50%;
-  background: oklch(0.58 0.2 25 / 0.95); border: 1.5px solid oklch(0.9 0.02 25 / 0.5); color: #fff;
-  box-shadow: 0 4px 14px oklch(0.2 0 0 / 0.5);
-}
-.team-editing .chroma-action:hover { background: oklch(0.65 0.22 25); transform: translateY(-1px); }
-.team-edit-hint { font-size: 12.5px; color: var(--accent-text); margin-bottom: 10px; }
-.team-edit-actions { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
-.team-edit-actions .link-btn { font-size: 12.5px; padding: 6px; }
 /* Permisos: "Admin" ho inclou tot — la resta es veuen encesos però bloquejats. */
 .perm-switch.implied { opacity: 0.55; }
 
@@ -8798,8 +8646,6 @@ button.cv-chip { cursor: pointer; pointer-events: auto; }
 }
 /* Títols amb ombra per a fons fosc (Suplències, Agència…): en clar, sense. */
 :root[data-theme="light"] .sx-title { text-shadow: none; }
-/* Etiqueta de funció a Equip: només l'amplada del text. */
-.backup-row-main > .badge { align-self: flex-start; }
 
 /* «+» per afegir una fila a una secció del full de ruta */
 .rs-plus-btn { all: unset; box-sizing: border-box; flex: none; align-self: flex-start; width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--border-input); border-radius: 50%; color: var(--accent-text); cursor: pointer; }
@@ -8876,8 +8722,7 @@ input[type="date"].field-input, input[type="time"].field-input { box-sizing: bor
 .delete-btn:hover:not(:disabled) { background: oklch(0.62 0.2 25 / 0.2); border-color: oklch(0.62 0.2 25 / 0.65); }
 .delete-btn:disabled { opacity: 0.55; cursor: default; }
 /* En una fila amb altres botons, sense marges propis. */
-:is(.studio-sel-tools, .modal-foot, .ss-score-head, .tour-head, .route-tools, .team-edit-actions) .delete-btn { margin: 0; }
-.team-edit-actions .delete-btn { width: auto; min-height: 42px; }
+:is(.studio-sel-tools, .modal-foot, .ss-score-head, .tour-head, .route-tools) .delete-btn { margin: 0; }
 .te-sub.te-delete-note { text-align: center; margin: 8px 0 0; }
 @media (max-width: 640px) { .delete-btn { min-height: 40px; padding: 8px 16px; border-radius: 12px; } }
 
@@ -9507,15 +9352,16 @@ a.gs-ghost { text-decoration: none; }
 .pm-btn:focus-visible, .pm-who:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Ordinador: la graella, amb els noms fixos si no hi cap sencera. */
 .pm-wrap { overflow-x: auto; border: 1px solid oklch(0.72 0.16 var(--hue) / 0.2); border-radius: 16px; background: oklch(0.72 0.16 var(--hue) / 0.05); }
-.pm-table { width: 100%; min-width: 860px; border-collapse: collapse; }
+.pm-table { width: 100%; min-width: 720px; border-collapse: collapse; }
 .pm-table thead th { padding: 14px 6px 12px; font-size: 11.5px; font-weight: 600; line-height: 1.25; color: var(--text-muted); vertical-align: top; }
 .pm-table thead th svg { display: block; width: 18px; height: 18px; margin: 0 auto 6px; color: oklch(var(--tag-l) 0.14 var(--hue)); }
 .pm-table tbody tr { border-top: 1px solid oklch(0.72 0.16 var(--hue) / 0.14); }
 .pm-table tbody tr:hover { background: oklch(0.72 0.16 var(--hue) / 0.06); }
-.pm-table tbody th { width: 230px; padding: 8px 10px 8px 14px; font-weight: inherit; }
+.pm-table tbody th { position: sticky; left: 0; z-index: 1; width: 230px; padding: 8px 10px 8px 14px; font-weight: inherit; background: color-mix(in oklab, oklch(0.72 0.16 var(--hue)) 5%, var(--bg)); }
 .pm-table td { padding: 0; text-align: center; }
 .pm-table .pm-btn { display: grid; place-items: center; width: 100%; height: 52px; padding: 0; border: 0; background: none; color: inherit; }
 .pm-table .pm-btn:not(:disabled):hover i { border-color: oklch(0.72 0.15 155 / 0.8); }
+@media (max-width: 1023px) { .pm-table { min-width: 0; } .pm-table tbody th { width: 176px; max-width: 176px; padding-inline: 10px 4px; } .pm-table thead th { padding-inline: 2px; font-size: 10px; } .pm-table .pm-who > img { width: 32px; height: 32px; } }
 /* Mòbil: una targeta per persona, i en tocar-la surten els seus permisos. */
 .pm-list { gap: 7px; }
 button.pm-who { width: 100%; padding: 8px 10px; border: 0; border-radius: inherit; background: none; color: var(--text); font: inherit; cursor: pointer; }
