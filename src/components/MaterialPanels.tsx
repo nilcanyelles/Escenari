@@ -15,51 +15,27 @@ import { saveRiderAction, deleteRiderAction, deleteSetlistAction, setBandEditorA
 import { setConcertMaterialAction } from "@/app/(app)/grup/material-actions";
 import SetlistEditor from "@/components/SetlistEditor";
 import PrintScoresModal from "@/components/PrintScoresModal";
-import SpecularButton from "@/components/SpecularButton";
-
-function PrinterIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <polyline points="6 9 6 2 18 2 18 9"></polyline>
-      <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
-      <rect x="6" y="14" width="12" height="8"></rect>
-    </svg>
-  );
-}
+import { GsBtn, GsEmpty, GsHead, GsLink } from "@/components/GroupParts";
 
 function publicUrl(token: string): string {
   return `${window.location.origin}/m/${token}`;
 }
 
+// Obrir-ne el PDF, copiar-ne l'enllaç i enviar-lo per WhatsApp.
 function ShareBtns({ token, what, bandName, hideLink = false }: { token: string; what: string; bandName: string; hideLink?: boolean }) {
   const [copied, setCopied] = useState(false);
   return (
     <>
-      <button type="button" className="row-rs-btn" title="Obre el PDF" aria-label="Obre el PDF" onClick={() => window.open(publicUrl(token), "_blank")}>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
-      </button>
+      <GsBtn icon="file" label="Obre el PDF" onClick={() => window.open(publicUrl(token), "_blank")} />
       {!hideLink && (
-        <button
-          type="button" className="row-rs-btn" title={copied ? "Copiat ✓" : "Copia l'enllaç"} aria-label="Copia l'enllaç"
+        <GsBtn icon={copied ? "check" : "link"} label={copied ? "Enllaç copiat" : "Copia l'enllaç"}
           onClick={async () => {
             await navigator.clipboard.writeText(publicUrl(token));
             setCopied(true);
             window.setTimeout(() => setCopied(false), 1500);
-          }}
-        >
-          {copied ? (
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-          ) : (
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
-          )}
-        </button>
+          }} />
       )}
-      <button
-        type="button" className="row-rs-btn cd-wa-btn" title="WhatsApp" aria-label="WhatsApp"
-        onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(`${what} de ${bandName}: ${publicUrl(token)}`)}`, "_blank")}
-      >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
-      </button>
+      <GsBtn icon="whatsapp" label="Envia-ho per WhatsApp" look="wa" onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(`${what} de ${bandName}: ${publicUrl(token)}`)}`, "_blank")} />
     </>
   );
 }
@@ -181,13 +157,11 @@ function AccessBox({ band, linkedMembers, editors, kind }: { band: Band; linkedM
   const router = useRouter();
   const byId: Record<string, BandEditor> = {};
   editors.forEach((e) => { byId[e.clerkUserId] = e; });
-  if (!linkedMembers.length) {
-    return <div className="t-dim" style={{ fontSize: 12 }}>Cap membre del grup té compte d&apos;Escenari encara — quan en tinguin, aquí podràs donar-los permís d&apos;edició.</div>;
-  }
+  if (!linkedMembers.length) return <div className="gs-access"><small><Icon name="lock" />Quan algú del grup tingui compte d&apos;Escenari, aquí el podràs deixar editar</small></div>;
   return (
-    <div className="access-box">
-      <div className="access-box-title">Qui pot editar (a més de tu)</div>
-      <div className="access-box-list">
+    <div className="gs-access">
+      <small><Icon name="lock" />Qui ho pot editar, a més de tu</small>
+      <div className="gs-chips">
         {linkedMembers.map((m) => {
           const cur = byId[m.clerkUserId] || { clerkUserId: m.clerkUserId, canRiders: false, canSetlists: false };
           const active = kind === "riders" ? cur.canRiders : cur.canSetlists;
@@ -195,7 +169,7 @@ function AccessBox({ band, linkedMembers, editors, kind }: { band: Band; linkedM
             <button
               key={m.clerkUserId}
               type="button"
-              className={"access-chip" + (active ? " active" : "")}
+              className={"ev-chip" + (active ? " on" : "")} aria-pressed={active}
               onClick={async () => {
                 await setBandEditorAction(band.id, m.clerkUserId, {
                   canRiders: kind === "riders" ? !active : cur.canRiders,
@@ -204,7 +178,7 @@ function AccessBox({ band, linkedMembers, editors, kind }: { band: Band; linkedM
                 router.refresh();
               }}
             >
-              {active ? "✓ " : ""}{m.memberName || m.profileName}
+              {active && <Icon name="check" />}{m.memberName || m.profileName}
             </button>
           );
         })}
@@ -274,69 +248,53 @@ export function RidersPanel({ band, riders, linkedMembers, editors, canEdit, isM
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <div className={"panel" + (dragOver ? " studio-section-dragover" : "")}
-        onDragEnter={(e) => { if (canEdit && isFileDrag(e)) { e.preventDefault(); setDragOver(true); } }}
-        onDragOver={(e) => { if (canEdit && isFileDrag(e)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; setDragOver(true); } }}
-        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragOver(false); }}
-        onDrop={(e) => {
-          if (!canEdit || !isFileDrag(e)) return;
-          e.preventDefault();
-          setDragOver(false);
-          handleDropFiles(Array.from(e.dataTransfer.files));
-        }}>
-        <div className="panel-header-row" style={{ marginBottom: 12 }}>
-          <div className="panel-title">Riders tècnics</div>
-          {canEdit && (
-            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-              <button type="button" className="btn-outline" disabled={creating} onClick={() => fileInput.current?.click()} title="Puja un PDF ja fet: es desa com a rider tal qual">
-                <Icon name="upload" /> Puja un rider (PDF)
-              </button>
-              <input ref={fileInput} type="file" hidden accept="application/pdf,.pdf" multiple
-                onChange={(e) => { const fs = Array.from(e.target.files || []); if (fs.length) handleDropFiles(fs); e.target.value = ""; }} />
-              <SpecularButton size="md" radius={12} tint="#8b7bff" tintOpacity={0.3} baseColor="#8b7bff" lineColor="#ffffff" disabled={creating} onClick={handleNewRider}>
-                {creating ? "Creant…" : "+ Nou rider"}
-              </SpecularButton>
-            </div>
-          )}
-        </div>
-        <div className="t-dim" style={{ fontSize: 13, marginBottom: 14 }}>
-          Crea o arrossega un rider
-        </div>
-        {dragOver && <div className="studio-dropzone-hint">Deixa anar per crear un rider amb aquest document (PDF)</div>}
-        {riders.length === 0 ? (
-          <div className="empty-state">Encara no hi ha cap rider.</div>
-        ) : (
-          <div className="material-list">
-            {riders.map((r) => {
-              const channels = r.content.inputs.filter((i) => i.source.trim()).length;
-              const fileRider = isFileRider(r.content);
-              return (
-                <div key={r.id} className="material-card">
-                  <div className="material-card-icon">{fileRider ? <Icon name="file" /> : <Icon name="sliders" />}</div>
-                  <div className="material-card-main">
-                    <div className="member-name">{r.name}</div>
-                    <div className="t-dim" style={{ fontSize: 12 }}>
-                      {fileRider
-                        ? <>Document penjat · {r.content.pages[0].fileName || "PDF"}</>
-                        : <>{channels} canals · {r.content.stage.items.length} elements a l&apos;escenari · {r.content.stage.widthM}×{r.content.stage.depthM} m</>}
-                    </div>
-                  </div>
-                  <div className="material-card-actions">
-                    {canEdit && !fileRider && <button type="button" className="btn-outline" onClick={() => router.push(`/rider/${r.id}`)}>Edita</button>}
-                    {fileRider && (
-                      <a className="btn-outline" style={{ textDecoration: "none" }} href={`/api/rider-pdf/${r.publicToken}?dl=1`} download title="Descarrega el PDF">Descarrega</a>
-                    )}
-                    <ShareBtns token={r.publicToken} what="Rider tècnic" bandName={band.name} />
-                    {canEdit && (
-                      <button type="button" className="row-delete-btn" title="Elimina el rider" onClick={() => setPendingDelete(r)}>✕</button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+    <section style={{ "--hue": 75 } as React.CSSProperties} className={dragOver ? "gs-drop" : undefined}
+      onDragEnter={(e) => { if (canEdit && isFileDrag(e)) { e.preventDefault(); setDragOver(true); } }}
+      onDragOver={(e) => { if (canEdit && isFileDrag(e)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; setDragOver(true); } }}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragOver(false); }}
+      onDrop={(e) => {
+        if (!canEdit || !isFileDrag(e)) return;
+        e.preventDefault();
+        setDragOver(false);
+        handleDropFiles(Array.from(e.dataTransfer.files));
+      }}>
+      <GsHead title="Riders" n={riders.length}>
+        {canEdit && (
+          <>
+            <GsBtn icon="upload" label="Puja un rider ja fet (PDF)" disabled={creating} onClick={() => fileInput.current?.click()} />
+            <input ref={fileInput} type="file" hidden accept="application/pdf,.pdf" multiple
+              onChange={(e) => { const fs = Array.from(e.target.files || []); if (fs.length) handleDropFiles(fs); e.target.value = ""; }} />
+            <GsBtn icon="plus" label="Nou rider" text={creating ? "Creant…" : "Rider"} look="main" disabled={creating} onClick={handleNewRider} />
+          </>
         )}
+      </GsHead>
+      {dragOver && <div className="gs-empty"><Icon name="upload" /><span>Deixa&apos;l anar per crear un rider amb aquest PDF</span></div>}
+      {riders.length === 0 ? (
+        !dragOver && <GsEmpty icon="sliders">{canEdit ? "Crea un rider o puja'n un que ja tinguis en PDF" : "Encara no hi ha cap rider"}</GsEmpty>
+      ) : (
+        <div className="gs-list wide">
+          {riders.map((r) => {
+            const channels = r.content.inputs.filter((i) => i.source.trim()).length;
+            const fileRider = isFileRider(r.content), { items, widthM, depthM } = r.content.stage;
+            return (
+              <div key={r.id} className="gs-card gs-doc">
+                <button type="button" className="gr-hit" aria-label={`Obre el PDF de ${r.name}`} onClick={() => window.open(publicUrl(r.publicToken), "_blank")} />
+                <span className="gr-ic"><Icon name={fileRider ? "file" : "sliders"} /></span>
+                <div className="gs-t">
+                  <b><span>{r.name}</span></b>
+                  <small>{fileRider ? r.content.pages[0].fileName || "PDF" : `${channels} ${channels === 1 ? "canal" : "canals"} · ${items.length} a l'escenari · ${widthM}×${depthM} m`}</small>
+                </div>
+                <div className="gs-tools">
+                  <ShareBtns token={r.publicToken} what="Rider tècnic" bandName={band.name} />
+                  {fileRider && <GsLink icon="download" label="Descarrega el PDF" href={`/api/rider-pdf/${r.publicToken}?dl=1`} download />}
+                  {canEdit && !fileRider && <GsBtn icon="pencil" label="Edita el rider" onClick={() => router.push(`/rider/${r.id}`)} />}
+                  {canEdit && <GsBtn icon="trash" label="Elimina el rider" look="danger" onClick={() => setPendingDelete(r)} />}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
         {pendingDelete && (
           <ConfirmDialog
             title="Eliminar el rider?"
@@ -346,13 +304,8 @@ export function RidersPanel({ band, riders, linkedMembers, editors, canEdit, isM
             onConfirm={async () => { await deleteRiderAction(band.id, pendingDelete.id); setPendingDelete(null); router.refresh(); }}
           />
         )}
-      </div>
-      {isManager && (
-        <div className="panel">
-          <AccessBox band={band} linkedMembers={linkedMembers} editors={editors} kind="riders" />
-        </div>
-      )}
-    </div>
+      {isManager && <AccessBox band={band} linkedMembers={linkedMembers} editors={editors} kind="riders" />}
+    </section>
   );
 }
 
@@ -370,70 +323,51 @@ export function SetlistsPanel({ band, setlists, linkedMembers, editors, canEdit,
   const [editing, setEditing] = useState<{ setlist: Setlist | null } | null>(null);
   const [assigning, setAssigning] = useState<Setlist | null>(null);
   const [printing, setPrinting] = useState<Setlist | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<Setlist | null>(null);
   // Qualsevol esdeveniment del grup (bolo, assaig, reunió…) pot portar la
   // setlist — tret dels cancel·lats.
   const assignableConcerts = concerts.filter((c) => c.status !== "cancel·lat");
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <div className="panel">
-        <div className="panel-header-row" style={{ marginBottom: 12 }}>
-          <div className="panel-title">Setlists</div>
-          {canEdit && <button type="button" className="glow-cta" onClick={() => setEditing({ setlist: null })}>+ Nova setlist</button>}
-        </div>
-        {setlists.length === 0 ? (
-          <div className="empty-state">Encara no hi ha cap setlist.</div>
-        ) : (
-          <div className="material-list">
-            {setlists.map((s) => {
-              const total = s.songs.reduce((acc, song) => acc + songDurationSecs(song.duration), 0);
-              return (
-                <div key={s.id} className="material-card">
-                  <div className="material-card-icon">
-                    {s.coverUrl ? <img src={s.coverUrl} alt="" /> : <Icon name="music" />}
-                  </div>
-                  <div className="material-card-main">
-                    <div className="member-name">{s.name}</div>
-                    <div className="t-dim" style={{ fontSize: 12 }}>
-                      {s.songs.filter((x) => x.title.trim()).length} cançons · {formatTotalDuration(total)}
-                    </div>
-                  </div>
-                  <div className="material-card-actions">
-                    <button type="button" className="btn-outline stage-mode-btn" title="Mode escenari: lletres a pantalla completa amb auto-scroll" onClick={() => router.push(`/escenari-mode/${s.id}`)}><Icon name="play" /> Escenari</button>
-                    <ShareBtns token={s.publicToken} what="Setlist" bandName={band.name} hideLink />
-                    <button type="button" className="row-rs-btn" title="Imprimeix partitures" aria-label="Imprimeix partitures" onClick={() => setPrinting(s)}>
-                      <PrinterIcon />
-                    </button>
-                    {(isManager || canEdit) && (
-                      <button type="button" className="row-rs-btn" title="Assigna a un esdeveniment (bolo, assaig, reunió…)" aria-label="Assigna a un esdeveniment"
-                        onClick={() => setAssigning(s)}>
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><line x1="12" y1="14" x2="12" y2="18"></line><line x1="10" y1="16" x2="14" y2="16"></line></svg>
-                      </button>
-                    )}
-                    {canEdit && (
-                      <button type="button" className="row-rs-btn" title="Edita la setlist" aria-label="Edita la setlist" onClick={() => setEditing({ setlist: s })}>
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
-                      </button>
-                    )}
-                    {canEdit && (
-                      <button type="button" className="row-delete-btn" title="Elimina la setlist"
-                        onClick={async () => {
-                          if (!confirm(`Eliminar la setlist "${s.name}"?`)) return;
-                          await deleteSetlistAction(band.id, s.id);
-                          router.refresh();
-                        }}>✕</button>
-                    )}
-                  </div>
+    <section style={{ "--hue": 290 } as React.CSSProperties}>
+      <GsHead title="Setlists" n={setlists.length}>
+        {canEdit && <GsBtn icon="plus" label="Nova setlist" look="tint" onClick={() => setEditing({ setlist: null })} />}
+      </GsHead>
+      {setlists.length === 0 ? (
+        <GsEmpty icon="music">Encara no hi ha cap setlist</GsEmpty>
+      ) : (
+        <div className="gs-list">
+          {setlists.map((s) => {
+            const total = s.songs.reduce((acc, song) => acc + songDurationSecs(song.duration), 0);
+            const n = s.songs.filter((x) => x.title.trim()).length;
+            return (
+              <div key={s.id} className="gs-card gs-doc">
+                <button type="button" className="gr-hit" aria-label={`Obre ${s.name} al mode escenari`} onClick={() => router.push(`/escenari-mode/${s.id}`)} />
+                {s.coverUrl ? <img className="gs-cover" src={s.coverUrl} alt="" /> : <span className="gr-ic"><Icon name="music" /></span>}
+                <div className="gs-t">
+                  <b><span>{s.name}</span></b>
+                  <small>{n} {n === 1 ? "cançó" : "cançons"}{total ? ` · ${formatTotalDuration(total)}` : ""}</small>
                 </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-      {isManager && (
-        <div className="panel">
-          <AccessBox band={band} linkedMembers={linkedMembers} editors={editors} kind="setlists" />
+                <GsBtn icon="play" label="Mode escenari: les lletres a pantalla completa" look="tint" onClick={() => router.push(`/escenari-mode/${s.id}`)} />
+                <div className="gs-tools">
+                  <ShareBtns token={s.publicToken} what="Setlist" bandName={band.name} hideLink />
+                  <GsBtn icon="printer" label="Imprimeix les partitures" onClick={() => setPrinting(s)} />
+                  {(isManager || canEdit) && <GsBtn icon="calendar" label="Assigna-la a un esdeveniment" onClick={() => setAssigning(s)} />}
+                  {canEdit && <GsBtn icon="pencil" label="Edita la setlist" onClick={() => setEditing({ setlist: s })} />}
+                  {canEdit && <GsBtn icon="trash" label="Elimina la setlist" look="danger" onClick={() => setPendingDelete(s)} />}
+                </div>
+              </div>
+            );
+          })}
         </div>
+      )}
+      {isManager && <AccessBox band={band} linkedMembers={linkedMembers} editors={editors} kind="setlists" />}
+      {pendingDelete && (
+        <ConfirmDialog
+          title="Eliminar la setlist?" message={<>S&apos;eliminarà <strong>{pendingDelete.name}</strong>. Les cançons es queden al repertori.</>} confirmLabel="Eliminar la setlist"
+          onCancel={() => setPendingDelete(null)}
+          onConfirm={async () => { await deleteSetlistAction(band.id, pendingDelete.id); setPendingDelete(null); router.refresh(); }}
+        />
       )}
       {editing && <SetlistEditor band={band} setlist={editing.setlist} librarySongs={songs || []} onClose={() => { setEditing(null); router.refresh(); }} />}
       {printing && (
@@ -456,6 +390,6 @@ export function SetlistsPanel({ band, setlists, linkedMembers, editors, canEdit,
           }}
         />
       )}
-    </div>
+    </section>
   );
 }

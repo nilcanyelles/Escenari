@@ -456,7 +456,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
       ) : <GroupBar {...head} tabs={tabs} tab={tab} onOpen={openTab} />}
 
       {tab === "cancons" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+        <div className="gs gs-cols">
           <SongsPanel band={band} songs={songs} canEdit={can.songs} />
           <SetlistsPanel band={band} setlists={setlists} linkedMembers={linkedMembers} editors={editors} canEdit={can.setlists} isManager={isAdminLike} songs={songs} concerts={concerts} />
         </div>
