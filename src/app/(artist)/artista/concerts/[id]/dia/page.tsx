@@ -17,8 +17,8 @@ export const dynamic = "force-dynamic";
 // grup convocat a aquest concert — mateix cos (DiaBody), sempre de només
 // lectura: per editar l'assistència cal anar a la pestanya Convocatòria de
 // la fitxa completa del concert, no des d'aquesta drecera.
-export default async function ArtistDiaPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ de?: string }> }) {
-  const [{ id }, { de }] = await Promise.all([params, searchParams]);
+export default async function ArtistDiaPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   const profile = await requireArtist();
   const { workspaceId } = await requireConcertAccess(id);
   const [bands, concerts] = await Promise.all([getBands(workspaceId), getConcerts(workspaceId)]);
@@ -40,7 +40,7 @@ export default async function ArtistDiaPage({ params, searchParams }: { params: 
     <div className="dia">
       <div className="dia-top">
         {/* Torna allà d'on s'ha vingut: l'inici del grup (amb el bolo desplegat) o la fitxa. */}
-        {de === "inici" ? <BackLink href={`/artista/grup?bolo=${id}`}>Grup</BackLink> : <BackLink href={`/artista/concerts/${id}`}>Concert</BackLink>}
+        <BackLink href={`/artista/concerts/${id}`}>Concert</BackLink>
         <div className="dia-top-right">
           <span className="t-dim" style={{ fontSize: 12 }}>{c.bandName}</span>
           <DiaTopActions concert={c} band={band || null} base="/artista" />

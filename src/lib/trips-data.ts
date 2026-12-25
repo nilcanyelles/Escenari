@@ -392,19 +392,3 @@ export async function concertPlaces(id: string): Promise<{ spot: MapSpot | null;
   const gigQuery = [c.venue, c.address, c.city].map((v) => String(v || "").trim()).filter(Boolean).join(", ");
   return { spot: gig && { at: [gig.lon, gig.lat], label: "Actuació", icon: "gig", query: gigQuery, exact: !!exact, placeId: exact?.placeId }, extras };
 }
-
-// Només el que cal a l'inici del grup: els viatges dels propers esdeveniments
-// i els esdeveniments, rutes i gires que hi surten.
-export async function getUpcomingTrips(bandId: string, access: BandAccess, today: string): Promise<BandTrips> {
-  const d = await getBandTrips(bandId, access);
-  const next = new Set(d.concerts.filter((c) => c.date >= today).map((c) => c.id));
-  const trips = d.trips.filter((t) => next.has(t.fromConcertId || "") || next.has(t.toConcertId || ""));
-  const ids = new Set(trips.flatMap((t) => [t.fromConcertId, t.toConcertId])), routeIds = new Set(trips.map((t) => t.routeId));
-  const soon = new Set(d.concerts.filter((c) => c.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3).map((c) => c.id));
-  const routes = d.routes.filter((r) => routeIds.has(r.id));
-  return {
-    ...d, vehicles: [], places: [], defaultBase: EMPTY_PLACE, trips, routes,
-    // I els propers, encara que no tinguin cap viatge: el bolo hi surt igualment.
-    concerts: d.concerts.filter((c) => ids.has(c.id) || soon.has(c.id)), tours: d.tours.filter((t) => routes.some((r) => r.tourId === t.id)),
-  };
-}

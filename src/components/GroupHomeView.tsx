@@ -1,49 +1,35 @@
 "use client";
 
 import Icon from "@/components/Icon";
-import AttTooltipBox, { type AttTooltipState } from "@/components/AttTooltipBox";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
 import type { Band, Concert } from "@/lib/types";
-import { formatDate, formatDateShort, formatConcertTime } from "@/lib/format";
-import { tagColors, bandPhotoDataUri, personPhotoDataUri, personPhotoDataUriColored, instrumentsFor, instrumentIconFor } from "@/lib/tags";
+import { formatDate } from "@/lib/format";
+import { personPhotoDataUri, personPhotoDataUriColored, instrumentsFor, instrumentIconFor } from "@/lib/tags";
 import type { LinkedMember, BackupRequest } from "@/lib/group-data";
 import type { Rider, Setlist, BandEditor } from "@/lib/material-types";
 import type { Song, BandFile } from "@/lib/songs";
 import { saveBandBackupsAction, saveBandVehiclesAction, setBackupRequestStatusAction, respondBackupApplicationAction, addBandPersonAction, removeBandPersonAction, moveMemberToBackupsAction, invitePersonAction, setMemberPermAction, type BackupPerson } from "@/app/(app)/grup/actions";
 import { openBandPublicPageAction } from "@/app/g/actions";
 import { generateJoinCodeAction } from "@/app/(app)/grups/actions";
-import { setMyAttendanceAction, leaveBandAction } from "@/app/(artist)/actions";
+import { leaveBandAction } from "@/app/(artist)/actions";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { memberPerms, PERM_LABELS, DEFAULT_PERMS, ALL_PERMS } from "@/lib/perms";
-import { callupCount, confirmedPeople, excludedNames } from "@/lib/callup";
-import { bandRoster } from "@/lib/roster";
 import VerifiedTick from "@/components/VerifiedTick";
-import { logoBox } from "@/lib/logo";
-import type { MemberPerms, Vehicle, SocialStats, SocialPlatform, Formation, Contact } from "@/lib/types";
+import type { MemberPerms, Vehicle, SocialStats, Formation, Contact } from "@/lib/types";
 import type { ContactInteraction } from "@/lib/contacts-data";
 import ContactesView from "@/components/ContactesView";
-import { SOCIAL_PLATFORMS, PLATFORM_META, FOLLOWERS_KEY, isTracked, formatNumber, formatHeroNumber } from "@/lib/social-history";
 import { normalizeRouteSheet, type RouteSheet } from "@/lib/route-sheet";
+import { GroupBar, GroupCards, GroupHero, GROUP_TABS, type GroupTab, type SectionCard } from "@/components/GroupHome";
+import { songDurationSecs, formatTotalDuration, isFileRider } from "@/lib/material-types";
 import GroupAppearanceModal from "@/components/GroupAppearanceModal";
-import DiaTopActions from "@/components/DiaTopActions";
-import GigTrips from "@/components/GigTrips";
-import { openEvent } from "@/lib/event-preview";
-import type { BandTrips } from "@/lib/trips";
-import ConcertPosterEditor from "@/components/ConcertPosterEditor";
-import EventHead, { EventPills } from "@/components/EventHead";
 import FormationEditor, { formationSummary } from "@/components/FormationEditor";
 import { RidersPanel, SetlistsPanel } from "@/components/MaterialPanels";
 import SetlistEditor from "@/components/SetlistEditor";
 import { setConcertMaterialAction } from "@/app/(app)/grup/material-actions";
 import SongsPanel from "@/components/SongsPanel";
 import InstrumentPicker from "@/components/InstrumentPicker";
-import { InstagramIcon, YoutubeIcon, TiktokIcon, SpotifyIcon } from "@/components/SocialIcons";
-import { KIND_META, KIND_ORDER } from "@/components/CalendariView";
-
-import BentoGrid, { type BentoCard } from "@/components/BentoGrid";
 import { normalize } from "@/lib/text";
 import { bandColor } from "@/lib/tags";
 import type { Person } from "@/lib/types";
@@ -82,47 +68,6 @@ const ICON_CHECK = (
   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
 );
 
-const KIND_PLURAL: Record<string, string> = { bolo: "Bolos", assaig: "Assajos", reunio: "Reunions", altre: "Altres", premsa: "Premsa" };
-
-const SOCIAL_ICONS: Record<SocialPlatform, React.ReactNode> = {
-  instagram: <InstagramIcon />, tiktok: <TiktokIcon />, spotify: <SpotifyIcon />, youtube: <YoutubeIcon />,
-};
-
-// Una xifra dins la secció d'una xarxa (Inici): la icona i el nom de la
-// xarxa ja surten un sol cop a la capçalera de la secció (bento-social-
-// platform-head) — aquí només el número, en el color de marca de la
-// xarxa, i la diferència respecte al mes passat.
-function SocialStatBox({ platform, label, value, prev }: {
-  platform: SocialPlatform;
-  label: string;
-  value: number | undefined;
-  prev: number | undefined;
-}) {
-  const d = value != null && prev != null ? value - prev : null;
-  return (
-    <div className="bento-social-box">
-      <div style={{ display: "flex", flexDirection: "column", gap: 1, flex: 1, minWidth: 0 }}>
-        <span className="bento-social-l">{label}</span>
-        <span className="bento-social-n" style={{ color: PLATFORM_META[platform].color }} title={value != null ? formatNumber(value) : undefined}>
-          {value != null ? formatHeroNumber(value) : "—"}
-        </span>
-        {d != null && d !== 0 && (
-          <span className={"sx-delta " + (d > 0 ? "up" : "down")} style={{ fontSize: 10.5 }}>
-            {d > 0 ? "+" : "−"}{formatNumber(Math.abs(d))} aquest mes
-          </span>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function InfoIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line>
-    </svg>
-  );
-}
 function SetlistIcon() {
   return (
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -135,7 +80,7 @@ function PencilIcon() {
     <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
   );
 }
-// Botó de la setlist al bànner de "Proper concert": amb setlist assignada
+// Botó de la setlist d'un bolo (pàgina de convocatòria): amb setlist assignada
 // obre'n el PDF/públic (el mateix camí que "Obre / PDF" a la fitxa del
 // concert); sense cap assignada, un avís explica que en falta una en
 // comptes de no fer res — igual de desplegable que el menú de compartir.
@@ -218,10 +163,7 @@ export function SetlistButton({ c, band, setlists, songs, canEdit, iconBtnClass 
         </div>
       )}
       {editorOpen && createPortal(
-        // Amunt del tot amb un portal — .bento-next-poster té una
-        // animació (transform) que converteix aquesta targeta en el marc
-        // de referència de qualsevol position:fixed de dins seu, cosa que
-        // trencava i retallava el modal (es veia superposat/tallat).
+        // Amunt del tot amb un portal, perquè cap targeta de fora no el retalli.
         <SetlistEditor
           band={band} setlist={null} librarySongs={songs}
           onClose={() => { setEditorOpen(false); router.refresh(); setOpen(true); }}
@@ -231,230 +173,6 @@ export function SetlistButton({ c, band, setlists, songs, canEdit, iconBtnClass 
     </div>
   );
 }
-// Un dels propers esdeveniments, desplegat a la pestanya Inici: la mateixa
-// capçalera que la fitxa i les accions ràpides.
-function NextGigPoster({ c, base, band, setlists, songs, canEditSetlists, canEdit, trips }: {
-  c: Concert; base: string; band: Band; setlists: Setlist[]; songs: Song[]; canEditSetlists: boolean; canEdit: boolean; trips: BandTrips | null;
-}) {
-  const router = useRouter();
-  const [tripOpen, setTripOpen] = useState(false);
-  // Els dos colors del grup, per a l'editor del pòster.
-  const accentVars = { ["--band-accent" as string]: band.color1 || "#8b7bff", ["--band-accent-2" as string]: band.color2 || band.color1 || "#8b7bff" };
-  // Triant "Instagram" al menú de compartir, l'editor del pòster
-  // s'incrusta aquí mateix (en comptes d'obrir-se com a finestra flotant)
-  // — substitueix tot el contingut normal de la targeta fins que es tanca.
-  const [posterEditorOpen, setPosterEditorOpen] = useState(false);
-  if (posterEditorOpen) {
-    return (
-      <div className="cd-poster bento-next-poster bento-next-poster-editor" style={accentVars} onClick={(e) => e.stopPropagation()}>
-        <ConcertPosterEditor concert={c} band={band} onClose={() => setPosterEditorOpen(false)} />
-      </div>
-    );
-  }
-  // Info, full de ruta i compartir només tenen sentit per a un bolo de veritat.
-  const isBolo = !c.kind || c.kind === "bolo";
-  return (
-    <div className="bento-next-poster" onClick={(e) => e.stopPropagation()}>
-      {/* La mateixa capçalera que la fitxa, amb l'hora perquè aquí no surt enlloc més. */}
-      <EventHead city={c.city} venue={c.venue} kind={c.kind} bandName={c.bandName} date={c.date}
-        sub={[c.festaEntitat, c.exactTime || (c.time ? formatConcertTime(c.time) : "")].filter(Boolean).join(" · ")}>
-        <EventPills kind={c.kind} status={c.status} />
-      </EventHead>
-      <div className="bento-next-actions" onClick={(e) => e.stopPropagation()}>
-        {isBolo && <Link className="btn-outline bento-next-icon-btn" href={`${base}/concerts/${c.id}/dia?de=inici`} title="Dia de bolo"><InfoIcon /></Link>}
-        <SetlistButton c={c} band={band} setlists={setlists} songs={songs} canEdit={canEditSetlists} iconBtnClass="btn-outline bento-next-icon-btn" />
-        {isBolo && trips && (
-          <button type="button" className={"btn-outline bento-next-icon-btn" + (tripOpen ? " on" : "")} title="Com s'hi va" aria-label="Com s'hi va" aria-expanded={tripOpen} onClick={() => setTripOpen((v) => !v)}><Icon name="map" /></button>
-        )}
-        {isBolo && <DiaTopActions concert={c} band={band} base={base} iconBtnClass="btn-outline bento-next-icon-btn" showRouteSheet={false} onInstagramClick={() => setPosterEditorOpen(true)} />}
-        {canEdit && (
-          <button type="button" className="btn-outline bento-next-icon-btn" title="Edita l'esdeveniment" aria-label="Edita l'esdeveniment" onClick={() => openEvent(router, `${base}/concerts/${c.id}`, c)}>{ICON_PENCIL}</button>
-        )}
-      </div>
-      {tripOpen && trips && <GigTrips concertId={c.id} data={trips} />}
-    </div>
-  );
-}
-
-// Fila de músics o de crew a la pestanya Equip: sempre en una sola línia
-// (mai es trenca en diverses files) — si n'hi ha més dels que hi caben,
-// unes fletxes hi passen d'un en un, amb la mateixa animació de
-// desplaçament que la previsualització de la pestanya Inici.
-// Controls/barra d'assistència d'una fila de la llista de bolos a Inici —
-// component propi (no una funció imbricada dins GroupHomeView) amb el seu
-// propi estat local de resposta i d'edició: en clicar Hi seré/No hi seré
-// només es torna a renderitzar aquesta petita peça, no tota la pàgina
-// (que amb els seus gràfics GSAP i graelles triga uns instants a
-// refer-se) — això és el que feia que el canvi trigués a veure's.
-function GigAttendance({
-  concertId, isMgr, myName, myExcluded, serverAns, km, attTotal, attYes, attNo,
-  attYesNames, attNoPlainNames, attNoSubNames, attPendingNames, attSubs,
-  onShowTooltip, onHideTooltip,
-}: {
-  concertId: string;
-  isMgr: boolean;
-  myName: string;
-  myExcluded: boolean;
-  serverAns: string | undefined;
-  km: { label: string; color: string; bg: string };
-  attTotal: number;
-  attYes: number;
-  attNo: number;
-  attYesNames: string[];
-  attNoPlainNames: string[];
-  attNoSubNames: string[];
-  attPendingNames: string[];
-  attSubs: Record<string, string>;
-  onShowTooltip: (anchor: HTMLElement, content: React.ReactNode, touch: boolean, onClosed: () => void) => void;
-  onHideTooltip: () => void;
-}) {
-  const [override, setOverride] = useState<"yes" | "no" | null | undefined>(undefined);
-  const [editing, setEditing] = useState(false);
-  const [hovering, setHovering] = useState(false);
-  const barRef = useRef<HTMLDivElement | null>(null);
-  // Al mòbil no hi ha "passar el cursor": el primer toc a la barra obre la
-  // llista (i un botó per canviar la resposta), el segon toc o el botó
-  // passen a triar Hi seré/No hi seré, i tocar fora o fer scroll la tanca.
-  const touchRef = useRef(false);
-  const myAns = override !== undefined ? override : serverAns;
-
-  // Si aquesta peça desapareix (p. ex. la llista es torna a ordenar/filtrar
-  // mentre el cursor hi era a sobre), evita que el tooltip es quedi "penjat"
-  // visible sense que el cursor hi sigui realment a sobre.
-  useEffect(() => onHideTooltip, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Ajusta el recompte del servidor amb la teva pròpia resposta nova
-  // (encara no reflectida al prop del servidor), per a que la barra es
-  // vegi actualitzada a l'instant en comptes d'esperar el proper refresc.
-  let adjYes = attYes;
-  let adjNo = attNo;
-  if (override !== undefined && override !== serverAns) {
-    if (serverAns === "yes") adjYes--;
-    if (serverAns === "no") adjNo--;
-    if (override === "yes") adjYes++;
-    if (override === "no") adjNo++;
-  }
-  const attWhole = Math.max(attTotal, adjYes + adjNo); // poden dir que sí més músics que places
-  const attYesPct = attWhole ? (adjYes / attWhole) * 100 : 0;
-  const attNoPct = attWhole ? (adjNo / attWhole) * 100 : 0;
-
-  // La llista de noms del tooltip, també ajustada amb la teva pròpia
-  // resposta nova — així, si el tornes a obrir (o ja l'estaves passant per
-  // sobre quan has triat), es veu a l'instant a on apareixes tu, sense
-  // esperar el proper refresc del servidor.
-  let tipYes = attYesNames, tipNoPlain = attNoPlainNames, tipNoSub = attNoSubNames, tipPending = attPendingNames;
-  if (override !== undefined && override !== serverAns && myName) {
-    tipYes = tipYes.filter((n) => n !== myName);
-    tipNoPlain = tipNoPlain.filter((n) => n !== myName);
-    tipNoSub = tipNoSub.filter((n) => n !== myName);
-    tipPending = tipPending.filter((n) => n !== myName);
-    if (override === "yes") tipYes = [...tipYes, myName];
-    else if (override === "no") { if (attSubs[myName]) tipNoSub = [...tipNoSub, myName]; else tipNoPlain = [...tipNoPlain, myName]; }
-    else tipPending = [...tipPending, myName];
-  }
-  function startEditing() { setHovering(false); onHideTooltip(); setEditing(true); }
-  function showTip(el: HTMLElement) {
-    setHovering(true);
-    onShowTooltip(el, tooltipContent(), touchRef.current, () => setHovering(false));
-  }
-  function tooltipContent() {
-    return (
-      <>
-        <div className="cc-att-tooltip-title">Assistència:</div>
-        <div className="cc-att-tooltip-list">
-          {tipYes.map((n) => <span key={n} className="cd-att-bubble yes">✓ {n}</span>)}
-          {tipNoPlain.map((n) => <span key={n} className="cd-att-bubble no">✕ {n}</span>)}
-          {tipNoSub.map((n) => (
-            <span key={n} className="cd-att-bubble" style={{ background: "oklch(0.7 0.14 230 / 0.16)", color: "oklch(var(--tag-l) 0.13 230)" }}>
-              ✕ {n} → {attSubs[n]}
-            </span>
-          ))}
-          {tipPending.map((n) => (
-            <span key={n} className="cd-att-bubble pending">
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ verticalAlign: "-1px", flex: "none" }}>
-                <path d="M5 22h14"></path><path d="M5 2h14"></path>
-                <path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"></path>
-                <path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"></path>
-              </svg>
-              {n}
-            </span>
-          ))}
-        </div>
-        {touchRef.current && myName && !myExcluded && (
-          <button type="button" className="cc-att-tooltip-change" onClick={(e) => { e.stopPropagation(); startEditing(); }}>Canvia la meva resposta</button>
-        )}
-      </>
-    );
-  }
-  // Si el tooltip ja era obert (o acabes de confirmar amb el cursor
-  // encara a sobre), el torna a mostrar amb el contingut ja actualitzat en
-  // comptes d'esperar un nou "mouseenter" (que no sempre arriba si el
-  // cursor no es mou, p. ex. en clicar Hi seré/No hi seré).
-  useEffect(() => {
-    if (hovering && barRef.current) showTip(barRef.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hovering, override, serverAns]);
-
-  if (isMgr || !myName) {
-    return <span className="badge" style={{ marginLeft: "auto", background: km.bg, color: km.color }}>{km.label}</span>;
-  }
-  if (myExcluded) {
-    return <span className="t-dim bento-gig-att" style={{ marginLeft: "auto" }}>No convocat</span>;
-  }
-  if (!myAns || editing) {
-    return (
-      <span className="bento-gig-att cd-att-controls" style={{ marginTop: 0 }} onClick={(e) => e.stopPropagation()}>
-        <button
-          type="button" className={"cd-att-btn cd-att-icon-btn yes" + (myAns === "yes" ? " active" : "")}
-          title={myAns === "yes" ? "Hi seré — toca per treure la resposta" : "Hi seré"}
-          onClick={() => {
-            const next = myAns === "yes" ? null : "yes";
-            setOverride(next);
-            setEditing(false);
-            setHovering(true);
-            setMyAttendanceAction(concertId, next);
-          }}
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-        </button>
-        <button
-          type="button" className={"cd-att-btn cd-att-icon-btn no" + (myAns === "no" ? " active" : "")}
-          title={myAns === "no" ? "No hi seré — toca per treure la resposta" : "No hi seré"}
-          onClick={() => {
-            const next = myAns === "no" ? null : "no";
-            setOverride(next);
-            setEditing(false);
-            setHovering(true);
-            setMyAttendanceAction(concertId, next);
-          }}
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-        </button>
-      </span>
-    );
-  }
-  return (
-    <div
-      ref={barRef}
-      className="cc-att bento-gig-att" style={{ cursor: "pointer" }} title="Toca per canviar la teva resposta"
-      onPointerDown={(e) => { touchRef.current = e.pointerType !== "mouse"; }}
-      onClick={(e) => {
-        e.stopPropagation();
-        if (touchRef.current && !hovering) showTip(e.currentTarget);
-        else startEditing();
-      }}
-      onPointerEnter={(e) => { if (e.pointerType === "mouse") { touchRef.current = false; showTip(e.currentTarget); } }}
-      onPointerLeave={(e) => { if (e.pointerType === "mouse") { setHovering(false); onHideTooltip(); } }}
-    >
-      <div className="cc-att-track">
-        <div className="cc-att-fill" style={{ width: attYesPct + "%", background: "oklch(0.72 0.15 155)" }}></div>
-        <div className="cc-att-fill" style={{ width: attNoPct + "%", background: "var(--red)" }}></div>
-      </div>
-      <div className="cc-att-count">{adjYes}/{attTotal}</div>
-    </div>
-  );
-}
-
 // Fila de permisos que el gestor commuta a la targeta de cada membre: què
 // pot crear (cançons, riders, setlists), si pot afegir gent i esdeveniments.
 function PermsRow({ bandId, member }: { bandId: string; member: Person }) {
@@ -659,7 +377,54 @@ function InstrumentChips({ items }: { items: string[] }) {
   );
 }
 
-export default function GroupHomeView({ band, allBands, concerts, linkedMembers, backupRequests, concertCountByPerson, riders, setlists, editors, songs, files, formations = [], contacts = [], contactInteractions = [], hiddenBandsByName = {}, photosByName = {}, igByName = {}, viewer = "manager", caps, myName = "", socialPrev = {}, today, agencyOwner = false, trips = null }: {
+// El resum de cada secció per a les fitxes de l'Inici. A Contactes surten
+// primer els de fora del grup: la gent del grup ja és a Equip.
+function sectionCards({ band, tabs, songs, setlists, riders, vehicles, contacts }: {
+  band: Band; tabs: GroupTab[]; songs: Song[]; setlists: Setlist[]; riders: Rider[]; vehicles: Vehicle[]; contacts: Contact[];
+}): SectionCard[] {
+  const n = (x: number, one: string, many: string) => `${x} ${x === 1 ? one : many}`;
+  const some = (...list: [number, string, string][]) => list.filter(([x]) => x > 0).map((a) => n(...a)); // els zeros no compten
+  const people = [...new Map([...band.members, ...band.crew].map((p) => [normalize(p.name), p])).values()];
+  const team = new Set(people.map((p) => normalize(p.name)));
+  const allowed = (k: keyof MemberPerms) => n(people.filter((p) => memberPerms(p)[k]).length, "persona", "persones");
+  const admins = people.filter((p) => memberPerms(p).admin).length;
+  const all: Partial<Record<GroupTab, Omit<SectionCard, "tab">>> = {
+    cancons: {
+      short: songs.length || setlists.length ? `${songs.length} · ${n(setlists.length, "setlist", "setlists")}` : "Cap encara",
+      pills: some([songs.length, "cançó", "cançons"], [setlists.length, "setlist", "setlists"]),
+      rows: setlists.length
+        ? setlists.slice(0, 2).map((l) => {
+          const secs = l.songs.reduce((a, x) => a + songDurationSecs(x.duration), 0);
+          return { t: l.name, s: n(l.songs.filter((x) => x.title.trim()).length, "cançó", "cançons") + (secs ? " · " + formatTotalDuration(secs) : "") };
+        })
+        : songs.slice(0, 2).map((x) => ({ t: x.title, s: x.artist })),
+      empty: "Encara no hi ha cap cançó.",
+    },
+    documents: {
+      short: "Riders i vehicles",
+      pills: some([riders.length, "rider", "riders"], [vehicles.length, "vehicle", "vehicles"]),
+      rows: [
+        ...riders.slice(0, vehicles.length ? 1 : 2).map((r) => ({ t: r.name, s: isFileRider(r.content) ? "PDF" : "Rider" })),
+        ...vehicles.slice(0, riders.length ? 1 : 2).map((v) => ({ t: [v.type, v.brand].filter(Boolean).join(" · ") || "Vehicle", s: v.plate })),
+      ],
+      empty: "Encara no hi ha cap rider ni cap vehicle.",
+    },
+    contactes: {
+      short: contacts.length ? n(contacts.length, "persona", "persones") : "Cap encara",
+      pills: some([contacts.length, "contacte", "contactes"]),
+      rows: [...contacts].sort((a, b) => +team.has(normalize(a.name)) - +team.has(normalize(b.name))).slice(0, 2).map((c) => ({ t: c.name, s: c.company || c.role })),
+      empty: "Encara no hi ha cap contacte.",
+    },
+    permisos: {
+      short: admins ? n(admins, "admin", "admins") : "Cap admin",
+      pills: some([admins, "admin", "admins"]),
+      rows: [{ t: "Editar esdeveniments", s: allowed("events") }, { t: "Afegir gent", s: allowed("members") }],
+    },
+  };
+  return tabs.flatMap((tab) => (all[tab] ? [{ tab, ...all[tab]! }] : []));
+}
+
+export default function GroupHomeView({ band, allBands, concerts, linkedMembers, backupRequests, concertCountByPerson, riders, setlists, editors, songs, files, formations = [], contacts = [], contactInteractions = [], hiddenBandsByName = {}, photosByName = {}, igByName = {}, viewer = "manager", caps, myName = "", socialPrev = {}, agencyOwner = false }: {
   band: Band;
   allBands: Band[];
   concerts: Concert[];
@@ -685,10 +450,8 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   myName?: string;
   // Xifres de xarxes del mes passat (per als "+123 aquest mes" d'Inici).
   socialPrev?: Partial<SocialStats>;
-  today: string;
   // Admin de l'agència: pot eliminar el grup sencer des d'"Edita el grup".
   agencyOwner?: boolean;
-  trips?: BandTrips | null; // viatges dels propers esdeveniments que pot veure qui mira
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -719,33 +482,20 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   // ja accepten un membre "admin" del grup, no només el gestor (vegeu
   // requireBandAccess(bandId, "admin") a grup/actions.ts i grups/actions.ts).
   const isAdminLike = isMgr || can.admin;
-  // La pestanya inicial es pot indicar per URL (p. ex. ?tab=cancons), com
-  // quan es torna de l'editor d'una cançó cap a l'apartat de cançons del grup.
-  const initialTabParam = searchParams.get("tab");
-  const initialTab = initialTabParam === "equip" || initialTabParam === "cancons" || initialTabParam === "documents" || initialTabParam === "permisos" || initialTabParam === "contactes" ? initialTabParam : "inici";
-  const [tab, setTab] = useState<"inici" | "equip" | "cancons" | "documents" | "permisos" | "contactes">(initialTab);
-  // Tooltip d'assistència d'una fila: via portal a <body> perquè el
-  // "transform" que posa el hover de la targeta (.magic-bento-card) no el
-  // deixi tapat per la targeta veïna (context d'apilament nou).
-  const [attTooltip, setAttTooltip] = useState<AttTooltipState>(null);
-  const attTooltipRef = useRef<AttTooltipState>(null);
-  attTooltipRef.current = attTooltip;
-  const closeAttTooltip = useCallback(() => { attTooltipRef.current?.onClosed?.(); setAttTooltip(null); }, []);
-  // Xarxes socials (Inici): només lectura — es connecten i s'editen des de
-  // la pàgina de xarxes del grup (/grup/xarxes), i el cron diari les manté
-  // al dia.
-  const socialStats: SocialStats = band.socialStats || {};
-  const trackedPlatforms = SOCIAL_PLATFORMS.filter((p) => isTracked(p, band.socialTracking, band.socialLinks));
-  const totalFollowers = trackedPlatforms.reduce((sum, p) => {
-    const key = FOLLOWERS_KEY[p];
-    return sum + (key ? socialStats[key] || 0 : 0);
-  }, 0);
-  // Clicar un concert de la llista de "Proper concert" el fa gran (el
-  // pòster), en comptes d'obrir la seva fitxa — per defecte, el més proper.
-  const [selectedGigId, setSelectedGigId] = useState<string | null>(searchParams.get("bolo"));
-  // Un cop respost (sí o no), la fila mostra el resum d'assistència del grup
-  // en comptes dels botons — tocar-lo torna a mostrar els botons per si es
-  // vol canviar la resposta.
+  // La secció oberta viu a l'adreça (?tab=cancons): així el botó d'enrere del
+  // mòbil torna a l'Inici i s'hi arriba des de l'editor d'una cançó. Una secció
+  // que qui mira no pot veure es queda a l'Inici.
+  const tabs = (Object.keys(GROUP_TABS) as GroupTab[]).filter((t) => (t !== "contactes" || can.contacts) && (t !== "permisos" || isMgr || can.perms));
+  const tab: GroupTab = tabs.find((t) => t === searchParams.get("tab")) || "inici";
+  const fromHome = useRef(false); // s'hi ha entrat des de l'Inici: tancar-la és tirar enrere
+  function openTab(t: GroupTab) {
+    if (t === tab) return;
+    if (t === "inici" && fromHome.current) { fromHome.current = false; window.history.back(); return; }
+    const url = window.location.pathname + (t === "inici" ? "" : "?tab=" + t);
+    if (tab === "inici") { fromHome.current = true; window.history.pushState(null, "", url); }
+    else window.history.replaceState(null, "", url);
+    window.scrollTo(0, 0);
+  }
   // Pàgina pública del grup (es crea l'enllaç el primer cop que s'obre).
   const [shareBusy, setShareBusy] = useState(false);
   async function sharePublicPage() {
@@ -833,73 +583,6 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
     setSavingVehicles(false);
   }
 
-  const total = concerts.filter((c) => c.status !== "cancel·lat").length;
-  const upcoming = concerts
-    .filter((c) => c.date >= today && c.status !== "cancel·lat")
-    .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
-  // Recompte per tipus (mateix estil de píndoles que "Propers esdeveniments"
-  // a la pestanya Esdeveniments) i quants, dels propers, encara esperen la
-  // teva resposta d'assistència — per al peu de la targeta.
-  const upcomingKindCounts: Record<string, number> = { bolo: 0, assaig: 0, reunio: 0, altre: 0, premsa: 0 };
-  upcoming.forEach((c) => { const k = c.kind && KIND_META[c.kind] ? c.kind : "bolo"; upcomingKindCounts[k] = (upcomingKindCounts[k] || 0) + 1; });
-  const pendingCount = !isMgr && myName ? upcoming.filter((c) => {
-    const k = c.kind && KIND_META[c.kind] ? c.kind : "bolo";
-    const excluded = !!(c.convocatoriaExcluded || {})[myName] ||
-      (k !== "bolo" && !((c.invited || []).length === 0 || (c.invited || []).includes(myName)));
-    if (excluded) return false;
-    const ans = (c.attendance || {})[myName];
-    return ans !== "yes" && ans !== "no";
-  }).length : 0;
-  // Finestra fixa (els 6 més propers): triar-ne un com a gran no en fa
-  // entrar cap altre de nou a la llista, només li canvia el format al que
-  // ja hi era — l'ordre i el conjunt es queden sempre igual.
-  const shownGigs = upcoming.slice(0, 6);
-  // Per defecte no hi ha cap bànner gran: la llista surt sencera i, en
-  // clicar una fila, es desplega el pòster just a sota (tornar-la a clicar
-  // el replega).
-  const heroGig = shownGigs.find((c) => c.id === selectedGigId) || null;
-  function renderGigRow(c: Concert) {
-    const myAns = myName ? (c.attendance || {})[myName] : undefined;
-    // Tipus (bolo/assaig/reunió/altres) i el seu color — substitueix
-    // l'estat (confirmat/pendent...) a la insígnia, i tenyeix també la data.
-    const k = c.kind && KIND_META[c.kind] ? c.kind : "bolo";
-    const km = KIND_META[k];
-    // Resum d'assistència del grup (mateix càlcul que la columna
-    // "Assistència" de la taula de Concerts) — es mostra un cop has
-    // respost, en comptes dels botons.
-    const slots = c.formationId ? formations.find((f) => f.id === c.formationId)?.slots : null;
-    const attExcluded = excludedNames(band, c.convocatoriaExcluded, slots, c.formationAssignments);
-    const attPeople = bandRoster(band).filter((p) => !attExcluded[p.name]);
-    const attendanceMap = c.attendance || {};
-    const att = callupCount(band, attendanceMap, c.convocatoriaExcluded, slots, c.formationAssignments);
-    const attSubs = c.substitutes || {};
-    const attYesNames = confirmedPeople(band, attendanceMap, c.convocatoriaExcluded, slots, c.formationAssignments).all;
-    const attNoNames = attPeople.filter((p) => attendanceMap[p.name] === "no").map((p) => p.name);
-    const attNoSubNames = attNoNames.filter((n) => attSubs[n]);
-    const attNoPlainNames = attNoNames.filter((n) => !attSubs[n]);
-    const attPendingNames = attPeople.filter((p) => attendanceMap[p.name] !== "yes" && attendanceMap[p.name] !== "no").map((p) => p.name);
-    // Exclòs d'aquest bolo en concret, o fora de la llista d'invitats d'un
-    // assaig/reunió/altre — en qualsevol cas, no hi estàs convocat.
-    const myExcluded = !isMgr && !!myName && (
-      !!attExcluded[myName] || (k !== "bolo" && !((c.invited || []).length === 0 || (c.invited || []).includes(myName)))
-    );
-    return (
-      <div
-        key={c.id} className={"bento-gig" + (selectedGigId === c.id ? " selected" : "") + (myExcluded ? " t-row-not-convoked" : "")}
-        onClick={(e) => { e.stopPropagation(); setSelectedGigId((v) => (v === c.id ? null : c.id)); }}
-      >
-        <span className="bento-gig-date" style={{ color: km.color }}>{formatDateShort(c.date)}</span>
-        <span className="bento-gig-place">{c.city || c.venue || "—"}{c.venue && c.city ? ` · ${c.venue}` : ""}</span>
-        <GigAttendance
-          concertId={c.id} isMgr={isMgr} myName={myName} myExcluded={myExcluded} serverAns={myAns} km={km}
-          attTotal={att.total} attYes={att.yes} attNo={att.no}
-          attYesNames={attYesNames} attNoPlainNames={attNoPlainNames} attNoSubNames={attNoSubNames} attPendingNames={attPendingNames} attSubs={attSubs}
-          onShowTooltip={(anchor, content, touch, onClosed) => setAttTooltip({ anchor, content, interactive: touch, onClosed })}
-          onHideTooltip={() => setAttTooltip(null)}
-        />
-      </div>
-    );
-  }
   const linkedByName: Record<string, LinkedMember> = {};
   linkedMembers.forEach((m) => { linkedByName[m.memberName] = m; });
   const linkedNameSet = new Set(linkedMembers.map((m) => normalize(m.memberName)));
@@ -959,138 +642,43 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
     setSavingBackups(false);
   }
 
+  async function copyJoin() {
+    await navigator.clipboard.writeText(joinMsg("membre"));
+    setJoinCopied(true);
+    window.setTimeout(() => setJoinCopied(false), 1600);
+  }
+  // «Convida» copia el missatge amb l'enllaç; si el grup encara no té codi,
+  // porta on es genera.
+  const joinPanel = useRef<HTMLDivElement>(null), toJoin = useRef(false);
+  function invite() {
+    if (effectiveJoinActive && effectiveJoinCode) return void copyJoin();
+    toJoin.current = true;
+    openTab("equip");
+  }
+  useEffect(() => {
+    if (tab !== "equip" || !toJoin.current) return;
+    toJoin.current = false;
+    joinPanel.current?.scrollIntoView({ block: "center" });
+  }, [tab]);
+
+  const head = { band, onShare: sharePublicPage, sharing: shareBusy, onEdit: isAdminLike ? () => setEditOpen(true) : undefined };
+  const cards = tab === "inici" ? sectionCards({ band, tabs, songs, setlists, riders, vehicles, contacts: bandContacts }) : [];
+
   return (
     <div className="glow" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       <div className="glow-blooms" aria-hidden="true"></div>
 
-      {/* Capçalera estil LinkedIn: portada ampla + logo superposat */}
-      <div className="group-hero-li" style={{ ["--band-accent" as string]: band.color1 || "#8b7bff" }}>
-        <div
-          className="group-cover"
-          style={{
-            backgroundImage: band.coverUrl
-              ? `url(${band.coverUrl})`
-              : `linear-gradient(120deg, ${band.color1 || "#8b7bff"}, ${band.color2 || "#3b3358"})`,
-            backgroundPosition: band.coverPos || "50% 50%",
-          }}
-        ></div>
-        <div className="group-hero-li-row">
-          <img className="group-hero-li-logo" style={logoBox(band.logoAspect, 96)} src={band.logo || bandPhotoDataUri(band)} alt={band.name} />
-          <div className="group-hero-li-main">
-            <div className="group-hero-name">{band.name}</div>
-            <div className="group-hero-tags">
-              {(band.tags || []).map((t) => {
-                const tc = tagColors(t);
-                return <span key={t} className="badge" style={{ background: tc.bg, color: tc.color }}>{t}</span>;
-              })}
-            </div>
-          </div>
-          <div className="group-hero-actions" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button type="button" className="btn-outline" disabled={shareBusy} onClick={sharePublicPage} title="Pàgina pública del grup, per compartir amb qui vulguis">
-              {shareBusy ? "Obrint…" : "Comparteix"}
-            </button>
-            {isAdminLike && <button type="button" className="btn-outline" onClick={() => setEditOpen(true)}>Edita el grup</button>}
-          </div>
-        </div>
-      </div>
-
-      {/* Subtabs */}
-      <div className="stats-tabs group-tabs">
-        <button className={"stats-tab" + (tab === "inici" ? " active" : "")} onClick={() => setTab("inici")}>Inici</button>
-        <button className={"stats-tab" + (tab === "equip" ? " active" : "")} onClick={() => setTab("equip")}>Equip</button>
-        <button className={"stats-tab" + (tab === "cancons" ? " active" : "")} onClick={() => setTab("cancons")}>Cançons</button>
-        <button className={"stats-tab" + (tab === "documents" ? " active" : "")} onClick={() => setTab("documents")}>Documents</button>
-        {can.contacts && <button className={"stats-tab" + (tab === "contactes" ? " active" : "")} onClick={() => setTab("contactes")}>Contactes</button>}
-        {(isMgr || can.perms) && <button className={"stats-tab" + (tab === "permisos" ? " active" : "")} onClick={() => setTab("permisos")}>Permisos</button>}
-      </div>
-
-      {attTooltip && <AttTooltipBox state={attTooltip} onClose={closeAttTooltip} />}
-
-      {tab === "inici" && (
-        <BentoGrid
-          cards={([
-            // Primera targeta (amplada completa), sempre hi és: el proper
-            // concert amb l'estil de pòster, i sota, els 5 següents en la
-            // mateixa llista compacta que abans hi havia a "Agenda".
-            {
-              key: "proper",
-              label: (
-                <span className="bento-next-label-pills">
-                  <span>Propers esdeveniments</span>
-                  {KIND_ORDER.filter((k) => upcomingKindCounts[k] > 0).map((k) => (
-                    <span key={k} className="cc-kind concerts-kind-count" style={{ background: KIND_META[k].bg, color: KIND_META[k].color }}>
-                      {KIND_PLURAL[k]}
-                      <span className="concerts-section-divider-count">{upcomingKindCounts[k]}</span>
-                    </span>
-                  ))}
-                </span>
-              ),
-              colSpan: 2,
-              rowSpan: 2,
-              className: "bento-next",
-              content: (
-                <div className="bento-next-body">
-                  {upcoming.length === 0 ? (
-                    <span className="t-dim" style={{ fontSize: 12.5 }}>Cap bolo programat.</span>
-                  ) : (
-                    <div className="bento-gigs bento-next-list">
-                      {shownGigs.map((c) => (
-                        <div key={c.id} className="bento-gig-wrap">
-                          {renderGigRow(c)}
-                          {heroGig?.id === c.id && (
-                            <NextGigPoster c={heroGig} base={base} band={band} setlists={setlists} songs={songs} canEditSetlists={can.setlists} canEdit={isMgr || can.events} trips={trips} />
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  <div className="bento-next-footer" onClick={(e) => e.stopPropagation()}>
-                    {pendingCount > 0 && (
-                      <span className="t-dim" style={{ fontSize: 12.5 }}>{pendingCount} pendents de confirmar assistència</span>
-                    )}
-                    <Link href={base + "/concerts"} className="btn-outline bento-next-all-btn">Tots els esdeveniments</Link>
-                  </div>
-                </div>
-              ),
-            },
-            {
-              key: "xarxes",
-              label: "Xarxes socials",
-              title: trackedPlatforms.length && totalFollowers ? `${formatNumber(totalFollowers)} seguidors` : "Xarxes socials",
-              description: isMgr ? "Connecta les xarxes i mira'n l'evolució mes a mes" : "Seguidors i oients del grup",
-              colSpan: 2,
-              // Alt només si hi ha prou xarxes per omplir-lo de veres —
-              // amb 1 o 2 la targeta s'ajusta a la seva pròpia alçada
-              // (vegeu .bento-xarxes, que li treu l'estirament vertical
-              // que fan totes les altres targetes del mosaic).
-              rowSpan: trackedPlatforms.length > 2 ? 2 : 1,
-              className: "bento-xarxes",
-              onClick: isMgr ? () => router.push("/grup/xarxes") : undefined,
-              content: (
-                <div className="bento-social">
-                  {trackedPlatforms.length === 0 ? (
-                    <span className="t-dim" style={{ fontSize: 12.5 }}>
-                      {isMgr ? "Encara no hi ha cap xarxa connectada — toca aquí per afegir-les." : "El grup encara no té cap xarxa connectada."}
-                    </span>
-                  ) : trackedPlatforms.map((p) => (
-                    <div key={p} className={"bento-social-platform" + (p === "spotify" || p === "youtube" ? " wide" : "")}>
-                      <div className="bento-social-platform-head">
-                        <span className="bento-social-icon" style={{ background: PLATFORM_META[p].gradient }}>{SOCIAL_ICONS[p]}</span>
-                        <span className="bento-social-platform-name">{PLATFORM_META[p].label}</span>
-                      </div>
-                      <div className="bento-social-platform-stats">
-                        {PLATFORM_META[p].metrics.map((m) => (
-                          <SocialStatBox key={m.key} platform={p} label={m.label} value={socialStats[m.key]} prev={socialPrev[m.key]} />
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ),
-            },
-          ] as BentoCard[])}
-        />
-      )}
+      {tab === "inici" ? (
+        <>
+          <GroupHero {...head} />
+          <GroupCards
+            band={band} photosByName={photosByName} backups={backups.length} onOpen={openTab} cards={cards}
+            pending={isAdminLike ? openRequests.reduce((n, r) => n + r.applications.filter((a) => a.status === "pendent").length, 0) : 0}
+            invite={isAdminLike ? { copied: joinCopied, run: invite } : undefined}
+            socialPrev={socialPrev} socialsHref={isMgr ? "/grup/xarxes" : undefined}
+          />
+        </>
+      ) : <GroupBar {...head} tabs={tabs} tab={tab} onOpen={openTab} />}
 
       {tab === "cancons" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
@@ -1376,7 +964,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
 
       {/* Uneix-te al grup (el gestor, o un membre amb el permís "Admin") */}
       {isAdminLike && (
-      <div className="panel">
+      <div className="panel" ref={joinPanel}>
         <div className="panel-title" style={{ marginBottom: 10 }}>Uneix-te al grup</div>
         <div className="t-dim" style={{ fontSize: 13, marginBottom: 12 }}>
           Comparteix el codi o l&apos;enllaç: qui el faci servir quedarà vinculat a aquest grup, com a músic o
@@ -1388,12 +976,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
           <>
             <div className="join-box">
               <span className="join-code">{effectiveJoinCode}</span>
-              <button type="button" className="btn-outline"
-                onClick={async () => {
-                  await navigator.clipboard.writeText(joinMsg("membre"));
-                  setJoinCopied(true);
-                  window.setTimeout(() => setJoinCopied(false), 1600);
-                }}>{joinCopied ? "Copiat ✓" : "Copia el missatge"}</button>
+              <button type="button" className="btn-outline" onClick={copyJoin}>{joinCopied ? "Copiat ✓" : "Copia el missatge"}</button>
               <button type="button" className="btn-outline cd-wa-btn"
                 onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(joinMsg("membre"))}`, "_blank")}>WhatsApp</button>
               <button type="button" className="btn-outline" disabled={codeBusy} onClick={handleGenerateCode} title="El codi d'ara deixarà de funcionar">
