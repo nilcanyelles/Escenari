@@ -8099,7 +8099,10 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
    i avall; el que sobresurt de l'amplada es talla. */
 @media (max-width: 640px) {
   html, body { overflow-x: clip; }
-  .modal-overlay, .modal, .route-modal-overlay, .route-modal-panel, .trip-map-modal, .rs-doc-modal { overflow-x: hidden; overscroll-behavior: none; }
+  .modal-overlay, .modal, .route-modal-overlay, .trip-map-modal, .rs-doc-modal { overflow-x: hidden; overscroll-behavior: none; }
+  /* El panell de la fitxa no es desplaça ell, sinó el que el conté: sense aturar-hi
+     el gest, que si no Chrome no mou res quan es comença des del mig. */
+  .route-modal-panel { overflow-x: hidden; }
   .modal > *, .route-modal-panel > * { min-width: 0; max-width: 100%; }
 }
 
