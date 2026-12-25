@@ -1,0 +1,116 @@
+// El comptador de la convocatòria: quants han dit que sí i quants n'hi ha d'anar.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { load } from "./support/app.mjs";
+
+const { callupCount, callupSize, confirmedPeople, excludedAfterFormation, excludedNames, leftOut } = await load("lib/callup.ts");
+// Dos cantants, dos baixistes, un que toca bateria i teclat, i dos que no toquen res de la formació.
+const plays = { Ana: ["Veu"], Biel: ["veu", "Tuba"], Carla: ["Baix"], "Dídac": ["Baix"], Elna: ["Bateria", "Teclat"], Ferran: ["Guitarra"], Gina: ["Trompeta"], Hug: [] };
+const names = Object.keys(plays);
+const band = { members: names.map((name) => ({ name, role: "", instruments: plays[name] })), crew: [{ name: "Tec", role: "So" }] };
+const slots = ["Veu", "Baix", "Bateria", "Teclat", "Guitarra"].map((instrument, i) => ({ id: "s" + i, instrument }));
+const yes = (...list) => Object.fromEntries(list.map((n) => [n, "yes"]));
+const count = (att, excl, sl, asg) => { const c = callupCount(band, att, excl, sl, asg).music; return `${c.yes}/${c.total}`; };
+const outOf = (excl, sl, asg) => names.filter((n) => excludedNames(band, excl, sl, asg)[n]).join(" ");
+// Omple (o buida) places una a una, com a la pantalla.
+const start = (excl = {}) => ({ excl: excludedAfterFormation(band, excl, { slots: null, assignments: {} }, { slots, assignments: {} }), asg: {} });
+const put = (st, change, sl = slots) => {
+  const asg = { ...st.asg, ...change };
+  Object.keys(asg).forEach((k) => asg[k] || delete asg[k]);
+  return { asg, excl: excludedAfterFormation(band, st.excl, { slots, assignments: st.asg }, { slots: sl, assignments: asg }) };
+};
+
+test("en triar una formació només queden fora els que no hi toquen res", () => {
+  assert.equal(outOf({}, null, null), "");
+  assert.equal(outOf({}, slots, {}), "Gina Hug");
+  assert.deepEqual(start().excl, { Gina: true, Hug: true });
+  assert.equal(excludedNames(band, {}, slots, {}).Tec, undefined);
+});
+
+test("a mesura que s'omplen les places, els que sobren queden fora sols", () => {
+  let st = put(start(), { s0: "Ana" });
+  assert.equal(outOf(st.excl, slots, st.asg), "Biel Gina Hug");
+  st = put(st, { s2: "Elna" }); // encara hi ha dos baixistes per a una plaça
+  assert.equal(outOf(st.excl, slots, st.asg), "Biel Gina Hug");
+  st = put(st, { s1: "Carla" });
+  assert.equal(outOf(st.excl, slots, st.asg), "Biel Dídac Gina Hug");
+  st = put(st, { s1: "" }); // en alliberar la plaça tornen els que la poden ocupar
+  assert.equal(outOf(st.excl, slots, st.asg), "Biel Gina Hug");
+  st = put(st, { s1: "Baixista de fora" }); // un suplent també l'omple
+  assert.equal(outOf(st.excl, slots, st.asg), "Biel Carla Dídac Gina Hug");
+});
+
+test("qui toca dos instruments hi és mentre en quedi un de lliure", () => {
+  const elna = band.members[4];
+  assert.equal(leftOut(elna, slots, { s2: "Un altre" }), false);
+  assert.equal(leftOut(elna, slots, { s2: "Un altre", s3: "I un altre" }), true);
+  assert.equal(leftOut(elna, slots, { s2: "elna", s3: "Un altre" }), false);
+});
+
+test("qui s'ha tret o tornat a posar a mà es queda com estava", () => {
+  let st = start({ Ferran: true }); // tret a mà, tot i que podria tocar la guitarra
+  assert.equal(outOf(st.excl, slots, st.asg), "Ferran Gina Hug");
+  st = put({ ...st, excl: { ...st.excl, Gina: false } }, { s0: "Ana" });
+  assert.equal(outOf(st.excl, slots, st.asg), "Biel Ferran Hug");
+  st = put(st, { s4: "Ferran" }); // si se li dona plaça, hi torna
+  assert.equal(outOf(st.excl, slots, st.asg), "Biel Hug");
+});
+
+test("en treure la formació tothom torna a estar convocat", () => {
+  const none = { slots: null, assignments: {} };
+  assert.deepEqual(excludedAfterFormation(band, start().excl, { slots, assignments: {} }, none), {});
+  const st = put(start(), { s0: "Ana" });
+  assert.deepEqual(excludedAfterFormation(band, st.excl, { slots, assignments: st.asg }, none), {});
+});
+
+test("en triar una formació, el total són les seves places, encara que no hi hagi ningú posat", () => {
+  assert.equal(count({}, {}, null, null), "0/8");
+  assert.equal(count({}, {}, slots, {}), "0/5");
+  assert.deepEqual(callupSize(band, {}, slots, {}), { music: 5, crew: 1, total: 6 });
+});
+
+test("compten tots els convocats que poden venir, encara que siguin més que les places", () => {
+  // Dos baixistes i dos cantants poden venir: mentre hi ha lloc, compten tots.
+  assert.equal(count(yes("Ana", "Biel", "Carla", "Dídac", "Elna", "Ferran"), start().excl, slots, {}), "6/5");
+});
+
+test("qui queda desconvocat deixa de comptar, encara que hagi dit que sí", () => {
+  const att = yes(...names);
+  let st = start(); // Gina i Hug no toquen res de la formació
+  assert.equal(count(att, st.excl, slots, st.asg), "6/5");
+  const seen = [];
+  for (const change of [{ s0: "Ana" }, { s1: "Carla" }, { s2: "Elna" }, { s3: "Teclista de fora" }, { s4: "Ferran" }]) {
+    st = put(st, change);
+    seen.push(count(att, st.excl, slots, st.asg));
+  }
+  assert.deepEqual(seen, ["5/5", "4/5", "4/5", "4/5", "4/5"]); // el teclista de fora no ha respost
+  st = put(st, { s0: "" }); // s'allibera la veu: tornen a comptar els dos cantants
+  assert.equal(count(att, st.excl, slots, st.asg), "5/5");
+});
+
+test("el total compta el suplent de fora i qui s'ha tornat a posar a mà", () => {
+  const st = put(start(), { s0: "Ana", s1: "Suplent de fora" });
+  assert.equal(callupSize(band, st.excl, slots, st.asg).music, 5);
+  assert.equal(callupSize(band, { ...st.excl, Hug: false }, slots, st.asg).music, 6);
+});
+
+test("a dalt hi va la suma de músics i crew, i cada secció compta els seus", () => {
+  const att = { ...yes(...names.slice(0, 7), "Tec"), Hug: "no" };
+  const all = (sl, a = att, excl = {}) => { const c = callupCount(band, a, excl, sl, {}); return `${c.yes}/${c.total} = ${c.music.yes}/${c.music.total} + ${c.crew.yes}/${c.crew.total}, no ${c.no}`; };
+  assert.equal(all(slots), "7/6 = 6/5 + 1/1, no 0"); // Gina i Hug són fora: ni el sí ni el no hi compten
+  assert.equal(all(null), "8/9 = 7/8 + 1/1, no 1");
+  assert.equal(all([]), "8/9 = 7/8 + 1/1, no 1");
+  assert.equal(all(slots, { Tec: "no" }), "0/6 = 0/5 + 0/1, no 1");
+  assert.equal(all(null, att, { Tec: true, Ana: true }), "6/7 = 6/7 + 0/0, no 1");
+});
+
+test("qui és músic i també crew només compta un cop, com a músic", () => {
+  const c = callupCount({ members: [{ name: "Ana" }], crew: [{ name: "ana" }, { name: "Tec" }] }, yes("Ana"), {}, null, {});
+  assert.deepEqual([c.yes, c.total, c.music, c.crew], [1, 2, { yes: 1, total: 1 }, { yes: 0, total: 1 }]);
+});
+
+test("sense formació, qui s'ha tret de la convocatòria no compta; el crew tret, tampoc", () => {
+  const att = yes("Ana", "Biel", "Tec");
+  assert.equal(count(att, { Biel: true }, null, null), "1/7");
+  assert.deepEqual(confirmedPeople(band, att, { Tec: true }, slots, {}), { music: ["Ana", "Biel"], crew: [], all: ["Ana", "Biel"] });
+});

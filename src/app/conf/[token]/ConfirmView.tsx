@@ -7,7 +7,7 @@ import { SignOutButton } from "@clerk/nextjs";
 import { respondConfAction, listBackupCandidatesAction, proposeSubstituteAction, createSubstituteLinkAction } from "@/app/conf/actions";
 import { logoBox } from "@/lib/logo";
 import { personPhotoDataUri } from "@/lib/tags";
-import { callupSize, excludedNames } from "@/lib/callup";
+import { callupCount, excludedNames } from "@/lib/callup";
 import { normalize } from "@/lib/text";
 import { PosterDate } from "@/components/DayPartIcon";
 import { formatDateFull, capitalize, formatConcertTime, timePeriodFor, WEEKDAY_FULL, MONTH_ABBR } from "@/lib/format";
@@ -571,12 +571,11 @@ export default function ConfirmView({ token, single, allFuture, band, concerts, 
                   // perquè es vegi a l'instant encara que no hagi arribat.
                   const attMap: Record<string, string> = { ...(c.attendance || {}) };
                   if (a) attMap[sel.name] = a; else delete attMap[sel.name];
-                  const called = members.filter((m) => !outs.get(c.id)![m.name]);
-                  const attTotal = callupSize(diaBand, c.convocatoriaExcluded, c.formationId ? formations.find((f) => f.id === c.formationId)?.slots : null, c.formationAssignments).total;
-                  const attYes = called.filter((m) => attMap[m.name] === "yes").length;
-                  const attNo = called.filter((m) => attMap[m.name] === "no").length;
-                  const attYesPct = attTotal ? (attYes / attTotal) * 100 : 0;
-                  const attNoPct = attTotal ? (attNo / attTotal) * 100 : 0;
+                  const slots = c.formationId ? formations.find((f) => f.id === c.formationId)?.slots : null;
+                  const { yes: attYes, no: attNo, total: attTotal } = callupCount(diaBand, attMap, c.convocatoriaExcluded, slots, c.formationAssignments);
+                  const attWhole = Math.max(attTotal, attYes + attNo); // poden dir que sí més músics que places
+                  const attYesPct = attWhole ? (attYes / attWhole) * 100 : 0;
+                  const attNoPct = attWhole ? (attNo / attWhole) * 100 : 0;
                   const showButtons = !a;
                   return (
                     <div key={c.id} className={"cfm-row" + (a ? " " + a : "")} style={{ borderLeft: `4px solid ${km.color}` }}>

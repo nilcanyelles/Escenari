@@ -1064,7 +1064,15 @@ body:has(.event-preview) { overflow: hidden; }
   .modal.formation-editor-panel { inset: 0; border-radius: 0; }
 }
 .formation-editor-panel .studio-stage { flex: 1; min-height: 0; }
-.formation-editor-panel .studio-area { max-height: calc(100vh - 220px); }
+.formation-editor-panel .studio-area { max-height: calc(100vh - 260px); }
+/* Al mòbil, els instruments en una tira que es desplaça i el pla a sota, sempre a la vista. */
+@media (max-width: 900px) {
+  .modal.formation-editor-panel .studio-stage { flex: 1 0 auto; }
+  .modal.formation-editor-panel .studio-canvas-col { flex: none; width: 100%; }
+  .formation-editor-panel .formation-palette { width: 100%; max-height: none; overflow: visible; }
+  .formation-editor-panel .formation-palette-items { display: flex; margin: 0 -12px; padding: 2px 12px 6px; overflow-x: auto; }
+  .formation-editor-panel .formation-palette-item { flex: 0 0 82px; }
+}
 .formation-preferred-toggle {
   display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-muted);
   white-space: nowrap; cursor: pointer;
@@ -2349,10 +2357,7 @@ img:is([src$="/gralla.png"], [src$="/dolcaina.png"], [src$="/tarota.png"], [src$
   white-space: nowrap;
 }
 .member-instrument-chip img { width: 13px; height: 13px; object-fit: contain; }
-/* Il·luminats quan hi ha una formació activa: "slot-open" és una plaça
-   lliure d'aquest instrument (clicable per assignar-s'hi), "slot-assigned"
-   és la plaça que ja ocupa aquesta persona (clicable per treure-se'n). */
-.member-instrument-chip.slot-open { background: color-mix(in oklch, var(--accent) 22%, transparent); color: var(--accent-text); border: 1px solid color-mix(in oklch, var(--accent) 45%, transparent); }
+/* L'instrument de la plaça que ocupa a la formació. */
 .member-instrument-chip.slot-assigned { background: oklch(0.72 0.15 155 / 0.2); color: oklch(0.8 0.14 155); border: 1px solid oklch(0.72 0.15 155 / 0.5); }
 .member-count { font-size: 11px; color: var(--text-faint); }
 /* Avís a la Convocatòria: aquest membre s'ha marcat "no disponible" al seu
@@ -2611,7 +2616,6 @@ img:is([src$="/gralla.png"], [src$="/dolcaina.png"], [src$="/tarota.png"], [src$
   display: flex; align-items: center; justify-content: center;
   color: var(--text-fainter);
 }
-.cd-att-exclude-btn:hover { background: oklch(0.68 0.18 25 / 0.14); color: var(--red); }
 .att-excluded .cd-att-exclude-btn { color: var(--text-dim); }
 .att-excluded .cd-att-exclude-btn:hover { background: oklch(0.68 0.19 290 / 0.16); color: var(--accent-text); }
 .cd-att-main { flex: 1; min-width: 140px; display: flex; flex-direction: column; gap: 3px; }
@@ -8649,7 +8653,7 @@ button.te-place:hover b { color: var(--accent-text); }
    pestanyes de text amb el que porten fet, i apartats amb títol a fora i
    camps etiquetats en graella. Sense degradats ni pòster.
    ========================================================================= */
-.concert-detail { max-width: 1180px; gap: 20px; }
+.concert-detail { max-width: 1180px; margin-inline: auto; gap: 20px; }
 .concert-detail .cd-topbar { min-height: 24px; }
 .cd-unsaved { font-size: 12.5px; color: oklch(0.8 0.12 350); }
 
@@ -8746,7 +8750,6 @@ button.te-place:hover b { color: var(--accent-text); }
 .cd-att-tc .rs-tick-cross { gap: 8px; }
 .cd-att-tc .rs-tick-cross-btn { width: 32px; height: 32px; }
 .cd-att-tc .rs-tick-cross-btn svg { width: 15px; height: 15px; }
-.cd-att-table .cd-att-sub { padding-left: 48px; }
 .cv-share-row { display: flex; align-items: center; gap: 11px; }
 .cv-share-row .cd-subtitle { margin: 0; min-width: 0; }
 .cv-share-row .sh-icons { margin-left: auto; flex: none; }
@@ -8788,7 +8791,6 @@ button.te-place:hover b { color: var(--accent-text); }
   .cd-money-strip > div { padding: 12px 14px; }
   .cd-money-strip strong { font-size: 17px; }
   .cd-att-table { padding: 2px 12px; }
-  .cd-att-table .cd-att-sub { padding-left: 0; order: 6; }
   /* Hospitalitat: el nom i Inclòs/No a dalt, els detalls a tota l'amplada a sota */
   .rs-form [data-rs-section="hospitalitat"] .rs-field-row { grid-template-columns: 18px minmax(0, 1fr) 22px; row-gap: 6px; }
   .rs-form [data-rs-section="hospitalitat"] .rs-field-row > .rs-hosp-label-cell { grid-column: 2; grid-row: 1; }
@@ -8861,7 +8863,7 @@ button.te-place:hover b { color: var(--accent-text); }
 /* Horaris amb columna de Comentaris (fitxa del bolo). */
 .rs-phase-row.with-notes, .rs-phase-header.with-notes { grid-template-columns: 18px 1.2fr 0.65fr minmax(150px, 1fr) 1.4fr auto; }
 
-.cd-fbox.cd-formation-empty { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px; }
+.cd-fbox.cd-formation-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 
 /* Tipus d'esdeveniment com a desplegable: a l'escriptori al costat del títol
    (a la dreta), al mòbil al costat de l'estat. */
@@ -8891,7 +8893,7 @@ button.te-place:hover b { color: var(--accent-text); }
 .rs-param-btn:hover { background: oklch(1 0 0 / 0.11); color: var(--text); }
 .rs-param-btn.danger:hover { background: oklch(0.68 0.18 25 / 0.16); color: var(--red); }
 .rs-param-btn:disabled { opacity: .3; cursor: default; }
-.rs-param-btn:focus-visible, .rs-tick-cross-btn:focus-visible, .member-instrument-chip.clickable:focus-visible, .cd-att-exclude-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rs-param-btn:focus-visible, .rs-tick-cross-btn:focus-visible, .cv-chip:focus-visible, .cd-att-exclude-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .btn-save.rs-param-done, .btn-outline.rs-form-add, .btn-outline.cd-split-btn { height: 34px; padding: 0 14px; font-size: 13px; display: inline-flex; align-items: center; }
 .rs-form-box .rs-form-add { align-self: flex-start; }
 
@@ -8988,11 +8990,56 @@ button.te-place:hover b { color: var(--accent-text); }
 .cd-fbox.cd-formation-picker { margin-bottom: 0; }
 .cd-formation-slot-namebox { flex: 1; min-width: 0; max-width: 420px; }
 .cd-att-table .member-photo { width: 36px; height: 36px; border-radius: 50%; }
-.cd-att-table .member-name { font-size: 14.5px; font-weight: 600; }
-.cd-att-inst { font-size: 12.5px; color: var(--text-faint); }
-.member-instrument-chip.clickable { font: inherit; font-size: 11.5px; cursor: pointer; min-height: 26px; }
 .cd-att-table .cd-att-sub .field-input { flex: 1 1 200px; max-width: 420px; height: 40px; padding-top: 0; padding-bottom: 0; margin: 0; }
 .cd-att-table .cd-att-sub .cd-att-icon-btn { width: 32px; height: 32px; }
+
+/* Cada persona de la convocatòria (CallupRow): foto, nom, instruments i resposta
+   en una línia. Prémer la fila obre el panell; el que es pot tocar va per sobre. */
+.cd-att-table .cv-row { --cv-h: 26px; position: relative; display: grid; grid-template-columns: 36px minmax(130px, 36%) minmax(0, 1fr) auto; column-gap: 12px; row-gap: 0; padding: 8px 0; }
+.cv-row > .member-photo { grid-area: 1 / 1; }
+.cv-row > .cv-name { grid-area: 1 / 2; }
+.cv-row > .cv-line { grid-area: 1 / 3; }
+.cv-row > :is(.cd-att-tc, .cd-att-exclude-btn) { grid-area: 1 / 4; justify-self: end; }
+.cv-row > .cd-att-unavail-warning { grid-column: 2 / -1; margin-top: 5px; }
+.cd-att-table .cv-row > .cd-att-sub { grid-column: 2 / -1; padding: 0; margin-top: 8px; }
+.cd-att-table .cv-row > .cv-sub-closed { margin-top: 6px; pointer-events: none; }
+.cv-sub-add { position: relative; pointer-events: auto; height: 28px; margin: 0; padding: 0 12px; border: 0; border-radius: 999px; background: color-mix(in oklch, var(--accent) 13%, transparent); color: var(--accent-text); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.cv-sub-add::after { content: ""; position: absolute; inset: -5px -8px -8px; }
+.cv-sub-add:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) { .cv-sub-add:hover { background: color-mix(in oklch, var(--accent) 22%, transparent); } }
+.cv-row > :is(.cv-line, .cd-att-tc, .cd-att-sub, .cd-att-exclude-btn) { position: relative; z-index: 1; }
+.cv-row > .cv-line { pointer-events: none; }
+.cv-name { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 14.5px; font-weight: 600; }
+.cv-name > :is(.cd-wide-only, .cd-narrow-only) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-name > :not(.cd-wide-only, .cd-narrow-only) { flex: none; }
+.cv-go { color: var(--text-faint); font-weight: 500; font-size: 17px; line-height: 1; }
+.cv-open { all: unset; position: absolute; inset: 0 -6px; cursor: pointer; border-radius: 10px; -webkit-tap-highlight-color: transparent; }
+.cv-open:active { background: oklch(1 0 0 / 0.04); }
+@media (hover: hover) { .cv-open:hover { background: oklch(1 0 0 / 0.03); } button.cv-chip:hover { border-color: var(--accent); } }
+.cv-open:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.cv-line { position: relative; display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 12.5px; color: var(--text-faint); }
+.cv-line.cv-role { display: block; line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Mesura quant ocuparien tots amb nom, sense ocupar lloc. */
+.cv-probe { position: absolute; width: 0; height: 0; overflow: hidden; visibility: hidden; }
+.cv-probe > span { display: flex; gap: 4px; width: max-content; }
+.cv-icons { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; height: var(--cv-h); overflow: hidden; }
+.cv-chip { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 26px; max-width: 100%; height: var(--cv-h, 26px); margin: 0; font-family: inherit; padding: 0 4px; border-radius: 7px; border: 1px solid transparent; font-size: 11.5px; font-weight: 600; white-space: nowrap; color: var(--text-muted); background: oklch(1 0 0 / 0.06); }
+.cv-chip img { width: 16px; height: 16px; object-fit: contain; flex: none; }
+.cv-chip > span { overflow: hidden; text-overflow: ellipsis; }
+.cv-chip.open { background: color-mix(in oklch, var(--accent) 14%, transparent); border-color: color-mix(in oklch, var(--accent) 30%, transparent); }
+button.cv-chip { cursor: pointer; pointer-events: auto; }
+.cv-chip.named { padding: 0 8px 0 5px; }
+.cv-chip.open.named { color: var(--accent-text); }
+.cv-chip.mine { background: oklch(0.72 0.15 155 / 0.16); color: oklch(0.8 0.14 155); border-color: oklch(0.72 0.15 155 / 0.35); }
+.cv-more { position: relative; flex: none; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+.cv-names { display: flex; flex-wrap: wrap; gap: 6px; }
+.cv-names .cv-chip { height: 32px; padding: 0 11px 0 8px; font-size: 13.5px; border-radius: 10px; }
+.cv-names .cv-chip img { width: 20px; height: 20px; }
+.cv-places .te-opt > span:nth-child(2) { flex: 1; min-width: 0; }
+.cv-places .te-opt img { width: 24px; height: 24px; object-fit: contain; }
+.cv-plus { font-size: 22px; line-height: 1; color: var(--accent-text); }
+.te-sheet .cv-out { box-sizing: border-box; width: 100%; min-height: 48px; margin-top: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 14px; cursor: pointer; font-weight: 600; color: var(--red); background: oklch(0.68 0.18 25 / 0.1); }
+.te-sheet .cv-out.back { color: var(--accent-text); background: var(--lilac-bg); }
 
 /* Despeses */
 .cd-fbox.cd-money-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -9042,6 +9089,17 @@ button.te-place:hover b { color: var(--accent-text); }
 
 /* Desplaçament: el mapa i els viatges directament, com a l'inici del grup */
 .concert-detail .gig-trips { margin-top: 0; }
+/* A l'escriptori, la convocatòria estreta, centrada i amb les files més baixes. */
+@media (min-width: 641px) {
+  #cd-assistencia > * { width: 100%; max-width: 760px; align-self: center; box-sizing: border-box; }
+  .cd-att-table .cv-row { --cv-h: 24px; grid-template-columns: 32px minmax(130px, 36%) minmax(0, 1fr) auto; padding: 6px 0; }
+  .cv-row > .member-photo { width: 32px; height: 32px; }
+  .cv-row .cv-name { font-size: 14px; }
+  .cv-row .cd-att-tc .rs-tick-cross-btn { width: 30px; height: 30px; }
+  .cv-row .cd-att-tc .rs-tick-cross { gap: 4px; }
+  .cd-att-table .cv-row > .cd-att-sub .field-input { height: 36px; }
+  .cd-formation-slots-row { gap: 6px; }
+}
 /* A l'escriptori, els viatges al 60% i centrats; el mapa, a tota l'amplada. */
 @media (min-width: 641px) {
   .concert-detail .gig-trips > :not(.trip-map-box, .trip-map-live, .trip-plan) { width: 60%; min-width: min(100%, 460px); box-sizing: border-box; align-self: center; }
@@ -9097,9 +9155,30 @@ button.te-place:hover b { color: var(--accent-text); }
   .cd-formation-pick .cd-dropdown { flex: 1 1 100%; max-width: none; }
   .cd-formation-pick .cd-dropdown-trigger { height: 44px; }
   .cd-formation-slot-instrument { min-width: 0; flex: 0 0 116px; }
-  .cd-att-table .cd-att-row { gap: 10px; }
-  .cd-att-table .cd-att-main { min-width: 0; }
-  .cd-att-table .cd-att-sub .field-input { flex: 1 1 180px; max-width: none; height: 44px; }
+  /* La fila compacta: nom i resposta a dalt; els instruments, en una línia a sota. */
+  .cd-att-table .cv-row { --cv-h: 26px; grid-template-columns: 36px minmax(0, 1fr) auto; column-gap: 10px; padding: 7px 0; }
+  .cv-row > .member-photo { grid-row: 1 / span 2; }
+  .cv-row > .cv-line { grid-area: 2 / 2; }
+  /* Una plaça s'assigna tocant l'instrument: el tros que respon al dit és més
+     alt que el dibuix (la línia retalla el que en surt, i per això també creix). */
+  .cv-row .cv-icons { height: calc(var(--cv-h) + 12px); margin: -5px 0 -7px; padding: 5px 0 7px; row-gap: 14px; box-sizing: border-box; }
+  .cv-row button.cv-chip { position: relative; }
+  .cv-row button.cv-chip::after { content: ""; position: absolute; inset: -6px -3px -8px; }
+  .cv-row:not(:has(> .cv-line)) > .cv-name { grid-row: 1 / span 2; align-self: center; }
+  .cv-row > :is(.cd-att-tc, .cd-att-exclude-btn) { grid-area: 1 / 3 / span 2; align-self: center; }
+  .cd-att-table .cv-row > .cd-att-sub:not(.cv-sub-closed) { grid-column: 1 / -1; gap: 8px; }
+  .cv-row .cd-publish-btn { min-height: 44px; padding: 0 12px; }
+  .cv-row .cv-chip { font-size: 12.5px; min-width: 30px; }
+  .cv-row .cv-chip img { width: 19px; height: 19px; }
+  /* El tic i la creu fan l'alçada del nom; el tros que es pot tocar és més gran. */
+  .cv-row .cd-att-tc .rs-tick-cross { gap: 6px; }
+  .cv-row .cd-att-tc .rs-tick-cross-btn { position: relative; width: 20px; height: 20px; }
+  .cv-row .cd-att-tc .rs-tick-cross-btn svg { width: 11px; height: 11px; }
+  .cv-row .cd-att-tc .rs-tick-cross-btn::after { content: ""; position: absolute; inset: -12px -10px -12px -3px; }
+  .cv-row .cd-att-tc .rs-tick-cross-btn.yes::after { inset: -12px -3px -12px -10px; }
+  #cd-assistencia .cd-fsec-head > .cd-fsec-count { margin-left: -8px; }
+  .cv-row > .cd-att-exclude-btn { width: 36px; height: 22px; }
+  .cd-att-table .cd-att-sub .field-input { flex: 1 1 130px; max-width: none; height: 44px; }
 
   .cd-exp-add { height: 44px; justify-self: stretch; justify-content: center; }
   .cd-split-chart { max-width: 200px; }
@@ -9160,13 +9239,21 @@ button.te-place:hover b { color: var(--accent-text); }
   font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit;
 }
 .cd-fold-btn:hover { color: var(--text); }
-.cd-fold-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .cd-fold-btn svg { flex: none; }
+/* Plega tota la línia, no només el títol: el botó s'hi estén de punta a punta i
+   les altres eines de la capçalera hi van a sobre. */
+.cd-fsec > .cd-fsec-title:has(> .cd-fold-btn), .cd-fsec-head:has(> .cd-fsec-title > .cd-fold-btn) { position: relative; }
+.cd-fold-btn::after { content: ""; position: absolute; inset: -12px -6px -10px; border-radius: 8px; }
+.cd-fold-btn:focus-visible { outline: none; }
+.cd-fold-btn:focus-visible::after { outline: 2px solid var(--accent); outline-offset: -4px; }
+.cd-fsec-head:has(> .cd-fsec-title > .cd-fold-btn) > :not(.cd-fsec-title, .cd-fsec-count) { position: relative; z-index: 1; }
 .cd-fold-chevron { transition: transform .15s; }
 .cd-fold-btn[aria-expanded="false"] > .cd-fold-chevron, .cd-fold-bar:has(.cd-fold-btn[aria-expanded="false"]) > .cd-fold-chevron { transform: rotate(-90deg); }
 .cd-fsec:has(> .cd-fsec-title > .cd-fold-btn[aria-expanded="false"]) > :not(.cd-fsec-title),
 .cd-fsec:has(> .cd-fsec-head > .cd-fsec-title > .cd-fold-btn[aria-expanded="false"]) > :not(.cd-fsec-head),
 .cd-fsec-head:has(> .cd-fsec-title > .cd-fold-btn[aria-expanded="false"]) > .cd-fsec-tools:not(.cd-fsec-count) { display: none; }
+.cd-when-folded { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-dim); }
+.cd-fsec-head:not(:has(> .cd-fsec-title > .cd-fold-btn[aria-expanded="false"])) > .cd-when-folded { display: none; }
 @media (max-width: 640px) {
   /* Plegat, una ratlla a sota perquè els títols no quedin surant. */
   .cd-fsec:has(.cd-fold-btn[aria-expanded="false"]) { border-bottom: 1px solid var(--border-soft); padding-bottom: 10px; }

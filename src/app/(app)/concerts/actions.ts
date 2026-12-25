@@ -242,44 +242,6 @@ export async function saveRouteSheetAction(concertId: string, routeSheet: unknow
   revalidatePath("/contactes");
 }
 
-// Recordatori d'assistència: correu als membres vinculats que encara no han
-// dit ni sí ni no a un bolo.
-// "names": els convocats tal com es veuen a la fitxa (pot tenir canvis sense
-// desar). Qui és fora de la convocatòria no rep mai el recordatori.
-export async function nudgeAttendanceAction(concertId: string, names?: string[]): Promise<{ ok: boolean; sent?: number; error?: string }> {
-  const { workspaceId } = await requireConcertAccess(concertId, "admin");
-  const { emailConfigured, sendEmail } = await import("@/lib/email");
-  if (!emailConfigured()) return { ok: false, error: "Configura RESEND_API_KEY per enviar correus" };
-  const { rows } = await db().query(
-    `select c.date, c.time, c.city, c.venue, c.band_name, c.attendance, c.convocatoria_excluded, bm.member_name, p.email
-     from concerts c
-     join band_members bm on bm.band_id = c.band_id
-     join profiles p on p.clerk_user_id = bm.clerk_user_id
-     where c.id=$1 and c.workspace_id=$2 and p.email <> ''`,
-    [concertId, workspaceId]
-  );
-  let sent = 0;
-  for (const r of rows) {
-    const answer = (r.attendance || {})[r.member_name];
-    if (answer === "yes" || answer === "no") continue;
-    if (names ? !names.includes(r.member_name) : (r.convocatoria_excluded || {})[r.member_name]) continue;
-    const dateStr = typeof r.date === "string" ? r.date.slice(0, 10) : r.date.toISOString().slice(0, 10);
-    const res = await sendEmail({
-      to: r.email,
-      subject: `Pots venir al bolo de ${r.band_name} el ${dateStr}?`,
-      html: `
-        <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; background: #12101f; color: #f5f4fa; padding: 28px; border-radius: 16px;">
-          <div style="letter-spacing: 4px; font-size: 12px; color: #a99df5; margin-bottom: 18px;">ESCENARI</div>
-          <h2 style="margin: 0 0 6px; font-size: 18px;">Encara no has confirmat</h2>
-          <p style="color: #b9b5cc; margin: 0 0 16px;">${r.band_name} · ${dateStr}${r.time ? " · " + r.time + "h" : ""}${r.city ? " · " + r.city : ""}</p>
-          <p style="color: #d9d6e8;">Entra a Escenari i digues si hi seràs — el gestor necessita tancar la formació.</p>
-        </div>`,
-    });
-    if (res.ok) sent++;
-  }
-  return { ok: true, sent };
-}
-
 // Importació ràpida de bolos passats o futurs: una línia per concert,
 // "data; grup; població; ubicació; festa; import; estat".
 export async function importConcertsAction(raw: string): Promise<{ imported: number; errors: number }> {
