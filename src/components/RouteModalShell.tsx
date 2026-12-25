@@ -9,9 +9,9 @@ const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : us
 
 // Embolcall per a una ruta interceptada (p. ex. /concerts/[id] obert des
 // de la llista): mostra exactament el mateix contingut que la pàgina
-// sencera, però com a finestra emergent per sobre de la llista. Tancar-la
-// (fons, tecla Esc, o el propi "Torna") fa history.back() — torna a la
-// llista tal com estava, sense recarregar-la.
+// sencera, però per sobre de la llista i a tota la pantalla. Tancar-la (tecla
+// Esc o el propi "Torna") fa history.back() — torna a la llista tal com
+// estava, sense recarregar-la.
 export default function RouteModalShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -48,7 +48,7 @@ export default function RouteModalShell({ children }: { children: React.ReactNod
   // Sense ✕ propi: la pròpia fitxa ja té la fletxa de tornar (a dalt a
   // l'esquerra), que pregunta si es desen els canvis.
   return (
-    <div className="route-modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
+    <div className="route-modal-overlay">
       <div className="route-modal-panel">
         {children}
       </div>

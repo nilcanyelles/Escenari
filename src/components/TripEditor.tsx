@@ -20,7 +20,7 @@ import Sheet from "@/components/Sheet";
 import { compactNames } from "@/lib/names";
 import { PhaseList } from "@/components/TripCard";
 import {
-  GIG_SPOT, goalIssue, hasOwnGoal, isVerified, arrivalPoint, arrivalTime, assignmentOf, blankTransport, compareConcerts, concertPlace, concertShortName, defaultArrival, defaultSeats, EMPTY_PLACE, findConcert, formatMinutes, goalName, goalOf, hasTickets, isOwnVehicle, MAX_SEATS, isReturn, isUsablePlace, meetingPoint, modeMeta, NOT_GOING, ON_OWN, outboundOf, placeDetail, placeLabel, realDate, REST_MINUTES, restMinutes, reverseTrip, routeKey, routeVia, seatPlan, tripChain, stopTimes, shiftTime, timeWithMargin, TRANSPORT_MODES,
+  GIG_SPOT, goalIssue, hasOwnGoal, isVerified, arrivalPoint, arrivalTime, assignmentOf, blankTransport, transportLabel, compareConcerts, concertPlace, concertShortName, defaultArrival, defaultSeats, EMPTY_PLACE, findConcert, formatMinutes, goalName, goalOf, hasTickets, isOwnVehicle, MAX_SEATS, isReturn, isUsablePlace, meetingPoint, modeMeta, NOT_GOING, ON_OWN, outboundOf, placeDetail, placeLabel, realDate, REST_MINUTES, restMinutes, reverseTrip, routeKey, routeVia, seatPlan, tripChain, stopTimes, shiftTime, timeWithMargin, TRANSPORT_MODES,
   tripEnds, tripPeople, type BandTrips, type TransportMode, type Trip, type TripConcert, type TripInput, type StopKind, type TripPlace, type TripStop, type TripTicket, type TripTransport,
 } from "@/lib/trips";
 
@@ -822,10 +822,7 @@ export default function TripEditor({ data, initial: saved, onClose, onSaved }: {
 
   // A un vehicle: a la primera plaça lliure, si en té.
   const sendTo = (name: string, x: TripTransport) => { const i = isOwnVehicle(x.mode) ? freeSeat(x) : -1; if (i >= 0) seat(x, i, name); else assign(name, x.id); };
-  const transportName = (x: TripTransport) => {
-    const same = t.transports.filter((y) => y.mode === x.mode);
-    return x.name || modeMeta(x.mode).label + (same.length > 1 ? " " + (same.indexOf(x) + 1) : "");
-  };
+  const transportName = (x: TripTransport) => transportLabel(t, x);
   const whereIs = (name: string) => {
     const a = placeOf(name), x = t.transports.find((v) => v.id === a);
     return a === ON_OWN ? "pel seu compte" : a === NOT_GOING ? "no fa el viatge" : x ? transportName(x) : "";

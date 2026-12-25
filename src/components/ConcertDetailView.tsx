@@ -1661,7 +1661,7 @@ export default function ConcertDetailView({
         {/* Despeses: es resten del caixet abans de calcular el repartiment */}
         <section className="cd-fsec">
           <div className="cd-fsec-head">
-            <FoldTitle desktop>Despeses</FoldTitle>
+            <FoldTitle>Despeses</FoldTitle>
             <span className="cd-fsec-count">{expenseSaving ? "Desant…" : visibleExpenseList.length ? `${visibleExpenseList.length} · ${formatCurrency(totalExpenses)}` : "Cap despesa"}</span>
           </div>
           {visibleExpenseList.length > 0 && (
@@ -1729,7 +1729,7 @@ export default function ConcertDetailView({
             mateixa base (el caixet menys les despeses compartides). */}
         <section className="cd-fsec" id="cd-repartiment">
           <div className="cd-fsec-head">
-            <FoldTitle desktop>Repartiment</FoldTitle>
+            <FoldTitle>Repartiment</FoldTitle>
             <span className={"cd-fsec-count" + (bandTotal > bandPool + 0.01 ? " cd-payout-over" : "")}>
               {payoutsSaving ? "Desant…" : `${formatCurrency(round2(agencyAmt + bandTotal))} de ${formatCurrency(splitTotal)}`}
             </span>
@@ -1784,7 +1784,7 @@ export default function ConcertDetailView({
 
         {clientHistory.length > 0 && (
           <section className="cd-fsec">
-            <FoldTitle desktop>Historial del client</FoldTitle>
+            <FoldTitle>Historial del client</FoldTitle>
             <div className="cd-fbox">
               {clientHistory.map((h, i) => {
                 const label = h.status === "cancel·lat" ? "cancel·lat" : h.paid ? "pagat" : "pendent de pagar";
@@ -1802,7 +1802,7 @@ export default function ConcertDetailView({
         )}
 
         {/* Contracte d'actuació: amb les dades del concert, per enviar al client */}
-        <FoldPanel variant="section" desktop title="Contracte" summary={<><span className="beta-badge">Beta</span>{!billing.caps.contracts ? "Pla Grup" : concert.contract ? (concert.contractToken ? "Generat · amb enllaç" : "Redactat") : "Properament"}</>} defaultOpen={false}>
+        <FoldPanel variant="section" title="Contracte" summary={<><span className="beta-badge">Beta</span>{!billing.caps.contracts ? "Pla Grup" : concert.contract ? (concert.contractToken ? "Generat · amb enllaç" : "Redactat") : "Properament"}</>} defaultOpen={false}>
           <div className="beta-note">
             <span aria-hidden="true"><Icon name="barrier" /></span>
             <div>

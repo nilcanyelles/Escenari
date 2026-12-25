@@ -79,10 +79,12 @@ const newId = () => "m" + Math.random().toString(36).slice(2, 12);
 // Els àpats que hi ha a Horaris i encara no tenen restaurant.
 const pending = (schedule: ScheduleItem[], meals: MealPlace[]) =>
   MEALS.filter((k) => schedule.some((p) => mealOf(p.phase) === k) && !meals.some((m) => m.meal === k));
-// En marcar el «sí» de Dietes: un bloc per a cada àpat que ja hi ha a Horaris.
-export function mealsFromSchedule(schedule: ScheduleItem[], meals: MealPlace[] = []): MealPlace[] {
-  return [...meals, ...pending(schedule, meals).map((meal) => ({ id: newId(), value: "", meal }))].slice(0, MEALS.length);
+// En marcar el «sí» de Dietes no s'obre cap casella sola: surten els restaurants
+// que ja s'havien posat, però no les caselles que van quedar en blanc.
+export function filledMeals(meals: MealPlace[]): MealPlace[] {
+  return meals.filter((m) => m.value.trim() || m.location || m.arrangedBy || m.noArrival);
 }
+// «+ Afegir restaurant»: d'entrada, el primer àpat d'Horaris que no en té.
 export function newMeal(schedule: ScheduleItem[], meals: MealPlace[]): MealPlace {
   const meal = pending(schedule, meals)[0];
   return { id: newId(), value: "", ...(meal ? { meal } : {}) };

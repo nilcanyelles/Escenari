@@ -30,7 +30,7 @@ export default function EventPreviewLayer({ bands, isArtist }: { bands?: { id: s
   if (!e || !visible) return null;
   const accent = bands?.find((b) => b.id === e.bandId)?.color1 || (isArtist ? "#8b7bff" : bandColor(e.bandId).color);
   return (
-    <div className="route-modal-overlay event-preview" onClick={(ev) => { if (ev.target === ev.currentTarget) cancelEventPreview(); }}>
+    <div className="route-modal-overlay event-preview">
       <div className="route-modal-panel" role="dialog" aria-modal="true" aria-busy="true" aria-label="S'està obrint l'esdeveniment">
         <div className="glow concert-detail" style={{ ["--band-accent" as string]: accent }}>
           <div className="glow-blooms" aria-hidden="true"></div>

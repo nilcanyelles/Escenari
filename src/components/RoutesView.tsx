@@ -11,7 +11,7 @@ import TripEditor, { newTripInput } from "@/components/TripEditor";
 import TripList from "@/components/TripList";
 import PlaceInputs from "@/components/PlaceInputs";
 import {
-  createFromConcertsAction, createTourAction, deleteGroupingAction, renameGroupingAction, setRouteTourAction, setTripsPublishedAction,
+  assignTransportAction, createFromConcertsAction, createTourAction, deleteGroupingAction, renameGroupingAction, setRouteTourAction, setTripsPublishedAction,
 } from "@/app/(app)/rutes/actions";
 import { formatDate, formatDateShort } from "@/lib/format";
 import { showEventPreview } from "@/lib/event-preview";
@@ -187,7 +187,8 @@ export default function RoutesView({ bands, today, base = "", navApp }: { bands:
     </>;
   }
   const tripList = (trips: Trip[], data: BandTrips) => (
-    <div className="trip-list"><TripList trips={trips} data={data} navApp={navApp} actions={(t) => tripActions(t, data)} /></div>
+    <div className="trip-list"><TripList trips={trips} data={data} navApp={navApp} actions={(t) => tripActions(t, data)}
+      onAssign={data.canEdit ? async (t, name, value) => { const r = await assignTransportAction(t.id, name, value); router.refresh(); return r; } : undefined} /></div>
   );
 
   function stops(trips: Trip[], data: BandTrips) {

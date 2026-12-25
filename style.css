@@ -858,17 +858,14 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
    des de la llista): el mateix contingut que la pàgina sencera, dins un
    panell gran i desplaçable en comptes de navegar-hi. */
 .route-modal-overlay {
-  position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 45;
+  position: fixed; inset: 0; background: var(--bg-deep); z-index: 45;
   display: flex; align-items: flex-start; justify-content: center;
   padding: 0 20px; overflow-y: auto; overscroll-behavior: none;
 }
-/* De dalt a baix de la pantalla: ni a dalt ni a baix es veu la pàgina de darrere. */
-.route-modal-panel {
-  position: relative; width: 100%; max-width: 1100px;
-  background: var(--bg-deep); border: 1px solid var(--border-input); border-block: 0; border-radius: 0;
-  min-height: 100vh; min-height: 100dvh;
-  padding: 28px; box-shadow: 0 30px 80px -20px rgba(0,0,0,0.6);
-}
+/* Ocupa tota la pantalla: no es veu res de la pàgina de darrere, i la capçalera,
+   el menú i la barra de grups tampoc no s'hi poden prémer ni enfocar. */
+.route-modal-panel { position: relative; width: 100%; max-width: 1100px; min-height: 100vh; min-height: 100dvh; padding: 28px; }
+body:has(.route-modal-overlay) :is(.mobile-head, .page-header, .band-rail) { visibility: hidden; }
 .route-modal-close {
   all: unset; box-sizing: border-box; position: absolute; top: 16px; right: 16px; z-index: 5;
   width: 34px; height: 34px; border-radius: 50%; cursor: pointer;
@@ -7781,6 +7778,37 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
   margin: 0; padding: 10px 12px 10px 28px; border-radius: var(--radius-sm); font-size: 12.5px; line-height: 1.5;
   background: oklch(0.78 0.15 80 / 0.1); color: var(--amber);
 }
+/* «3 persones sense transport»: plegat, i en obrir-ho, qui són. */
+.trip-loose { border-radius: var(--radius-sm); background: oklch(0.78 0.15 80 / 0.1); }
+.trip-loose > summary { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; box-sizing: border-box; border-radius: inherit; list-style: none; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--amber); }
+.trip-loose > summary::-webkit-details-marker { display: none; }
+.trip-loose > summary::after { content: "›"; margin-left: auto; padding: 0 2px; font-size: 20px; line-height: 1; transform: rotate(90deg); transition: transform .15s; }
+.trip-loose[open] > summary::after { transform: rotate(-90deg); }
+.trip-loose > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* Com la gent d'un vehicle, amb els colors de l'avís i el nom sencer si hi cap. */
+.trip-loose > .trip-riders { margin: 0; padding: 4px 10px 12px; gap: 10px 6px; }
+.trip-loose .trip-seat { width: 66px; }
+.trip-loose .trip-seat i { background: oklch(0.78 0.15 80 / 0.16); color: var(--amber); }
+.trip-loose .trip-seat small { max-width: 66px; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; color: var(--text); }
+/* En tocar una persona, els vehicles a sota per triar-n'hi un. */
+.trip-loose-who { all: unset; box-sizing: border-box; cursor: pointer; padding: 4px 0; border-radius: 12px; -webkit-tap-highlight-color: transparent; }
+.trip-loose-who[aria-expanded="true"] { background: oklch(0.78 0.15 80 / 0.14); }
+.trip-loose-who[aria-expanded="true"] i { box-shadow: 0 0 0 2px var(--amber); }
+:is(.trip-loose-who, .trip-loose-pick > button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.trip-loose > .trip-riders:has(> .trip-loose-who) { gap: 4px 6px; padding-top: 0; }
+.trip-loose-pick { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 12px 12px; }
+.trip-loose-pick > b { flex-basis: 100%; font-size: 13px; font-weight: 600; }
+.trip-loose-pick > button { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; max-width: 100%; padding: 0 14px; border: 1px solid oklch(0.78 0.15 80 / 0.35); border-radius: 999px; background: var(--bg-card); color: var(--text); font-size: 13px; font-weight: 600; transition: background .15s; }
+.trip-loose-pick > button svg { flex: none; width: 16px; height: 16px; color: var(--amber); }
+.trip-loose-pick > button small { font-size: 12px; font-weight: 500; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.trip-loose-pick > button .trip-loose-drv { display: inline-flex; align-items: center; gap: 4px; min-width: 0; padding-left: 8px; border-left: 1px solid oklch(0.78 0.15 80 / 0.35); color: var(--text-dim); }
+.trip-loose-drv > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trip-loose-pick > button .trip-loose-drv svg { width: 13px; height: 13px; }
+.trip-loose-pick > button:disabled { opacity: 0.45; cursor: default; }
+.trip-loose-error { padding: 0 12px 12px; font-size: 12.5px; color: var(--red); }
+@media (hover: hover) { .trip-loose-who:hover { background: oklch(0.78 0.15 80 / 0.1); } .trip-loose-pick > button:not(:disabled):hover { background: oklch(0.78 0.15 80 / 0.2); } }
+@media (hover: hover) { .trip-loose:not([open]) > summary:hover { background: oklch(0.78 0.15 80 / 0.08); } }
+@media (prefers-reduced-motion: reduce) { .trip-loose > summary::after { transition: none; } }
 .trip-km { font-size: 13px; font-weight: 600; color: var(--text-dim); }
 .trip-actions, .trip-add-modes { display: flex; gap: 8px; flex-wrap: wrap; }
 .trip-btn { padding: 7px 12px; font-size: 12.5px; }
@@ -8940,7 +8968,7 @@ button.te-place:hover b { color: var(--accent-text); }
 .rs-hosp-line > .rs-tick-cross { grid-column: 3; grid-row: 1; height: 40px; }
 .rs-hosp-line > .rs-grow { grid-column: 2; grid-row: 1; }
 .rs-form .rs-grow { display: block; box-sizing: border-box; width: 100%; min-height: 40px; padding-block: 9px; line-height: 20px; resize: none; overflow: hidden; }
-/* Els restaurants de Dietes, amb els camps de l'Allotjament */
+/* Les targetes d'Hospitalitat: els restaurants de Dietes i l'hotel */
 .rs-meals { grid-column: 1 / -1; display: grid; gap: 10px; padding: 6px 0 4px; }
 .rs-meal { padding: 6px 12px 8px; border-radius: 14px; background: oklch(1 0 0 / 0.035); }
 .rs-meal-head { display: flex; align-items: center; gap: 8px; min-height: 38px; font-size: 14px; }
@@ -9170,12 +9198,12 @@ button.cv-chip { cursor: pointer; pointer-events: auto; }
   .cv-row .cd-publish-btn { min-height: 44px; padding: 0 12px; }
   .cv-row .cv-chip { font-size: 12.5px; min-width: 30px; }
   .cv-row .cv-chip img { width: 19px; height: 19px; }
-  /* El tic i la creu fan l'alçada del nom; el tros que es pot tocar és més gran. */
-  .cv-row .cd-att-tc .rs-tick-cross { gap: 6px; }
-  .cv-row .cd-att-tc .rs-tick-cross-btn { position: relative; width: 20px; height: 20px; }
-  .cv-row .cd-att-tc .rs-tick-cross-btn svg { width: 11px; height: 11px; }
-  .cv-row .cd-att-tc .rs-tick-cross-btn::after { content: ""; position: absolute; inset: -12px -10px -12px -3px; }
-  .cv-row .cd-att-tc .rs-tick-cross-btn.yes::after { inset: -12px -3px -12px -10px; }
+  /* El tros que es pot tocar és més gran que el botó. */
+  .cv-row .cd-att-tc .rs-tick-cross { gap: 8px; }
+  .cv-row .cd-att-tc .rs-tick-cross-btn { position: relative; width: 26px; height: 26px; }
+  .cv-row .cd-att-tc .rs-tick-cross-btn svg { width: 14px; height: 14px; }
+  .cv-row .cd-att-tc .rs-tick-cross-btn::after { content: ""; position: absolute; inset: -9px -10px -9px -4px; }
+  .cv-row .cd-att-tc .rs-tick-cross-btn.yes::after { inset: -9px -4px -9px -10px; }
   #cd-assistencia .cd-fsec-head > .cd-fsec-count { margin-left: -8px; }
   .cv-row > .cd-att-exclude-btn { width: 36px; height: 22px; }
   .cd-att-table .cd-att-sub .field-input { flex: 1 1 130px; max-width: none; height: 44px; }

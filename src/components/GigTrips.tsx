@@ -7,8 +7,8 @@ import TripList from "@/components/TripList";
 import TripMap from "@/components/TripMap";
 import Icon from "@/components/Icon";
 import { readNavAppCookie, type NavApp } from "@/lib/nav-app";
-import { setHotelStayAction } from "@/app/(app)/rutes/actions";
-import { withCallup, type BandTrips, type TripInput } from "@/lib/trips";
+import { assignTransportAction, setHotelStayAction } from "@/app/(app)/rutes/actions";
+import { withCallup, type BandTrips, type Trip, type TripInput } from "@/lib/trips";
 import type { MapSpot, TripLine } from "@/lib/trips-data";
 
 // Com s'hi va a un bolo, desplegat a l'inici del grup: el mapa i, a sota, cada
@@ -78,6 +78,12 @@ export default function GigTrips({ concertId, data, people, onChanged }: { conce
     } catch { setStay(!on); setError("No s'ha pogut desar. Torna-ho a provar."); }
   }
 
+  async function assign(t: Trip, name: string, value: string) {
+    const r = await assignTransportAction(t.id, name, value);
+    refresh();
+    return r;
+  }
+
   return (
     <div className="gig-trips">
       {part.length > 0 && <div className="t-dim trip-note">Forma part de {part.join(" i de ")}</div>}
@@ -93,7 +99,7 @@ export default function GigTrips({ concertId, data, people, onChanged }: { conce
             {opening === "+anada" ? "Obrint…" : "Programa el viatge"}
           </button>
         : <div className="t-dim trip-none">No hi ha cap viatge programat.</div>)}
-      <TripList trips={trips} data={shown} navApp={navApp} onEdit={data.canEdit ? (t) => edit(t.id) : undefined} opening={opening} fold
+      <TripList trips={trips} data={shown} navApp={navApp} onEdit={data.canEdit ? (t) => edit(t.id) : undefined} opening={opening} fold onAssign={data.canEdit ? assign : undefined}
         gigId={concertId} onStay={data.canEdit ? (_, on) => changeStay(on) : undefined} />
       {data.canEdit && hotel && !staying && (
         <div className="trip-add-modes">

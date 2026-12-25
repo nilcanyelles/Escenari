@@ -40,12 +40,16 @@ test("un àpat que no és a Horaris s'hi crea al seu lloc per hora, sense fi", (
   assert.deepEqual(put("sopar", ""), line(DAY));
 });
 
-test("en dir que sí a Dietes surten els àpats que ja hi ha a Horaris, i un per àpat", () => {
-  const list = m.mealsFromSchedule([phase("Sopar", "21:00"), phase("dinar"), phase("Prova")]);
-  assert.deepEqual(list.map((x) => [x.meal, x.value]), [["dinar", ""], ["sopar", ""]]);
-  assert.equal(new Set(list.map((x) => x.id)).size, 2);
-  assert.deepEqual(m.mealsFromSchedule([phase("Sopar")], [FONDA]), [FONDA]); // el que ja hi ha no es repeteix
-  assert.deepEqual(m.mealsFromSchedule(DAY), []);
+test("en dir que sí a Dietes no s'obre cap casella: només hi queden els restaurants posats", () => {
+  const blank = { id: "b", value: " ", meal: "dinar" };
+  assert.deepEqual(m.filledMeals([]), []);
+  assert.deepEqual(m.filledMeals([blank, FONDA]), [FONDA]);
+  assert.equal(m.filledMeals([{ ...blank, arrangedBy: "grup" }, { ...blank, noArrival: true }]).length, 2); // ja s'hi havia dit alguna cosa
+});
+
+test("«Afegir restaurant» proposa l'àpat d'Horaris que encara no en té, i n'hi ha un per àpat", () => {
+  const two = [phase("Sopar", "21:00"), phase("dinar"), phase("Prova")], first = m.newMeal(two, []);
+  assert.deepEqual([first.meal, m.newMeal(two, [first]).meal, first.value], ["dinar", "sopar", ""]);
   assert.equal(m.newMeal([phase("Sopar")], []).meal, "sopar");
   assert.equal(m.newMeal([phase("Sopar")], [FONDA]).meal, undefined);
   const odd = m.cleanMeals([{ id: "a", value: "u", meal: "sopar" }, { id: "a", value: 7, meal: "sopar" }, null, { value: "x", meal: "berenar", extra: 1 }, { value: "quart" }]);
