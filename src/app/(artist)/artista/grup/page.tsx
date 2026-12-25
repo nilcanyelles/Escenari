@@ -16,8 +16,6 @@ import { normalize } from "@/lib/text";
 import { today } from "@/lib/format";
 import { db } from "@/lib/db";
 import { getSocialPrevMonth } from "@/lib/social-sync";
-import { requireBandAccess } from "@/lib/band-access";
-import { getUpcomingTrips } from "@/lib/trips-data";
 
 export const dynamic = "force-dynamic";
 
@@ -55,7 +53,7 @@ export default async function ArtistGrupPage() {
     });
   });
 
-  const [linkedMembers, backupRequests, riders, setlists, editors, songs, files, socialPrev, formations, contacts, contactInteractions, trips] = await Promise.all([
+  const [linkedMembers, backupRequests, riders, setlists, editors, songs, files, socialPrev, formations, contacts, contactInteractions] = await Promise.all([
     getLinkedMembers(bandId),
     getBackupRequests(workspaceId, { bandId }),
     getRiders(bandId),
@@ -67,8 +65,6 @@ export default async function ArtistGrupPage() {
     getFormations(bandId),
     canContacts && workspaceId ? getContacts(workspaceId) : Promise.resolve([]),
     canContacts && workspaceId ? getContactInteractions(workspaceId) : Promise.resolve([]),
-    // Sense els viatges, la resta de la pàgina ha de sortir igualment.
-    requireBandAccess(bandId).then((a) => getUpcomingTrips(bandId, a, today())).catch((err) => { console.error("getUpcomingTrips:", err); return null; }),
   ]);
 
   const [{ photosByName, igByName }, hiddenBandsByName] = await Promise.all([
@@ -100,8 +96,6 @@ export default async function ArtistGrupPage() {
         caps={caps}
         myName={myName}
         socialPrev={socialPrev}
-        trips={trips}
-        today={today()}
       />
     </Suspense>
   );

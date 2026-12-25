@@ -21,3 +21,19 @@ export function logoRatio(aspect?: string | null): number {
 export function logoBox(aspect: string | undefined | null, height: number): CSSProperties {
   return { width: Math.round(height * logoRatio(aspect)), height };
 }
+
+// Sobre quina placa es llegeix el logo a la pàgina del grup: «clara» si és fosc
+// o de color, «fosca» si és gairebé tot blanc, i «plena» si ja porta el seu
+// propi fons (llavors omple la placa sencera). px: els píxels en RGBA.
+export type LogoPlate = "clara" | "fosca" | "plena";
+export function logoPlate(px: ArrayLike<number>): LogoPlate {
+  let seen = 0, pale = 0, dark = 0;
+  for (let i = 0; i < px.length; i += 4) {
+    if (px[i + 3] < 128) continue;
+    seen++;
+    const light = (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]) / 255;
+    if (light > 0.78) pale++; else if (light < 0.25) dark++;
+  }
+  if (seen >= (px.length / 4) * 0.97) return "plena";
+  return pale > dark && pale > seen * 0.35 ? "fosca" : "clara";
+}
