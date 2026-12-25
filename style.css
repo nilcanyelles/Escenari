@@ -9427,3 +9427,14 @@ button.gs-tag { position: relative; pointer-events: auto; cursor: pointer; }
   .gs-grip { display: none; }
   .gs-song { padding: 7px 4px 7px 8px; }
 }
+.gs-vehicles { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 10px; }
+.gs-vehicle { display: flex; flex-direction: column; gap: 6px; padding: 12px; }
+.gs-vehicle > svg { width: 30px; height: 30px; color: oklch(var(--tag-l) 0.14 var(--hue)); }
+.gs-vehicle .gs-t { flex: 1 0 auto; }
+/* La matrícula, com la de debò. */
+.gs-plate {
+  /* sempre-fosc */
+  align-self: flex-start; max-width: 100%; padding: 3px 9px 3px 7px; border-left: 9px solid #2456c4; border-radius: 5px; background: #f7f7f4; color: #14161f;
+  font: 700 13.5px/1.2 "Space Grotesk", sans-serif; letter-spacing: 0.05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+@media (max-width: 640px) { .gs-vehicles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } }
