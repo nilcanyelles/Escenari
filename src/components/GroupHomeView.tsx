@@ -24,6 +24,7 @@ import { normalizeRouteSheet, type RouteSheet } from "@/lib/route-sheet";
 import { GroupBar, GroupCards, GroupHero, GROUP_TABS, type GroupTab, type SectionCard } from "@/components/GroupHome";
 import { songDurationSecs, formatTotalDuration, isFileRider } from "@/lib/material-types";
 import GroupAppearanceModal from "@/components/GroupAppearanceModal";
+import GroupPerms from "@/components/GroupPerms";
 import GroupTeam from "@/components/GroupTeam";
 import GroupVehicles from "@/components/GroupVehicles";
 import { RidersPanel, SetlistsPanel } from "@/components/MaterialPanels";
@@ -142,121 +143,6 @@ export function SetlistButton({ c, band, setlists, songs, canEdit, iconBtnClass 
     </div>
   );
 }
-// Pestanya Permisos (gestor): taula amb tothom del grup a les files i cada
-// permís de l'app a les columnes — cada casella és un interruptor que dona
-// o treu aquell permís a l'instant.
-function PermsMatrix({ band, photosByName, linkedNames, isManager, myName }: {
-  band: Band;
-  photosByName: Record<string, string>;
-  linkedNames: Set<string>; // noms normalitzats amb compte vinculat
-  isManager: boolean;
-  myName: string;
-}) {
-  const router = useRouter();
-  const people = useMemo(() => {
-    const seen = new Set<string>();
-    const out: { p: Person; kind: "member" | "crew" }[] = [];
-    band.members.forEach((p) => { const k = normalize(p.name); if (!seen.has(k)) { seen.add(k); out.push({ p, kind: "member" }); } });
-    band.crew.forEach((p) => { const k = normalize(p.name); if (!seen.has(k)) { seen.add(k); out.push({ p, kind: "crew" }); } });
-    return out;
-  }, [band]);
-  const [perms, setPerms] = useState<Record<string, MemberPerms>>(() => Object.fromEntries(people.map(({ p }) => [p.name, memberPerms(p)])));
-  const [busy, setBusy] = useState<string | null>(null);
-  const c1 = band.color1 || bandColor(band.id).color;
-  const c2 = band.color2 || bandColor(band.id + "x").color;
-
-  // Un membre amb el permís "Permisos" (no gestor) pot canviar els dels
-  // altres, mai els seus — si no, es donaria tots els permisos a si mateix.
-  function canEdit(name: string): boolean {
-    return isManager || normalize(name) !== normalize(myName);
-  }
-  async function toggle(name: string, key: keyof MemberPerms) {
-    if (!canEdit(name)) return;
-    const v = !perms[name]?.[key];
-    setPerms((prev) => ({ ...prev, [name]: { ...(prev[name] || memberPerms(null)), [key]: v } }));
-    setBusy(name + key);
-    await setMemberPermAction(band.id, name, key, v);
-    setBusy(null);
-    router.refresh();
-  }
-
-  return (
-    <div className="panel">
-      <div className="panel-title" style={{ marginBottom: 4 }}>Permisos</div>
-      <div className="t-dim" style={{ fontSize: 12.5, marginBottom: 14 }}>
-        Què pot fer cada persona del grup dins l&apos;app. Toca un interruptor per donar o treure el permís — s&apos;aplica a l&apos;instant.
-        <strong> Admin</strong> ho inclou tot; <strong>Permisos</strong> deixa veure aquesta pestanya i canviar els permisos dels altres;
-        <strong> Treure gent</strong> mostra el botó &ldquo;Edita membres&rdquo; a l&apos;equip.
-      </div>
-      {people.length === 0 ? (
-        <div className="t-dim" style={{ fontSize: 13 }}>Aquest grup encara no té ningú a l&apos;equip.</div>
-      ) : (
-        <div className="perm-table-wrap">
-          <table className="perm-table">
-            <thead>
-              <tr>
-                <th>Persona</th>
-                {PERM_LABELS.map((l) => <th key={l.key}>{l.label}</th>)}
-              </tr>
-            </thead>
-            <tbody>
-              {people.map(({ p, kind }) => {
-                const photoId = photosByName[normalize(p.name)];
-                const sub = kind === "member" ? (instrumentsFor(p).join(", ") || "Músic") : (p.role || "Crew");
-                const rowIsAdmin = !!perms[p.name]?.admin;
-                return (
-                  <tr key={p.name}>
-                    <td>
-                      <div className="perm-person">
-                        <img src={photoId ? `/api/file/${photoId}` : personPhotoDataUriColored(p.name, c1, c2)} alt="" />
-                        <div style={{ minWidth: 0 }}>
-                          <div className="member-name">
-                            {p.name}
-                            {rowIsAdmin && (
-                              <svg className="perm-admin-star" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-label="Admin">
-                                <title>Admin</title>
-                                <polygon points="12 2 15.09 8.63 22 9.24 16.5 13.97 18.18 21 12 17.27 5.82 21 7.5 13.97 2 9.24 8.91 8.63 12 2" />
-                              </svg>
-                            )}
-                            {linkedNames.has(normalize(p.name)) && <VerifiedTick size={12} />}
-                          </div>
-                          <div className="t-dim" style={{ fontSize: 11 }}>{sub}</div>
-                        </div>
-                      </div>
-                    </td>
-                    {PERM_LABELS.map((l) => {
-                      // "Admin" ho inclou tot: la resta d'interruptors es veuen
-                      // encesos però no es poden tocar mentre sigui admin.
-                      const isAdmin = !!perms[p.name]?.admin;
-                      const implied = isAdmin && l.key !== "admin";
-                      const on = implied || !!perms[p.name]?.[l.key];
-                      const locked = implied || !canEdit(p.name);
-                      return (
-                        <td key={l.key}>
-                          <button
-                            type="button" role="switch" aria-checked={on}
-                            className={"perm-switch" + (on ? " on" : "") + (implied ? " implied" : "")}
-                            disabled={locked || busy === p.name + l.key}
-                            title={implied ? "Inclòs a Admin" : !canEdit(p.name) ? "No pots canviar els teus propis permisos" : `${l.label}: ${on ? "sí (toca per treure)" : "no (toca per donar)"}`}
-                            onClick={() => toggle(p.name, l.key)}
-                          >
-                            <span className="perm-switch-knob"></span>
-                            <span className="perm-switch-text">{on ? "Sí" : "No"}</span>
-                          </button>
-                        </td>
-                      );
-                    })}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
-  );
-}
-
 // El resum de cada secció per a les fitxes de l'Inici. A Contactes surten
 // primer els de fora del grup: la gent del grup ja és a Equip.
 function sectionCards({ band, tabs, songs, setlists, riders, vehicles, contacts }: {
@@ -459,7 +345,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
       )}
 
       {tab === "permisos" && (isMgr || can.perms) && (
-        <PermsMatrix band={band} photosByName={photosByName} linkedNames={linkedNameSet} isManager={isAdminLike} myName={myName} />
+        <GroupPerms band={band} photosByName={photosByName} linkedNames={linkedNameSet} isManager={isAdminLike} myName={myName} />
       )}
 
       {tab === "contactes" && can.contacts && (
