@@ -7,7 +7,7 @@ import PlaceDot, { PIN_ICONS } from "@/components/PlaceDot";
 import type { ExpressionSpecification, FilterSpecification, Map as LiveMap, LngLat } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import TripSketch, { shortPlace } from "@/components/TripSketch";
-import { around, cameraFor, evenInsets, fitAround, flyMinZoom, HOME_MS, IDLE_MS, planMove, smooth, straightPath, type Camera, type Insets, type LonLat, type Rect } from "@/lib/map-camera";
+import { around, cameraFor, evenInsets, fitAround, flyMinZoom, HOME_MS, IDLE_MS, insetsAbove, planMove, smooth, straightPath, type Camera, type Insets, type LonLat, type Rect } from "@/lib/map-camera";
 import { DARK_MAP, LIGHT_MAP } from "@/lib/map-style";
 import { mapsHrefFor, NAV_APP_OPTIONS, readNavAppCookie } from "@/lib/nav-app";
 import { arrivalPoint, hasOwnGoal, isReturn, meetingPoint, placeLabel, type Trip, type TripConcert } from "@/lib/trips";
@@ -79,6 +79,9 @@ function tripGeo(lines: TripLine[], trips: Trip[], concerts: TripConcert[], spot
 const OUT_COLOR = "#b3a1ff", BACK_COLOR = "#f2c94c"; // la primera anada i la primera tornada
 const GIG_LILAC = "#a490ff"; // oklch(0.72 0.16 290), el color dels bolos
 
+const onPhone = () => window.matchMedia("(max-width: 640px)").matches;
+const PLACE_EDGE = evenInsets(30); // l'aire al voltant d'un lloc triat
+
 const PIN_INK = "#1a1433";
 function pinIcon(name: keyof typeof PIN_ICONS): ImageData {
   const c = document.createElement("canvas"); c.width = c.height = 48;
@@ -124,6 +127,7 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
   // Com es veu tota la ruta amb la mida i els panells d'ara, i si és el que s'hi veu.
   const home = useRef<(() => { camera: Camera; insets: Insets }) | null>(null);
   const atHome = useRef(true);
+  const aim = useRef<LonLat | null>(null); // el lloc de la llegenda que s'hi veu centrat, mentre ningú no mogui el mapa
   const idle = useRef<number | undefined>(undefined);
   // Ampliat: el lloc triat de la llista, on s'ha apropat el mapa.
   const [picked, setPicked] = useState<number | null>(null);
@@ -147,6 +151,7 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
     const to = home.current?.();
     if (!to || !live.current) return;
     atHome.current = true;
+    aim.current = null;
     setPicked(null);
     const view = { ...to.camera, padding: to.insets };
     if (ms) live.current.flyTo({ ...view, duration: ms }); else live.current.jumpTo(view);
@@ -160,6 +165,15 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
     return { size: { width: box.current?.clientWidth || 0, height: box.current?.clientHeight || 0 }, panels: rects(".trip-map-places"), buttons: rects(".trip-map-toggle, .trip-map-legend-show, .maplibregl-ctrl-attrib-button") };
   }
 
+  // Com es veu un lloc de prop. Al mòbil, amb la llegenda desplegada, al mig de la
+  // zona que queda per sobre.
+  function placeView(at: LonLat) {
+    const { size, panels, buttons } = covers(), above = onPhone() ? insetsAbove(size, PLACE_EDGE, panels) : null;
+    const to = above ? { camera: cameraFor(around(at), size, above, 18), insets: above }
+      : fitAround({ pins: [at], path: around(at), size, edge: PLACE_EDGE, panels, buttons, maxZoom: 18 });
+    return { size, panels, to };
+  }
+
   // A un lloc de la llegenda, en un sol moviment seguit. Si el lloc ja es veu (des
   // de tota la ruta, sempre) o si amb el zoom d'ara ja hi caben on s'és i on es va,
   // hi va dret; si no, s'allunya just el que cal perquè hi càpiguen, sencers i
@@ -167,13 +181,13 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
   function goTo(i: number, at: LonLat) {
     const m = live.current;
     if (!m) return;
-    const { size, panels, buttons } = covers();
-    const to = fitAround({ pins: [at], path: around(at), size, edge: evenInsets(30), panels, buttons, maxZoom: 18 });
+    const { size, panels, to } = placeView(at);
     m.stop();
     const c = m.getCenter(), here: Camera = { center: [c.lng, c.lat], zoom: m.getZoom() }, p = m.project(at);
     const seen = p.x > 0 && p.y > 0 && p.x < size.width && p.y < size.height && !panels.some((b) => p.x > b.left && p.x < b.right && p.y > b.top && p.y < b.bottom);
     const { straight, top, ms } = planMove(here, at, to, size, seen);
     atHome.current = false;
+    aim.current = at;
     setPicked(i);
     const view = { ...to.camera, padding: to.insets, duration: ms, easing: smooth };
     if (!straight) { m.flyTo({ ...view, minZoom: flyMinZoom(here.zoom, top) }); return; }
@@ -200,8 +214,17 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
   };
   useEffect(() => { rest.current(); return () => window.clearTimeout(idle.current); }, [waiting]);
 
-  // En amagar o mostrar la llegenda, tota la ruta es torna a encaixar.
-  useEffect(() => { if (atHome.current) goHome(HOME_MS / 2); }, [legendOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  // En amagar o mostrar la llegenda, tota la ruta es torna a encaixar. Al mòbil, el
+  // lloc triat també; i si s'ha mogut el mapa, el que hi ha al centre puja o baixa.
+  useEffect(() => {
+    if (atHome.current) { goHome(HOME_MS / 2); return; }
+    const m = live.current;
+    if (!m || !onPhone()) return;
+    if (aim.current && picked !== null) { goTo(picked, aim.current); return; }
+    const { size, panels } = covers(), padding = insetsAbove(size, PLACE_EDGE, panels);
+    m.stop();
+    if (padding) m.easeTo({ center: m.getCenter(), padding, duration: HOME_MS / 2, easing: smooth });
+  }, [legendOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     let map: LiveMap | null = null, alive = true;
@@ -226,7 +249,7 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
         const { size, panels, buttons } = covers(), pad = big ? 90 : 0;
         // Al mòbil, la ruta omple tota la zona lliure, amb el marge just perquè
         // els punts hi surtin sencers.
-        if (route && window.matchMedia("(max-width: 640px)").matches) return fitAround({ pins, path, size, edge: { top: 24, bottom: 24, left: 28, right: 28 }, panels, buttons, maxZoom });
+        if (route && onPhone()) return fitAround({ pins, path, size, edge: { top: 24, bottom: 24, left: 28, right: 28 }, panels, buttons, maxZoom });
         // A l'ordinador, ampliat, més marge perquè els noms no quedin tallats a la vora.
         const insets = route ? { top: 34 + pad, bottom: 40 + pad, left: 46 + pad, right: 46 + pad } : evenInsets(pad);
         return { camera: cameraFor([...pins, ...path], size, insets, maxZoom), insets };
@@ -252,9 +275,9 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
       // s'hi vegi tota la ruta, es torna a encaixar.
       m.on("resize", () => { if (atHome.current) goHome(0); });
       // Tocar-lo atura el moviment que hi hagi i torna a començar l'espera.
-      const touched = () => { m.stop(); rest.current(); };
+      const touched = () => { if (m.isMoving()) aim.current = null; m.stop(); rest.current(); };
       for (const type of ["pointerdown", "touchstart", "wheel"] as const) m.getCanvasContainer().addEventListener(type, touched, { passive: true, capture: true });
-      m.on("move", (ev) => { if ((ev as { originalEvent?: Event }).originalEvent) { atHome.current = false; rest.current(); } });
+      m.on("move", (ev) => { if ((ev as { originalEvent?: Event }).originalEvent) { atHome.current = false; aim.current = null; rest.current(); } });
       // Sense botons de més i menys: el zoom es fa amb els dits o amb el ratolí.
       m.addControl(new gl.AttributionControl({ compact: true, customAttribution: "Rutes: OSRM · FOSSGIS · CartoCiudad CC-BY 4.0 ign.es" }), "bottom-right");
       m.on("load", () => {
