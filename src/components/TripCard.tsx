@@ -1,13 +1,14 @@
 "use client";
 
 import Icon from "@/components/Icon";
+import NoTransport, { type AssignTransport } from "@/components/NoTransport";
 import type { ReactNode } from "react";
 import { capitalize, formatDateFull, formatDateShort } from "@/lib/format";
 import { mapsHrefFor } from "@/lib/nav-app";
 import { normalize } from "@/lib/text";
 import { compactNames } from "@/lib/names";
 import {
-  arrivalPoint, arrivalTime, assignmentOf, formatKm, goalIssue, hasOwnGoal, isOwnVehicle, isReturn, meetingPoint, modeMeta, ON_OWN, formatMinutes, placeDetail, placeLabel, placeQuery, restMinutes, routeKey, routeVia, shiftTime, stopTimes, tripEnds, tripPeople, tripWarnings,
+  arrivalPoint, arrivalTime, assignmentOf, formatKm, goalIssue, hasOwnGoal, isOwnVehicle, isReturn, meetingPoint, modeMeta, ON_OWN, formatMinutes, placeDetail, placeLabel, placeQuery, restMinutes, routeKey, routeVia, shiftTime, stopTimes, tripEnds, tripPeople, tripWarnings, withoutTransport,
   type Trip, type TripConcert, type TripHotel, type TripPhase, type TripPlace, type TripTransport,
 } from "@/lib/trips";
 
@@ -86,7 +87,7 @@ export function StayStop({ hotel: h, navApp, onRemove }: { hotel: TripHotel; nav
 // vehicles (d'on i quan surten i qui hi va) i, a sota, on s'arriba i a quina
 // hora, amb els horaris del full de ruta plegats. Una tornada va al revés: a
 // dalt, d'on surt tothom, i a cada vehicle, on arriba. La mateixa a la fitxa del bolo, al "dia de bolo" i a Rutes.
-export default function TripCard({ trip: t, concerts, everyone, myName = "", canEdit = false, navApp, allTrips, actions, onEdit, opening = false, hideGig = false, own: ownEnd, hideDate = false, fold = false, photos }: {
+export default function TripCard({ trip: t, concerts, everyone, myName = "", canEdit = false, navApp, allTrips, actions, onEdit, onAssign, opening = false, hideGig = false, own: ownEnd, hideDate = false, fold = false, photos }: {
   trip: Trip;
   photos?: Record<string, string>; // nom → fitxer de la foto de perfil
   concerts: TripConcert[];
@@ -97,6 +98,7 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
   allTrips?: Trip[];
   actions?: ReactNode;
   onEdit?: () => void; // llapis al costat de l'estat
+  onAssign?: AssignTransport; // per donar transport a qui no en té, sense obrir l'editor
   opening?: boolean;
   hideGig?: boolean; // el bolo ja surt a fora, entre les anades i les tornades (TripList)
   own?: { time: string; place: string }; // l'hora o el lloc d'aquest viatge, si no són els dels altres
@@ -108,7 +110,7 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
   // Els assignats que ja no són convocats també surten, perquè es vegi.
   const names = [...people, ...Object.keys(t.assignments).filter((n) => !people.some((p) => normalize(p) === normalize(n)))];
   const on = (value: string) => names.filter((n) => assignmentOf(t, n) === value);
-  const own = on(ON_OWN), pending = people.filter((n) => !assignmentOf(t, n));
+  const own = on(ON_OWN), pending = withoutTransport(t, concerts, everyone);
   const warnings = canEdit ? tripWarnings(t, concerts, everyone, allTrips) : [];
   const compact = compactNames([...names, ...t.transports.map((x) => x.driver)]);
   const isMe = (n: string) => !!myName && normalize(n) === normalize(myName);
@@ -342,6 +344,7 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
       {!canEdit && pending.some(isMe) && <div className="trip-mine">Encara no tens transport assignat.</div>}
       {t.notes && <div className="trip-note">{t.notes}</div>}
 
+      {canEdit && <NoTransport trip={t} people={pending} bubble={(n) => bubble(n)} nameOf={compact} onAssign={onAssign} />}
       {warnings.length > 0 && (
         <ul className="trip-warnings">{warnings.map((w) => <li key={w}>{w}</li>)}</ul>
       )}

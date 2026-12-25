@@ -61,3 +61,33 @@ test("una altra adreça ha de ser de la llista, i només és d'aquell vehicle", 
   assert.equal(trips.arrivalPoint(trip, trip.transports[0], c).address, "Carrer Lluny 3, Olot");
   assert.equal(trips.arrivalPoint(trip, trip.transports[1], c).address, "Plaça 1, Girona");
 });
+
+test("donar transport des de la llista només canvia aquella persona", async () => {
+  const car = { ...trips.blankTransport("c1", "cotxe", "2031-05-10"), departTime: "16:00", from: MEET, seats: 2, notes: "Porta el teclat" };
+  const { trip } = await viatges.saveTripAction({ id: null, bandId: "g", routeId: null, date: "2031-05-10", arriveDate: "2031-05-10", fromConcertId: null, toConcertId: "bolo", from: EMPTY, to: EMPTY, departTime: "", arriveTime: "18:00", km: null, minutes: null, kmSource: "", kmKey: "", transports: [car], assignments: {}, notes: "Puntuals", published: true });
+  const now = async () => (await db.query("select transports, assignments, notes, published from trips where id=$1", [trip.id])).rows[0];
+  const give = (name, to) => viatges.assignTransportAction(trip.id, name, to);
+  const before = await now();
+  assert.deepEqual(await give("Laia Prova", "c1"), {});
+  assert.deepEqual(await now(), { ...before, assignments: { "Laia Prova": "c1" } });
+  assert.deepEqual(await give("Laia Prova", "c1"), {}); // dos tocs seguits
+  assert.match((await give("Laia Prova", "no")).error, /ja té transport/);
+  assert.match((await give("Mar Mostra", "un-altre")).error, /ja no hi és/);
+
+  assert.deepEqual(await give("Pau Exemple", "c1"), {}); // només hi quedava la plaça de qui condueix
+  let r = await now();
+  assert.equal(r.transports[0].driver, "Pau Exemple");
+  assert.equal(r.transports[0].notes, "Porta el teclat");
+  assert.deepEqual(await give("Mar Mostra", "compte"), {});
+  r = await now();
+  assert.deepEqual(r.assignments, { "Laia Prova": "c1", "Pau Exemple": "c1", "Mar Mostra": "compte" });
+  assert.deepEqual([r.notes, r.published], ["Puntuals", true]);
+});
+
+test("qui no pot editar esdeveniments no pot assignar transport", async () => {
+  await db.query("insert into profiles (clerk_user_id, role, name) values ('altra', 'artist', 'Una altra persona') on conflict do nothing");
+  const { rows } = await db.query("select id, assignments from trips limit 1");
+  actAs("altra");
+  try { await assert.rejects(viatges.assignTransportAction(rows[0].id, "Mar Mostra", "no")); } finally { actAs("gestor"); }
+  assert.deepEqual((await db.query("select assignments from trips where id=$1", [rows[0].id])).rows[0].assignments, rows[0].assignments);
+});

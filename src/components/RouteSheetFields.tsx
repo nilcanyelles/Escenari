@@ -460,21 +460,31 @@ export function HotelBlock({ item, vehicles, onUpdate, addressSearchAction, maps
   const restricted = restrictToNameForGroup && item.arrangedBy === "grup";
 
   if (fixed) {
+    const by = <div className="cd-f wide"><span className="cd-flabel">A càrrec de</span><div className="rs-hotel-ctl"><ArrangedByToggle value={item.arrangedBy} onChange={(v) => onUpdate({ arrangedBy: v })} /></div></div>;
+    // La mateixa targeta que un restaurant de Dietes (vegeu MealBlocks).
+    const card = (fields: React.ReactNode) => (
+      <div className="rs-meals">
+        <div className="rs-meal" role="group" aria-label={item.value.trim() ? `Hotel: ${item.value.trim()}` : "Hotel"}>
+          <div className="rs-meal-head"><Icon name="sleep" /><b>Hotel</b></div>
+          <div className="rs-hotel-fields">{fields}</div>
+        </div>
+      </div>
+    );
     return (
       <div className="rs-hosp-line rs-hosp-hotel">
         <span className="rs-hosp-name">{item.label}</span>
         <TickCrossButtons value={item.included} onChange={(v) => onUpdate({ included: v })} />
-        {restricted ? (
-          <div className="rs-hotel-fields">
-            <div className="cd-f wide"><span className="cd-flabel">Hotel</span><div className="rs-hotel-ctl">{item.value.trim() || "Encara per decidir"}</div></div>
-            {included && <div className="cd-f wide"><span className="cd-flabel">A càrrec de</span><div className="rs-hotel-ctl"><ArrangedByToggle value={item.arrangedBy} onChange={(v) => onUpdate({ arrangedBy: v })} /></div></div>}
-          </div>
-        ) : (included || !!item.value.trim()) && (
-          <div className="rs-hotel-fields">
+        {restricted ? card(
+          <>
+            <div className="cd-f wide"><span className="cd-flabel">Lloc</span><div className="rs-hotel-ctl">{item.value.trim() || "Encara per decidir"}</div></div>
+            {included && by}
+          </>
+        ) : (included || !!item.value.trim()) && card(
+          <>
             <div className="cd-f wide">
-              <span className="cd-flabel">Hotel i adreça</span>
+              <span className="cd-flabel">Lloc</span>
               <CheckedAddressField
-                value={item.value} verified={verified} placeholder="Nom, adreça o enllaç de Google Maps"
+                value={item.value} verified={verified} placeholder="Hotel, adreça o enllaç de Google Maps"
                 searchAction={addressSearchAction} linkAction={mapsLinkAction}
                 okText={address && address !== item.value.trim() ? `Adreça comprovada: ${address}` : "Adreça comprovada"}
                 onText={(v) => onUpdate({ value: v, location: "", lat: undefined, lon: undefined, placeId: undefined })}
@@ -486,11 +496,9 @@ export function HotelBlock({ item, vehicles, onUpdate, addressSearchAction, maps
               <>
                 <label className="cd-f wide"><span className="cd-flabel">Telèfon</span>
                   <input className="field-input" type="tel" value={item.phone || ""} onChange={(e) => onUpdate({ phone: e.target.value })} /></label>
-                <div className="cd-f"><span className="cd-flabel">Check-in</span><TimePairInput title="Check-in" suggest="15:00" value={item.checkIn || ""} onChange={(v) => onUpdate({ checkIn: v })} /></div>
-                <div className="cd-f"><span className="cd-flabel">Check-out</span><TimePairInput title="Check-out" suggest="11:00" value={item.checkOut || ""} onChange={(v) => onUpdate({ checkOut: v })} /></div>
-                <div className="cd-f"><span className="cd-flabel">A càrrec de</span>
-                  <div className="rs-hotel-ctl"><ArrangedByToggle value={item.arrangedBy} onChange={(v) => onUpdate({ arrangedBy: v })} /></div></div>
-                <div className="cd-f"><span className="cd-flabel">Esmorzar</span>
+                <div className="cd-f"><span className="cd-flabel">Check-in</span><div className="rs-hotel-ctl"><TimePairInput title="Check-in" suggest="15:00" value={item.checkIn || ""} onChange={(v) => onUpdate({ checkIn: v })} /></div></div>
+                <div className="cd-f"><span className="cd-flabel">Check-out</span><div className="rs-hotel-ctl"><TimePairInput title="Check-out" suggest="11:00" value={item.checkOut || ""} onChange={(v) => onUpdate({ checkOut: v })} /></div></div>
+                <div className="cd-f wide"><span className="cd-flabel">Esmorzar</span>
                   <div className="rs-hotel-ctl">
                     <TickCrossButtons value={item.breakfastAvailable} onChange={(v) => onUpdate({ breakfastAvailable: v })} />
                     {breakfastAvailable && <TimePairInput title="Esmorzar" suggest="09:00" value={item.breakfastTime || ""} onChange={(v) => onUpdate({ breakfastTime: v })} />}
@@ -502,9 +510,10 @@ export function HotelBlock({ item, vehicles, onUpdate, addressSearchAction, maps
                       <VehicleChips vehicles={vehicles} plates={item.parkingPlates || ""} onChange={(plates) => onUpdate({ parkingPlates: plates })} readOnly={!parkingVehiclesEditable} />
                     </div></div>
                 )}
+                {by}
               </>
             )}
-          </div>
+          </>
         )}
       </div>
     );

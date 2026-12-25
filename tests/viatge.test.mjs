@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import "./support/app.mjs";
 
 const { normalizeRouteSheet, packLloc, withLlocIds } = await import("../src/lib/route-sheet.ts");
-const { arrivalPoint, cleanTripFields, goalIssue, hasOwnGoal, tripWarnings, blankTransport, GIG_SPOT } = await import("../src/lib/trips.ts");
+const { arrivalPoint, cleanTripFields, goalIssue, hasOwnGoal, tripWarnings, blankTransport, GIG_SPOT, withoutTransport, roomIn, transportLabel, withAssignment } = await import("../src/lib/trips.ts");
 const { routeSheetLloc } = await import("../src/lib/trips-data.ts");
 
 const sheet = (lloc) => ({ lloc, contacts: [], schedule: [], hospitalitat: [], tecnic: [] });
@@ -72,4 +72,32 @@ test("sense full de ruta desat, es poden triar els llocs del grup; i GIG_SPOT é
   assert.deepEqual(c.lloc.map((s) => [s.id, s.address]), [["descarrega", ""], ["parquing", ""]]);
   const t = trip({ toSpot: GIG_SPOT }, { to: { name: "Pàrquing", address: "Carrer Antic 5, Girona", city: "", custom: true } });
   assert.equal(arrivalPoint(t, t.transports[0], [c]).address, "Plaça Major 1, Girona");
+});
+
+test("sense transport: només els convocats que encara no tenen vehicle ni hi van pel seu compte", () => {
+  const c = [{ ...gig(null), people: ["Ana", "Biel", "Carla", "Dídac", "Elna"] }];
+  const t = { ...trip({}), assignments: { ana: "x1", Biel: "compte", Carla: "no" } };
+  assert.deepEqual(withoutTransport(t, c, []), ["Dídac", "Elna"]);
+  assert.deepEqual(withoutTransport({ ...t, assignments: {} }, c, []).length, 5);
+  assert.ok(!tripWarnings(t, c, []).some((w) => /sense transport/i.test(w))); // surt a part, no als avisos
+});
+
+test("places d'un vehicle: ocupades, ple, i la de qui condueix és l'última", () => {
+  const car = (more) => ({ ...blankTransport("x1", "cotxe", "2031-05-10"), seats: 3, ...more });
+  const t = (x, a) => ({ transports: [x], assignments: a });
+  assert.deepEqual(roomIn(t(car(), { Ana: "x1" }), car()), { taken: 1, full: false, wheel: false });
+  assert.deepEqual(roomIn(t(car(), { Ana: "x1", Biel: "x1" }), car()), { taken: 2, full: false, wheel: true });
+  const ana = car({ driver: "Ana" });
+  assert.deepEqual(roomIn(t(ana, { Ana: "x1", Biel: "x1", Carla: "x1" }), ana), { taken: 3, full: true, wheel: false });
+  const ext = car({ driver: "Xofer", external: true });
+  assert.deepEqual(roomIn(t(ext, { Ana: "x1", Biel: "x1" }), ext), { taken: 3, full: true, wheel: false });
+  const train = blankTransport("x1", "tren", "2031-05-10");
+  assert.equal(roomIn(t(train, Object.fromEntries(Array.from({ length: 70 }, (_, i) => ["p" + i, "x1"]))), train).full, false);
+
+  const last = withAssignment(t(car(), { Ana: "x1", Biel: "x1" }), "Carla", "x1");
+  assert.equal(last.transports[0].driver, "Carla");
+  assert.equal(withAssignment(t(car(), { Ana: "x1" }), "Carla", "x1").transports[0].driver, "");
+  assert.deepEqual(withAssignment(t(ana, { carla: "no", Ana: "x1" }), "Carla", "compte").assignments, { Ana: "x1", Carla: "compte" });
+  const two = { transports: [car(), { ...car(), id: "x2" }, { ...train, id: "x3" }] };
+  assert.deepEqual(two.transports.map((x) => transportLabel(two, x)), ["Cotxe 1", "Cotxe 2", "Tren"]);
 });

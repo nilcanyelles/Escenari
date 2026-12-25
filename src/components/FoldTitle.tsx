@@ -20,21 +20,10 @@ const Chevron = () => (
   <svg className="cd-fold-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
 );
 
-// Títol d'un apartat de la fitxa (.cd-fsec) que el plega i el desplega. Al
-// mòbil, tots; a l'escriptori, només els que porten «desktop».
+// Títol d'un apartat de la fitxa (.cd-fsec) que el plega i el desplega.
 // Amagar-ne el contingut ho fa el CSS a partir d'aria-expanded.
-export default function FoldTitle({ children, desktop = false }: { children: ReactNode; desktop?: boolean }) {
-  const [phone, setPhone] = useState(false);
+export default function FoldTitle({ children }: { children: ReactNode }) {
   const [open, toggle] = useFold(typeof children === "string" ? children : "");
-  useEffect(() => {
-    const m = window.matchMedia("(max-width: 640px)");
-    const update = () => setPhone(m.matches);
-    update();
-    m.addEventListener("change", update);
-    return () => m.removeEventListener("change", update);
-  }, []);
-
-  if (!phone && !desktop) return <h2 className="cd-fsec-title">{children}</h2>;
   return (
     <h2 className="cd-fsec-title">
       <button type="button" className="cd-fold-btn" aria-expanded={open} onClick={toggle}>

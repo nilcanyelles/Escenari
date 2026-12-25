@@ -6,7 +6,7 @@ import Icon from "@/components/Icon";
 import { ArrangedByToggle, CheckedAddressField, HospRow, MapsCheckButton, TimePairInput, type VenueResult } from "@/components/RouteSheetFields";
 import type { ReadMapsLink } from "@/components/useMapsLink";
 import usePhone from "@/components/usePhone";
-import { MEAL_HOURS, MEAL_NAMES, MEALS, mealOf, mealsFromSchedule, mealTime, newMeal, patchOwned, type MealKind, type MealPlace } from "@/lib/meals";
+import { filledMeals, MEAL_HOURS, MEAL_NAMES, MEALS, mealOf, mealTime, newMeal, patchOwned, type MealKind, type MealPlace } from "@/lib/meals";
 import type { HospitalitatItem, ScheduleItem } from "@/lib/route-sheet";
 
 export type MealContext = {
@@ -24,8 +24,8 @@ export type MealContext = {
 export function DietesRow({ ctx, item, onChange, ...row }: Parameters<typeof HospRow>[0] & { ctx: MealContext }) {
   const meals = item.meals || [];
   const change = (patch: Partial<HospitalitatItem>) => {
-    const on = patch.included === true && item.included !== true ? mealsFromSchedule(ctx.schedule, meals) : meals;
-    onChange(on.length > meals.length ? { ...patch, meals: on } : patch);
+    const kept = patch.included === true && item.included !== true ? filledMeals(meals) : meals;
+    onChange(kept.length < meals.length ? { ...patch, meals: kept } : patch);
   };
   // El promotor no pot treure una fila que té restaurants del grup.
   const locked = ctx.promoter && meals.some((m) => m.arrangedBy === "grup");

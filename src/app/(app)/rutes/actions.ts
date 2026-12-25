@@ -9,7 +9,7 @@ import { searchAddresses, type AddressHit } from "@/lib/address-search";
 import { deleteUnusedTickets, ownTickets, ticketIds } from "@/lib/trip-tickets";
 import { getBandTrips, getTripConcerts, roadDistance, routeSheetArrival, routeSheetLloc, rowToTrip } from "@/lib/trips-data";
 import {
-  arrivalPoint, blankTransport, buildLegs, cleanPlace, cleanTripFields, concertPlace, defaultArrival, EMPTY_PLACE, isReturn, isUsablePlace, isVerified, kmKeyFor, levelFor, routeKey, routeVia, modeMeta, placeQuery, routeName, splitIntoRoutes, tripSummary,
+  arrivalPoint, assignmentOf, blankTransport, NOT_GOING, ON_OWN, onlyCalled, withAssignment, buildLegs, cleanPlace, cleanTripFields, concertPlace, defaultArrival, EMPTY_PLACE, isReturn, isUsablePlace, isVerified, kmKeyFor, levelFor, routeKey, routeVia, modeMeta, placeQuery, routeName, splitIntoRoutes, tripSummary,
   type BandTrips, type KmSource, type Trip, type TripConcert, type TripInput, type TripLevel, type TripPlace, type TripTransport,
 } from "@/lib/trips";
 
@@ -133,6 +133,33 @@ export async function saveTripAction(input: TripInput): Promise<{ trip?: Trip; e
   await deleteUnusedTickets(bandId, before);
   revalidate();
   return { trip: rowToTrip(rows[0]) };
+}
+
+// Dona transport a algú que encara no en té, des de la llista de viatges. Només es
+// desa aquesta persona: la resta del viatge es queda com està, encara que mentrestant
+// algú altre l'hagi canviat.
+export async function assignTransportAction(id: string, name: string, value: string): Promise<{ error?: string }> {
+  const { bandId } = await requireOwn("trips", id);
+  const who = String(name || "").trim().slice(0, 200), to = String(value || "");
+  if (!who) return { error: "Falta dir qui és." };
+  const concerts = await getTripConcerts(bandId);
+  for (let go = 0; go < 3; go++) {
+    const row = (await db().query("select * from trips where id=$1 and band_id=$2", [id, bandId])).rows[0];
+    if (!row) return { error: "Aquest viatge ja no existeix." };
+    // Com es veu a la llista: qui ha quedat fora de la convocatòria no hi ocupa plaça.
+    const [seen] = onlyCalled([rowToTrip(row)], concerts, []);
+    const has = assignmentOf(seen, who);
+    if (has) return has === to ? {} : { error: `${who} ja té transport en aquest viatge.` };
+    if (to !== ON_OWN && to !== NOT_GOING && !seen.transports.some((x) => x.id === to)) return { error: "Aquest vehicle ja no hi és." };
+    const drives = withAssignment(seen, who, to).transports.find((x) => x.id === to)?.driver === who;
+    const transports = !drives ? row.transports : (row.transports as TripTransport[]).map((x) => (x.id === to ? { ...x, driver: who, external: undefined } : x));
+    const { assignments } = withAssignment({ assignments: row.assignments || {}, transports: [] as TripTransport[] }, who, to);
+    const done = await db().query(
+      "update trips set assignments=$3, transports=$4 where id=$1 and band_id=$2 and assignments=$5::jsonb and transports=$6::jsonb",
+      [id, bandId, JSON.stringify(assignments), JSON.stringify(transports), JSON.stringify(row.assignments), JSON.stringify(row.transports)]);
+    if (done.rowCount) { revalidate(); revalidatePath("/grup"); return {}; }
+  }
+  return { error: "Algú altre està canviant aquest viatge. Torna-ho a provar." };
 }
 
 export async function deleteTripAction(id: string): Promise<void> {

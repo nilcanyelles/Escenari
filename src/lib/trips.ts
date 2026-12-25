@@ -576,6 +576,38 @@ export function assignmentOf(t: Pick<Trip, "assignments">, name: string): string
   return key ? t.assignments[key] : "";
 }
 
+// Qui ha de fer el viatge i encara no té vehicle (ni hi va pel seu compte).
+export function withoutTransport(t: Pick<Trip, "fromConcertId" | "toConcertId" | "assignments">, concerts: TripConcert[], everyone: string[]): string[] {
+  return tripPeople(t, concerts, everyone).filter((n) => !assignmentOf(t, n));
+}
+
+// Com es diu un vehicle: el nom que té o la mena, numerada si n'hi ha més d'un.
+export function transportLabel(t: Pick<Trip, "transports">, x: TripTransport): string {
+  const same = t.transports.filter((y) => y.mode === x.mode);
+  return x.name || modeMeta(x.mode).label + (same.length > 1 ? " " + (same.indexOf(x) + 1) : "");
+}
+
+// Les places d'un vehicle: quantes n'hi ha d'ocupades, si és ple i si només hi
+// queda la de qui condueix. Un tren o un avió no s'omplen mai.
+export function roomIn(t: Pick<Trip, "assignments">, x: TripTransport): { taken: number; full: boolean; wheel: boolean } {
+  const riders = Object.keys(t.assignments).filter((n) => t.assignments[n] === x.id);
+  const taken = riders.length + (x.external && x.driver ? 1 : 0);
+  if (!isOwnVehicle(x.mode) || x.seats == null) return { taken, full: false, wheel: false };
+  const { seats } = seatPlan(x, riders), free = seats.some((n, i) => i > 0 && !n);
+  return { taken, full: !free && !!seats[0], wheel: !free && !seats[0] };
+}
+
+// El viatge amb transport per a algú que no en tenia. Seu a la primera plaça que
+// quedi; la de qui condueix, només si és l'última.
+export function withAssignment<T extends Pick<Trip, "assignments" | "transports">>(t: T, name: string, value: string): T {
+  const x = t.transports.find((v) => v.id === value), wheel = !!x && roomIn(t, x).wheel;
+  const others = Object.entries(t.assignments).filter(([n]) => normalize(n) !== normalize(name));
+  return {
+    ...t, assignments: { ...Object.fromEntries(others), [name]: value },
+    transports: wheel ? t.transports.map((v) => (v === x ? { ...v, driver: name, external: undefined } : v)) : t.transports,
+  };
+}
+
 // Un músic veu el viatge si està publicat i el fa.
 export function canSeeTrip(t: Trip, concerts: TripConcert[], everyone: string[], me: string): boolean {
   if (!t.published || !me) return false;
@@ -650,7 +682,8 @@ export function reverseTrip(out: Trip, back: TripInput, makeId: () => string): T
 }
 
 // Coses a revisar d'un viatge (es calculen sempre amb les dades actuals, per
-// enxampar un bolo que ha canviat de lloc, de dia o d'estat).
+// enxampar un bolo que ha canviat de lloc, de dia o d'estat). Qui no té
+// transport surt a part (withoutTransport).
 export function tripWarnings(t: Trip, concerts: TripConcert[], everyone: string[], allTrips: Trip[] = []): string[] {
   const out: string[] = [];
   const e = tripEnds(t, concerts);
@@ -689,8 +722,6 @@ export function tripWarnings(t: Trip, concerts: TripConcert[], everyone: string[
   }
 
   const people = tripPeople(t, concerts, everyone);
-  const pending = people.filter((n) => !assignmentOf(t, n));
-  if (pending.length) out.push(`Sense transport: ${pending.join(", ")}.`);
   const gone = Object.keys(t.assignments).filter((n) => t.assignments[n] !== NOT_GOING && !people.some((p) => normalize(p) === normalize(n)));
   if (gone.length) out.push(`Ja no ${gone.length === 1 ? "està convocat" : "estan convocats"}: ${gone.join(", ")}.`);
 

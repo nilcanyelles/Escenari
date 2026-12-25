@@ -66,7 +66,7 @@ export default function PromoterForm({ links, limit, ...shared }: Shared & {
   return (
     <section className="cd-fsec sh-form" id="cd-comparteix">
       <div className="cd-fsec-head">
-        <FoldTitle desktop>Formulari del promotor</FoldTitle>
+        <FoldTitle>Formulari del promotor</FoldTitle>
         <InfoButton title="Formulari del promotor" rows={HELP} />
       </div>
       <div className="cd-fbox">
