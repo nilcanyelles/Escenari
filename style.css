@@ -3729,7 +3729,6 @@ img:is([src$="/gralla.png"], [src$="/dolcaina.png"], [src$="/tarota.png"], [src$
 }
 .approval-row-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .approval-row-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.approval-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .cd-link-status.pending { background: oklch(0.78 0.15 80 / 0.16); color: oklch(0.82 0.15 80); }
 .cd-link-status.counter { background: oklch(0.7 0.16 50 / 0.18); color: oklch(0.78 0.14 50); }
 
@@ -9439,7 +9438,7 @@ input[type="date"].field-input, input[type="time"].field-input { box-sizing: bor
 .sh-info::after { content: ""; position: absolute; inset: -10px; }
 .sh-ico, .sh-mini, .sh-pill, .sh-more, .sh-chip { all: unset; box-sizing: border-box; cursor: pointer; flex: none; display: inline-flex; align-items: center; justify-content: center; background: oklch(1 0 0 / 0.06); color: var(--text-dim); transition: background .15s, color .15s; }
 .sh-ico:hover, .sh-mini:hover, .sh-pill:hover, .sh-more:hover, .sh-chip:hover { background: oklch(1 0 0 / 0.11); color: var(--text); }
-:is(.sh-info, .sh-ico, .sh-mini, .sh-pill, .sh-more, .sh-chip):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:is(.sh-info, .sh-ico, .sh-mini, .sh-pill, .sh-more, .sh-chip, .sh-code-copy):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 :is(.sh-ico, .sh-mini, .sh-pill):disabled { opacity: 0.45; cursor: default; }
 /* Les accions de compartir: petites, només amb la icona i en una sola línia. */
 .sh-icons { display: flex; gap: 8px; }
@@ -9454,13 +9453,18 @@ input[type="date"].field-input, input[type="time"].field-input { box-sizing: bor
 .sh-link { display: flex; flex-direction: column; gap: 12px; }
 .sh-link + .sh-link { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--border-soft); }
 .sh-scope { font-size: 13px; font-weight: 600; color: var(--accent-text); }
-.sh-main { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 18px; }
-.sh-state { flex: 1 1 auto; display: inline-flex; align-items: center; gap: 9px; font-size: 14.5px; color: var(--text); }
-.sh-state svg { flex: none; width: 18px; height: 18px; color: var(--text-muted); }
-.sh-state.obert svg { color: var(--amber); }
-.sh-state.respost svg { color: var(--green); }
+.sh-main { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 18px; }
 .sh-code { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 6px 0 13px; border-radius: 14px; background: oklch(1 0 0 / 0.045); }
-.sh-code > svg { flex: none; width: 15px; height: 15px; margin-right: 5px; color: var(--text-muted); }
+.sh-code svg { flex: none; }
+.sh-code > svg, .sh-code-copy > svg { width: 15px; height: 15px; margin-right: 5px; color: var(--text-muted); }
+/* Tocar el codi el copia: tot el tros, fins al dia que caduca. */
+.sh-code:has(> .sh-code-copy) { padding-left: 0; }
+.sh-code-copy { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; min-width: 0; min-height: 44px; padding: 0 8px 0 13px; border-radius: 14px; transition: background .15s; -webkit-tap-highlight-color: transparent; }
+.sh-code-copy:hover { background: oklch(1 0 0 / 0.05); }
+.sh-code-copy.done { background: oklch(0.72 0.15 155 / 0.12); }
+.sh-code-copy.done > svg { color: var(--green); }
+.sh-code-copy .sh-code-until { min-width: 104px; }
+.sh-code-copy.done .sh-code-until { color: var(--green); font-weight: 600; }
 .sh-code code { font: 700 16px/1 "Space Grotesk", monospace; letter-spacing: 0.12em; color: var(--accent-text); margin-right: 5px; }
 .sh-code-until { font-size: 12.5px; color: var(--text-muted); margin-right: 4px; white-space: nowrap; }
 .sh-code.caducat .sh-code-until, .sh-code.caducat > svg { color: var(--amber); }
@@ -9486,16 +9490,11 @@ input[type="date"].field-input, input[type="time"].field-input { box-sizing: bor
 .sh-steps li.on .sh-step-ico { background: oklch(0.72 0.15 155 / 0.16); color: var(--green); }
 .sh-chips { display: flex; flex-wrap: wrap; gap: 7px; }
 .sh-chip { gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px; font-size: 13px; }
-.sh-chip b { color: var(--text-muted); font-variant-numeric: tabular-nums; }
-.sh-chip.full { background: oklch(0.72 0.15 155 / 0.13); }
-.sh-chip.none { opacity: 0.6; }
-.sh-chip.full b { color: var(--green); }
+.sh-chip b { color: var(--green); font-variant-numeric: tabular-nums; }
 .sh-chip[aria-expanded="true"] { color: var(--text); box-shadow: inset 0 0 0 1.5px var(--accent); }
 .sh-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 9px 14px; margin: 0; padding: 12px 14px; list-style: none; border-radius: 12px; background: oklch(1 0 0 / 0.04); font-size: 13px; }
-.sh-fields li { display: flex; align-items: flex-start; gap: 8px; min-width: 0; color: var(--text-muted); }
-.sh-fields li.on { color: var(--text); }
+.sh-fields li { display: flex; align-items: flex-start; gap: 8px; min-width: 0; color: var(--text); }
 .sh-fields li svg { flex: none; width: 14px; height: 14px; margin-top: 2px; color: var(--green); }
-.sh-ring { flex: none; width: 11px; height: 11px; margin: 3px 1px 0 2px; border-radius: 50%; border: 1.5px solid var(--border-input); }
 .sh-who { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 11px; }
 .sh-who > div { flex: 0 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: 1.4; }
 .sh-who b { color: var(--text); font-size: 14px; }
@@ -9524,7 +9523,7 @@ input[type="date"].field-input, input[type="time"].field-input { box-sizing: bor
 .sh-tips .plain p { margin: 0; font-size: 14.5px; color: var(--text); }
 @media (max-width: 640px) {
   .sh-main { flex-direction: column; align-items: stretch; }
-  .sh-code-until { flex: 1; }
+  .sh-code-until, .sh-code-copy { flex: 1; }
   .sh-icons { justify-content: space-between; }
   .sh-ico { flex: 1; max-width: 76px; height: 46px; }
   .sh-more { min-height: 40px; }

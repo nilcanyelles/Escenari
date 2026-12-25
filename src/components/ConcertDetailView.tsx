@@ -21,14 +21,13 @@ import { normalize } from "@/lib/text";
 import type { LinkedMember, BackupRequest } from "@/lib/group-data";
 import type { Rider, RiderApproval } from "@/lib/material-types";
 import type { ShareLink } from "@/lib/share-data";
-import { setConcertRidersAction, sendRiderApprovalAction, acceptCounterRiderAction, deleteRiderApprovalAction } from "@/app/(app)/grup/material-actions";
+import { setConcertRidersAction, acceptCounterRiderAction, deleteRiderApprovalAction } from "@/app/(app)/grup/material-actions";
 import { sendApprovalEmailAction } from "@/app/a/actions";
 import RiderPicker from "@/components/RiderPicker";
-import SpecularButton from "@/components/SpecularButton";
 import { shareLinkStatus } from "@/lib/share-data";
 import { saveConcertAction, setVenuePointAction, savePayoutsAction, setConcertKindAction, setAgencyPctAction, repeatConcertAction, deleteConcertAction, searchVenuesAction, addressFromMapsLinkAction, searchVenuesGoogleAction, getPlaceDetailsAction } from "@/app/(app)/concerts/actions";
 import { upsertClientDetailsAction } from "@/app/(app)/base-de-dades/actions";
-import { ALL_SHARE_SECTIONS, SHARE_SECTION_LABELS } from "@/lib/share-sections";
+import { SHARE_SECTION_LABELS } from "@/lib/share-sections";
 import { CheckedAddressField, MapsCheckButton, TickCrossButtons, type RsSection } from "@/components/RouteSheetFields";
 import ConvocatoriaShare from "@/components/ConvocatoriaShare";
 import { publishBackupRequestAction, setBackupRequestStatusAction, respondBackupApplicationAction } from "@/app/(app)/grup/actions";
@@ -42,7 +41,7 @@ import TripsPanel from "@/components/TripsPanel";
 import RouteSheetEditor from "@/components/RouteSheetEditor";
 import FoldPanel from "@/components/FoldPanel";
 import FillProgress from "@/components/FillProgress";
-import PromoterForm, { type SectionTrack } from "@/components/PromoterForm";
+import PromoterForm from "@/components/PromoterForm";
 import ContractPanel from "@/components/ContractPanel";
 import PlanLock from "@/components/PlanLock";
 import type { BillingInfo } from "@/lib/plans";
@@ -103,8 +102,7 @@ export function infoCompletion(c: Concert, opts?: { amountFilled?: boolean }): {
 
 
 
-// Què hi és i què falta d'UNA secció del full de ruta — el seguiment de
-// "Comparteix" el crida per secció (només les que l'enllaç de veres dona),
+// Què hi és i què falta d'UNA secció del full de ruta (la barra de dalt).
 function rsSectionTracking(c: Concert, section: RsSection): { filled: string[]; missing: string[] } {
   // El mateix criteri que el comptador de cada secció de l'editor.
   const checks = rsSectionChecks(c.routeSheet as RouteSheet | null, section, { address: c.address, exactTime: c.exactTime });
@@ -556,16 +554,8 @@ export default function ConcertDetailView({
   const chosenRiders = riderIds.map((id) => riders.find((r) => r.id === id)).filter((r): r is Rider => !!r);
 
   // ---- Aprovació del rider ----
-  const [apName, setApName] = useState("");
-  const [apEmail, setApEmail] = useState("");
-  const [apFormOpen, setApFormOpen] = useState(false);
-  const [apBusy, setApBusy] = useState(false);
   const [apEmailStatus, setApEmailStatus] = useState<Record<string, string>>({});
   const currentApprovals = riderApprovals.filter((a) => riderIds.includes(a.riderId));
-  // Els que encara no ha aprovat ningú són els que es poden enviar per aprovar.
-  const pendingRiders = chosenRiders.filter((r) => !currentApprovals.some((a) => a.riderId === r.id && a.status === "aprovat"));
-  const [apRider, setApRider] = useState("");
-  const apRiderId = (pendingRiders.find((r) => r.id === apRider) || pendingRiders[0])?.id || "";
 
   async function chooseRiders(ids: string[]) {
     const before = riderIds;
@@ -577,16 +567,6 @@ export default function ConcertDetailView({
       setRiderIds(before);
       setRiderError("No s'ha pogut desar. Torna-ho a provar.");
     }
-  }
-
-  async function handleSendApproval() {
-    if (!apRiderId) return;
-    setApBusy(true);
-    await sendRiderApprovalAction({ concertId: concert.id, riderId: apRiderId, recipientName: apName, recipientEmail: apEmail });
-    setApFormOpen(false);
-    setApName(""); setApEmail("");
-    router.refresh();
-    setApBusy(false);
   }
 
   function approvalUrl(id: string): string {
@@ -616,16 +596,6 @@ export default function ConcertDetailView({
     const done = parts.reduce((n, g) => n + g.filled.length, 0), total = done + parts.reduce((n, g) => n + g.missing.length, 0);
     return { percent: total ? Math.round((done / total) * 100) : 100, missing: parts.map((g) => ({ title: g.title, items: g.missing.map(shortField) })) };
   })();
-  // Seguiment d'un enllaç del formulari del promotor: què hi ha i què hi falta a
-  // cada secció que aquest enllaç dona, i només dels camps que el formulari té.
-  function trackingForSections(sections: string[]): SectionTrack[] {
-    const asked = (l: string) => l !== "Import" && !l.endsWith(" del contacte");
-    return ALL_SHARE_SECTIONS.filter((s) => sections.includes(s)).map((s) => {
-      const t = s === "info" ? { filled: info.filled.filter(asked), missing: info.missing.filter(asked) } : rsSectionTracking(wholeConcert, s);
-      return { key: s, filled: t.filled.map(shortField), missing: t.missing.map(shortField) };
-    });
-  }
-
   const linkedByName: Record<string, LinkedMember> = {};
   linkedMembers.forEach((m) => { linkedByName[m.memberName] = m; });
   const requestByMember: Record<string, BackupRequest> = {};
@@ -1575,7 +1545,8 @@ export default function ConcertDetailView({
             />
             {riderError && <div className="fin-neg" style={{ fontSize: 13 }}>{riderError}</div>}
 
-            {chosenRiders.length > 0 && (
+            {/* Les aprovacions que ja s'havien demanat: no se'n demanen de noves. */}
+            {currentApprovals.length > 0 && (
                 <div className="approval-block">
                   {currentApprovals.map((a) => (
                     <div key={a.id} className="approval-row">
@@ -1624,23 +1595,6 @@ export default function ConcertDetailView({
                     </div>
                   ))}
 
-                  {apFormOpen ? (
-                    <div className="approval-form">
-                      {pendingRiders.length > 1 && (
-                        <Dropdown className="field-input compact-field" title="Quin rider" value={apRiderId} onChange={(e) => setApRider(e.target.value)}>
-                          {pendingRiders.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-                        </Dropdown>
-                      )}
-                      <input className="field-input compact-field" placeholder="Nom (tècnic de la sala…)" value={apName} onChange={(e) => setApName(e.target.value)} />
-                      <input className="field-input compact-field" type="email" placeholder="Correu (opcional)" value={apEmail} onChange={(e) => setApEmail(e.target.value)} />
-                      <button type="button" className="btn-outline" onClick={() => setApFormOpen(false)}>Cancel·la</button>
-                      <button type="button" className="btn-save" disabled={apBusy} onClick={handleSendApproval}>{apBusy ? "Creant…" : "Crea l'enllaç"}</button>
-                    </div>
-                  ) : pendingRiders.length > 0 && (
-                    <SpecularButton size="md" radius={12} tint="#8b7bff" tintOpacity={0.3} baseColor="#8b7bff" lineColor="#ffffff" onClick={() => setApFormOpen(true)}>
-                      Envia per aprovar
-                    </SpecularButton>
-                  )}
                 </div>
             )}
         </div>
@@ -1847,7 +1801,7 @@ export default function ConcertDetailView({
       {kind === "bolo" && (tab === "info" || tab === "ruta") && (
         <PromoterForm
           concert={concert} links={shareLinks.filter((l) => shareLinkStatus(l) === "activa")} contact={contact} savedContact={contactSaved || concert.contact || contact}
-          onSaveGig={async () => { await savePending(); router.refresh(); }} emailReady={emailReady} tracking={trackingForSections}
+          onSaveGig={async () => { await savePending(); router.refresh(); }} emailReady={emailReady}
           limit={activeLinks.reached && (
             <div className="sh-none">
               <span className="t-dim">Has arribat als {activeLinks.cap} enllaços actius del pla gratuït.</span>
