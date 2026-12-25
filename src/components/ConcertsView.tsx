@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import AttTooltipBox, { type AttTooltipState } from "@/components/AttTooltipBox";
 import EventFilters, { type PaidFilter, STATUS_OPTS } from "@/components/EventFilters";
 import { createPortal } from "react-dom";
@@ -40,59 +40,74 @@ function AttTooltipPortal() {
 // la llum hi caigui de veres sigui quina sigui la mida de la finestra). No tapa
 // res: tot es pot clicar, i al primer clic o tecla la pàgina s'il·lumina.
 const SPOT_MARGIN = 14;
-// El botó de crear. A l'ordinador, rodó i sempre a la vista: té el seu lloc a
-// la barra de filtres i, en baixar, es queda a dalt a la dreta, just sota la
-// capçalera. Al mòbil hi diu «+ Nou» i va a la línia del primer títol de la
-// llista (line); si no n'hi ha cap, a sota del cercador. Quan en baixar arriba
-// a la cantonada, s'hi queda i s'encongeix fins al rodó; en tornar, al revés. El rodó es dibuixa a <body> perquè
-// cap contenidor amb transform/filtre li canviï la referència del «fixed».
+// El botó de crear: sempre el mateix, i un sol moviment. Va dins d'una columna
+// invisible que comença al seu lloc i arriba fins al final de la pàgina, i és
+// «sticky»: puja amb la llista i es queda a la cantonada, just sota la
+// capçalera, sense que calgui moure'l a cada desplaçament.
+// A l'ordinador és rodó i té el lloc a la barra de filtres. Al mòbil hi diu
+// «+ Nou» i va a la línia del primer títol de la llista (line) o, si no n'hi ha
+// cap, a sota del cercador; mentre s'acosta a la cantonada es va arrodonint al
+// ritme del dit (--t, de 0 a 1), i en tornar enrere, al revés.
+const MORPH_PX = 130; // el tros de pantalla on canvia de forma
 function NewEventTrigger({ slotRef, line, open }: { slotRef: React.RefObject<HTMLSpanElement>; line: HTMLElement | null; open: () => void }) {
-  const [pos, setPos] = useState<{ top: number; right: number; width: number; phone: boolean; away: boolean } | null>(null);
-  const wasAway = useRef(false);
+  const railRef = useRef<HTMLDivElement>(null);
+  const t = useRef<number | null>(null); // la forma que es veu ara
+  const place = useCallback((ms: number) => {
+    const rail = railRef.current, root = rail?.offsetParent, phone = window.matchMedia("(max-width: 640px)").matches, slot = (phone && line) || slotRef.current;
+    if (!rail || !root || !slot) return;
+    const r = slot.getBoundingClientRect(), box = root.getBoundingClientRect();
+    if (!r.width) return;
+    let header = 0;
+    for (const sel of [".page-header", ".mobile-head"]) {
+      const h = document.querySelector<HTMLElement>(sel);
+      if (h && getComputedStyle(h).display !== "none") header = Math.max(header, h.getBoundingClientRect().bottom);
+    }
+    const corner = header + 12, left = r.top - corner; // el que li falta per arribar a la cantonada
+    const set = (k: string, v: string) => { if (rail.style.getPropertyValue(k) !== v) rail.style.setProperty(k, v); };
+    set("top", Math.round((r.top - box.top) * 2) / 2 + "px");
+    set("right", Math.round((box.right - r.right) * 2) / 2 + "px");
+    set("--w", Math.round(r.width) + "px");
+    set("--corner", Math.round(corner) + "px");
+    rail.classList.add("on");
+    // A dalt de tot de la pàgina ha de ser sencer, encara que hi hagi poc tros.
+    const to = !phone ? 0 : left <= 0 ? 1 : Math.max(0, 1 - left / Math.min(MORPH_PX, Math.max(1, left + window.scrollY)));
+    // Segueix el dit amb una mica d'inèrcia, perquè una rodeta a batzegades no es noti.
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches, goal = still ? Math.round(to) : to;
+    const now = !ms || still || t.current === null ? goal : t.current + (goal - t.current) * (1 - Math.exp(-ms / 50));
+    t.current = Math.abs(goal - now) < 0.004 ? goal : now;
+    // Arrenca i s'atura a poc a poc.
+    set("--t", (t.current * t.current * (3 - 2 * t.current)).toFixed(4));
+    return t.current !== goal;
+  }, [slotRef, line]);
+  // També després de cada canvi de la llista (filtres, més files…).
+  useLayoutEffect(() => { place(0); });
   useEffect(() => {
-    let raf = 0;
-    const phoneQuery = window.matchMedia("(max-width: 640px)");
-    const place = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => {
-        const phone = phoneQuery.matches, slot = (phone && line) || slotRef.current;
-        if (!slot) return;
-        const r = slot.getBoundingClientRect();
-        let headerBottom = 0;
-        for (const sel of [".page-header", ".mobile-head"]) {
-          const h = document.querySelector<HTMLElement>(sel);
-          if (h && getComputedStyle(h).display !== "none") headerBottom = Math.max(headerBottom, h.getBoundingClientRect().bottom);
-        }
-        const vw = document.documentElement.clientWidth, corner = Math.max(0, headerBottom) + 12;
-        const next = { top: phone ? corner : Math.max(r.top, corner), right: Math.max(12, vw - r.right), width: phone ? Math.round(r.width) : 0, phone, away: phone && window.scrollY > 0 && r.top <= corner };
-        if (next.away) wasAway.current = true;
-        setPos((p) => (p && p.top === next.top && p.right === next.right && p.width === next.width && p.phone === next.phone && p.away === next.away ? p : next));
-      });
+    let raf = 0, last = 0;
+    const step = (now: number) => {
+      const more = place(last ? Math.min(50, now - last) : 16);
+      last = more ? now : 0;
+      raf = more ? requestAnimationFrame(step) : 0;
     };
-    place();
-    window.addEventListener("scroll", place, { passive: true, capture: true });
-    window.addEventListener("resize", place);
-    const ro = new ResizeObserver(place);
+    const go = () => { if (!raf) raf = requestAnimationFrame(step); };
+    window.addEventListener("scroll", go, { passive: true });
+    window.addEventListener("resize", go);
+    const ro = new ResizeObserver(go), root = railRef.current?.offsetParent;
+    if (root) ro.observe(root);
     if (slotRef.current?.parentElement) ro.observe(slotRef.current.parentElement);
     return () => {
       cancelAnimationFrame(raf);
-      window.removeEventListener("scroll", place, { capture: true });
-      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", go);
+      window.removeEventListener("resize", go);
       ro.disconnect();
     };
-  }, [slotRef, line]);
-  const plus = <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>;
-  const width = { "--w": (pos?.width || 82) + "px" } as React.CSSProperties;
-  const big = <button type="button" className={"glow-cta ev-new-big" + (pos?.away ? " away" : wasAway.current ? " back" : "")} style={width} aria-label="Nou esdeveniment" onClick={open}>{plus}<span>Nou</span></button>;
+  }, [place, slotRef]);
   return (
-    <>
-      <span ref={slotRef} className={"ev-fab-slot" + (line ? " in-line" : "")}>{pos?.phone && !line && big}</span>
-      {pos?.phone && line && createPortal(big, line)}
-      {pos && (!pos.phone || pos.away) && createPortal(
-        <div className="ev-fab-wrap" style={{ top: pos.top, right: pos.right, ...width }}>
-          <button type="button" className="glow-cta ev-fab" aria-label="Nou esdeveniment" title="Nou esdeveniment" onClick={open}>{plus}{pos.phone && <span>Nou</span>}</button>
-        </div>, document.body)}
-    </>
+    <div ref={railRef} className="ev-new-rail">
+      <button type="button" className="glow-cta ev-new" aria-label="Nou esdeveniment" title="Nou esdeveniment" onClick={open}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        <span>Nou</span>
+      </button>
+    </div>
   );
 }
 
@@ -679,14 +694,15 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
             showMine={showMineToggle} onlyMine={onlyMine} setOnlyMine={setOnlyMine}
           />
         </div>
-        {canCreate && (
-          <NewEventButton trigger={(open) => <NewEventTrigger slotRef={newEventBtnRef} line={newLine} open={open} />}
-            // Importar, dins del menú del «+». Al músic, només als grups on és Admin.
-            onImport={isMgr || importBands.length > 0 ? () => setImportOpen(true) : undefined}
-            bands={creatableBands ?? bands} selectedBandId={selectedBandId} allowBolo={allowBolo ?? isMgr} defaultDate={today} detailBase={detailBase} />
-        )}
+        {canCreate && <span ref={newEventBtnRef} className={"ev-new-slot" + (newLine ? " in-line" : "")} />}
         {canCreate && concerts.length === 0 && <EmptySpotlight targetRef={newEventBtnRef} />}
       </div>
+      {canCreate && (
+        <NewEventButton trigger={(open) => <NewEventTrigger slotRef={newEventBtnRef} line={newLine} open={open} />}
+          // Importar, dins del menú del «+». Al músic, només als grups on és Admin.
+          onImport={isMgr || importBands.length > 0 ? () => setImportOpen(true) : undefined}
+          bands={creatableBands ?? bands} selectedBandId={selectedBandId} allowBolo={allowBolo ?? isMgr} defaultDate={today} detailBase={detailBase} />
+      )}
 
       {importOpen && <ImportConcertsModal bands={isMgr ? bands : importBands} asMember={!isMgr} onClose={() => setImportOpen(false)} />}
 

@@ -1457,10 +1457,19 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .glow-cta:hover { transform: translateY(-1px); box-shadow: 0 14px 34px -8px oklch(0.6 0.27 330 / 0.75); }
 .glow-cta:active { transform: translateY(0); }
 .glow-cta:focus-visible { outline: 2px solid oklch(0.75 0.2 330); outline-offset: 2px; }
-/* «Nou esdeveniment» a Esdeveniments: rodó i fix a dalt a la dreta (vegeu
-   NewEventTrigger a ConcertsView). El forat a la barra li guarda lloc. */
-.ev-fab-slot { display: inline-block; width: 48px; height: 48px; flex: none; margin-left: auto; }
-.ev-fab-wrap { position: fixed; z-index: 15; }
+/* «Nou esdeveniment» a Esdeveniments: rodó, i en baixar es queda a dalt a la
+   dreta (vegeu NewEventTrigger a ConcertsView). El forat (slot) li guarda lloc;
+   la columna (rail) va del seu lloc fins al final de la pàgina. */
+.ev-new-slot { display: inline-block; width: 38px; height: 38px; flex: none; margin-left: auto; }
+.ev-new-rail { position: absolute; bottom: 0; z-index: 15; width: var(--w); visibility: hidden; pointer-events: none; }
+.ev-new-rail.on { visibility: visible; }
+.glow-cta.ev-new {
+  position: sticky; top: var(--corner); margin-left: auto; pointer-events: auto;
+  display: flex; align-items: center; justify-content: center;
+  width: 38px; height: 38px; padding: 0; border-radius: 999px; overflow: hidden;
+}
+.ev-new svg { flex: none; }
+.ev-new span { display: none; }
 /* Selector «Esdeveniments | Rutes i gires», a dalt de les dues vistes. */
 .ev-switch { display: inline-flex; align-self: flex-start; gap: 2px; padding: 4px; border-radius: 13px; background: var(--bg-panel); border: 1px solid var(--border); }
 .ev-switch-item { padding: 7px 14px; border-radius: 9px; font-size: 13.5px; font-weight: 600; color: var(--text-muted); text-decoration: none; white-space: nowrap; }
@@ -1469,10 +1478,6 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 /* «Importa Excel» al menú del «+»: com les altres fitxes, però vora puntejada. */
 .te-mode.ne-import { border-style: dashed; color: var(--text-dim); }
 .te-mode:disabled { opacity: 0.5; cursor: default; }
-.glow-cta.ev-fab {
-  width: 48px; height: 48px; padding: 0; border-radius: 999px;
-  display: inline-flex; align-items: center; justify-content: center;
-}
 
 .glow .table-wrap {
   background: oklch(1 0 0 / 0.035); border: 1px solid oklch(1 0 0 / 0.08);
@@ -8843,8 +8848,6 @@ button.te-place:hover b { color: var(--accent-text); }
    cercador a 38 px, i menys marge a dins de la bombolla. */
 .glow .concerts-filterbar { padding: 4px 4px 4px 16px; }
 .glow .concerts-filterbar .input.search { padding-top: 6px; padding-bottom: 6px; }
-.ev-fab-slot, .glow-cta.ev-fab { width: 38px; height: 38px; }
-.glow-cta.ev-fab svg { width: 18px; height: 18px; }
 .concerts-filterbar .ev-filters-btn { height: 34px; }
 @media (max-width: 640px) {
   /* Al mòbil la bombolla és només la del cercador, amb «Filtres» a la dreta
@@ -8852,23 +8855,16 @@ button.te-place:hover b { color: var(--accent-text); }
   .glow .concerts-filterbar { padding: 0; border: 0; border-radius: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; margin-bottom: 4px; }
   .concerts-filterbar .ev-search-row { padding: 3px 4px 3px 10px; border-radius: 999px; background: oklch(1 0 0 / 0.04); border: 1px solid oklch(1 0 0 / 0.09); }
   .glow .concerts-filterbar .input.search { padding-top: 4px; padding-bottom: 4px; }
-  .ev-fab-slot { display: block; width: auto; min-width: 82px; height: 38px; }
-  .ev-fab-slot.in-line { display: none; }
+  .ev-new-slot { display: block; width: 82px; }
+  .ev-new-slot.in-line { display: none; }
   /* «+ Nou», a la dreta de la línia del primer títol: no ocupa cap fila. */
   .concerts-section-divider:has(.ev-new-line) { width: 100%; }
   .concerts-section-divider > span:has(> .ev-new-line) { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  .ev-new-line { flex: none; height: 38px; margin-block: -4px; font-style: normal; text-transform: none; }
-  .glow-cta.ev-new-big { display: flex; align-items: center; justify-content: center; height: 38px; padding: 0 15px 0 11px; font-size: 15px; }
-  .glow-cta:is(.ev-new-big, .ev-fab) svg { flex: none; width: 18px; height: 18px; }
-  .glow-cta:is(.ev-new-big, .ev-fab) span { overflow: hidden; max-width: 40px; margin-left: 5px; }
-  .glow-cta.ev-new-big.away { visibility: hidden; }
-  .glow-cta.ev-fab { width: 44px; height: 44px; font-size: 15px; }
-  .glow-cta.ev-fab span { max-width: 0; margin-left: 0; opacity: 0; }
-  /* De «+ Nou» al rodó de la cantonada, i al revés en tornar a dalt. */
-  .glow-cta.ev-fab { animation: ev-new-shrink .32s cubic-bezier(0.3, 0, 0.2, 1); }
-  .glow-cta.ev-fab span { animation: ev-new-word-out .24s ease-out; }
-  .glow-cta.ev-new-big.back { animation: ev-new-grow .32s cubic-bezier(0.3, 0, 0.2, 1); }
-  .glow-cta.ev-new-big.back span { animation: ev-new-word-in .32s ease-in; }
+  .ev-new-line { flex: none; width: 80px; height: 38px; margin-block: -4px; }
+  /* De «+ Nou» (--t: 0) al rodó de la cantonada (--t: 1), tot alhora: s'estreny
+     cap a la dreta mentre la paraula es plega i el «+» llisca cap al centre. */
+  .glow-cta.ev-new { --word: max(0, 1 - 1.35 * var(--t, 0)); width: calc(var(--w) + (44px - var(--w)) * var(--t, 0)); height: calc(38px + 6px * var(--t, 0)); padding: 0 calc(4px * var(--word)) 0 0; font-size: 15px; }
+  .ev-new span { display: block; overflow: hidden; max-width: calc(36px * var(--word)); margin-left: calc(5px * var(--word)); opacity: var(--word); -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 60px * var(--t, 0)), transparent calc(100% + 1px)); mask-image: linear-gradient(90deg, #000 calc(100% - 60px * var(--t, 0)), transparent calc(100% + 1px)); }
   /* Al mòbil, «Filtres» és una rodoneta amb només la icona. */
   .concerts-filterbar .ev-filters-btn { position: relative; width: 32px; height: 32px; padding: 0; justify-content: center; gap: 0; }
   /* La rodona es toca també pel voltant (44 px). */
@@ -8885,11 +8881,6 @@ button.te-place:hover b { color: var(--accent-text); }
   .concerts-filterbar .ev-filters-count { position: absolute; top: -4px; right: -4px; min-width: 17px; height: 17px; padding: 0 4px; font-size: 10.5px; }
   .concerts-filterbar .ev-filters-btn.on .ev-filters-count { color: var(--bg-deep); background: var(--text); }
 }
-@keyframes ev-new-shrink { from { width: var(--w); height: 38px; } to { width: 44px; height: 44px; } }
-@keyframes ev-new-grow { from { width: 44px; padding: 0; } to { width: var(--w); } }
-@keyframes ev-new-word-out { from { max-width: 40px; margin-left: 5px; opacity: 1; } to { max-width: 0; margin-left: 0; opacity: 0; } }
-@keyframes ev-new-word-in { from { max-width: 0; margin-left: 0; opacity: 0; } to { max-width: 40px; margin-left: 5px; opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .glow-cta:is(.ev-new-big, .ev-fab), .glow-cta:is(.ev-new-big, .ev-fab) span { animation: none !important; } }
 
 /* Horaris amb columna de Comentaris (fitxa del bolo). */
 .rs-phase-row.with-notes, .rs-phase-header.with-notes { grid-template-columns: 18px 1.2fr 0.65fr minmax(150px, 1fr) 1.4fr auto; }
