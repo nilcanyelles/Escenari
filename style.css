@@ -9438,3 +9438,59 @@ button.gs-tag { position: relative; pointer-events: auto; cursor: pointer; }
   font: 700 13.5px/1.2 "Space Grotesk", sans-serif; letter-spacing: 0.05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 @media (max-width: 640px) { .gs-vehicles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } }
+
+/* ============ Contactes ============ */
+.gs-filters { margin-bottom: 12px; }
+.gs-filters small { font-size: 11.5px; font-weight: 600; opacity: 0.7; }
+.gs-follow { display: flex; align-items: center; gap: 11px; padding: 10px 11px; }
+.gs-follow .gs-t small { white-space: normal; }
+.gs-date { display: flex; flex-direction: column; gap: 5px; min-width: 0; font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
+.contactes-cols { grid-template-columns: 1.4fr 0.8fr 1.1fr 1fr 1fr 1.3fr 106px; gap: 0 12px; min-width: 900px; }
+.t-row.contactes-cols:not(.t-head) { padding-block: 9px; }
+.ct-name { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.ct-name img { flex: none; width: 36px; height: 36px; border-radius: 50%; }
+.ct-name button { min-width: 0; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 13.5px; font-weight: 650; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.ct-sub, .ct-acts { display: contents; }
+.ct-kinds, .ct-does { display: flex; flex-wrap: wrap; gap: 4px 9px; }
+.ct-does, .ct-place { min-width: 0; color: var(--text-muted); }
+.ct-it { display: inline-flex; align-items: center; gap: 5px; }
+.ct-link { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; color: var(--text-dim); text-decoration: none; }
+.ct-link:hover { color: oklch(var(--tag-l) 0.14 var(--hue)); }
+.ct-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct-link svg { flex: none; width: 13px; height: 13px; opacity: 0.6; }
+.ct-acts > div { min-width: 0; }
+.ct-more { display: flex; justify-content: flex-end; }
+a.gs-ghost { text-decoration: none; }
+@media (max-width: 640px) {
+  /* Al mòbil, una targeta per contacte: qui és i, a la dreta, trucar i escriure. */
+  .gs-filters { flex-wrap: nowrap; margin-inline: -10px; padding-inline: 10px; overflow-x: auto; scrollbar-width: none; }
+  .gs-filters::-webkit-scrollbar { display: none; }
+  .gs-filters .ev-chip { flex: none; }
+  .contactes-list .t-head { display: none; }
+  .contactes-list .table-wrap { display: flex; flex-direction: column; gap: 7px; border: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .contactes-list .t-row.contactes-cols {
+    grid-template: "face name acts" auto "face sub acts" auto / 44px minmax(0, 1fr) auto; gap: 1px 11px; min-width: 0; padding: 8px 9px;
+    border: 1px solid oklch(0.72 0.16 var(--hue) / 0.24); background: oklch(0.72 0.16 var(--hue) / 0.09);
+  }
+  .contactes-list .table-wrap.no-clip > .t-row.contactes-cols { border-radius: 14px; }
+  .ct-name { display: contents; }
+  .ct-name img { grid-area: face; width: 44px; height: 44px; }
+  .ct-name button { grid-area: name; align-self: end; font-size: 14.5px; }
+  .ct-sub { grid-area: sub; align-self: start; display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 12.5px; }
+  .ct-kinds { flex: none; flex-wrap: nowrap; gap: 4px; }
+  .ct-kinds .gr-pill { padding: 2px 8px; font-size: 11px; }
+  .ct-does, .ct-place { flex: 0 1 auto; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ct-it { display: inline; }
+  .ct-it + .ct-it::before { content: " · "; }
+  .ct-it > * { display: none; }
+  .ct-place:empty, .ct-does:empty, .ct-place.of-band, .ct-does:has(+ .ct-place:not(.of-band):not(:empty)) { display: none; }
+  .ct-acts { grid-area: acts; display: flex; align-items: center; gap: 7px; }
+  .ct-acts > div:empty { display: none; }
+  .ct-link { position: relative; justify-content: center; width: 38px; height: 38px; border-radius: 50%; background: oklch(0.72 0.16 var(--hue) / 0.18); color: oklch(var(--tag-l) 0.14 var(--hue)); }
+  .ct-link span { display: none; }
+  .ct-link svg { width: 16px; height: 16px; opacity: 1; }
+  /* Eliminar-lo és a la seva fitxa. */
+  .ct-more { margin: 0 -5px 0 -4px; }
+  .ct-more > .out { display: none; }
+  .ct-more .gs-ghost { width: 30px; }
+}
