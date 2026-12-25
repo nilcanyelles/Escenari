@@ -3,6 +3,7 @@
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { cleanVenuePoint, keepHotelStay, normalizeRouteSheet, type RouteSheet, type RouteSheetDefaults, type VenuePoint } from "@/lib/route-sheet";
+import { cleanAnswers, nextAnswers, shareFields, type ShareGig } from "@/lib/share-answers";
 import { mergePromoterSheet } from "@/lib/share-merge";
 import { ALL_SHARE_SECTIONS } from "@/lib/share-sections";
 import { syncRouteSheetContactsToContacts } from "@/app/(app)/contactes/actions";
@@ -24,6 +25,42 @@ export type ShareInfoPayload = {
   ticketType?: "" | "gratuit" | "pagament";
 };
 
+type LinkRow = { id: string; concert_id: string; workspace_id: string; sections?: unknown };
+
+// El bolo tal com el veu el formulari, per saber què hi ha canviat el promotor.
+async function gigOf(link: LinkRow, ref?: ShareGig): Promise<ShareGig | null> {
+  const c = (await db().query(
+    `select c.date::text as date, c.time, c.venue, c.city, c.festa_entitat, c.can_announce, c.announce_after, c.ticket_type, c.address, c.exact_time, c.route_sheet, b.default_route_sheet
+     from concerts c left join bands b on b.id=c.band_id where c.id=$1 and c.workspace_id=$2`, [link.concert_id, link.workspace_id])).rows[0];
+  if (!c) return null;
+  // Els camps per defecte, amb el recinte i l'hora d'abans: que canviïn no és cap resposta.
+  const at = { venue: ref ? ref.venue : c.venue, time: ref ? ref.time : c.time };
+  return {
+    date: (c.date || "").slice(0, 10), time: c.time || "", venue: c.venue || "", city: c.city || "", festaEntitat: c.festa_entitat || "",
+    canAnnounce: c.can_announce || "", announceAfter: c.announce_after || "", ticketType: c.ticket_type || "", address: c.address || "", exactTime: c.exact_time || "",
+    routeSheet: normalizeRouteSheet(c.route_sheet as RouteSheet | null, at, c.default_route_sheet as RouteSheetDefaults | null),
+  };
+}
+
+// Apunta quins camps ha omplert ara el promotor (vegeu share-answers). Si dues
+// persones desen alhora amb el mateix enllaç, no es perd el de cap de les dues.
+async function noteAnswers(link: LinkRow, before: ShareGig | null) {
+  const after = before && await gigOf(link, before);
+  if (!before || !after) return;
+  const sections = Array.isArray(link.sections) ? link.sections as string[] : ALL_SHARE_SECTIONS;
+  const was = shareFields(before, sections), is = shareFields(after, sections);
+  for (let go = 0; go < 4; go++) {
+    const row = (await db().query("select answers from share_links where id=$1", [link.id])).rows[0];
+    if (!row) return;
+    const prev = cleanAnswers(row.answers), { answers, added } = nextAnswers(prev, was, is, new Date().toISOString());
+    if (!added && answers.length === prev.length) return;
+    const done = await db().query(
+      `update share_links set answers=$2::jsonb, submitted_at=${added ? "now()" : answers.length ? "submitted_at" : "null"} where id=$1 and answers=$3::jsonb`,
+      [link.id, JSON.stringify(answers), JSON.stringify(row.answers)]);
+    if (done.rowCount) return;
+  }
+}
+
 // Desa el que ha omplert el destinatari del formulari públic. L'enllaç es pot
 // reutilitzar (editable fins que caduqui), però només toca els camps del seu
 // àmbit — mai l'import ni l'estat.
@@ -44,7 +81,7 @@ export async function submitShareFormAction(token: string, payload: {
   const link = await validShareLink(token);
   if (!link) return { ok: false, error: "Aquest enllaç ja no és vàlid." };
 
-  const pool = db();
+  const pool = db(), before = await gigOf(link);
   if (payload.info && (link.scope === "info" || link.scope === "both")) {
     const p = payload.info;
     await pool.query(
@@ -89,7 +126,8 @@ export async function submitShareFormAction(token: string, payload: {
   if (venuePoint) {
     await pool.query("update concerts set route_sheet = coalesce(route_sheet, '{}'::jsonb) || jsonb_build_object('venuePoint', $1::jsonb) where id=$2 and workspace_id=$3", [JSON.stringify(venuePoint), link.concert_id, link.workspace_id]);
   }
-  await pool.query("update share_links set submitted_at=now() where id=$1", [token]);
+  // El que ha escrit ja és desat: si l'apunt fallés, que no li digui que no.
+  try { await noteAnswers(link, before); } catch (err) { console.error("noteAnswers:", err); }
   revalidatePath(`/concerts/${link.concert_id}`);
   return { ok: true };
 }

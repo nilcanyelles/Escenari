@@ -13,20 +13,20 @@ import {
   clearShareLinkCodeAction, createDefaultShareLinkAction, revokeShareLinkAction, sendShareLinkEmailAction, setShareLinkCodeAction, updateShareLinkRecipientAction, type CodeValidity,
 } from "@/app/(app)/concerts/share-actions";
 import { capitalize, formatDate, formatDateFull, formatDateShort } from "@/lib/format";
+import { answersBySection } from "@/lib/share-answers";
 import { shareLinkCodeStatus, type ShareLink } from "@/lib/share-data";
 import { copyText, openUrl } from "@/lib/share-out";
 import { cleanRecipient, followsContact, sameEmail, type Recipient } from "@/lib/share-recipient";
 import { SHARE_SECTION_ICON_TITLE, SHARE_SECTION_LABELS, shareSectionsLabel, type ShareSection } from "@/lib/share-sections";
 import type { Concert } from "@/lib/types";
 
-export type SectionTrack = { key: ShareSection; filled: string[]; missing: string[] };
-
+// Un text per a cada part del requadre, en el mateix ordre.
 const HELP: InfoRow[] = [
-  { icon: "edit", title: "Per a què serveix", text: "El promotor hi omple les dades que falten." },
-  { icon: "user", title: "A qui enviar-lo", text: "Només a gent de l'organització." },
-  { icon: "clock", title: "Fins quan", text: "Es pot editar mentre l'enllaç sigui vàlid, encara que ja s'hagi enviat." },
+  { icon: "edit", text: "El promotor hi omple el que falta, i queda posat a la fitxa i al full de ruta." },
+  { icon: "lock", text: "Per entrar-hi cal el codi d'accés. Toca'l per copiar-lo." },
+  { icon: "clock", text: "Mentre el codi sigui vàlid, hi pot tornar a entrar i canviar-ho." },
+  { icon: "eye", text: "A «Més opcions» veuràs si l'ha obert i què hi ha respost." },
 ];
-const STATE = { respost: ["check", "Respost"], obert: ["eye", "Obert, sense resposta"], pendent: ["clock", "Encara no s'ha obert"] } as const;
 const VALIDITY: [CodeValidity, string][] = [["7", "1 setmana"], ["14", "2 setmanes"], ["30", "1 mes"], ["90", "3 mesos"], ["event", "Fins al dia de l'actuació"]];
 
 // El dia d'un moment, igual al servidor i al navegador; amb l'any, si no és aquest.
@@ -42,11 +42,10 @@ type Shared = {
   savedContact: { name: string; email: string };
   onSaveGig: () => Promise<void>;
   emailReady: boolean;
-  tracking: (sections: string[]) => SectionTrack[];
 };
 
 // Compartir el formulari del promotor: el mateix a l'ordinador i al mòbil. A la
-// vista, com està, el codi i les quatre maneres de fer-lo arribar; la resta, a
+// vista, el codi i les quatre maneres de fer-lo arribar; la resta, a
 // «Més opcions». Un enllaç de tot el formulari; si s'elimina, se'n pot tornar a fer un.
 export default function PromoterForm({ links, limit, ...shared }: Shared & {
   links: ShareLink[]; // els actius
@@ -85,12 +84,12 @@ export default function PromoterForm({ links, limit, ...shared }: Shared & {
 
 type Ask = "" | "codi" | "correu" | "desa" | "sense" | "apagat" | "elimina";
 
-function PromoterLink({ link: l, first, several, concert, contact, savedContact, onSaveGig, emailReady, tracking }: Shared & { link: ShareLink; first: boolean; several: boolean }) {
+function PromoterLink({ link: l, first, several, concert, contact, savedContact, onSaveGig, emailReady }: Shared & { link: ShareLink; first: boolean; several: boolean }) {
   const router = useRouter();
   const [ask, setAsk] = useState<Ask>("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [done, setDone] = useState<"" | "copiat" | "enviat">("");
+  const [done, setDone] = useState<"" | "copiat" | "codi" | "enviat">("");
   const [more, setMore] = useState(false);
   const [codeMenu, setCodeMenu] = useState(false);
   const [validity, setValidity] = useState<CodeValidity>("event");
@@ -99,14 +98,13 @@ function PromoterLink({ link: l, first, several, concert, contact, savedContact,
 
   const url = () => `${window.location.origin}/f/${l.id}`;
   const code = shareLinkCodeStatus(l);
-  const state = l.submittedAt ? "respost" : l.lastOpenedAt ? "obert" : "pendent";
   // El destinatari segueix el contacte del bolo mentre ningú no l'hagi canviat a mà.
   const own = cleanRecipient({ name: l.recipientName, email: l.recipientEmail });
   const follows = followsContact(own, savedContact);
   const to = follows ? cleanRecipient(contact) : own;
   const unsaved = follows && (to.name !== savedContact.name.trim() || !sameEmail(to.email, savedContact.email));
 
-  const flash = (what: "copiat" | "enviat") => { setDone(what); window.setTimeout(() => setDone((v) => (v === what ? "" : v)), 1800); };
+  const flash = (what: "copiat" | "codi" | "enviat") => { setDone(what); window.setTimeout(() => setDone((v) => (v === what ? "" : v)), 1800); };
   async function run(fn: () => Promise<void>, fail: string) {
     setBusy(true); setError("");
     try { await fn(); } catch { setError(fail); } finally { setBusy(false); }
@@ -116,6 +114,7 @@ function PromoterLink({ link: l, first, several, concert, contact, savedContact,
 
   const text = () => `Hola${to.name ? " " + to.name : ""}! Ens falten dades del concert de ${concert.bandName} (${capitalize(formatDateFull(concert.date))}${concert.city ? ", " + concert.city : ""}). Les pots omplir aquí: ${url()}${code === "vigent" ? ` El codi d'accés és: ${l.accessCode}` : ""}`;
   const copy = () => { void copyText(url()).then((ok) => (ok ? flash("copiat") : setError(`No s'ha pogut copiar. L'enllaç és ${url()}`))); };
+  const copyCode = () => { setError(""); void copyText(l.accessCode || "").then((ok) => (ok ? flash("codi") : setError("No s'ha pogut copiar el codi."))); };
   const mail = () => setAsk(!emailReady ? "apagat" : unsaved ? "desa" : to.email ? "correu" : "sense");
   const saveCode = () => run(async () => { await setShareLinkCodeAction(l.id, validity); setCodeMenu(false); setAsk(""); router.refresh(); }, "No s'ha pogut generar el codi. Torna-ho a provar.");
   const saveRecipient = (r: Recipient, typed = true) => {
@@ -134,17 +133,21 @@ function PromoterLink({ link: l, first, several, concert, contact, savedContact,
       <b>{label}</b><span>{when ? <>{extra && <>{extra} · </>}{day(when)}</> : <><span aria-hidden="true">—</span><span className="sr-only">Pendent</span></>}</span>
     </li>
   );
-  const tracks = more ? tracking(l.sections) : [], shown = tracks.find((t) => t.key === section);
+  // Només el que s'ha respost des del formulari, mai el que ja era a la fitxa.
+  const tracks = answersBySection(l.answers), shown = tracks.find((t) => t.key === section);
+  const lastAnswer = l.answers.reduce((d, a) => (a.at > d ? a.at : d), "") || null;
 
   return (
     <div className="sh-link">
       {several && <div className="sh-scope">{shareSectionsLabel(l.sections) === "Tot" ? "Tot el formulari" : shareSectionsLabel(l.sections)}</div>}
       <div className="sh-main">
-        <div className={"sh-state " + state}><Icon name={STATE[state][0]} /><b>{STATE[state][1]}</b></div>
         <div className={"sh-code " + code}>
-          <Icon name="lock" />
-          {code === "vigent" ? <><code title="Codi de seguretat"><span className="sr-only">Codi de seguretat: </span>{l.accessCode}</code><span className="sh-code-until">fins al {day(l.codeExpiresAt!)}</span></>
-            : <span className="sh-code-until">{code === "caducat" ? "Codi caducat" : "Sense codi"}</span>}
+          {code === "vigent" ? (
+            <button type="button" className={"sh-code-copy" + (done === "codi" ? " done" : "")} title="Copia el codi d'accés" onClick={copyCode}>
+              <Icon name={done === "codi" ? "check" : "lock"} /><span className="sr-only">Copia el codi d&apos;accés: </span><code>{l.accessCode}</code>
+              <span className="sh-code-until">{done === "codi" ? "Copiat" : <>fins al {day(l.codeExpiresAt!)}</>}</span>
+            </button>
+          ) : <><Icon name="lock" /><span className="sh-code-until">{code === "caducat" ? "Codi caducat" : "Sense codi"}</span></>}
           {code === "cap" ? <button type="button" className="sh-pill" aria-expanded={codeMenu} onClick={() => setCodeMenu(!codeMenu)}>Genera codi</button> : <>
             <button type="button" className="sh-mini" title="Regenera el codi" aria-label="Regenera el codi" aria-expanded={codeMenu} onClick={() => setCodeMenu(!codeMenu)}><Icon name="refresh" /></button>
             <button type="button" className="sh-mini" title="Treu el codi" aria-label="Treu el codi" disabled={busy}
@@ -162,7 +165,7 @@ function PromoterLink({ link: l, first, several, concert, contact, savedContact,
         <div className="sh-code-menu"><span className="t-dim">Vàlid</span>{validityPicker}
           <button type="button" className="btn-save" disabled={busy} onClick={saveCode}>{busy ? "Generant…" : "Genera"}</button></div>
       )}
-      <span className="sr-only" role="status">{done === "copiat" ? "Enllaç copiat" : done === "enviat" ? "Correu enviat" : ""}</span>
+      <span className="sr-only" role="status">{done === "copiat" ? "Enllaç copiat" : done === "codi" ? "Codi copiat" : done === "enviat" ? "Correu enviat" : ""}</span>
       {error && !ask && <div className="sh-error" role="alert">{error}</div>}
       {first && <p className="sh-note"><Icon name="alert" /> Envia&apos;l només a gent de l&apos;organització</p>}
       <button type="button" className="sh-more" aria-expanded={more} onClick={() => setMore(!more)}>
@@ -176,23 +179,23 @@ function PromoterLink({ link: l, first, several, concert, contact, savedContact,
             <ol className="sh-steps">
               {l.emailSentAt && step("mail", "Enviat", l.emailSentAt, "", "Correu enviat")}
               {step("eye", "Obert", l.lastOpenedAt, l.openCount > 1 ? `${l.openCount} cops` : "", l.openCount > 1 ? "L'últim cop que s'ha obert" : "")}
-              {step("check", "Respost", l.submittedAt, "", "L'últim canvi del promotor")}
+              {step("check", "Respost", lastAnswer, "", "L'últim cop que hi ha afegit alguna dada")}
             </ol>
-            <div className="sh-chips">
-              {tracks.map((t) => {
-                const total = t.filled.length + t.missing.length;
-                return (
-                  <button key={t.key} type="button" className={"sh-chip" + (!total ? " none" : !t.missing.length ? " full" : "")} aria-expanded={section === t.key} onClick={() => setSection(section === t.key ? null : t.key)}>
-                    <SectionIcon title={SHARE_SECTION_ICON_TITLE[t.key]} size={14} />{SHARE_SECTION_LABELS[t.key]}{total > 0 && <> <b>{t.filled.length}/{total}</b></>}
+            {tracks.length > 0 ? (
+              <div className="sh-chips">
+                {tracks.map((t) => (
+                  <button key={t.key} type="button" className="sh-chip" aria-expanded={section === t.key} title={t.labels.length === 1 ? "1 resposta" : `${t.labels.length} respostes`} onClick={() => setSection(section === t.key ? null : t.key)}>
+                    <SectionIcon title={SHARE_SECTION_ICON_TITLE[t.key]} size={14} />{SHARE_SECTION_LABELS[t.key]} <b>{t.labels.length}</b>
                   </button>
-                );
-              })}
-            </div>
+                ))}
+              </div>
+            ) : (
+              // Els enllaços d'abans de tenir aquest registre: se sap quan, però no què.
+              <span className="t-dim">{l.submittedAt ? `S'hi va desar alguna cosa el ${day(l.submittedAt)}, quan encara no s'apuntava què.` : "Encara no s'hi ha respost res."}</span>
+            )}
             {shown && (
               <ul className="sh-fields" aria-label={SHARE_SECTION_LABELS[shown.key]}>
-                {shown.filled.map((f, i) => <li key={"f" + i} className="on"><Icon name="check" /><span className="sr-only">Hi és: </span>{f}</li>)}
-                {shown.missing.map((f, i) => <li key={"m" + i}><span className="sh-ring" aria-hidden="true" /><span className="sr-only">Falta: </span>{f}</li>)}
-                {!shown.filled.length && !shown.missing.length && <li>Encara no hi ha res.</li>}
+                {shown.labels.map((f) => <li key={f}><Icon name="check" />{f}</li>)}
               </ul>
             )}
           </div>
@@ -220,8 +223,8 @@ function PromoterLink({ link: l, first, several, concert, contact, savedContact,
       )}
 
       {ask === "codi" && (
-        <ConfirmDialog title="Genera un codi de seguretat" confirmLabel={busy ? "Generant…" : "Genera codi"} danger={false} busy={busy} onCancel={() => setAsk("")} onConfirm={saveCode}
-          message={<><p className="sh-ask">Abans de compartir, genera un codi de seguretat.</p><div className="sh-code-menu"><span className="t-dim">Vàlid</span>{validityPicker}</div>{error && <div className="sh-error" role="alert">{error}</div>}</>} />
+        <ConfirmDialog title="Genera un codi d'accés" confirmLabel={busy ? "Generant…" : "Genera codi"} danger={false} busy={busy} onCancel={() => setAsk("")} onConfirm={saveCode}
+          message={<><p className="sh-ask">Abans de compartir, genera un codi d&apos;accés.</p><div className="sh-code-menu"><span className="t-dim">Vàlid</span>{validityPicker}</div>{error && <div className="sh-error" role="alert">{error}</div>}</>} />
       )}
       {ask === "correu" && (
         <ConfirmDialog title="Enviar el formulari per correu?" confirmLabel={busy ? "Enviant…" : "Enviar"} danger={false} busy={busy} onCancel={() => { setError(""); setAsk(""); }}
