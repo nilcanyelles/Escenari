@@ -9228,3 +9228,145 @@ a.gr-card:hover { color: var(--text); }
   .gr-net-t small { font-size: 11.5px; }
 }
 @media (max-width: 379px) { .gr-nav button { font-size: 9.5px; } .gr-tiles .gr-card { padding-inline: 10px; } .gr-tiles .gr-card-head { gap: 8px; } }
+
+/* ============ Seccions del grup: peces comunes ============ */
+/* Mateix aire que Esdeveniments: títols roses sense caixa al voltant, targetes
+   amb la capa suau del seu color (--hue) i, al mòbil, els marges justos. */
+.gs { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
+.gs section { min-width: 0; }
+.gs-head { display: flex; align-items: center; gap: 9px; min-height: 40px; margin: 0 0 10px; padding-left: 4px; }
+.gs-head h2 { margin: 0; min-width: 0; font-size: 13px; font-weight: 800; line-height: 1.25; letter-spacing: 0.07em; text-transform: uppercase; color: oklch(0.85 0.1 330); }
+.gs-head small { font-size: 12px; color: var(--text-muted); }
+.gs-n {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
+  background: linear-gradient(135deg, oklch(0.66 0.25 330), oklch(0.58 0.23 295)); color: oklch(0.99 0.01 330); font-size: 11px; font-weight: 700;
+}
+.gs-acts { flex: none; display: flex; align-items: center; gap: 8px; margin-left: auto; }
+
+.gs-btn {
+  position: relative; flex: none; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 36px; height: 36px; padding: 0;
+  border: 1px solid var(--border); border-radius: 999px; background: oklch(1 0 0 / 0.05); color: var(--text-dim); font: 600 13px/1 inherit; font-family: inherit; text-decoration: none; white-space: nowrap; cursor: pointer; transition: background 0.15s, color 0.15s;
+}
+.gs-btn svg { flex: none; width: 16px; height: 16px; }
+.gs-btn::after { content: ""; position: absolute; inset: -5px; border-radius: inherit; } /* es toca també pel voltant (46 px) */
+.gs-btn.with-text { width: auto; padding: 0 14px 0 11px; }
+.gs-btn:hover { background: oklch(0.68 0.19 290 / 0.18); color: var(--text); }
+.gs-btn.on { background: var(--accent); border-color: transparent; color: #fff; }
+.gs-btn.tint { border-color: transparent; background: oklch(0.72 0.16 var(--hue) / 0.2); color: oklch(var(--tag-l) 0.14 var(--hue)); }
+.gs-btn.tint:hover { background: oklch(0.72 0.16 var(--hue) / 0.32); }
+.gs-btn.danger { border-color: transparent; background: oklch(0.68 0.18 25 / 0.12); color: var(--red); }
+.gs-btn.danger:hover { background: oklch(0.68 0.18 25 / 0.22); }
+.gs-btn.wa { border-color: transparent; background: oklch(0.72 0.17 150 / 0.18); color: oklch(var(--tag-l) 0.15 150); }
+.gs-btn.wa:hover { background: oklch(0.72 0.17 150 / 0.3); }
+.gs-btn.glow-cta { border: 0; background: linear-gradient(135deg, oklch(0.66 0.25 330), oklch(0.58 0.23 295)); color: oklch(0.99 0.01 330); font-weight: 700; font-size: 13.5px; box-shadow: 0 8px 20px -8px oklch(0.6 0.27 330 / 0.6); }
+.gs-btn:disabled { opacity: 0.5; cursor: default; }
+.gs-btn:focus-visible, .gs-corner:focus-visible, .gs-tel:focus-visible, .gs-choices button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.gs-empty { display: flex; align-items: center; gap: 10px; padding: 14px; border: 1px dashed oklch(0.72 0.16 var(--hue) / 0.35); border-radius: 14px; font-size: 13.5px; color: var(--text-muted); }
+.gs-empty svg { flex: none; width: 18px; height: 18px; color: oklch(var(--tag-l) 0.14 var(--hue)); }
+.gs-hint { display: inline-flex; align-items: center; gap: 7px; margin: 0 0 10px 4px; padding: 6px 12px; border-radius: 999px; background: oklch(0.72 0.16 var(--hue) / 0.14); color: oklch(var(--tag-l) 0.14 var(--hue)); font-size: 12.5px; font-weight: 600; }
+
+/* Targeta bàsica, amb nom i detall. */
+.gs-card { position: relative; min-width: 0; border-radius: 14px; border: 1px solid oklch(0.72 0.16 var(--hue) / 0.24); background: oklch(0.72 0.16 var(--hue) / 0.09); transition: background 0.15s, border-color 0.15s; }
+@media (hover: hover) { :is(.gs-card, .gs-person):has(> .gr-hit:hover) { background: oklch(0.72 0.16 var(--hue) / 0.16); border-color: oklch(0.72 0.16 var(--hue) / 0.42); } }
+.gr-hit ~ :is(.gs-btn, .gs-corner, .gs-tel, .gs-acts) { pointer-events: auto; }
+.gs-t { flex: 1; min-width: 0; }
+.gs-t b { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 14.5px; font-weight: 650; line-height: 1.3; }
+.gs-t b > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs-t small { display: block; margin-top: 1px; font-size: 12.5px; line-height: 1.35; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs-list { display: flex; flex-direction: column; gap: 10px; }
+.gs-list.wide { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); }
+.gs-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* La nota blanca dels instruments sense dibuix propi, fosca en mode clar. */
+:root[data-theme="light"] img[src*="stroke%3D%22white%22"] { filter: invert(0.75); }
+
+/* Finestres d'afegir i triar. */
+.gs-form { display: flex; flex-direction: column; gap: 10px; }
+.gs-form-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.gs-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.gs-form .te-sheet-foot { margin-top: 6px; }
+.gs-error { margin: 0; font-size: 13px; color: var(--red); }
+.gs-choices { display: flex; flex-direction: column; gap: 8px; }
+.te-sheet .gs-choices button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 12px; border: 1px solid oklch(0.72 0.16 var(--hue) / 0.24); border-radius: 14px; background: oklch(0.72 0.16 var(--hue) / 0.09); font-weight: 600; text-align: left; cursor: pointer; }
+.gs-done { display: flex; align-items: center; gap: 12px; font-size: 14.5px; }
+.gs-done p { margin: 0; }
+
+/* ============ Equip ============ */
+.gs-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
+.gs-person {
+  position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 14px 8px 11px; text-align: center; border-radius: 16px;
+  border: 1px solid oklch(0.72 0.16 var(--hue) / 0.22); background: oklch(0.72 0.16 var(--hue) / 0.09); transition: background 0.15s, border-color 0.15s;
+}
+.gs-face { flex: none; }
+.gs-face > img { display: block; width: 68px; height: 68px; border-radius: 50%; object-fit: cover; }
+.gs-does { position: absolute; right: -8px; bottom: -4px; display: flex; }
+.gs-does i { display: grid; place-items: center; width: 27px; height: 27px; border-radius: 50%; border: 2px solid var(--bg); background: var(--bg-card-2); color: oklch(var(--tag-l) 0.14 var(--hue)); }
+.gs-does i + i { margin-left: -9px; }
+.gs-does img { width: 15px; height: 15px; object-fit: contain; }
+.gs-person > b { max-width: 100%; display: flex; justify-content: center; align-items: flex-start; gap: 4px; margin-top: 10px; font-size: 13.5px; font-weight: 650; line-height: 1.25; }
+.gs-person > b > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.gs-person > b .verified-badge { flex: none; margin: 2px 0 0; }
+.gs-person > small { max-width: 100%; margin-top: 2px; font-size: 12px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs-tel { display: inline-flex; align-items: center; gap: 5px; margin-top: 7px; font-size: 12px; font-weight: 600; color: oklch(var(--tag-l) 0.14 var(--hue)); text-decoration: none; }
+.gs-tel svg { width: 13px; height: 13px; }
+.gr-hit ~ .gs-corner { position: absolute; left: 6px; top: 6px; }
+.gs-corner { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: oklch(0.72 0.16 var(--hue) / 0.16); color: oklch(var(--tag-l) 0.14 var(--hue)); cursor: pointer; }
+.gs-corner svg { width: 14px; height: 14px; }
+.gs-corner::after, .gs-tel::after { content: ""; position: absolute; inset: -6px; }
+.gs-corner.out { left: auto; right: 6px; background: oklch(0.68 0.18 25 / 0.2); color: var(--red); }
+
+.gs-formations { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.gs-formation { padding: 8px 8px 10px; }
+/* El pla d'escenari de la formació, en petit. */
+.gs-stage {
+  display: block; aspect-ratio: 1.5; border-radius: 10px; overflow: hidden; border-bottom: 3px solid oklch(0.72 0.16 var(--hue) / 0.5);
+  background: radial-gradient(90% 80% at 50% 100%, oklch(0.72 0.16 var(--hue) / 0.24), transparent), oklch(0.72 0.16 var(--hue) / 0.07);
+}
+.gs-stage i { position: absolute; display: grid; transform: translate(-50%, -50%); }
+.gs-stage > svg { position: absolute; inset: 0; margin: auto; width: 26px; height: 26px; color: oklch(var(--tag-l) 0.14 var(--hue)); opacity: 0.5; }
+.gs-formation .gs-t { margin-top: 9px; padding: 0 4px; }
+.gs-star { flex: none; width: 14px; height: 14px; fill: currentColor; color: oklch(0.8 0.15 95); }
+
+.gs-search { padding: 12px; }
+.gs-search-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.gs-search-head .gs-t { flex: 1 1 160px; }
+.gs-search-head .gs-t small { white-space: normal; }
+.gs-search .gr-pill { gap: 5px; }
+.gs-search .gr-pill img { width: 14px; height: 14px; object-fit: contain; }
+.gs-wait { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 12.5px; color: var(--text-muted); }
+.gs-app { position: relative; display: flex; align-items: center; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid oklch(0.72 0.16 var(--hue) / 0.18); }
+.gs-app > img { flex: none; width: 42px; height: 42px; border-radius: 50%; object-fit: cover; }
+.gs-app .gs-t small { white-space: normal; }
+
+.gs-join { display: flex; align-items: center; gap: 8px; padding: 12px 12px 12px 16px; }
+.gs-join strong { display: block; font-family: "Space Grotesk", sans-serif; font-size: 24px; font-weight: 700; line-height: 1.1; letter-spacing: 0.08em; }
+.gs-join .gs-t small { white-space: normal; }
+.gs-leave { display: flex; justify-content: center; }
+@media (min-width: 1180px) {
+  .gs-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); gap: 28px 24px; align-items: start; }
+  .gs-cols > :is(.gs-top, .gs-leave) { grid-column: 1 / -1; }
+  .gs-main, .gs-side { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
+  .gs-side .gs-people { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+}
+@media (max-width: 1179px) {
+  /* Una sola columna: cada llista al seu lloc, vingui de l'esquerra o de la dreta. */
+  .gs-main, .gs-side { display: contents; }
+  .gs-cols > .gs-leave { order: 9; }
+}
+@media (max-width: 640px) {
+  .gr-home, .gs { margin-inline: -8px; }
+  .gs { gap: 20px; }
+  .gs-head { margin-bottom: 8px; }
+  .gs-people { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .gs-person { padding: 12px 6px 10px; border-radius: 14px; }
+  .gs-face > img { width: 62px; height: 62px; }
+  .gs-person > b { font-size: 13px; }
+  .gs-person > small { font-size: 11.5px; }
+  /* El telèfon, a la cantonada: un toc i truca. */
+  .gr-hit ~ .gs-tel { position: absolute; right: 5px; top: 5px; margin: 0; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: oklch(0.72 0.16 var(--hue) / 0.2); }
+  .gs-tel span { display: none; }
+  .gr-hit ~ .gs-corner { left: 5px; top: 5px; }
+  .gr-hit ~ .gs-corner.out { left: auto; right: 5px; }
+  .gs-formations { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+}
