@@ -37,3 +37,21 @@ export function logoPlate(px: ArrayLike<number>): LogoPlate {
   if (seen >= (px.length / 4) * 0.97) return "plena";
   return pale > dark && pale > seen * 0.35 ? "fosca" : "clara";
 }
+
+// On és el dibuix dins de la imatge, sense el marge transparent del voltant (en
+// tant per u). Deixa un píxel de coll perquè no es mengi cap vora suau.
+export type LogoBox = { x: number; y: number; w: number; h: number };
+export function logoBounds(px: ArrayLike<number>, width: number, height: number): LogoBox {
+  let left = width, right = -1, top = height, bottom = -1;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    if (px[(y * width + x) * 4 + 3] < 32) continue;
+    if (x < left) left = x;
+    if (x > right) right = x;
+    if (y < top) top = y;
+    if (y > bottom) bottom = y;
+  }
+  if (right < 0) return { x: 0, y: 0, w: 1, h: 1 };
+  left = Math.max(0, left - 1); top = Math.max(0, top - 1);
+  right = Math.min(width, right + 2); bottom = Math.min(height, bottom + 2);
+  return { x: left / width, y: top / height, w: (right - left) / width, h: (bottom - top) / height };
+}

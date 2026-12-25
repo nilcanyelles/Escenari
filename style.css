@@ -9089,7 +9089,9 @@ input[type="date"].field-input, input[type="time"].field-input { box-sizing: bor
   padding: var(--p); border-radius: calc(var(--h) * 0.22); background: #fff; box-shadow: 0 18px 44px -14px oklch(0.1 0.03 280 / 0.65); transition: opacity 0.2s;
 }
 .gr-logo.mirant { opacity: 0; }
+/* Un logo allargat va en una placa més baixa, sense moure el nom de lloc. */
 .gr-logo.wide { --h: 112px; --p: 16px; }
+.gr-id .gr-logo.wide { margin-top: 34px; }
 .gr-logo img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .gr-logo.fosca { /* sempre-fosc */ background: #14161f; box-shadow: inset 0 0 0 1px oklch(1 0 0 / 0.14), 0 18px 44px -14px oklch(0.1 0.03 280 / 0.65); }
 .gr-logo.plena { width: calc(var(--h) * var(--r)); padding: 0; overflow: hidden; background: none; }
@@ -9188,7 +9190,7 @@ a.gr-card:hover { color: var(--text); }
   .gr-cover.plain i { width: 250px; height: 250px; right: -4%; }
   .gr-id { margin-top: -72px; }
   .gr-id .gr-logo { --h: 100px; --p: 12px; }
-  .gr-id .gr-logo.wide { --h: 84px; --p: 12px; }
+  .gr-id .gr-logo.wide { --h: 84px; --p: 12px; margin-top: 16px; }
   .gr-id .gr-name { margin-top: 12px; font-size: 30px; }
   .gr-tags { margin-top: 8px; }
   .gr-hero .gr-btns { top: 12px; right: 12px; }

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import Link from "next/link";
 import Icon, { type IconName } from "@/components/Icon";
 import { InstagramIcon, YoutubeIcon, TiktokIcon, SpotifyIcon } from "@/components/SocialIcons";
-import { logoPlate, logoRatio, type LogoPlate } from "@/lib/logo";
+import { logoBounds, logoPlate, logoRatio, type LogoPlate } from "@/lib/logo";
 import { bandColor, bandPhotoDataUri, instrumentsFor, personPhotoDataUriColored } from "@/lib/tags";
 import { FOLLOWERS_KEY, PLATFORM_META, SOCIAL_PLATFORMS, formatCompact, formatHeroNumber, formatNumber, isTracked } from "@/lib/social-history";
 import { normalize } from "@/lib/text";
@@ -26,37 +26,47 @@ export const GROUP_TABS: Record<GroupTab, { label: string; icon: IconName; hue: 
 const hue = (h: number) => ({ "--hue": h }) as CSSProperties;
 
 // ---------- Logo ----------
-const known = new Map<string, LogoPlate>(); // el que ja s'ha mirat, per no fer pampallugues
+type Logo = { src: string; plate: LogoPlate; ratio: number };
+const known = new Map<string, Logo>(); // el que ja s'ha mirat, per no fer pampallugues
+const within = (n: number) => Math.min(3, Math.max(1, n));
 
-// Quina placa li cal al logo (vegeu logoPlate). Fins que no s'ha mirat, res.
-function useLogoPlate(src?: string): LogoPlate | undefined {
-  const [, redraw] = useState(0);
+// El logo a punt per ensenyar: sobre quina placa (vegeu logoPlate) i sense el
+// marge buit que porti la imatge, que el faria sortir petit. Només canvia el que
+// es veu, no el fitxer. Fins que no s'ha mirat, res.
+function readLogo(src: string, img: HTMLImageElement, aspect: number): Logo {
+  const W = img.naturalWidth, H = img.naturalHeight, k = 256 / Math.max(W, H);
+  const draw = (w: number, h: number, ...from: [number, number, number, number]) => {
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h));
+    const g = c.getContext("2d", { willReadFrequently: true })!;
+    g.drawImage(img, ...from, 0, 0, c.width, c.height);
+    return { c, g };
+  };
+  const { c, g } = draw(W * k, H * k, 0, 0, W, H), px = g.getImageData(0, 0, c.width, c.height).data;
+  const plate = logoPlate(px), b = logoBounds(px, c.width, c.height), w = b.w * W, h = b.h * H;
+  if (plate === "plena") return { src, plate, ratio: aspect }; // amb fons propi, la forma triada a «Edita el grup»
+  if (b.w > 0.96 && b.h > 0.96) return { src, plate, ratio: within(W / H) };
+  const out = Math.min(1, 900 / Math.max(w, h));
+  return { src: draw(w * out, h * out, b.x * W, b.y * H, w, h).c.toDataURL("image/png"), plate, ratio: within(w / h) };
+}
+function useLogo(band: Band): Logo | undefined {
+  const src = band.logo, aspect = within(logoRatio(band.logoAspect)), key = src + " " + aspect, [, redraw] = useState(0);
   useEffect(() => {
-    if (!src || known.has(src)) return;
+    if (!src || known.has(key)) return;
     const img = new Image();
-    const done = (p: LogoPlate) => { known.set(src, p); redraw((x) => x + 1); };
-    img.onload = () => {
-      try {
-        const c = document.createElement("canvas"), n = 64;
-        c.width = c.height = n;
-        const g = c.getContext("2d", { willReadFrequently: true })!;
-        g.drawImage(img, 0, 0, n, n);
-        done(logoPlate(g.getImageData(0, 0, n, n).data));
-      } catch { done("clara"); } // el navegador no el deixa mirar
-    };
-    img.onerror = () => done("clara");
+    const done = (l?: Logo) => { known.set(key, l || { src, plate: "clara", ratio: aspect }); redraw((x) => x + 1); };
+    img.onload = () => { try { done(readLogo(src, img, aspect)); } catch { done(); } }; // si el navegador no el deixa mirar, tal com és
+    img.onerror = () => done();
     img.src = src;
     return () => { img.onload = img.onerror = null; };
-  }, [src]);
-  return src ? known.get(src) : "plena"; // sense logo, el dibuix de l'app ja porta fons
+  }, [src, aspect, key]);
+  return src ? known.get(key) : { src: bandPhotoDataUri(band), plate: "plena", ratio: 1 }; // sense logo, el dibuix de l'app
 }
 
-// Fins que no se sap la placa, no surt: un logo blanc no s'ha de veure en blanc.
-function GroupLogo({ band, plate }: { band: Band; plate?: LogoPlate }) {
-  const ratio = logoRatio(band.logoAspect);
+function GroupLogo({ logo }: { logo?: Logo }) {
   return (
-    <span className={"gr-logo " + (plate || "mirant") + (ratio > 2 ? " wide" : "")} style={{ "--r": band.logo ? ratio : 1 } as CSSProperties}>
-      <img src={band.logo || bandPhotoDataUri(band)} alt="" />
+    <span className={"gr-logo " + (logo?.plate || "mirant") + (logo && logo.ratio > 2 ? " wide" : "")} style={{ "--r": logo?.ratio || 1 } as CSSProperties}>
+      {logo && <img src={logo.src} alt="" />}
     </span>
   );
 }
@@ -76,7 +86,7 @@ function HeadButtons({ onShare, sharing, onEdit }: Omit<HeadProps, "band">) {
 }
 
 export function GroupHero({ band, ...buttons }: HeadProps) {
-  const c1 = band.color1 || "#8b7bff", c2 = band.color2 || "#3b3358", plate = useLogoPlate(band.logo);
+  const c1 = band.color1 || "#8b7bff", c2 = band.color2 || "#3b3358", logo = useLogo(band);
   return (
     <header className="gr-hero">
       {band.coverUrl
@@ -84,12 +94,12 @@ export function GroupHero({ band, ...buttons }: HeadProps) {
         : (
           // Sense foto: els colors del grup, apagats, i el logo gran al fons.
           <div className="gr-cover plain" style={{ "--c1": c1, "--c2": c2 } as CSSProperties}>
-            {band.logo && plate && plate !== "plena" && <i style={{ WebkitMaskImage: `url(${band.logo})`, maskImage: `url(${band.logo})` }} />}
+            {logo && logo.plate !== "plena" && <i style={{ WebkitMaskImage: `url(${logo.src})`, maskImage: `url(${logo.src})` }} />}
           </div>
         )}
       <HeadButtons {...buttons} />
       <div className="gr-id">
-        <GroupLogo band={band} plate={plate} />
+        <GroupLogo logo={logo} />
         <h1 className="gr-name">{band.name}</h1>
         {(band.tags || []).length > 0 && <div className="gr-tags">{band.tags.map((t) => <span key={t} className="gr-tag">{t}</span>)}</div>}
       </div>
@@ -100,7 +110,7 @@ export function GroupHero({ band, ...buttons }: HeadProps) {
 // Dins d'una secció: el logo, el nom i les icones de totes les seccions. Al
 // mòbil, en baixar per la llista, es queden a dalt només les icones.
 export function GroupBar({ band, tabs, tab, onOpen, ...buttons }: HeadProps & { tabs: GroupTab[]; tab: GroupTab; onOpen: (t: GroupTab) => void }) {
-  const ref = useRef<HTMLDivElement>(null), top = useRef<HTMLDivElement>(null), plate = useLogoPlate(band.logo);
+  const ref = useRef<HTMLDivElement>(null), top = useRef<HTMLDivElement>(null), logo = useLogo(band);
   useEffect(() => {
     const bar = ref.current, head = document.querySelector<HTMLElement>(".mobile-head");
     if (!bar) return;
@@ -114,7 +124,7 @@ export function GroupBar({ band, tabs, tab, onOpen, ...buttons }: HeadProps & { 
   return (
     <div className="gr-bar" ref={ref}>
       <div className="gr-bar-id" ref={top}>
-        <GroupLogo band={band} plate={plate} />
+        <GroupLogo logo={logo} />
         <h1 className="gr-name">{band.name}</h1>
         <HeadButtons {...buttons} />
       </div>
