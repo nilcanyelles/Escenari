@@ -308,7 +308,7 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
                 <div key={f.id} className="gs-card gs-formation" title={formationSummary(f)}>
                   {can.members && <button type="button" className="gr-hit" aria-label={`Edita la formació ${f.name}`} onClick={() => setFormation({ f })} />}
                   <span className="gs-stage" aria-hidden="true">
-                    {f.slots.map((s) => <i key={s.id} style={{ left: s.x + "%", top: s.y + "%" }}><InstrumentIcon name={s.instrument} icon={instrumentIconKey(s.instrument)} size={20} /></i>)}
+                    {f.slots.map((s) => <i key={s.id} style={{ left: s.x + "%", top: s.y + "%" }}><InstrumentIcon name={s.instrument} icon={instrumentIconKey(s.instrument)} size={f.slots.length > 16 ? 16 : 20} /></i>)}
                     {!f.slots.length && <Icon name="users" />}
                   </span>
                   <div className="gs-t">
