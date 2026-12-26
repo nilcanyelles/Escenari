@@ -243,7 +243,7 @@ const AGENCIA: HelpTask[] = [
     who: "manager",
     requires: "owner",
     route: "/agencia",
-    summary: "El pla decideix quants grups pots tenir i què s'hi inclou (contractes, factures, membres de l'agència, borsa de suplents). Es paga amb targeta, cada mes o cada any.",
+    summary: "El pla decideix quants grups pots tenir i què s'hi inclou (factures, membres de l'agència, borsa de suplents). Es paga amb targeta, cada mes o cada any.",
     steps: [
       MENU,
       { text: "Prem «Agència i pla».", help: "perfil-menu-agencia" },
@@ -468,16 +468,15 @@ const MATERIAL: HelpTask[] = [
   },
   {
     id: "rider-nou",
-    title: "Fer o pujar un rider tècnic",
+    title: "Pujar un rider tècnic",
     words: ["rider", "rider tecnic", "fitxa tecnica", "stage plot", "necessitats tecniques", "input list", "pdf"],
     section: "material",
     who: "manager",
     route: "/grup?tab=documents",
-    summary: "El rider diu què necessita el grup a l'escenari. Es pot fer a Escenari (amb l'escenari dibuixat) o pujar un PDF ja fet, i després enviar-lo des de cada bolo.",
+    summary: "El rider diu què necessita el grup a l'escenari. Puja el PDF que ja tinguis i envia'l des de cada bolo. Fer-lo dins d'Escenari, ben aviat.",
     steps: [
       { text: "Prem «Documents».", help: "grup-tab-documents" },
-      { text: "A «Riders», prem «+ Rider» per fer-lo aquí…", help: "grup-rider-nou" },
-      { text: "…o la fletxa («Puja un rider ja fet (PDF)») si ja el tens fet.", help: "grup-rider-puja" },
+      { text: "A «Riders», prem la fletxa («Puja un rider ja fet (PDF)») i tria el PDF.", help: "grup-rider-puja" },
     ],
   },
 ];
@@ -796,6 +795,7 @@ const AGENDA: HelpTask[] = [
 const DINERS: HelpTask[] = [
   {
     id: "estadistiques-veure",
+    soon: true,
     title: "Veure les estadístiques de bolos i diners d'un any",
     words: ["estadistiques", "estadisticas", "numeros", "quants bolos", "facturat", "ingressos", "mapa", "resum de l'any", "stats"],
     section: "estadistiques",
@@ -841,6 +841,7 @@ const DINERS: HelpTask[] = [
   },
   {
     id: "bolo-contracte",
+    soon: true,
     title: "Fer el contracte d'actuació d'un bolo",
     words: ["contracte", "contrato", "contracte d'actuacio", "clausules", "signar", "pdf", "contract"],
     section: "facturacio",
@@ -857,6 +858,7 @@ const DINERS: HelpTask[] = [
   },
   {
     id: "moviment-nou",
+    soon: true,
     title: "Apuntar un ingrés o una despesa del grup",
     words: ["moviment", "ingres", "ingreso", "despesa", "gasto", "comptabilitat", "caixa", "fons", "pagament a music", "income"],
     section: "estadistiques",
@@ -873,6 +875,7 @@ const DINERS: HelpTask[] = [
   },
   {
     id: "exportar-csv",
+    soon: true,
     title: "Exportar els moviments o les factures a Excel (CSV)",
     words: ["exportar", "excel", "csv", "gestor", "gestoria", "comptable", "descarregar", "export"],
     section: "estadistiques",
@@ -1190,7 +1193,7 @@ const QUE: HelpTask[] = [
     section: "agencia",
     who: "manager",
     route: "/agencia",
-    summary: "L'agència és l'espai de qui porta els grups: els grups, els gestors que hi treballen i el pla. El pla decideix quants grups hi caben i què s'hi inclou (factures, contractes, membres de l'agència, borsa de suplents).",
+    summary: "L'agència és l'espai de qui porta els grups: els grups, els gestors que hi treballen i el pla. El pla decideix quants grups hi caben i què s'hi inclou (factures, membres de l'agència, borsa de suplents).",
     steps: [],
   },
   {
@@ -1205,4 +1208,4 @@ const QUE: HelpTask[] = [
   },
 ];
 
-export const TASKS: HelpTask[] = [...GENERAL, ...AGENCIA, ...GRUP, ...MATERIAL, ...CONCERTS, ...RUTES, ...AGENDA, ...DINERS, ...CONTACTES, ...MUSIC, ...QUE];
+export const TASKS: HelpTask[] = [...GENERAL, ...AGENCIA, ...GRUP, ...MATERIAL, ...CONCERTS, ...RUTES, ...AGENDA, ...DINERS, ...CONTACTES, ...MUSIC, ...QUE].filter((t) => !t.soon);

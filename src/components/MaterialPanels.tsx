@@ -1,6 +1,8 @@
 "use client";
 
 import Icon from "@/components/Icon";
+import { showSoon } from "@/components/Soon";
+import { SOON } from "@/lib/soon";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Band, Concert } from "@/lib/types";
@@ -163,6 +165,7 @@ export function RidersPanel({ band, riders, canEdit }: {
   const fileInput = useRef<HTMLInputElement>(null);
 
   function handleNewRider() {
+    if (SOON.newRider) return showSoon("Crear riders");
     // No es crea cap entrada aquí: s'obre l'editor en mode "nou" i el
     // rider no es desa fins que l'usuari clica "Fet". Si surt abans, no
     // queda res a la llista.
@@ -226,13 +229,13 @@ export function RidersPanel({ band, riders, canEdit }: {
             <GsBtn icon="upload" label="Puja un rider ja fet (PDF)" data-help="grup-rider-puja" disabled={creating} onClick={() => fileInput.current?.click()} />
             <input ref={fileInput} type="file" hidden accept="application/pdf,.pdf" multiple
               onChange={(e) => { const fs = Array.from(e.target.files || []); if (fs.length) handleDropFiles(fs); e.target.value = ""; }} />
-            <GsBtn icon="plus" label="Nou rider" data-help="grup-rider-nou" text={creating ? "Creant…" : "Rider"} look="main" disabled={creating} onClick={handleNewRider} />
+            <GsBtn icon="plus" label="Nou rider" data-help="grup-rider-nou" text={creating ? "Creant…" : "Rider"} look="main" aria-disabled={SOON.newRider || undefined} disabled={creating} onClick={handleNewRider} />
           </>
         )}
       </GsHead>
       {dragOver && <div className="gs-empty"><Icon name="upload" /><span>Deixa&apos;l anar per crear un rider amb aquest PDF</span></div>}
       {riders.length === 0 ? (
-        !dragOver && <GsEmpty icon="sliders">{canEdit ? "Crea un rider o puja'n un que ja tinguis en PDF" : "Encara no hi ha cap rider"}</GsEmpty>
+        !dragOver && <GsEmpty icon="sliders">{canEdit ? (SOON.newRider ? "Puja un rider que ja tinguis en PDF" : "Crea un rider o puja'n un que ja tinguis en PDF") : "Encara no hi ha cap rider"}</GsEmpty>
       ) : (
         <div className="gs-list wide">
           {riders.map((r) => {

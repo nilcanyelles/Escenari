@@ -11,6 +11,7 @@ import EventPreviewLayer from "@/components/EventPreviewLayer";
 import ProfileMenu from "@/components/ProfileMenu";
 import { HelpButton, HelpDialog, HelpGuide } from "@/components/Help";
 import { SearchButton, SearchDialog } from "@/components/SearchDialog";
+import { showSoon, SoonToast } from "@/components/Soon";
 
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
@@ -45,6 +46,9 @@ function isTabActive(pathname: string, href: string) {
   const rutes = href.replace(/concerts$/, "rutes");
   return rutes !== href && (pathname === rutes || pathname.startsWith(rutes + "/"));
 }
+
+// Una pestanya que encara no s'obre: en tocar-la, avisa i no et mou d'on ets.
+const soonProps = (p: NavPage) => (p.soon ? { title: `${p.label}: ben aviat`, prefetch: false, "aria-disabled": true, onClick: (e: React.MouseEvent) => { e.preventDefault(); showSoon(p.label); } } : {});
 
 export default function AppShell({
   todayLabel,
@@ -327,7 +331,7 @@ export default function AppShell({
           {shownPages.map((p) => {
             const active = isTabActive(pathname, p.href);
             return (
-              <Link key={p.key} className={"topnav-item" + (active ? " active" : "")} href={p.href} aria-current={active ? "page" : undefined}>
+              <Link key={p.key} className={"topnav-item" + (active ? " active" : "")} href={p.href} aria-current={active ? "page" : undefined} {...soonProps(p)}>
                 <NavIcon page={p.key} color={active ? "oklch(0.99 0.01 330)" : "var(--text-muted)"} className="nav-icon" />
                 <span>{p.label}</span>
               </Link>
@@ -382,6 +386,7 @@ export default function AppShell({
                   className={"topnav-item" + (active ? " active" : "")}
                   href={p.href}
                   title={p.label}
+                  {...soonProps(p)}
                 >
                   <NavIcon page={p.key} color={active ? "oklch(0.99 0.01 330)" : "var(--text-muted)"} className="nav-icon" />
                   <span>{p.label}</span>
@@ -405,6 +410,7 @@ export default function AppShell({
       <SearchDialog access={access} />
       <HelpDialog access={access} />
       <HelpGuide />
+      <SoonToast />
     </div>
   );
 }

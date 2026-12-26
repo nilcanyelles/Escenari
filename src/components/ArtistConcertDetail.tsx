@@ -404,7 +404,7 @@ export default function ArtistConcertDetail({ concert, band, slots, myName, myAm
                 </div>
               )}
               <div className="t-dim" style={{ fontSize: 11.5 }}>
-                Les despeses, la comissió i el repartiment s&apos;editen des d&apos;Estadístiques (mateix permís d&apos;Admin).
+                Les despeses, la comissió i el repartiment només els pot canviar un admin.
               </div>
 
               <div className="acd-money-block">

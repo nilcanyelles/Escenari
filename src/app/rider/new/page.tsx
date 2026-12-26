@@ -5,6 +5,8 @@ import { requireBandAccess } from "@/lib/band-access";
 import { emptyRiderContent } from "@/lib/material-types";
 import { getBands, getContacts } from "@/lib/data";
 import RiderStudio from "@/components/RiderStudio";
+import { SoonPage } from "@/components/Soon";
+import { SOON } from "@/lib/soon";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +26,7 @@ export default async function NewRiderPage({ searchParams }: { searchParams: Pro
   const access = manager ? null : await requireBandAccess(band.id, "riders").catch(() => null);
   if (!manager && !access) notFound();
   const backHref = manager ? "/grup?tab=documents" : "/artista/grup?tab=documents";
+  if (SOON.newRider) return <SoonPage icon="sliders" title="Estem acabant l'editor de riders" back={backHref} />;
 
   const [bands, agencyContacts] = await Promise.all([
     getBands(band.workspace_id),

@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Icon, { type IconName } from "@/components/Icon";
+import { showSoon } from "@/components/Soon";
+import { SOON } from "@/lib/soon";
 import { flat, searchTasks, taskVisible, type HelpAccess, type HelpTask } from "@/lib/help";
 import { loadTasks, startGuide } from "@/components/Help";
 import type { Found, FoundKind } from "@/lib/search";
@@ -14,7 +16,7 @@ import { goTo } from "@/lib/use-url-param";
 // consulta de lectura, 250 ms després de l'última tecla). Portat del cercador
 // d'ACTO (docs/ux-ui-comun.md 3.7, a Zero Infinito).
 
-type Screen = { title: string; detail: string; href: string; other?: string; quiet?: boolean };
+type Screen = { title: string; detail: string; href: string; other?: string; quiet?: boolean; soon?: boolean };
 
 // Les pantalles de cada vista, per anar-hi escrivint el nom. No toquen la base.
 const SCREENS: Record<"manager" | "artist", Screen[]> = {
@@ -26,7 +28,7 @@ const SCREENS: Record<"manager" | "artist", Screen[]> = {
     { title: "Calendari", detail: "Agenda", href: "/agenda", other: "agenda mes setmana dates calendario" },
     { title: "Esdeveniments", detail: "Bolos i assajos", href: "/concerts", other: "bolos concerts assajos actuacions llista" },
     { title: "Rutes i gires", detail: "Esdeveniments", href: "/rutes", other: "viatges gires rutes trajectes desplaçaments" },
-    { title: "Estadístiques", detail: "Números", href: "/estadistiques", other: "diners ingressos despeses catxets xifres" },
+    { title: "Estadístiques", detail: "Números", href: "/estadistiques", other: "diners ingressos despeses catxets xifres", soon: SOON.stats },
     { title: "Facturació", detail: "Factures", href: "/facturacio", other: "factures cobraments facturas" },
     { title: "Contactes", detail: "Promotors, sales i proveïdors", href: "/contactes", other: "promotors ajuntaments sales contactos" },
     { title: "Base de dades", detail: "Persones", href: "/base-de-dades", other: "musics tecnics persones base dades" },
@@ -39,7 +41,7 @@ const SCREENS: Record<"manager" | "artist", Screen[]> = {
     { title: "Calendari", detail: "Agenda", href: "/artista/agenda", other: "agenda mes setmana dates disponibilitat calendario" },
     { title: "Esdeveniments", detail: "Bolos i assajos", href: "/artista/concerts", other: "bolos concerts assajos actuacions" },
     { title: "Rutes i gires", detail: "Esdeveniments", href: "/artista/rutes", other: "viatges gires rutes" },
-    { title: "Estadístiques", detail: "Números", href: "/artista/estadistiques", other: "diners catxets cobrat xifres" },
+    { title: "Estadístiques", detail: "Números", href: "/artista/estadistiques", other: "diners catxets cobrat xifres", soon: SOON.stats },
     { title: "Contactes", detail: "Contactes", href: "/artista/contactes", other: "contactes companys contactos" },
     { title: "Biblioteca de cançons", detail: "Repertori", href: "/artista/biblioteca", other: "cancons repertori partitures audios setlist" },
     { title: "Pràctica", detail: "Repertori", href: "/practica", other: "practicar assajar estudiar" },
@@ -73,7 +75,7 @@ const GROUP: Record<Kind, string> = {
   ajuda: "Com es fa",
 };
 
-type Row = { key: string; kind: Kind; title: string; detail: string; href: string; status?: Found["status"]; bandId?: string; task?: HelpTask };
+type Row = { key: string; kind: Kind; title: string; detail: string; href: string; status?: Found["status"]; bandId?: string; task?: HelpTask; soon?: boolean };
 
 const inField = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
@@ -171,7 +173,7 @@ export function SearchDialog({ access }: { access: HelpAccess }) {
     const all = SCREENS[access.view];
     const screens = (k ? all.filter((p) => flat(`${p.title} ${p.detail} ${p.other ?? ""}`).includes(k)) : all.filter((p) => !p.quiet))
       .slice(0, k ? 5 : 12)
-      .map((p): Row => ({ key: `p${p.href}`, kind: "pantalla", title: p.title, detail: p.detail, href: p.href }));
+      .map((p): Row => ({ key: `p${p.href}`, kind: "pantalla", title: p.title, detail: p.soon ? "Ben aviat" : p.detail, href: p.href, soon: p.soon }));
     const helps =
       q.length >= 3
         ? searchTasks(tasks.filter((t) => taskVisible(t, access)), q)
@@ -193,7 +195,8 @@ export function SearchDialog({ access }: { access: HelpAccess }) {
   const go = (r: Row | undefined) => {
     if (!r) return;
     close();
-    if (r.task) startGuide(r.task, router, r.task.steps.some((p) => p.help));
+    if (r.soon) showSoon(r.title);
+    else if (r.task) startGuide(r.task, router, r.task.steps.some((p) => p.help));
     else if (r.bandId) {
       // La pàgina del grup (i la de la cançó) mostra el grup de la cookie escenari_band, com selectBand a AppShell.
       document.cookie = `escenari_band=${encodeURIComponent(r.bandId)}; path=/; max-age=31536000; samesite=lax`;

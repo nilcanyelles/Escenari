@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SOON } from "@/lib/soon";
 import { PLANS, AGENCY_TIERS, type BillingInfo, type PlanKey } from "@/lib/plans";
 import { createCheckoutSessionAction, createFounderCheckoutAction } from "@/app/(app)/billing-actions";
 
@@ -87,7 +88,7 @@ export default function UpgradeModal({ billing, recommended, reason, onClose }: 
                 )}
                 <ul className="up-list">
                   <li>{p.groups == null ? "Grups il·limitats" : p.groups === 1 ? "1 grup" : `Fins a ${p.groups} grups`}</li>
-                  <li>Contractes, factures i repartiment</li>
+                  <li>{SOON.contracts ? "Factures i repartiment (contractes, ben aviat)" : "Contractes, factures i repartiment"}</li>
                   <li>Enllaços i PDFs sense límit</li>
                   {p.agency && <li>Membres de l&apos;agència i permisos</li>}
                   {p.subsBoard && <li>Borsa de suplents</li>}

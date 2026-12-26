@@ -1,6 +1,8 @@
+import { SOON } from "@/lib/soon";
+
 export type PageKey = "agencia" | "grup" | "agenda" | "concerts" | "estadistiques" | "resum" | "calendari" | "grups" | "contactes" | "facturacio" | "basedades" | "suplencies" | "practica";
 
-export type NavPage = { key: PageKey; href: string; label: string };
+export type NavPage = { key: PageKey; href: string; label: string; soon?: boolean }; // soon: encara no s'obre (lib/soon.ts)
 
 // Navegació principal de gestor: primer l'agència, després el grup, l'agenda
 // (resum + calendari fusionats), els concerts i les estadístiques.
@@ -11,7 +13,7 @@ export const PAGES: NavPage[] = [
   { key: "grup", href: "/grup", label: "Grup" },
   { key: "agenda", href: "/agenda", label: "Calendari" },
   { key: "concerts", href: "/concerts", label: "Esdeveniments" },
-  { key: "estadistiques", href: "/estadistiques", label: "Estadístiques" },
+  { key: "estadistiques", href: "/estadistiques", label: "Estadístiques", soon: SOON.stats },
 ];
 
 // Navegació de l'àrea d'artista: mirall de la del gestor (el perfil i les
@@ -20,7 +22,7 @@ export const ARTIST_PAGES: NavPage[] = [
   { key: "grup", href: "/artista/grup", label: "Grup" },
   { key: "agenda", href: "/artista/agenda", label: "Calendari" },
   { key: "concerts", href: "/artista/concerts", label: "Esdeveniments" },
-  { key: "estadistiques", href: "/artista/estadistiques", label: "Estadístiques" },
+  { key: "estadistiques", href: "/artista/estadistiques", label: "Estadístiques", soon: SOON.stats },
 ];
 
 export function initialsOf(name: string): string {

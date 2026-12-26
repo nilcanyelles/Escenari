@@ -1,5 +1,6 @@
 "use client";
 
+import { SOON } from "@/lib/soon";
 import Icon from "@/components/Icon";
 import BandLogo from "@/components/BandLogo";
 import { useRef, useState } from "react";
@@ -61,14 +62,15 @@ function BillingCard({ billing, isOwner, notice }: { billing: BillingInfo; isOwn
   const [portalBusy, setPortalBusy] = useState(false);
   const [error, setError] = useState("");
   const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("ca-ES") : "");
+  const without = SOON.contracts ? "sense factures" : "sense contractes ni factures";
   let line = "";
   if (billing.status === "comped") line = "Sense cost.";
-  else if (billing.trialActive) line = `Prova amb tot inclòs fins al ${fmt(billing.trialEndsAt)}. Després, pla gratuït: 1 grup, 3 enllaços actius, sense contractes ni factures.`;
+  else if (billing.trialActive) line = `Prova amb tot inclòs fins al ${fmt(billing.trialEndsAt)}. Després, pla gratuït: 1 grup, 3 enllaços actius, ${without}.`;
   else if (billing.status === "past_due") line = "Hi ha un pagament pendent — revisa la targeta des de “Gestiona la subscripció”.";
   else if (billing.plan !== "free" && billing.status === "active") line = `Es renova el ${fmt(billing.currentPeriodEnd)}.`;
   else if (billing.plan !== "free" && ["canceled", "unpaid", "incomplete_expired"].includes(billing.status)) line = "La subscripció s'ha cancel·lat: tornes al pla gratuït.";
   else if (billing.founder) line = "Membre fundador: pla Grup de per vida.";
-  else line = "Pla gratuït: 1 grup, 3 enllaços actius per grup, sense contractes ni factures.";
+  else line = `Pla gratuït: 1 grup, 3 enllaços actius per grup, ${without}.`;
 
   async function portal() {
     setPortalBusy(true);
