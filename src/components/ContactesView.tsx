@@ -7,9 +7,6 @@ import type { Band, Contact, ContactKind } from "@/lib/types";
 import { deleteContactAction } from "@/app/(app)/contactes/actions";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { personPhotoDataUri, splitInstruments } from "@/lib/tags";
-import { instrumentIconKey } from "@/lib/instruments";
-import { InstrumentIcon } from "@/components/InstrumentPicker";
-import { CrewRoleSvg, crewRoleIconKey } from "@/lib/crewRoles";
 import ContactModal from "@/components/ContactModal";
 import MemberProfileModal from "@/components/MemberProfileModal";
 import ContactFollowups from "@/components/ContactFollowups";
@@ -182,9 +179,8 @@ export default function ContactesView({ contacts, allBands, concertCountByPerson
                     <div className="ct-name"><img src={personPhotoDataUri(c.name)} alt="" loading="lazy" /><button type="button">{c.name}</button></div>
                     <div className="ct-sub">
                       <div className="ct-kinds">{kinds.map((k) => <span key={k.label} className="gr-pill" style={{ "--hue": k.hue } as React.CSSProperties}>{k.label}</span>)}</div>
-                      <div className="ct-does">
-                        {info?.instruments.map((x) => <span key={x} className="ct-it"><InstrumentIcon name={x} icon={instrumentIconKey(x)} />{x}</span>)}
-                        {info?.functions.map((x) => <span key={x} className="ct-it"><CrewRoleSvg icon={crewRoleIconKey(x)} size={14} />{x}</span>)}
+                      <div className="ct-does" title={[...(info?.instruments || []), ...(info?.functions || [])].join(" · ") || undefined}>
+                        {[...(info?.instruments || []), ...(info?.functions || [])].map((x) => <span key={x} className="ct-it">{x}</span>)}
                         {!info?.instruments.length && !info?.functions.length && c.role}
                       </div>
                       <div className={"ct-place" + (person ? " of-band" : "")}>{place}</div>
