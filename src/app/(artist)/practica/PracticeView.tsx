@@ -59,10 +59,10 @@ export default function PracticeView({ goals, entries, today }: { goals: Practic
             {goals.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
           </Dropdown>
           <DateField className="field-input compact-field" title="Data" value={log.date} onChange={(date) => setLog({ ...log, date })} />
-          <input className="field-input compact-field" type="number" placeholder="Minuts" value={log.minutes} onChange={(e) => setLog({ ...log, minutes: e.target.value })} />
+          <input className="field-input compact-field" type="number" placeholder="Minuts" value={log.minutes} onChange={(e) => setLog({ ...log, minutes: e.target.value })} data-help="practica-minuts" />
           <input className="field-input compact-field" placeholder="Notes" value={log.notes} onChange={(e) => setLog({ ...log, notes: e.target.value })} />
         </div>
-        <button type="button" className="btn-save" style={{ marginTop: 10 }} disabled={saving || !parseInt(log.minutes, 10)}
+        <button type="button" className="btn-save" style={{ marginTop: 10 }} disabled={saving || !parseInt(log.minutes, 10)} data-help="practica-registra"
           onClick={async () => {
             setSaving(true);
             await logPracticeAction({ goalId: log.goalId || null, date: log.date, minutes: parseInt(log.minutes, 10) || 0, notes: log.notes });
@@ -107,7 +107,7 @@ export default function PracticeView({ goals, entries, today }: { goals: Practic
           setNewGoal("");
           router.refresh();
         }}>
-          <input className="field-input compact-field" placeholder="Nou objectiu: escales, repertori nou…" value={newGoal} onChange={(e) => setNewGoal(e.target.value)} style={{ maxWidth: 320 }} />
+          <input className="field-input compact-field" placeholder="Nou objectiu: escales, repertori nou…" value={newGoal} onChange={(e) => setNewGoal(e.target.value)} style={{ maxWidth: 320 }} data-help="practica-objectiu" />
           <button type="submit" className="btn-outline">Afegeix</button>
         </form>
       </div>

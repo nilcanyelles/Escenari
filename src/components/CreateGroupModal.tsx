@@ -151,7 +151,7 @@ export default function CreateGroupModal({ onClose, mode = "agency", selfName = 
               </button>
               <input ref={logoRef} type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => readImage(e.target.files?.[0], setLogo)} />
               <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 10 }}>
-                <div>
+                <div data-help="grup-nou-nom">
                   <label className="form-label">Nom del grup *</label>
                   <input className="field-input form-field" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: La Bona Party" autoFocus />
                 </div>
@@ -236,7 +236,7 @@ export default function CreateGroupModal({ onClose, mode = "agency", selfName = 
                   </div>
                 ))}
               </div>
-              <button type="button" className="btn-ghost-sm" style={{ marginTop: 8 }} onClick={() => setPeople((prev) => prev.concat([{ name: "", kind: "musician", instruments: [], role: "", email: "", open: false }]))}>
+              <button type="button" className="btn-ghost-sm" style={{ marginTop: 8 }} data-help="grup-nou-persona" onClick={() => setPeople((prev) => prev.concat([{ name: "", kind: "musician", instruments: [], role: "", email: "", open: false }]))}>
                 + Afegeix una persona
               </button>
               <div className="t-dim" style={{ fontSize: 12, marginTop: 6 }}>Cadascú rebrà un enllaç per reclamar el seu perfil (amb correu, també per correu).</div>
@@ -246,7 +246,7 @@ export default function CreateGroupModal({ onClose, mode = "agency", selfName = 
             <div className="modal-actions">
               <div className="spacer"></div>
               <button className="btn-outline" onClick={onClose}>Cancel·la</button>
-              <button className="btn-save" disabled={busy || !name.trim()} onClick={create}>{busy ? "Creant…" : "Crea el grup"}</button>
+              <button className="btn-save" disabled={busy || !name.trim()} onClick={create} data-help="grup-nou-crea">{busy ? "Creant…" : "Crea el grup"}</button>
             </div>
           </div>
         )}

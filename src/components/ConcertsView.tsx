@@ -103,7 +103,7 @@ function NewEventTrigger({ slotRef, line, open }: { slotRef: React.RefObject<HTM
   }, [place, slotRef]);
   return (
     <div ref={railRef} className="ev-new-rail">
-      <button type="button" className="glow-cta ev-new" aria-label="Nou esdeveniment" title="Nou esdeveniment" onClick={open}>
+      <button type="button" className="glow-cta ev-new" aria-label="Nou esdeveniment" title="Nou esdeveniment" onClick={open} data-help="esdeveniment-nou">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
         <span>Nou</span>
       </button>
@@ -523,7 +523,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
           ) : myIsExcluded ? (
             myIsAdmin ? <span className="t-dim">No convocat</span> : <span className="t-dim">—</span>
           ) : showButtons ? (
-            <span className="cd-att-controls" style={{ justifyContent: "center" }}>
+            <span className="cd-att-controls" style={{ justifyContent: "center" }} data-help="assistencia-llista">
               <button
                 type="button" className={"cd-att-btn cd-att-icon-btn yes" + (myAns === "yes" && !attEditingLocal ? " active" : "")}
                 title="Hi seré"
@@ -580,7 +580,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
         <div className="cc-c-status" onClick={(e) => e.stopPropagation()}>
           {isMgr || canCreate ? (
             <button type="button" className="badge-btn" style={{ background: sc.bg, color: sc.color }}
-              title="Canvia l'estat" aria-label="Canvia l'estat"
+              title="Canvia l'estat" aria-label="Canvia l'estat" data-help="bolo-fila-estat"
               onClick={(e) => {
                 e.stopPropagation();
                 const next = nextStatus(displayStatus, kind);
@@ -598,7 +598,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
           {kind === "bolo" && (
             <>
               <span className="cc-fdr-pct" style={{ color: rsPct >= 100 ? "oklch(var(--tag-l) 0.15 155)" : rsPct >= 50 ? "oklch(var(--tag-l) 0.15 80)" : "var(--text-faint)" }}>{rsPct}%</span>
-              <button className="row-rs-btn" title="Previsualitza el full de ruta" aria-label="Previsualitza el full de ruta" onClick={(e) => { e.stopPropagation(); setRsPreviewConcertId(c.id); }}>
+              <button className="row-rs-btn" title="Previsualitza el full de ruta" aria-label="Previsualitza el full de ruta" data-help="bolo-fila-fdr" onClick={(e) => { e.stopPropagation(); setRsPreviewConcertId(c.id); }}>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"></path><circle cx="12" cy="12" r="3"></circle>
                 </svg>
@@ -612,7 +612,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
             <span className="cc-paid-wrap">
               <button
                 type="button"
-                className={"cc-paid-btn" + (displayPaid ? " paid" : "")}
+                className={"cc-paid-btn" + (displayPaid ? " paid" : "")} data-help="bolo-fila-cobrat"
                 disabled={!isMgr}
                 aria-label={displayPaid ? "Pagat" : "No pagat"}
                 onClick={async () => {
@@ -684,7 +684,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
       <div className="glow-blooms" aria-hidden="true"></div>
       <div className="filter-bar concerts-filterbar">
         <div className="ev-search-row">
-          <input className="input search" type="search" placeholder="Cerca població, sala, contacte, músic…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Cerca als esdeveniments" />
+          <input className="input search" type="search" placeholder="Cerca població, sala, contacte, músic…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Cerca als esdeveniments" data-help="esdeveniments-cerca" />
           <EventFilters
             kinds={kindFilter} setKinds={setKindFilter}
             kindOpts={KIND_ORDER.map((k) => ({ value: k, label: KIND_META[k].label, color: KIND_META[k].color, bg: KIND_META[k].bg }))}

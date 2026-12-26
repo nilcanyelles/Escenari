@@ -251,9 +251,9 @@ export default function ProfileView({ data, isOwner, isManager, today, navApp = 
         </div>
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
           {(isOwner || isManager) && !editOpen && (
-            <button type="button" className="btn-outline" onClick={() => setEditOpen(true)}>Edita el perfil</button>
+            <button type="button" className="btn-outline" onClick={() => setEditOpen(true)} data-help="perfil-editar">Edita el perfil</button>
           )}
-          <button type="button" className="btn-save" onClick={() => setShareOpen(true)}>Comparteix</button>
+          <button type="button" className="btn-save" onClick={() => setShareOpen(true)} data-help="perfil-comparteix">Comparteix</button>
         </div>
       </div>
 
@@ -264,7 +264,7 @@ export default function ProfileView({ data, isOwner, isManager, today, navApp = 
             <img className="pv-photo" src={photoUrl} alt={data.name} />
             {(isOwner || isManager) && (
               <>
-                <button type="button" className="pv-photo-edit" title="Canvia la foto" onClick={() => photoInput.current?.click()}><Icon name="camera" /></button>
+                <button type="button" className="pv-photo-edit" title="Canvia la foto" onClick={() => photoInput.current?.click()} data-help="perfil-foto"><Icon name="camera" /></button>
                 <input ref={photoInput} type="file" hidden accept="image/*"
                   onChange={async (e) => {
                     const f = e.target.files?.[0];
@@ -535,7 +535,7 @@ export default function ProfileView({ data, isOwner, isManager, today, navApp = 
               <div className="modal-actions">
                 <div className="spacer"></div>
                 <button className="btn-outline" onClick={() => setEditOpen(false)}>Cancel·la</button>
-                <button className="btn-save" disabled={saving} onClick={handleSave}>{saving ? "Desant…" : "Desa"}</button>
+                <button className="btn-save" disabled={saving} onClick={handleSave} data-help="perfil-desa">{saving ? "Desant…" : "Desa"}</button>
               </div>
             </div>
           </div>

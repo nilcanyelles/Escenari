@@ -52,7 +52,7 @@ export async function requireBandAccess(bandId: string, perm?: keyof MemberPerms
 // segons els permisos que hi té donats.
 export async function permsByBand(clerkUserId: string): Promise<Record<string, { workspaceId: string; perms: MemberPerms }>> {
   const { rows } = await db().query(
-    "select b.id, b.workspace_id, b.members, b.crew, m.member_name from band_members m join bands b on b.id = m.band_id where m.clerk_user_id=$1",
+    "select b.id, b.workspace_id, b.members, b.crew, m.member_name from band_members m join bands b on b.id = m.band_id where m.clerk_user_id=$1 order by b.name",
     [clerkUserId]
   );
   return Object.fromEntries(rows.map((r) => [r.id, { workspaceId: r.workspace_id, perms: permsIn(r, r.member_name) }]));

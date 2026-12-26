@@ -24,6 +24,8 @@ export const GROUP_TABS: Record<GroupTab, { label: string; icon: IconName; hue: 
   contactes: { label: "Contactes", icon: "phone", hue: 230 },
   permisos: { label: "Permisos", icon: "lock", hue: 10 },
 };
+/** La marca de l'ajuda «?» (src/lib/help-tasks.ts) de cada secció: a la seva targeta d'Inici i a la barra. */
+const helpMark: Record<GroupTab, string> = { inici: "grup-tab-inici", equip: "grup-tab-equip", cancons: "grup-tab-cancons", documents: "grup-tab-documents", contactes: "grup-tab-contactes", permisos: "grup-tab-permisos" };
 const hue = (h: number) => ({ "--hue": h }) as CSSProperties;
 
 // ---------- Logo ----------
@@ -78,10 +80,10 @@ type HeadProps = { band: Band; onShare: () => void; sharing: boolean; onEdit?: (
 function HeadButtons({ onShare, sharing, onEdit }: Omit<HeadProps, "band">) {
   return (
     <div className="gr-btns">
-      <button type="button" className="gr-btn" disabled={sharing} onClick={onShare} aria-label="Comparteix la pàgina pública del grup" title="Pàgina pública del grup, per compartir amb qui vulguis">
+      <button type="button" className="gr-btn" data-help="grup-comparteix" disabled={sharing} onClick={onShare} aria-label="Comparteix la pàgina pública del grup" title="Pàgina pública del grup, per compartir amb qui vulguis">
         <Icon name="share" size={17} /><span>{sharing ? "Obrint…" : "Comparteix"}</span>
       </button>
-      {onEdit && <button type="button" className="gr-btn" onClick={onEdit} aria-label="Edita el grup" title="Edita el nom, el logo i la portada"><Icon name="pencil" size={16} /><span>Edita el grup</span></button>}
+      {onEdit && <button type="button" className="gr-btn" data-help="grup-edita" onClick={onEdit} aria-label="Edita el grup" title="Edita el nom, el logo i la portada"><Icon name="pencil" size={16} /><span>Edita el grup</span></button>}
     </div>
   );
 }
@@ -131,7 +133,7 @@ export function GroupBar({ band, tabs, tab, onOpen, ...buttons }: HeadProps & { 
       </div>
       <nav className="gr-nav" aria-label="Seccions del grup">
         {tabs.map((t) => (
-          <button key={t} type="button" className={t === tab ? "on" : undefined} style={hue(GROUP_TABS[t].hue)} aria-current={t === tab ? "page" : undefined} onClick={() => onOpen(t)}>
+          <button key={t} type="button" className={t === tab ? "on" : undefined} style={hue(GROUP_TABS[t].hue)} aria-current={t === tab ? "page" : undefined} data-help={helpMark[t]} onClick={() => onOpen(t)}>
             <Icon name={GROUP_TABS[t].icon} size={18} /><span>{GROUP_TABS[t].label}</span>
           </button>
         ))}
@@ -189,7 +191,7 @@ export function GroupCards({ band, photosByName, backups, pending, cards, onOpen
     <div className="gr-home">
       <div className="gr-main">
         <section className="gr-card" style={hue(GROUP_TABS.equip.hue)}>
-          <button type="button" className="gr-hit" aria-label="Obre Equip" onClick={() => onOpen("equip")} />
+          <button type="button" className="gr-hit" aria-label="Obre Equip" data-help={helpMark.equip} onClick={() => onOpen("equip")} />
           <CardHead tab="equip" short={team.join(" · ") || "Encara no hi ha ningú"} pills={team}>
             <span className="gr-grow" />
             {pending > 0 && <span className="gr-pill desk" style={hue(75)}>{count(pending, "candidatura", "candidatures")}</span>}
@@ -219,7 +221,7 @@ export function GroupCards({ band, photosByName, backups, pending, cards, onOpen
         <div className="gr-tiles">
           {cards.map((c) => (
             <section key={c.tab} className="gr-card" style={hue(GROUP_TABS[c.tab].hue)}>
-              <button type="button" className="gr-hit" aria-label={"Obre " + GROUP_TABS[c.tab].label} onClick={() => onOpen(c.tab)} />
+              <button type="button" className="gr-hit" aria-label={"Obre " + GROUP_TABS[c.tab].label} data-help={helpMark[c.tab]} onClick={() => onOpen(c.tab)} />
               <CardHead tab={c.tab} short={c.short} pills={c.pills} />
               <div className="gr-rows">
                 {c.rows.map((r, i) => <div key={i}><b>{r.t}</b>{r.s && <span>{r.s}</span>}</div>)}

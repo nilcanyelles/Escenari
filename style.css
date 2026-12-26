@@ -288,22 +288,199 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
   display: flex; align-items: center; justify-content: center;
   font-size: 12.5px; font-weight: 600; color: var(--text);
 }
-.profile-btn:hover .profile-btn-avatar { border-color: oklch(0.68 0.19 290 / 0.6); }
-.profile-overlay { position: fixed; inset: 0; z-index: 50; }
-.profile-popover {
-  position: fixed; top: 62px; right: 18px; width: 250px; max-width: calc(100vw - 36px);
-  background: oklch(0.2 0.02 258); border: 1px solid var(--border-input);
-  border-radius: 14px; padding: 22px 20px; z-index: 51;
-  box-shadow: 0 20px 50px -12px rgba(0,0,0,0.55);
-  display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
+.profile-btn:hover .profile-btn-avatar, .profile-btn[aria-expanded="true"] .profile-btn-avatar { border-color: oklch(0.68 0.19 290 / 0.6); }
+.profile-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- CAPÇALERA: CERCA, AJUDA «?» I MENÚ DEL COMPTE ---------- */
+.page-header-end { display: flex; align-items: center; gap: 16px; }
+.head-tools { display: flex; align-items: center; gap: 8px; }
+.head-search-btn, .head-icon-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none;
+  height: 36px; border-radius: 10px; cursor: pointer;
+  background: var(--bg-panel); border: 1px solid var(--border); color: var(--text-muted);
+  font-size: 13px; transition: color 0.15s ease, border-color 0.15s ease;
 }
-.profile-popover-avatar {
-  width: 72px; height: 72px; border-radius: 50%; background: var(--accent); color: var(--bg-deep);
+.head-search-btn { padding: 0 8px 0 11px; min-width: 168px; justify-content: flex-start; }
+.head-icon-btn { width: 36px; padding: 0; }
+.head-search-btn:hover, .head-icon-btn:hover { color: var(--text); border-color: oklch(0.68 0.19 290 / 0.45); }
+.head-search-btn:focus-visible, .head-icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.head-search-label { flex: 1; text-align: left; color: var(--text-ghost); }
+.head-search-kbd {
+  font: inherit; font-size: 11px; color: var(--text-faint); white-space: nowrap;
+  border: 1px solid var(--border-input); border-radius: 5px; padding: 1px 5px;
+}
+/* Quan la capçalera (no la finestra: la barra de grups oberta en treu ~215 px)
+   no hi cap, deixen lloc a les pestanyes per aquest ordre: la data, el text de
+   la cerca i el nom ESCENARI del costat del logotip. */
+.page-header { container-type: inline-size; }
+.page-header .page-date { white-space: nowrap; }
+@container (max-width: 1399px) { .page-header .page-date { display: none; } }
+@container (max-width: 1139px) {
+  .page-header .head-search-btn { width: 36px; min-width: 0; padding: 0; justify-content: center; }
+  .page-header .head-search-label, .page-header .head-search-kbd { display: none; }
+}
+@container (max-width: 999px) { .page-header-brand .brand-name { display: none; } }
+/* Al mòbil, només la lupa i el «?», amb 44 px per prémer-los bé. */
+@media (max-width: 899px) {
+  .head-tools { gap: 4px; }
+  .head-search-btn, .head-icon-btn { width: 44px; height: 44px; min-width: 0; padding: 0; justify-content: center; border-color: transparent; background: transparent; }
+  .head-search-label, .head-search-kbd { display: none; }
+  .mobile-topbar .profile-btn { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+}
+
+/* El menú del compte: s'obre sota l'avatar, a dalt a la dreta. */
+.pmenu { position: relative; display: flex; }
+.pmenu-panel {
+  position: absolute; top: calc(100% + 10px); right: 0; z-index: 60;
+  width: 272px; max-width: calc(100vw - 24px); max-height: calc(100vh - 90px); max-height: calc(100dvh - 90px); overflow-y: auto;
+  background: var(--bg-modal); border: 1px solid var(--border-input); border-radius: 14px;
+  box-shadow: 0 20px 50px -12px rgba(0,0,0,0.55); padding: 8px;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.pmenu-who { display: flex; align-items: center; gap: 11px; padding: 10px 10px 12px; border-bottom: 1px solid var(--border-soft); margin-bottom: 4px; }
+.pmenu-avatar {
+  width: 40px; height: 40px; border-radius: 50%; flex: none; overflow: hidden;
+  background: var(--accent); color: var(--bg-deep);
   display: flex; align-items: center; justify-content: center;
-  font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 26px; margin-bottom: 10px;
+  font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 15px;
 }
-.profile-popover-name { font-size: 15px; font-weight: 600; }
-.profile-popover-role { font-size: 12px; color: var(--text-faint); margin-bottom: 16px; }
+.pmenu-who-text { display: flex; flex-direction: column; min-width: 0; }
+.pmenu-name { font-size: 14px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pmenu-role { font-size: 12px; color: var(--text-faint); }
+.pmenu-list { display: flex; flex-direction: column; gap: 2px; }
+.pmenu-item {
+  all: unset; box-sizing: border-box; cursor: pointer; width: 100%;
+  display: flex; align-items: center; gap: 11px; min-height: 40px; padding: 0 10px; border-radius: 9px;
+  font-size: 13.5px; color: var(--text-dim);
+}
+.pmenu-item svg { flex: none; color: var(--text-faint); }
+.pmenu-item:hover, .pmenu-item:focus-visible { background: var(--bg-hover); color: var(--text); }
+.pmenu-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pmenu-item[aria-current="page"] { color: var(--accent-text); }
+.pmenu-item[aria-current="page"] svg { color: var(--accent-text); }
+.pmenu-theme { padding: 8px 10px; border-top: 1px solid var(--border-soft); border-bottom: 1px solid var(--border-soft); margin: 4px 0; }
+.pmenu-theme .theme-switch { margin-bottom: 0; }
+.pmenu-theme .theme-switch-label { font-size: 13px; font-weight: 500; }
+.pmenu-theme .theme-switch-seg .cd-seg-btn { height: 32px; padding: 0 12px; }
+.pmenu-out { color: var(--red); }
+.pmenu-out svg { color: var(--red); }
+.pmenu-out:hover, .pmenu-out:focus-visible { color: var(--red); background: oklch(0.68 0.18 25 / 0.1); }
+@media (max-width: 899px) {
+  .pmenu-item { min-height: 44px; }
+  .pmenu-panel { position: fixed; top: calc(62px + env(safe-area-inset-top)); right: 12px; }
+}
+
+/* La finestra del cercador i la de l'ajuda (una de cada, <dialog>). */
+.cmdk {
+  width: 640px; max-width: calc(100vw - 24px); max-height: min(72vh, 620px);
+  margin: 12vh auto auto; padding: 0; overflow: hidden;
+  background: var(--bg-modal); color: var(--text);
+  border: 1px solid var(--border-input); border-radius: 14px;
+  box-shadow: 0 24px 60px -12px rgba(0,0,0,0.6);
+}
+.cmdk[open] { display: flex; }
+.cmdk::backdrop { background: rgba(0,0,0,0.55); }
+.cmdk-body { display: flex; flex-direction: column; width: 100%; min-height: 0; max-height: min(72vh, 620px); }
+.cmdk-head { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 16px; border-bottom: 1px solid var(--border-soft); }
+.cmdk-head-icon { display: inline-flex; color: var(--text-faint); flex: none; }
+.cmdk-input {
+  flex: 1; min-width: 0; height: 40px; border: 0; outline: none; background: transparent;
+  color: var(--text); font-size: 15px;
+}
+.cmdk-input::-webkit-search-cancel-button { display: none; }
+.cmdk-close {
+  all: unset; box-sizing: border-box; cursor: pointer; flex: none;
+  width: 36px; height: 36px; border-radius: 9px;
+  display: inline-flex; align-items: center; justify-content: center; color: var(--text-faint);
+}
+.cmdk-close:hover, .cmdk-close:focus-visible { background: var(--bg-hover); color: var(--text); }
+.cmdk-close:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.cmdk-list { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 8px 8px; overscroll-behavior: contain; }
+.cmdk-group {
+  font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--text-ghost); padding: 12px 10px 6px;
+}
+.cmdk-opt {
+  display: flex; align-items: center; gap: 11px; min-height: 44px; padding: 7px 10px;
+  border-radius: 9px; cursor: pointer;
+}
+.cmdk-opt.sel { background: oklch(0.68 0.19 290 / 0.14); }
+.cmdk-opt-icon { display: inline-flex; color: var(--text-faint); flex: none; }
+.cmdk-opt.sel .cmdk-opt-icon { color: var(--accent-text); }
+.cmdk-opt-text { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
+.cmdk-title { font-size: 13.5px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmdk-detail { font-size: 12px; color: var(--text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmdk-status {
+  flex: none; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+  background: var(--bg-hover); color: var(--text-muted);
+}
+.cmdk-status.ok { background: oklch(0.72 0.15 155 / 0.16); color: var(--green); }
+.cmdk-status.bad { background: oklch(0.68 0.18 25 / 0.14); color: var(--red); }
+.cmdk-enter { display: inline-flex; color: var(--text-faint); flex: none; }
+.cmdk-msg { margin: 0; padding: 18px 12px; font-size: 13px; color: var(--text-muted); text-align: center; }
+.cmdk-msg.bad { color: var(--red); }
+.cmdk-note { margin: 6px 4px 2px; padding: 9px 12px; font-size: 12.5px; color: var(--text-muted); background: var(--bg-hover); border-radius: 9px; }
+.cmdk-foot { margin: 0; padding: 10px 16px; border-top: 1px solid var(--border-soft); font-size: 12px; color: var(--text-faint); }
+.cmdk-keys { display: flex; gap: 16px; flex-wrap: wrap; }
+.cmdk-keys kbd, .cmdk-foot kbd {
+  font: inherit; font-size: 11px; border: 1px solid var(--border-input); border-radius: 5px; padding: 0 5px; margin-right: 4px;
+}
+.cmdk-spin { animation: cmdk-spin 0.8s linear infinite; }
+@keyframes cmdk-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .cmdk-spin { animation: none; } }
+.cmdk-head-task { padding-left: 10px; }
+.cmdk-task-title { flex: 1; min-width: 0; margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 16px; font-weight: 600; }
+.cmdk-task { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px; }
+.cmdk-task-summary { margin: 0 0 14px; font-size: 13.5px; color: var(--text-dim); line-height: 1.5; }
+.cmdk-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.cmdk-steps li { display: flex; gap: 10px; font-size: 13.5px; line-height: 1.5; color: var(--text); }
+.cmdk-step-n {
+  flex: none; width: 22px; height: 22px; border-radius: 50%; margin-top: 1px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: oklch(0.68 0.19 290 / 0.16); color: var(--accent-text); font-size: 12px; font-weight: 600;
+}
+.cmdk-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding: 12px 16px; border-top: 1px solid var(--border-soft); }
+.cmdk-actions button { display: inline-flex; align-items: center; gap: 7px; }
+@media (max-width: 899px) {
+  .cmdk { margin-top: calc(12px + env(safe-area-inset-top)); max-height: calc(100dvh - 24px); }
+  .cmdk-body { max-height: calc(100dvh - 24px); }
+  .cmdk-keys { display: none; }
+  .cmdk-actions button { min-height: 44px; }
+}
+
+/* La guia pas a pas: un marc lila al voltant del que cal prémer i un panell a baix. */
+.guide-frame {
+  position: fixed; z-index: 1100; pointer-events: none;
+  border: 2px solid var(--accent); border-radius: 10px;
+  box-shadow: 0 0 0 4px oklch(0.68 0.19 290 / 0.25);
+  transition: top 0.2s ease, left 0.2s ease, width 0.2s ease, height 0.2s ease;
+}
+@media (prefers-reduced-motion: reduce) { .guide-frame { transition: none; } }
+.guide-panel {
+  position: fixed; z-index: 1101; left: 50%; bottom: 20px; transform: translateX(-50%);
+  width: 28rem; max-width: calc(100vw - 24px);
+  background: var(--bg-modal); color: var(--text);
+  border: 1px solid oklch(0.68 0.19 290 / 0.45); border-radius: 14px;
+  box-shadow: 0 20px 50px -12px rgba(0,0,0,0.6); padding: 12px 12px 12px 16px;
+}
+.guide-panel-head { display: flex; align-items: flex-start; gap: 8px; }
+.guide-panel-titles { flex: 1; min-width: 0; }
+.guide-panel-step { margin: 2px 0 0; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent-text); }
+.guide-panel-task { margin: 2px 0 0; font-size: 13px; color: var(--text-muted); }
+.guide-panel-text { margin: 8px 0 0; font-size: 14px; line-height: 1.5; }
+.guide-panel-lost { margin: 8px 0 0; font-size: 12.5px; color: var(--amber); }
+.guide-panel-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.guide-panel-actions button { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 899px) {
+  .guide-panel { bottom: calc(12px + env(safe-area-inset-bottom)); }
+  .guide-panel-actions button { min-height: 44px; }
+}
+
+/* El compte de Clerk (correu, contrasenya, sessions): /compte. */
+.compte-container { display: flex; flex-direction: column; gap: 16px; align-items: flex-start; }
+.pf-container.compte-container { max-width: 880px; }
+.compte-container .cl-rootBox { width: 100%; }
+.compte-container .cl-cardBox { width: 100%; max-width: 100%; }
 
 /* ---------- CARDS / KPIS ---------- */
 .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }

@@ -4,7 +4,8 @@
 //   2. el router amb els dominis de veritat (zod i tot), amb la base de
 //      dades, Clerk, Next i les server actions substituïts: quines eines veu
 //      el client, quant pesen (ChatGPT en llegeix uns 5.000 tokens i descarta
-//      la resta en silenci) i que sense token no s'executa res;
+//      la resta en silenci), que sense token no s'executa res
+//      i l'acció ajuda (l'ajuda «?» per rol, amb enllaços al mateix domini);
 //   3. el codi font: només el guard fixa l'usuari que actua, getProfile el fa
 //      servir primer, i el middleware deixa passar /api/mcp i /.well-known.
 // Execució: node scripts/test-mcp.mjs
@@ -189,6 +190,37 @@ test("the runners refuse the wrong kind and bad arguments before touching anythi
   const menu = await byName.get("escenari_actions").cb({ action: "create_gig" }, ctx);
   assert.equal(menu.structuredContent.call_with, "escenari_change");
   assert.ok(menu.structuredContent.arguments.properties.group_id);
+});
+
+test("ajuda: the «?» help by role, linked on the connector's own address", async () => {
+  const { answerHelp, originOf } = await import("../src/lib/mcp/tools/help.ts");
+  const { TASKS } = await import("../src/lib/help-tasks.ts");
+  const a = actions.find((x) => x.name === "ajuda");
+  assert.ok(a && a.readOnly, "ajuda is a read");
+  const owner = { access: { view: "manager", owner: true, createGroups: true }, alsoMusician: false };
+  const music = { access: { view: "artist", owner: false, createGroups: false }, alsoMusician: false };
+  const pw = answerHelp("canviar contrasenya", owner, "https://x.test");
+  assert.ok(pw.data.tasks.length > 0 && pw.data.tasks.length <= 3);
+  assert.equal(pw.data.tasks[0].link, "https://x.test/ajuda?tasca=contrasenya-canviar");
+  assert.match(pw.data.tasks[0].steps[0], /^1\. /);
+  // Un músic no pot crear bolos: es diu primer, i no se li dona cap tasca de gestor.
+  const gig = answerHelp("Com creo un bolo?", music, "");
+  assert.equal(gig.data.another_role, TASKS.find((t) => t.id === "bolo-crear").title);
+  assert.ok(gig.sentence.startsWith("«"));
+  assert.ok(gig.data.tasks.every((t) => TASKS.some((x) => x.title === t.task && x.who !== "manager")));
+  // La bessona de la seva vista no és «un altre rol».
+  const prof = answerHelp("editar perfil", music, "");
+  assert.equal(prof.data.another_role, undefined);
+  assert.equal(prof.data.tasks[0].link, "/artista/perfil?ajuda=music-perfil-editar");
+  // Un gestor que també toca: les de músic hi són, marcades.
+  const off = answerHelp("vacances", { ...owner, alsoMusician: true }, "");
+  assert.equal(off.data.tasks[0].link, "/artista/agenda?ajuda=no-disponible");
+  assert.match(off.data.tasks[0].view, /musician/);
+  assert.equal(answerHelp("vacances", owner, "").data.tasks.length, 0);
+  // L'adreça: la de la petició (darrere el proxy, la reenviada), mai una de fixa.
+  const fwd = new Request("http://internal/api/mcp", { headers: { "x-forwarded-host": "app.example", "x-forwarded-proto": "https" } });
+  assert.equal(originOf({ http: { req: fwd } }), "https://app.example");
+  assert.equal(originOf({ http: { req: new Request("https://b.example/api/mcp") } }), "https://b.example");
 });
 
 // ── 3. El codi font ─────────────────────────────────────────────────────────

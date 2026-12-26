@@ -38,7 +38,7 @@ export default function InvitationCard({
         </div>
         {error && <div className="invite-card-sub" style={{ color: "var(--red)" }}>{error}</div>}
       </div>
-      <div className="attendance-btns">
+      <div className="attendance-btns" data-help="invitacio-botons">
         <button className="attendance-btn yes active" type="button" disabled={pending} onClick={() => respond(true)}>
           Accepta
         </button>

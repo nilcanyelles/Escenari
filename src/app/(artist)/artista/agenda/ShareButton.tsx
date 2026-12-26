@@ -11,7 +11,7 @@ export default function ArtistAgendaShareButton({ bands, concerts, today }: { ba
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className="btn-outline agenda-kpi-share" style={{ marginBottom: 14 }} onClick={() => setOpen(true)}>
+      <button type="button" className="btn-outline agenda-kpi-share" style={{ marginBottom: 14 }} onClick={() => setOpen(true)} data-help="agenda-comparteix">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: 6, verticalAlign: "-3px" }}>
           <line x1="22" y1="2" x2="11" y2="13"></line>
           <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>

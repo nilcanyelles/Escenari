@@ -223,10 +223,10 @@ export function RidersPanel({ band, riders, canEdit }: {
       <GsHead title="Riders" n={riders.length}>
         {canEdit && (
           <>
-            <GsBtn icon="upload" label="Puja un rider ja fet (PDF)" disabled={creating} onClick={() => fileInput.current?.click()} />
+            <GsBtn icon="upload" label="Puja un rider ja fet (PDF)" data-help="grup-rider-puja" disabled={creating} onClick={() => fileInput.current?.click()} />
             <input ref={fileInput} type="file" hidden accept="application/pdf,.pdf" multiple
               onChange={(e) => { const fs = Array.from(e.target.files || []); if (fs.length) handleDropFiles(fs); e.target.value = ""; }} />
-            <GsBtn icon="plus" label="Nou rider" text={creating ? "Creant…" : "Rider"} look="main" disabled={creating} onClick={handleNewRider} />
+            <GsBtn icon="plus" label="Nou rider" data-help="grup-rider-nou" text={creating ? "Creant…" : "Rider"} look="main" disabled={creating} onClick={handleNewRider} />
           </>
         )}
       </GsHead>
@@ -289,7 +289,7 @@ export function SetlistsPanel({ band, setlists, canEdit, songs, concerts = [] }:
   return (
     <section style={{ "--hue": 290 } as React.CSSProperties}>
       <GsHead title="Setlists" n={setlists.length}>
-        {canEdit && <GsBtn icon="plus" label="Nova setlist" look="tint" onClick={() => setEditing({ setlist: null })} />}
+        {canEdit && <GsBtn icon="plus" label="Nova setlist" look="tint" data-help="grup-setlist-nova" onClick={() => setEditing({ setlist: null })} />}
       </GsHead>
       {setlists.length === 0 ? (
         <GsEmpty icon="music">Encara no hi ha cap setlist</GsEmpty>
@@ -306,7 +306,7 @@ export function SetlistsPanel({ band, setlists, canEdit, songs, concerts = [] }:
                   <b><span>{s.name}</span></b>
                   <small>{n} {n === 1 ? "cançó" : "cançons"}{total ? ` · ${formatTotalDuration(total)}` : ""}</small>
                 </div>
-                <GsBtn icon="play" label="Mode escenari: les lletres a pantalla completa" look="tint" onClick={() => router.push(`/escenari-mode/${s.id}`)} />
+                <GsBtn icon="play" label="Mode escenari: les lletres a pantalla completa" look="tint" data-help="setlist-escenari" onClick={() => router.push(`/escenari-mode/${s.id}`)} />
                 <div className="gs-tools">
                   <ShareBtns token={s.publicToken} what="Setlist" bandName={band.name} hideLink />
                   <GsBtn icon="printer" label="Imprimeix les partitures" onClick={() => setPrinting(s)} />

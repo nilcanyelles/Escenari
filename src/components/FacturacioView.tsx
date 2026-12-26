@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useUrlParam } from "@/lib/use-url-param";
 import type { Concert, Invoice, CompanyInfo } from "@/lib/types";
 import { formatCurrency, formatDate, statusColors } from "@/lib/format";
 import { generateInvoiceAction, saveCompanyInfoAction } from "@/app/(app)/facturacio/actions";
@@ -20,6 +21,8 @@ export default function FacturacioView({ concerts, invoices, companyInfo, billin
   const [genConcertId, setGenConcertId] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [previewInvoiceId, setPreviewInvoiceId] = useState<string | null>(null);
+  // ?factura=<id> (el cercador de la capçalera) obre directament aquella factura.
+  useUrlParam("factura", (v) => { if (!invoicesLocked) setPreviewInvoiceId(v); });
 
   const list = invoices.filter((i) => stateFilter === "tots" || i.state === stateFilter)
     .sort((a, b) => b.issueDate.localeCompare(a.issueDate));
@@ -53,7 +56,7 @@ export default function FacturacioView({ concerts, invoices, companyInfo, billin
   return (
     <div className="glow" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       <div className="glow-blooms" aria-hidden="true"></div>
-      <div className="card" style={{ padding: "12px 16px" }}>
+      <div className="card" style={{ padding: "12px 16px" }} data-help="factura-empresa">
         <div className="card-title">Dades de l&apos;empresa emissora</div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 14, marginTop: 8 }}>
           <div style={{ display: "flex", flexDirection: "column", width: 210 }}>
@@ -98,7 +101,7 @@ export default function FacturacioView({ concerts, invoices, companyInfo, billin
         <div className="spacer"></div>
         {invoicesLocked && billing
           ? <PlanLock billing={billing} feature="invoices" compact canUpgrade={canUpgrade} title="Factures amb numeració, IVA i recordatoris de cobrament" />
-          : <button className="glow-cta" onClick={() => setGenModalOpen(true)}>+ Generar factura</button>}
+          : <button className="glow-cta" onClick={() => setGenModalOpen(true)} data-help="factura-genera">+ Generar factura</button>}
       </div>
       {invoicesLocked && billing && (
         <PlanLock billing={billing} feature="invoices" canUpgrade={canUpgrade} title="Factures amb numeració, IVA i recordatoris de cobrament" description="Genera la factura de cada bolo confirmat amb un clic, amb sèrie i hash encadenat, i envia recordatoris de pagament. Inclòs al pla Grup." />
@@ -138,7 +141,7 @@ export default function FacturacioView({ concerts, invoices, companyInfo, billin
             </div>
             {unbilled.length ? (
               <div className="modal-form">
-                <div>
+                <div data-help="factura-concert">
                   <label className="form-label">Concert sense facturar</label>
                   <Dropdown className="field-input form-field" value={currentGenId} onChange={(e) => setGenConcertId(e.target.value)}>
                     {unbilled.map((c) => (
@@ -153,7 +156,7 @@ export default function FacturacioView({ concerts, invoices, companyInfo, billin
                 <div className="modal-actions">
                   <div className="spacer"></div>
                   <button className="btn-outline" onClick={() => setGenModalOpen(false)}>Cancel·lar</button>
-                  <button className="btn-save" disabled={generating} onClick={handleGenerate}>Generar</button>
+                  <button className="btn-save" disabled={generating} onClick={handleGenerate} data-help="factura-confirma">Generar</button>
                 </div>
               </div>
             ) : (

@@ -12,6 +12,7 @@ const material = await load("app/(app)/grup/material-actions.ts");
 const songs = await load("app/(app)/grup/songs-actions.ts");
 const social = await load("app/(app)/grup/social-actions.ts");
 const contacts = await load("app/(app)/contactes/actions.ts");
+const { currentSearchWho, searchAll } = await load("lib/search.ts");
 const { default: GrupPage } = await load("app/(artist)/artista/grup/page.tsx");
 const { default: ContactesPage } = await load("app/(artist)/artista/contactes/page.tsx");
 const { default: MaterialPage } = await load("app/(artist)/material/[bandId]/page.tsx");
@@ -138,6 +139,20 @@ test("qui té «Contactes» en un grup no veu els d'una altra agència on també
   assert.deepEqual((await ContactesPage()).props.contacts.map((c) => c.id), ["c"]);
   assert.equal((await ContactesPage()).props.canEdit, false);
   assert.equal(await whoCan(() => contacts.markInteractionDoneAction("cap", true)), "gestor gestor2");
+});
+
+test("la cerca de la capçalera tampoc ensenya res sense el permís, ni d'una altra agència", async () => {
+  await db.query("update bands set name='A, primer de la llista', members=$1 where id='g2'", [JSON.stringify([{ name: nom("contactes"), role: "", perms: NONE }])]);
+  await db.query("insert into band_members (band_id, clerk_user_id, member_name) values ('g2', 'contactes', $1)", [nom("contactes")]);
+  const finds = async (id, q) => { actAs(id); const who = await currentSearchWho(); return who ? (await searchAll(q, who)).map((f) => f.kind + " " + f.id).join(", ") : "no"; };
+  for (const [id, [, tabs]] of Object.entries(ALL)) {
+    assert.equal(await finds(id, "canco de prova"), id !== "setlists" && tabs.includes("cancons") ? "canco s" : "", id + " cançons");
+    assert.equal(await finds(id, "promotor de prova"), tabs.includes("contactes") ? "contacte c" : "", id + " contactes");
+    assert.equal(await finds(id, "contacte d'una altra"), "", id + " contactes d'una altra agència");
+  }
+  assert.equal(await finds("gestor", "canco de prova"), "canco s");
+  assert.equal(await finds("gestor", "promotor de prova"), "contacte c");
+  assert.equal(await finds("fora", "de prova"), "");
 });
 
 test("les xarxes les connecten el gestor i els admins, sense perdre les altres", async () => {

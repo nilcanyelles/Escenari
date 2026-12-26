@@ -179,7 +179,7 @@ export default function GroupTeam({ band, photosByName, linkedMembers, formation
   const memberEmails = band.members.map((m) => m.email).filter(Boolean) as string[];
   const canEditKind = (k: Kind) => (k === "backup" ? isAdminLike : can.removeMembers);
   const editBtn = (k: Kind, n: number) => canEditKind(k) && n > 0 && (
-    <GsBtn icon={editing ? "check" : "pencil"} label={editing ? "Fet" : "Edita la llista"} on={editing} onClick={() => setEditing(!editing)} />
+    <GsBtn icon={editing ? "check" : "pencil"} label={editing ? "Fet" : "Edita la llista"} data-help="grup-membres-edita" on={editing} onClick={() => setEditing(!editing)} />
   );
   const card = (k: Kind, p: { name: string; phone?: string }, i: number, instruments: string[], role?: string) => {
     const edit = editing && canEditKind(k), isLinked = k !== "backup" && linked.has(p.name);
@@ -251,7 +251,7 @@ export default function GroupTeam({ band, photosByName, linkedMembers, formation
               <GsLink icon="mail" label={`Correu a tots els músics (${memberEmails.length})`} href={`mailto:?bcc=${encodeURIComponent(memberEmails.join(","))}&subject=${encodeURIComponent(band.name)}`} />
             )}
             {editBtn("member", band.members.length)}
-            {can.members && <GsBtn icon="plus" label="Afegeix un músic" text="Músic" look="main" onClick={() => setAdding("member")} />}
+            {can.members && <GsBtn icon="plus" label="Afegeix un músic" text="Músic" look="main" data-help="grup-membre-afegeix" onClick={() => setAdding("member")} />}
           </GsHead>
           {editing && can.removeMembers && editHint}
           {band.members.length
@@ -261,7 +261,7 @@ export default function GroupTeam({ band, photosByName, linkedMembers, formation
 
         <section style={{ ...hue("formation"), order: 4 }}>
           <GsHead title="Formacions" n={formations.length}>
-            {can.members && <GsBtn icon="plus" label="Nova formació" look="tint" onClick={() => setFormation({ f: null })} />}
+            {can.members && <GsBtn icon="plus" label="Nova formació" look="tint" data-help="grup-formacio-nova" onClick={() => setFormation({ f: null })} />}
           </GsHead>
           {formations.length ? (
             <div className="gs-formations">
@@ -287,7 +287,7 @@ export default function GroupTeam({ band, photosByName, linkedMembers, formation
         <section style={{ ...hue("crew"), order: 2 }}>
           <GsHead title="Crew" n={band.crew.length}>
             {editBtn("crew", band.crew.length)}
-            {can.members && <GsBtn icon="plus" label="Afegeix algú a la crew" look="tint" onClick={() => setAdding("crew")} />}
+            {can.members && <GsBtn icon="plus" label="Afegeix algú a la crew" look="tint" data-help="grup-crew-afegeix" onClick={() => setAdding("crew")} />}
           </GsHead>
           {band.crew.length
             ? <div className="gs-people">{band.crew.map((m, i) => card("crew", m, i, [], m.role || "Crew"))}</div>
@@ -297,7 +297,7 @@ export default function GroupTeam({ band, photosByName, linkedMembers, formation
         <section style={{ ...hue("backup"), order: 3 }}>
           <GsHead title="Suplents de confiança" n={backups.length} busy={saving}>
             {editBtn("backup", backups.length)}
-            {isAdminLike && <GsBtn icon="plus" label="Afegeix un suplent" look="tint" onClick={() => setAdding("backup")} />}
+            {isAdminLike && <GsBtn icon="plus" label="Afegeix un suplent" look="tint" data-help="grup-suplent-afegeix" onClick={() => setAdding("backup")} />}
           </GsHead>
           {backups.length
             ? <div className="gs-people">{backups.map((b, i) => card("backup", b, i, b.instruments, b.role))}</div>
@@ -308,7 +308,7 @@ export default function GroupTeam({ band, photosByName, linkedMembers, formation
           <section style={{ ...hue("join"), order: 5 }} ref={join.ref}>
             <GsHead title="Convida gent" />
             {join.code ? (
-              <div className="gs-card gs-join">
+              <div className="gs-card gs-join" data-help="grup-codi">
                 <div className="gs-t">
                   <strong>{join.code}</strong>
                   <small>Qui obri l&apos;enllaç s&apos;uneix al grup</small>
@@ -320,7 +320,7 @@ export default function GroupTeam({ band, photosByName, linkedMembers, formation
             ) : (
               <div className="gs-card gs-join">
                 <div className="gs-t"><small>Amb un codi, la gent s&apos;uneix sola al grup</small></div>
-                <GsBtn icon="link" label="Genera el codi del grup" text={join.busy ? "Generant…" : "Genera el codi"} look="tint" disabled={join.busy} onClick={join.generate} />
+                <GsBtn icon="link" label="Genera el codi del grup" data-help="grup-codi-genera" text={join.busy ? "Generant…" : "Genera el codi"} look="tint" disabled={join.busy} onClick={join.generate} />
               </div>
             )}
           </section>
@@ -334,7 +334,7 @@ export default function GroupTeam({ band, photosByName, linkedMembers, formation
       {adding && (
         <Sheet alone title={ADD[adding]} onClose={() => { if (!formBusy) setAdding(null); }}>
           <div className="gs-form">
-            <input className="field-input" placeholder="Nom" aria-label="Nom" autoComplete="off" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            <input className="field-input" placeholder="Nom" aria-label="Nom" autoComplete="off" data-help="grup-persona-nom" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             <div className="gs-form-two">
               <input className="field-input" type="tel" placeholder="Telèfon" aria-label="Telèfon" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
               {adding !== "backup" && <input className="field-input" type="email" placeholder="Correu" aria-label="Correu" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />}
@@ -354,7 +354,7 @@ export default function GroupTeam({ band, photosByName, linkedMembers, formation
                 )}
               </>
             )}
-            <div className="te-sheet-foot"><button type="button" className="btn-save" disabled={formBusy || !form.name.trim()} onClick={add}>{formBusy ? "Desant…" : "Afegeix"}</button></div>
+            <div className="te-sheet-foot"><button type="button" className="btn-save" disabled={formBusy || !form.name.trim()} onClick={add} data-help="grup-persona-desa">{formBusy ? "Desant…" : "Afegeix"}</button></div>
           </div>
         </Sheet>
       )}

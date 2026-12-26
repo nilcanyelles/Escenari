@@ -50,7 +50,7 @@ export default function UnavailabilityButton({ defaultDate }: { defaultDate?: st
 
   return (
     <>
-      <button type="button" className="btn-outline" onClick={openModal}>+ No disponible</button>
+      <button type="button" className="btn-outline" onClick={openModal} data-help="no-disponible-obre">+ No disponible</button>
 
       {open && portal(
         <div className="modal-overlay" onClick={() => !busy && setOpen(false)}>
@@ -63,12 +63,12 @@ export default function UnavailabilityButton({ defaultDate }: { defaultDate?: st
               <div className="t-dim" style={{ fontSize: 12.5, lineHeight: 1.45, marginTop: -6 }}>
                 Els esdeveniments de no disponibilitat poden ser altres compromisos que tinguis fora del grup, com altres bolos o vacances. Si els administradors del grup et convoquen en una franja on no estàs disponible, els hi apareixerà un missatge d&apos;advertència.
               </div>
-              <div>
+              <div data-help="no-disponible-titol">
                 <label className="form-label">Títol</label>
                 <input className="field-input form-field" placeholder="Vacances" value={title} onChange={(e) => setTitle(e.target.value)} />
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                <div>
+                <div data-help="no-disponible-inici">
                   <label className="form-label">Data d&apos;inici</label>
                   <InlineDatePicker value={startDate} onChange={(v) => { setStartDate(v); if (endDate < v) setEndDate(v); }} today={todayStr} title="Data d'inici" />
                 </div>
@@ -85,7 +85,7 @@ export default function UnavailabilityButton({ defaultDate }: { defaultDate?: st
                 </div>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                <div>
+                <div data-help="no-disponible-fi">
                   <label className="form-label">Data de finalització</label>
                   <InlineDatePicker value={endDate} onChange={setEndDate} today={todayStr} minDate={startDate} title="Data de finalització" />
                 </div>
@@ -104,7 +104,7 @@ export default function UnavailabilityButton({ defaultDate }: { defaultDate?: st
               <div className="modal-actions">
                 <div className="spacer"></div>
                 <button className="btn-outline" onClick={() => setOpen(false)}>Cancel·la</button>
-                <button className="btn-save" disabled={busy} onClick={handleCreate}>{busy ? "Creant…" : "Marca-ho"}</button>
+                <button className="btn-save" disabled={busy} onClick={handleCreate} data-help="no-disponible-desa">{busy ? "Creant…" : "Marca-ho"}</button>
               </div>
             </div>
           </div>
