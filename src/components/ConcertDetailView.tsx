@@ -15,6 +15,7 @@ import { bandColor, personPhotoDataUri, instrumentsFor } from "@/lib/tags";
 import { instrumentIconKey } from "@/lib/instruments";
 import { InstrumentIcon } from "@/components/InstrumentPicker";
 import FormationEditor from "@/components/FormationEditor";
+import FormationCallup from "@/components/FormationCallup";
 import { InfoButton, type InfoRow } from "@/components/ShareBits";
 import { normalizeRouteSheet, rsCompletionPercent, rsSectionChecks, venuePointOf, type RouteSheet, type RouteSheetDefaults, type VenuePoint } from "@/lib/route-sheet";
 import { normalize } from "@/lib/text";
@@ -250,47 +251,6 @@ function FormationSelect({ value, formations, onChange }: { value: string; forma
           {formations.map((f) => (
             <button key={f.id} type="button" className="cd-dropdown-item" onClick={() => { onChange(f.id); setOpen(false); }}>
               {f.preferred ? "★ " : ""}{f.name}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// Mateixa idea per a la casella de suplent: escriure hi filtra la llista de
-// confiança del grup, i la tria surt sempre a sota, amb l'amplada de la
-// casella — no el "datalist" natiu, que cada navegador el posiciona com vol.
-function BackupSuggestInput({ value, backups, placeholder, onCommit }: { value: string; backups: { name: string }[]; placeholder: string; onCommit: (v: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const [text, setText] = useState(value);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => setText(value), [value]);
-  useEffect(() => {
-    function onDocClick(e: MouseEvent) { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); }
-    document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
-  }, []);
-  const filtered = backups.filter((b) => normalize(b.name).includes(normalize(text)));
-  return (
-    <div ref={ref} className="cd-dropdown">
-      <input
-        className="cd-formation-slot-input"
-        value={text} placeholder={placeholder}
-        onFocus={() => setOpen(true)}
-        onClick={(e) => { e.stopPropagation(); setOpen(true); }}
-        onChange={(e) => { setText(e.target.value); setOpen(true); }}
-        onBlur={() => { onCommit(text.trim()); setOpen(false); }}
-        onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-      />
-      {open && filtered.length > 0 && (
-        <div className="cd-dropdown-menu">
-          {filtered.map((b) => (
-            <button
-              key={b.name} type="button" className="cd-dropdown-item"
-              onMouseDown={(e) => { e.preventDefault(); setText(b.name); onCommit(b.name); setOpen(false); }}
-            >
-              {b.name}
             </button>
           ))}
         </div>
@@ -813,30 +773,32 @@ export default function ConcertDetailView({
 
   // Triar una formació nova sempre comença sense ningú assignat — qui toca
   // cada plaça es tria a mà, clicant l'instrument il·luminat a la llista de
-  // músics de sota (vegeu assignSlot), o d'un sol cop amb "Assignació
-  // automàtica" (vegeu fillEmptySlots).
+  // músics de sota (vegeu assignSlot), a l'escenari pintat (FormationCallup) o
+  // d'un sol cop amb "Omple" (vegeu fillEmptySlots).
   function setFormation(id: string | null) {
     commitFormation(id, {});
   }
-  // Botó "Assignació automàtica": només omple les places que encara estan
+  // Botó "Omple": només omple les places que encara estan
   // buides (mai toca ni treu les que ja s'havien assignat a mà) amb qui ja
   // ha confirmat ("Sí") i toca aquell instrument — si dues persones
   // confirmades el toquen, la primera (per ordre de la llista) se'n queda
   // la plaça. Un cop fet, tant els músics assignats automàticament com els
   // que ja hi havia es poden tornar a treure o canviar a mà igualment.
-  function fillEmptySlots() {
+  function fillEmptySlots(): number {
     const f = formationId ? formations.find((x) => x.id === formationId) : null;
-    if (!f) return;
+    if (!f) return 0;
     const next = { ...formationAssignments };
     const used = new Set(Object.values(next).map((n) => normalize(n)));
+    let filled = 0;
     f.slots.forEach((s) => {
       if (next[s.id]) return;
       const person = members.find((m) =>
         attendance[m.name] === "yes" && !used.has(normalize(m.name)) && instrumentsFor(m).some((i) => i.toLowerCase() === s.instrument.toLowerCase())
       );
-      if (person) { next[s.id] = person.name; used.add(normalize(person.name)); }
+      if (person) { next[s.id] = person.name; used.add(normalize(person.name)); filled++; }
     });
-    commitFormation(formationId, next);
+    if (filled) commitFormation(formationId, next);
+    return filled;
   }
   // Clicar l'instrument il·luminat d'un músic l'assigna a la primera plaça
   // lliure d'aquell instrument (traient-lo abans de qualsevol altra plaça
@@ -851,14 +813,6 @@ export default function ConcertDetailView({
       const openSlot = f.slots.find((s) => s.instrument.toLowerCase() === instrument.toLowerCase() && !next[s.id]);
       if (openSlot) next[openSlot.id] = personName;
     }
-    commitFormation(formationId, next);
-  }
-  // Una plaça que es queda buida (ningú confirmat que toqui aquell
-  // instrument) es pot omplir directament amb un suplent escrit a la pròpia
-  // casella — independent dels membres del grup.
-  function setSlotSubstitute(slotId: string, name: string) {
-    const next = { ...formationAssignments };
-    if (name) next[slotId] = name; else delete next[slotId];
     commitFormation(formationId, next);
   }
   function setContactField(field: keyof Concert["contact"], v: string) {
@@ -1434,43 +1388,14 @@ export default function ConcertDetailView({
             {activeFormation && <span className="cd-fsec-count cd-when-folded">{activeFormation.name}</span>}
           </div>
           <div className="cd-fbox cd-formation-picker" data-help="bolo-formacio">
-            <div className="cd-formation-pick">
-              <FormationSelect value={formationId || ""} formations={formations} onChange={(id) => setFormation(id || null)} />
-              {formationId && <button type="button" className="btn-outline cd-head-btn" onClick={fillEmptySlots}>Assignació automàtica</button>}
-            </div>
-            {formationId && (() => {
-              const f = formations.find((x) => x.id === formationId);
-              if (!f) return null;
-              return (
-                <div className="cd-formation-slots-row">
-                  {f.slots.map((s) => {
-                    const assignedName = formationAssignments[s.id];
-                    return (
-                      <div key={s.id} className="cd-formation-slot-card">
-                        <span className="cd-formation-slot-instrument">
-                          <InstrumentIcon name={s.instrument} icon={instrumentIconKey(s.instrument)} size={30} />
-                          {s.instrument}
-                        </span>
-                        <div className={"cd-formation-slot-namebox" + (assignedName ? "" : " empty")}>
-                          {assignedName ? (
-                            <>
-                              <img className="member-photo" src={photosByName[normalize(assignedName)] ? `/api/file/${photosByName[normalize(assignedName)]}` : personPhotoDataUri(assignedName)} alt="" />
-                              <span className="cd-wide-only">{assignedName}</span><span className="cd-narrow-only" title={assignedName}>{callupName(assignedName)}</span>
-                              <button type="button" className="cd-formation-slot-clear" title="Buida la plaça" onClick={(e) => { e.stopPropagation(); setSlotSubstitute(s.id, ""); }}>✕</button>
-                            </>
-                          ) : (
-                            <BackupSuggestInput
-                              value="" backups={backups} placeholder="Assigna un suplent…"
-                              onCommit={(v) => { if (v) setSlotSubstitute(s.id, v); }}
-                            />
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              );
-            })()}
+            {activeFormation ? (
+              <FormationCallup
+                head={<FormationSelect value={formationId || ""} formations={formations} onChange={(id) => setFormation(id || null)} />}
+                formation={activeFormation} assignments={formationAssignments} members={members} crew={crew} backups={backups}
+                attendance={attendance} substitutes={substitutes} substituteConfirmed={substituteConfirmed} isOut={isOut} shortName={callupName} counts={callup}
+                onAssign={(next) => commitFormation(formationId, next)} onFill={fillEmptySlots} onCrew={setPersonOpen} onBack={(name) => setExcludedFor(name, false)}
+              />
+            ) : <div className="fc-head"><FormationSelect value={formationId || ""} formations={formations} onChange={(id) => setFormation(id || null)} /></div>}
           </div>
           </section>
         )}
