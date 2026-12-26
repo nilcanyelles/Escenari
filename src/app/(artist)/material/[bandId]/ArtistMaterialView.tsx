@@ -15,27 +15,22 @@ export default function ArtistMaterialView({ band, riders, setlists, songs, canR
   canRiders: boolean;
   canSetlists: boolean;
 }) {
-  const [tab, setTab] = useState<"riders" | "setlists">("riders");
+  const [tab, setTab] = useState<"riders" | "setlists">(canRiders ? "riders" : "setlists");
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
         <div className="artist-section-title" style={{ margin: 0 }}>{band.name} — material</div>
         <BackLink href="/els-meus-grups">Els meus grups</BackLink>
       </div>
-      <div className="stats-tabs" style={{ alignSelf: "flex-start" }}>
+      {canRiders && canSetlists && <div className="stats-tabs" style={{ alignSelf: "flex-start" }}>
         <button className={"stats-tab" + (tab === "riders" ? " active" : "")} onClick={() => setTab("riders")}>Riders</button>
         <button className={"stats-tab" + (tab === "setlists" ? " active" : "")} onClick={() => setTab("setlists")}>Setlists</button>
-      </div>
-      {!canRiders && !canSetlists && (
-        <div className="t-dim" style={{ fontSize: 13 }}>
-          Pots consultar i compartir el material del grup. Per editar-lo, demana accés al gestor.
-        </div>
-      )}
+      </div>}
       {tab === "riders" && (
-        <RidersPanel band={band} riders={riders} linkedMembers={[]} editors={[]} canEdit={canRiders} isManager={false} />
+        <RidersPanel band={band} riders={riders} canEdit />
       )}
       {tab === "setlists" && (
-        <SetlistsPanel band={band} setlists={setlists} linkedMembers={[]} editors={[]} canEdit={canSetlists} isManager={false} songs={songs} />
+        <SetlistsPanel band={band} setlists={setlists} canEdit songs={songs} />
       )}
     </div>
   );

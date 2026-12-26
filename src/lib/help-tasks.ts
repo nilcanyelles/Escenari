@@ -412,7 +412,7 @@ const GRUP: HelpTask[] = [
     section: "grup",
     who: "manager",
     route: "/grup",
-    summary: "Dins d'un grup, cada músic pot tenir permisos: «Admin» ho inclou tot; d'altres deixen editar esdeveniments, cançons, riders, setlists o veure els contactes. S'aplica a l'instant.",
+    summary: "Dins d'un grup, cada músic pot tenir permisos: «Admin» ho inclou tot; d'altres deixen editar esdeveniments, cançons, riders, setlists o veure els contactes. Les pestanyes que no té permeses no li surten, i «Permisos» només surt als admins. S'aplica a l'instant.",
     steps: [
       { text: "Prem «Permisos».", help: "grup-tab-permisos" },
       { text: "A la fila de la persona, prem la casella del permís (al mòbil, prem primer la persona).", help: "grup-permisos-taula" },

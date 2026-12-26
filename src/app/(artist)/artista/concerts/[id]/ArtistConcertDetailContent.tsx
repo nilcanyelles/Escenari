@@ -121,7 +121,7 @@ export default async function ArtistConcertDetailContent({ id }: { id: string })
   // Amb el permís "Contactes", o si qui mira és també de l'agència (ha triat
   // la vista de músic amb el mateix compte), suggereix els contactes de
   // l'agència en comptes de deixar el camp buit.
-  const canContacts = perms.contacts || profile.role === "manager";
+  const canContacts = perms.contacts || (profile.role === "manager" && profile.workspaceId === workspaceId);
 
   const [setlists, linkedMembers, raw, txs, teamPhotos, shareLinks, contacts, formations] = await Promise.all([
     band ? getSetlists(band.id) : Promise.resolve([]),

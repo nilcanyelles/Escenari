@@ -1,5 +1,5 @@
 // removeMembers: pot treure gent del grup (o passar-la a suplents);
-// perms: veu la pestanya Permisos i pot canviar els dels altres;
+// perms: canviar els permisos dels altres — va lligat a admin, no es dona a part;
 // admin: ho pot tot (vegeu memberPerms a perms.ts).
 export type MemberPerms = {
   songs: boolean; riders: boolean; setlists: boolean; members: boolean; events: boolean;

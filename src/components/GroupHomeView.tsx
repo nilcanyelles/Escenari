@@ -6,18 +6,18 @@ import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { Band, Concert } from "@/lib/types";
 import type { LinkedMember, BackupRequest } from "@/lib/group-data";
-import type { Rider, Setlist, BandEditor } from "@/lib/material-types";
-import type { Song, BandFile } from "@/lib/songs";
+import type { Rider, Setlist } from "@/lib/material-types";
+import type { Song } from "@/lib/songs";
 import { openBandPublicPageAction } from "@/app/g/actions";
 import { generateJoinCodeAction } from "@/app/(app)/grups/actions";
 import { leaveBandAction } from "@/app/(artist)/actions";
 import ConfirmDialog from "@/components/ConfirmDialog";
-import { memberPerms, DEFAULT_PERMS, ALL_PERMS } from "@/lib/perms";
+import { memberPerms, groupTabs, DEFAULT_PERMS, ALL_PERMS, type GroupTab } from "@/lib/perms";
 import type { MemberPerms, Vehicle, SocialStats, Formation, Contact } from "@/lib/types";
 import type { ContactInteraction } from "@/lib/contacts-data";
 import ContactesView from "@/components/ContactesView";
 import { normalizeRouteSheet, type RouteSheet } from "@/lib/route-sheet";
-import { GroupBar, GroupCards, GroupHero, GROUP_TABS, type GroupTab, type SectionCard } from "@/components/GroupHome";
+import { GroupBar, GroupCards, GroupHero, type SectionCard } from "@/components/GroupHome";
 import { songDurationSecs, formatTotalDuration, isFileRider } from "@/lib/material-types";
 import GroupAppearanceModal from "@/components/GroupAppearanceModal";
 import GroupPerms from "@/components/GroupPerms";
@@ -136,8 +136,8 @@ export function SetlistButton({ c, band, setlists, songs, canEdit, iconBtnClass 
 }
 // El resum de cada secció per a les fitxes de l'Inici. A Contactes surten
 // primer els de fora del grup: la gent del grup ja és a Equip.
-function sectionCards({ band, tabs, songs, setlists, riders, vehicles, contacts }: {
-  band: Band; tabs: GroupTab[]; songs: Song[]; setlists: Setlist[]; riders: Rider[]; vehicles: Vehicle[]; contacts: Contact[];
+function sectionCards({ band, can, songs, setlists, riders, vehicles, contacts }: {
+  band: Band; can: MemberPerms; songs: Song[]; setlists: Setlist[]; riders: Rider[]; vehicles: Vehicle[]; contacts: Contact[];
 }): SectionCard[] {
   const n = (x: number, one: string, many: string) => `${x} ${x === 1 ? one : many}`;
   const some = (...list: [number, string, string][]) => list.filter(([x]) => x > 0).map((a) => n(...a)); // els zeros no compten
@@ -147,15 +147,16 @@ function sectionCards({ band, tabs, songs, setlists, riders, vehicles, contacts 
   const admins = people.filter((p) => memberPerms(p).admin).length;
   const all: Partial<Record<GroupTab, Omit<SectionCard, "tab">>> = {
     cancons: {
-      short: songs.length || setlists.length ? `${songs.length} · ${n(setlists.length, "setlist", "setlists")}` : "Cap encara",
-      pills: some([songs.length, "cançó", "cançons"], [setlists.length, "setlist", "setlists"]),
+      short: (can.songs && songs.length ? [setlists.length ? String(songs.length) : n(songs.length, "cançó", "cançons")] : [])
+        .concat(setlists.length ? [n(setlists.length, "setlist", "setlists")] : []).join(" · ") || "Cap encara",
+      pills: some([can.songs ? songs.length : 0, "cançó", "cançons"], [setlists.length, "setlist", "setlists"]),
       rows: setlists.length
         ? setlists.slice(0, 2).map((l) => {
           const secs = l.songs.reduce((a, x) => a + songDurationSecs(x.duration), 0);
           return { t: l.name, s: n(l.songs.filter((x) => x.title.trim()).length, "cançó", "cançons") + (secs ? " · " + formatTotalDuration(secs) : "") };
         })
-        : songs.slice(0, 2).map((x) => ({ t: x.title, s: x.artist })),
-      empty: "Encara no hi ha cap cançó.",
+        : songs.slice(0, can.songs ? 2 : 0).map((x) => ({ t: x.title, s: x.artist })),
+      empty: can.songs ? "Encara no hi ha cap cançó." : "Encara no hi ha cap setlist.",
     },
     documents: {
       short: "Riders i vehicles",
@@ -178,10 +179,10 @@ function sectionCards({ band, tabs, songs, setlists, riders, vehicles, contacts 
       rows: [{ t: "Editar esdeveniments", s: allowed("events") }, { t: "Afegir gent", s: allowed("members") }],
     },
   };
-  return tabs.flatMap((tab) => (all[tab] ? [{ tab, ...all[tab]! }] : []));
+  return groupTabs(can).flatMap((tab) => (all[tab] ? [{ tab, ...all[tab]! }] : []));
 }
 
-export default function GroupHomeView({ band, allBands, concerts, linkedMembers, backupRequests, concertCountByPerson, riders, setlists, editors, songs, files, formations = [], contacts = [], contactInteractions = [], hiddenBandsByName = {}, photosByName = {}, igByName = {}, viewer = "manager", caps, myName = "", socialPrev = {}, agencyOwner = false }: {
+export default function GroupHomeView({ band, allBands, concerts, linkedMembers, backupRequests, concertCountByPerson, riders, setlists, songs, formations = [], contacts = [], contactInteractions = [], hiddenBandsByName = {}, photosByName = {}, viewer = "manager", caps, editsContacts = viewer === "manager", myName = "", socialPrev = {}, agencyOwner = false }: {
   band: Band;
   allBands: Band[];
   concerts: Concert[];
@@ -190,9 +191,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   concertCountByPerson: Record<string, number>;
   riders: Rider[];
   setlists: Setlist[];
-  editors: BandEditor[];
   songs: Song[];
-  files: BandFile[];
   formations?: Formation[];
   // Contactes de l'agència — vegeu el permís "Contactes".
   contacts?: Contact[];
@@ -201,9 +200,9 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   // normalitzat) — per filtrar els grups que es mostren a Contactes.
   hiddenBandsByName?: Record<string, string[]>;
   photosByName?: Record<string, string>;
-  igByName?: Record<string, string>;
   viewer?: "manager" | "artist";
   caps?: MemberPerms;
+  editsContacts?: boolean; // la llista de contactes és de tota l'agència: només la toca el gestor
   myName?: string;
   // Xifres de xarxes del mes passat (per als "+123 aquest mes" d'Inici).
   socialPrev?: Partial<SocialStats>;
@@ -240,7 +239,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   // La secció oberta viu a l'adreça (?tab=cancons): així el botó d'enrere del
   // mòbil torna a l'Inici i s'hi arriba des de l'editor d'una cançó. Una secció
   // que qui mira no pot veure es queda a l'Inici.
-  const tabs = (Object.keys(GROUP_TABS) as GroupTab[]).filter((t) => (t !== "contactes" || can.contacts) && (t !== "permisos" || isMgr || can.perms));
+  const tabs = groupTabs(can);
   const tab: GroupTab = tabs.find((t) => t === searchParams.get("tab")) || "inici";
   const fromHome = useRef(false); // s'hi ha entrat des de l'Inici: tancar-la és tirar enrere
   function openTab(t: GroupTab) {
@@ -303,7 +302,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   }, [tab]);
 
   const head = { band, onShare: sharePublicPage, sharing: shareBusy, onEdit: isAdminLike ? () => setEditOpen(true) : undefined };
-  const cards = tab === "inici" ? sectionCards({ band, tabs, songs, setlists, riders, vehicles: band.vehicles || [], contacts: bandContacts }) : [];
+  const cards = tab === "inici" ? sectionCards({ band, can, songs, setlists, riders, vehicles: band.vehicles || [], contacts: bandContacts }) : [];
 
   return (
     <div className="glow" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
@@ -316,31 +315,31 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
             band={band} photosByName={photosByName} backups={band.backups?.length || 0} onOpen={openTab} cards={cards}
             pending={isAdminLike ? openRequests.reduce((n, r) => n + r.applications.filter((a) => a.status === "pendent").length, 0) : 0}
             invite={isAdminLike ? { copied: joinCopied, run: invite } : undefined}
-            socialPrev={socialPrev} socialsHref={isMgr ? "/grup/xarxes" : undefined}
+            socialPrev={socialPrev} socialsHref={isMgr ? "/grup/xarxes" : undefined} editsSocials={isAdminLike}
           />
         </>
       ) : <GroupBar {...head} tabs={tabs} tab={tab} onOpen={openTab} />}
 
       {tab === "cancons" && (
         <div className="gs gs-cols">
-          <SongsPanel band={band} songs={songs} canEdit={can.songs} />
-          <SetlistsPanel band={band} setlists={setlists} linkedMembers={linkedMembers} editors={editors} canEdit={can.setlists} isManager={isAdminLike} songs={songs} concerts={concerts} />
+          {can.songs && <SongsPanel band={band} songs={songs} canEdit />}
+          {can.setlists && <SetlistsPanel band={band} setlists={setlists} canEdit songs={songs} concerts={concerts} />}
         </div>
       )}
 
       {tab === "documents" && (
         <div className="gs gs-cols">
-          <RidersPanel band={band} riders={riders} linkedMembers={linkedMembers} editors={editors} canEdit={can.riders} isManager={isAdminLike} />
-          <GroupVehicles band={band} canEdit={can.members} />
+          <RidersPanel band={band} riders={riders} canEdit />
+          <GroupVehicles band={band} canEdit={isAdminLike} />
         </div>
       )}
 
-      {tab === "permisos" && (isMgr || can.perms) && (
-        <GroupPerms band={band} photosByName={photosByName} linkedNames={linkedNameSet} isManager={isAdminLike} myName={myName} />
+      {tab === "permisos" && (
+        <GroupPerms band={band} photosByName={photosByName} linkedNames={linkedNameSet} isManager={isMgr} myName={myName} />
       )}
 
-      {tab === "contactes" && can.contacts && (
-        <ContactesView contacts={bandContacts} allBands={allBands} concertCountByPerson={concertCountByPerson} interactions={contactInteractions} hiddenBandsByName={hiddenBandsByName} embedded />
+      {tab === "contactes" && (
+        <ContactesView canEdit={editsContacts} contacts={bandContacts} allBands={allBands} concertCountByPerson={concertCountByPerson} interactions={contactInteractions} hiddenBandsByName={hiddenBandsByName} embedded />
       )}
 
       {tab === "equip" && (

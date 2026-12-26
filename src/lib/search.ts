@@ -2,11 +2,9 @@ import "server-only";
 import { db } from "./db";
 import { getProfile, hasBandMembership } from "./current-user";
 import { getViewMode } from "./view-mode";
-import { memberPerms } from "./perms";
-import { normalize } from "./text";
+import { permsByBand } from "./band-access";
 import { bareEvent } from "./event-kind";
 import { capitalize, formatDate, formatDateWeekdayAbbr } from "./format";
-import type { Person } from "./types";
 
 // La cerca general de la capçalera (Ctrl+K, /api/cerca): una sola consulta de
 // només lectura quan algú escriu, i només el que aquell usuari pot veure a
@@ -34,7 +32,7 @@ export type SearchWho =
   | { view: "manager"; clerkUserId: string; workspaceId: string; visibleBandIds: string[] | null }
   // Àrea de músic: els seus grups surten de band_members a la mateixa
   // consulta; aquí només hi ha el que depèn dels permisos de cada grup.
-  | { view: "artist"; clerkUserId: string; seeAllBandIds: string[]; contactsWorkspaceId: string | null };
+  | { view: "artist"; clerkUserId: string; seeAllBandIds: string[]; songsBandIds: string[]; contactsWorkspaceId: string | null };
 
 // Quina àrea veu qui busca, com decideixen requireManager / requireArtist,
 // però sense redirigir: sense perfil (o sense nom d'usuari) no hi ha cerca.
@@ -54,36 +52,18 @@ export async function currentSearchWho(): Promise<SearchWho | null> {
       visibleBandIds: profile.viewAllGroups ? null : profile.assignedBandIds,
     };
   }
-  // Els permisos del músic a cada grup (memberPerms, com getArtistConcertsFull
-  // i /artista/contactes): "Veure tots els esdeveniments" i "Contactes".
-  const { rows } = await db().query(
-    `select b.id, b.workspace_id, b.members, b.crew, bm.member_name
-     from band_members bm join bands b on b.id = bm.band_id
-     where bm.clerk_user_id = $1
-     order by b.name`,
-    [profile.clerkUserId],
-  );
-  const groups = rows.map((r) => ({
-    id: r.id as string,
-    workspaceId: r.workspace_id as string,
-    perms: memberPerms(personNamed(r.members, r.crew, r.member_name)),
-  }));
-  // Com /artista/contactes: amb el permís a algun grup (o si també és
-  // gestor), els contactes del workspace del primer grup.
-  const contacts = groups.length > 0 && (profile.role === "manager" || groups.some((g) => g.perms.contacts));
+  // Els permisos del músic a cada grup, els mateixos que decideixen quines
+  // pestanyes hi veu: "Veure tots els esdeveniments", "Cançons" i "Contactes".
+  const groups = Object.entries(await permsByBand(profile.clerkUserId)).map(([id, g]) => ({ id, ...g }));
+  // Els contactes, com /artista/contactes: els de l'agència del grup on té el
+  // permís (mai els d'una altra on també toqui); si també és gestor, els seus.
   return {
     view: "artist",
     clerkUserId: profile.clerkUserId,
     seeAllBandIds: groups.filter((g) => g.perms.seeAllEvents).map((g) => g.id),
-    contactsWorkspaceId: contacts ? groups[0].workspaceId : null,
+    songsBandIds: groups.filter((g) => g.perms.songs).map((g) => g.id),
+    contactsWorkspaceId: groups.length > 0 && profile.role === "manager" ? profile.workspaceId : groups.find((g) => g.perms.contacts)?.workspaceId ?? null,
   };
-}
-
-// Músic o crew amb aquest nom (primer els músics), com permsForMember.
-function personNamed(members: unknown, crew: unknown, name: string): Person | null {
-  const n = normalize(name);
-  const people = [...(Array.isArray(members) ? members : []), ...(Array.isArray(crew) ? crew : [])] as Person[];
-  return people.find((p) => normalize(p?.name || "") === n) || null;
 }
 
 // ── Text ──────────────────────────────────────────────────────────────────
@@ -208,7 +188,8 @@ union all
  order by 3 limit ${LIMIT.factura})`;
 
 // Músic: els grups de band_members ($4), $5 els grups on té "Veure tots els
-// esdeveniments", $6 el workspace dels contactes (null = no en veu). Els
+// esdeveniments", $6 el workspace dels contactes (null = no en veu) i $7 els
+// grups on té "Cançons" (els altres no hi ensenyen el repertori). Els
 // esdeveniments, amb la convocatòria de getArtistConcertsFull (la mateixa que
 // comprova la fitxa); només pels camps que la seva fitxa li ensenya.
 const ARTIST_SQL = `
@@ -218,7 +199,7 @@ with mb as (
   where bm.clerk_user_id = $4
 ),
 my_songs as (
-  select s.id, s.title, s.artist, s.band_id from songs s join mb on mb.id = s.band_id
+  select s.id, s.title, s.artist, s.band_id from songs s join mb on mb.id = s.band_id where s.band_id = any($7::text[])
   union all
   select s.id, s.title, s.artist, s.band_id from songs s where s.band_id is null and s.owner_clerk_user_id = $4
 ),
@@ -255,7 +236,7 @@ export async function searchAll(q: string, who: SearchWho): Promise<Found[]> {
   if (!words.length) return [];
   const { rows } = who.view === "manager"
     ? await db().query(MANAGER_SQL, [words, FOLD_FROM, FOLD_TO, who.clerkUserId, who.workspaceId, who.visibleBandIds])
-    : await db().query(ARTIST_SQL, [words, FOLD_FROM, FOLD_TO, who.clerkUserId, who.seeAllBandIds, who.contactsWorkspaceId]);
+    : await db().query(ARTIST_SQL, [words, FOLD_FROM, FOLD_TO, who.clerkUserId, who.seeAllBandIds, who.contactsWorkspaceId, who.songsBandIds]);
   return (rows as Row[])
     .sort((x, y) => ORDER.indexOf(x.kind) - ORDER.indexOf(y.kind) || Number(x.n) - Number(y.n))
     .map((r) => toFound(r, who.view));

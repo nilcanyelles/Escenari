@@ -3,18 +3,19 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import Icon, { type IconName } from "@/components/Icon";
-import { InstagramIcon, YoutubeIcon, TiktokIcon, SpotifyIcon } from "@/components/SocialIcons";
+import SocialConnect from "@/components/SocialConnect";
+import { NET_ICON } from "@/components/SocialIcons";
 import { logoBounds, logoPlate, logoRatio, type LogoPlate } from "@/lib/logo";
 import { bandColor, bandPhotoDataUri, instrumentsFor, personPhotoDataUriColored } from "@/lib/tags";
 import { FOLLOWERS_KEY, PLATFORM_META, SOCIAL_PLATFORMS, formatCompact, formatHeroNumber, formatNumber, isTracked } from "@/lib/social-history";
 import { normalize } from "@/lib/text";
+import type { GroupTab } from "@/lib/perms";
 import type { Band, SocialPlatform, SocialStats } from "@/lib/types";
 
 // La primera pantalla de la pestanya Grup: la capçalera de cartell (portada de
 // banda a banda i el logo gran al mig), una fitxa per secció i les xarxes. En
 // obrir una secció, la capçalera es queda en una línia amb les icones de totes.
 
-export type GroupTab = "inici" | "equip" | "cancons" | "documents" | "contactes" | "permisos";
 export const GROUP_TABS: Record<GroupTab, { label: string; icon: IconName; hue: number }> = {
   inici: { label: "Inici", icon: "home", hue: 330 },
   equip: { label: "Equip", icon: "users", hue: 290 },
@@ -160,11 +161,10 @@ function CardHead({ tab, short, pills, children }: { tab: GroupTab; short: strin
 
 const SHOWN = 8; // les cares que surten a la fitxa d'Equip
 const NET_HUE: Record<SocialPlatform, number> = { instagram: 0, tiktok: 200, spotify: 150, youtube: 27 };
-const NET_ICON: Record<SocialPlatform, ReactNode> = { instagram: <InstagramIcon />, tiktok: <TiktokIcon />, spotify: <SpotifyIcon />, youtube: <YoutubeIcon /> };
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const signed = (n: number) => (n > 0 ? "+" : "−") + formatNumber(Math.abs(n));
 
-export function GroupCards({ band, photosByName, backups, pending, cards, onOpen, invite, socialPrev, socialsHref }: {
+export function GroupCards({ band, photosByName, backups, pending, cards, onOpen, invite, socialPrev, socialsHref, editsSocials }: {
   band: Band;
   photosByName: Record<string, string>;
   backups: number;
@@ -173,8 +173,10 @@ export function GroupCards({ band, photosByName, backups, pending, cards, onOpen
   onOpen: (t: GroupTab) => void;
   invite?: { copied: boolean; run: () => void };
   socialPrev: Partial<SocialStats>;
-  socialsHref?: string; // la pàgina de xarxes, només per a qui les pot gestionar
+  socialsHref?: string; // la pàgina amb l'evolució de cada xarxa, només per al gestor
+  editsSocials?: boolean;
 }) {
+  const [connecting, setConnecting] = useState(false);
   const c1 = band.color1 || bandColor(band.id).color, c2 = band.color2 || bandColor(band.id + "x").color;
   const people = band.members.slice(0, SHOWN), more = band.members.length - people.length;
   const team = [...(band.members.length ? [count(band.members.length, "músic", "músics")] : []), ...(band.crew.length ? [`${band.crew.length} crew`] : []), ...(backups ? [count(backups, "suplent", "suplents")] : [])];
@@ -235,9 +237,17 @@ export function GroupCards({ band, photosByName, backups, pending, cards, onOpen
           <span>Xarxes socials</span>
           {followers > 0 && <span className="gr-pill" style={hue(330)} title={formatNumber(followers)}>{formatHeroNumber(followers)} seguidors</span>}
           {month !== 0 && <span className="gr-pill" style={hue(month > 0 ? 155 : 25)}>{signed(month)} aquest mes</span>}
+          {editsSocials && nets.length > 0 && (
+            <button type="button" className="gr-btn sc-edit" onClick={() => setConnecting(true)} aria-label="Connecta o canvia les xarxes" title="Connecta o canvia les xarxes"><Icon name={nets.length < SOCIAL_PLATFORMS.length ? "plus" : "pencil"} size={17} /></button>
+          )}
         </div>
-        {nets.length === 0 && (socialsHref
-          ? <Link href={socialsHref} className="gr-card gr-net-none" style={hue(330)}><span className="gr-ic"><Icon name="link" size={18} /></span>Connecta les xarxes del grup</Link>
+        {nets.length === 0 && (editsSocials
+          ? (
+            <button type="button" className="gr-card gr-net-none sc-start" style={hue(330)} onClick={() => setConnecting(true)}>
+              <span className="sc-icons" aria-hidden="true">{SOCIAL_PLATFORMS.map((p) => <span key={p} className="bento-social-icon" style={{ background: PLATFORM_META[p].gradient }}>{NET_ICON[p]}</span>)}</span>
+              <span className="gr-pill"><Icon name="plus" size={15} />Connecta les xarxes</span>
+            </button>
+          )
           : <div className="gr-card gr-net-none" style={hue(330)}>El grup encara no té cap xarxa connectada.</div>)}
         <div className="gr-net-list">
           {nets.map((p) => {
@@ -258,6 +268,7 @@ export function GroupCards({ band, photosByName, backups, pending, cards, onOpen
           })}
         </div>
       </section>
+      {connecting && <SocialConnect band={band} onClose={() => setConnecting(false)} />}
     </div>
   );
 }

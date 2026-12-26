@@ -14,7 +14,7 @@ import { GsBtn, GsEmpty, GsHead } from "@/components/GroupParts";
 
 // Historial d'interaccions amb contactes + seguiments programats: no perdis
 // mai un "truca'ls d'aquí a dues setmanes".
-export default function ContactFollowups({ contacts, interactions }: { contacts: Contact[]; interactions: ContactInteraction[] }) {
+export default function ContactFollowups({ contacts, interactions, canEdit = true }: { contacts: Contact[]; interactions: ContactInteraction[]; canEdit?: boolean }) {
   const router = useRouter();
   const [formOpen, setFormOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -40,19 +40,20 @@ export default function ContactFollowups({ contacts, interactions }: { contacts:
         <b><span>{byId[i.contactId]?.name || "—"}</span></b>
         <small>{[formatDate(i.nextDate!), i.nextNote || i.note].filter(Boolean).join(" · ")}</small>
       </div>
-      <GsBtn icon="check" label="Fet" text="Fet" look="tint" style={{ "--hue": 155 } as React.CSSProperties} onClick={async () => { await markInteractionDoneAction(i.id, true); router.refresh(); }} />
+      {canEdit && <GsBtn icon="check" label="Fet" text="Fet" look="tint" style={{ "--hue": 155 } as React.CSSProperties} onClick={async () => { await markInteractionDoneAction(i.id, true); router.refresh(); }} />}
     </div>
   );
 
+  if (!canEdit && !interactions.length) return null;
   return (
     <section>
       <GsHead title="Seguiments" n={due.length + upcoming.length}>
         {interactions.length > 0 && <GsBtn icon="clock" label="Historial d'un contacte" onClick={() => setHistoryOpen(true)} />}
-        <GsBtn icon="plus" label="Apunta una trucada o un correu" look="tint" onClick={() => setFormOpen(true)} />
+        {canEdit && <GsBtn icon="plus" label="Apunta una trucada o un correu" look="tint" onClick={() => setFormOpen(true)} />}
       </GsHead>
       {due.length || upcoming.length
         ? <div className="gs-list wide">{due.map((i) => row(i, true))}{upcoming.map((i) => row(i, false))}</div>
-        : <GsEmpty icon="phone">Apunta una trucada i quan els has de tornar a dir res</GsEmpty>}
+        : <GsEmpty icon="phone">{canEdit ? "Apunta una trucada i quan els has de tornar a dir res" : "Cap trucada pendent"}</GsEmpty>}
 
       {formOpen && (
         <Sheet alone title="Apunta una conversa" onClose={() => { if (!saving) setFormOpen(false); }}>
@@ -96,7 +97,7 @@ export default function ContactFollowups({ contacts, interactions }: { contacts:
                   <b><span>{formatDate(i.date)}</span></b>
                   <small>{i.note || "—"}{i.nextDate ? ` → ${formatDate(i.nextDate)}${i.done ? " (fet)" : ""}` : ""}</small>
                 </div>
-                <GsBtn icon="trash" label="Elimina-ho" look="danger" onClick={async () => { await deleteInteractionAction(i.id); router.refresh(); }} />
+                {canEdit && <GsBtn icon="trash" label="Elimina-ho" look="danger" onClick={async () => { await deleteInteractionAction(i.id); router.refresh(); }} />}
               </div>
             ))}
           </div>

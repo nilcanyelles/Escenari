@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
+import { permsByBand } from "@/lib/band-access";
 import { getProfile } from "@/lib/current-user";
 import { getSongs, getPersonalSongs } from "@/lib/songs";
 import PerformView, { type PerformSong } from "./PerformView";
@@ -24,16 +25,15 @@ export default async function PerformPage({ params, searchParams }: {
   )).rows[0];
   if (!sl) notFound();
 
-  let allowed: boolean;
+  let allowed: boolean, seesSetlists = true;
   if (!sl.band_id) {
     allowed = sl.owner_clerk_user_id === profile.clerkUserId;
   } else {
     allowed = profile.role === "manager" && profile.workspaceId === sl.band_ws;
     if (!allowed) {
-      const member = (await db().query(
-        "select 1 from band_members where band_id=$1 and clerk_user_id=$2", [sl.band_id, profile.clerkUserId]
-      )).rows[0];
-      allowed = !!member;
+      const mine = (await permsByBand(profile.clerkUserId))[sl.band_id];
+      allowed = !!mine;
+      seesSetlists = !!mine?.perms.setlists;
     }
   }
   if (!allowed) notFound();
@@ -82,7 +82,8 @@ export default async function PerformPage({ params, searchParams }: {
     if (c) { concertId = c.id; highlights = c.setlist_highlights || {}; }
   }
 
-  const backHref = !sl.band_id ? "/artista/biblioteca" : profile.role === "manager" ? "/grup" : `/material/${sl.band_id}`;
+  const backHref = !sl.band_id ? "/artista/biblioteca" : profile.role === "manager" ? "/grup"
+    : seesSetlists ? `/material/${sl.band_id}` : concertId ? `/artista/concerts/${concertId}` : "/artista/agenda";
   return (
     <PerformView
       name={sl.name} bandName={sl.band_name || "Les meves cançons"} songs={songs} backHref={backHref}

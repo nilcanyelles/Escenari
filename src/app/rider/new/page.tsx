@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { getProfile } from "@/lib/current-user";
+import { requireBandAccess } from "@/lib/band-access";
 import { emptyRiderContent } from "@/lib/material-types";
 import { getBands, getContacts } from "@/lib/data";
 import RiderStudio from "@/components/RiderStudio";
@@ -19,20 +20,16 @@ export default async function NewRiderPage({ searchParams }: { searchParams: Pro
   const band = (await db().query("select id, name, workspace_id from bands where id=$1", [bandId])).rows[0];
   if (!band) notFound();
 
-  let allowed = false;
-  let backHref = "/grup?tab=documents";
-  if (profile.role === "manager" && profile.workspaceId === band.workspace_id) {
-    allowed = true;
-  } else if (profile.role === "artist") {
-    const editor = (await db().query(
-      "select 1 from band_editors where band_id=$1 and clerk_user_id=$2 and can_riders",
-      [band.id, profile.clerkUserId]
-    )).rows[0];
-    if (editor) { allowed = true; backHref = `/material/${band.id}`; }
-  }
-  if (!allowed) notFound();
+  const manager = profile.role === "manager" && profile.workspaceId === band.workspace_id;
+  const access = manager ? null : await requireBandAccess(band.id, "riders").catch(() => null);
+  if (!manager && !access) notFound();
+  const backHref = manager ? "/grup?tab=documents" : "/artista/grup?tab=documents";
 
-  const [bands, agencyContacts] = await Promise.all([getBands(band.workspace_id), getContacts(band.workspace_id)]);
+  const [bands, agencyContacts] = await Promise.all([
+    getBands(band.workspace_id),
+    // Els contactes de l'agència, només a qui els pot veure.
+    manager || access?.perms.contacts ? getContacts(band.workspace_id) : [],
+  ]);
   const bandFull = bands.find((b) => b.id === band.id);
 
   return (

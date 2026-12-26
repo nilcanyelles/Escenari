@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireManagerAction } from "@/lib/current-user";
 import { requireBandAccess } from "@/lib/band-access";
 import { normalize } from "@/lib/text";
+import { PERM_LABELS } from "@/lib/perms";
 import type { MemberPerms, Vehicle, SocialLinks, Person } from "@/lib/types";
 import { uploadFileBlob } from "@/lib/blob-storage";
 import { instrumentsFor } from "@/lib/tags";
@@ -243,17 +244,18 @@ export async function isPersonLinkedAction(name: string): Promise<boolean> {
 // La persona pot ser tant un músic com de l'equip tècnic — es busca a
 // totes dues llistes i s'actualitza la que la tingui (mai cal saber-ho
 // d'entrada des d'on es truca).
-// Gestor, o membre amb el permís "Permisos" — que pot canviar els dels
-// altres, mai els seus (si no, es donaria tots els permisos a si mateix).
+// Gestor o admin del grup. Un admin pot canviar els dels altres, mai els
+// seus: si es tragués l'Admin sense voler, ja no hi podria tornar a entrar.
 export async function setMemberPermAction(bandId: string, memberName: string, key: keyof MemberPerms, on: boolean) {
-  const access = await requireBandAccess(bandId, "perms");
-  if (!access.isManager && normalize(access.memberName) === normalize(memberName) && !access.perms.admin) {
+  const access = await requireBandAccess(bandId, "admin");
+  if (!access.isManager && normalize(access.memberName) === normalize(memberName)) {
     throw new Error("No pots canviar els teus propis permisos");
   }
+  if (!PERM_LABELS.some((l) => l.key === key)) throw new Error("Aquest permís no existeix");
   const band = (await db().query("select members, crew from bands where id=$1", [bandId])).rows[0];
   if (!band) throw new Error("Grup no trobat");
   const setPerm = (list: { name: string; perms?: Partial<MemberPerms> }[]) =>
-    list.map((m) => (normalize(m.name) !== normalize(memberName) ? m : { ...m, perms: { ...(m.perms || {}), [key]: on } }));
+    list.map((m) => (normalize(m.name) !== normalize(memberName) ? m : { ...m, perms: { ...(m.perms || {}), [key]: !!on } }));
   const members = setPerm(band.members || []);
   const crew = setPerm(band.crew || []);
   await db().query("update bands set members=$1, crew=$2 where id=$3", [JSON.stringify(members), JSON.stringify(crew), bandId]);

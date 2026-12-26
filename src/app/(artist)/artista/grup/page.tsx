@@ -6,13 +6,12 @@ import { getArtistBandsFull, getArtistConcertsFull } from "@/lib/artist-data";
 import { getContacts } from "@/lib/data";
 import { getContactInteractions } from "@/lib/contacts-data";
 import { getLinkedMembers, getBackupRequests } from "@/lib/group-data";
-import { getRiders, getSetlists, getBandEditors } from "@/lib/material-data";
+import { getRiders, getSetlists } from "@/lib/material-data";
 import { getFormations } from "@/lib/formation-data";
-import { getSongs, getBandFiles } from "@/lib/songs";
+import { getSongs } from "@/lib/songs";
 import { getSelectedBandId } from "@/lib/band-scope";
 import { getTeamPhotosAndIg, getHiddenBandsByName } from "@/lib/person-profile";
-import { memberPerms } from "@/lib/perms";
-import { normalize } from "@/lib/text";
+import { permsIn } from "@/lib/perms";
 import { today } from "@/lib/format";
 import { db } from "@/lib/db";
 import { getSocialPrevMonth } from "@/lib/social-sync";
@@ -39,11 +38,10 @@ export default async function ArtistGrupPage() {
     [bandId, profile.clerkUserId]
   )).rows[0];
   const myName = link?.member_name || profile.name;
-  const me = (band.members || []).find((m) => normalize(m.name) === normalize(myName)) || null;
-  const caps = memberPerms(me);
-  // Amb el permís "Contactes", o si qui mira és també de l'agència (ha
-  // triat la vista de músic amb el mateix compte), veu els contactes.
-  const canContacts = caps.contacts || profile.role === "manager";
+  // Músic o crew: els permisos es guarden a totes dues llistes. Del que no
+  // pot veure no se n'envia res, no només s'amaga la pestanya.
+  const caps = permsIn(band, myName);
+  const agency = profile.role === "manager" && profile.workspaceId === workspaceId;
 
   const concertCountByPerson: Record<string, number> = {};
   concerts.forEach((c) => {
@@ -53,21 +51,19 @@ export default async function ArtistGrupPage() {
     });
   });
 
-  const [linkedMembers, backupRequests, riders, setlists, editors, songs, files, socialPrev, formations, contacts, contactInteractions] = await Promise.all([
+  const [linkedMembers, backupRequests, riders, setlists, songs, socialPrev, formations, contacts, contactInteractions] = await Promise.all([
     getLinkedMembers(bandId),
-    getBackupRequests(workspaceId, { bandId }),
-    getRiders(bandId),
-    getSetlists(bandId),
-    getBandEditors(bandId),
-    getSongs(bandId),
-    getBandFiles(bandId),
+    caps.admin ? getBackupRequests(workspaceId, { bandId }) : [],
+    caps.riders ? getRiders(bandId) : [],
+    caps.setlists ? getSetlists(bandId) : [],
+    caps.songs || caps.setlists ? getSongs(bandId) : [], // per fer una setlist cal triar cançons
     getSocialPrevMonth(bandId, today()),
     getFormations(bandId),
-    canContacts && workspaceId ? getContacts(workspaceId) : Promise.resolve([]),
-    canContacts && workspaceId ? getContactInteractions(workspaceId) : Promise.resolve([]),
+    caps.contacts && workspaceId ? getContacts(workspaceId) : [],
+    caps.contacts && workspaceId ? getContactInteractions(workspaceId) : [],
   ]);
 
-  const [{ photosByName, igByName }, hiddenBandsByName] = await Promise.all([
+  const [{ photosByName }, hiddenBandsByName] = await Promise.all([
     getTeamPhotosAndIg(workspaceId, [bandId]),
     getHiddenBandsByName(workspaceId),
   ]);
@@ -83,17 +79,15 @@ export default async function ArtistGrupPage() {
         concertCountByPerson={concertCountByPerson}
         riders={riders}
         setlists={setlists}
-        editors={editors}
         songs={songs}
-        files={files}
         formations={formations}
         contacts={contacts}
         contactInteractions={contactInteractions}
         hiddenBandsByName={hiddenBandsByName}
         photosByName={photosByName}
-        igByName={igByName}
         viewer="artist"
         caps={caps}
+        editsContacts={agency}
         myName={myName}
         socialPrev={socialPrev}
       />

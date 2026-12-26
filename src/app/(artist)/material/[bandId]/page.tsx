@@ -1,24 +1,22 @@
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireArtist } from "@/lib/current-user";
-import { getRiders, getSetlists, getArtistEditableBands } from "@/lib/material-data";
+import { permsByBand } from "@/lib/band-access";
+import { getRiders, getSetlists } from "@/lib/material-data";
 import { getSongs } from "@/lib/songs";
 import ArtistMaterialView from "./ArtistMaterialView";
 import type { Band } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-// Riders i setlists d'un grup, per a un artista membre. Només pot editar si el
-// gestor li ha donat permís (band_editors).
+// Riders i setlists d'un grup, per a un membre: només el que els seus permisos
+// li deixen veure.
 export default async function ArtistMaterialPage({ params }: { params: Promise<{ bandId: string }> }) {
   const { bandId } = await params;
   const profile = await requireArtist();
 
-  const isMember = (await db().query(
-    "select 1 from band_members where band_id=$1 and clerk_user_id=$2",
-    [bandId, profile.clerkUserId]
-  )).rows.length > 0;
-  if (!isMember) notFound();
+  const perms = (await permsByBand(profile.clerkUserId))[bandId]?.perms;
+  if (!perms?.riders && !perms?.setlists) notFound();
 
   const bandRow = (await db().query("select * from bands where id=$1", [bandId])).rows[0];
   if (!bandRow) notFound();
@@ -29,10 +27,9 @@ export default async function ArtistMaterialPage({ params }: { params: Promise<{
     logo: bandRow.logo, color1: bandRow.color1, color2: bandRow.color2,
   };
 
-  const [riders, setlists, editable, songs] = await Promise.all([
-    getRiders(bandId), getSetlists(bandId), getArtistEditableBands(profile.clerkUserId), getSongs(bandId),
+  const [riders, setlists, songs] = await Promise.all([
+    perms.riders ? getRiders(bandId) : [], perms.setlists ? getSetlists(bandId) : [], perms.setlists ? getSongs(bandId) : [],
   ]);
-  const perms = editable[bandId] || { canRiders: false, canSetlists: false };
 
   return (
     <ArtistMaterialView
@@ -40,8 +37,8 @@ export default async function ArtistMaterialPage({ params }: { params: Promise<{
       riders={riders}
       setlists={setlists}
       songs={songs}
-      canRiders={perms.canRiders}
-      canSetlists={perms.canSetlists}
+      canRiders={perms.riders}
+      canSetlists={perms.setlists}
     />
   );
 }

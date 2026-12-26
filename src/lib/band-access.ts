@@ -1,8 +1,7 @@
 import { db } from "./db";
 import { getProfile, type Profile } from "./current-user";
-import { normalize } from "./text";
-import { memberPerms, ALL_PERMS } from "./perms";
-import type { MemberPerms, Person } from "./types";
+import { permsIn, ALL_PERMS } from "./perms";
+import type { MemberPerms } from "./types";
 
 export type BandAccess = {
   profile: Profile;
@@ -44,11 +43,19 @@ export async function requireBandAccess(bandId: string, perm?: keyof MemberPerms
   // guarden a totes dues llistes (vegeu setMemberPermAction), així que cal
   // buscar-hi a totes dues; si no, un admin de la crew perdia el permís
   // aquí encara que la casella "Admin" el mostrés marcat.
-  const me = (band.members || []).find((m: Person) => normalize(m.name) === normalize(link.member_name)) ||
-    (band.crew || []).find((m: Person) => normalize(m.name) === normalize(link.member_name)) || null;
-  const perms = memberPerms(me);
+  const perms = permsIn(band, link.member_name);
   if (perm && !perms[perm]) throw new Error("El gestor no t'ha donat aquest permís");
   return { profile, workspaceId: band.workspace_id, isManager: false, memberName: link.member_name, perms };
+}
+
+// El que pot fer un músic (o algú de la crew) a cadascun dels seus grups,
+// segons els permisos que hi té donats.
+export async function permsByBand(clerkUserId: string): Promise<Record<string, { workspaceId: string; perms: MemberPerms }>> {
+  const { rows } = await db().query(
+    "select b.id, b.workspace_id, b.members, b.crew, m.member_name from band_members m join bands b on b.id = m.band_id where m.clerk_user_id=$1 order by b.name",
+    [clerkUserId]
+  );
+  return Object.fromEntries(rows.map((r) => [r.id, { workspaceId: r.workspace_id, perms: permsIn(r, r.member_name) }]));
 }
 
 // Com requireBandAccess, però a partir d'un concert (resol el grup a qui
