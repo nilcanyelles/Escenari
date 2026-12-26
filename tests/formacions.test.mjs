@@ -42,6 +42,18 @@ test("les formacions d'abans, sense files, continuen on eren", () => {
   assert.equal(rowsOf([{ ...old[0], row: 0, bend: 0 }, old[1]]), null);
 });
 
+test("una colla lliure molt junta s'eixampla sense canviar l'ordre ni sortir de l'escenari", () => {
+  const line = [29.6, 39.6, 50, 59, 68].map((x, i) => ({ id: "p" + i, instrument: "Gralla dolça", x, y: 45 - i * 0.2 })), { at, size } = layFormation(line, phone);
+  const xs = line.map((s) => at[s.id].x);
+  assert.ok(xs[0] >= 9 - 1e-9 && xs[4] <= 91 + 1e-9 && size > 40);
+  xs.slice(1).forEach((x, i) => assert.ok(((x - xs[i]) / 100) * phone.w > 45));
+  const wide = layFormation(line, { w: 1000, h: 440 }).at; // on ja hi caben, no es mou res
+  line.forEach((s) => assert.deepEqual(wide[s.id], { x: s.x, y: s.y }));
+  assert.deepEqual(layFormation([{ id: "a", instrument: "Veu", x: 50, y: 50 }], phone).at, { a: { x: 50, y: 50 } });
+  const pile = layFormation([{ ...line[0], x: 97, y: 5 }, { ...line[1], x: 96, y: 5 }], phone).at;
+  Object.values(pile).forEach((p) => assert.ok(p.x <= 91 && p.x >= 9 && p.y >= 14));
+});
+
 test("en passar de lliure a files, van junts els que són a la mateixa alçada", () => {
   const s = (id, x, y) => ({ id, instrument: "Veu", x, y });
   assert.deepEqual(ids(guessRows([s("a", 70, 66), s("b", 20, 68), s("c", 50, 14), s("d", 30, 40), s("e", 60, 43)])), ["ba", "de", "c"]);

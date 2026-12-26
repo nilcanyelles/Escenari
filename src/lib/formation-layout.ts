@@ -20,10 +20,12 @@ const WIDTH = 80, DEPTH = 32, MIDDLE = 48, MIN = 20;
 
 const round = (n: number) => Math.round(n * 10) / 10;
 const biggest = (box: StageBox) => 37 + box.w * 0.022;
+// La separació còmoda entre dos músics, en píxels.
+const roomyPx = (box: StageBox) => 40 + box.w * 0.058;
 
 // Cada fila és un arc: el centre va enrere i les puntes cap al públic.
 export function layRows(rows: StageRow[], box: StageBox): StageLayout {
-  const n = rows.length, span = Math.min(46, 32 * (n - 1)), roomy = ((40 + box.w * 0.058) / box.w) * 100;
+  const n = rows.length, span = Math.min(46, 32 * (n - 1)), roomy = (roomyPx(box) / box.w) * 100;
   const at: StageLayout["at"] = {}, out: StageLayout["rows"] = [], gaps: number[] = [];
   rows.forEach((r, row) => {
     const k = r.items.length, gap = k > 1 ? Math.min(roomy, WIDTH / (k - 1)) : 0, half = (gap * (k - 1)) / 2;
@@ -92,16 +94,36 @@ export function moveTo(rows: StageRow[], id: string, p: Point, box: StageBox): {
 }
 
 // Com de grans poden ser les icones sense tapar-se, en una col·locació lliure.
-export function freeSize(points: Point[], box: StageBox): number {
+const nearest = (points: Point[], box: StageBox) => {
   let near = Infinity;
   points.forEach((a, i) => points.slice(i + 1).forEach((b) => { near = Math.min(near, Math.hypot(((a.x - b.x) / 100) * box.w, ((a.y - b.y) / 100) * box.h)); }));
-  return Math.round(Math.max(MIN, Math.min(biggest(box), near * 0.92)));
+  return near;
+};
+export function freeSize(points: Point[], box: StageBox): number {
+  return Math.round(Math.max(MIN, Math.min(biggest(box), nearest(points, box) * 0.92)));
+}
+
+// Una colla molt junta s'eixampla (tothom igual, sense canviar com estan posats)
+// fins que els noms hi caben o fins a les vores de l'escenari.
+export function spread<T extends Point>(points: T[], box: StageBox): Record<"x" | "y", number>[] {
+  const near = nearest(points, box), want = Math.min(64, roomyPx(box)), k = near > 0 && near < want ? want / near : 1;
+  const wider = (key: "x" | "y", from: number, to: number) => {
+    const all = points.map((p) => p[key]), a = Math.min(...all), b = Math.max(...all), by = Math.max(1, Math.min(k, b > a ? (to - from) / (b - a) : k));
+    if (by === 1) return all;
+    const half = ((b - a) * by) / 2, mid = Math.min(to - half, Math.max(from + half, (a + b) / 2));
+    return all.map((n) => mid + (n - (a + b) / 2) * by);
+  };
+  const xs = wider("x", 9, 91), ys = wider("y", 14, 80);
+  return points.map((_, i) => ({ x: xs[i], y: ys[i] }));
 }
 
 // Una formació desada, a punt per pintar-la en un escenari d'aquestes mides.
 export function layFormation(slots: FormationSlot[], box: StageBox): { at: Record<string, Point>; lines: string; size: number; widest: number; deep: number } {
   const rows = rowsOf(slots);
-  if (!rows) return { at: Object.fromEntries(slots.map((s) => [s.id, { x: s.x, y: s.y }])), lines: "", size: freeSize(slots, box), widest: 0, deep: 0 };
+  if (!rows) {
+    const spots = spread(slots, box);
+    return { at: Object.fromEntries(slots.map((s, i) => [s.id, spots[i]])), lines: "", size: freeSize(spots, box), widest: 0, deep: 0 };
+  }
   const lay = layRows(rows, box);
   return { at: lay.at, lines: lay.rows.map(arc).join(""), size: lay.size, widest: Math.max(...rows.map((r) => r.items.length)), deep: rows.length };
 }
