@@ -61,7 +61,7 @@ export default async function GrupPage() {
   // usin, mai les d'algú que només coincideix de nom en un altre grup — vegeu
   // getTeamPhotosAndIg), i els grups que cadascú ha amagat del seu perfil
   // (per filtrar-los igual a la pestanya Contactes).
-  const [{ photosByName }, hiddenBandsByName] = await Promise.all([
+  const [{ photosByName, igByName }, hiddenBandsByName] = await Promise.all([
     getTeamPhotosAndIg(workspaceId, [bandId]),
     getHiddenBandsByName(workspaceId),
   ]);
@@ -83,6 +83,7 @@ export default async function GrupPage() {
         contactInteractions={contactInteractions}
         hiddenBandsByName={hiddenBandsByName}
         photosByName={photosByName}
+        igByName={igByName}
         socialPrev={socialPrev}
         agencyOwner={profile.agencyOwner}
       />

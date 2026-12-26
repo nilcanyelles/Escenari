@@ -1,7 +1,7 @@
 // Els noms compactes (src/lib/names.ts) i les caselles numèriques (src/lib/number-text.ts).
 import test from "node:test";
 import assert from "node:assert/strict";
-import "./support/app.mjs";
+import { load } from "./support/app.mjs";
 
 const { compactNames } = await import("../src/lib/names.ts");
 const { cleanNumber, numberOf, numberText } = await import("../src/lib/number-text.ts");
@@ -54,4 +54,15 @@ test("es pot escriure 0,50, amb coma o amb punt", () => {
   assert.equal(numberText(12.5, 2), "12,5");
   assert.equal(cleanNumber("1.500", 0), "1500");
   assert.equal(cleanNumber("1.500,50", 2), "1500,50");
+});
+
+test("el número de WhatsApp porta el prefix del país un sol cop", async () => {
+  const { waNumber } = await load("lib/phone.ts");
+  assert.equal(waNumber("600 000 111"), "34600000111");
+  assert.equal(waNumber("+34 600 000 111"), "34600000111");
+  assert.equal(waNumber("34600000111"), "34600000111");
+  assert.equal(waNumber("0033 6 12 34 56 78"), "33612345678");
+  assert.equal(waNumber("+376 300-111"), "376300111");
+  assert.equal(waNumber(""), "");
+  assert.equal(waNumber(undefined), "");
 });
