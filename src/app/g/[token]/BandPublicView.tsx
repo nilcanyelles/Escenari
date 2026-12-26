@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import BandLogo from "@/components/BandLogo";
 import { useRouter } from "next/navigation";
 import type { BandPublicData } from "@/lib/band-public";
 import type { SocialPlatform } from "@/lib/types";
@@ -121,7 +122,7 @@ export default function BandPublicView({ data, canEdit, backHref }: {
       <div className="pv-grid">
         {/* Esquerra: logo i identitat */}
         <aside className="pv-side">
-          <img className="gp-logo" style={{ aspectRatio: String(logoRatio(data.logoAspect)) }} src={logo} alt={data.name} />
+          <BandLogo className="gp-logo" style={{ aspectRatio: String(logoRatio(data.logoAspect)) }} src={logo} alt={data.name} />
           <h1 className="pv-name">{data.name}</h1>
           {data.city && <span className="t-dim" style={{ fontSize: 13 }}>{data.city}</span>}
           {data.tags.length > 0 && (

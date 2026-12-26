@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import BandLogo from "@/components/BandLogo";
 import { useRouter } from "next/navigation";
 import { claimBandInvitationAction } from "@/app/(artist)/actions";
 
@@ -31,7 +32,7 @@ export default function ClaimBandView({ token, bandName, logo, memberName, asCre
   return (
     <div className="onboarding-form">
       <div className="join-head">
-        <img className="join-logo" src={logo} alt="" />
+        <BandLogo className="join-logo" src={logo} alt="" />
         <div>
           <div className="pf-brand" style={{ margin: 0 }}>ESCENARI</div>
           <h1 className="onboarding-title" style={{ marginTop: 6 }}>{bandName}</h1>

@@ -1,6 +1,7 @@
 "use client";
 
 import Icon from "@/components/Icon";
+import BandLogo from "@/components/BandLogo";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Dropdown from "@/components/Dropdown";
@@ -174,7 +175,7 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 6 }} data-help="esdeveniment-grup">
                   {bands.map((b) => (
                     <button key={b.id} type="button" className={"band-chip" + (bandId === b.id ? " active" : "")} onClick={() => setBandId(b.id)}>
-                      <img src={b.logo || bandPhotoDataUri(b)} alt="" />
+                      <BandLogo src={b.logo || bandPhotoDataUri(b)} alt="" />
                       {b.name}
                     </button>
                   ))}
@@ -205,7 +206,7 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
                     {bands.map((b) => (
                       <button key={b.id} type="button" className={"band-chip" + (bandId === b.id ? " active" : "")}
                         onClick={() => { setBandId(b.id); setInvited(new Set((b.members || []).map((m) => m.name))); }}>
-                        <img src={b.logo || bandPhotoDataUri(b)} alt="" />
+                        <BandLogo src={b.logo || bandPhotoDataUri(b)} alt="" />
                         {b.name}
                       </button>
                     ))}

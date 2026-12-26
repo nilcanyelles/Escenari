@@ -1,6 +1,7 @@
 "use client";
 
 import Icon from "@/components/Icon";
+import { whiteLogo } from "@/components/BandLogo";
 import { useEffect, useRef, useState } from "react";
 import type { BandPublicData } from "@/lib/band-public";
 import type { SocialPlatform } from "@/lib/types";
@@ -255,7 +256,7 @@ export default function BandShareModal({ data, logoUrl, onClose }: {
 
     (async () => {
       const [logo, escenariMark, ...icons] = await Promise.all([
-        loadImg(logoUrl),
+        whiteLogo(logoUrl).then((w) => loadImg(w || logoUrl)), // la imatge sempre és fosca
         loadImg("/logo-mark.png"),
         ...data.trackedPlatforms.map((p) => loadImg(svgDataUri(SOCIAL_ICON_SVG[p]))),
       ]);

@@ -55,3 +55,28 @@ export function logoBounds(px: ArrayLike<number>, width: number, height: number)
   right = Math.min(width, right + 2); bottom = Math.min(height, bottom + 2);
   return { x: left / width, y: top / height, w: (right - left) / width, h: (bottom - top) / height };
 }
+
+// Un dibuix negre (o gris fosc) sense fons: sobre un fons fosc no es veuria.
+// Els de color, els que ja són clars i els que porten fons propi, no. El blanc
+// que hi pugui quedar entremig de les línies no compta si n'hi ha poc.
+export function logoIsInk(px: ArrayLike<number>): boolean {
+  let seen = 0, light = 0, pale = 0, colour = 0;
+  for (let i = 0; i < px.length; i += 4) {
+    if (px[i + 3] < 40) continue;
+    seen++;
+    const l = (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]) / 255;
+    light += l;
+    if (l > 0.78) pale++;
+    if (Math.max(px[i], px[i + 1], px[i + 2]) - Math.min(px[i], px[i + 1], px[i + 2]) > 60) colour++;
+  }
+  return seen > 0 && seen < (px.length / 4) * 0.97 && light < seen * 0.5 && pale < seen * 0.2 && colour < seen * 0.05;
+}
+
+// El passa a blanc, píxel a píxel: el negre queda blanc, els grisos es
+// conserven (una mica més clars) i el que era transparent ho continua sent.
+export function inkToWhite(px: Uint8ClampedArray | number[]): void {
+  for (let i = 0; i < px.length; i += 4) {
+    const l = (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]) / 255;
+    px[i] = px[i + 1] = px[i + 2] = Math.round(255 * Math.pow(Math.max(0, 1 - l), 0.6));
+  }
+}

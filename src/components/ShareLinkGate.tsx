@@ -1,6 +1,7 @@
 "use client";
 
 import Icon from "@/components/Icon";
+import BandLogo from "@/components/BandLogo";
 import { useState } from "react";
 import { verifyShareLinkAccessCodeAction } from "@/app/(app)/concerts/share-actions";
 import PublicShareForm from "@/components/PublicShareForm";
@@ -37,7 +38,7 @@ export default function ShareLinkGate({ token, codeExpired, agency }: { token: s
           {agency?.logo && (
             <>
               <span className="page-header-sep">/</span>
-              <img className="pf-gate-agency-logo" src={agency.logo} alt={agency.name} />
+              <BandLogo className="pf-gate-agency-logo" src={agency.logo} alt={agency.name} />
             </>
           )}
         </div>

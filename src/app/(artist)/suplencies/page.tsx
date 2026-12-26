@@ -1,4 +1,5 @@
 import { requireArtist } from "@/lib/current-user";
+import BandLogo from "@/components/BandLogo";
 import { getOpenBackupSearches } from "@/lib/artist-data";
 import { MONTH_ABBR } from "@/lib/format";
 import { bandPhotoDataUri } from "@/lib/tags";
@@ -103,7 +104,7 @@ export default async function SuplenciesPage() {
                   </div>
                 </div>
                 <span className="artist-gig-band" style={{ background: `${bandColorHex}26`, color: bandColorHex }}>
-                  <img src={logo} alt="" />
+                  <BandLogo src={logo} alt="" />
                   {s.bandName}
                 </span>
                 {s.isMine ? (

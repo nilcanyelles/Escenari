@@ -1,6 +1,7 @@
 "use client";
 
 import Icon from "@/components/Icon";
+import BandLogo from "@/components/BandLogo";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { SignInButton, SignOutButton, useAuth } from "@clerk/nextjs";
@@ -250,7 +251,7 @@ export default function OnboardingFlow({ defaultName, next }: { defaultName: str
             <div className="ob-section-title">Agència</div>
             <div className="ob-row-logo">
               <button type="button" className="ob-logo-btn" onClick={() => agencyLogoRef.current?.click()} title="Logotip de l'agència">
-                {agencyLogo ? <img src={agencyLogo} alt="" /> : <span>Logo</span>}
+                {agencyLogo ? <BandLogo src={agencyLogo} alt="" /> : <span>Logo</span>}
               </button>
               <input ref={agencyLogoRef} type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => readImage(e.target.files?.[0], setAgencyLogo)} />
               <div className="field-group" style={{ flex: 1 }}>

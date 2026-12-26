@@ -1,6 +1,7 @@
 "use client";
 
 import Icon from "@/components/Icon";
+import BandLogo from "@/components/BandLogo";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Band } from "@/lib/types";
@@ -218,7 +219,7 @@ export default function SetlistEditor({ band, setlist, librarySongs = [], onClos
                       {i + 1}
                     </span>
                     {lib?.coverUrl || band?.logo ? (
-                      <img className="sp-cover sp-cover-img" src={lib?.coverUrl || band?.logo} alt="" draggable={false} />
+                      <BandLogo className="sp-cover sp-cover-img" cover={lib?.coverUrl} src={band?.logo} alt="" draggable={false} />
                     ) : (
                       <span className="sp-cover" style={{ background: `linear-gradient(135deg, ${coverColor}, #17141f)` }}>♪</span>
                     )}

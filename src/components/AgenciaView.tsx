@@ -1,6 +1,7 @@
 "use client";
 
 import Icon from "@/components/Icon";
+import BandLogo from "@/components/BandLogo";
 import { useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useUrlParam } from "@/lib/use-url-param";
@@ -155,11 +156,11 @@ function AgencyHeader({ agency, canEdit }: { agency: { name: string; logo: strin
     <div className="ag-head">
       {editing ? (
         <button type="button" className="ag-logo-edit" onClick={() => logoRef.current?.click()} title="Canvia el logotip de l'agència" data-help="agencia-logo">
-          {shownLogo ? <img src={shownLogo} alt="" /> : <span><Icon name="building" /></span>}
+          {shownLogo ? <BandLogo src={shownLogo} alt="" /> : <span><Icon name="building" /></span>}
           <span className="ag-logo-edit-hint">Canvia</span>
         </button>
       ) : agency.logo ? (
-        <img className="ag-logo" src={agency.logo} alt="" />
+        <BandLogo className="ag-logo" src={agency.logo} alt="" />
       ) : (
         <span className="ag-logo ag-logo-empty"><Icon name="building" /></span>
       )}
@@ -308,7 +309,7 @@ function MemberRow({ m, bands, canEdit, isMe }: { m: AgencyMember; bands: BandOp
                           patch({ assignedBandIds: on ? state.assignedBandIds.filter((x) => x !== b.id) : state.assignedBandIds.concat([b.id]) });
                         }}
                       >
-                        <img src={b.logo || bandPhotoDataUri({ id: b.id, name: b.name })} alt="" />{on ? "✓ " : ""}{b.name}
+                        <BandLogo src={b.logo || bandPhotoDataUri({ id: b.id, name: b.name })} alt="" />{on ? "✓ " : ""}{b.name}
                       </button>
                     );
                   })}
@@ -337,7 +338,7 @@ function AgencyGroupCard({ b }: { b: BandOpt }) {
     <button type="button" className="artist-band-card clickable" onClick={open}>
       <div className="artist-band-banner" style={{ background: `linear-gradient(120deg, ${c1}, ${c2})` }}></div>
       <div className="artist-band-body">
-        <img className="artist-band-logo" style={logoBox(b.logoAspect, 52)} src={b.logo || bandPhotoDataUri({ id: b.id, name: b.name })} alt="" />
+        <BandLogo className="artist-band-logo" style={logoBox(b.logoAspect, 52)} src={b.logo || bandPhotoDataUri({ id: b.id, name: b.name })} alt="" />
         <div className="artist-band-name">{b.name}</div>
         <div className="artist-band-meta">
           {b.city ? `${b.city} · ` : ""}
@@ -477,7 +478,7 @@ export default function AgenciaView({ agency, me, members, invitations, bands, b
                             setDraft({ ...draft, assignedBandIds: on ? draft.assignedBandIds.filter((x) => x !== b.id) : draft.assignedBandIds.concat([b.id]) });
                           }}
                         >
-                          <img src={b.logo || bandPhotoDataUri({ id: b.id, name: b.name })} alt="" />{on ? "✓ " : ""}{b.name}
+                          <BandLogo src={b.logo || bandPhotoDataUri({ id: b.id, name: b.name })} alt="" />{on ? "✓ " : ""}{b.name}
                         </button>
                       );
                     })}

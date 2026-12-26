@@ -1,4 +1,5 @@
 import Link from "next/link";
+import BandLogo from "@/components/BandLogo";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { db } from "@/lib/db";
 import { getProfile } from "@/lib/current-user";
@@ -51,7 +52,7 @@ export default async function SubstituteLinkPage({ params }: { params: Promise<{
   const back = `/s/${token}`;
   const head = (
     <div className="join-head">
-      <img className="join-logo" src={logo} alt="" />
+      <BandLogo className="join-logo" src={logo} alt="" />
       <div>
         <div className="pf-brand" style={{ margin: 0 }}>ESCENARI</div>
         <h1 className="onboarding-title" style={{ marginTop: 6 }}>{req.band_name} busca suplent</h1>

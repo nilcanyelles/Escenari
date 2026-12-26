@@ -1,6 +1,7 @@
 "use client";
 
 import Icon from "@/components/Icon";
+import BandLogo from "@/components/BandLogo";
 import { Fragment, useMemo, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import type { Song } from "@/lib/songs";
@@ -205,7 +206,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
           </button>
           {bands.map((b) => (
             <button key={b.id} type="button" className={"access-chip lib-chip" + (filter === b.id ? " active" : "")} onClick={() => setFilter(b.id)}>
-              <img src={b.logo || bandPhotoDataUri({ id: b.id, name: b.name })} alt="" />{b.name} ({(view === "songs" ? items : setlistItems).filter((it) => it.bandId === b.id).length})
+              <BandLogo src={b.logo || bandPhotoDataUri({ id: b.id, name: b.name })} alt="" />{b.name} ({(view === "songs" ? items : setlistItems).filter((it) => it.bandId === b.id).length})
             </button>
           ))}
           <button type="button" className={"access-chip" + (filter === MINE ? " active" : "")} onClick={() => setFilter(MINE)}>
@@ -253,7 +254,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
                   <span className={"lib-select-check" + (isSelected ? " on" : "")}>{isSelected ? "✓" : i + 1}</span>
                 </span>
                 {s.coverUrl || bandLogo ? (
-                  <img className="sp-cover sp-cover-img" src={s.coverUrl || bandLogo} alt="" loading="lazy" />
+                  <BandLogo className="sp-cover sp-cover-img" cover={s.coverUrl} src={bandLogo} alt="" loading="lazy" />
                 ) : (
                   <span className="sp-cover" style={{ background: `linear-gradient(135deg, ${bandColor}, #17141f)` }}>♪</span>
                 )}
@@ -370,7 +371,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
                 <div className="sp-row clickable" onClick={() => router.push(`/escenari-mode/${sl.id}`)}>
                   <span className="sp-idx"><span className="sp-num">{i + 1}</span></span>
                   {sl.coverUrl || bandLogo ? (
-                    <img className="sp-cover sp-cover-img" src={sl.coverUrl || bandLogo} alt="" loading="lazy" />
+                    <BandLogo className="sp-cover sp-cover-img" cover={sl.coverUrl} src={bandLogo} alt="" loading="lazy" />
                   ) : (
                     <span className="sp-cover" style={{ background: `linear-gradient(135deg, ${bandColor}, #17141f)` }}>♪</span>
                   )}
@@ -433,7 +434,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
                   key={b.id} type="button" className="access-chip lib-chip" style={{ justifyContent: "flex-start" }}
                   disabled={creating} onClick={() => createSong(b.id)}
                 >
-                  <img src={b.logo || bandPhotoDataUri({ id: b.id, name: b.name })} alt="" />{b.name}
+                  <BandLogo src={b.logo || bandPhotoDataUri({ id: b.id, name: b.name })} alt="" />{b.name}
                 </button>
               ))}
               <button type="button" className="access-chip" style={{ justifyContent: "flex-start" }} disabled={creating} onClick={() => createSong(null)}>
@@ -457,7 +458,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
                   key={b.id} type="button" className="access-chip lib-chip" style={{ justifyContent: "flex-start" }}
                   onClick={() => createSetlist(b.id)}
                 >
-                  <img src={b.logo || bandPhotoDataUri({ id: b.id, name: b.name })} alt="" />{b.name}
+                  <BandLogo src={b.logo || bandPhotoDataUri({ id: b.id, name: b.name })} alt="" />{b.name}
                 </button>
               ))}
               <button type="button" className="access-chip" style={{ justifyContent: "flex-start" }} onClick={() => createSetlist(null)}>

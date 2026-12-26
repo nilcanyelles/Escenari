@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import BandLogo from "@/components/BandLogo";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { NavIcon, type NavPage } from "@/lib/nav";
@@ -196,7 +197,7 @@ export default function AppShell({
         onClick={() => selectBand(active ? "" : b.id)}
         style={active && b.color1 ? { ["--rail-accent" as string]: b.color1 } : undefined}
       >
-        <img className="band-rail-avatar" src={b.logo || bandPhotoDataUri(b)} alt="" />
+        <BandLogo className="band-rail-avatar" src={b.logo || bandPhotoDataUri(b)} alt="" />
         <span className="band-rail-name">{b.name}</span>
       </button>
     );
@@ -232,7 +233,7 @@ export default function AppShell({
         title={agency?.name ? `${agency.name} — Agència` : "Tots els grups"}
       >
         {agency?.logo ? (
-          <img className="band-rail-avatar band-rail-agency-logo" src={agency.logo} alt="" />
+          <BandLogo className="band-rail-avatar band-rail-agency-logo" src={agency.logo} alt="" />
         ) : (
           <span className="band-rail-avatar band-rail-avatar-all">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -323,7 +324,7 @@ export default function AppShell({
               <>
                 <span className="page-header-sep">/</span>
                 <Link href={routeBase + "/agencia"} title={agency.name || "Agència"} onClick={() => { setLocalBand(""); setBandCookie(""); }}>
-                  <img className="brand-mark page-header-agency" src={agency.logo} alt={agency.name} />
+                  <BandLogo className="brand-mark page-header-agency" src={agency.logo} alt={agency.name} />
                 </Link>
               </>
             )}
@@ -333,7 +334,7 @@ export default function AppShell({
             {activeBandObj && !onAgenciaRoute && (
               <>
                 <span className="page-header-sep">/</span>
-                <img className="brand-mark page-header-band" src={activeBandObj.logo || bandPhotoDataUri(activeBandObj)} alt={activeBandObj.name} title={activeBandObj.name} />
+                <BandLogo className="brand-mark page-header-band" src={activeBandObj.logo || bandPhotoDataUri(activeBandObj)} alt={activeBandObj.name} title={activeBandObj.name} />
               </>
             )}
           </div>

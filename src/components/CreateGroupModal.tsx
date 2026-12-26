@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import BandLogo from "@/components/BandLogo";
 import { useRouter } from "next/navigation";
 import InstrumentPicker from "@/components/InstrumentPicker";
 import { instrumentIconFor } from "@/lib/tags";
@@ -147,7 +148,7 @@ export default function CreateGroupModal({ onClose, mode = "agency", selfName = 
             <div className="cg-identity">
               <button type="button" className="ob-logo-btn" onClick={() => logoRef.current?.click()} title="Logotip del grup"
                 style={{ background: logo ? undefined : `linear-gradient(135deg, ${color1}, ${color2})` }}>
-                {logo ? <img src={logo} alt="" /> : <span>Logo</span>}
+                {logo ? <BandLogo src={logo} alt="" /> : <span>Logo</span>}
               </button>
               <input ref={logoRef} type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => readImage(e.target.files?.[0], setLogo)} />
               <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 10 }}>

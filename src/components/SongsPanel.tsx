@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useState } from "react";
+import BandLogo from "@/components/BandLogo";
 import { useRouter, usePathname } from "next/navigation";
 import type { Band } from "@/lib/types";
 import type { Song } from "@/lib/songs";
@@ -185,7 +186,7 @@ export default function SongsPanel({ band, songs, canEdit }: { band: Band; songs
                   </span>
                 )}
                 {s.coverUrl || band.logo
-                  ? <img className="gs-cover" src={s.coverUrl || band.logo} alt="" loading="lazy" draggable={false} />
+                  ? <BandLogo className="gs-cover" cover={s.coverUrl} src={band.logo} alt="" loading="lazy" draggable={false} />
                   : <span className="gs-cover" aria-hidden="true"><Icon name="music" /></span>}
                 <div className="gs-t">
                   <b><span>{s.title}</span>{hasChords(s.lyrics) && <em title="Té acords">♪</em>}</b>

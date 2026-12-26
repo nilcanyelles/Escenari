@@ -1,6 +1,7 @@
 "use client";
 
 import Icon from "@/components/Icon";
+import BandLogo from "@/components/BandLogo";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import BackLink from "@/components/BackLink";
@@ -369,7 +370,7 @@ export default function SongStudio({ song, bandId, bandName, bandLogo, bandColor
       <div className="ss-top-wrap">
         <div className="ss-card ss-top-card">
           <div className="ss-cover-row">
-            <img className="ss-cover" src={form.coverUrl || bandLogo || undefined} alt=""
+            <BandLogo className="ss-cover" cover={form.coverUrl} src={bandLogo} alt=""
               style={!form.coverUrl && !bandLogo ? { background: `linear-gradient(135deg, ${bandColor}, #17141f)` } : undefined} />
             <div className="ss-meta-grid">
               {/* El botó d'autocompletar va enganxat al títol: és d'aquí d'on
