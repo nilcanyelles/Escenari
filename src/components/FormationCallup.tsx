@@ -229,7 +229,7 @@ export default function FormationCallup({ head, formation, assignments, members,
             </div>
           ) : (
             <div className="fc-wide" ref={wide}>
-              <div className={"fm-stage" + (music || crewRows.length > 1 ? "" : " low")} ref={stage} style={need ? { minWidth: need, minHeight: tall || undefined } : undefined} onClick={(e) => { if (e.target === e.currentTarget) { setSel(null); setHand(null); } }}>
+              <div className={"fm-stage" + ((music ? lay.deep : crewRows.length) === 1 ? " low" : "")} ref={stage} style={need ? { minWidth: need, minHeight: tall || undefined } : undefined} onClick={(e) => { if (e.target === e.currentTarget) { setSel(null); setHand(null); } }}>
                 {lay.lines && <svg className="fm-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d={lay.lines} vectorEffect="non-scaling-stroke" /></svg>}
                 {music && <span className="fm-public">PÚBLIC</span>}
                 {spots.map((s) => {
