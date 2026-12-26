@@ -1,0 +1,4 @@
+// El que encara no està a punt: es veu, però no s'obre, i en tocar-ho surt
+// «Ben aviat» (vegeu components/Soon.tsx). Per obrir-ne una part, posa-la a
+// false i treu el «soon: true» de les seves tasques de l'ajuda (help-tasks.ts).
+export const SOON: Record<"stats" | "newRider" | "contracts", boolean> = { stats: true, newRider: true, contracts: true };

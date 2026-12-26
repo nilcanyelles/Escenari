@@ -48,6 +48,8 @@ export type HelpTask = {
   who: "manager" | "artist" | "all";
   /** A més de la vista, un permís de l'agència. */
   requires?: "owner" | "createGroups";
+  /** Encara no s'obre (lib/soon.ts): no surt a l'ajuda. */
+  soon?: true;
   /** On comença (pot portar ?tab=…). */
   route: string;
   summary: string;

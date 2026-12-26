@@ -7159,6 +7159,25 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
 .cd-comm-breakdown > div { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
 .cd-comm-breakdown > div > span:last-child { text-align: right; }
 .cd-comm-sep { border-top: 1px dashed var(--border-soft); margin: 4px 0; }
+/* El que encara no s'obre (vegeu Soon.tsx): apagat, i en tocar-lo, «Ben aviat». */
+.topnav-item[aria-disabled="true"], .gs-btn[aria-disabled="true"] { opacity: 0.5; }
+.soon-toast { position: fixed; z-index: 3000; left: 0; right: 0; bottom: calc(84px + env(safe-area-inset-bottom)); display: flex; justify-content: center; padding: 0 16px; pointer-events: none; }
+.soon-toast > div { display: flex; align-items: center; gap: 9px; padding: 12px 18px 12px 14px; border: 1px solid oklch(0.72 0.16 295 / 0.35); border-radius: 999px; background: color-mix(in oklab, var(--bg-modal) 88%, oklch(0.72 0.16 295)); box-shadow: 0 14px 34px -10px oklch(0 0 0 / 0.5); font-size: 13.5px; color: var(--text-muted); animation: soon-in 0.32s cubic-bezier(0.16, 1, 0.3, 1); }
+.soon-toast b { color: var(--text); }
+.soon-toast svg { width: 17px; height: 17px; color: oklch(var(--tag-l) 0.14 295); }
+@keyframes soon-in { from { opacity: 0; transform: translateY(10px) scale(0.97); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .soon-toast > div { animation: none; } }
+.soon-row { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 11px; width: 100%; min-height: 32px; cursor: pointer; font-size: 13.5px; color: var(--text-muted); }
+.soon-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 6px; border-radius: 8px; }
+.soon-row svg { flex: none; width: 18px; height: 18px; opacity: 0.7; }
+.soon-row > span { flex: 1; min-width: 0; }
+.soon-row em { flex: none; padding: 4px 11px; border-radius: 999px; background: oklch(0.72 0.16 295 / 0.14); color: oklch(var(--tag-l) 0.14 295); font-size: 12px; font-style: normal; font-weight: 600; }
+.soon-page { min-height: 60vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; }
+.soon-page h1 { margin: 8px 0 0; font-size: 26px; }
+.soon-page p { margin: 0 0 14px; color: var(--text-muted); }
+.soon-ico { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 20px; background: oklch(0.72 0.16 295 / 0.14); color: oklch(var(--tag-l) 0.14 295); }
+.soon-ico svg { width: 28px; height: 28px; }
+
 /* Beta */
 .beta-badge {
   display: inline-flex; align-items: center; font-size: 10px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;

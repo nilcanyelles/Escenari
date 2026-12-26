@@ -1,4 +1,6 @@
 import StatsView from "@/components/StatsView";
+import { SoonPage } from "@/components/Soon";
+import { SOON } from "@/lib/soon";
 import { getBands, getConcerts, getInvoices } from "@/lib/data";
 import { getTransactions } from "@/lib/finance";
 import { today } from "@/lib/format";
@@ -9,6 +11,7 @@ export const dynamic = "force-dynamic";
 
 export default async function EstadistiquesPage() {
   const { workspaceId } = await requireManager();
+  if (SOON.stats) return <SoonPage icon="clock" title="Estem acabant les estadístiques" />;
   const [bands, concerts, invoices, transactions, selectedRaw] = await Promise.all([
     getBands(workspaceId), getConcerts(workspaceId), getInvoices(workspaceId), getTransactions(workspaceId), getSelectedBandId(),
   ]);

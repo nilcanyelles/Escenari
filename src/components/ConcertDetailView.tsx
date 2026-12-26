@@ -40,6 +40,8 @@ import { saveTransactionAction, setTransactionAmountAction, deleteTransactionAct
 import TripsPanel from "@/components/TripsPanel";
 import RouteSheetEditor from "@/components/RouteSheetEditor";
 import FoldPanel from "@/components/FoldPanel";
+import { SoonRow } from "@/components/Soon";
+import { SOON } from "@/lib/soon";
 import FillProgress from "@/components/FillProgress";
 import PromoterForm from "@/components/PromoterForm";
 import ContractPanel from "@/components/ContractPanel";
@@ -1758,6 +1760,11 @@ export default function ConcertDetailView({
         )}
 
         {/* Contracte d'actuació: amb les dades del concert, per enviar al client */}
+        {SOON.contracts ? (
+          <FoldPanel variant="section" help="bolo-contracte" title="Contracte">
+            <SoonRow icon="file" what="Contractes">Contracte d&apos;actuació</SoonRow>
+          </FoldPanel>
+        ) : (
         <FoldPanel variant="section" help="bolo-contracte" title="Contracte" summary={<><span className="beta-badge">Beta</span>{!billing.caps.contracts ? "Pla Grup" : concert.contract ? (concert.contractToken ? "Generat · amb enllaç" : "Redactat") : "Properament"}</>} defaultOpen={false}>
           <div className="beta-note">
             <span aria-hidden="true"><Icon name="barrier" /></span>
@@ -1794,6 +1801,7 @@ export default function ConcertDetailView({
             <PlanLock billing={billing} feature="contracts" canUpgrade={canUpgrade} title="Contracte d'actuació amb les dades del bolo" description="Clàusules ja redactades, PDF i enllaç per enviar al client. Inclòs al pla Grup." />
           )}
         </FoldPanel>
+        )}
       </div>
       )}
 

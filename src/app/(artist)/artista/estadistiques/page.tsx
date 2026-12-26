@@ -1,4 +1,6 @@
 import { requireArtist } from "@/lib/current-user";
+import { SoonPage } from "@/components/Soon";
+import { SOON } from "@/lib/soon";
 import { getArtistBandsFull, getArtistConcertsFull } from "@/lib/artist-data";
 import { getSelectedBandId } from "@/lib/band-scope";
 import { formatCurrency, formatDate, MONTH_ABBR, today } from "@/lib/format";
@@ -11,6 +13,7 @@ export const dynamic = "force-dynamic";
 // amb el seu nom) i el seu ritme de bolos.
 export default async function ArtistStatsPage() {
   const profile = await requireArtist();
+  if (SOON.stats) return <SoonPage icon="clock" title="Estem acabant les estadístiques" />;
   const [bands, concerts, selectedRaw] = await Promise.all([
     getArtistBandsFull(profile.clerkUserId),
     getArtistConcertsFull(profile.clerkUserId),
