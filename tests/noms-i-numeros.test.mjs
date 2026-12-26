@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { load } from "./support/app.mjs";
 
-const { compactNames } = await import("../src/lib/names.ts");
+const { compactNames, shorterInstrument } = await import("../src/lib/names.ts");
 const { cleanNumber, numberOf, numberText } = await import("../src/lib/number-text.ts");
 const one = (n) => compactNames([n])(n);
 
@@ -65,4 +65,16 @@ test("el número de WhatsApp porta el prefix del país un sol cop", async () => 
   assert.equal(waNumber("+376 300-111"), "376300111");
   assert.equal(waNumber(""), "");
   assert.equal(waNumber(undefined), "");
+});
+
+test("un instrument només s'escurça tant com calgui, i sense confondre'l amb un altre", () => {
+  assert.deepEqual(shorterInstrument("Saxofon baríton"), ["Saxo baríton", "Saxo b."]);
+  assert.deepEqual(shorterInstrument("Gralla dolça"), ["Gralla d.", "Gral. d."]);
+  assert.deepEqual(shorterInstrument("Timbal de llautó"), ["Timbal ll.", "Timb. ll."]);
+  assert.equal(shorterInstrument("Saxofon tenor 2")[1], "Saxo t. 2");
+  assert.equal(shorterInstrument("Tècnic de FOH")[0], "Tècnic FOH");
+  assert.equal(shorterInstrument("Guitarra elèctrica")[0], "Guitarra e.");
+  assert.equal(shorterInstrument("Guitarra elèctrica", ["Guitarra elèctrica", "Guitarra espanyola"])[0], "Guitarra el.");
+  assert.deepEqual(shorterInstrument("Sintetitzador"), ["Sintet."]);
+  assert.deepEqual(shorterInstrument("Bateria"), []);
 });
