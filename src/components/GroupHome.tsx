@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import Link from "next/link";
 import Icon, { type IconName } from "@/components/Icon";
 import SocialConnect from "@/components/SocialConnect";
+import { InfoButton, type InfoRow } from "@/components/ShareBits";
 import { useDark, whiteOf } from "@/components/BandLogo";
 import { NET_ICON } from "@/components/SocialIcons";
 import { logoBounds, logoPlate, logoRatio, type LogoPlate } from "@/lib/logo";
@@ -112,27 +113,21 @@ export function GroupHero({ band, ...buttons }: HeadProps) {
   );
 }
 
-// Dins d'una secció: el logo, el nom i les icones de totes les seccions. Al
-// mòbil, en baixar per la llista, es queden a dalt només les icones.
+// Dins d'una secció: les icones de totes les seccions, enganxades a dalt al
+// mòbil. El logo i el nom del grup ja surten a la capçalera de l'app.
 export function GroupBar({ band, tabs, tab, onOpen, ...buttons }: HeadProps & { tabs: GroupTab[]; tab: GroupTab; onOpen: (t: GroupTab) => void }) {
-  const ref = useRef<HTMLDivElement>(null), top = useRef<HTMLDivElement>(null), logo = useLogo(band);
+  const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const bar = ref.current, head = document.querySelector<HTMLElement>(".mobile-head");
-    if (!bar) return;
-    const place = () => bar.style.setProperty("--stick", (head?.offsetHeight || 0) - (top.current?.offsetHeight || 0) - 14 + "px");
-    place();
-    const ro = new ResizeObserver(place);
-    if (head) ro.observe(head);
-    ro.observe(bar);
+    if (!bar || !head) return;
+    const ro = new ResizeObserver(() => bar.style.setProperty("--stick", head.offsetHeight + "px"));
+    ro.observe(head);
     return () => ro.disconnect();
   }, []);
   return (
     <div className="gr-bar" ref={ref}>
-      <div className="gr-bar-id" ref={top}>
-        <GroupLogo logo={logo} />
-        <h1 className="gr-name">{band.name}</h1>
-        <HeadButtons {...buttons} />
-      </div>
+      <h1 className="sr-only">{band.name}</h1>
+      <HeadButtons {...buttons} />
       <nav className="gr-nav" aria-label="Seccions del grup">
         {tabs.map((t) => (
           <button key={t} type="button" className={t === tab ? "on" : undefined} style={hue(GROUP_TABS[t].hue)} aria-current={t === tab ? "page" : undefined} data-help={helpMark[t]} onClick={() => onOpen(t)}>
@@ -162,6 +157,10 @@ function CardHead({ tab, short, pills, children }: { tab: GroupTab; short: strin
 }
 
 const SHOWN = 8; // les cares que surten a la fitxa d'Equip
+const NETS_HELP: InfoRow[] = [
+  { icon: "users", text: "Serveix per fer el seguiment dels seguidors: quants en guanyeu o en perdeu cada mes a cada xarxa." },
+  { icon: "refresh", text: "Les xifres s'actualitzen soles cada dia. Les d'Instagram sovint s'han d'escriure a mà." },
+];
 const NET_HUE: Record<SocialPlatform, number> = { instagram: 0, tiktok: 200, spotify: 150, youtube: 27 };
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const signed = (n: number) => (n > 0 ? "+" : "−") + formatNumber(Math.abs(n));
@@ -236,7 +235,7 @@ export function GroupCards({ band, photosByName, backups, pending, cards, onOpen
 
       <section className="gr-nets">
         <div className="concerts-section-divider">
-          <span>Xarxes socials</span>
+          <span className="gr-nets-t">Xarxes socials<InfoButton title="Xarxes socials" rows={NETS_HELP} /></span>
           {followers > 0 && <span className="gr-pill" style={hue(330)} title={formatNumber(followers)}>{formatHeroNumber(followers)} seguidors</span>}
           {month !== 0 && <span className="gr-pill" style={hue(month > 0 ? 155 : 25)}>{signed(month)} aquest mes</span>}
           {editsSocials && nets.length > 0 && (

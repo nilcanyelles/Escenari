@@ -6,6 +6,7 @@ import type { Band, BackupPerson, Concert, Formation, MemberPerms, Person } from
 import type { BackupRequest, LinkedMember } from "@/lib/group-data";
 import { formatDate } from "@/lib/format";
 import { normalize } from "@/lib/text";
+import { shorterInstrument } from "@/lib/names";
 import { waNumber } from "@/lib/phone";
 import { socialLink } from "@/lib/social-links";
 import { bandColor, instrumentIconFor, instrumentsFor, personPhotoDataUri, personPhotoDataUriColored, splitInstruments } from "@/lib/tags";
@@ -33,41 +34,35 @@ const cleanBackups = (list: BackupPerson[] = []): BackupPerson[] =>
   list.map((b) => ({ name: b.name || "", instruments: b.instruments || [], phone: b.phone || "", email: b.email || "", ...(b.role ? { role: b.role } : {}) }));
 const errorText = (err: unknown) => String(err instanceof Error ? err.message : err);
 
-// El que toca (o el que fa) algú: la icona i el nom de cada cosa, sempre sencer
-// i en dues línies com a molt. Les que no hi caben es compten al final, «+3».
-// Un nom més ample que la targeta continua a la línia de sota.
-const LINES = 2 * 20, GAP = 6; // vegeu .gs-does
+// El que toca (o el que fa) algú: la icona i el nom de les dues primeres coses,
+// i «+3» amb les que falten. El nom només s'escurça si sencer no hi cap; si n'hi
+// ha una de sola, continua a la línia de sota.
 function Does({ list }: { list: { name: string; icon: ReactNode }[] }) {
-  const box = useRef<HTMLSpanElement>(null), names = list.map((x) => x.name).join();
+  const box = useRef<HTMLSpanElement>(null), names = list.map((x) => x.name).join("\n");
   useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const chips = [...el.querySelectorAll<HTMLElement>(".gs-do")], more = el.querySelector<HTMLElement>(".gs-plus")!;
-    let last = 0;
-    const show = (n: number) => {
-      chips.forEach((c, i) => c.classList.toggle("out", i >= n));
-      more.classList.toggle("out", n === chips.length);
-      more.textContent = `+${chips.length - n}`;
-    };
-    const place = () => {
-      if (el.clientWidth === last) return;
-      last = el.clientWidth;
-      chips.forEach((c) => c.classList.remove("wide", "out"));
-      chips.map((c) => c.offsetWidth + GAP > last).forEach((wide, i) => chips[i].classList.toggle("wide", wide));
-      let n = chips.length;
-      show(n);
-      while (n > 1 && el.scrollHeight > LINES + 2) show(--n);
-      el.style.maxHeight = "none";
-    };
+    const el = box.current, all = names.split("\n");
+    if (!el || all.length < 2) return;
+    const place = () => [...el.children].forEach((row, i) => {
+      const text = row.querySelector("span")!;
+      for (const n of [all[i], ...shorterInstrument(all[i], all)]) {
+        text.textContent = n;
+        if (row.scrollWidth <= row.clientWidth) break;
+      }
+    });
     place();
-    const ro = new ResizeObserver(place);
+    let here = true, last = el.clientWidth;
+    document.fonts?.ready.then(() => { if (here) place(); });
+    const ro = new ResizeObserver(() => { if (el.clientWidth !== last) { last = el.clientWidth; place(); } });
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => { here = false; ro.disconnect(); };
   }, [names]);
   return (
     <span className="gs-does" ref={box} aria-hidden="true">
-      {list.map((x, i) => <span key={x.name + i}><span className="gs-do">{x.icon}{x.name}</span> </span>)}
-      <i className="gs-plus out" />
+      {list.slice(0, 2).map((x, i) => (
+        <span key={i} className={list.length > 1 ? "gs-do" : undefined}>
+          {x.icon}<span key={x.name}>{x.name}</span>{i === 1 && list.length > 2 && <i>+{list.length - 2}</i>}
+        </span>
+      ))}
     </span>
   );
 }

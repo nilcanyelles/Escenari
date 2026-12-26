@@ -61,3 +61,19 @@ export function compactNames(names: string[]): (name: string) => string {
   const out = new Map(people.map((n) => [normalize(n), compact(n, letters.get(n)!)]));
   return (name) => out.get(normalize(name)) ?? compact(name, 1);
 }
+
+// Un instrument (o una funció) més curt, per quan sencer no hi cap, de més llarg
+// a més curt: «Saxofon baríton» pot ser «Saxo baríton», «Saxo b.» i «Sax. b.».
+// `all` són els altres del costat, perquè dues guitarres no quedin iguals.
+export function shorterInstrument(name: string, all: string[] = []): string[] {
+  const cut = (w: string, n: number) => (w.length > n + 1 ? w.slice(0, n).replace(/[aeiouàèéíòóúï]+$/i, "") + "." : w);
+  const sax = (x: string) => x.trim().replace(/^saxof[oò]n(?=\s)/i, "Saxo"), full = sax(name);
+  const [first, ...rest] = full.split(/\s+/).filter((w) => !LINKS.has(normalize(w)));
+  const what = rest[0];
+  if (!what) return full.length > 8 ? [cut(full, 7)] : [];
+  let n = /^ll/i.test(what) ? 2 : 1;
+  const same = () => all.some((o) => o !== name && sax(o).toLowerCase().startsWith(`${first} ${what.slice(0, n)}`.toLowerCase()));
+  while (n < what.length && same()) n++;
+  const tail = [/^[A-ZÀ-Ý]{2,}$|^\d+$/.test(what) || n >= what.length - 1 ? what : what.slice(0, n) + ".", ...rest.slice(1).filter((w) => /^\d+$/.test(w))].join(" ");
+  return [...new Set([full, `${first} ${tail}`, `${cut(first, 4)} ${tail}`])].filter((x) => x !== name);
+}

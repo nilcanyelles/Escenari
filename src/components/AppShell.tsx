@@ -141,8 +141,9 @@ export default function AppShell({
       setIndicator({ left: active.offsetLeft, width: active.offsetWidth, ready: true });
     }
     measure();
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
+    const ro = new ResizeObserver(measure);
+    if (topnavRef.current) ro.observe(topnavRef.current);
+    return () => ro.disconnect();
   }, [pathname]);
 
   function selectBand(id: string) {
@@ -172,6 +173,38 @@ export default function AppShell({
       router.refresh();
     });
   }
+
+  // El grup triat, a dalt: el logo i el nom, que porten a la seva pàgina. A
+  // Agència no hi surt, encara que en quedi un de seleccionat de fons.
+  const headBand = activeBandObj && !onAgenciaRoute && (
+    <Link href={routeBase + "/grup"} className={"head-band" + (activeBandObj.name.length > 18 ? " long" : "")} title={activeBandObj.name}>
+      <BandLogo src={activeBandObj.logo || bandPhotoDataUri(activeBandObj)} alt="" />
+      <span>{activeBandObj.name}</span>
+    </Link>
+  );
+
+  // A l'escriptori, si no hi cap tot, el nom ESCENARI deixa lloc al del grup i
+  // en queda només el símbol (al mòbil ho fa el CSS: no hi cap mai). Si encara
+  // no n'hi ha prou, s'estrenyen les pestanyes (fit-2 i fit-3).
+  const headRef = useRef<HTMLDivElement>(null);
+  useIsomorphicLayoutEffect(() => {
+    const head = headRef.current;
+    if (!head) return;
+    const fit = () => {
+      if (!head.clientWidth) return;
+      const parts = [...head.children] as HTMLElement[], steps = ["fit-1", "fit-2", "fit-3"];
+      const full = () => {
+        const css = getComputedStyle(head);
+        return parts.reduce((n, el) => n + el.offsetWidth, 0) + parseFloat(css.columnGap) * (parts.length - 1) + parseFloat(css.paddingLeft) * 2 > head.clientWidth;
+      };
+      head.classList.remove(...steps);
+      for (const s of steps) if (full()) head.classList.add(s);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    [head, ...head.querySelectorAll(".head-band, .topnav")].forEach((el) => ro.observe(el));
+    return () => ro.disconnect();
+  }, [activeBandObj?.name, onAgenciaRoute]);
 
   // A dalt a la dreta, al mòbil i a l'escriptori: el cercador, l'ajuda «?» i el
   // menú del compte. Les finestres del cercador i de l'ajuda són una de sola
@@ -285,6 +318,7 @@ export default function AppShell({
             <img className="brand-mark" src="/logo-mark.png" alt="" />
             <span className="brand-name">ESCENARI</span>
           </Link>
+          {headBand && <><span className="page-header-sep">/</span>{headBand}</>}
           <div className="spacer"></div>
           {headTools}
         </div>
@@ -303,7 +337,7 @@ export default function AppShell({
         </div>
         {bandDrawer}
 
-        <div className="page-header desktop-only">
+        <div className="page-header desktop-only" ref={headRef}>
           <div className="page-header-brand">
             {hasRail && (
               <button
@@ -328,15 +362,7 @@ export default function AppShell({
                 </Link>
               </>
             )}
-            {/* A Agència no hi surt cap logo de grup, encara que quedi un
-                grup seleccionat de fons — només apareix en entrar-hi (a la
-                seva pròpia pàgina). */}
-            {activeBandObj && !onAgenciaRoute && (
-              <>
-                <span className="page-header-sep">/</span>
-                <BandLogo className="brand-mark page-header-band" src={activeBandObj.logo || bandPhotoDataUri(activeBandObj)} alt={activeBandObj.name} title={activeBandObj.name} />
-              </>
-            )}
+            {headBand && <><span className="page-header-sep">/</span>{headBand}</>}
           </div>
           <div className="topnav" ref={topnavRef}>
             <div
