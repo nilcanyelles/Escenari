@@ -320,6 +320,33 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
   .page-header .head-search-label, .page-header .head-search-kbd { display: none; }
 }
 @container (max-width: 999px) { .page-header-brand .brand-name { display: none; } }
+/* El grup triat: el logo i el nom. Si no hi cap tot, marxa el nom ESCENARI i,
+   si cal, s'estreny la resta (fit-1, fit-2 i fit-3, vegeu AppShell). */
+.head-band { display: flex; align-items: center; gap: 9px; min-width: 0; border-radius: 8px; color: var(--text); font-family: "Space Grotesk", sans-serif; font-size: 15px; font-weight: 700; line-height: 1.12; }
+.head-band:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.head-band img { flex: none; width: auto; height: 28px; max-width: 60px; border-radius: 6px; object-fit: contain; }
+.head-band span { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-header.fit-1 .brand-name { display: none; }
+.page-header.fit-2 { gap: 12px; padding-inline: 20px; }
+.page-header.fit-2 .topnav-item { padding-inline: 10px; }
+.page-header.fit-2:not(.fit-3) .topnav-item .nav-icon { display: none; }
+.page-header.fit-3 :is(.topnav-item:not(.active) span, a:has(> .page-header-agency), a:has(> .page-header-agency) + .page-header-sep) { display: none; }
+.page-header.fit-3 .page-header-brand { gap: 8px; }
+:is(.fit-3, .mobile-topbar) .head-band span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; max-width: 124px; font-size: 13.5px; }
+.mobile-topbar .head-band span { max-width: none; }
+@media (max-width: 599px) {
+  .mobile-topbar:has(.head-band) { gap: 8px; }
+  .mobile-topbar:has(.head-band) :is(.brand-name, .page-header-sep) { display: none; }
+  .mobile-topbar:has(.head-band) .head-tools { gap: 0; margin-right: -6px; }
+  .mobile-topbar .head-band { gap: 8px; }
+  .mobile-topbar .head-band img { max-width: 40px; }
+  .mobile-topbar .head-band.long span { -webkit-line-clamp: 3; font-size: 11.5px; line-height: 1.08; }
+}
+@media (max-width: 349px) {
+  .mobile-topbar .head-band img { max-width: 30px; }
+  .mobile-topbar .head-band span { font-size: 12px; }
+  .mobile-topbar:has(.head-band) .head-icon-btn, .mobile-topbar:has(.head-band) .head-search-btn { width: 38px; }
+}
 /* Al mòbil, només la lupa i el «?», amb 44 px per prémer-los bé. */
 @media (max-width: 899px) {
   .head-tools { gap: 4px; }
@@ -2239,7 +2266,7 @@ img:is([src$="/gralla.png"], [src$="/dolcaina.png"], [src$="/tarota.png"], [src$
 }
 .rail-toggle-btn:hover { background: oklch(0.68 0.19 290 / 0.16); color: var(--accent-text); }
 .page-header-sep { color: var(--text-ghost); font-size: 15px; }
-.page-header-agency, .page-header-band { height: 22px; border-radius: 5px; object-fit: cover; }
+.page-header-agency { height: 22px; border-radius: 5px; object-fit: cover; }
 .band-rail-title {
   font-size: 11px;
   letter-spacing: 0.12em;
@@ -9135,22 +9162,19 @@ input[type="date"].field-input, input[type="time"].field-input { box-sizing: bor
 .gr-btn::after { content: ""; position: absolute; inset: -4px; border-radius: inherit; }
 .gr-btn:focus-visible, .gr-hit:focus-visible, .gr-nav button:focus-visible, a.gr-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* Dins d'una secció: logo, nom i les icones de totes, en una línia. */
-.gr-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; padding: 12px var(--side); border-bottom: 1px solid var(--border-soft); }
-.gr-bar-id { display: contents; }
-.gr-bar .gr-logo, .gr-bar .gr-logo.wide { --h: 48px; --p: 6px; box-shadow: inset 0 0 0 1px var(--border); }
-.gr-bar .gr-name { margin: 0; font-size: 21px; min-width: 0; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gr-bar .gr-btns { order: 3; }
-.gr-nav { order: 2; flex: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+/* Dins d'una secció: les icones de totes i els botons, en una línia. */
+.gr-bar { display: flex; align-items: center; gap: 14px; padding: 12px var(--side); border-bottom: 1px solid var(--border-soft); }
+.gr-bar .gr-btns { order: 1; }
+.gr-nav { flex: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
 .gr-nav button {
   display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border: 0; border-radius: 12px; background: none;
   color: var(--text-muted); font-size: 13.5px; font-weight: 600; cursor: pointer; transition: background 0.15s, color 0.15s;
 }
 .gr-nav button:hover { background: oklch(1 0 0 / 0.06); color: var(--text); }
 .gr-nav button.on { background: oklch(0.72 0.16 var(--hue) / 0.2); color: oklch(var(--tag-l) 0.14 var(--hue)); }
-@media (max-width: 1279px) {
-  .gr-bar .gr-btns { order: 2; margin-left: auto; }
-  .gr-nav { order: 3; flex-basis: 100%; justify-content: flex-start; margin-inline: -8px; }
+@media (max-width: 1099px) {
+  .gr-nav { justify-content: flex-start; margin-left: -8px; }
+  .gr-nav button { gap: 6px; padding: 0 9px; font-size: 13px; }
 }
 
 /* Una fitxa per secció, amb la capa suau del seu color. Es clica sencera
@@ -9219,13 +9243,10 @@ a.gr-card:hover { color: var(--text); }
   .gr-hero .gr-btns { top: 12px; right: 12px; }
   .gr-btn, .gr-card .gr-btn { width: 40px; height: 40px; padding: 0; }
   .gr-btn span { display: none; }
-  /* Enganxada a sota de la capçalera de l'app: en baixar, el nom s'hi amaga
-     al darrere i es queden les icones (--stick, vegeu GroupBar). */
-  .gr-bar { display: block; position: sticky; top: var(--stick, 0px); z-index: 15; padding: 10px 12px 8px; background: color-mix(in oklab, var(--bg) 95%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
-  .gr-bar-id { display: flex; align-items: center; gap: 10px; }
-  .gr-bar .gr-logo, .gr-bar .gr-logo.wide { --h: 40px; --p: 5px; }
-  .gr-bar .gr-name { flex: 1; max-width: none; font-size: 17px; }
-  .gr-nav { flex-wrap: nowrap; gap: 2px; margin: 8px 0 0; }
+  /* Enganxada a sota de la capçalera de l'app (--stick, vegeu GroupBar). */
+  .gr-bar { display: block; position: sticky; top: var(--stick, 0px); z-index: 15; padding: 8px 12px; background: color-mix(in oklab, var(--bg) 95%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  .gr-bar .gr-btns { display: none; } /* són a l'Inici del grup */
+  .gr-nav { flex-wrap: nowrap; gap: 2px; margin: 0; }
   .gr-nav button { flex: 1 1 0; min-width: 0; height: 52px; padding: 0; flex-direction: column; justify-content: center; gap: 5px; font-size: 10.5px; line-height: 1; }
   .gr-home { margin-inline: -6px; gap: 18px; }
   .gr-main, .gr-tiles { gap: 10px; }
@@ -9394,6 +9415,11 @@ a.gr-card:hover { color: var(--text); }
   .gr-hit ~ .gs-corner.out { left: auto; right: 5px; }
   .gs-formations { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 }
+@media (max-width: 379px) {
+  .gs-does { width: calc(100% + 10px); margin-inline: -5px; font-size: 11px; }
+  .gs-does > .gs-do { gap: 3px; }
+  .gs-does > * > :is(img, svg) { width: 13px; height: 13px; }
+}
 
 /* ============ Cançons i Documents ============ */
 .gs-find { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; padding: 0 14px; border: 1px solid oklch(1 0 0 / 0.09); border-radius: 999px; background: oklch(1 0 0 / 0.04); color: var(--text-muted); }
@@ -9415,11 +9441,6 @@ a.gr-card:hover { color: var(--text); }
 .gs-tag { display: inline-flex; align-items: center; justify-content: center; gap: 3px; height: 20px; padding: 0 8px; border: 0; border-radius: 999px; font: inherit; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
 button.gs-tag { position: relative; pointer-events: auto; cursor: pointer; }
 .gs-tag.add { width: 20px; padding: 0; border: 1px dashed oklch(0.72 0.16 var(--hue) / 0.45); background: none; color: var(--text-muted); }
-@media (max-width: 379px) {
-  .gs-does { width: calc(100% + 10px); margin-inline: -5px; font-size: 11px; }
-  .gs-does > .gs-do { gap: 3px; }
-  .gs-does > * > :is(img, svg) { width: 13px; height: 13px; }
-}
 .gs-tag.add::after { content: ""; position: absolute; inset: -9px; }
 .gs-tag.add svg { width: 11px; height: 11px; }
 .gs-tagging { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0; pointer-events: auto; }

@@ -113,27 +113,21 @@ export function GroupHero({ band, ...buttons }: HeadProps) {
   );
 }
 
-// Dins d'una secció: el logo, el nom i les icones de totes les seccions. Al
-// mòbil, en baixar per la llista, es queden a dalt només les icones.
+// Dins d'una secció: les icones de totes les seccions, enganxades a dalt al
+// mòbil. El logo i el nom del grup ja surten a la capçalera de l'app.
 export function GroupBar({ band, tabs, tab, onOpen, ...buttons }: HeadProps & { tabs: GroupTab[]; tab: GroupTab; onOpen: (t: GroupTab) => void }) {
-  const ref = useRef<HTMLDivElement>(null), top = useRef<HTMLDivElement>(null), logo = useLogo(band);
+  const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const bar = ref.current, head = document.querySelector<HTMLElement>(".mobile-head");
-    if (!bar) return;
-    const place = () => bar.style.setProperty("--stick", (head?.offsetHeight || 0) - (top.current?.offsetHeight || 0) - 14 + "px");
-    place();
-    const ro = new ResizeObserver(place);
-    if (head) ro.observe(head);
-    ro.observe(bar);
+    if (!bar || !head) return;
+    const ro = new ResizeObserver(() => bar.style.setProperty("--stick", head.offsetHeight + "px"));
+    ro.observe(head);
     return () => ro.disconnect();
   }, []);
   return (
     <div className="gr-bar" ref={ref}>
-      <div className="gr-bar-id" ref={top}>
-        <GroupLogo logo={logo} />
-        <h1 className="gr-name">{band.name}</h1>
-        <HeadButtons {...buttons} />
-      </div>
+      <h1 className="sr-only">{band.name}</h1>
+      <HeadButtons {...buttons} />
       <nav className="gr-nav" aria-label="Seccions del grup">
         {tabs.map((t) => (
           <button key={t} type="button" className={t === tab ? "on" : undefined} style={hue(GROUP_TABS[t].hue)} aria-current={t === tab ? "page" : undefined} data-help={helpMark[t]} onClick={() => onOpen(t)}>
