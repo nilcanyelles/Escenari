@@ -74,6 +74,14 @@ const PATHS = {
   enter: <><path d="M9 10l-5 5 5 5" /><path d="M20 4v7a4 4 0 0 1-4 4H4" /></>,
   loader: <path d="M21 12a9 9 0 1 1-6.200-8.560" />,
   swap: <><path d="M16 3l4 4-4 4" /><path d="M20 7H4" /><path d="M8 21l-4-4 4-4" /><path d="M4 17h16" /></>,
+  // Editor de formacions.
+  rows: <><path d="M3 9q9-7 18 0" /><path d="M4.500 15q7.500-6 15 0" /><path d="M7 20q5-4 10 0" /></>,
+  dots: <g strokeWidth="3.400"><path d="M6 7h.01" /><path d="M14 5h.01" /><path d="M19 11h.01" /><path d="M9 13h.01" /><path d="M15 18h.01" /><path d="M5 19h.01" /></g>,
+  list: <><path d="M8 6h13" /><path d="M8 12h13" /><path d="M8 18h13" /><path d="M3 6h.01" /><path d="M3 12h.01" /><path d="M3 18h.01" /></>,
+  flat: <path d="M3 12h18" />,
+  arc: <path d="M3 17q9-13 18 0" />,
+  copy: <><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15H4V4h11v1" /></>,
+  rotate: <><rect x="3" y="13" width="18" height="8" rx="2" /><path d="M7 9a6 6 0 0 1 10.500-2.500" /><path d="M18 2.500V7h-4.500" /></>,
   key: <><circle cx="7.500" cy="15.500" r="5.500" /><path d="M21 2l-9.600 9.600" /><path d="M15.500 7.500l3 3L22 7l-3-3" /></>,
 } as const;
 

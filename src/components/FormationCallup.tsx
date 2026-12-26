@@ -1,0 +1,280 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import type { BackupPerson, Formation, Person } from "@/lib/types";
+import { normalize } from "@/lib/text";
+import { instrumentsFor } from "@/lib/tags";
+import { instrumentIconKey } from "@/lib/instruments";
+import { CrewRoleSvg, crewRoleIconKey } from "@/lib/crewRoles";
+import { arc, layFormation, layRows, placeLabels, START_BEND, type StageRow } from "@/lib/formation-layout";
+import { InstrumentIcon } from "@/components/InstrumentPicker";
+import { useStageBox } from "@/components/FormationEditor";
+import Icon, { type IconName } from "@/components/Icon";
+
+// La convocatòria d'un bolo pintada a l'escenari: a cada rodona, l'instrument (o
+// el càrrec, a «Crew»), a sota qui hi va i, amb el color de la vora, què ha dit.
+// Es toca una plaça per triar qui l'ocupa, o s'hi arrossega algú.
+
+type State = "yes" | "wait" | "no" | "sub" | "free";
+const MARK: Record<State, IconName> = { yes: "check", wait: "exclamation", no: "x", sub: "swap", free: "plus" };
+const SAYS: Record<State, string> = { yes: "hi va", wait: "per confirmar", no: "no hi va", sub: "suplent", free: "plaça lliure" };
+const LEGEND: [State, string, string][] = [["yes", "hi va", "hi van"], ["wait", "per confirmar", "per confirmar"], ["no", "no hi va", "no hi van"], ["sub", "suplent", "suplents"], ["free", "lliure", "lliures"]];
+const same = (a: string, b: string) => normalize(a) === normalize(b);
+type Spot = { id: string; what: string; person: string; name: string; state: State };
+type Live = { name: string; x: number; y: number; over: string | null };
+
+// Escriure hi filtra la llista de confiança del grup; també s'hi pot posar
+// qualsevol altre nom, però només en confirmar-lo (mai en tocar fora).
+function OtherName({ backups, onCommit }: { backups: BackupPerson[]; onCommit: (v: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const found = backups.filter((b) => normalize(b.name).includes(normalize(text)));
+  return (
+    <div className="cd-dropdown fc-other">
+      <input value={text} placeholder="Un altre nom…" aria-label="Escriu un altre nom" onFocus={() => setOpen(true)} onChange={(e) => { setText(e.target.value); setOpen(true); }}
+        onBlur={() => setOpen(false)} onKeyDown={(e) => { if (e.key === "Enter" && text.trim()) { e.preventDefault(); onCommit(text.trim()); } if (e.key === "Escape") setText(""); }} />
+      {text.trim() && <button type="button" className="fm-pill" aria-pressed="true" onMouseDown={(e) => e.preventDefault()} onClick={() => onCommit(text.trim())}>Posa&apos;l</button>}
+      {open && found.length > 0 && (
+        <div className="cd-dropdown-menu">
+          {found.map((b) => <button key={b.name} type="button" className="cd-dropdown-item" onMouseDown={(e) => e.preventDefault()} onClick={() => onCommit(b.name)}>{b.name}</button>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function FormationCallup({ head, formation, assignments, members, crew, backups, attendance, substitutes, substituteConfirmed, isOut, shortName, counts, onAssign, onFill, onCrew, onBack }: {
+  head: ReactNode; formation: Formation; assignments: Record<string, string>;
+  members: Person[]; crew: Person[]; backups: BackupPerson[];
+  attendance: Record<string, string>; substitutes: Record<string, string>; substituteConfirmed: Record<string, boolean>;
+  isOut: (name: string) => boolean; shortName: (name: string) => string; counts: { music: { yes: number; total: number }; crew: { yes: number; total: number } };
+  onAssign: (next: Record<string, string>) => void; onFill: () => number; onCrew: (name: string) => void; onBack: (name: string) => void;
+}) {
+  const [tab, setTab] = useState<"music" | "crew">("music");
+  const [list, setList] = useState(false);
+  const [sel, setSel] = useState<string | null>(null);
+  const [hand, setHand] = useState<string | null>(null); // qui s'ha agafat de «Sense plaça» i encara no té lloc
+  const [live, setLive] = useState<Live | null>(null);
+  const [note, setNote] = useState("");
+  const root = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null), wide = useRef<HTMLDivElement>(null);
+  const box = useStageBox(stage);
+  const music = tab === "music" || !crew.length, slots = formation.slots;
+
+  const known = (name: string) => members.find((m) => same(m.name, name)) || crew.find((m) => same(m.name, name));
+  const plays = (name: string) => { const m = members.find((x) => same(x.name, name)); return m ? instrumentsFor(m) : backups.find((b) => same(b.name, name))?.instruments || null; };
+  // De qui no se sap què toca (un nom escrit a mà), es pot posar a tot arreu.
+  const can = (name: string, instrument: string) => { const l = plays(name); return !l || l.some((i) => same(i, instrument)); };
+  function said(person: string): { name: string; state: State } {
+    if (!known(person)) return { name: person, state: "sub" };
+    const p = known(person)!.name, a = attendance[p], sub = (substitutes[p] || "").trim();
+    if (a === "no") return sub ? { name: sub, state: substituteConfirmed[p] ? "yes" : "wait" } : { name: person, state: "no" };
+    return { name: person, state: a === "yes" ? "yes" : "wait" };
+  }
+
+  const called = crew.filter((c) => !isOut(c.name));
+  const spots: Spot[] = music
+    ? slots.map((s) => { const person = (assignments[s.id] || "").trim(); return { id: s.id, what: s.instrument, person, ...(person ? said(person) : { name: "Lliure", state: "free" as State }) }; })
+    : called.map((c) => ({ id: "crew:" + c.name, what: c.role || "Crew", person: c.name, ...said(c.name) }));
+
+  // La crew no té llocs desats: es reparteix sola en una fila o més.
+  const crewRows = useMemo<StageRow[]>(() => {
+    const per = Math.max(3, Math.floor(box.w / 84)), n = Math.max(1, Math.ceil(called.length / per)), size = Math.ceil(called.length / n);
+    return Array.from({ length: n }, (_, i) => ({ bend: START_BEND, items: called.slice(i * size, (i + 1) * size).map((c) => ({ id: "crew:" + c.name, instrument: "" })) }));
+  }, [box.w, called.map((c) => c.name).join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
+  const lay = music ? layFormation(slots, box) : (() => { const l = layRows(crewRows, box); return { at: l.at, lines: l.rows.map(arc).join(""), size: l.size, widest: 0, deep: 0 }; })();
+
+  // A l'escenari, el nom de pila; si n'hi ha dos d'iguals, el curt («Maria P.»).
+  const first = (n: string) => n.trim().split(/\s+/)[0], firsts = spots.map((s) => normalize(first(s.name)));
+  const stageName = (n: string) => (firsts.filter((x) => x === normalize(first(n))).length > 1 ? shortName(n) : first(n));
+  const labels = placeLabels(spots.filter((s) => lay.at[s.id]).map((s) => {
+    const n = s.state === "free" ? s.name : stageName(s.name);
+    return { key: s.id, texts: n.length > 7 ? [n, n.slice(0, 5).replace(/[aeiouàèéíòóú\s.]+$/i, "") + "."] : [n], at: [lay.at[s.id]], always: true };
+  }), spots.map((s) => lay.at[s.id]).filter(Boolean), lay.size, box);
+
+  // Amb files molt llargues, al mòbil l'escenari és més ample que la pantalla i
+  // es desplaça de costat, començant pel mig: així sempre s'hi llegeixen els noms.
+  const need = music && lay.widest > 1 ? Math.round(((lay.widest - 1) * 54) / 0.8) : 0, tall = lay.deep > 3 ? 120 + lay.deep * 84 : 0;
+  useEffect(() => { const w = wide.current; if (w) w.scrollLeft = (w.scrollWidth - w.clientWidth) / 2; }, [need, music, list]);
+  useEffect(() => { setSel(null); setHand(null); }, [formation.id, tab]);
+  useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(""), 3500); return () => clearTimeout(t); }, [note]);
+
+  // Posa algú en una plaça. Si ja en tenia una altra, hi va qui hi havia aquí (si la toca).
+  function put(slotId: string, name: string) {
+    const next = { ...assignments }, old = (next[slotId] || "").trim(), was = slots.find((s) => next[s.id] && same(next[s.id], name));
+    setSel(null);
+    setHand(null);
+    if (was?.id === slotId) return;
+    if (was) { if (old && can(old, was.instrument)) next[was.id] = old; else delete next[was.id]; }
+    next[slotId] = name;
+    onAssign(next);
+  }
+  function empty(slotId: string) {
+    const next = { ...assignments };
+    delete next[slotId];
+    onAssign(next);
+  }
+
+  // Arrossegar: amb el ratolí, de seguida; amb el dit, mantenint premut (si no,
+  // el gest és per desplaçar la pàgina).
+  const drag = useRef<{ name: string; from: string | null; x: number; y: number; touch: boolean; on: boolean; timer?: ReturnType<typeof setTimeout> } | null>(null), dragged = useRef(false);
+  useEffect(() => {
+    const el = root.current;
+    const hold = (e: TouchEvent) => { if (drag.current?.on) e.preventDefault(); };
+    el?.addEventListener("touchmove", hold, { passive: false });
+    return () => { el?.removeEventListener("touchmove", hold); clearTimeout(drag.current?.timer); };
+  }, []);
+  function target(name: string, x: number, y: number): string | null {
+    const r = stage.current?.getBoundingClientRect();
+    if (!r) return null;
+    let best: string | null = null, near = lay.size;
+    slots.forEach((s) => { const p = lay.at[s.id], d = p ? Math.hypot(r.left + (p.x / 100) * r.width - x, r.top + (p.y / 100) * r.height - y) : Infinity; if (d < near && can(name, s.instrument)) { near = d; best = s.id; } });
+    return best;
+  }
+  const hold = (name: string, from: string | null) => (!music || !name || list ? {} : {
+    onPointerDown: (e: React.PointerEvent) => {
+      dragged.current = false;
+      if (e.button) return;
+      const d = { name, from, x: e.clientX, y: e.clientY, touch: e.pointerType === "touch", on: false, timer: undefined as ReturnType<typeof setTimeout> | undefined }, el = e.currentTarget as HTMLElement, id = e.pointerId;
+      drag.current = d;
+      if (!d.touch) el.setPointerCapture(id);
+      if (d.touch) d.timer = setTimeout(() => { if (drag.current !== d) return; d.on = true; try { el.setPointerCapture(id); } catch { /* ja no hi és */ } navigator.vibrate?.(12); setLive({ name, x: d.x, y: d.y, over: null }); }, 260);
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      const d = drag.current;
+      if (!d) return;
+      if (!d.on) {
+        if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 7) return;
+        if (d.touch) { clearTimeout(d.timer); drag.current = null; return; }
+        d.on = true;
+      }
+      setLive({ name, x: e.clientX, y: e.clientY, over: target(name, e.clientX, e.clientY) });
+    },
+    onPointerUp: (e: React.PointerEvent) => {
+      const d = drag.current;
+      clearTimeout(d?.timer);
+      drag.current = null;
+      setLive(null);
+      if (!d?.on) return;
+      dragged.current = true; // el clic que ve de deixar-lo anar no compta
+      setTimeout(() => { dragged.current = false; }, 80);
+      const over = target(name, e.clientX, e.clientY), r = stage.current?.getBoundingClientRect();
+      if (over) put(over, name);
+      else if (from && r && (e.clientY > r.bottom || e.clientY < r.top || e.clientX > r.right || e.clientX < r.left)) empty(from);
+    },
+    onPointerCancel: () => { clearTimeout(drag.current?.timer); drag.current = null; setLive(null); },
+    onContextMenu: (e: React.MouseEvent) => { if (drag.current?.touch) e.preventDefault(); },
+  });
+  const tapped = (run: () => void) => () => { if (dragged.current) { dragged.current = false; return; } run(); };
+
+  function tapSpot(s: Spot) {
+    if (!music) return onCrew(s.person);
+    if (hand) { if (can(hand, s.what)) put(s.id, hand); return; }
+    setSel(sel === s.id ? null : s.id);
+  }
+  function tapPerson(name: string) {
+    if (sel) return put(sel, name);
+    const open = slots.filter((s) => !assignments[s.id] && can(name, s.instrument));
+    if (open.length === 1) return put(open[0].id, name);
+    setHand(hand === name ? null : name);
+  }
+
+  const placeOf = (name: string) => slots.find((s) => assignments[s.id] && same(assignments[s.id], name));
+  const chosen = music ? spots.find((s) => s.id === sel) : undefined;
+  const RANK: Record<string, number> = { yes: 0, wait: 1, no: 3 };
+  const people = !music
+    ? crew.filter((c) => isOut(c.name)).map((c) => ({ name: c.name, state: "free" as State, sub: c.role || "Crew" }))
+    : chosen
+      ? [
+        ...members.filter((m) => !same(m.name, chosen.person) && can(m.name, chosen.what)).map((m) => {
+          const state: State = attendance[m.name] === "yes" ? "yes" : attendance[m.name] === "no" ? "no" : "wait", place = placeOf(m.name);
+          return { name: m.name, state, sub: place ? `Ara toca: ${place.instrument}` : SAYS[state], rank: RANK[state] + (place ? 2.5 : 0) };
+        }),
+        ...backups.filter((b) => !placeOf(b.name) && b.instruments?.some((i) => same(i, chosen.what))).map((b) => ({ name: b.name, state: "sub" as State, sub: "Suplent", rank: 2 })),
+      ].sort((a, b) => a.rank - b.rank)
+      : members.filter((m) => !placeOf(m.name)).map((m) => ({ name: m.name, state: (attendance[m.name] === "yes" ? "yes" : attendance[m.name] === "no" ? "no" : "wait") as State, sub: instrumentsFor(m).filter((i) => slots.some((s) => same(s.instrument, i))).join(", ") })).filter((p) => p.sub);
+  const title = !music ? "Fora de la convocatòria" : hand ? `On toca ${first(hand)}?` : chosen ? `Qui hi toca: ${chosen.what}` : "Sense plaça";
+  const none = !music ? "Tota la crew hi està convocada" : chosen ? "Ningú més del grup el toca" : "Tothom que hi toca té plaça";
+
+  const aim = live?.name || hand;
+  const picture = (s: Spot, px: number) => (music ? <InstrumentIcon name={s.what} icon={instrumentIconKey(s.what)} size={px} /> : <CrewRoleSvg icon={crewRoleIconKey(s.what)} size={Math.round(px * 0.8)} />);
+  const aria = (s: Spot) => `${s.what}: ${s.state === "free" ? SAYS.free : `${s.name}, ${SAYS[s.state]}`}`;
+
+  return (
+    <div className="fc" ref={root}>
+      <div className="fc-head">
+        {head}
+        <button type="button" className="fm-pill" aria-pressed="true" title="Omple les places buides amb qui ha dit que sí" onClick={() => { setSel(null); setHand(null); const n = onFill(); setNote(n ? `${n} ${n === 1 ? "plaça omplerta" : "places omplertes"}` : "No hi ha ningú confirmat per a les places buides"); }}><Icon name="sparkles" size={16} />Omple</button>
+      </div>
+      <div className="fc-bar">
+        <div className="fm-seg" role="group" aria-label="Qui es veu">
+          <button type="button" aria-pressed={music} onClick={() => setTab("music")}>Músics <small>{counts.music.yes}/{counts.music.total}</small></button>
+          {crew.length > 0 && <button type="button" aria-pressed={!music} onClick={() => setTab("crew")}>Crew <small>{counts.crew.yes}/{counts.crew.total}</small></button>}
+        </div>
+        <div className="fm-seg icons" role="group" aria-label="Com es veu">
+          <button type="button" aria-pressed={!list} aria-label="A l'escenari" title="A l'escenari" onClick={() => setList(false)}><Icon name="rows" size={18} /></button>
+          <button type="button" aria-pressed={list} aria-label="En una llista" title="En una llista" onClick={() => setList(true)}><Icon name="list" size={18} /></button>
+        </div>
+      </div>
+
+      <div className="fc-main">
+        <div className="fc-left">
+          {list ? (
+            <div className="fc-list">
+              {spots.map((s) => (
+                <button key={s.id} type="button" className={"st-" + s.state} aria-pressed={sel === s.id} aria-label={aria(s)} disabled={!!hand && !can(hand, s.what)} onClick={() => tapSpot(s)}>
+                  {picture(s, 26)}<span>{s.what}</span><b>{s.name}</b><i className="fc-dot"><Icon name={MARK[s.state]} size={10} /></i>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="fc-wide" ref={wide}>
+              <div className={"fm-stage" + (music || crewRows.length > 1 ? "" : " low")} ref={stage} style={need ? { minWidth: need, minHeight: tall || undefined } : undefined} onClick={(e) => { if (e.target === e.currentTarget) { setSel(null); setHand(null); } }}>
+                {lay.lines && <svg className="fm-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d={lay.lines} vectorEffect="non-scaling-stroke" /></svg>}
+                {music && <span className="fm-public">PÚBLIC</span>}
+                {spots.map((s) => {
+                  const p = lay.at[s.id];
+                  if (!p) return null;
+                  const off = !!aim && music && !can(aim, s.what);
+                  return (
+                    <button key={s.id} type="button" className={`fm-slot fc-slot st-${s.state}${sel === s.id || live?.over === s.id || (hand && !off) ? " sel" : ""}${off ? " off" : ""}`} aria-label={aria(s)} title={aria(s)} aria-pressed={sel === s.id}
+                      style={{ left: p.x + "%", top: p.y + "%", width: lay.size, height: lay.size }} onClick={tapped(() => tapSpot(s))} {...hold(s.person, s.id)}>
+                      <span className="fm-disc">{picture(s, Math.round(lay.size * 0.66))}</span>
+                      <i className="fc-dot"><Icon name={MARK[s.state]} size={10} /></i>
+                    </button>
+                  );
+                })}
+                {labels.map((l) => <span key={l.key} className="fm-label" style={{ left: l.x + "%", top: l.y + "%" }}>{l.text}</span>)}
+                {!music && !called.length && <p className="fm-empty">Ningú de la crew hi està convocat</p>}
+              </div>
+            </div>
+          )}
+          <div className="fc-legend">
+            {LEGEND.map(([k, one, more]) => { const n = spots.filter((s) => s.state === k).length; return n > 0 && <span key={k} className={"st-" + k}><Icon name={MARK[k]} size={13} />{n} {n === 1 ? one : more}</span>; })}
+          </div>
+        </div>
+
+        <div className="fc-side">
+          <div className="fc-side-head">
+            {chosen && picture(chosen, 26)}
+            <h3>{title}</h3>
+            {chosen?.person && <button type="button" className="fm-pill" onClick={() => { empty(chosen.id); setSel(null); }}>Buida la plaça</button>}
+            {hand && <button type="button" className="fm-pill" onClick={() => setHand(null)}>Cancel·la</button>}
+          </div>
+          {note && <p className="fc-note" role="status">{note}</p>}
+          <div className="fc-people">
+            {people.map((p) => (
+              <button key={p.name} type="button" className={"fc-person st-" + p.state} aria-pressed={hand === p.name} onClick={tapped(() => (music ? tapPerson(p.name) : onBack(p.name)))} {...hold(p.name, null)} title={music ? undefined : "Torna'l a la convocatòria"}>
+                <i className="fc-dot"><Icon name={MARK[p.state]} size={10} /></i>
+                <span><b>{p.name}</b><small>{p.sub}</small></span>
+              </button>
+            ))}
+            {!people.length && <p className="fc-none">{none}</p>}
+          </div>
+          {chosen && <OtherName key={chosen.id} backups={backups} onCommit={(v) => put(chosen.id, v)} />}
+        </div>
+      </div>
+      {live && createPortal(<span className="fc-ghost" style={{ left: live.x, top: live.y }}>{first(live.name)}</span>, document.body)}
+    </div>
+  );
+}

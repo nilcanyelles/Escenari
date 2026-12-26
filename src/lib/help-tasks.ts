@@ -369,11 +369,11 @@ const GRUP: HelpTask[] = [
     section: "grup",
     who: "manager",
     route: "/grup",
-    summary: "Una formació diu quines places té un bolo (dues trompetes, un baix…). En triar-la a la convocatòria, Escenari omple les places amb qui hi pot anar.",
+    summary: "Una formació diu quines places té un bolo (dues trompetes, un baix…). En triar-la a la convocatòria, amb «Omple» les places s'omplen amb qui ha dit que sí.",
     steps: [
       { text: "Prem «Equip».", help: "grup-tab-equip" },
       { text: "A «Formacions», prem el «+» («Nova formació»).", help: "grup-formacio-nova" },
-      { text: "Posa-li nom i afegeix les places de cada instrument." },
+      { text: "Posa-li nom i toca els instruments per col·locar-los a l'escenari. En «Files» pots corbar cada fila; en «Lliure», els arrossegues on vulguis." },
       { text: "Prem «Desa».", help: "formacio-desa" },
     ],
   },
@@ -591,7 +591,7 @@ const CONCERTS: HelpTask[] = [
     steps: [
       OPEN_GIG,
       { text: "Prem la pestanya «Convocatòria».", help: "bolo-tab-convocatoria" },
-      { text: "Si el grup té formacions, tria-la a «Formació».", help: "bolo-formacio" },
+      { text: "Si el grup té formacions, tria-la a «Formació». Toca una plaça per triar qui hi toca, o prem «Omple».", help: "bolo-formacio" },
       { text: "A «Músics», prem una persona per triar-ne l'instrument o treure-la de la convocatòria.", help: "bolo-musics" },
       { text: "Prem «Envia la convocatòria per WhatsApp» o «Copia l'enllaç de la convocatòria».", help: "convocatoria-whatsapp" },
       ...SAVE_GIG,

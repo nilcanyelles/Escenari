@@ -19,7 +19,9 @@ export type BackupPerson = { name: string; instruments: string[]; phone: string;
 // del rider). "personName" és opcional: una formació es pot deixar sense
 // músic concret assignat (plantilla), i s'assigna músic per músic en
 // convocar un bolo concret (vegeu Concert.formationAssignments).
-export type FormationSlot = { id: string; instrument: string; x: number; y: number };
+// Si la formació va per files, cada plaça porta la fila (0 = davant) i com de
+// corbada és (0–1); sense fila, està col·locada lliurement (vegeu formation-layout).
+export type FormationSlot = { id: string; instrument: string; x: number; y: number; row?: number; bend?: number };
 export type Formation = { id: string; bandId: string; name: string; preferred: boolean; slots: FormationSlot[] };
 
 export type Vehicle = { type: string; brand: string; color: string; owner: string; plate: string };
