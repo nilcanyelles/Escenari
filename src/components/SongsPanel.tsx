@@ -8,32 +8,9 @@ import { transposeChord, parseChordLine, hasChords } from "@/lib/songs";
 import { normalize } from "@/lib/text";
 import { tagColors, uniqueTags } from "@/lib/tags";
 import { saveSongAction, deleteSongAction, reorderSongsAction } from "@/app/(app)/grup/songs-actions";
-import SpecularButton from "@/components/SpecularButton";
 import ConfirmDialog from "@/components/ConfirmDialog";
-
-function fmtSize(bytes: number): string {
-  if (bytes > 1024 * 1024) return (bytes / 1024 / 1024).toFixed(1) + " MB";
-  return Math.round(bytes / 1024) + " KB";
-}
-
-function ScoreIcon() {
-  return (
-    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-      <polyline points="14 2 14 8 20 8"></polyline>
-    </svg>
-  );
-}
-function WaveformIcon() {
-  return (
-    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
-      <line x1="4" y1="10" x2="4" y2="14"></line>
-      <line x1="9" y1="6" x2="9" y2="18"></line>
-      <line x1="14" y1="3" x2="14" y2="21"></line>
-      <line x1="19" y1="8" x2="19" y2="16"></line>
-    </svg>
-  );
-}
+import Icon from "@/components/Icon";
+import { GsBtn, GsEmpty, GsHead } from "@/components/GroupParts";
 
 // Lletra amb acords [Am] pintats damunt del text, amb transposició.
 export function LyricsView({ lyrics, semitones }: { lyrics: string; semitones: number }) {
@@ -58,7 +35,7 @@ export function LyricsView({ lyrics, semitones }: { lyrics: string; semitones: n
   );
 }
 
-const PAGE_SIZE = 5;
+const PAGE_SIZE = 6;
 
 export default function SongsPanel({ band, songs, canEdit }: { band: Band; songs: Song[]; canEdit: boolean }) {
   const router = useRouter();
@@ -153,166 +130,112 @@ export default function SongsPanel({ band, songs, canEdit }: { band: Band; songs
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <div className="panel">
-        <div className="panel-header-row" style={{ marginBottom: 12 }}>
-          <div className="panel-title">Repertori <span className="t-dim" style={{ fontWeight: 400 }}>· {songs.length} {songs.length === 1 ? "cançó" : "cançons"}</span></div>
-          {canEdit && (
-            <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-              <SpecularButton size="md" radius={12} tint="#8b7bff" tintOpacity={0.3} baseColor="#8b7bff" lineColor="#ffffff" disabled={creating} help="grup-canco-nova"
-                onClick={async () => {
-                  setCreating(true);
-                  const { id } = await saveSongAction({
-                    id: null, bandId: band.id, title: "Nova cançó", artist: "", tempo: 0,
-                    songKey: "", duration: "", notes: "", lyrics: "", instruments: [],
-                  });
-                  router.push(songHref(id));
-                }}>
-                {creating ? "Creant…" : "+ Nova cançó"}
-              </SpecularButton>
-            </div>
-          )}
-        </div>
+    <section style={{ "--hue": 155 } as React.CSSProperties}>
+      <GsHead title="Repertori" n={songs.length}>
+        {canEdit && (
+          <GsBtn icon="plus" label="Nova cançó" text={creating ? "Creant…" : "Cançó"} look="main" data-help="grup-canco-nova" disabled={creating}
+            onClick={async () => {
+              setCreating(true);
+              const { id } = await saveSongAction({
+                id: null, bandId: band.id, title: "Nova cançó", artist: "", tempo: 0,
+                songKey: "", duration: "", notes: "", lyrics: "", instruments: [],
+              });
+              router.push(songHref(id));
+            }} />
+        )}
+      </GsHead>
+      {songs.length > PAGE_SIZE && (
+        <label className="gs-find">
+          <Icon name="search" />
+          <input type="search" placeholder="Cerca títol, artista o etiqueta…" aria-label="Cerca al repertori" value={search} onChange={(e) => setSearch(e.target.value)} />
+        </label>
+      )}
 
-        <input className="input search" style={{ marginBottom: 12, maxWidth: 320 }} placeholder="Cerca per títol, artista o etiqueta…" value={search} onChange={(e) => setSearch(e.target.value)} />
-
-        {list.length === 0 ? (
-          <div className="empty-state">{songs.length ? "Cap cançó coincideix amb la cerca." : "Encara no hi ha cançons al repertori."}</div>
-        ) : (
-          <div className="sp-list">
-            <div className="sp-row sp-head">
-              <span className="sp-idx"></span>
-              <span></span>
-              <span>Títol</span>
-              <span className="sp-actions"></span>
-            </div>
-            {visible.map((s) => {
-              const coverColor = band.color1 || "#8b7bff";
-              return (
-              <Fragment key={s.id}>
-                <div
-                  className={"sp-row clickable" + (dragId === s.id ? " sp-row-dragging" : "")}
-                  onClick={() => openSong(s)}
-                  draggable={reorderable}
-                  onDragStart={reorderable ? (e) => {
-                    setDragId(s.id);
-                    e.dataTransfer.effectAllowed = "move";
-                    // Sense la imatge nativa que el navegador arrossega
-                    // enganxada al cursor — l'únic fantasma ha de ser la
-                    // fila mateixa, mig transparent, movent-se en directe.
-                    const blank = new Image();
-                    blank.src = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
-                    e.dataTransfer.setDragImage(blank, 0, 0);
-                  } : undefined}
-                  onDragEnter={reorderable ? () => dragOverRow(s.id) : undefined}
-                  onDragOver={reorderable ? (e) => e.preventDefault() : undefined}
-                  onDrop={reorderable ? (e) => e.preventDefault() : undefined}
-                  onDragEnd={reorderable ? () => finalizeDrag() : undefined}
-                >
-                  <span className={"sp-idx" + (reorderable ? " sp-drag-handle" : "")} onClick={(e) => e.stopPropagation()} title={reorderable ? "Arrossega per reordenar" : undefined}>
-                    {reorderable && (
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ opacity: 0.5 }}>
-                        <circle cx="8" cy="6" r="1.6"></circle><circle cx="16" cy="6" r="1.6"></circle>
-                        <circle cx="8" cy="12" r="1.6"></circle><circle cx="16" cy="12" r="1.6"></circle>
-                        <circle cx="8" cy="18" r="1.6"></circle><circle cx="16" cy="18" r="1.6"></circle>
-                      </svg>
+      {list.length === 0 ? (
+        <GsEmpty icon="music">{songs.length ? "Cap cançó coincideix amb la cerca" : "Encara no hi ha cap cançó"}</GsEmpty>
+      ) : (
+        <div className="gs-songs">
+          {visible.map((s) => {
+            const scores = s.files.filter((f) => !f.mime.startsWith("audio")).length, audios = s.files.length - scores, tagging = tagEditId === s.id;
+            return (
+              <div
+                key={s.id} className={"gs-card gs-song" + (dragId === s.id ? " dragging" : "") + (tagging ? " tagging" : "")}
+                draggable={reorderable && !tagging}
+                onDragStart={reorderable ? (e) => {
+                  setDragId(s.id);
+                  e.dataTransfer.effectAllowed = "move";
+                  // Sense la imatge nativa que el navegador arrossega
+                  // enganxada al cursor — l'únic fantasma ha de ser la
+                  // fila mateixa, mig transparent, movent-se en directe.
+                  const blank = new Image();
+                  blank.src = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
+                  e.dataTransfer.setDragImage(blank, 0, 0);
+                } : undefined}
+                onDragEnter={reorderable ? () => dragOverRow(s.id) : undefined}
+                onDragOver={reorderable ? (e) => e.preventDefault() : undefined}
+                onDrop={reorderable ? (e) => e.preventDefault() : undefined}
+                onDragEnd={reorderable ? () => finalizeDrag() : undefined}
+              >
+                <button type="button" className="gr-hit" aria-label={`Obre ${s.title} al mode escenari`} onClick={() => openSong(s)} />
+                {reorderable && (
+                  <span className="gs-grip" title="Arrossega per reordenar" aria-hidden="true">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+                      {[6, 12, 18].map((y) => <Fragment key={y}><circle cx="8" cy={y} r="1.6" /><circle cx="16" cy={y} r="1.6" /></Fragment>)}
+                    </svg>
+                  </span>
+                )}
+                {s.coverUrl || band.logo
+                  ? <img className="gs-cover" src={s.coverUrl || band.logo} alt="" loading="lazy" draggable={false} />
+                  : <span className="gs-cover" aria-hidden="true"><Icon name="music" /></span>}
+                <div className="gs-t">
+                  <b><span>{s.title}</span>{hasChords(s.lyrics) && <em title="Té acords">♪</em>}</b>
+                  <div className="gs-song-sub">
+                    <small>{s.artist || band.name}</small>
+                    {scores > 0 && <i title="Partitures"><Icon name="file" />{scores}</i>}
+                    {audios > 0 && <i title="Àudios"><Icon name="headphones" />{audios}</i>}
+                    {s.tags.map((t) => {
+                      const tc = tagColors(t), look = { background: tc.bg, color: tc.color };
+                      return tagging
+                        ? <button key={t} type="button" className="gs-tag" style={look} title={`Treu l'etiqueta ${t}`} onClick={() => commitTags(s, s.tags.filter((x) => x !== t))}>{t} ✕</button>
+                        : <span key={t} className="gs-tag" style={look}>{t}</span>;
+                    })}
+                    {canEdit && !tagging && (
+                      <button type="button" className="gs-tag add" title="Afegeix una etiqueta" aria-label={`Etiquetes de ${s.title}`} onClick={() => { setTagEditId(s.id); setTagInput(""); }}><Icon name="plus" /></button>
                     )}
-                  </span>
-                  {s.coverUrl || band.logo ? (
-                    <img className="sp-cover sp-cover-img" src={s.coverUrl || band.logo} alt="" loading="lazy" draggable={false} />
-                  ) : (
-                    <span className="sp-cover" style={{ background: `linear-gradient(135deg, ${coverColor}, #17141f)` }}>♪</span>
-                  )}
-                  <span className="sp-title-wrap">
-                    <span className="sp-title-row">
-                      <span className="sp-title">{s.title}{hasChords(s.lyrics) && <span className="song-chord-badge" title="Té acords">♪</span>}</span>
-                      {s.tags.map((t) => {
-                        const tc = tagColors(t);
-                        return tagEditId === s.id ? (
-                          <button key={t} type="button" className="badge sm" style={{ background: tc.bg, color: tc.color, border: "none", cursor: "pointer" }}
-                            title="Elimina" onClick={(e) => { e.stopPropagation(); commitTags(s, s.tags.filter((x) => x !== t)); }}>
-                            {t} ✕
-                          </button>
-                        ) : (
-                          <span key={t} className="badge sm" style={{ background: tc.bg, color: tc.color }}>{t}</span>
-                        );
-                      })}
-                      {canEdit && (
-                        tagEditId === s.id ? (
-                          <>
-                            <span className="sp-tag-suggest-wrap">
-                              <input
-                                className="field-input compact-field sp-tag-inline-input" autoFocus
-                                placeholder="Etiqueta…" value={tagInput}
-                                onClick={(e) => e.stopPropagation()}
-                                onChange={(e) => setTagInput(e.target.value)}
-                                onKeyDown={(e) => {
-                                  if (e.key === "Enter") { e.preventDefault(); addTagTo(s); }
-                                  if (e.key === "Escape") { e.preventDefault(); setTagEditId(null); }
-                                }}
-                              />
-                              {tagInput.trim().length > 0 && suggestionsFor(s).length > 0 && (
-                                <div className="sp-tag-suggest-menu" onClick={(e) => e.stopPropagation()}>
-                                  {suggestionsFor(s).map((t) => {
-                                    const tc = tagColors(t);
-                                    return (
-                                      <button key={t} type="button" className="sp-tag-suggest-item" onClick={() => pickSuggestion(s, t)}>
-                                        <span className="sp-tag-suggest-dot" style={{ background: tc.color }} />
-                                        {t}
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              )}
-                            </span>
-                            <button type="button" className="sp-tag-done-btn" title="Fet" onClick={(e) => { e.stopPropagation(); addTagTo(s); setTagEditId(null); }}>✓</button>
-                          </>
-                        ) : (
-                          <button type="button" className="sp-tag-add-btn" title="Afegeix una etiqueta"
-                            onClick={(e) => { e.stopPropagation(); setTagEditId(s.id); setTagInput(""); }}>+</button>
-                        )
-                      )}
-                    </span>
-                    <span className="sp-artist">
-                      {s.artist || band.name}
-                      {(() => {
-                        const scoreCount = s.files.filter((f) => !f.mime.startsWith("audio")).length;
-                        const audioCount = s.files.length - scoreCount;
-                        return (
-                          <>
-                            {scoreCount > 0 && <span className="sp-file-count" title="Partitures"><ScoreIcon />{scoreCount}</span>}
-                            {audioCount > 0 && <span className="sp-file-count" title="Àudios"><WaveformIcon />{audioCount}</span>}
-                          </>
-                        );
-                      })()}
-                    </span>
-                  </span>
-                  <span className="sp-actions" onClick={(e) => e.stopPropagation()}>
-                    {canEdit && (
-                      <>
-                        <button type="button" className="row-edit-btn" title="Edita la cançó" onClick={() => router.push(songHref(s.id))}>
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
-                        </button>
-                        <button type="button" className="row-delete-btn" title="Elimina"
-                          onClick={() => setDeleteTarget(s)}>
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-                        </button>
-                      </>
+                    {tagging && (
+                      <span className="gs-tagging">
+                        <input
+                          className="field-input" autoFocus placeholder="Etiqueta…" aria-label="Etiqueta nova" value={tagInput}
+                          onChange={(e) => setTagInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") { e.preventDefault(); addTagTo(s); }
+                            if (e.key === "Escape") { e.preventDefault(); setTagEditId(null); }
+                          }}
+                        />
+                        <GsBtn icon="check" label="Fet" look="tint" onClick={() => { addTagTo(s); setTagEditId(null); }} />
+                        {suggestionsFor(s).map((t) => {
+                          const tc = tagColors(t);
+                          return <button key={t} type="button" className="gs-tag" style={{ background: tc.bg, color: tc.color }} onClick={() => pickSuggestion(s, t)}>+ {t}</button>;
+                        })}
+                      </span>
                     )}
-                  </span>
-                  {emptyWarnId === s.id && <div className="sp-empty-toast">Afegeix partitures per entrar al mode escenari</div>}
+                  </div>
                 </div>
-              </Fragment>
-              );
-            })}
-          </div>
-        )}
-        {!q && list.length > PAGE_SIZE && (
-          <button type="button" className="btn-outline" style={{ width: "100%", marginTop: 10 }} onClick={() => setShowAll((v) => !v)}>
-            {showAll ? "Amaga" : `Mostra-les totes (${list.length})`}
-          </button>
-        )}
-      </div>
+                {canEdit && (
+                  <div className="gs-acts">
+                    <button type="button" className="gs-ghost" title="Edita la cançó" aria-label={`Edita ${s.title}`} onClick={() => router.push(songHref(s.id))}><Icon name="pencil" /></button>
+                    <button type="button" className="gs-ghost out" title="Elimina la cançó" aria-label={`Elimina ${s.title}`} onClick={() => setDeleteTarget(s)}><Icon name="trash" /></button>
+                  </div>
+                )}
+                {emptyWarnId === s.id && <div className="gs-toast" role="status">{canEdit ? "Afegeix-hi partitures per obrir-la al mode escenari" : "Encara no té partitures"}</div>}
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {!q && list.length > PAGE_SIZE && (
+        <button type="button" className="gs-more" onClick={() => setShowAll((v) => !v)}>{showAll ? "Mostra'n menys" : `Mostra-les totes (${list.length})`}</button>
+      )}
 
       {deleteTarget && (
         <ConfirmDialog
@@ -329,6 +252,6 @@ export default function SongsPanel({ band, songs, canEdit }: { band: Band; songs
           }}
         />
       )}
-    </div>
+    </section>
   );
 }

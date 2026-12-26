@@ -3,11 +3,10 @@
 import Icon from "@/components/Icon";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useUrlParam } from "@/lib/use-url-param";
 import type { Band, Contact, ContactKind } from "@/lib/types";
 import { deleteContactAction } from "@/app/(app)/contactes/actions";
-import Dropdown from "@/components/Dropdown";
-import { splitInstruments } from "@/lib/tags";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import { personPhotoDataUri, splitInstruments } from "@/lib/tags";
 import { instrumentIconKey } from "@/lib/instruments";
 import { InstrumentIcon } from "@/components/InstrumentPicker";
 import { CrewRoleSvg, crewRoleIconKey } from "@/lib/crewRoles";
@@ -16,6 +15,8 @@ import MemberProfileModal from "@/components/MemberProfileModal";
 import ContactFollowups from "@/components/ContactFollowups";
 import type { ContactInteraction } from "@/lib/contacts-data";
 import { normalize } from "@/lib/text";
+import { GsBtn, GsEmpty, GsHead } from "@/components/GroupParts";
+import { useUrlParam } from "@/lib/use-url-param";
 
 const PAGE_SIZE = 50;
 
@@ -24,27 +25,12 @@ const KIND_META: Record<ContactKind, { label: string; hue: number }> = {
   ruta: { label: "Full de ruta", hue: 220 },
   empresa: { label: "Empresa", hue: 155 },
 };
-
-function DeleteContactBtn({ id }: { id: string }) {
-  const router = useRouter();
-  return (
-    <button
-      className="row-delete-btn"
-      title="Eliminar contacte"
-      aria-label="Eliminar contacte"
-      onClick={async (e) => {
-        e.stopPropagation();
-        if (!confirm("Segur que vols eliminar aquest contacte?")) return;
-        await deleteContactAction(id);
-        router.refresh();
-      }}
-    >
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-        <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
-      </svg>
-    </button>
-  );
-}
+const FILTERS: { kind: "tots" | ContactKind; label: string }[] = [
+  { kind: "tots", label: "Tots" },
+  { kind: "grup", label: "Músics i crew" },
+  { kind: "ruta", label: "Full de ruta" },
+  { kind: "empresa", label: "Empreses" },
+];
 
 // Membre trobat als grups amb aquest nom: instruments (músic) o funcions
 // (crew), combinats de tots els grups on toca — mateixa lògica que la fitxa
@@ -110,6 +96,9 @@ export default function ContactesView({ contacts, allBands, concertCountByPerson
   useUrlParam("contacte", setOpenId);
   const [profileName, setProfileName] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const router = useRouter();
+  const [removing, setRemoving] = useState<Contact | null>(null);
+  const [removeBusy, setRemoveBusy] = useState(false);
   const [visible, setVisible] = useState(PAGE_SIZE);
 
   const badgesByName = useMemo(() => {
@@ -152,109 +141,93 @@ export default function ContactesView({ contacts, allBands, concertCountByPerson
     else setOpenId(c.id);
   }
 
+  const followups = <ContactFollowups contacts={contacts} interactions={interactions} />;
+  const filters = FILTERS.map((f) => ({ ...f, n: f.kind === "tots" ? contacts.length : contacts.filter((c) => c.kinds.includes(f.kind as ContactKind)).length })).filter((f) => f.n > 0);
+  // Els seguiments pendents, a dalt de tot; si no n'hi ha cap, a sota.
+  const pending = interactions.some((i) => i.nextDate && !i.done);
+
   return (
-    <div className={embedded ? undefined : "glow"} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+    <div className={"gs" + (embedded ? "" : " glow")} style={{ "--hue": 230 } as React.CSSProperties}>
       {!embedded && <div className="glow-blooms" aria-hidden="true"></div>}
-      <ContactFollowups contacts={contacts} interactions={interactions} />
-      <div className="filter-bar contactes-filterbar">
-        <input className="input search" type="text" placeholder="Cerca nom, instrument, tipus, grup, empresa, telèfon, correu…" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <Dropdown className="input" value={kindFilter} onChange={(e) => setKindFilter(e.target.value as "tots" | ContactKind)}>
-          <option value="tots">Tots els contactes</option>
-          <option value="grup">Músics i crew</option>
-          <option value="ruta">Full de ruta</option>
-          <option value="empresa">Empreses</option>
-        </Dropdown>
-        <button className="glow-cta" onClick={() => setCreating(true)} data-help="contacte-nou">+ Nou contacte</button>
-      </div>
+      {pending && followups}
+      <section>
+        <GsHead title="Contactes" n={contacts.length}>
+          <GsBtn icon="plus" label="Nou contacte" text="Contacte" look="main" onClick={() => setCreating(true)} data-help="contacte-nou" />
+        </GsHead>
+        {contacts.length > 0 && (
+          <label className="gs-find">
+            <Icon name="search" />
+            <input type="search" placeholder="Cerca nom, instrument, empresa…" aria-label="Cerca contactes" value={search} onChange={(e) => setSearch(e.target.value)} />
+          </label>
+        )}
+        {filters.length > 2 && (
+          <div className="gs-chips gs-filters" role="group" aria-label="Quins contactes">
+            {filters.map((f) => (
+              <button key={f.kind} type="button" className={"ev-chip" + (kindFilter === f.kind ? " on" : "")} aria-pressed={kindFilter === f.kind} onClick={() => setKindFilter(f.kind)}>{f.label}<small>{f.n}</small></button>
+            ))}
+          </div>
+        )}
 
-      {list.length ? (
-        <div className="contactes-list">
-          <div className="t-row t-head contactes-cols">
-            <div>Nom</div><div>Tipus</div><div>Instrument/càrrec</div><div>Grup/Empresa</div><div>Telèfon</div><div>Correu</div><div></div>
+        {list.length ? (
+          <div className="contactes-list">
+            <div className="t-row t-head contactes-cols">
+              <div>Nom</div><div>Tipus</div><div>Instrument/càrrec</div><div>Grup/Empresa</div><div>Telèfon</div><div>Correu</div><div></div>
+            </div>
+            <div className="table-wrap no-clip">
+              {list.slice(0, visible).map((c) => {
+                const info = badgesByName[c.name], person = c.kinds.includes("grup"), profile = person ? profileContactFor(c.name, allBands) : null;
+                const phone = c.phone || profile?.phone || "", email = c.email || profile?.email || "";
+                const kinds = !person ? c.kinds.map((k) => KIND_META[k] || { label: k, hue: 258 })
+                  : [...(info?.isMusician || !info?.isCrew ? [KIND_META.grup] : []), ...(info?.isCrew ? [{ label: "Crew", hue: 70 }] : [])];
+                const place = person ? info?.bandNames.join(", ") : c.company;
+                return (
+                  <div key={c.id} className="t-row contactes-cols clickable" style={{ "--hue": kinds[0]?.hue ?? 258 } as React.CSSProperties} onClick={() => openRow(c)}>
+                    <div className="ct-name"><img src={personPhotoDataUri(c.name)} alt="" loading="lazy" /><button type="button">{c.name}</button></div>
+                    <div className="ct-sub">
+                      <div className="ct-kinds">{kinds.map((k) => <span key={k.label} className="gr-pill" style={{ "--hue": k.hue } as React.CSSProperties}>{k.label}</span>)}</div>
+                      <div className="ct-does">
+                        {info?.instruments.map((x) => <span key={x} className="ct-it"><InstrumentIcon name={x} icon={instrumentIconKey(x)} />{x}</span>)}
+                        {info?.functions.map((x) => <span key={x} className="ct-it"><CrewRoleSvg icon={crewRoleIconKey(x)} size={14} />{x}</span>)}
+                        {!info?.instruments.length && !info?.functions.length && c.role}
+                      </div>
+                      <div className={"ct-place" + (person ? " of-band" : "")}>{place}</div>
+                    </div>
+                    <div className="ct-acts" onClick={(e) => e.stopPropagation()}>
+                      <div>{phone && <a className="ct-link" href={`tel:${phone.replace(/\s/g, "")}`} title={`Truca: ${phone}`} aria-label={`Truca a ${c.name}: ${phone}`}><Icon name="phone" /><span>{phone}</span></a>}</div>
+                      <div>{email && <a className="ct-link" href={`mailto:${email}`} title={`Escriu a ${email}`} aria-label={`Escriu a ${c.name}: ${email}`}><Icon name="mail" /><span>{email}</span></a>}</div>
+                      <div className="ct-more">
+                        {c.address && <a className="gs-ghost" title={`Mapa: ${c.address}`} aria-label={`${c.name} al mapa`} href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.address)}`} target="_blank" rel="noreferrer"><Icon name="pin" /></a>}
+                        {person && info?.inBands && <button type="button" className="gs-ghost" title="Edita'n el telèfon, el correu…" aria-label={`Edita el contacte de ${c.name}`} onClick={() => setOpenId(c.id)}><Icon name="pencil" /></button>}
+                        <button type="button" className="gs-ghost out" title="Elimina el contacte" aria-label={`Elimina el contacte de ${c.name}`} onClick={() => setRemoving(c)}><Icon name="trash" /></button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            {visible < list.length && (
+              <button type="button" className="gs-more" onClick={() => setVisible((v) => v + PAGE_SIZE)}>
+                Mostra&apos;n {Math.min(PAGE_SIZE, list.length - visible)} més (en queden {list.length - visible})
+              </button>
+            )}
           </div>
-          <div className="table-wrap no-clip">
-            {list.slice(0, visible).map((c) => {
-              const info = badgesByName[c.name];
-              return (
-                <div key={c.id} className="t-row contactes-cols clickable" onClick={() => openRow(c)}>
-                  <div className="t-strong">{c.name}</div>
-                  <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-                    {c.kinds.includes("grup") ? (
-                      <>
-                        {info?.isMusician && <span className="badge" style={{ background: `oklch(0.72 0.14 290 / 0.16)`, color: `oklch(var(--tag-l) 0.14 290)` }}>Artista</span>}
-                        {info?.isCrew && <span className="badge" style={{ background: `oklch(0.8 0.14 70 / 0.2)`, color: `oklch(var(--tag-l) 0.16 70)` }}>Crew</span>}
-                        {!info?.isMusician && !info?.isCrew && <span className="badge" style={{ background: `oklch(0.72 0.14 290 / 0.16)`, color: `oklch(var(--tag-l) 0.14 290)` }}>Artista</span>}
-                      </>
-                    ) : (
-                      c.kinds.map((k) => {
-                        const meta = KIND_META[k] || { label: k, hue: 258 };
-                        return <span key={k} className="badge" style={{ background: `oklch(0.72 0.14 ${meta.hue} / 0.16)`, color: `oklch(var(--tag-l) 0.14 ${meta.hue})` }}>{meta.label}</span>;
-                      })
-                    )}
-                  </div>
-                  <div className="t-dim" style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
-                    {info?.instruments.length || info?.functions.length ? (
-                      <>
-                        {info.instruments.map((instr, i) => (
-                          <span key={"i" + i} className="badge instrument-badge sm">
-                            <InstrumentIcon name={instr} icon={instrumentIconKey(instr)} />
-                            {instr}
-                          </span>
-                        ))}
-                        {info.functions.map((fn, i) => (
-                          <span key={"f" + i} className="badge instrument-badge crew-badge sm">
-                            <CrewRoleSvg icon={crewRoleIconKey(fn)} size={14} />
-                            {fn}
-                          </span>
-                        ))}
-                      </>
-                    ) : (c.role || c.company || "—")}
-                  </div>
-                  <div className="t-dim">
-                    {c.kinds.includes("grup")
-                      ? (info?.bandNames.length ? info.bandNames.join(", ") : "—")
-                      : (c.company || "—")}
-                  </div>
-                  <div className="t-dim" onClick={(e) => e.stopPropagation()}>
-                    {(() => {
-                      const phone = c.phone || (c.kinds.includes("grup") ? profileContactFor(c.name, allBands).phone : "");
-                      return phone ? <a className="quick-link" href={`tel:${phone.replace(/\s/g, "")}`} title="Truca">{phone}</a> : "—";
-                    })()}
-                  </div>
-                  <div className="t-dim" onClick={(e) => e.stopPropagation()}>
-                    {(() => {
-                      const email = c.email || (c.kinds.includes("grup") ? profileContactFor(c.name, allBands).email : "");
-                      return email ? <a className="quick-link" href={`mailto:${email}`} title="Escriu un correu">{email}</a> : "—";
-                    })()}
-                  </div>
-                  <div onClick={(e) => e.stopPropagation()} style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                    {c.address && (
-                      <a className="row-rs-btn" style={{ textDecoration: "none" }} title={`Mapa: ${c.address}`}
-                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.address)}`} target="_blank" rel="noreferrer"><Icon name="map" /></a>
-                    )}
-                    {c.kinds.includes("grup") && info?.inBands && (
-                      <button type="button" className="row-rs-btn" title="Edita el telèfon, el correu… d'aquest contacte" onClick={() => setOpenId(c.id)}>
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path>
-                        </svg>
-                      </button>
-                    )}
-                    <DeleteContactBtn id={c.id} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          {visible < list.length && (
-            <button type="button" className="load-more-btn" onClick={() => setVisible((v) => v + PAGE_SIZE)}>
-              Mostra {Math.min(PAGE_SIZE, list.length - visible)} més ({list.length - visible} restants)
-            </button>
-          )}
-        </div>
-      ) : (
-        <div className="empty-state">Cap contacte coincideix amb els filtres.</div>
+        ) : <GsEmpty icon="users">{contacts.length ? "Cap contacte coincideix amb la cerca" : "Encara no hi ha cap contacte"}</GsEmpty>}
+      </section>
+      {!pending && followups}
+
+      {removing && (
+        <ConfirmDialog
+          title="Eliminar el contacte?" message={<>S&apos;eliminarà <strong>{removing.name}</strong> dels contactes.</>} busy={removeBusy}
+          onCancel={() => setRemoving(null)}
+          onConfirm={async () => {
+            setRemoveBusy(true);
+            await deleteContactAction(removing.id);
+            setRemoveBusy(false);
+            setRemoving(null);
+            router.refresh();
+          }}
+        />
       )}
-
       {profileName && (
         <MemberProfileModal
           key={profileName}

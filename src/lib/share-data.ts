@@ -1,4 +1,5 @@
 import { db } from "./db";
+import { cleanAnswers, type ShareAnswer } from "./share-answers";
 import { ALL_SHARE_SECTIONS } from "./share-sections";
 import { cleanRecipient, followsContact } from "./share-recipient";
 
@@ -18,7 +19,8 @@ export type ShareLink = {
   expiresAt: string;
   revoked: boolean;
   lastOpenedAt: string | null;
-  submittedAt: string | null;
+  submittedAt: string | null; // l'últim cop que hi ha afegit alguna dada
+  answers: ShareAnswer[]; // quines, i quan
   emailSentAt: string | null;
   createdAt: string;
   // Codi d'accés de la pantalla d'avís (/f/[token]) — null = enllaç sense
@@ -48,6 +50,7 @@ function mapRow(r: Record<string, unknown>): ShareLink {
     revoked: !!r.revoked,
     lastOpenedAt: iso(r.last_opened_at as Date | string | null),
     submittedAt: iso(r.submitted_at as Date | string | null),
+    answers: cleanAnswers(r.answers),
     emailSentAt: iso(r.email_sent_at as Date | string | null),
     createdAt: iso(r.created_at as Date | string)!,
     accessCode: (r.access_code as string | null) || null,

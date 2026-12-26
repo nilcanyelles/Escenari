@@ -298,10 +298,10 @@ const GRUP: HelpTask[] = [
     route: "/grup",
     summary: "Els músics del grup surten a la convocatòria de cada bolo. Si li vols donar accés a Escenari, després passa-li el codi o l'enllaç del grup.",
     steps: [
-      { text: "Prem la pestanya «Equip».", help: "grup-tab-equip" },
-      { text: "A «Músics», prem el «+» («Afegeix membre»).", help: "grup-membre-afegeix" },
+      { text: "Prem «Equip».", help: "grup-tab-equip" },
+      { text: "A «Músics», prem «+ Músic».", help: "grup-membre-afegeix" },
       { text: "Escriu el nom i, si vols, el telèfon, el correu i els instruments.", help: "grup-persona-nom" },
-      { text: "Prem «Afegeix membre».", help: "grup-membre-desa" },
+      { text: "Prem «Afegeix».", help: "grup-persona-desa" },
     ],
   },
   {
@@ -313,10 +313,10 @@ const GRUP: HelpTask[] = [
     route: "/grup",
     summary: "El crew (so, llums, backline…) també surt a la convocatòria i al full de ruta, separat dels músics.",
     steps: [
-      { text: "Prem la pestanya «Equip».", help: "grup-tab-equip" },
-      { text: "A «Crew», prem el «+» («Afegeix tècnic»).", help: "grup-crew-afegeix" },
-      { text: "Escriu el nom i la funció (so, llums…).", help: "grup-persona-nom" },
-      { text: "Prem «Afegeix tècnic».", help: "grup-crew-desa" },
+      { text: "Prem «Equip».", help: "grup-tab-equip" },
+      { text: "A «Crew», prem el «+» («Afegeix algú a la crew»).", help: "grup-crew-afegeix" },
+      { text: "Escriu el nom i què fa (so, llums…).", help: "grup-persona-nom" },
+      { text: "Prem «Afegeix».", help: "grup-persona-desa" },
     ],
   },
   {
@@ -328,9 +328,9 @@ const GRUP: HelpTask[] = [
     route: "/grup",
     summary: "Qui deixa el grup pot sortir-ne del tot o quedar com a suplent de confiança, per tornar-lo a cridar quan falti algú.",
     steps: [
-      { text: "Prem la pestanya «Equip».", help: "grup-tab-equip" },
-      { text: "Prem el llapis («Edita membres»).", help: "grup-membres-edita" },
-      { text: "Prem la persona i tria passar-la a suplents o «Eliminar del grup»." },
+      { text: "Prem «Equip».", help: "grup-tab-equip" },
+      { text: "Prem el llapis («Edita la llista»).", help: "grup-membres-edita" },
+      { text: "Prem la persona i tria «Passa a suplent de confiança» o «Elimina del grup»." },
     ],
   },
   {
@@ -342,10 +342,10 @@ const GRUP: HelpTask[] = [
     route: "/grup",
     summary: "Els suplents de confiança són els que pots posar en un bolo quan un músic no hi pot anar. Surten suggerits a la convocatòria.",
     steps: [
-      { text: "Prem la pestanya «Equip».", help: "grup-tab-equip" },
-      { text: "Prem «+ Afegeix suplent».", help: "grup-suplent-afegeix" },
-      { text: "Escriu el nom, els instruments i el telèfon." },
-      { text: "Prem «Desa».", help: "grup-suplent-desa" },
+      { text: "Prem «Equip».", help: "grup-tab-equip" },
+      { text: "A «Suplents de confiança», prem el «+» («Afegeix un suplent»).", help: "grup-suplent-afegeix" },
+      { text: "Escriu el nom, els instruments i el telèfon.", help: "grup-persona-nom" },
+      { text: "Prem «Afegeix».", help: "grup-persona-desa" },
     ],
   },
   {
@@ -357,9 +357,9 @@ const GRUP: HelpTask[] = [
     route: "/grup",
     summary: "Amb el codi del grup, cada músic o tècnic entra a Escenari i queda vinculat al grup: veu els seus bolos i hi confirma l'assistència des del mòbil.",
     steps: [
-      { text: "Prem la pestanya «Equip».", help: "grup-tab-equip" },
-      { text: "A «Uneix-te al grup», prem «Genera codi» si encara no n'hi ha.", help: "grup-codi-genera" },
-      { text: "Prem «Copia el missatge» o «WhatsApp» i envia'l al grup.", help: "grup-codi" },
+      { text: "Prem «Equip».", help: "grup-tab-equip" },
+      { text: "A «Convida gent», prem «Genera el codi» si encara no n'hi ha.", help: "grup-codi-genera" },
+      { text: "Prem l'enllaç («Copia la invitació») o WhatsApp i envia-la al grup.", help: "grup-codi" },
     ],
   },
   {
@@ -371,7 +371,7 @@ const GRUP: HelpTask[] = [
     route: "/grup",
     summary: "Una formació diu quines places té un bolo (dues trompetes, un baix…). En triar-la a la convocatòria, Escenari omple les places amb qui hi pot anar.",
     steps: [
-      { text: "Prem la pestanya «Equip».", help: "grup-tab-equip" },
+      { text: "Prem «Equip».", help: "grup-tab-equip" },
       { text: "A «Formacions», prem el «+» («Nova formació»).", help: "grup-formacio-nova" },
       { text: "Posa-li nom i afegeix les places de cada instrument." },
       { text: "Prem «Desa».", help: "formacio-desa" },
@@ -414,8 +414,8 @@ const GRUP: HelpTask[] = [
     route: "/grup",
     summary: "Dins d'un grup, cada músic pot tenir permisos: «Admin» ho inclou tot; d'altres deixen editar esdeveniments, cançons, riders, setlists o veure els contactes. S'aplica a l'instant.",
     steps: [
-      { text: "Prem la pestanya «Permisos».", help: "grup-tab-permisos" },
-      { text: "A la fila de la persona, prem l'interruptor del permís.", help: "grup-permisos-taula" },
+      { text: "Prem «Permisos».", help: "grup-tab-permisos" },
+      { text: "A la fila de la persona, prem la casella del permís (al mòbil, prem primer la persona).", help: "grup-permisos-taula" },
     ],
   },
   {
@@ -427,9 +427,9 @@ const GRUP: HelpTask[] = [
     route: "/grup",
     summary: "Els vehicles del grup es trien a «Matrícules autoritzades» del full de ruta de cada bolo, sense escriure-les cada cop.",
     steps: [
-      { text: "Prem la pestanya «Documents».", help: "grup-tab-documents" },
-      { text: "Prem «+ Afegeix vehicle».", help: "grup-vehicle-afegeix" },
-      { text: "Escriu el tipus, la marca, el color, de qui és i la matrícula." },
+      { text: "Prem «Documents».", help: "grup-tab-documents" },
+      { text: "A «Vehicles», prem el «+» («Afegeix un vehicle»).", help: "grup-vehicle-afegeix" },
+      { text: "Tria el tipus i escriu la marca, el color, de qui és i la matrícula." },
       { text: "Prem «Desa».", help: "grup-vehicle-desa" },
     ],
   },
@@ -447,8 +447,8 @@ const MATERIAL: HelpTask[] = [
     route: "/grup?tab=cancons",
     summary: "Cada cançó pot portar la lletra amb acords, partitures i àudios per instrument. Els músics la veuen a la seva biblioteca.",
     steps: [
-      { text: "Prem la pestanya «Cançons».", help: "grup-tab-cancons" },
-      { text: "Prem «+ Nova cançó».", help: "grup-canco-nova" },
+      { text: "Prem «Cançons».", help: "grup-tab-cancons" },
+      { text: "A «Repertori», prem «+ Cançó».", help: "grup-canco-nova" },
       { text: "A l'editor, posa el títol, la lletra i puja les partitures o els àudios." },
     ],
   },
@@ -461,8 +461,8 @@ const MATERIAL: HelpTask[] = [
     route: "/grup?tab=cancons",
     summary: "Una setlist és l'ordre de les cançons d'un bolo o d'un assaig. Es pot assignar a un esdeveniment, imprimir i fer servir en mode escenari.",
     steps: [
-      { text: "Prem la pestanya «Cançons».", help: "grup-tab-cancons" },
-      { text: "Prem «+ Nova setlist».", help: "grup-setlist-nova" },
+      { text: "Prem «Cançons».", help: "grup-tab-cancons" },
+      { text: "A «Setlists», prem el «+» («Nova setlist»).", help: "grup-setlist-nova" },
       { text: "Posa-li nom, afegeix les cançons en ordre i desa." },
     ],
   },
@@ -475,9 +475,9 @@ const MATERIAL: HelpTask[] = [
     route: "/grup?tab=documents",
     summary: "El rider diu què necessita el grup a l'escenari. Es pot fer a Escenari (amb l'escenari dibuixat) o pujar un PDF ja fet, i després enviar-lo des de cada bolo.",
     steps: [
-      { text: "Prem la pestanya «Documents».", help: "grup-tab-documents" },
-      { text: "Prem «+ Nou rider» per fer-lo aquí…", help: "grup-rider-nou" },
-      { text: "…o «Puja un rider (PDF)» si ja el tens fet.", help: "grup-rider-puja" },
+      { text: "Prem «Documents».", help: "grup-tab-documents" },
+      { text: "A «Riders», prem «+ Rider» per fer-lo aquí…", help: "grup-rider-nou" },
+      { text: "…o la fletxa («Puja un rider ja fet (PDF)») si ja el tens fet.", help: "grup-rider-puja" },
     ],
   },
 ];
@@ -494,7 +494,7 @@ const CONCERTS: HelpTask[] = [
     route: "/concerts",
     summary: "Un bolo és una actuació del grup amb data, lloc i caixet. En crear-lo s'obre la seva fitxa: hi poses les dades i, després, la convocatòria i el full de ruta.",
     steps: [
-      { text: "Prem el «+» («Nou esdeveniment»), a dalt a la dreta de la llista.", help: "esdeveniment-nou" },
+      { text: "Prem «+ Nou» («Nou esdeveniment»).", help: "esdeveniment-nou" },
       { text: "Prem «Bolo».", help: "esdeveniment-tipus-bolo" },
       { text: "Si portes més d'un grup, tria'n un i prem «Crea».", help: "esdeveniment-crea-bolo" },
       { text: "A la fitxa nova, escriu el «Títol» (festa major, ajuntament…).", help: "bolo-titol" },
@@ -515,7 +515,7 @@ const CONCERTS: HelpTask[] = [
     route: "/concerts",
     summary: "Els assajos, les reunions i la premsa es creen en un sol pas: data, hora, lloc i qui hi convides. Es poden repetir cada setmana o cada mes.",
     steps: [
-      { text: "Prem el «+» («Nou esdeveniment»).", help: "esdeveniment-nou" },
+      { text: "Prem «+ Nou» («Nou esdeveniment»).", help: "esdeveniment-nou" },
       { text: "Prem «Assaig» (o «Reunió», «Premsa», «Altre»: el formulari és el mateix).", help: "esdeveniment-tipus-assaig" },
       { text: "Si portes més d'un grup, tria'n un.", help: "esdeveniment-grup" },
       { text: "Si vols, posa-hi un «Títol».", help: "esdeveniment-titol" },
@@ -534,7 +534,7 @@ const CONCERTS: HelpTask[] = [
     route: "/concerts",
     summary: "Si tens els bolos en un Excel, omple la plantilla d'Escenari (una fila per bolo) i es creen tots de cop, i també els grups que encara no hi siguin.",
     steps: [
-      { text: "Prem el «+» («Nou esdeveniment»).", help: "esdeveniment-nou" },
+      { text: "Prem «+ Nou» («Nou esdeveniment»).", help: "esdeveniment-nou" },
       { text: "Prem «Importa Excel».", help: "esdeveniment-importa" },
       { text: "Prem «Descarrega la plantilla (.xlsx)» i omple una fila per bolo.", help: "importa-plantilla" },
       { text: "Prem el requadre (o arrossega-hi el fitxer) per pujar l'Excel omplert.", help: "importa-fitxer" },
@@ -915,7 +915,7 @@ const CONTACTES: HelpTask[] = [
     summary: "Els contactes són els promotors, ajuntaments, sales i proveïdors. En escriure el contacte d'un bolo, Escenari te'ls suggereix.",
     steps: [
       { text: "Prem la pestanya «Contactes».", help: "agencia-tab-contactes" },
-      { text: "Prem «+ Nou contacte».", help: "contacte-nou" },
+      { text: "Prem «+ Contacte».", help: "contacte-nou" },
       { text: "Escriu el nom i les dades (càrrec, empresa, telèfon, correu…).", help: "contacte-nom" },
       { text: "Prem la ✕ per tancar.", help: "contacte-tanca" },
       { text: "A «Vols desar els canvis?», prem «Sí».", help: "desar-si" },
@@ -1130,8 +1130,8 @@ const MUSIC: HelpTask[] = [
     route: "/artista/grup?tab=cancons",
     summary: "El mode escenari passa les lletres d'una setlist a pantalla completa, amb desplaçament automàtic, per tenir-les a l'atril.",
     steps: [
-      { text: "Prem la pestanya «Cançons».", help: "grup-tab-cancons" },
-      { text: "A la setlist, prem «Escenari».", help: "setlist-escenari" },
+      { text: "Prem «Cançons».", help: "grup-tab-cancons" },
+      { text: "A la setlist, prem el ▶ («Mode escenari»).", help: "setlist-escenari" },
     ],
   },
   {

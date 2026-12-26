@@ -213,18 +213,6 @@ export async function setConcertRidersAction(concertId: string, riderIds: string
 
 // ---------- Aprovació de riders per concert (només gestor) ----------
 
-export async function sendRiderApprovalAction(input: { concertId: string; riderId: string; recipientName: string; recipientEmail: string }): Promise<{ id: string }> {
-  const { workspaceId } = await requireConcertAccess(input.concertId, "admin");
-  const id = newToken("ap");
-  await db().query(
-    `insert into rider_approvals (id, workspace_id, concert_id, rider_id, recipient_name, recipient_email)
-     values ($1,$2,$3,$4,$5,$6)`,
-    [id, workspaceId, input.concertId, input.riderId, (input.recipientName || "").trim(), (input.recipientEmail || "").trim()]
-  );
-  revalidatePath(`/concerts/${input.concertId}`);
-  return { id };
-}
-
 // El gestor (o l'admin del grup) accepta la contraproposta: el contingut
 // del contrarider passa a ser el contingut del rider i l'aprovació queda
 // tancada com a aprovada.

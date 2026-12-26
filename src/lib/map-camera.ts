@@ -54,7 +54,8 @@ export function fitAround({ pins, path, size, edge, panels, buttons, maxZoom, ga
   const side = (min: number, others: number[], full: number) => [...new Set([min, ...others.filter((v) => v > min && v < full - 80)])];
   const tops = side(edge.top, blocks.map((b) => b.bottom + gap), size.height), bottoms = side(edge.bottom, blocks.map((b) => size.height - b.top + gap), size.height);
   const lefts = side(edge.left, blocks.map((b) => b.right + gap), size.width), rights = side(edge.right, blocks.map((b) => size.width - b.left + gap), size.width);
-  const under = (p: [number, number], b: Rect) => p[0] > b.left - gap && p[0] < b.right + gap && p[1] > b.top - gap && p[1] < b.bottom + gap;
+  // Un punt just al límit no hi és a sota: mig píxel de marge, pels arrodoniments.
+  const near = gap - 0.5, under = (p: [number, number], b: Rect) => p[0] > b.left - near && p[0] < b.right + near && p[1] > b.top - near && p[1] < b.bottom + near;
   let best: { camera: Camera; insets: Insets; used: number } | null = null;
   for (const top of tops) for (const bottom of bottoms) for (const left of lefts) for (const right of rights) {
     if (size.width - left - right < 80 || size.height - top - bottom < 80) continue;
@@ -65,6 +66,13 @@ export function fitAround({ pins, path, size, edge, panels, buttons, maxZoom, ga
     best = { camera, insets, used };
   }
   return best || { camera: cameraFor(all, size, edge, maxZoom), insets: edge };
+}
+
+// Els marges perquè el centre sigui el de la zona que queda per sobre dels panells
+// (al mòbil, la llegenda desplegada). Si a sobre no hi queda prou lloc, null.
+export function insetsAbove(size: Size, edge: Insets, panels: Rect[], gap = 18): Insets | null {
+  const bottom = Math.max(edge.bottom, ...panels.map((b) => size.height - b.top + gap));
+  return size.height - edge.top - bottom < 120 ? null : { ...edge, bottom };
 }
 
 // Ritme dels moviments: arrenca i arriba suau, i no frena mai pel mig.
