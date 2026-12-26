@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { normalizeRiderContent, type Rider, type Setlist, type BandEditor, type RiderApproval } from "./material-types";
+import { normalizeRiderContent, type Rider, type Setlist, type RiderApproval } from "./material-types";
 
 function iso(v: Date | string): string {
   return typeof v === "string" ? v : v.toISOString();
@@ -50,15 +50,6 @@ export async function getPersonalSetlists(clerkUserId: string): Promise<Setlist[
   }));
 }
 
-export async function getBandEditors(bandId: string): Promise<BandEditor[]> {
-  const { rows } = await db().query("select * from band_editors where band_id=$1", [bandId]);
-  return rows.map((r) => ({
-    clerkUserId: r.clerk_user_id,
-    canRiders: !!r.can_riders,
-    canSetlists: !!r.can_setlists,
-  }));
-}
-
 export async function getRiderApprovals(workspaceId: string, concertId: string): Promise<RiderApproval[]> {
   const { rows } = await db().query(
     "select * from rider_approvals where workspace_id=$1 and concert_id=$2 order by created_at desc",
@@ -79,13 +70,3 @@ export async function getRiderApprovals(workspaceId: string, concertId: string):
   }));
 }
 
-// Grups on un artista té permís d'edició de riders o setlists.
-export async function getArtistEditableBands(clerkUserId: string): Promise<Record<string, { canRiders: boolean; canSetlists: boolean }>> {
-  const { rows } = await db().query(
-    "select band_id, can_riders, can_setlists from band_editors where clerk_user_id=$1",
-    [clerkUserId]
-  );
-  const map: Record<string, { canRiders: boolean; canSetlists: boolean }> = {};
-  rows.forEach((r) => { map[r.band_id] = { canRiders: !!r.can_riders, canSetlists: !!r.can_setlists }; });
-  return map;
-}

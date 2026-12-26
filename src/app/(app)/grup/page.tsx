@@ -4,9 +4,9 @@ import GroupHomeView from "@/components/GroupHomeView";
 import { getBands, getConcerts, getContacts } from "@/lib/data";
 import { getContactInteractions } from "@/lib/contacts-data";
 import { getLinkedMembers, getBackupRequests } from "@/lib/group-data";
-import { getRiders, getSetlists, getBandEditors } from "@/lib/material-data";
+import { getRiders, getSetlists } from "@/lib/material-data";
 import { getFormations } from "@/lib/formation-data";
-import { getSongs, getBandFiles } from "@/lib/songs";
+import { getSongs } from "@/lib/songs";
 import { today } from "@/lib/format";
 import { requireManager } from "@/lib/current-user";
 import { getSelectedBandId, resolveBandScope } from "@/lib/band-scope";
@@ -44,14 +44,12 @@ export default async function GrupPage() {
   if (!bandId) redirect("/agenda");
 
   const band = bands.find((b) => b.id === bandId)!;
-  const [linkedMembers, backupRequests, riders, setlists, editors, songs, files, socialPrev, formations, contacts, contactInteractions] = await Promise.all([
+  const [linkedMembers, backupRequests, riders, setlists, songs, socialPrev, formations, contacts, contactInteractions] = await Promise.all([
     getLinkedMembers(bandId),
     getBackupRequests(workspaceId, { bandId }),
     getRiders(bandId),
     getSetlists(bandId),
-    getBandEditors(bandId),
     getSongs(bandId),
-    getBandFiles(bandId),
     // Xifres de xarxes del mes passat, per als "+123" de la targeta d'Inici.
     getSocialPrevMonth(bandId, today()),
     getFormations(bandId),
@@ -63,7 +61,7 @@ export default async function GrupPage() {
   // usin, mai les d'algú que només coincideix de nom en un altre grup — vegeu
   // getTeamPhotosAndIg), i els grups que cadascú ha amagat del seu perfil
   // (per filtrar-los igual a la pestanya Contactes).
-  const [{ photosByName, igByName }, hiddenBandsByName] = await Promise.all([
+  const [{ photosByName }, hiddenBandsByName] = await Promise.all([
     getTeamPhotosAndIg(workspaceId, [bandId]),
     getHiddenBandsByName(workspaceId),
   ]);
@@ -79,15 +77,12 @@ export default async function GrupPage() {
         concertCountByPerson={concertCountByPerson}
         riders={riders}
         setlists={setlists}
-        editors={editors}
         songs={songs}
-        files={files}
         formations={formations}
         contacts={contacts}
         contactInteractions={contactInteractions}
         hiddenBandsByName={hiddenBandsByName}
         photosByName={photosByName}
-        igByName={igByName}
         socialPrev={socialPrev}
         agencyOwner={profile.agencyOwner}
       />

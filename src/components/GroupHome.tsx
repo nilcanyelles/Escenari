@@ -8,13 +8,13 @@ import { logoBounds, logoPlate, logoRatio, type LogoPlate } from "@/lib/logo";
 import { bandColor, bandPhotoDataUri, instrumentsFor, personPhotoDataUriColored } from "@/lib/tags";
 import { FOLLOWERS_KEY, PLATFORM_META, SOCIAL_PLATFORMS, formatCompact, formatHeroNumber, formatNumber, isTracked } from "@/lib/social-history";
 import { normalize } from "@/lib/text";
+import type { GroupTab } from "@/lib/perms";
 import type { Band, SocialPlatform, SocialStats } from "@/lib/types";
 
 // La primera pantalla de la pestanya Grup: la capçalera de cartell (portada de
 // banda a banda i el logo gran al mig), una fitxa per secció i les xarxes. En
 // obrir una secció, la capçalera es queda en una línia amb les icones de totes.
 
-export type GroupTab = "inici" | "equip" | "cancons" | "documents" | "contactes" | "permisos";
 export const GROUP_TABS: Record<GroupTab, { label: string; icon: IconName; hue: number }> = {
   inici: { label: "Inici", icon: "home", hue: 330 },
   equip: { label: "Equip", icon: "users", hue: 290 },

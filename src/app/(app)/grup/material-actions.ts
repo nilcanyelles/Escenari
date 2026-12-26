@@ -8,29 +8,17 @@ import { requireBandAccess as requireBandPerm, requireConcertAccess } from "@/li
 import { uploadFileBlob } from "@/lib/blob-storage";
 import type { RiderContent, Song } from "@/lib/material-types";
 
-// Autorització dual: el gestor del workspace del grup, o un artista del grup
-// amb permís d'edició (band_editors) per a aquest tipus de material.
+// Autorització dual: el gestor del workspace del grup, o un membre amb el
+// permís "Riders" o "Setlists" (es donen a la pestanya Permisos).
 async function requireMaterialAccess(bandId: string, kind: "riders" | "setlists"): Promise<{ workspaceId: string; ownerId: string }> {
   const profile = await getProfile();
   if (!profile) throw new Error("Sessió no vàlida");
   const band = (await db().query("select workspace_id from bands where id=$1", [bandId])).rows[0];
   if (!band) throw new Error("Grup no trobat");
-  if (profile.role === "manager" && profile.workspaceId === band.workspace_id) {
-    return { workspaceId: band.workspace_id, ownerId: profile.clerkUserId };
+  if (profile.role !== "manager" || profile.workspaceId !== band.workspace_id) {
+    await requireBandPerm(bandId, kind).catch(() => { throw new Error("Sense permís d'edició"); });
   }
-  const col = kind === "riders" ? "can_riders" : "can_setlists";
-  const editor = (await db().query(
-    `select 1 from band_editors where band_id=$1 and clerk_user_id=$2 and ${col}`,
-    [bandId, profile.clerkUserId]
-  )).rows[0];
-  if (editor) return { workspaceId: band.workspace_id, ownerId: profile.clerkUserId };
-  // O bé el permís per membre que el gestor posa a la targeta d'equip.
-  try {
-    await requireBandPerm(bandId, kind === "riders" ? "riders" : "setlists");
-    return { workspaceId: band.workspace_id, ownerId: profile.clerkUserId };
-  } catch {
-    throw new Error("Sense permís d'edició");
-  }
+  return { workspaceId: band.workspace_id, ownerId: profile.clerkUserId };
 }
 
 // Setlists personals (biblioteca del músic, sense grup): el propietari és
@@ -237,23 +225,4 @@ export async function deleteRiderApprovalAction(approvalId: string) {
   const ap = (await db().query("select concert_id from rider_approvals where id=$1 and workspace_id=$2", [approvalId, workspaceId])).rows[0];
   await db().query("delete from rider_approvals where id=$1 and workspace_id=$2", [approvalId, workspaceId]);
   if (ap) revalidatePath(`/concerts/${ap.concert_id}`);
-}
-
-// ---------- Permisos d'edició (només gestor) ----------
-
-export async function setBandEditorAction(bandId: string, clerkUserId: string, flags: { canRiders: boolean; canSetlists: boolean }) {
-  const profile = await getProfile();
-  if (!profile || profile.role !== "manager" || !profile.workspaceId) throw new Error("Sessió de gestor no vàlida");
-  const band = (await db().query("select workspace_id from bands where id=$1", [bandId])).rows[0];
-  if (!band || band.workspace_id !== profile.workspaceId) throw new Error("Grup no trobat");
-  if (!flags.canRiders && !flags.canSetlists) {
-    await db().query("delete from band_editors where band_id=$1 and clerk_user_id=$2", [bandId, clerkUserId]);
-  } else {
-    await db().query(
-      `insert into band_editors (band_id, clerk_user_id, can_riders, can_setlists) values ($1,$2,$3,$4)
-       on conflict (band_id, clerk_user_id) do update set can_riders=$3, can_setlists=$4`,
-      [bandId, clerkUserId, flags.canRiders, flags.canSetlists]
-    );
-  }
-  revalidateMaterial(bandId);
 }

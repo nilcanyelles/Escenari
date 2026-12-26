@@ -84,7 +84,9 @@ function profileContactFor(name: string, allBands: Band[]): { phone: string; ema
 
 // "embedded": dins d'una altra pàgina (pestanya Contactes de l'Agència) —
 // sense el fons "glow" propi, que ja el posa la pàgina que la conté.
-export default function ContactesView({ contacts, allBands, concertCountByPerson, interactions = [], hiddenBandsByName = {}, embedded = false }: { contacts: Contact[]; allBands: Band[]; concertCountByPerson: Record<string, number>; interactions?: ContactInteraction[]; hiddenBandsByName?: Record<string, string[]>; embedded?: boolean }) {
+// "canEdit": la llista és de tota l'agència i només l'edita el gestor; un
+// músic amb el permís la consulta, truca i escriu.
+export default function ContactesView({ contacts, allBands, concertCountByPerson, interactions = [], hiddenBandsByName = {}, embedded = false, canEdit = true }: { contacts: Contact[]; allBands: Band[]; concertCountByPerson: Record<string, number>; interactions?: ContactInteraction[]; hiddenBandsByName?: Record<string, string[]>; embedded?: boolean; canEdit?: boolean }) {
   const [search, setSearch] = useState("");
   const [kindFilter, setKindFilter] = useState<"tots" | ContactKind>("tots");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -129,13 +131,10 @@ export default function ContactesView({ contacts, allBands, concertCountByPerson
 
   const openContact = openId ? contacts.find((c) => c.id === openId) || null : null;
 
-  function openRow(c: Contact) {
-    const info = badgesByName[c.name];
-    if (c.kinds.includes("grup") && info?.inBands) setProfileName(c.name);
-    else setOpenId(c.id);
-  }
+  // En tocar algú del grup surt el seu perfil; els altres, la fitxa per editar.
+  const opens = (c: Contact) => (c.kinds.includes("grup") && badgesByName[c.name]?.inBands ? () => setProfileName(c.name) : canEdit ? () => setOpenId(c.id) : undefined);
 
-  const followups = <ContactFollowups contacts={contacts} interactions={interactions} />;
+  const followups = <ContactFollowups contacts={contacts} interactions={interactions} canEdit={canEdit} />;
   const filters = FILTERS.map((f) => ({ ...f, n: f.kind === "tots" ? contacts.length : contacts.filter((c) => c.kinds.includes(f.kind as ContactKind)).length })).filter((f) => f.n > 0);
   // Els seguiments pendents, a dalt de tot; si no n'hi ha cap, a sota.
   const pending = interactions.some((i) => i.nextDate && !i.done);
@@ -146,7 +145,7 @@ export default function ContactesView({ contacts, allBands, concertCountByPerson
       {pending && followups}
       <section>
         <GsHead title="Contactes" n={contacts.length}>
-          <GsBtn icon="plus" label="Nou contacte" text="Contacte" look="main" onClick={() => setCreating(true)} />
+          {canEdit && <GsBtn icon="plus" label="Nou contacte" text="Contacte" look="main" onClick={() => setCreating(true)} />}
         </GsHead>
         {contacts.length > 0 && (
           <label className="gs-find">
@@ -173,10 +172,10 @@ export default function ContactesView({ contacts, allBands, concertCountByPerson
                 const phone = c.phone || profile?.phone || "", email = c.email || profile?.email || "";
                 const kinds = !person ? c.kinds.map((k) => KIND_META[k] || { label: k, hue: 258 })
                   : [...(info?.isMusician || !info?.isCrew ? [KIND_META.grup] : []), ...(info?.isCrew ? [{ label: "Crew", hue: 70 }] : [])];
-                const place = person ? info?.bandNames.join(", ") : c.company;
+                const place = person ? info?.bandNames.join(", ") : c.company, open = opens(c);
                 return (
-                  <div key={c.id} className="t-row contactes-cols clickable" style={{ "--hue": kinds[0]?.hue ?? 258 } as React.CSSProperties} onClick={() => openRow(c)}>
-                    <div className="ct-name"><img src={personPhotoDataUri(c.name)} alt="" loading="lazy" /><button type="button">{c.name}</button></div>
+                  <div key={c.id} className={"t-row contactes-cols" + (open ? " clickable" : "")} style={{ "--hue": kinds[0]?.hue ?? 258 } as React.CSSProperties} onClick={open}>
+                    <div className="ct-name"><img src={personPhotoDataUri(c.name)} alt="" loading="lazy" />{open ? <button type="button">{c.name}</button> : <b>{c.name}</b>}</div>
                     <div className="ct-sub">
                       <div className="ct-kinds">{kinds.map((k) => <span key={k.label} className="gr-pill" style={{ "--hue": k.hue } as React.CSSProperties}>{k.label}</span>)}</div>
                       <div className="ct-does" title={[...(info?.instruments || []), ...(info?.functions || [])].join(" · ") || undefined}>
@@ -190,8 +189,8 @@ export default function ContactesView({ contacts, allBands, concertCountByPerson
                       <div>{email && <a className="ct-link" href={`mailto:${email}`} title={`Escriu a ${email}`} aria-label={`Escriu a ${c.name}: ${email}`}><Icon name="mail" /><span>{email}</span></a>}</div>
                       <div className="ct-more">
                         {c.address && <a className="gs-ghost" title={`Mapa: ${c.address}`} aria-label={`${c.name} al mapa`} href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.address)}`} target="_blank" rel="noreferrer"><Icon name="pin" /></a>}
-                        {person && info?.inBands && <button type="button" className="gs-ghost" title="Edita'n el telèfon, el correu…" aria-label={`Edita el contacte de ${c.name}`} onClick={() => setOpenId(c.id)}><Icon name="pencil" /></button>}
-                        <button type="button" className="gs-ghost out" title="Elimina el contacte" aria-label={`Elimina el contacte de ${c.name}`} onClick={() => setRemoving(c)}><Icon name="trash" /></button>
+                        {canEdit && person && info?.inBands && <button type="button" className="gs-ghost" title="Edita'n el telèfon, el correu…" aria-label={`Edita el contacte de ${c.name}`} onClick={() => setOpenId(c.id)}><Icon name="pencil" /></button>}
+                        {canEdit && <button type="button" className="gs-ghost out" title="Elimina el contacte" aria-label={`Elimina el contacte de ${c.name}`} onClick={() => setRemoving(c)}><Icon name="trash" /></button>}
                       </div>
                     </div>
                   </div>

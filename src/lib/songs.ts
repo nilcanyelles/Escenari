@@ -79,23 +79,6 @@ export async function getSong(songId: string): Promise<Song | null> {
 
 export type BandFile = SongFile & { songId: string | null; uploadedBy: string };
 
-export async function getBandFiles(bandId: string): Promise<BandFile[]> {
-  const { rows } = await db().query(
-    "select id, name, mime, size, song_id, uploaded_by, instrument, created_at from files where band_id=$1 and id not like 'tk%' order by created_at desc",
-    [bandId]
-  );
-  return rows.map((r) => ({
-    id: r.id,
-    name: r.name,
-    mime: r.mime,
-    size: r.size,
-    instrument: r.instrument || "",
-    songId: r.song_id,
-    uploadedBy: r.uploaded_by,
-    createdAt: iso(r.created_at),
-  }));
-}
-
 // --------- Acords: transposició ChordPro ---------
 
 const NOTES_SHARP = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];

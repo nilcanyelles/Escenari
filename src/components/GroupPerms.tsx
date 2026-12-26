@@ -16,13 +16,14 @@ type Key = keyof MemberPerms;
 const LOOK: Partial<Record<Key, { icon: IconName; help?: string }>> = {
   songs: { icon: "music" }, riders: { icon: "sliders" }, setlists: { icon: "mic" }, members: { icon: "userplus" }, removeMembers: { icon: "exit" },
   events: { icon: "calendar" }, seeAllEvents: { icon: "eye" }, contacts: { icon: "phone" },
-  perms: { icon: "lock", help: "Veure aquesta secció i canviar els permisos dels altres" }, admin: { icon: "star", help: "Ho inclou tot" },
+  admin: { icon: "star", help: "Ho pot fer tot, també canviar els permisos" },
 };
 const iconOf = (k: Key): IconName => LOOK[k]?.icon || "check";
 
 // Pestanya Permisos: què pot fer cada persona del grup. A l'ordinador, una
 // graella amb tothom; al mòbil, una targeta per persona que s'obre. Cada
-// botó dona o treu el permís a l'instant.
+// botó dona o treu el permís a l'instant. Només la veuen el gestor i els
+// admins (vegeu groupTabs).
 export default function GroupPerms({ band, photosByName, linkedNames, isManager, myName }: {
   band: Band;
   photosByName: Record<string, string>;
@@ -45,8 +46,8 @@ export default function GroupPerms({ band, photosByName, linkedNames, isManager,
   const c1 = band.color1 || bandColor(band.id).color;
   const c2 = band.color2 || bandColor(band.id + "x").color;
 
-  // Un membre amb el permís "Permisos" (no gestor) pot canviar els dels
-  // altres, mai els seus — si no, es donaria tots els permisos a si mateix.
+  // Un admin (no gestor) pot canviar els dels altres, mai els seus: si es
+  // tragués l'Admin sense voler, ja no hi podria tornar a entrar.
   const canEdit = (name: string) => isManager || normalize(name) !== normalize(myName);
   async function toggle(name: string, key: Key) {
     if (!canEdit(name)) return;

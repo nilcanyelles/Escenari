@@ -5,13 +5,12 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Band, Concert } from "@/lib/types";
 import ConfirmDialog from "@/components/ConfirmDialog";
-import type { Rider, Setlist, BandEditor } from "@/lib/material-types";
+import type { Rider, Setlist } from "@/lib/material-types";
 import { songDurationSecs, formatTotalDuration, isFileRider } from "@/lib/material-types";
-import type { LinkedMember } from "@/lib/group-data";
 import { emptyRiderContent } from "@/lib/material-types";
 import type { Song as LibrarySong } from "@/lib/songs";
 import { today, pad2, capitalize, formatDate, MONTH_FULL, WEEKDAY_SHORT } from "@/lib/format";
-import { saveRiderAction, deleteRiderAction, deleteSetlistAction, setBandEditorAction } from "@/app/(app)/grup/material-actions";
+import { saveRiderAction, deleteRiderAction, deleteSetlistAction } from "@/app/(app)/grup/material-actions";
 import { setConcertMaterialAction } from "@/app/(app)/grup/material-actions";
 import SetlistEditor from "@/components/SetlistEditor";
 import PrintScoresModal from "@/components/PrintScoresModal";
@@ -152,47 +151,10 @@ function AssignSetlistModal({ setlist, concerts, onClose, onDone }: {
   );
 }
 
-// Caixa de permisos: quins membres amb compte d'Escenari poden editar.
-function AccessBox({ band, linkedMembers, editors, kind }: { band: Band; linkedMembers: LinkedMember[]; editors: BandEditor[]; kind: "riders" | "setlists" }) {
-  const router = useRouter();
-  const byId: Record<string, BandEditor> = {};
-  editors.forEach((e) => { byId[e.clerkUserId] = e; });
-  if (!linkedMembers.length) return <div className="gs-access"><small><Icon name="lock" />Quan algú del grup tingui compte d&apos;Escenari, aquí el podràs deixar editar</small></div>;
-  return (
-    <div className="gs-access">
-      <small><Icon name="lock" />Qui ho pot editar, a més de tu</small>
-      <div className="gs-chips">
-        {linkedMembers.map((m) => {
-          const cur = byId[m.clerkUserId] || { clerkUserId: m.clerkUserId, canRiders: false, canSetlists: false };
-          const active = kind === "riders" ? cur.canRiders : cur.canSetlists;
-          return (
-            <button
-              key={m.clerkUserId}
-              type="button"
-              className={"ev-chip" + (active ? " on" : "")} aria-pressed={active}
-              onClick={async () => {
-                await setBandEditorAction(band.id, m.clerkUserId, {
-                  canRiders: kind === "riders" ? !active : cur.canRiders,
-                  canSetlists: kind === "setlists" ? !active : cur.canSetlists,
-                });
-                router.refresh();
-              }}
-            >
-              {active && <Icon name="check" />}{m.memberName || m.profileName}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-export function RidersPanel({ band, riders, linkedMembers, editors, canEdit, isManager }: {
+export function RidersPanel({ band, riders, canEdit }: {
   band: Band;
   riders: Rider[];
-  linkedMembers: LinkedMember[];
-  editors: BandEditor[];
   canEdit: boolean;
-  isManager: boolean;
 }) {
   const router = useRouter();
   const [creating, setCreating] = useState(false);
@@ -304,18 +266,14 @@ export function RidersPanel({ band, riders, linkedMembers, editors, canEdit, isM
             onConfirm={async () => { await deleteRiderAction(band.id, pendingDelete.id); setPendingDelete(null); router.refresh(); }}
           />
         )}
-      {isManager && <AccessBox band={band} linkedMembers={linkedMembers} editors={editors} kind="riders" />}
     </section>
   );
 }
 
-export function SetlistsPanel({ band, setlists, linkedMembers, editors, canEdit, isManager, songs, concerts = [] }: {
+export function SetlistsPanel({ band, setlists, canEdit, songs, concerts = [] }: {
   band: Band;
   setlists: Setlist[];
-  linkedMembers: LinkedMember[];
-  editors: BandEditor[];
   canEdit: boolean;
-  isManager: boolean;
   songs?: LibrarySong[];
   concerts?: Concert[];
 }) {
@@ -352,7 +310,7 @@ export function SetlistsPanel({ band, setlists, linkedMembers, editors, canEdit,
                 <div className="gs-tools">
                   <ShareBtns token={s.publicToken} what="Setlist" bandName={band.name} hideLink />
                   <GsBtn icon="printer" label="Imprimeix les partitures" onClick={() => setPrinting(s)} />
-                  {(isManager || canEdit) && <GsBtn icon="calendar" label="Assigna-la a un esdeveniment" onClick={() => setAssigning(s)} />}
+                  {canEdit && <GsBtn icon="calendar" label="Assigna-la a un esdeveniment" onClick={() => setAssigning(s)} />}
                   {canEdit && <GsBtn icon="pencil" label="Edita la setlist" onClick={() => setEditing({ setlist: s })} />}
                   {canEdit && <GsBtn icon="trash" label="Elimina la setlist" look="danger" onClick={() => setPendingDelete(s)} />}
                 </div>
@@ -361,7 +319,6 @@ export function SetlistsPanel({ band, setlists, linkedMembers, editors, canEdit,
           })}
         </div>
       )}
-      {isManager && <AccessBox band={band} linkedMembers={linkedMembers} editors={editors} kind="setlists" />}
       {pendingDelete && (
         <ConfirmDialog
           title="Eliminar la setlist?" message={<>S&apos;eliminarà <strong>{pendingDelete.name}</strong>. Les cançons es queden al repertori.</>} confirmLabel="Eliminar la setlist"

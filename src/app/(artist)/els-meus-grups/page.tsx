@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireArtist } from "@/lib/current-user";
 import { getArtistBands, getPendingInvitations } from "@/lib/artist-data";
-import { getArtistEditableBands } from "@/lib/material-data";
+import { permsByBand } from "@/lib/band-access";
 import { bandPhotoDataUri } from "@/lib/tags";
 import InvitationCard from "./InvitationCard";
 import JoinByCode from "./JoinByCode";
@@ -13,10 +13,10 @@ export const dynamic = "force-dynamic";
 export default async function ArtistGroupsPage({ searchParams }: { searchParams: Promise<{ code?: string }> }) {
   const { code } = await searchParams;
   const profile = await requireArtist();
-  const [bands, invitations, editable] = await Promise.all([
+  const [bands, invitations, access] = await Promise.all([
     getArtistBands(profile.clerkUserId),
     getPendingInvitations(profile.email),
-    getArtistEditableBands(profile.clerkUserId),
+    permsByBand(profile.clerkUserId),
   ]);
 
   return (
@@ -54,6 +54,8 @@ export default async function ArtistGroupsPage({ searchParams }: { searchParams:
           {bands.map((band) => {
             const c1 = band.color1 || "#8b7bff";
             const c2 = band.color2 || "#e86bd0";
+            const can = access[band.id]?.perms;
+            const material = [can?.riders && "Riders", can?.setlists && "Setlists"].filter(Boolean).join(" i ").replace("i S", "i s");
             return (
               <div className="artist-band-card" key={band.id}>
                 <div className="artist-band-banner" style={{ background: `linear-gradient(120deg, ${c1}, ${c2})` }}></div>
@@ -64,9 +66,7 @@ export default async function ArtistGroupsPage({ searchParams }: { searchParams:
                     {band.city ? `${band.city} · ` : ""}
                     {band.memberCount} {band.memberCount === 1 ? "membre" : "membres"}
                   </div>
-                  <Link className="artist-band-material-link" href={`/material/${band.id}`}>
-                    Riders i setlists{editable[band.id]?.canRiders || editable[band.id]?.canSetlists ? " · pots editar" : ""}
-                  </Link>
+                  {material && <Link className="artist-band-material-link" href={`/material/${band.id}`}>{material}</Link>}
                 </div>
               </div>
             );

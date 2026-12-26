@@ -106,7 +106,6 @@ export type Setlist = {
   updatedAt: string;
 };
 
-export type BandEditor = { clerkUserId: string; canRiders: boolean; canSetlists: boolean };
 
 export function emptyRiderContent(): RiderContent {
   return {

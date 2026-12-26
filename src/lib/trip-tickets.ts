@@ -5,7 +5,7 @@ import type { TripTicket, TripTransport } from "./trips";
 
 // Bitllets (PDF) dels transports públics d'un viatge. Són files normals de
 // "files", amb un id que comença per "tk": així no surten barrejats amb els
-// fitxers generals del grup (vegeu getBandFiles), i l'id no es pot endevinar.
+// fitxers generals del grup, i l'id no es pot endevinar.
 const PREFIX = "tk";
 const MAX_TICKET_BYTES = 20 * 1024 * 1024;
 

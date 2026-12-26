@@ -19,7 +19,7 @@ const STUBS = {
   "server-only": "",
   "next/cache": "export const revalidatePath = () => {}; export const revalidateTag = () => {}; export const unstable_cache = (fn) => fn;",
   "next/headers": "export const cookies = async () => ({ get: () => undefined, set() {}, delete() {} }); export const headers = async () => new Headers();",
-  "next/navigation": "export const redirect = (to) => { throw new Error('redirect ' + to); }; export const notFound = () => { throw new Error('notFound'); };",
+  "next/navigation": "export const redirect = (to) => { throw new Error('redirect ' + to); }; export const notFound = () => { throw new Error('notFound'); }; export const useRouter = () => ({}); export const useSearchParams = () => new URLSearchParams(); export const usePathname = () => '';",
   "@clerk/nextjs/server": "export const auth = async () => ({ userId: globalThis.__testUser ?? null }); export const currentUser = async () => null; export const clerkClient = async () => { throw new Error('Sense Clerk a les proves'); };",
   "@neondatabase/serverless": "export class Pool { constructor() { throw new Error('Les proves no es connecten a cap base de dades de debò'); } }",
   "@vercel/blob": "const no = async () => { throw new Error('Sense magatzem a les proves'); }; export { no as put, no as get, no as del };",
@@ -36,6 +36,7 @@ const onDisk = (url) => {
 registerHooks({
   resolve(spec, context, next) {
     if (spec in STUBS) return { url: "stub:" + spec, format: "module", shortCircuit: true };
+    if (/^next\/[a-z]+$/.test(spec)) return next(spec + ".js", context); // Next els resol sense extensió; Node, no
     const local = spec.startsWith("@/") ? onDisk(new URL("src/" + spec.slice(2), ROOT))
       : spec.startsWith(".") && context.parentURL?.startsWith("file:") ? onDisk(new URL(spec, context.parentURL)) : null;
     return local ? { url: local, shortCircuit: true } : next(spec, context);

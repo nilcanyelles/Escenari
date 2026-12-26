@@ -177,7 +177,7 @@ export default function GroupTeam({ band, photosByName, linkedMembers, formation
   }
 
   const memberEmails = band.members.map((m) => m.email).filter(Boolean) as string[];
-  const canEditKind = (k: Kind) => (k === "backup" ? can.members : can.removeMembers);
+  const canEditKind = (k: Kind) => (k === "backup" ? isAdminLike : can.removeMembers);
   const editBtn = (k: Kind, n: number) => canEditKind(k) && n > 0 && (
     <GsBtn icon={editing ? "check" : "pencil"} label={editing ? "Fet" : "Edita la llista"} on={editing} onClick={() => setEditing(!editing)} />
   );
@@ -297,7 +297,7 @@ export default function GroupTeam({ band, photosByName, linkedMembers, formation
         <section style={{ ...hue("backup"), order: 3 }}>
           <GsHead title="Suplents de confiança" n={backups.length} busy={saving}>
             {editBtn("backup", backups.length)}
-            {can.members && <GsBtn icon="plus" label="Afegeix un suplent" look="tint" onClick={() => setAdding("backup")} />}
+            {isAdminLike && <GsBtn icon="plus" label="Afegeix un suplent" look="tint" onClick={() => setAdding("backup")} />}
           </GsHead>
           {backups.length
             ? <div className="gs-people">{backups.map((b, i) => card("backup", b, i, b.instruments, b.role))}</div>

@@ -1,0 +1,139 @@
+// Els permisos del grup: quines pestanyes veu cadascú, què li deixa fer el
+// servidor i què li arriba a la pàgina (tot amb gent i grups inventats).
+import test, { before, beforeEach, after } from "node:test";
+import assert from "node:assert/strict";
+import { actAs, freshDb, load } from "./support/app.mjs";
+
+const { groupTabs, memberPerms, permsIn, PERM_LABELS } = await load("lib/perms.ts");
+const { requireBandAccess } = await load("lib/band-access.ts");
+const team = await load("app/(app)/grup/actions.ts");
+const material = await load("app/(app)/grup/material-actions.ts");
+const songs = await load("app/(app)/grup/songs-actions.ts");
+const contacts = await load("app/(app)/contactes/actions.ts");
+const { default: GrupPage } = await load("app/(artist)/artista/grup/page.tsx");
+const { default: ContactesPage } = await load("app/(artist)/artista/contactes/page.tsx");
+const { default: MaterialPage } = await load("app/(artist)/material/[bandId]/page.tsx");
+
+// Cada persona, amb els permisos que té donats i les pestanyes que ha de veure.
+const NONE = { songs: false, riders: false, setlists: false };
+const PEOPLE = {
+  admin: [{ admin: true }, "inici equip cancons documents contactes permisos"],
+  tothom: [undefined, "inici equip cancons documents"], // els de sèrie
+  res: [NONE, "inici equip"],
+  cancons: [{ ...NONE, songs: true }, "inici equip cancons"],
+  setlists: [{ ...NONE, setlists: true }, "inici equip cancons"],
+  riders: [{ ...NONE, riders: true }, "inici equip documents"],
+  contactes: [{ ...NONE, contacts: true }, "inici equip contactes"],
+  gent: [{ ...NONE, members: true, removeMembers: true, events: true, seeAllEvents: true }, "inici equip"],
+  antic: [{ ...NONE, perms: true }, "inici equip"], // tenia «Permisos» sense ser admin
+};
+const CREW = { crewadmin: [{ admin: true }, PEOPLE.admin[1]], crewres: [NONE, "inici equip"] };
+const ALL = { ...PEOPLE, ...CREW };
+const nom = (id) => "Prova " + id;
+const person = ([id, [perms]]) => ({ name: nom(id), role: "", ...(perms ? { perms } : {}) });
+
+let db;
+before(async () => {
+  db = await freshDb();
+  await db.query("insert into workspaces (id, name, plan) values ('ws', 'Agència de prova', 'grup'), ('ws2', 'Una altra agència', 'grup')");
+});
+after(() => db.close());
+beforeEach(async () => {
+  for (const t of ["band_social_snapshots", "contacts", "songs", "setlists", "riders", "band_members", "bands", "profiles"]) await db.query(`delete from ${t}`);
+  await db.query("insert into bands (id, name, workspace_id, join_code, members, crew) values ('g', 'Grup de prova', 'ws', 'codi', $1, $2), ('g2', 'Un altre grup', 'ws2', 'codi2', '[]', '[]')",
+    [JSON.stringify(Object.entries(PEOPLE).map(person)), JSON.stringify(Object.entries(CREW).map(person))]);
+  for (const id of Object.keys(ALL)) {
+    await db.query("insert into profiles (clerk_user_id, role, name, username) values ($1, 'artist', $2, $1)", [id, nom(id)]);
+    await db.query("insert into band_members (band_id, clerk_user_id, member_name) values ('g', $1, $2)", [id, nom(id)]);
+  }
+  await db.query(`insert into profiles (clerk_user_id, role, name, username, workspace_id, agency_owner) values
+    ('gestor', 'manager', 'Gestor Prova', 'gestor', 'ws', true), ('gestor2', 'manager', 'Gestor de fora', 'gestor2', 'ws2', true), ('fora', 'artist', 'Algú de fora', 'fora', null, false)`);
+  await db.query("insert into riders (id, workspace_id, band_id, name, content, public_token) values ('r', 'ws', 'g', 'Rider de prova', '{}', 'tr')");
+  await db.query("insert into setlists (id, workspace_id, band_id, name, songs, public_token) values ('l', 'ws', 'g', 'Setlist de prova', '[]', 'tl')");
+  await db.query("insert into songs (id, workspace_id, band_id, title) values ('s', 'ws', 'g', 'Cançó de prova')");
+  await db.query("insert into contacts (id, workspace_id, name, kinds) values ('c', 'ws', 'Promotor de prova', '[\"ruta\"]'), ('c2', 'ws2', 'Contacte d''una altra agència', '[\"ruta\"]')");
+});
+const can = async (who, run) => { actAs(who); try { await run(); return true; } catch { return false; } };
+const permsOf = async (id) => { const b = (await db.query("select members, crew from bands where id='g'")).rows[0]; return [...b.members, ...b.crew].find((p) => p.name === nom(id)).perms || {}; };
+// Qui ho pot fer, d'entre tothom.
+const EVERYONE = [...Object.keys(ALL), "gestor", "gestor2", "fora"];
+async function whoCan(run) { const out = []; for (const who of EVERYONE) if (await can(who, run)) out.push(who); return out.join(" "); }
+
+test("cadascú veu les pestanyes dels permisos que té, i Permisos només els admins", () => {
+  for (const [id, [perms, tabs]] of Object.entries(ALL)) assert.equal(groupTabs(memberPerms({ name: id, role: "", perms })).join(" "), tabs, id);
+  assert.equal(groupTabs(memberPerms(null)).join(" "), PEOPLE.tothom[1]);
+  assert.ok(!PERM_LABELS.some((l) => l.key === "perms"), "«Permisos» ja no es dona a part");
+});
+
+test("un admin de la crew és tan admin com un músic", () => {
+  const band = { members: [{ name: "Ana", role: "" }], crew: [{ name: "Tècnic Prova", role: "So", perms: { admin: true } }] };
+  assert.equal(permsIn(band, "tecnic prova").admin, true);
+  assert.equal(permsIn(band, "Ana").admin, false);
+  assert.equal(permsIn(band, "Ningú").admin, false);
+});
+
+test("només el gestor i els admins poden canviar permisos", async () => {
+  assert.equal(await whoCan(() => team.setMemberPermAction("g", nom("tothom"), "contacts", true)), "admin crewadmin gestor");
+  assert.equal((await permsOf("tothom")).contacts, true);
+});
+
+test("ningú es pot donar permisos ni un admin treure's l'Admin a si mateix", async () => {
+  for (const id of Object.keys(ALL)) assert.equal(await can(id, () => team.setMemberPermAction("g", nom(id), "admin", id !== "admin" && id !== "crewadmin")), false, id);
+  assert.equal((await permsOf("antic")).admin, undefined);
+  assert.equal((await permsOf("admin")).admin, true);
+  assert.equal(await can("crewadmin", () => team.setMemberPermAction("g", nom("admin"), "admin", false)), true); // un altre admin, sí
+  assert.equal(await can("admin", () => team.setMemberPermAction("g", nom("res"), "songs", true)), false); // i des d'ara ja no ho és
+});
+
+test("no s'hi pot colar cap permís inventat, ni el de «Permisos» d'abans", async () => {
+  for (const key of ["perms", "tot", "__proto__"]) assert.equal(await can("gestor", () => team.setMemberPermAction("g", nom("res"), key, true)), false, key);
+});
+
+test("el servidor només deixa entrar a cada secció qui en té el permís", async () => {
+  assert.equal(await whoCan(() => requireBandAccess("g", "songs")), "admin tothom cancons crewadmin gestor");
+  assert.equal(await whoCan(() => requireBandAccess("g", "contacts")), "admin contactes crewadmin gestor");
+  assert.equal(await whoCan(() => requireBandAccess("g", "perms")), "admin crewadmin gestor");
+  assert.equal(await whoCan(() => material.saveRiderAction({ id: "r", bandId: "g", name: "Canviat", content: {} })), "admin tothom riders crewadmin gestor");
+  assert.equal(await whoCan(() => material.saveSetlistAction({ id: "l", bandId: "g", name: "Canviada", songs: [] })), "admin tothom setlists crewadmin gestor");
+  assert.equal(await whoCan(() => songs.reorderSongsAction("g", ["s"])), "admin tothom cancons crewadmin gestor");
+  assert.equal(await whoCan(() => team.saveBandVehiclesAction("g", [])), "admin crewadmin gestor");
+  assert.equal(await whoCan(() => team.saveBandBackupsAction("g", [])), "admin crewadmin gestor");
+  let n = 0;
+  assert.equal(await whoCan(() => team.addBandPersonAction("g", "crew", { name: "Nou " + n++, role: "", instruments: [], phone: "", email: "" })), "admin gent crewadmin gestor");
+});
+
+// El que rep la pàgina de Grup de cadascú: del que no veu, no n'hi ha d'arribar res.
+async function grup(who) { actAs(who); return (await GrupPage()).props.children.props; }
+test("a la pàgina de Grup no hi arriba res de les seccions que no es poden veure", async () => {
+  for (const [id, [, tabs]] of Object.entries(ALL)) {
+    const p = await grup(id), has = (t) => tabs.split(" ").includes(t);
+    assert.equal(groupTabs(p.caps).join(" "), tabs, id);
+    assert.equal(p.riders.length, has("documents") ? 1 : 0, id + " riders");
+    assert.equal(p.songs.length, has("cancons") ? 1 : 0, id + " cançons");
+    assert.equal(p.setlists.length, p.caps.setlists ? 1 : 0, id + " setlists");
+    assert.deepEqual(p.contacts.map((c) => c.id), has("contactes") ? ["c"] : [], id + " contactes");
+    assert.equal(p.editsContacts, false, id);
+  }
+});
+
+test("les pàgines de contactes i de material segueixen els mateixos permisos", async () => {
+  const seen = async (who) => { actAs(who); const el = await ContactesPage(); return el.props.contacts?.map((c) => c.id).join(" ") ?? "no"; };
+  assert.deepEqual(await Promise.all(["admin"].map(seen)), ["c"]);
+  assert.equal(await seen("contactes"), "c");
+  assert.equal(await seen("tothom"), "no");
+  const mat = async (who) => { actAs(who); try { const p = (await MaterialPage({ params: Promise.resolve({ bandId: "g" }) })).props; return `${p.riders.length} ${p.setlists.length}`; } catch { return "no"; } };
+  assert.equal(await mat("tothom"), "1 1");
+  assert.equal(await mat("riders"), "1 0");
+  assert.equal(await mat("setlists"), "0 1");
+  assert.equal(await mat("res"), "no");
+  assert.equal(await mat("fora"), "no");
+});
+
+test("qui té «Contactes» en un grup no veu els d'una altra agència on també toca", async () => {
+  await db.query("update bands set members=$1 where id='g2'", [JSON.stringify([{ name: nom("contactes"), role: "" }])]);
+  await db.query("insert into band_members (band_id, clerk_user_id, member_name) values ('g2', 'contactes', $1)", [nom("contactes")]);
+  actAs("contactes");
+  assert.deepEqual((await ContactesPage()).props.contacts.map((c) => c.id), ["c"]);
+  assert.equal((await ContactesPage()).props.canEdit, false);
+  assert.equal(await whoCan(() => contacts.markInteractionDoneAction("cap", true)), "gestor gestor2");
+});

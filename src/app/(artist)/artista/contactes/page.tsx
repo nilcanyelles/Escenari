@@ -4,40 +4,29 @@ import { getContactInteractions } from "@/lib/contacts-data";
 import { getHiddenBandsByName } from "@/lib/person-profile";
 import { requireArtist } from "@/lib/current-user";
 import { getArtistBandsFull } from "@/lib/artist-data";
-import { memberPerms } from "@/lib/perms";
-import { normalize } from "@/lib/text";
-import { db } from "@/lib/db";
+import { permsByBand } from "@/lib/band-access";
 
 export const dynamic = "force-dynamic";
 
 // Contactes de l'agència per a músics amb el permís "Contactes" — mateixa
 // vista que /contactes (gestor), incrustada. Els contactes no són per grup
 // (són de tot el workspace), així que n'hi ha prou que el permís estigui
-// donat en algun dels grups del músic dins d'aquest workspace.
+// donat en algun dels grups del músic dins d'aquest workspace. Editar-los,
+// però, només ho fa el gestor.
 export default async function ArtistContactesPage() {
   const profile = await requireArtist();
   const bands = await getArtistBandsFull(profile.clerkUserId);
   if (bands.length === 0) {
     return <div className="panel t-dim" style={{ fontSize: 13 }}>Encara no formes part de cap grup.</div>;
   }
-  const links = (await db().query(
-    "select band_id, member_name from band_members where clerk_user_id=$1",
-    [profile.clerkUserId]
-  )).rows;
-  function permsFor(b: (typeof bands)[number]) {
-    const link = links.find((l) => l.band_id === b.id);
-    if (!link) return memberPerms(null);
-    const me = (b.members || []).find((m) => normalize(m.name) === normalize(link.member_name)) ||
-      (b.crew || []).find((m) => normalize(m.name) === normalize(link.member_name)) || null;
-    return memberPerms(me);
-  }
-  const allowed = profile.role === "manager" || bands.some((b) => permsFor(b).contacts);
-  if (!allowed) {
+  // Els de l'agència del grup on té el permís (mai els d'una altra on també
+  // toqui); el gestor amb vista de músic, els seus.
+  const allowed = Object.values(await permsByBand(profile.clerkUserId)).find((b) => b.perms.contacts);
+  const manages = profile.role === "manager";
+  const workspaceId = manages ? profile.workspaceId : allowed?.workspaceId;
+  if (!workspaceId) {
     return <div className="panel t-dim" style={{ fontSize: 13 }}>No tens el permís &quot;Contactes&quot; a cap dels teus grups — demana-ho al gestor.</div>;
   }
-
-  const workspaceId = (await db().query("select workspace_id from bands where id=$1", [bands[0].id])).rows[0]?.workspace_id;
-  if (!workspaceId) return null;
   const [contacts, allBands, concerts, interactions, hiddenBandsByName] = await Promise.all([
     getContacts(workspaceId),
     getBands(workspaceId),
@@ -53,5 +42,5 @@ export default async function ArtistContactesPage() {
     });
   });
 
-  return <ContactesView contacts={contacts} allBands={allBands} concertCountByPerson={concertCountByPerson} interactions={interactions} hiddenBandsByName={hiddenBandsByName} embedded />;
+  return <ContactesView canEdit={manages} contacts={contacts} allBands={allBands} concertCountByPerson={concertCountByPerson} interactions={interactions} hiddenBandsByName={hiddenBandsByName} embedded />;
 }

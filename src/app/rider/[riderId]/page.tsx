@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { getProfile } from "@/lib/current-user";
+import { requireBandAccess } from "@/lib/band-access";
 import { normalizeRiderContent } from "@/lib/material-types";
 import { getBands, getContacts } from "@/lib/data";
 import RiderStudio from "@/components/RiderStudio";
@@ -8,7 +9,7 @@ import RiderStudio from "@/components/RiderStudio";
 export const dynamic = "force-dynamic";
 
 // Editor de rider a pàgina completa. Hi accedeix el gestor del workspace o un
-// artista del grup amb permís d'edició de riders.
+// membre del grup amb el permís "Riders".
 export default async function RiderStudioPage({ params }: { params: Promise<{ riderId: string }> }) {
   const { riderId } = await params;
   const profile = await getProfile();
@@ -21,20 +22,16 @@ export default async function RiderStudioPage({ params }: { params: Promise<{ ri
   )).rows[0];
   if (!row) notFound();
 
-  let allowed = false;
-  let backHref = "/grup?tab=documents";
-  if (profile.role === "manager" && profile.workspaceId === row.band_ws) {
-    allowed = true;
-  } else if (profile.role === "artist") {
-    const editor = (await db().query(
-      "select 1 from band_editors where band_id=$1 and clerk_user_id=$2 and can_riders",
-      [row.band_id, profile.clerkUserId]
-    )).rows[0];
-    if (editor) { allowed = true; backHref = `/material/${row.band_id}`; }
-  }
-  if (!allowed) notFound();
+  const manager = profile.role === "manager" && profile.workspaceId === row.band_ws;
+  const access = manager ? null : await requireBandAccess(row.band_id, "riders").catch(() => null);
+  if (!manager && !access) notFound();
+  const backHref = manager ? "/grup?tab=documents" : "/artista/grup?tab=documents";
 
-  const [bands, agencyContacts] = await Promise.all([getBands(row.band_ws), getContacts(row.band_ws)]);
+  const [bands, agencyContacts] = await Promise.all([
+    getBands(row.band_ws),
+    // Els contactes de l'agència, només a qui els pot veure.
+    manager || access?.perms.contacts ? getContacts(row.band_ws) : [],
+  ]);
   const band = bands.find((b) => b.id === row.band_id);
 
   return (
