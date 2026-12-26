@@ -3,9 +3,11 @@
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { requireManagerAction } from "@/lib/current-user";
+import { requireBandAccess } from "@/lib/band-access";
+import { socialLink } from "@/lib/social-links";
 import type { SocialLinks, SocialPlatform, SocialStats, SocialTracking } from "@/lib/types";
 import { deleteSocialAccount, getSocialSnapshots, refreshBandSocialStats, saveSocialSnapshot, type RefreshResult } from "@/lib/social-sync";
-import type { SocialSnapshot } from "@/lib/social-history";
+import { PLATFORM_META, SOCIAL_PLATFORMS, type SocialSnapshot } from "@/lib/social-history";
 
 // Accions de la pàgina de xarxes socials del grup (Grup → Inici → Xarxes).
 
@@ -14,6 +16,30 @@ async function ownBand(bandId: string): Promise<string> {
   const owns = (await db().query("select 1 from bands where id=$1 and workspace_id=$2", [bandId, workspaceId])).rows[0];
   if (!owns) throw new Error("Grup no trobat");
   return workspaceId;
+}
+
+// Connecta (o treu, si es deixa en blanc) les xarxes des de l'Inici del grup:
+// el gestor o un admin del grup. Només toca les que arriben, les deixa amb
+// seguiment i en llegeix les xifres. «unread»: les que no s'han deixat llegir.
+export async function connectSocialsAction(bandId: string, input: Partial<Record<SocialPlatform, string>>, instagramFollowers?: number | null): Promise<{ unread: SocialPlatform[] }> {
+  await requireBandAccess(bandId, "admin");
+  const row = (await db().query("select social_links, social_tracking, social_stats from bands where id=$1", [bandId])).rows[0];
+  const links: SocialLinks = { ...(row.social_links || {}) }, tracking: SocialTracking = { ...(row.social_tracking || {}) }, stats: SocialStats = { ...(row.social_stats || {}) };
+  const changed = SOCIAL_PLATFORMS.filter((p) => input[p] !== undefined);
+  for (const p of changed) {
+    const link = socialLink(p, String(input[p]));
+    if (link === null) throw new Error(`Aquest enllaç no és de ${PLATFORM_META[p].label}`);
+    // Si és un altre compte, les xifres del d'abans ja no hi pinten res.
+    if (link && links[p] && link !== socialLink(p, links[p]!)) PLATFORM_META[p].metrics.forEach((m) => delete stats[m.key]);
+    if (link) { links[p] = link; tracking[p] = true; } else { delete links[p]; delete tracking[p]; }
+  }
+  if (instagramFollowers === null) delete stats.instagramFollowers;
+  else if (instagramFollowers !== undefined && Number.isFinite(instagramFollowers)) stats.instagramFollowers = Math.max(0, Math.round(instagramFollowers));
+  await db().query("update bands set social_links=$1, social_tracking=$2, social_stats=$3 where id=$4", [JSON.stringify(links), JSON.stringify(tracking), JSON.stringify(stats), bandId]);
+  const res = await refreshBandSocialStats(bandId);
+  revalidatePath("/grup");
+  revalidatePath("/grup/xarxes");
+  return { unread: changed.filter((p) => links[p] && res.errors[p] && !(p === "instagram" && stats.instagramFollowers != null)) };
 }
 
 // Enllaços de cada xarxa i de quines es fa seguiment.

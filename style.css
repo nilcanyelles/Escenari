@@ -9376,3 +9376,17 @@ button.pm-who { width: 100%; padding: 8px 10px; border: 0; border-radius: inheri
 .pm-grid .pm-btn.on { border-color: oklch(0.72 0.15 155 / 0.35); background: oklch(0.72 0.15 155 / 0.1); color: var(--text); }
 @media (max-width: 379px) { .pm-grid { gap: 6px; padding-inline: 8px; } .pm-grid .pm-btn { gap: 6px; padding-inline: 7px; font-size: 11.5px; } }
 @media (max-width: 339px) { .pm-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* ============ Connectar les xarxes des de l'Inici del grup ============ */
+.sc-start { flex-wrap: wrap; justify-content: space-between; gap: 10px 12px; width: 100%; padding: 12px 14px; color: var(--text); font: inherit; cursor: pointer; }
+.sc-icons { display: flex; }
+.sc-icons .bento-social-icon { width: 32px; height: 32px; box-shadow: 0 0 0 2px var(--bg-card); }
+.sc-icons .bento-social-icon + .bento-social-icon { margin-left: -6px; }
+.sc-start .gr-pill { display: inline-flex; align-items: center; gap: 6px; padding: 8px 13px; font-size: 13px; }
+.sc-edit { margin-left: auto; }
+.sc-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 10px; }
+.sc-row .bento-social-icon { width: 36px; height: 36px; }
+.sc-row > input:only-of-type { grid-column: 2 / -1; }
+.sc-row > input + input { width: 104px; }
+.sc-row small { grid-column: 2 / -1; font-size: 12px; line-height: 1.35; color: oklch(var(--tag-l) 0.13 75); }
+.sc-row.note > input { border-color: oklch(0.78 0.15 75 / 0.55); }

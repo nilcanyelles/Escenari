@@ -315,7 +315,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
             band={band} photosByName={photosByName} backups={band.backups?.length || 0} onOpen={openTab} cards={cards}
             pending={isAdminLike ? openRequests.reduce((n, r) => n + r.applications.filter((a) => a.status === "pendent").length, 0) : 0}
             invite={isAdminLike ? { copied: joinCopied, run: invite } : undefined}
-            socialPrev={socialPrev} socialsHref={isMgr ? "/grup/xarxes" : undefined}
+            socialPrev={socialPrev} socialsHref={isMgr ? "/grup/xarxes" : undefined} editsSocials={isAdminLike}
           />
         </>
       ) : <GroupBar {...head} tabs={tabs} tab={tab} onOpen={openTab} />}

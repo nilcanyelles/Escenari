@@ -6,9 +6,11 @@ import { actAs, freshDb, load } from "./support/app.mjs";
 
 const { groupTabs, memberPerms, permsIn, PERM_LABELS } = await load("lib/perms.ts");
 const { requireBandAccess } = await load("lib/band-access.ts");
+const { socialLink, socialName } = await load("lib/social-links.ts");
 const team = await load("app/(app)/grup/actions.ts");
 const material = await load("app/(app)/grup/material-actions.ts");
 const songs = await load("app/(app)/grup/songs-actions.ts");
+const social = await load("app/(app)/grup/social-actions.ts");
 const contacts = await load("app/(app)/contactes/actions.ts");
 const { default: GrupPage } = await load("app/(artist)/artista/grup/page.tsx");
 const { default: ContactesPage } = await load("app/(artist)/artista/contactes/page.tsx");
@@ -136,4 +138,43 @@ test("qui té «Contactes» en un grup no veu els d'una altra agència on també
   assert.deepEqual((await ContactesPage()).props.contacts.map((c) => c.id), ["c"]);
   assert.equal((await ContactesPage()).props.canEdit, false);
   assert.equal(await whoCan(() => contacts.markInteractionDoneAction("cap", true)), "gestor gestor2");
+});
+
+test("les xarxes les connecten el gestor i els admins, sense perdre les altres", async () => {
+  await db.query("update bands set social_links=$1, social_stats=$2 where id='g'", [JSON.stringify({ youtube: "https://www.youtube.com/@provagrup" }), JSON.stringify({ youtubeSubscribers: 7, instagramFollowers: 5 })]);
+  assert.equal(await whoCan(() => social.connectSocialsAction("g", { instagram: "@prova.grup" }, 120)), "admin crewadmin gestor");
+  let b = (await db.query("select social_links, social_tracking, social_stats from bands where id='g'")).rows[0];
+  assert.deepEqual(b.social_links, { youtube: "https://www.youtube.com/@provagrup", instagram: "https://www.instagram.com/prova.grup/" });
+  assert.deepEqual(b.social_tracking, { instagram: true });
+  assert.deepEqual(b.social_stats, { youtubeSubscribers: 7, instagramFollowers: 120 });
+  actAs("admin");
+  assert.deepEqual(await social.connectSocialsAction("g", { tiktok: "@provagrup" }), { unread: ["tiktok"] }); // desada, encara que no se'n llegeixi la xifra
+  await social.connectSocialsAction("g", { instagram: "@un.altre" }); // un altre compte: la xifra d'abans no val
+  b = (await db.query("select social_links, social_stats from bands where id='g'")).rows[0];
+  assert.deepEqual(b.social_stats, { youtubeSubscribers: 7 });
+  await social.connectSocialsAction("g", { instagram: "" });
+  b = (await db.query("select social_links from bands where id='g'")).rows[0];
+  assert.deepEqual(Object.keys(b.social_links).sort(), ["tiktok", "youtube"]);
+  assert.equal(await can("admin", () => social.connectSocialsAction("g", { tiktok: "https://exemple.test/@x" })), false);
+});
+
+test("de cada xarxa val el nom o l'enllaç, i cap adreça de fora", () => {
+  const ok = (p, raw, to) => assert.equal(socialLink(p, raw), to, `${p} ${raw}`);
+  ok("instagram", "", "");
+  ok("instagram", " @prova.grup ", "https://www.instagram.com/prova.grup/");
+  ok("instagram", "instagram.com/prova_grup?igsh=abc", "https://www.instagram.com/prova_grup/");
+  ok("instagram", "https://www.instagram.com/p/Cabc/", null);
+  ok("instagram", "instagram.com", null);
+  ok("tiktok", "provagrup", "https://www.tiktok.com/@provagrup");
+  ok("tiktok", "https://m.tiktok.com/@prova.grup?lang=ca", "https://www.tiktok.com/@prova.grup");
+  ok("youtube", "https://www.youtube.com/@ProvaGrup/videos", "https://www.youtube.com/@ProvaGrup");
+  ok("youtube", "youtube.com/channel/UCabc_1-2", "https://www.youtube.com/channel/UCabc_1-2");
+  ok("youtube", "https://www.youtube.com/watch?v=abc", null);
+  ok("spotify", "https://open.spotify.com/intl-es/artist/4abC9?si=x", "https://open.spotify.com/artist/4abC9");
+  ok("spotify", "spotify:artist:4abC9", "https://open.spotify.com/artist/4abC9");
+  ok("spotify", "@provagrup", null);
+  ok("spotify", "https://open.spotify.com/track/4abC9", null);
+  for (const p of ["instagram", "tiktok", "spotify", "youtube"]) for (const bad of ["http://localhost/@x", "https://instagram.com.exemple.test/x", "https://exemple.test/instagram.com/x", "http://169.254.169.254/artist/x", "javascript:alert(1)"]) ok(p, bad, null);
+  assert.equal(socialName("instagram", "https://instagram.com/prova.grup"), "@prova.grup");
+  assert.equal(socialName("spotify", "https://open.spotify.com/artist/4abC9"), "https://open.spotify.com/artist/4abC9");
 });

@@ -1,3 +1,6 @@
+import type { ReactNode } from "react";
+import type { SocialPlatform } from "@/lib/types";
+
 // Icones monocromes de línia per a cada xarxa social — a joc amb la resta
 // d'icones de l'app (mai emoji de colors), compartides entre l'editor
 // d'aparença del grup i el resum de xarxes de la pestanya Inici.
@@ -36,3 +39,5 @@ export function SpotifyIcon() {
     </svg>
   );
 }
+
+export const NET_ICON: Record<SocialPlatform, ReactNode> = { instagram: <InstagramIcon />, tiktok: <TiktokIcon />, spotify: <SpotifyIcon />, youtube: <YoutubeIcon /> };
