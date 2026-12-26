@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import BandLogo from "@/components/BandLogo";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { SignOutButton } from "@clerk/nextjs";
@@ -366,7 +367,7 @@ export default function ConfirmView({ token, single, allFuture, band, concerts, 
     return (
       <div className="cd-poster conf-poster">
         <div className="cd-poster-glow" aria-hidden="true"></div>
-        {showLogo && band.logo && <img className="cfm-poster-logo" style={logoBox(band.logoAspect, 44)} src={band.logo} alt="" />}
+        {showLogo && band.logo && <BandLogo className="cfm-poster-logo" style={logoBox(band.logoAspect, 44)} src={band.logo} alt="" />}
         <div className="cd-poster-kicker">{c.bandName}</div>
         <div className="cd-poster-subtitle">{c.festaEntitat || (c.kind && c.kind !== "bolo" ? (c.kind === "reunio" ? "reunió" : c.kind) : "concert")}</div>
         {isBolo ? (
@@ -445,7 +446,7 @@ export default function ConfirmView({ token, single, allFuture, band, concerts, 
           <ConfPoster c={one} showLogo />
         ) : (
           <div className="cfm-band-head">
-            {band.logo && <img style={logoBox(band.logoAspect, 64)} src={band.logo} alt="" />}
+            {band.logo && <BandLogo style={logoBox(band.logoAspect, 64)} src={band.logo} alt="" />}
             <div className="cfm-band-kicker">{band.name}</div>
             <div className="cfm-band-title">Propers concerts</div>
             <div className="cfm-band-sub">

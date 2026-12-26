@@ -17,6 +17,7 @@ const PATHS = {
   share: <><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7" /><path d="M16 6l-4-4-4 4" /><path d="M12 2v13" /></>,
   userplus: <><circle cx="9" cy="7.500" r="4" /><path d="M1.500 21a7.500 7.500 0 0 1 15 0" /><path d="M20 8v6" /><path d="M17 11h6" /></>,
   whatsapp: <path d="M3 21l1.700-4.900A9 9 0 1 1 8 19.400z" />,
+  instagram: <><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><path d="M17.5 6.500h.01" /></>,
   moon: <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />,
   sun: <><circle cx="12" cy="12" r="4.5" /><path d="M12 2v2.500" /><path d="M12 19.500V22" /><path d="M4.900 4.900l1.800 1.800" /><path d="M17.300 17.300l1.800 1.800" /><path d="M2 12h2.500" /><path d="M19.500 12H22" /><path d="M4.900 19.100l1.800-1.800" /><path d="M17.300 6.700l1.800-1.800" /></>,
   sleep: <><path d="M13 4h7l-7 8h7" /><path d="M4 13h5l-5 6h5" /></>,

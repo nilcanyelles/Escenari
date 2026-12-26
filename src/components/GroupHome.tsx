@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import Link from "next/link";
 import Icon, { type IconName } from "@/components/Icon";
 import SocialConnect from "@/components/SocialConnect";
+import { useDark, whiteOf } from "@/components/BandLogo";
 import { NET_ICON } from "@/components/SocialIcons";
 import { logoBounds, logoPlate, logoRatio, type LogoPlate } from "@/lib/logo";
 import { bandColor, bandPhotoDataUri, instrumentsFor, personPhotoDataUriColored } from "@/lib/tags";
@@ -29,7 +30,7 @@ const helpMark: Record<GroupTab, string> = { inici: "grup-tab-inici", equip: "gr
 const hue = (h: number) => ({ "--hue": h }) as CSSProperties;
 
 // ---------- Logo ----------
-type Logo = { src: string; plate: LogoPlate; ratio: number };
+type Logo = { src: string; white?: string; plate: LogoPlate; ratio: number };
 const known = new Map<string, Logo>(); // el que ja s'ha mirat, per no fer pampallugues
 const within = (n: number) => Math.min(3, Math.max(1, n));
 
@@ -48,9 +49,9 @@ function readLogo(src: string, img: HTMLImageElement, aspect: number): Logo {
   const { c, g } = draw(W * k, H * k, 0, 0, W, H), px = g.getImageData(0, 0, c.width, c.height).data;
   const plate = logoPlate(px), b = logoBounds(px, c.width, c.height), w = b.w * W, h = b.h * H;
   if (plate === "plena") return { src, plate, ratio: aspect }; // amb fons propi, la forma triada a «Edita el grup»
-  if (b.w > 0.96 && b.h > 0.96) return { src, plate, ratio: within(W / H) };
-  const out = Math.min(1, 900 / Math.max(w, h));
-  return { src: draw(w * out, h * out, b.x * W, b.y * H, w, h).c.toDataURL("image/png"), plate, ratio: within(w / h) };
+  const out = Math.min(1, 900 / Math.max(w, h)), cut = draw(w * out, h * out, b.x * W, b.y * H, w, h);
+  const whole = b.w > 0.96 && b.h > 0.96;
+  return { src: whole ? src : cut.c.toDataURL("image/png"), white: whiteOf(cut.c, cut.g), plate, ratio: within(whole ? W / H : w / h) };
 }
 function useLogo(band: Band): Logo | undefined {
   const src = band.logo, aspect = within(logoRatio(band.logoAspect)), key = src + " " + aspect, [, redraw] = useState(0);
@@ -67,9 +68,10 @@ function useLogo(band: Band): Logo | undefined {
 }
 
 function GroupLogo({ logo }: { logo?: Logo }) {
+  const white = useDark() && logo?.white; // un logo negre, en mode fosc, surt en blanc
   return (
-    <span className={"gr-logo " + (logo?.plate || "mirant") + (logo && logo.ratio > 2 ? " wide" : "")} style={{ "--r": logo?.ratio || 1 } as CSSProperties}>
-      {logo && <img src={logo.src} alt="" />}
+    <span className={"gr-logo " + (white ? "fosca" : logo?.plate || "mirant") + (logo && logo.ratio > 2 ? " wide" : "")} style={{ "--r": logo?.ratio || 1 } as CSSProperties}>
+      {logo && <img src={white || logo.src} alt="" />}
     </span>
   );
 }

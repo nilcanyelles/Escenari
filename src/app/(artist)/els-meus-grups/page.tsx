@@ -1,4 +1,5 @@
 import Link from "next/link";
+import BandLogo from "@/components/BandLogo";
 import { requireArtist } from "@/lib/current-user";
 import { getArtistBands, getPendingInvitations } from "@/lib/artist-data";
 import { permsByBand } from "@/lib/band-access";
@@ -60,7 +61,7 @@ export default async function ArtistGroupsPage({ searchParams }: { searchParams:
               <div className="artist-band-card" key={band.id}>
                 <div className="artist-band-banner" style={{ background: `linear-gradient(120deg, ${c1}, ${c2})` }}></div>
                 <div className="artist-band-body">
-                  <img className="artist-band-logo" src={band.logo || bandPhotoDataUri({ id: band.id, name: band.name })} alt="" />
+                  <BandLogo className="artist-band-logo" src={band.logo || bandPhotoDataUri({ id: band.id, name: band.name })} alt="" />
                   <div className="artist-band-name">{band.name}</div>
                   <div className="artist-band-meta">
                     {band.city ? `${band.city} · ` : ""}

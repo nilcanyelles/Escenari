@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import BandLogo from "@/components/BandLogo";
 import { useRouter } from "next/navigation";
 import { respondInvitationAction } from "../actions";
 
@@ -30,7 +31,7 @@ export default function InvitationCard({
 
   return (
     <div className="invite-card">
-      <img className="artist-band-logo" style={{ border: "none", width: 44, height: 44 }} src={logo} alt="" />
+      <BandLogo className="artist-band-logo" style={{ border: "none", width: 44, height: 44 }} src={logo} alt="" />
       <div className="invite-card-main">
         <div className="invite-card-title">{bandName}</div>
         <div className="invite-card-sub">

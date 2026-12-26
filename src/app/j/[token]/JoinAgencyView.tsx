@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import BandLogo from "@/components/BandLogo";
 import { useRouter } from "next/navigation";
 import { acceptAgencyInvitationAction } from "../actions";
 
@@ -32,7 +33,7 @@ export default function JoinAgencyView({ token, workspaceName, workspaceLogo, in
   return (
     <div className="onboarding-form">
       <div className="join-head">
-        {workspaceLogo && <img className="join-logo" src={workspaceLogo} alt="" />}
+        {workspaceLogo && <BandLogo className="join-logo" src={workspaceLogo} alt="" />}
         <div>
           <div className="pf-brand" style={{ margin: 0 }}>ESCENARI</div>
           <h1 className="onboarding-title" style={{ marginTop: 6 }}>Uneix-te a {workspaceName || "l'agència"}</h1>

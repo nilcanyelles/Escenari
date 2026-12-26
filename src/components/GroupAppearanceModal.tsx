@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import BandLogo from "@/components/BandLogo";
 import { useRouter } from "next/navigation";
 import type { Band } from "@/lib/types";
 import { bandPhotoDataUri } from "@/lib/tags";
@@ -187,7 +188,7 @@ export default function GroupAppearanceModal({ band, canDelete = false, onClose 
               </button>
             </div>
             <div className="ga-logo-wrap" onClick={() => logoInput.current?.click()} title="Canvia el logo" data-help="grup-logo">
-              <img className="ga-logo" style={{ width: Math.round(76 * logoRatio(logoAspect)), height: 76 }} src={logoPreview || band.logo || bandPhotoDataUri(band)} alt="" />
+              <BandLogo className="ga-logo" style={{ width: Math.round(76 * logoRatio(logoAspect)), height: 76 }} src={logoPreview || band.logo || bandPhotoDataUri(band)} alt="" />
               <span className="ga-logo-hint">{uploading === "logo" ? "…" : <CameraIcon />}</span>
             </div>
             <input ref={coverInput} type="file" hidden accept="image/*"

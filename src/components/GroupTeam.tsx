@@ -1,11 +1,13 @@
 "use client";
 
-import { useState, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 import type { Band, BackupPerson, Concert, Formation, MemberPerms, Person } from "@/lib/types";
 import type { BackupRequest, LinkedMember } from "@/lib/group-data";
 import { formatDate } from "@/lib/format";
 import { normalize } from "@/lib/text";
+import { waNumber } from "@/lib/phone";
+import { socialLink } from "@/lib/social-links";
 import { bandColor, instrumentIconFor, instrumentsFor, personPhotoDataUri, personPhotoDataUriColored, splitInstruments } from "@/lib/tags";
 import { CREW_ROLES, CrewRoleSvg, crewRoleIconKey } from "@/lib/crewRoles";
 import { instrumentIconKey } from "@/lib/instruments";
@@ -31,28 +33,69 @@ const cleanBackups = (list: BackupPerson[] = []): BackupPerson[] =>
   list.map((b) => ({ name: b.name || "", instruments: b.instruments || [], phone: b.phone || "", email: b.email || "", ...(b.role ? { role: b.role } : {}) }));
 const errorText = (err: unknown) => String(err instanceof Error ? err.message : err);
 
-// Targeta d'una persona: la cara gran, amb el que toca (o el que fa) a la
-// cantonada. Tota la targeta es clica; el telèfon i els altres botons, a part.
-function PersonCard({ name, photo, linked, instruments, role, phone, onOpen, openLabel, children }: {
-  name: string; photo: string; linked?: boolean; instruments: string[]; role?: string; phone?: string;
+// El que toca (o el que fa) algú: la icona i el nom de cada cosa, sempre sencer
+// i en dues línies com a molt. Les que no hi caben es compten al final, «+3».
+// Un nom més ample que la targeta continua a la línia de sota.
+const LINES = 2 * 20, GAP = 6; // vegeu .gs-does
+function Does({ list }: { list: { name: string; icon: ReactNode }[] }) {
+  const box = useRef<HTMLSpanElement>(null), names = list.map((x) => x.name).join();
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const chips = [...el.querySelectorAll<HTMLElement>(".gs-do")], more = el.querySelector<HTMLElement>(".gs-plus")!;
+    let last = 0;
+    const show = (n: number) => {
+      chips.forEach((c, i) => c.classList.toggle("out", i >= n));
+      more.classList.toggle("out", n === chips.length);
+      more.textContent = `+${chips.length - n}`;
+    };
+    const place = () => {
+      if (el.clientWidth === last) return;
+      last = el.clientWidth;
+      chips.forEach((c) => c.classList.remove("wide", "out"));
+      chips.map((c) => c.offsetWidth + GAP > last).forEach((wide, i) => chips[i].classList.toggle("wide", wide));
+      let n = chips.length;
+      show(n);
+      while (n > 1 && el.scrollHeight > LINES + 2) show(--n);
+      el.style.maxHeight = "none";
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [names]);
+  return (
+    <span className="gs-does" ref={box} aria-hidden="true">
+      {list.map((x, i) => <span key={x.name + i}><span className="gs-do">{x.icon}{x.name}</span> </span>)}
+      <i className="gs-plus out" />
+    </span>
+  );
+}
+
+// Targeta d'una persona: la cara, el nom, què toca i, a sota, com contactar-hi.
+// Tota la targeta es clica; els botons, a part.
+function PersonCard({ name, photo, linked, instruments, role, reach, onOpen, openLabel, children }: {
+  name: string; photo: string; linked?: boolean; instruments: string[]; role?: string; reach?: { phone?: string; whatsapp?: string; instagram?: string };
   onOpen: () => void; openLabel: string; children?: ReactNode;
 }) {
+  const does = [
+    ...instruments.map((x) => ({ name: x, icon: <img src={instrumentIconFor(x)} alt="" /> })),
+    ...splitInstruments(role || "").map((x) => ({ name: x, icon: <CrewRoleSvg icon={crewRoleIconKey(x)} size={14} /> })),
+  ];
+  const all = does.map((x) => x.name).join(" · ");
+  const wa = waNumber(reach?.whatsapp || reach?.phone), ig = reach?.instagram && socialLink("instagram", reach.instagram);
   return (
     <div className="gs-person">
-      <button type="button" className="gr-hit" aria-label={openLabel} title={openLabel} onClick={onOpen} />
-      <span className="gs-face">
-        <img src={photo} alt="" />
-        <span className="gs-does" aria-hidden="true">
-          {instruments.slice(0, 2).map((x) => <i key={x}><img src={instrumentIconFor(x)} alt="" /></i>)}
-          {!instruments.length && role && <i><CrewRoleSvg icon={crewRoleIconKey(splitInstruments(role)[0] || role)} size={14} /></i>}
-        </span>
-      </span>
+      <button type="button" className="gr-hit" aria-label={`${openLabel} (${all})`} title={all} onClick={onOpen} />
+      <img className="gs-face" src={photo} alt="" />
       <b><span>{name}</span>{linked && <VerifiedTick size={12} />}</b>
-      <small>{[...instruments, ...(role ? [role] : [])].join(" · ")}</small>
-      {phone && (
-        <a className="gs-tel" href={`tel:${phone.replace(/\s/g, "")}`} title={`Truca: ${phone}`} aria-label={`Truca a ${name}: ${phone}`}>
-          <Icon name="phone" /><span>{phone}</span>
-        </a>
+      {does.length > 0 && <Does list={does} />}
+      {(reach?.phone || wa || ig) && (
+        <span className="gs-reach">
+          {reach?.phone && <GsLink icon="phone" label={`Truca a ${name}`} look="tint" href={`tel:${reach.phone.replace(/\s/g, "")}`} />}
+          {wa && <GsLink icon="whatsapp" label={`WhatsApp a ${name}`} look="wa" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" />}
+          {ig && <GsLink icon="instagram" label={`Instagram de ${name}`} look="tint" style={{ "--hue": 350 } as React.CSSProperties} href={ig} target="_blank" rel="noreferrer" />}
+        </span>
       )}
       {children}
     </div>
@@ -63,9 +106,10 @@ export type JoinCode = { code: string; copied: boolean; busy: boolean; copy: () 
 
 // Pestanya Equip: músics, crew, suplents i formacions, el codi per convidar
 // gent i, a dalt de tot, les cerques de suplent que esperen resposta.
-export default function GroupTeam({ band, photosByName, linkedMembers, formations, openRequests, concerts, can, isAdminLike, join, onLeave }: {
+export default function GroupTeam({ band, photosByName, igByName, linkedMembers, formations, openRequests, concerts, can, isAdminLike, join, onLeave }: {
   band: Band;
   photosByName: Record<string, string>;
+  igByName: Record<string, string>;
   linkedMembers: LinkedMember[];
   formations: Formation[];
   openRequests: BackupRequest[];
@@ -181,12 +225,12 @@ export default function GroupTeam({ band, photosByName, linkedMembers, formation
   const editBtn = (k: Kind, n: number) => canEditKind(k) && n > 0 && (
     <GsBtn icon={editing ? "check" : "pencil"} label={editing ? "Fet" : "Edita la llista"} data-help="grup-membres-edita" on={editing} onClick={() => setEditing(!editing)} />
   );
-  const card = (k: Kind, p: { name: string; phone?: string }, i: number, instruments: string[], role?: string) => {
+  const card = (k: Kind, p: { name: string; phone?: string; whatsapp?: string }, i: number, instruments: string[], role?: string) => {
     const edit = editing && canEditKind(k), isLinked = k !== "backup" && linked.has(p.name);
     return (
       <PersonCard
         key={k + p.name + i} name={p.name} photo={photo(p.name, k !== "backup")} linked={isLinked} instruments={instruments} role={role}
-        phone={edit ? undefined : p.phone} openLabel={edit ? `Edita ${p.name}` : `Obre el perfil de ${p.name}`}
+        reach={edit ? undefined : { phone: p.phone, whatsapp: p.whatsapp, instagram: igByName[normalize(p.name)] }} openLabel={edit ? `Edita ${p.name}` : `Obre el perfil de ${p.name}`}
         onOpen={() => (edit ? setTarget({ name: p.name, kind: k, i, remove: k === "backup" }) : openProfile(p.name))}
       >
         {edit

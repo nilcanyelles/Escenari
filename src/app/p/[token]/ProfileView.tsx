@@ -1,6 +1,7 @@
 "use client";
 
 import Icon from "@/components/Icon";
+import BandLogo from "@/components/BandLogo";
 import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -349,7 +350,7 @@ export default function ProfileView({ data, isOwner, isManager, today, navApp = 
               {groupEntries.map((g) => {
                 const content = (
                   <>
-                    <img src={g.logo || bandPhotoDataUri({ id: g.bandId, name: g.name })} alt="" />
+                    <BandLogo src={g.logo || bandPhotoDataUri({ id: g.bandId, name: g.name })} alt="" />
                     <div style={{ minWidth: 0, flex: 1 }}>
                       <div className="pv-band-name">{g.name}</div>
                       <div className="pv-band-role">{g.roleText}</div>
@@ -449,7 +450,7 @@ export default function ProfileView({ data, isOwner, isManager, today, navApp = 
               <div className="pv-perm-list">
                 {data.bandPerms.map((b) => (
                   <div key={b.bandId} className="pv-perm-band" style={{ ["--pv-accent" as string]: b.color1 || "#8b7bff" }}>
-                    <img src={b.logo || bandPhotoDataUri({ id: b.bandId, name: b.bandName })} alt="" />
+                    <BandLogo src={b.logo || bandPhotoDataUri({ id: b.bandId, name: b.bandName })} alt="" />
                     <div style={{ minWidth: 0 }}>
                       <div className="pv-band-name">{b.bandName}</div>
                       {b.roleText && <div className="pv-band-role">{b.roleText}</div>}

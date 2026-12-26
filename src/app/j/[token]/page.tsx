@@ -1,4 +1,5 @@
 import Link from "next/link";
+import BandLogo from "@/components/BandLogo";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { getAgencyInvitation } from "@/lib/agency";
 import { getProfile } from "@/lib/current-user";
@@ -31,7 +32,7 @@ export default async function JoinAgencyPage({ params }: { params: Promise<{ tok
     return (
       <Screen>
         <div className="join-head">
-          {inv.workspaceLogo && <img className="join-logo" src={inv.workspaceLogo} alt="" />}
+          {inv.workspaceLogo && <BandLogo className="join-logo" src={inv.workspaceLogo} alt="" />}
           <div>
             <div className="pf-brand" style={{ margin: 0 }}>ESCENARI</div>
             <h1 className="onboarding-title" style={{ marginTop: 6 }}>{inv.workspaceName || "Una agència"} et convida</h1>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import BandLogo from "@/components/BandLogo";
 import { redirect } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
 import { db } from "@/lib/db";
@@ -39,7 +40,7 @@ export default async function ClaimBandPage({ params }: { params: Promise<{ toke
     return (
       <Screen>
         <div className="join-head">
-          <img className="join-logo" src={logo} alt="" />
+          <BandLogo className="join-logo" src={logo} alt="" />
           <div>
             <div className="pf-brand" style={{ margin: 0 }}>ESCENARI</div>
             <h1 className="onboarding-title" style={{ marginTop: 6 }}>{inv.band_name} et convida</h1>

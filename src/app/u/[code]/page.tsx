@@ -1,4 +1,5 @@
 import Link from "next/link";
+import BandLogo from "@/components/BandLogo";
 import { redirect } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
 import { db } from "@/lib/db";
@@ -40,7 +41,7 @@ export default async function JoinByLinkPage({ params }: { params: Promise<{ cod
     return (
       <Screen>
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
-          <img className="join-logo" style={{ width: 72, height: 72, marginBottom: 16 }} src={logo} alt="" />
+          <BandLogo className="join-logo" style={{ width: 72, height: 72, marginBottom: 16 }} src={logo} alt="" />
           <div className="pf-brand" style={{ margin: 0 }}>ESCENARI</div>
           <h1 className="onboarding-title" style={{ marginTop: 6 }}>T&apos;han convidat al grup {band.name}</h1>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center", marginTop: 20 }}>

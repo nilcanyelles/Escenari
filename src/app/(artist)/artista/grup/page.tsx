@@ -63,7 +63,7 @@ export default async function ArtistGrupPage() {
     caps.contacts && workspaceId ? getContactInteractions(workspaceId) : [],
   ]);
 
-  const [{ photosByName }, hiddenBandsByName] = await Promise.all([
+  const [{ photosByName, igByName }, hiddenBandsByName] = await Promise.all([
     getTeamPhotosAndIg(workspaceId, [bandId]),
     getHiddenBandsByName(workspaceId),
   ]);
@@ -85,6 +85,7 @@ export default async function ArtistGrupPage() {
         contactInteractions={contactInteractions}
         hiddenBandsByName={hiddenBandsByName}
         photosByName={photosByName}
+        igByName={igByName}
         viewer="artist"
         caps={caps}
         editsContacts={agency}

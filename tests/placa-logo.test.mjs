@@ -36,3 +36,29 @@ test("les restes gairebé transparents no compten, i una imatge buida es queda i
   assert.deepEqual(logoBounds(drawn([[0, 0, 12], [5, 5]]), 10, 10), { x: 0.4, y: 0.4, w: 0.3, h: 0.3 });
   assert.deepEqual(logoBounds(drawn([]), 10, 10), { x: 0, y: 0, w: 1, h: 1 });
 });
+
+// ---------- Un logo negre sense fons, en mode fosc surt en blanc ----------
+const { logoIsInk, inkToWhite } = await load("lib/logo.ts");
+const grey = [90, 90, 90, 255], half = [0, 0, 0, 120];
+
+test("només es giren els logos negres i sense fons", () => {
+  assert.equal(logoIsInk(image([60, clear], [40, black])), true);
+  assert.equal(logoIsInk(image([92, clear], [8, black])), true, "de línia fina");
+  assert.equal(logoIsInk(image([61, clear], [20, black], [15, grey], [4, white])), true, "amb grisos i una mica de blanc entremig");
+  assert.equal(logoIsInk(image([70, clear], [20, black], [10, pink])), false, "amb color");
+  assert.equal(logoIsInk(image([60, clear], [40, pink])), false);
+  assert.equal(logoIsInk(image([60, clear], [40, white])), false, "ja és blanc");
+  assert.equal(logoIsInk(image([30, black], [70, white])), false, "amb el seu propi fons");
+  assert.equal(logoIsInk(image([100, black])), false, "un quadrat ple");
+  assert.equal(logoIsInk(image([100, clear])), false, "buida");
+});
+
+test("el negre passa a blanc, els grisos es conserven i el que és transparent ho segueix sent", () => {
+  const px = Array.from(image([1, black], [1, grey], [1, half], [1, white], [96, clear]));
+  inkToWhite(px);
+  assert.ok(px[0] > 240 && px[3] === 255);
+  assert.ok(px[4] > 170 && px[4] < 255 && px[4] === px[5] && px[5] === px[6]);
+  assert.deepEqual(px.slice(8, 12), [255, 255, 255, 120]);
+  assert.deepEqual(px.slice(12, 16), [0, 0, 0, 255]);
+  assert.equal(px[19], 0);
+});

@@ -182,7 +182,7 @@ function sectionCards({ band, can, songs, setlists, riders, vehicles, contacts }
   return groupTabs(can).flatMap((tab) => (all[tab] ? [{ tab, ...all[tab]! }] : []));
 }
 
-export default function GroupHomeView({ band, allBands, concerts, linkedMembers, backupRequests, concertCountByPerson, riders, setlists, songs, formations = [], contacts = [], contactInteractions = [], hiddenBandsByName = {}, photosByName = {}, viewer = "manager", caps, editsContacts = viewer === "manager", myName = "", socialPrev = {}, agencyOwner = false }: {
+export default function GroupHomeView({ band, allBands, concerts, linkedMembers, backupRequests, concertCountByPerson, riders, setlists, songs, formations = [], contacts = [], contactInteractions = [], hiddenBandsByName = {}, photosByName = {}, igByName = {}, viewer = "manager", caps, editsContacts = viewer === "manager", myName = "", socialPrev = {}, agencyOwner = false }: {
   band: Band;
   allBands: Band[];
   concerts: Concert[];
@@ -200,6 +200,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   // normalitzat) — per filtrar els grups que es mostren a Contactes.
   hiddenBandsByName?: Record<string, string[]>;
   photosByName?: Record<string, string>;
+  igByName?: Record<string, string>; // l'Instagram de cadascú, del seu perfil
   viewer?: "manager" | "artist";
   caps?: MemberPerms;
   editsContacts?: boolean; // la llista de contactes és de tota l'agència: només la toca el gestor
@@ -344,7 +345,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
 
       {tab === "equip" && (
         <GroupTeam
-          band={band} photosByName={photosByName} linkedMembers={linkedMembers} formations={formations} openRequests={openRequests} concerts={concerts}
+          band={band} photosByName={photosByName} igByName={igByName} linkedMembers={linkedMembers} formations={formations} openRequests={openRequests} concerts={concerts}
           can={can} isAdminLike={isAdminLike} onLeave={isMgr ? undefined : () => setLeaveOpen(true)}
           join={{
             code: (effectiveJoinActive && effectiveJoinCode) || "", copied: joinCopied, busy: codeBusy, copy: copyJoin, generate: handleGenerateCode, ref: joinPanel,

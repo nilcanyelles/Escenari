@@ -1,6 +1,7 @@
 "use client";
 
 import Icon from "@/components/Icon";
+import BandLogo from "@/components/BandLogo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Vehicle, Contact } from "@/lib/types";
 import { rsItemHasContent, rsRemoveLabel, rsSectionStats, type RouteSheet, type VenuePoint, type HospitalitatItem } from "@/lib/route-sheet";
@@ -628,7 +629,7 @@ export default function PublicShareForm({ token, sections, recipientName, alread
           {agency?.logo && (
             <>
               <span className="page-header-sep">/</span>
-              <img className="pf-gate-agency-logo" src={agency.logo} alt={agency.name} />
+              <BandLogo className="pf-gate-agency-logo" src={agency.logo} alt={agency.name} />
             </>
           )}
         </div>
