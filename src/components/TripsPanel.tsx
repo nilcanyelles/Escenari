@@ -27,7 +27,7 @@ export default function TripsPanel({ concertId, base = "", people }: { concertId
         <div className="cd-fsec-tools">
           {/* <a> i no Link: la fitxa pot ser una finestra interceptada, que amb
               una navegació interna es quedaria oberta a sobre. */}
-          <a href={`${base}/rutes`} className="btn-outline cd-head-btn">Rutes i gires</a>
+          <a href={`${base}/rutes`} className="btn-outline cd-head-btn" data-help="bolo-rutes">Rutes i gires</a>
         </div>
       </div>
       {failed ? (

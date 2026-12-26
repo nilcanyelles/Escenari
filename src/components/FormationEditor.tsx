@@ -204,7 +204,7 @@ export default function FormationEditor({ band, formation, onClose }: { band: Ba
           {formation && <DeleteButton disabled={saving} onClick={remove}>Eliminar formació</DeleteButton>}
           <div style={{ flex: 1 }} />
           <button type="button" className="btn-outline" disabled={saving} onClick={onClose}>Cancel·la</button>
-          <button type="button" className="btn-save" disabled={saving} onClick={save}>{saving ? "Desant…" : "Desa"}</button>
+          <button type="button" className="btn-save" disabled={saving} onClick={save} data-help="formacio-desa">{saving ? "Desant…" : "Desa"}</button>
         </div>
       </div>
     </div>

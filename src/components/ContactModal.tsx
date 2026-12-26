@@ -71,7 +71,7 @@ export default function ContactModal({ contact, onClose, defaults }: { contact: 
           <div style={{ flex: 1, minWidth: 0, paddingTop: isNew ? 0 : 6 }}>
             {isEditing ? (
               <input className="field-input" style={{ fontFamily: "'Space Grotesk',sans-serif", fontSize: 20, fontWeight: 700, background: "var(--bg-hover)", borderColor: "transparent", color: "var(--text)" }}
-                type="text" placeholder="Nom del contacte" value={cf.name} onChange={(e) => setCf((p) => ({ ...p, name: e.target.value }))} autoFocus={isNew} />
+                type="text" placeholder="Nom del contacte" data-help="contacte-nom" value={cf.name} onChange={(e) => setCf((p) => ({ ...p, name: e.target.value }))} autoFocus={isNew} />
             ) : (
               <div className="band-modal-name">{cf.name}</div>
             )}
@@ -90,7 +90,7 @@ export default function ContactModal({ contact, onClose, defaults }: { contact: 
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
               </button>
             )}
-            <button className="modal-close" title="Tanca" aria-label="Tanca" onClick={requestClose}>✕</button>
+            <button className="modal-close" title="Tanca" aria-label="Tanca" onClick={requestClose} data-help="contacte-tanca">✕</button>
           </div>
         </div>
 

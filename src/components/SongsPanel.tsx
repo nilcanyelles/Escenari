@@ -133,7 +133,7 @@ export default function SongsPanel({ band, songs, canEdit }: { band: Band; songs
     <section style={{ "--hue": 155 } as React.CSSProperties}>
       <GsHead title="Repertori" n={songs.length}>
         {canEdit && (
-          <GsBtn icon="plus" label="Nova cançó" text={creating ? "Creant…" : "Cançó"} look="main" disabled={creating}
+          <GsBtn icon="plus" label="Nova cançó" text={creating ? "Creant…" : "Cançó"} look="main" data-help="grup-canco-nova" disabled={creating}
             onClick={async () => {
               setCreating(true);
               const { id } = await saveSongAction({

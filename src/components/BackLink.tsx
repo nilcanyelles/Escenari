@@ -5,11 +5,13 @@ import Link from "next/link";
 // Botó de "tornar" de tota l'app: una píndola amb fletxa i prou àrea per
 // clicar-la bé (també al mòbil) — en comptes de l'enllaç prim de text amb
 // "←" d'abans. Amb "href" és un enllaç; sense, un botó amb "onClick".
-export default function BackLink({ href, onClick, children, className = "" }: {
+export default function BackLink({ href, onClick, children, className = "", help }: {
   href?: string;
   onClick?: () => void;
   children?: React.ReactNode;
   className?: string;
+  /** La marca de l'ajuda guiada (data-help). */
+  help?: string;
 }) {
   const inner = (
     <>
@@ -20,6 +22,6 @@ export default function BackLink({ href, onClick, children, className = "" }: {
     </>
   );
   const cls = ("back-btn " + className).trim();
-  if (href) return <Link href={href} className={cls}>{inner}</Link>;
-  return <button type="button" className={cls} onClick={onClick}>{inner}</button>;
+  if (href) return <Link href={href} className={cls} data-help={help}>{inner}</Link>;
+  return <button type="button" className={cls} onClick={onClick} data-help={help}>{inner}</button>;
 }

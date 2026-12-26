@@ -97,7 +97,7 @@ export default function GroupPerms({ band, photosByName, linkedNames, isManager,
       <section style={{ "--hue": 10 } as React.CSSProperties}>
         <GsHead title="Què pot fer cadascú" n={people.length} />
         {!people.length ? <GsEmpty icon="lock">Encara no hi ha ningú a l&apos;equip</GsEmpty> : phone ? (
-          <div className="gs-list pm-list">
+          <div className="gs-list pm-list" data-help="grup-permisos-taula">
             {people.map((x) => {
               const name = x.p.name, isOpen = open === name, given = PERM_LABELS.filter((l) => l.key !== "admin" && has(name, l.key));
               return (
@@ -113,7 +113,7 @@ export default function GroupPerms({ band, photosByName, linkedNames, isManager,
             })}
           </div>
         ) : (
-          <div className="pm-wrap">
+          <div className="pm-wrap" data-help="grup-permisos-taula">
             <table className="pm-table">
               <thead><tr><th><span className="gs-sr">Persona</span></th>{PERM_LABELS.map((l) => <th key={l.key} title={LOOK[l.key]?.help}><Icon name={iconOf(l.key)} />{l.label}</th>)}</tr></thead>
               <tbody>

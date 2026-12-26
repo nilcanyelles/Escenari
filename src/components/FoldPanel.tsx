@@ -6,7 +6,7 @@ import { useState } from "react";
 // Panell plegable: capçalera amb títol, resum (què hi ha a dins, per no
 // haver-lo d'obrir) i acció opcional a la dreta; el cos només es pinta
 // quan està obert.
-export default function FoldPanel({ id, title, summary, defaultOpen = true, action, children, className = "", variant = "fold" }: {
+export default function FoldPanel({ id, title, summary, defaultOpen = true, action, children, className = "", variant = "fold", help }: {
   // "section": un apartat de formulari (títol a fora i
   // el contingut dins d'una caixa) — la fitxa del bolo.
   variant?: "fold" | "section";
@@ -17,11 +17,13 @@ export default function FoldPanel({ id, title, summary, defaultOpen = true, acti
   action?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
+  /** La marca de l'ajuda guiada (data-help). */
+  help?: string;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   if (variant === "section") {
     return (
-      <section id={id} className={"cd-fsec" + (className ? " " + className : "")}>
+      <section id={id} className={"cd-fsec" + (className ? " " + className : "")} data-help={help}>
         <div className="cd-fsec-head">
           <FoldTitle>{title}</FoldTitle>
           {summary && <span className="cd-fsec-count">{summary}</span>}
@@ -32,7 +34,7 @@ export default function FoldPanel({ id, title, summary, defaultOpen = true, acti
     );
   }
   return (
-    <div id={id} className={"panel cd-section fold-panel" + (open ? " open" : "") + (className ? " " + className : "")}>
+    <div id={id} className={"panel cd-section fold-panel" + (open ? " open" : "") + (className ? " " + className : "")} data-help={help}>
       <div className="fold-head">
         <button type="button" className="fold-toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           <span className="fold-chevron" aria-hidden="true">

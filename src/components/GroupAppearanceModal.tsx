@@ -179,14 +179,14 @@ export default function GroupAppearanceModal({ band, canDelete = false, onClose 
             >
               {coverSrc && <span className="ga-cover-pos-hint">Arrossega per enquadrar</span>}
               <button
-                type="button" className="ga-cover-hint"
+                type="button" className="ga-cover-hint" data-help="grup-portada"
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={(e) => { e.stopPropagation(); coverInput.current?.click(); }}
               >
                 {uploading === "cover" ? "Pujant…" : <><CameraIcon /> {coverSrc ? "Canvia la portada" : "Puja una portada"}</>}
               </button>
             </div>
-            <div className="ga-logo-wrap" onClick={() => logoInput.current?.click()} title="Canvia el logo">
+            <div className="ga-logo-wrap" onClick={() => logoInput.current?.click()} title="Canvia el logo" data-help="grup-logo">
               <img className="ga-logo" style={{ width: Math.round(76 * logoRatio(logoAspect)), height: 76 }} src={logoPreview || band.logo || bandPhotoDataUri(band)} alt="" />
               <span className="ga-logo-hint">{uploading === "logo" ? "…" : <CameraIcon />}</span>
             </div>
@@ -230,7 +230,7 @@ export default function GroupAppearanceModal({ band, canDelete = false, onClose 
           <div className="modal-actions">
             <div className="spacer"></div>
             <button className="btn-outline" onClick={onClose}>Tanca</button>
-            <button className="btn-save" disabled={saving}
+            <button className="btn-save" disabled={saving} data-help="grup-aparenca-desa"
               onClick={async () => {
                 setSaving(true);
                 await saveBandAppearanceAction(band.id, { name, color1, color2, tags: tags.map((t) => t.trim()).filter(Boolean), logoAspect, coverPos });

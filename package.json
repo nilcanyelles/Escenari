@@ -10,7 +10,8 @@
     "migrate-files-to-blob": "node scripts/migrate-files-to-blob.mjs",
     "seed": "node scripts/seed.mjs",
     "test": "node --test \"tests/**/*.test.mjs\"",
-    "test:mcp": "node scripts/test-mcp.mjs"
+    "test:mcp": "node scripts/test-mcp.mjs",
+    "test:help": "node scripts/test-help.mts"
   },
   "dependencies": {
     "@clerk/localizations": "^4.15.5",

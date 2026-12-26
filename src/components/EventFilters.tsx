@@ -79,7 +79,7 @@ export default function EventFilters({
       <button
         ref={btnRef} type="button"
         className={"ev-filters-btn" + (count ? " on" : "") + (open ? " open" : "")}
-        aria-expanded={open} aria-haspopup="dialog" aria-label="Filtres" title="Filtres"
+        aria-expanded={open} aria-haspopup="dialog" aria-label="Filtres" title="Filtres" data-help="esdeveniments-filtres"
         onClick={() => setOpen((v) => !v)}
       >
         <Icon name="sliders" />
@@ -170,7 +170,7 @@ export default function EventFilters({
             )}
             <div className="ev-filters-foot">
               <button type="button" className="ev-filters-clear" disabled={!count} onClick={clearAll}>Treu els filtres</button>
-              <button type="button" className="ev-filters-done" onClick={() => setOpen(false)}>Fet</button>
+              <button type="button" className="ev-filters-done" onClick={() => setOpen(false)} data-help="esdeveniments-filtres-fet">Fet</button>
             </div>
           </div>
         </>,

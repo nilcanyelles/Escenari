@@ -10,7 +10,7 @@ export default function CopyUrl({ url }: { url: string }) {
       <code className="ia-url-text">{url}</code>
       <button
         type="button"
-        className="btn-primary ia-url-btn"
+        className="btn-primary ia-url-btn" data-help="ia-copia"
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(url);

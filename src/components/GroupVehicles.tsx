@@ -44,7 +44,7 @@ export default function GroupVehicles({ band, canEdit }: { band: Band; canEdit: 
   return (
     <section style={{ "--hue": 230 } as React.CSSProperties}>
       <GsHead title="Vehicles" n={vehicles.length} busy={saving && !draft}>
-        {canEdit && <GsBtn icon="plus" label="Afegeix un vehicle" look="tint" onClick={() => setDraft({ v: EMPTY, i: null })} />}
+        {canEdit && <GsBtn icon="plus" label="Afegeix un vehicle" look="tint" data-help="grup-vehicle-afegeix" onClick={() => setDraft({ v: EMPTY, i: null })} />}
       </GsHead>
       {vehicles.length ? (
         <div className="gs-vehicles">
@@ -80,7 +80,7 @@ export default function GroupVehicles({ band, canEdit }: { band: Band; canEdit: 
             <input className="field-input" placeholder="Matrícula" aria-label="Matrícula" autoCapitalize="characters" value={draft.v.plate} onChange={set("plate")} />
             <div className={"te-sheet-foot" + (draft.i === null ? "" : " two")}>
               {draft.i !== null && <button type="button" className="btn-danger-outline" disabled={saving} onClick={() => setRemoving(draft.i)}>Elimina</button>}
-              <button type="button" className="btn-save" disabled={saving || !Object.values(draft.v).some((x) => x.trim())}
+              <button type="button" className="btn-save" data-help="grup-vehicle-desa" disabled={saving || !Object.values(draft.v).some((x) => x.trim())}
                 onClick={() => persist(draft.i === null ? vehicles.concat([draft.v]) : vehicles.map((v, j) => (j === draft.i ? draft.v : v)))}>{saving ? "Desant…" : "Desa"}</button>
             </div>
           </div>

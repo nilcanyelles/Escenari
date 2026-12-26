@@ -13,6 +13,7 @@ import ContactFollowups from "@/components/ContactFollowups";
 import type { ContactInteraction } from "@/lib/contacts-data";
 import { normalize } from "@/lib/text";
 import { GsBtn, GsEmpty, GsHead } from "@/components/GroupParts";
+import { useUrlParam } from "@/lib/use-url-param";
 
 const PAGE_SIZE = 50;
 
@@ -88,6 +89,8 @@ export default function ContactesView({ contacts, allBands, concertCountByPerson
   const [search, setSearch] = useState("");
   const [kindFilter, setKindFilter] = useState<"tots" | ContactKind>("tots");
   const [openId, setOpenId] = useState<string | null>(null);
+  // ?contacte=<id> (el cercador de la capçalera) obre directament aquell contacte.
+  useUrlParam("contacte", setOpenId);
   const [profileName, setProfileName] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const router = useRouter();
@@ -146,7 +149,7 @@ export default function ContactesView({ contacts, allBands, concertCountByPerson
       {pending && followups}
       <section>
         <GsHead title="Contactes" n={contacts.length}>
-          <GsBtn icon="plus" label="Nou contacte" text="Contacte" look="main" onClick={() => setCreating(true)} />
+          <GsBtn icon="plus" label="Nou contacte" text="Contacte" look="main" onClick={() => setCreating(true)} data-help="contacte-nou" />
         </GsHead>
         {contacts.length > 0 && (
           <label className="gs-find">

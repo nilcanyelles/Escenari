@@ -90,10 +90,10 @@ export default function JoinByCode({ defaultInstruments = [], initialCode }: { d
           value={code}
           onChange={(e) => setCode(e.target.value.toUpperCase())}
           onKeyDown={(e) => { if (e.key === "Enter") handleJoinClick(); }}
-          placeholder="ABC123"
+          placeholder="ABC123" data-help="unir-codi"
           maxLength={6}
         />
-        <button className="btn-primary" style={{ whiteSpace: "nowrap" }} type="button" disabled={pending} onClick={handleJoinClick}>
+        <button className="btn-primary" style={{ whiteSpace: "nowrap" }} type="button" disabled={pending} onClick={handleJoinClick} data-help="unir-boto">
           {pending ? "..." : "Uneix-m'hi"}
         </button>
       </div>
@@ -111,7 +111,7 @@ export default function JoinByCode({ defaultInstruments = [], initialCode }: { d
               <button className="cf-head-close" onClick={() => setModal(null)} disabled={joining}>✕</button>
             </div>
             <div className="modal-form" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-              <div className="stats-tabs" style={{ alignSelf: "flex-start" }}>
+              <div className="stats-tabs" style={{ alignSelf: "flex-start" }} data-help="unir-tipus">
                 <button type="button" className={"stats-tab" + (!asCrew ? " active" : "")} onClick={() => { setAsCrew(false); setClaimName(null); }}>Músic</button>
                 <button type="button" className={"stats-tab" + (asCrew ? " active" : "")} onClick={() => { setAsCrew(true); setClaimName(null); }}>Crew</button>
               </div>
@@ -156,7 +156,7 @@ export default function JoinByCode({ defaultInstruments = [], initialCode }: { d
                 )}
               </div>
 
-              <button type="button" className="btn-primary" style={{ width: "100%", boxSizing: "border-box" }} disabled={joining} onClick={doJoin}>
+              <button type="button" className="btn-primary" style={{ width: "100%", boxSizing: "border-box" }} disabled={joining} onClick={doJoin} data-help="unir-confirma">
                 {joining ? "Unint-te…" : "Uneix-m'hi"}
               </button>
             </div>

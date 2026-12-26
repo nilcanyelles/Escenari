@@ -37,7 +37,7 @@ export default function ConfirmDialog({ title, message, confirmLabel = "Elimina"
           <button type="button" className="btn-outline" disabled={busy} onClick={onCancel}>{cancelLabel}</button>
           {/* Sense autofocus al botó de confirmar: un Enter distret no ha
               d'eliminar res. */}
-          <button type="button" className={danger ? "btn-danger-outline" : "btn-save"} disabled={busy} onClick={onConfirm}>
+          <button type="button" className={danger ? "btn-danger-outline" : "btn-save"} disabled={busy} onClick={onConfirm} data-help="dialeg-confirma">
             {busy ? "Un moment…" : confirmLabel}
           </button>
         </div>

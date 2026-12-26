@@ -128,7 +128,8 @@ export const ROUTER_INSTRUCTIONS =
   "the user the preview, including anything unresolved, ambiguous or warned about (e.g. another event the same day, or members " +
   "marked unavailable); only after the user agrees, call again with confirm=true, the same args and an idempotency_key. Never " +
   "guess a person's or group's name: ask. A gig offer pasted from WhatsApp or an email, or a screenshot of one, can be turned " +
-  "into create_gig; read dates carefully (Catalan/Spanish: day before month).";
+  "into create_gig; read dates carefully (Catalan/Spanish: day before month). When the user asks how to do something in the app " +
+  "(or for something no action does: passwords, users, the plan, the profile), read ajuda: steps and a link with a guided tour.";
 
 // Registra la porta d'entrada: les eines directes, el menú i els dos executors.
 export function registerRouter(server: McpServer, domains: ToolDomain[]): void {
@@ -147,7 +148,7 @@ export function registerRouter(server: McpServer, domains: ToolDomain[]): void {
   server.registerTool("escenari_actions", {
     title: "Escenari actions",
     description: "The menu of everything Escenari can do (events: gigs, rehearsals, meetings; attendance; availability; groups; " +
-      "fees and expenses), each marked read or change. With `action`, that action's full description and its arguments (JSON " +
+      "fees and expenses; how-to help), each marked read or change. With `action`, that action's full description and its arguments (JSON " +
       "Schema). With `search`, only actions whose name or description mention every word of it.",
     inputSchema: portable(z.object({
       action: z.string().max(60).optional().describe("One action name, to get its arguments."),

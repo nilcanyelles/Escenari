@@ -173,7 +173,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
         {view === "songs" && (
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <button
-              type="button" className="lib-print-round" disabled={list.length === 0 && selectedItems.length === 0}
+              type="button" className="lib-print-round" disabled={list.length === 0 && selectedItems.length === 0} data-help="biblioteca-imprimeix"
               title={selectedItems.length > 0 ? "Imprimeix les cançons sel·leccionades" : "Imprimeix les cançons que es veuen ara a la llista"}
               onClick={() => (selectedItems.length > 0 ? setBulkPrinting(true) : setPrinting(true))}
             >
@@ -184,7 +184,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
               </svg>
             </button>
             <button
-              type="button" className="glow-cta" disabled={creating}
+              type="button" className="glow-cta" disabled={creating} data-help="biblioteca-canco-nova"
               onClick={() => (creatableBands.length > 0 ? setPickingBand(true) : createSong(null))}
             >{creating ? "Creant…" : "+ Nova cançó"}</button>
           </div>

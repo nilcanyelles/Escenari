@@ -67,8 +67,8 @@ export default function ConvocatoriaShare({ concert }: { concert: Concert }) {
         <div className="cd-subtitle">Compartir convocatòria</div>
         <InfoButton title="Compartir convocatòria" rows={HELP} />
         <div className="sh-icons">
-          <ShareButton icon="whatsapp" tone="wa" label="Envia la convocatòria per WhatsApp" disabled={busy} onClick={() => start("wa")} />
-          <ShareButton icon="link" label="Copia l'enllaç de la convocatòria" done={copied ? "Copiat" : ""} disabled={busy} onClick={() => start("copy")} />
+          <ShareButton icon="whatsapp" tone="wa" label="Envia la convocatòria per WhatsApp" disabled={busy} onClick={() => start("wa")} help="convocatoria-whatsapp" />
+          <ShareButton icon="link" label="Copia l'enllaç de la convocatòria" done={copied ? "Copiat" : ""} disabled={busy} onClick={() => start("copy")} help="convocatoria-enllac" />
         </div>
       </div>
       <span className="sr-only" role="status">{copied ? "Enllaç copiat" : ""}</span>

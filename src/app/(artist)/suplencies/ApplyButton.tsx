@@ -14,7 +14,7 @@ export default function ApplyButton({ requestId, status }: { requestId: string; 
   if (applied) return <span className="badge" style={{ background: "oklch(0.78 0.15 80 / 0.16)", color: "oklch(var(--tag-l) 0.15 80)" }}>candidatura enviada</span>;
 
   return open ? (
-    <div className="apply-form">
+    <div className="apply-form" data-help="suplencia-presenta">
       <input
         className="field-input compact-field"
         placeholder="Missatge (opcional)"
@@ -30,6 +30,6 @@ export default function ApplyButton({ requestId, status }: { requestId: string; 
       >Presenta&apos;t</button>
     </div>
   ) : (
-    <button type="button" className="btn-outline" onClick={() => setOpen(true)}>M&apos;interessa</button>
+    <button type="button" className="btn-outline" onClick={() => setOpen(true)} data-help="suplencia-interessa">M&apos;interessa</button>
   );
 }

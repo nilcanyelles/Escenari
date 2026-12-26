@@ -5,7 +5,7 @@ import { requireManager, hasBandMembership } from "@/lib/current-user";
 import { getBands } from "@/lib/data";
 import { getSelectedBandId, resolveBandScope } from "@/lib/band-scope";
 import { db } from "@/lib/db";
-import { IconSwap, IconPerson } from "@/components/RailIcons";
+import { IconSwap } from "@/components/RailIcons";
 
 export default async function AppGroupLayout({ children, modal }: { children: React.ReactNode; modal: React.ReactNode }) {
   const profile = await requireManager();
@@ -20,9 +20,8 @@ export default async function AppGroupLayout({ children, modal }: { children: Re
     // L'agència del gestor: nom i logotip a dalt de la barra de grups.
     db().query("select name, logo from workspaces where id=$1", [profile.workspaceId]).then((r) => r.rows[0] || null),
   ]);
-  // Tot gestor pot alternar a la vista de músic des del seu perfil (vegeu
-  // el botó "switchView" a AppShell) — encara que no toqui en cap grup, hi
-  // pot entrar amb un codi o un enllaç d'invitació des d'allà mateix.
+  // Un gestor que també toca en algun grup pot passar a la vista de músic des
+  // del menú del perfil (a dalt a la dreta) i des del peu de /perfil.
   const isMusician = await hasBandMembership(profile.clerkUserId);
   const roleLabel = (ppRow?.role_label || "Gestió") + (isMusician ? " · Músic" : "");
   const selectedBandId = resolveBandScope(bands, selectedRaw);
@@ -37,17 +36,15 @@ export default async function AppGroupLayout({ children, modal }: { children: Re
         phone: ppRow?.phone || "",
         whatsapp: ppRow?.whatsapp || "",
         email: ppRow?.contact_email || profile.email || "",
+        switchView: isMusician ? { href: "/artista/perfil", label: "Vista de músic", mode: "artist" } : undefined,
       }}
       bands={bands.map((b) => ({ id: b.id, name: b.name, logo: b.logo || "", color1: b.color1 || "", tags: b.tags }))}
       selectedBandId={selectedBandId}
       agency={{ name: wsRow?.name || "", logo: wsRow?.logo || "" }}
-      railLinks={[
-        { href: "/perfil", label: "Perfil personal", icon: <IconPerson />, userPhoto: true },
-      ]}
       subLinks={[
         { href: "/suplents", label: "Suplències", icon: <IconSwap /> },
       ]}
-      showProfileButton={false}
+      access={{ view: "manager", owner: profile.agencyOwner, createGroups: profile.canCreateGroups }}
     >
       {children}
       {modal}

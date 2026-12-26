@@ -6,11 +6,11 @@ import Sheet from "@/components/Sheet";
 
 // Una acció de compartir: només la icona, en un botó petit. "done" hi posa un ✓
 // un moment (enllaç copiat, correu enviat).
-export function ShareButton({ icon, label, done = "", tone = "", disabled, onClick }: {
-  icon: IconName; label: string; done?: string; tone?: "" | "wa"; disabled?: boolean; onClick: () => void;
+export function ShareButton({ icon, label, done = "", tone = "", disabled, onClick, help }: {
+  icon: IconName; label: string; done?: string; tone?: "" | "wa"; disabled?: boolean; onClick: () => void; help?: string;
 }) {
   return (
-    <button type="button" className={"sh-ico" + (tone ? " " + tone : "") + (done ? " done" : "")} title={done || label} aria-label={done || label} disabled={disabled} onClick={onClick}>
+    <button type="button" className={"sh-ico" + (tone ? " " + tone : "") + (done ? " done" : "")} title={done || label} aria-label={done || label} disabled={disabled} onClick={onClick} data-help={help}>
       <Icon name={done ? "check" : icon} />
     </button>
   );

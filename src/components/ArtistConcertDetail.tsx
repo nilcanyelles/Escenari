@@ -167,7 +167,7 @@ export default function ArtistConcertDetail({ concert, band, slots, myName, myAm
           )}
           <div className="cd-poster-actions">
             {kind === "bolo" && (
-              <Link href={`/artista/concerts/${concert.id}/dia`} className="cd-poster-icon-btn" title="Tota la info del dia del bolo en una sola pantalla de mòbil">
+              <Link href={`/artista/concerts/${concert.id}/dia`} className="cd-poster-icon-btn" title="Tota la info del dia del bolo en una sola pantalla de mòbil" data-help="music-dia">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
               </Link>
             )}
@@ -176,7 +176,7 @@ export default function ArtistConcertDetail({ concert, band, slots, myName, myAm
           </div>
       </EventHead>
 
-      <div className="stats-tabs cd-tabs">
+      <div className="stats-tabs cd-tabs" data-help="music-bolo-tabs">
         {tab === "info" && isAdmin && savingInfo && <span className="t-dim" style={{ fontSize: 11 }}>Desant…</span>}
         {[["info", "Informació"], ...(isAdmin ? ([["ruta", "Full de ruta"]] as [Tab, string][]) : []), ["assistencia", "Assistència"], ["viatges", "Viatges"], ["diners", isAdmin ? "Diners" : "El meu caixet"]].map(([k, label]) => (
           <button key={k} type="button" className={"stats-tab" + (tab === k ? " active" : "")} onClick={() => setTab(k as Tab)}>{label}</button>

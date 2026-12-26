@@ -63,7 +63,7 @@ export default function PromoterForm({ links, limit, ...shared }: Shared & {
     } catch { setError("No s'ha pogut crear l'enllaç. Torna-ho a provar."); } finally { setBusy(false); }
   }
   return (
-    <section className="cd-fsec sh-form" id="cd-comparteix">
+    <section className="cd-fsec sh-form" id="cd-comparteix" data-help="bolo-promotor">
       <div className="cd-fsec-head">
         <FoldTitle>Formulari del promotor</FoldTitle>
         <InfoButton title="Formulari del promotor" rows={HELP} />
@@ -73,7 +73,7 @@ export default function PromoterForm({ links, limit, ...shared }: Shared & {
         {!links.length && (limit || (
           <div className="sh-none">
             <span className="t-dim">No hi ha cap enllaç actiu.</span>
-            <button type="button" className="btn-save" disabled={busy} onClick={create}><Icon name="link" /> {busy ? "Creant…" : "Crear enllaç"}</button>
+            <button type="button" className="btn-save" disabled={busy} onClick={create} data-help="promotor-crea"><Icon name="link" /> {busy ? "Creant…" : "Crear enllaç"}</button>
           </div>
         ))}
         {error && <div className="sh-error" role="alert">{error}</div>}

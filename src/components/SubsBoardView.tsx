@@ -65,7 +65,7 @@ export default function SubsBoardView({ candidates, bands, today, billing, canUp
         <PlanLock billing={billing} feature="subsBoard" canUpgrade={canUpgrade} title="Borsa de suplents d'Escenari" description="Músics disponibles per a suplències, amb instruments, disponibilitat i contacte, per afegir-los als suplents de confiança dels teus grups. Inclòs als plans d'Agència." />
       ) : (<>
       <div className="filter-bar subs-filterbar">
-        <input className="input search" type="text" placeholder="Cerca per nom, instrument o grup…" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <input className="input search" type="text" placeholder="Cerca per nom, instrument o grup…" value={search} onChange={(e) => setSearch(e.target.value)} data-help="suplents-cerca" />
         <Dropdown className="input" value={instrument} onChange={(e) => setInstrument(e.target.value)}>
           <option value="">Tots els instruments</option>
           {instruments.map((i) => <option key={i} value={i}>{i}</option>)}
@@ -128,7 +128,7 @@ export default function SubsBoardView({ candidates, bands, today, billing, canUp
                 </div>
                 <div className="subs-actions">
                   <a className="btn-outline" href={`/p/${c.profileId}`} target="_blank" rel="noreferrer">Veure perfil</a>
-                  <button type="button" className="btn-save" disabled={!band || already || busy === c.profileId} onClick={() => add(c)}>
+                  <button type="button" className="btn-save" disabled={!band || already || busy === c.profileId} onClick={() => add(c)} data-help="suplents-afegeix">
                     {already ? `✓ Suplent de ${band?.name}` : busy === c.profileId ? "Afegint…" : `Afegeix a ${band?.name || "un grup"}`}
                   </button>
                 </div>

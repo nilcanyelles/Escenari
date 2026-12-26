@@ -94,11 +94,11 @@ export default function ContractPanel({ concert, companyInfo, client, emailReady
       </div>
 
       <div className="ct-actions">
-        <button type="button" className="btn-save" onClick={() => setPreviewOpen(true)}>Previsualitza / PDF</button>
+        <button type="button" className="btn-save" onClick={() => setPreviewOpen(true)} data-help="contracte-pdf">Previsualitza / PDF</button>
         <button type="button" className="btn-outline" onClick={async () => { const u = await getUrl(); await navigator.clipboard.writeText(u); setCopied(true); window.setTimeout(() => setCopied(false), 1600); }}>
           {copied ? "Enllaç copiat ✓" : "Copia l'enllaç"}
         </button>
-        <button type="button" className="btn-outline cd-wa-btn" onClick={async () => { const u = await getUrl(); window.open(`https://wa.me/?text=${encodeURIComponent(`Contracte d'actuació de ${concert.bandName} (${concert.date}): ${u}`)}`, "_blank"); }}>WhatsApp</button>
+        <button type="button" className="btn-outline cd-wa-btn" data-help="contracte-whatsapp" onClick={async () => { const u = await getUrl(); window.open(`https://wa.me/?text=${encodeURIComponent(`Contracte d'actuació de ${concert.bandName} (${concert.date}): ${u}`)}`, "_blank"); }}>WhatsApp</button>
         <div className="ct-email">
           <input className="field-input compact-field" type="email" placeholder="correu del client…" value={email} onChange={(e) => setEmail(e.target.value)} />
           <button type="button" className="btn-outline" disabled={!emailReady || !email || emailStatus === "enviant…"}
