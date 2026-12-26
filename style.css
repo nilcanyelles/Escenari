@@ -8951,7 +8951,7 @@ input[type="date"].field-input, input[type="time"].field-input { box-sizing: bor
 .te-scrim.alone { z-index: 200; }
 
 /* Compartir: el formulari del promotor (PromoterForm) i la convocatòria (ShareBits) */
-.sh-info { all: unset; box-sizing: border-box; cursor: pointer; flex: none; position: relative; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--border-input); color: var(--text-dim); font: italic 700 14px/1 Georgia, serif; }
+.sh-info { all: unset; box-sizing: border-box; cursor: pointer; flex: none; position: relative; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--border-input); color: var(--text-dim); font: italic 700 14px/1 Georgia, serif; text-transform: none; letter-spacing: 0; }
 .sh-info::after { content: ""; position: absolute; inset: -10px; }
 .sh-ico, .sh-mini, .sh-pill, .sh-more, .sh-chip { all: unset; box-sizing: border-box; cursor: pointer; flex: none; display: inline-flex; align-items: center; justify-content: center; background: oklch(1 0 0 / 0.06); color: var(--text-dim); transition: background .15s, color .15s; }
 .sh-ico:hover, .sh-mini:hover, .sh-pill:hover, .sh-more:hover, .sh-chip:hover { background: oklch(1 0 0 / 0.11); color: var(--text); }
@@ -9191,6 +9191,7 @@ a.gr-card:hover { color: var(--text); }
 .gr-tiles .gr-card { padding-bottom: 8px; }
 
 .gr-nets { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.gr-nets-t { display: inline-flex; align-items: center; gap: 8px; }
 .gr-net-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .gr-net-list > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 .gr-net { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }

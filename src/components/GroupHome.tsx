@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import Link from "next/link";
 import Icon, { type IconName } from "@/components/Icon";
 import SocialConnect from "@/components/SocialConnect";
+import { InfoButton, type InfoRow } from "@/components/ShareBits";
 import { useDark, whiteOf } from "@/components/BandLogo";
 import { NET_ICON } from "@/components/SocialIcons";
 import { logoBounds, logoPlate, logoRatio, type LogoPlate } from "@/lib/logo";
@@ -162,6 +163,10 @@ function CardHead({ tab, short, pills, children }: { tab: GroupTab; short: strin
 }
 
 const SHOWN = 8; // les cares que surten a la fitxa d'Equip
+const NETS_HELP: InfoRow[] = [
+  { icon: "users", text: "Serveix per fer el seguiment dels seguidors: quants en guanyeu o en perdeu cada mes a cada xarxa." },
+  { icon: "refresh", text: "Les xifres s'actualitzen soles cada dia. Les d'Instagram sovint s'han d'escriure a mà." },
+];
 const NET_HUE: Record<SocialPlatform, number> = { instagram: 0, tiktok: 200, spotify: 150, youtube: 27 };
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const signed = (n: number) => (n > 0 ? "+" : "−") + formatNumber(Math.abs(n));
@@ -236,7 +241,7 @@ export function GroupCards({ band, photosByName, backups, pending, cards, onOpen
 
       <section className="gr-nets">
         <div className="concerts-section-divider">
-          <span>Xarxes socials</span>
+          <span className="gr-nets-t">Xarxes socials<InfoButton title="Xarxes socials" rows={NETS_HELP} /></span>
           {followers > 0 && <span className="gr-pill" style={hue(330)} title={formatNumber(followers)}>{formatHeroNumber(followers)} seguidors</span>}
           {month !== 0 && <span className="gr-pill" style={hue(month > 0 ? 155 : 25)}>{signed(month)} aquest mes</span>}
           {editsSocials && nets.length > 0 && (
