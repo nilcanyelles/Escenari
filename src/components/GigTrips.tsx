@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import FoldTitle from "@/components/FoldTitle";
+import FoldTitle, { isFolded } from "@/components/FoldTitle";
 import TripEditor, { newTripInput } from "@/components/TripEditor";
 import TripList from "@/components/TripList";
 import TripMap from "@/components/TripMap";
@@ -14,11 +14,11 @@ import type { MapSpot, TripLine } from "@/lib/trips-data";
 
 /** Un apartat de la pestanya «Desplaçaments» (.cd-fsec): el títol el plega i el
  *  desplega, i les eines (tools) van a la dreta de la capçalera. */
-export function TripsSection({ title, tools, children }: { title: string; tools?: ReactNode; children: ReactNode }) {
+export function TripsSection({ title, tools, onToggle, children }: { title: string; tools?: ReactNode; onToggle?: (open: boolean) => void; children: ReactNode }) {
   return (
     <section className="cd-fsec">
       <div className="cd-fsec-head">
-        <FoldTitle>{title}</FoldTitle>
+        <FoldTitle onToggle={onToggle}>{title}</FoldTitle>
         {tools && <div className="cd-fsec-tools">{tools}</div>}
       </div>
       {children}
@@ -54,14 +54,22 @@ export default function GigTrips({ concertId, data, people, onChanged, tools }: 
   // El mapa només es torna a dibuixar si canvia algun lloc o algun vehicle.
   const shape = JSON.stringify(trips.map((t) => [t.id, t.from, t.to, t.transports.map((x) => [x.id, x.mode, x.from, x.to])]));
 
+  // El mapa es crea el primer cop que «Mapa» està desplegat. Plegat (com es
+  // queda en tornar a la pestanya) no es demana la ruta ni es baixa cap tros de
+  // mapa, i MapLibre no neix en una caixa de 0×0, on podria no acabar de carregar.
+  const [mapOn, setMapOn] = useState(false);
+  const mapToggled = (open: boolean) => { if (open) setMapOn(true); };
+
   useEffect(() => { setNavApp(readNavAppCookie()); }, []);
+  useEffect(() => { if (!isFolded("Mapa")) setMapOn(true); }, []);
   useEffect(() => {
+    if (!mapOn) return;
     let alive = true;
     fetch(`/api/trip-lines/${concertId}`).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
       .then((d: { lines: TripLine[]; spot: MapSpot | null; extras?: MapSpot[] } | null) => { if (alive) { setMapFailed(false); setLines(d?.lines || []); setSpot(d?.spot || null); setExtras(d?.extras || []); } })
       .catch(() => { if (alive) { setMapFailed(true); setLines([]); } });
     return () => { alive = false; };
-  }, [concertId, shape]);
+  }, [concertId, shape, mapOn]);
 
   // Aquí només hi ha un resum dels viatges: per editar-ne un, o afegir-ne un,
   // es demanen sencers, i així s'obre sempre l'última versió desada.
@@ -103,7 +111,7 @@ export default function GigTrips({ concertId, data, people, onChanged, tools }: 
 
   return (
     <>
-      <TripsSection title="Mapa">
+      <TripsSection title="Mapa" onToggle={mapToggled}>
         <div className="gig-trips">
           {lines === null ? <div className="trip-map-box trip-map-wait">Dibuixant el mapa…</div>
             : <TripMap lines={lines} trips={trips} concerts={data.concerts} spot={spot} extras={extras} />}
