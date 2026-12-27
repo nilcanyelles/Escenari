@@ -25,37 +25,43 @@ function Chip({ x, named, onPick }: { x: PersonInstrument; named: boolean; onPic
   return <button type="button" className={cls} aria-pressed={x.slot === "mine"} title={`${x.name}: ${x.mark ? (x.slot === "mine" ? "desmarca-ho" : "marca que ho farà en aquest bolo") : x.slot === "mine" ? "treu-la d'aquesta plaça" : "assigna-la a aquesta plaça"}`} onClick={() => onPick(x.name)}>{body}</button>;
 }
 
-// Els instruments, en una sola línia: amb nom si hi caben tots; si no, només la
-// icona, i els que encara no hi caben, «+2». El de la plaça que ocupa va davant
-// de tot i sempre porta nom. "tail": el que va al final, sencer (qui el cobreix).
+// Els instruments, en una sola línia i amb el nom sencer: els que hi caben i, al
+// final, quants en queden («+5»; prement la fila surten tots). Primer el de la
+// plaça que ocupa i després els de places lliures. Si no hi cap ni un nom, la
+// icona del primer. "tail": el que va al final, sencer (qui el cobreix).
+const FIRST: Record<PersonInstrument["slot"], number> = { mine: 0, open: 1, "": 2 };
 export function InstrumentLine({ items, onPick, tail }: { items: PersonInstrument[]; onPick?: (instrument: string) => void; tail?: ReactNode }) {
-  const list = [...items].sort((a, b) => Number(b.slot === "mine") - Number(a.slot === "mine"));
-  const [named, setNamed] = useState(false), [more, setMore] = useState(0), [spare, setSpare] = useState(0);
-  const line = useRef<HTMLSpanElement>(null), probe = useRef<HTMLSpanElement>(null), icons = useRef<HTMLSpanElement>(null), end = useRef<HTMLSpanElement>(null);
+  const list = [...items].sort((a, b) => FIRST[a.slot] - FIRST[b.slot]);
+  const [fit, setFit] = useState(list.length); // quants hi caben amb nom
+  const line = useRef<HTMLSpanElement>(null), probe = useRef<HTMLSpanElement>(null), plus = useRef<HTMLSpanElement>(null), end = useRef<HTMLSpanElement>(null);
   const key = list.map((x) => x.name + x.slot).join("|");
   useLayoutEffect(() => {
     const el = line.current;
     if (!el) return;
+    const w = (x: Element | null) => x?.getBoundingClientRect().width || 0;
     const measure = () => {
-      const fit = !!probe.current && probe.current.offsetWidth <= el.clientWidth - (end.current ? end.current.offsetWidth + 4 : 0);
-      const kids = icons.current ? ([...icons.current.children] as HTMLElement[]) : [];
-      setNamed(fit);
-      const seenKids = kids.filter((k) => k.offsetTop <= kids[0].offsetTop + 4), last = seenKids[seenKids.length - 1], box = icons.current;
-      setMore(fit ? 0 : kids.length - seenKids.length);
-      // El que sobra fins al final de la línia: el «+2» s'hi arrima sense moure res.
-      setSpare(last && box ? Math.max(0, box.offsetLeft + box.offsetWidth - last.offsetLeft - last.offsetWidth) : 0);
+      if (!w(el)) return; // plegat: es tornarà a mesurar quan es vegi
+      const room = w(el) - (end.current ? w(end.current) + 4 : 0), chips = [...(probe.current?.children || [])];
+      let n = 0;
+      for (let i = 0, used = 0; i < chips.length; i++) {
+        used += w(chips[i]) + (i ? 4 : 0);
+        if (used + (i < chips.length - 1 ? w(plus.current) + 4 : 0) <= room + 0.5) n = i + 1;
+      }
+      setFit(n);
     };
     measure();
-    const seen = new ResizeObserver(measure); // també quan es fa visible
+    const seen = new ResizeObserver(measure);
     seen.observe(el);
+    if (end.current) seen.observe(end.current);
     return () => seen.disconnect();
-  }, [key, named, more, !!tail]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, !!tail]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = list.slice(0, Math.max(1, fit)), more = list.length - shown.length;
   return (
     <span ref={line} className="cv-line">
-      <span className="cv-probe" aria-hidden="true"><span ref={probe}>{list.map((x) => <Chip key={x.name} x={x} named />)}</span></span>
-      <span ref={icons} className="cv-icons">{list.map((x) => <Chip key={x.name} x={x} named={named || x.slot === "mine"} onPick={onPick} />)}</span>
-      {more > 0 && <span className="cv-more" style={{ left: -spare }}>+{more}</span>}
-      {tail && <span ref={end} className="cv-tail" style={{ left: -spare }}>{tail}</span>}
+      <span className="cv-probe" aria-hidden="true"><span ref={probe}>{list.map((x) => <Chip key={x.name} x={x} named />)}</span><span ref={plus} className="cv-more">+{list.length}</span></span>
+      <span className="cv-icons">{shown.map((x) => <Chip key={x.name} x={x} named={fit > 0} onPick={onPick} />)}</span>
+      {more > 0 && <span className="cv-more">+{more}</span>}
+      {tail && <span ref={end} className="cv-tail">{tail}</span>}
     </span>
   );
 }
