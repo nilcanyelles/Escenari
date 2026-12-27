@@ -197,7 +197,7 @@ export default function FormationCallup({ head, formation, assignments, members,
   const none = !music ? "Tota la crew hi està convocada" : chosen ? "Ningú més del grup el toca" : "Tothom que hi toca té plaça";
 
   const aim = live?.name || hand;
-  const picture = (s: Spot, px: number) => (music ? <InstrumentIcon name={s.what} icon={instrumentIconKey(s.what)} size={px} /> : <CrewRoleSvg icon={crewRoleIconKey(s.what)} size={Math.round(px * 0.8)} />);
+  const picture = (s: Spot, px: number, disc = false) => (music ? <InstrumentIcon name={s.what} icon={instrumentIconKey(s.what)} size={px} disc={disc} /> : <CrewRoleSvg icon={crewRoleIconKey(s.what)} size={Math.round(px * 0.8)} />);
   const aria = (s: Spot) => `${s.what}: ${s.state === "free" ? SAYS.free : `${s.name}, ${SAYS[s.state]}`}`;
 
   return (
@@ -239,7 +239,7 @@ export default function FormationCallup({ head, formation, assignments, members,
                   return (
                     <button key={s.id} type="button" className={`fm-slot fc-slot st-${s.state}${sel === s.id || live?.over === s.id || (hand && !off) ? " sel" : ""}${off ? " off" : ""}`} aria-label={aria(s)} title={aria(s)} aria-pressed={sel === s.id}
                       style={{ left: p.x + "%", top: p.y + "%", width: lay.size, height: lay.size }} onClick={tapped(() => tapSpot(s))} {...hold(s.person, s.id)}>
-                      <span className="fm-disc">{picture(s, Math.round(lay.size * 0.66))}</span>
+                      <span className="fm-disc">{picture(s, Math.round(lay.size * 0.66), true)}</span>
                       <i className="fc-dot"><Icon name={MARK[s.state]} size={10} /></i>
                     </button>
                   );

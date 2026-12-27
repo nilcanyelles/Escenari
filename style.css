@@ -2042,9 +2042,9 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 }
 .instr-pill svg { color: var(--accent-text); opacity: 0.85; flex: none; width: 17px; height: 17px; }
 /* Les icones d'instrument amb imatge (public/instruments) no són totes quadrades:
-   mai s'estiren. Les molt estretes van en diagonal, que dretes gairebé no es veuen. */
+   mai s'estiren. Totes les que tenen punta ja estan dibuixades mirant cap a dalt a la
+   dreta; una de nova s'hi ha d'afegir igual. */
 :where(img[src*="/instruments/"]) { object-fit: contain; flex: none; }
-img:is([src$="/gralla.png"], [src$="/dolcaina.png"], [src$="/tarota.png"], [src$="/tenora.png"], [src$="/tible.png"]) { rotate: 45deg; scale: 1.2; }
 .instr-pill img.instr-photo-icon { width: 17px; height: 17px; object-fit: contain; flex: none; border-radius: 4px; }
 .instr-pill:hover { color: var(--text); border-color: oklch(0.68 0.19 290 / 0.55); }
 .instr-pill.active {
@@ -9062,9 +9062,18 @@ input[type="date"].field-input, input[type="time"].field-input { box-sizing: bor
 
 /* ============ Pestanya Grup: capçalera de cartell i fitxes de secció ============ */
 /* De banda a banda: es menja els marges de la pàgina (.content i .glow). */
-.gr-hero, .gr-bar { --side: 36px; --up: 36px; margin: calc(-1 * var(--up)) calc(-1 * var(--side)) 0; }
-.gr-hero { position: relative; }
-.gr-cover { position: relative; height: 290px; overflow: hidden; background-position: center; background-size: cover; background-repeat: no-repeat; -webkit-mask-image: linear-gradient(#000 40%, transparent 98%); mask-image: linear-gradient(#000 40%, transparent 98%); }
+.gr-hero, .gr-bar, .gr-top { --side: 36px; --up: 36px; }
+.gr-hero, .gr-bar { margin: calc(-1 * var(--up)) calc(-1 * var(--side)) 0; }
+/* --shut: la portada retallada; --open: el tros que s'hi afegeix quan es puja a
+   dalt de tot per veure la foto sencera (vegeu GroupCover). */
+.gr-hero { --shut: 290px; position: relative; }
+.gr-cover {
+  --fade: linear-gradient(#000 calc(100% - 0.6 * var(--shut)), transparent calc(100% - 0.02 * var(--shut)));
+  position: relative; height: calc(var(--shut) + var(--open, 0px)); overflow: hidden; -webkit-mask-image: var(--fade); mask-image: var(--fade);
+}
+.gr-photo { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-size: cover; background-repeat: no-repeat; will-change: transform; }
+/* Qui recol·loca la pàgina quan la portada s'allarga és GroupCover, no el navegador. */
+html:has(.gr-photo) { overflow-anchor: none; }
 .gr-cover.plain { /* sempre-fosc */ background-image: linear-gradient(115deg, color-mix(in oklab, var(--c1) 64%, #10141f), color-mix(in oklab, var(--c2) 64%, #10141f)); }
 .gr-cover.plain i {
   /* sempre-fosc */
@@ -9093,14 +9102,16 @@ input[type="date"].field-input, input[type="time"].field-input { box-sizing: bor
 .gr-logo.plena img { object-fit: cover; }
 
 .gr-btns { display: flex; gap: 8px; flex: none; }
-.gr-hero .gr-btns { position: absolute; top: 18px; right: var(--side); z-index: 1; }
+/* Clavats a la cantonada mentre la pàgina es desplaça: la capsa fa tota l'alçada de l'Inici. */
+.gr-top { --top: 18px; position: absolute; top: calc(4px - var(--up)); bottom: 0; right: 0; z-index: 5; padding-top: var(--top); pointer-events: none; }
+.gr-top .gr-btns { position: sticky; top: calc(var(--stick, 0px) + var(--top)); pointer-events: auto; }
 .gr-btn {
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 999px;
   border: 1px solid var(--border); background: oklch(1 0 0 / 0.06); color: var(--text); font-size: 13.5px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background 0.15s;
 }
 .gr-btn:hover { background: oklch(0.68 0.19 290 / 0.22); }
-.gr-hero .gr-btn { /* sempre-fosc */ background: oklch(0.15 0.03 280 / 0.62); border-color: oklch(1 0 0 / 0.16); color: #fff; }
-.gr-hero .gr-btn:hover { /* sempre-fosc */ background: oklch(0.3 0.09 290 / 0.8); }
+.gr-top .gr-btn { /* sempre-fosc */ -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); background: oklch(0.15 0.03 280 / 0.62); border-color: oklch(1 0 0 / 0.16); color: #fff; }
+.gr-top .gr-btn:hover { /* sempre-fosc */ background: oklch(0.3 0.09 290 / 0.8); }
 .gr-btn:disabled { opacity: 0.6; cursor: default; }
 /* Només la icona: rodona, i es toca també pel voltant (48 px). */
 .gr-bar .gr-btn { width: 40px; padding: 0; }
@@ -9177,16 +9188,16 @@ a.gr-card:hover { color: var(--text); }
   .gr-home { grid-template-columns: minmax(0, 1fr) 320px; }
   .gr-net-list { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 899px) { .gr-hero, .gr-bar { --side: 18px; --up: 22px; } }
+@media (max-width: 899px) { .gr-hero, .gr-bar, .gr-top { --side: 18px; --up: 22px; } }
 @media (max-width: 640px) {
-  .gr-cover { height: 176px; }
+  .gr-hero { --shut: 176px; }
   .gr-cover.plain i { width: 250px; height: 250px; right: -4%; }
   .gr-id { margin-top: -72px; }
   .gr-id .gr-logo { --h: 100px; --p: 12px; }
   .gr-id .gr-logo.wide { --h: 84px; --p: 12px; margin-top: 16px; }
   .gr-id .gr-name { margin-top: 12px; font-size: 30px; }
   .gr-tags { margin-top: 8px; }
-  .gr-hero .gr-btns { top: 12px; right: 12px; }
+  .gr-top { --top: 12px; right: -6px; }
   .gr-btn, .gr-card .gr-btn { width: 40px; height: 40px; padding: 0; }
   .gr-btn span { display: none; }
   /* Enganxada a sota de la capçalera de l'app (--stick, vegeu GroupBar). */
@@ -9561,7 +9572,17 @@ button.pm-who { width: 100%; padding: 8px 10px; border: 0; border-radius: inheri
 .fm-slot img, .fm-slot svg { pointer-events: none; }
 .fm-slot.sel { background: oklch(0.68 0.19 290 / 0.26); box-shadow: 0 0 0 2px var(--accent); }
 .fm-slot.live { z-index: 6; transition: none; transform: translate(-50%, -50%) scale(1.2); filter: drop-shadow(0 8px 12px oklch(0 0 0 / 0.4)); cursor: grabbing; }
-.fm-disc { display: grid; place-items: center; border-radius: 50%; background: var(--fm-disc); transition: width 0.2s, height 0.2s; }
+.fm-disc { position: relative; display: grid; place-items: center; border-radius: 50%; background: var(--fm-disc); transition: width 0.2s, height 0.2s; }
+/* L'instrument omple la rodona: el cos es talla a la vora (per dins de l'anell,
+   si n'hi ha) i la punta en surt una mica per dalt a la dreta. */
+.fm-pic {
+  --ring: 0px; --tip: from 0deg, black 90deg; position: absolute; left: calc(-1 * var(--ring)); top: calc(-1 * var(--ring)); box-sizing: border-box;
+  width: calc(100% + 2 * var(--ring)); height: calc(100% + 2 * var(--ring)); max-width: none; padding: 7% 7% 13% 13%; object-fit: contain;
+  --cut: radial-gradient(circle closest-side, black calc(100% - var(--ring) - 0.5px), transparent calc(100% - var(--ring))), conic-gradient(var(--tip), transparent 0);
+  -webkit-mask-image: var(--cut); mask-image: var(--cut);
+}
+.fm-pic.cut { --tip: from 28deg, black 34deg; padding: 0; }
+.fm-pic.flat { padding: 12%; -webkit-mask-image: none; mask-image: none; }
 /* Les puntes de la fila triada: estirant-les es corba. */
 .fm-pull { position: absolute; z-index: 1; display: grid; place-items: center; width: 44px; height: 44px; transform: translate(-50%, -50%); touch-action: none; cursor: ns-resize; }
 .fm-pull i { width: 16px; height: 16px; border-radius: 50%; border: 3px solid var(--accent); background: var(--bg); }
@@ -9686,13 +9707,17 @@ button.pm-who { width: 100%; padding: 8px 10px; border: 0; border-radius: inheri
 .fc .fm-stage.low { height: 230px; }
 .fc-slot { touch-action: auto; }
 .fc-slot .fm-disc { width: 100%; height: 100%; border: 3px solid var(--st); }
+.fc-slot .fm-pic { --ring: 3px; }
+.fc-slot .fm-pic.flat { padding: 17%; }
 .fc-slot:is(.st-wait, .st-sub) .fm-disc { border-style: dashed; }
 .fc-slot.st-free .fm-disc { border: 2px dashed oklch(1 0 0 / 0.4); background: var(--fm-hole); }
+.fc-slot.st-free .fm-pic { --ring: 2px; }
 .fc-slot.st-free .fm-disc > * { opacity: 0.75; }
 .fc-slot.off { opacity: 0.28; }
 .fc-dot { flex: none; display: grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: var(--st); color: var(--bg); }
 .fc-dot svg { stroke-width: 4; }
-.fc-slot .fc-dot { position: absolute; right: -4px; top: -4px; pointer-events: none; }
+/* A dalt a l'esquerra: a la dreta hi ha la punta de l'instrument. */
+.fc-slot .fc-dot { position: absolute; left: -4px; top: -4px; pointer-events: none; }
 .fc-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 0 4px; font-size: 13px; font-weight: 600; }
 .fc-legend span { display: inline-flex; align-items: center; gap: 5px; color: var(--st); }
 .fc-legend svg { stroke-width: 3.4; }

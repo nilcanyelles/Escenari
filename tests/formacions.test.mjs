@@ -1,9 +1,11 @@
 // Les formacions: en files corbades o lliures, i com es desen i es tornen a obrir.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { load } from "./support/app.mjs";
 
 const { arc, freeSize, guessRows, layFormation, layRows, moveTo, placeLabels, rowsOf, slotsFromRows, snapRows, SMALL_STAGE } = await load("lib/formation-layout.ts");
+const { INSTRUMENT_ICON_CHOICES, instrumentIconFit, instrumentIconFor } = await load("lib/tags.ts");
 const row = (bend, ...ids) => ({ bend, items: ids.map((id) => ({ id, instrument: "Tible" })) });
 const ids = (rows) => rows.map((r) => r.items.map((i) => i.id).join(""));
 const phone = { w: 336, h: 380 }, many = (n, p) => Array.from({ length: n }, (_, i) => p + i);
@@ -83,4 +85,13 @@ test("els noms no es tapen entre ells; el que no hi cap s'escurça o no surt", (
   assert.deepEqual(placeLabels(at.map((p, i) => ({ key: "k" + i, texts: ["Montserrat", "Mo."], at: [p] })), at, 40, phone).map((l) => l.text), ["Montserrat", "Mo."].slice(0, 2));
   assert.ok(freeSize(at, phone) < 45);
   assert.match(arc(layRows([row(1, "a", "b")], phone).rows[0]), /^M[\d.]+ [\d.]+Q50 [\d.-]+ [\d.]+ [\d.]+$/);
+});
+
+test("cada icona sap com encaixa a la rodona, i les tallades són quadrades", () => {
+  const fit = (name) => instrumentIconFit(instrumentIconFor(name));
+  assert.deepEqual(["Gralla seca", "Trombó", "Violí", "Corneta", "Bateria", "Un que no existeix"].map(fit), ["cut", "cut", "tip", "tip", "flat", "flat"]);
+  for (const { file } of INSTRUMENT_ICON_CHOICES) {
+    const png = readFileSync("public/instruments/" + file);
+    if (instrumentIconFit("/instruments/" + file) === "cut") assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [160, 160], file);
+  }
 });

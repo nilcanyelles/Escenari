@@ -3,14 +3,16 @@
 import Icon from "@/components/Icon";
 import { useMemo, useState } from "react";
 import { INSTRUMENT_CATEGORIES, FORMATION_TYPES, InstrumentSvg, instrumentIconKey } from "@/lib/instruments";
-import { instrumentIconFor, customInstrumentList, registerCustomInstruments, INSTRUMENT_ICON_CHOICES } from "@/lib/tags";
+import { instrumentIconFit, instrumentIconFor, customInstrumentList, registerCustomInstruments, INSTRUMENT_ICON_CHOICES } from "@/lib/tags";
 import { normalize } from "@/lib/text";
 import { addCustomInstrumentAction } from "@/app/instrument-actions";
 
 // Per als instruments amb una imatge (public/instruments/), es mostra
-// aquesta abans que la icona vectorial genèrica.
-export function InstrumentIcon({ name, icon, size = 15 }: { name: string; icon: Parameters<typeof InstrumentSvg>[0]["icon"]; size?: number }) {
+// aquesta abans que la icona vectorial genèrica. Amb `disc`, omple la rodona
+// d'una formació (.fm-disc): el cos s'hi talla i la punta en surt una mica.
+export function InstrumentIcon({ name, icon, size = 15, disc = false }: { name: string; icon: Parameters<typeof InstrumentSvg>[0]["icon"]; size?: number; disc?: boolean }) {
   const photo = instrumentIconFor(name);
+  if (photo && disc) return <img className={"fm-pic " + instrumentIconFit(photo)} src={photo} alt="" />;
   if (photo) return <img className="instr-photo-icon" src={photo} alt="" style={{ width: size, height: size }} />;
   return <InstrumentSvg icon={icon} size={size} />;
 }
