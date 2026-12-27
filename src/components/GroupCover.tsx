@@ -24,7 +24,7 @@ export default function GroupCover({ src, pos }: { src: string; pos?: string }) 
   useIsomorphicLayoutEffect(() => {
     const box = cover.current!, img = photo.current!, hero = box.parentElement!, page = hero.parentElement!, root = document.documentElement;
     const mouse = window.matchMedia("(hover: hover)");
-    let alive = true, back = false, key = "", moved = 0, again = 0, timer = 0, steps: CoverStep[] = [], anim: Animation | undefined;
+    let alive = true, back = false, key = "", moved = 0, again = -Infinity, timer = 0, steps: CoverStep[] = [], anim: Animation | undefined;
 
     // Allargar la portada empeny tot el de sota: la pàgina baixa el mateix tros i
     // a la vista no es mou res.
@@ -76,7 +76,7 @@ export default function GroupCover({ src, pos }: { src: string; pos?: string }) 
     const onMove = () => {
       moved = performance.now();
       // Tocar «Grup» quan ja s'hi és porta a dalt de tot: que sigui la vista de sempre, no la foto oberta.
-      if (moved - again < 3000 && window.scrollY === 0 && opened.current) { again = 0; window.scrollTo(0, opened.current); }
+      if (moved - again < 3000 && window.scrollY === 0 && opened.current) { again = -Infinity; window.scrollTo(0, opened.current); }
       follow();
     };
     const onClick = (e: MouseEvent) => { if ((e.target as Element).closest("a")?.href === window.location.href) again = performance.now(); };
