@@ -124,8 +124,11 @@ const INSTRUMENT_ICON_FILES: Record<string, string> = {
   "pandereta": "pandereta.png",
   "pandero": "pandero.png",
   "tabal": "tabal.png",
+  "tabal fondo": "tabal-fondo.png",
+  "tabal valencià": "tabal-valencia.png",
   "timbal": "timbal.png",
   "timbala": "timbala.png",
+  "timbal de llautó": "timbal-de-llauto.png",
   "plats": "plats.png",
   "platerets": "plats.png",
   "címbals": "plats.png",
@@ -221,7 +224,7 @@ export function instrumentIconFor(name: string): string {
 //   flat  no té punta (percussió, teclats): hi va sencer, sense tocar la vora;
 //   tip   la resta: sencer, amb la punta sortint una mica per dalt a la dreta.
 const ICON_CUT = new Set(["clarinet", "clarinet-baix", "contrafagot", "dolcaina", "fagot", "flauti", "gralla", "oboe", "piccolo", "saxo-alto", "saxo-bariton", "saxo-soprano", "saxo-tenor", "tarota", "tenora", "tible", "trombo", "trompeta"]);
-const ICON_FLAT = new Set(["acordio", "bateria", "bombo", "bongos", "caixa", "caixa-de-ritmes", "caixo", "campanes-tubulars", "castanyoles", "celesta", "contrasurdo", "darbukka", "glockenspiel", "gong", "harmonica", "maraques", "melodica", "metallofon", "orgue", "pandereta", "pandero", "piano", "plats", "sintetitzador", "surdo", "tabal", "tambori", "timbal", "timbala", "triangle", "vibrafon", "xequere", "xilofon"]);
+const ICON_FLAT = new Set(["acordio", "bateria", "bombo", "bongos", "caixa", "caixa-de-ritmes", "caixo", "campanes-tubulars", "castanyoles", "celesta", "contrasurdo", "darbukka", "glockenspiel", "gong", "harmonica", "maraques", "melodica", "metallofon", "orgue", "pandereta", "pandero", "piano", "plats", "sintetitzador", "surdo", "tabal", "tabal-fondo", "tabal-valencia", "tambori", "timbal", "timbal-de-llauto", "timbala", "triangle", "vibrafon", "xequere", "xilofon"]);
 export function instrumentIconFit(src: string): "cut" | "tip" | "flat" {
   const file = /^\/instruments\/(.+)\.png$/.exec(src)?.[1];
   return !file || ICON_FLAT.has(file) ? "flat" : ICON_CUT.has(file) ? "cut" : "tip";
