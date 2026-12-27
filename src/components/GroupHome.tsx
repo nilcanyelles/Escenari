@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import Link from "next/link";
 import Icon, { type IconName } from "@/components/Icon";
 import SocialConnect from "@/components/SocialConnect";
+import GroupCover, { headHeight } from "@/components/GroupCover";
 import { InfoButton, type InfoRow } from "@/components/ShareBits";
 import { useDark, whiteOf } from "@/components/BandLogo";
 import { NET_ICON } from "@/components/SocialIcons";
@@ -78,6 +79,16 @@ function GroupLogo({ logo }: { logo?: Logo }) {
 }
 
 // ---------- Capçalera ----------
+/** On acaba la capçalera de l'app (--stick), per enganxar-hi el que va just a sota. */
+function useStick(ref: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => el.style.setProperty("--stick", headHeight() + "px"));
+    document.querySelectorAll(".mobile-head, .page-header").forEach((h) => ro.observe(h));
+    return () => ro.disconnect();
+  }, [ref]);
+}
 type HeadProps = { band: Band; onShare: () => void; sharing: boolean; onEdit?: () => void };
 
 function HeadButtons({ onShare, sharing, onEdit }: Omit<HeadProps, "band">) {
@@ -92,18 +103,19 @@ function HeadButtons({ onShare, sharing, onEdit }: Omit<HeadProps, "band">) {
 }
 
 export function GroupHero({ band, ...buttons }: HeadProps) {
-  const c1 = band.color1 || "#8b7bff", c2 = band.color2 || "#3b3358", logo = useLogo(band);
+  const c1 = band.color1 || "#8b7bff", c2 = band.color2 || "#3b3358", logo = useLogo(band), ref = useRef<HTMLElement>(null);
+  useStick(ref);
   return (
-    <header className="gr-hero">
+    <header className="gr-hero" ref={ref}>
       {band.coverUrl
-        ? <div className="gr-cover" style={{ backgroundImage: `url(${band.coverUrl})`, backgroundPosition: band.coverPos || "50% 50%" }} />
+        ? <GroupCover src={band.coverUrl} pos={band.coverPos} />
         : (
           // Sense foto: els colors del grup, apagats, i el logo gran al fons.
           <div className="gr-cover plain" style={{ "--c1": c1, "--c2": c2 } as CSSProperties}>
             {logo && logo.plate !== "plena" && <i style={{ WebkitMaskImage: `url(${logo.src})`, maskImage: `url(${logo.src})` }} />}
           </div>
         )}
-      <HeadButtons {...buttons} />
+      <div className="gr-top"><HeadButtons {...buttons} /></div>
       <div className="gr-id">
         <GroupLogo logo={logo} />
         <h1 className="gr-name">{band.name}</h1>
@@ -117,13 +129,7 @@ export function GroupHero({ band, ...buttons }: HeadProps) {
 // mòbil. El logo i el nom del grup ja surten a la capçalera de l'app.
 export function GroupBar({ band, tabs, tab, onOpen, ...buttons }: HeadProps & { tabs: GroupTab[]; tab: GroupTab; onOpen: (t: GroupTab) => void }) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const bar = ref.current, head = document.querySelector<HTMLElement>(".mobile-head");
-    if (!bar || !head) return;
-    const ro = new ResizeObserver(() => bar.style.setProperty("--stick", head.offsetHeight + "px"));
-    ro.observe(head);
-    return () => ro.disconnect();
-  }, []);
+  useStick(ref);
   return (
     <div className="gr-bar" ref={ref}>
       <h1 className="sr-only">{band.name}</h1>

@@ -1,0 +1,112 @@
+"use client";
+
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { coverFocus, coverMotion, coverY, type CoverStep } from "@/lib/cover";
+
+// La foto de portada de l'Inici del grup. Es veu retallada, com l'han enquadrat,
+// i si es puja encara més amunt es va descobrint fins que omple la pantalla amb
+// el logo i el nom a sota. És desplaçament normal de la pàgina: la portada és
+// més llarga (--open) i la pàgina s'obre ja baixada aquest tros.
+
+const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+const ratios = new Map<string, number>(); // la forma de cada foto ja vista
+const GAP = 28; // l'aire que queda a sota del nom amb la foto oberta
+
+/** L'alçada de la capçalera de l'app que es vegi (la del mòbil o la de l'escriptori). */
+export const headHeight = () => Math.max(0, ...[...document.querySelectorAll<HTMLElement>(".mobile-head, .page-header")].map((h) => h.offsetHeight));
+
+export default function GroupCover({ src, pos }: { src: string; pos?: string }) {
+  const cover = useRef<HTMLDivElement>(null), photo = useRef<HTMLDivElement>(null), opened = useRef(0), first = useRef(true);
+  // Si la pàgina s'acaba de carregar sencera o s'hi ha arribat des d'una altra pantalla.
+  const loaded = useRef(useSyncExternalStore(() => () => {}, () => false, () => true)).current;
+
+  useIsomorphicLayoutEffect(() => {
+    const box = cover.current!, img = photo.current!, hero = box.parentElement!, page = hero.parentElement!, root = document.documentElement;
+    const mouse = window.matchMedia("(hover: hover)");
+    let alive = true, back = false, key = "", moved = 0, again = 0, timer = 0, steps: CoverStep[] = [], anim: Animation | undefined;
+
+    // Allargar la portada empeny tot el de sota: la pàgina baixa el mateix tros i
+    // a la vista no es mou res.
+    const setOpen = (open: number) => {
+      const was = opened.current, y = window.scrollY;
+      opened.current = open;
+      page.style.minHeight = "";
+      hero.style.setProperty("--open", open + "px");
+      const lack = open - (root.scrollHeight - window.innerHeight); // amb poc contingut no es podria baixar prou
+      if (lack > 0) page.style.minHeight = page.offsetHeight + lack + "px";
+      const stay = first.current && back; // el navegador ja ha tornat a on érem, amb la foto comptada
+      if (open) first.current = false;
+      if (!stay) window.scrollTo(0, y < was ? (y / was) * open : y + open - was);
+    };
+    const follow = () => { if (steps.length && !anim) img.style.transform = `translateY(${coverY(steps, window.scrollY)}px)`; };
+    const measure = () => {
+      const width = box.clientWidth, ratio = ratios.get(src) || 0;
+      // La barra d'adreces del mòbil canvia l'alçada a mig lliscar: no compta.
+      const now = [width, ratio, mouse.matches ? window.innerHeight : 0].join();
+      if (!alive || !width || now === key) return;
+      key = now;
+      const under = hero.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom;
+      const m = ratio ? coverMotion({ width, ratio, closed: box.offsetHeight - opened.current, room: window.innerHeight - headHeight() - under - GAP, focus: coverFocus(pos) }) : null;
+      anim?.cancel();
+      anim = undefined;
+      steps = m?.steps || [];
+      img.style.height = m ? m.tall + "px" : "";
+      img.style.transform = "";
+      setOpen(m?.open || 0);
+      if (!m) return;
+      // On es pot, la mou el mateix navegador amb el desplaçament (sense tremolors).
+      const Timeline = (window as unknown as { ScrollTimeline?: new (o: { source: Element }) => AnimationTimeline }).ScrollTimeline;
+      if (Timeline && "rangeEnd" in Animation.prototype) {
+        anim = img.animate(steps.map((s) => ({ offset: s.at / m.open, transform: `translateY(${s.y}px)` })), { fill: "both", timeline: new Timeline({ source: root }), rangeStart: "0px", rangeEnd: m.open + "px" } as KeyframeAnimationOptions);
+      } else follow();
+    };
+    // La foto arriba al cap d'una estona: si s'està lliscant, espera que s'aturi.
+    const whenStill = () => {
+      if (performance.now() - moved < 250) timer = window.setTimeout(whenStill, 100);
+      else measure();
+    };
+    const onMove = () => {
+      moved = performance.now();
+      // Tocar «Grup» quan ja s'hi és porta a dalt de tot: que sigui la vista de sempre, no la foto oberta.
+      if (moved - again < 3000 && window.scrollY === 0 && opened.current) { again = 0; window.scrollTo(0, opened.current); }
+      follow();
+    };
+    const onClick = (e: MouseEvent) => { if ((e.target as Element).closest("a")?.href === window.location.href) again = performance.now(); };
+
+    // Després que el Next posi la pàgina a dalt, i abans que es pinti.
+    queueMicrotask(() => {
+      if (!alive) return;
+      const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+      back = window.scrollY > 0 && (!loaded || nav?.type !== "navigate");
+      measure();
+    });
+    if (!ratios.has(src)) {
+      const im = new Image();
+      im.onload = () => { if (im.naturalWidth) ratios.set(src, im.naturalHeight / im.naturalWidth); if (alive) whenStill(); };
+      im.src = src;
+    }
+    const ro = new ResizeObserver(measure);
+    ro.observe(box);
+    window.addEventListener("resize", measure);
+    window.addEventListener("scroll", onMove, { passive: true });
+    window.addEventListener("touchmove", onMove, { passive: true });
+    document.addEventListener("click", onClick, true);
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+      anim?.cancel();
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", onMove);
+      window.removeEventListener("touchmove", onMove);
+      document.removeEventListener("click", onClick, true);
+      page.style.minHeight = "";
+    };
+  }, [src, pos, loaded]);
+
+  return (
+    <div ref={cover} className="gr-cover">
+      <div ref={photo} className="gr-photo" style={{ backgroundImage: `url(${src})`, backgroundPosition: pos || "50% 50%" }} />
+    </div>
+  );
+}

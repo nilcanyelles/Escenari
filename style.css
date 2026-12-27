@@ -9063,8 +9063,16 @@ input[type="date"].field-input, input[type="time"].field-input { box-sizing: bor
 /* ============ Pestanya Grup: capçalera de cartell i fitxes de secció ============ */
 /* De banda a banda: es menja els marges de la pàgina (.content i .glow). */
 .gr-hero, .gr-bar { --side: 36px; --up: 36px; margin: calc(-1 * var(--up)) calc(-1 * var(--side)) 0; }
-.gr-hero { position: relative; }
-.gr-cover { position: relative; height: 290px; overflow: hidden; background-position: center; background-size: cover; background-repeat: no-repeat; -webkit-mask-image: linear-gradient(#000 40%, transparent 98%); mask-image: linear-gradient(#000 40%, transparent 98%); }
+/* --shut: la portada retallada; --open: el tros que s'hi afegeix quan es puja a
+   dalt de tot per veure la foto sencera (vegeu GroupCover). */
+.gr-hero { --shut: 290px; --top: 18px; position: relative; }
+.gr-cover {
+  --fade: linear-gradient(#000 calc(100% - 0.6 * var(--shut)), transparent calc(100% - 0.02 * var(--shut)));
+  position: relative; height: calc(var(--shut) + var(--open, 0px)); overflow: hidden; -webkit-mask-image: var(--fade); mask-image: var(--fade);
+}
+.gr-photo { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-size: cover; background-repeat: no-repeat; will-change: transform; }
+/* Qui recol·loca la pàgina quan la portada s'allarga és GroupCover, no el navegador. */
+html:has(.gr-photo) { overflow-anchor: none; }
 .gr-cover.plain { /* sempre-fosc */ background-image: linear-gradient(115deg, color-mix(in oklab, var(--c1) 64%, #10141f), color-mix(in oklab, var(--c2) 64%, #10141f)); }
 .gr-cover.plain i {
   /* sempre-fosc */
@@ -9093,7 +9101,9 @@ input[type="date"].field-input, input[type="time"].field-input { box-sizing: bor
 .gr-logo.plena img { object-fit: cover; }
 
 .gr-btns { display: flex; gap: 8px; flex: none; }
-.gr-hero .gr-btns { position: absolute; top: 18px; right: var(--side); z-index: 1; }
+/* Es queden a dalt mentre la foto s'obre o es tanca, i després marxen amb la pàgina. */
+.gr-top { position: absolute; top: 0; right: var(--side); z-index: 1; height: calc(var(--open, 0px) + var(--top) + 40px); padding-top: var(--top); pointer-events: none; }
+.gr-hero .gr-btns { position: sticky; top: calc(var(--stick, 0px) + var(--top)); pointer-events: auto; }
 .gr-btn {
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 999px;
   border: 1px solid var(--border); background: oklch(1 0 0 / 0.06); color: var(--text); font-size: 13.5px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background 0.15s;
@@ -9179,14 +9189,14 @@ a.gr-card:hover { color: var(--text); }
 }
 @media (max-width: 899px) { .gr-hero, .gr-bar { --side: 18px; --up: 22px; } }
 @media (max-width: 640px) {
-  .gr-cover { height: 176px; }
+  .gr-hero { --shut: 176px; --top: 12px; }
   .gr-cover.plain i { width: 250px; height: 250px; right: -4%; }
   .gr-id { margin-top: -72px; }
   .gr-id .gr-logo { --h: 100px; --p: 12px; }
   .gr-id .gr-logo.wide { --h: 84px; --p: 12px; margin-top: 16px; }
   .gr-id .gr-name { margin-top: 12px; font-size: 30px; }
   .gr-tags { margin-top: 8px; }
-  .gr-hero .gr-btns { top: 12px; right: 12px; }
+  .gr-top { right: 12px; }
   .gr-btn, .gr-card .gr-btn { width: 40px; height: 40px; padding: 0; }
   .gr-btn span { display: none; }
   /* Enganxada a sota de la capçalera de l'app (--stick, vegeu GroupBar). */
