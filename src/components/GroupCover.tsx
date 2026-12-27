@@ -1,17 +1,17 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
-import { coverFocus, coverMotion, coverY, type CoverStep } from "@/lib/cover";
+import { coverFocus, coverMotion, coverRoom, coverY, type CoverStep } from "@/lib/cover";
 
 // La foto de portada de l'Inici del grup. Es veu retallada, com l'han enquadrat,
-// i si es puja encara més amunt es va descobrint fins que omple la pantalla amb
-// el logo i el nom a sota. És desplaçament normal de la pàgina: la portada és
+// i si es puja encara més amunt es va descobrint: a l'ordinador, fins que omple la
+// pantalla amb el logo i el nom; al mòbil, fins que la fitxa d'Equip comença a
+// l'últim terç (coverRoom). És desplaçament normal de la pàgina: la portada és
 // més llarga (--open) i la pàgina s'obre ja baixada aquest tros. Per sota del nom
 // la foto continua, cada cop més fluixa, fins al final de la fitxa d'Equip (--tail).
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 const ratios = new Map<string, number>(); // la forma de cada foto ja vista
-const GAP = 28; // l'aire que queda a sota del nom amb la foto oberta
 
 /** L'alçada de la capçalera de l'app que es vegi (la del mòbil o la de l'escriptori). */
 export const headHeight = () => Math.max(0, ...[...document.querySelectorAll<HTMLElement>(".mobile-head, .page-header")].map((h) => h.offsetHeight));
@@ -23,7 +23,7 @@ export default function GroupCover({ src, pos }: { src: string; pos?: string }) 
 
   useIsomorphicLayoutEffect(() => {
     const box = cover.current!, img = photo.current!, hero = box.parentElement!, page = hero.parentElement!, root = document.documentElement;
-    const mouse = window.matchMedia("(hover: hover)");
+    const mouse = window.matchMedia("(hover: hover)"), phone = window.matchMedia("(max-width: 640px)");
     let alive = true, back = false, key = "", moved = 0, again = -Infinity, timer = 0, steps: CoverStep[] = [], anim: Animation | undefined;
 
     // Allargar la portada empeny tot el de sota: la pàgina baixa el mateix tros i
@@ -52,8 +52,9 @@ export default function GroupCover({ src, pos }: { src: string; pos?: string }) 
       const now = [width, ratio, mouse.matches ? window.innerHeight : 0].join();
       if (!alive || !width || now === key) return;
       key = now;
-      const under = hero.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom;
-      const m = ratio ? coverMotion({ width, ratio, closed: box.offsetHeight - opened.current, room: window.innerHeight - headHeight() - under - GAP, focus: coverFocus(pos) }) : null;
+      const end = box.getBoundingClientRect().bottom, card = page.querySelector(".gr-card");
+      const room = coverRoom({ screen: window.innerHeight, head: headHeight(), name: hero.getBoundingClientRect().bottom - end, card: card ? card.getBoundingClientRect().top - end : undefined, phone: phone.matches });
+      const m = ratio ? coverMotion({ width, ratio, closed: box.offsetHeight - opened.current, room, focus: coverFocus(pos) }) : null;
       anim?.cancel();
       anim = undefined;
       steps = m?.steps || [];

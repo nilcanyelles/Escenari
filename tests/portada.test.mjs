@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { load } from "./support/app.mjs";
 
-const { coverFocus, coverMotion, coverY } = await load("lib/cover.ts");
+const { coverFocus, coverMotion, coverRoom, coverY } = await load("lib/cover.ts");
 const phone = { width: 390, closed: 176, room: 657 }, tallPhoto = 1920 / 1080;
 /** El tros de foto que es veu amb la pàgina a `at`: [de dalt, de baix], en píxels de la foto. */
 const seen = (m, closed, at) => { const y = coverY(m.steps, at); return [at - y, closed + m.open - y]; };
@@ -56,4 +56,13 @@ test("el punt triat surt de l'enquadrament desat", () => {
   assert.equal(coverFocus("50% 140%"), 1);
   assert.equal(coverFocus(""), 0.5);
   assert.equal(coverFocus(undefined), 0.5);
+});
+
+test("al mòbil, la foto s'obre fins que Equip comença a l'últim terç; a l'ordinador, omple la pantalla", () => {
+  for (const [screen, card] of [[844, 129], [640, 129], [932, 121]]) {
+    const room = coverRoom({ screen, head: 57, name: 101, card, phone: true });
+    assert.ok(Math.abs(57 + room + card - (screen * 2) / 3) < 1e-6);
+  }
+  assert.equal(coverRoom({ screen: 900, head: 64, name: 101, card: 129, phone: false }), 900 - 64 - 101 - 28);
+  assert.equal(coverRoom({ screen: 844, head: 57, name: 101, phone: true }), 844 - 57 - 101 - 28); // sense fitxes
 });

@@ -6,6 +6,14 @@ export type CoverStep = { at: number; y: number };
 export type CoverMotion = { open: number; tall: number; steps: CoverStep[] };
 
 const MIN_OPEN = 24; // per menys que això no val la pena
+const GAP = 28; // a l'ordinador, l'aire que queda a sota del nom amb la foto oberta
+
+/** L'alçada que pot arribar a tenir la portada oberta. Al mòbil, fins que la
+ *  fitxa d'Equip comença a l'últim terç de la pantalla; a l'ordinador, fins que
+ *  la foto, amb el logo i el nom, l'omple tota. `name` i `card`: el que hi ha
+ *  des del final de la portada fins al final del nom i fins a la fitxa. */
+export const coverRoom = ({ screen, head, name, card, phone }: { screen: number; head: number; name: number; card?: number; phone: boolean }) =>
+  phone && card !== undefined ? (screen * 2) / 3 - head - card : screen - head - name - GAP;
 
 /** El punt vertical (0–1) triat en enquadrar la portada: "50% 34%" → 0,34. */
 export const coverFocus = (pos?: string) => {
