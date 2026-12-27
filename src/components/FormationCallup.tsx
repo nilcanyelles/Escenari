@@ -18,7 +18,9 @@ import Icon, { type IconName } from "@/components/Icon";
 // Es toca una plaça per triar qui l'ocupa, o s'hi arrossega algú.
 
 type State = "yes" | "wait" | "no" | "sub" | "free";
-const MARK: Record<State, IconName> = { yes: "check", wait: "exclamation", no: "x", sub: "swap", free: "plus" };
+const MARK: Record<State, IconName> = { yes: "check", wait: "clock-hands", no: "x", sub: "swap", free: "plus" };
+// En triar qui ocupa una plaça: si hi pot ser, no si ja hi va.
+const CAN_BE: Partial<Record<State, string>> = { yes: "disponible", no: "no disponible" };
 const SAYS: Record<State, string> = { yes: "hi va", wait: "per confirmar", no: "no hi va", sub: "suplent", free: "plaça lliure" };
 const LEGEND: [State, string, string][] = [["yes", "hi va", "hi van"], ["wait", "per confirmar", "per confirmar"], ["no", "no hi va", "no hi van"], ["sub", "suplent", "suplents"], ["free", "lliure", "lliures"]];
 const same = (a: string, b: string) => normalize(a) === normalize(b);
@@ -189,7 +191,7 @@ export default function FormationCallup({ head, formation, assignments, members,
         ...(chosen.person ? [{ name: chosen.person, shown: chosen.name, now: true, state: chosen.state, sub: same(chosen.name, chosen.person) ? chosen.label : `Suplent de ${shortName(chosen.person)}`, rank: -1 }] : []),
         ...members.filter((m) => !same(m.name, chosen.person) && can(m.name, chosen.what)).map((m) => {
           const state: State = attendance[m.name] === "yes" ? "yes" : attendance[m.name] === "no" ? "no" : "wait", place = placeOf(m.name);
-          return { name: m.name, state, sub: place ? slotLabel(slots, place) : SAYS[state], rank: RANK[state] + (place ? 2.5 : 0) };
+          return { name: m.name, state, sub: place ? slotLabel(slots, place) : CAN_BE[state] || SAYS[state], rank: RANK[state] + (place ? 2.5 : 0) };
         }),
         // Els suplents, només quan del grup ja no queda ningú que el toqui.
         ...(!subs ? [] : backups).filter((b) => !placeOf(b.name) && b.instruments?.some((i) => same(i, chosen.what))).map((b) => ({ name: b.name, state: "sub" as State, sub: "Suplent", rank: 2 })),
@@ -255,7 +257,7 @@ export default function FormationCallup({ head, formation, assignments, members,
             </div>
           )}
           <div className="fc-legend">
-            {LEGEND.map(([k, one, more]) => { const n = spots.filter((s) => s.state === k).length; return n > 0 && <span key={k} className={"st-" + k}><Icon name={MARK[k]} size={13} />{n} {n === 1 ? one : more}</span>; })}
+            {LEGEND.map(([k, one, more]) => { const n = spots.filter((s) => s.state === k).length; return n > 0 && <span key={k} className={"st-" + k}><Icon name={k === "wait" ? "clock" : MARK[k]} size={k === "wait" ? 14 : 13} />{n} {n === 1 ? one : more}</span>; })}
           </div>
         </div>
 
