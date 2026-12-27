@@ -6,7 +6,8 @@ import { coverFocus, coverMotion, coverY, type CoverStep } from "@/lib/cover";
 // La foto de portada de l'Inici del grup. Es veu retallada, com l'han enquadrat,
 // i si es puja encara més amunt es va descobrint fins que omple la pantalla amb
 // el logo i el nom a sota. És desplaçament normal de la pàgina: la portada és
-// més llarga (--open) i la pàgina s'obre ja baixada aquest tros.
+// més llarga (--open) i la pàgina s'obre ja baixada aquest tros. Per sota del nom
+// la foto continua, cada cop més fluixa, fins al final de la fitxa d'Equip (--tail).
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 const ratios = new Map<string, number>(); // la forma de cada foto ja vista
@@ -27,6 +28,12 @@ export default function GroupCover({ src, pos }: { src: string; pos?: string }) 
 
     // Allargar la portada empeny tot el de sota: la pàgina baixa el mateix tros i
     // a la vista no es mou res.
+    const setTail = () => {
+      const card = page.querySelector(".gr-card");
+      if (!card || !ratios.get(src)) return;
+      const closed = box.offsetHeight - opened.current, end = card.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom + closed * 0.14; // una mica més enllà, perquè al final encara s'hi vegi
+      box.style.setProperty("--tail", Math.round(Math.min(Math.max(0, end), img.offsetHeight)) + "px"); // no més que el reflex de la foto
+    };
     const setOpen = (open: number) => {
       const was = opened.current, y = window.scrollY;
       opened.current = open;
@@ -53,10 +60,11 @@ export default function GroupCover({ src, pos }: { src: string; pos?: string }) 
       img.style.height = m ? m.tall + "px" : "";
       img.style.transform = "";
       setOpen(m?.open || 0);
+      setTail();
       if (!m) return;
       // On es pot, la mou el mateix navegador amb el desplaçament (sense tremolors).
       const Timeline = (window as unknown as { ScrollTimeline?: new (o: { source: Element }) => AnimationTimeline }).ScrollTimeline;
-      if (Timeline && "rangeEnd" in Animation.prototype) {
+      if (m.open && Timeline && "rangeEnd" in Animation.prototype) {
         anim = img.animate(steps.map((s) => ({ offset: s.at / m.open, transform: `translateY(${s.y}px)` })), { fill: "both", timeline: new Timeline({ source: root }), rangeStart: "0px", rangeEnd: m.open + "px" } as KeyframeAnimationOptions);
       } else follow();
     };
@@ -85,8 +93,11 @@ export default function GroupCover({ src, pos }: { src: string; pos?: string }) 
       im.onload = () => { if (im.naturalWidth) ratios.set(src, im.naturalHeight / im.naturalWidth); if (alive) whenStill(); };
       im.src = src;
     }
-    const ro = new ResizeObserver(measure);
+    const ro = new ResizeObserver(() => { measure(); setTail(); });
     ro.observe(box);
+    ro.observe(hero);
+    const card = page.querySelector(".gr-card");
+    if (card) ro.observe(card);
     window.addEventListener("resize", measure);
     window.addEventListener("scroll", onMove, { passive: true });
     window.addEventListener("touchmove", onMove, { passive: true });
@@ -106,7 +117,7 @@ export default function GroupCover({ src, pos }: { src: string; pos?: string }) 
 
   return (
     <div ref={cover} className="gr-cover">
-      <div ref={photo} className="gr-photo" style={{ backgroundImage: `url(${src})`, backgroundPosition: pos || "50% 50%" }} />
+      <div className="gr-view"><div ref={photo} className="gr-photo" style={{ backgroundImage: `url(${src})`, backgroundPosition: pos || "50% 50%" }} /></div>
     </div>
   );
 }

@@ -43,7 +43,11 @@ test("oberta, deixa lloc per al logo i el nom, i una foto apaïsada surt sencera
 
 test("si no hi ha res per descobrir o no hi ha lloc, es queda com estava", () => {
   assert.equal(coverMotion({ ...phone, ratio: 0.3, focus: 0.5 }), null); // panoràmica
-  assert.equal(coverMotion({ ...phone, room: 150, ratio: tallPhoto, focus: 0.5 }), null); // mòbil de costat
+  const still = coverMotion({ ...phone, room: 150, ratio: tallPhoto, focus: 0.34 }); // mòbil de costat
+  assert.equal(still.open, 0);
+  assert.equal(still.steps.length, 1);
+  assert.ok(Math.abs(seen(still, 176, 0)[0] - (still.tall - 176) * 0.34) < 1e-6); // el mateix retall, i a sota la foto continua
+  assert.equal(coverY(still.steps, 300), still.steps[0].y);
   assert.equal(coverMotion({ ...phone, ratio: 0, focus: 0.5 }), null);
 });
 

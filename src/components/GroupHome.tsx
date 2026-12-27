@@ -108,7 +108,7 @@ export function GroupHero({ band, ...buttons }: HeadProps) {
   return (
     <>
       <div className="gr-top" ref={ref}><HeadButtons {...buttons} /></div>
-      <header className="gr-hero">
+      <header className={"gr-hero" + (band.coverUrl ? " gr-photo-on" : "")}>
         {band.coverUrl
           ? <GroupCover src={band.coverUrl} pos={band.coverPos} />
           : (
