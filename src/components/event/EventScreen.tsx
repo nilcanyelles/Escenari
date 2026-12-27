@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type MouseEventHandler } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import DiaTopActions from "@/components/DiaTopActions";
 import Icon from "@/components/Icon";
 import EventCallup from "@/components/event/EventCallup";
@@ -50,8 +50,29 @@ function isCalled({ concert: c, band, me, formations }: EventData): boolean {
   return !!me && !outOfCallup(c, band, formations.find((f) => f.id === c.formationId)?.slots)[me];
 }
 
-// On s'era en obrir el formulari (la pestanya i l'alçada), per tornar-hi en sortir-ne.
-let left: { id: string; tab: EventTab; y: number } | null = null;
+// On s'era en obrir el formulari, per tornar-hi en sortir-ne: la pestanya, l'alçada
+// i a quin punt de la pantalla hi havia el llapis que s'ha tocat.
+type Left = { id: string; tab: EventTab; y: number; at: string; name: string; top: number };
+let left: Left | null = null;
+const nameOf = (el: Element) => el.getAttribute("aria-label") || el.textContent || "";
+
+// Deixa el llapis tocat al mateix punt on era. El que s'acaba de desar pot fer moure
+// els apartats i arribar una mica més tard: s'hi queda uns segons, o fins que es toca
+// la pantalla. Un «Afegeix…» que ja s'ha omplert ara és el llapis del seu apartat.
+function returnTo(page: Element, body: Element, was: Left) {
+  const put = () => {
+    const all = was.at ? [...page.querySelectorAll(`a[href$="#${was.at}"]`)] : [], el = all.find((x) => nameOf(x) === was.name) || all[0];
+    page.scrollTo(0, el ? page.scrollTop + el.getBoundingClientRect().top - was.top : was.y);
+  };
+  const seen = new ResizeObserver(put), touches = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+  const stop = () => { window.clearTimeout(end); seen.disconnect(); touches.forEach((t) => window.removeEventListener(t, settle)); };
+  const settle = () => { if (left === was) left = null; stop(); };
+  const end = window.setTimeout(settle, 4000);
+  touches.forEach((t) => window.addEventListener(t, settle, { passive: true }));
+  put();
+  seen.observe(body);
+  return stop;
+}
 
 // «saved»: sense cobertura, la còpia que hi ha desada en aquest aparell (app/sense-cobertura).
 export default function EventScreen({ data, modal = false, clock, saved }: { data: EventData; modal?: boolean; clock?: number; saved?: { at: number; back: () => void } }) {
@@ -63,13 +84,18 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
 
   const mark = useRef<HTMLDivElement>(null), page = () => mark.current?.closest(".route-modal-overlay");
   useEffect(() => {
-    const was = left?.id === c.id ? left : null, hash = window.location.hash.slice(1) as EventTab;
-    left = null;
-    const first = tabs.includes(hash) ? hash : was && tabs.includes(was.tab) ? was.tab : null;
+    const hash = window.location.hash.slice(1) as EventTab;
+    const first = tabs.includes(hash) ? hash : left?.id === c.id && tabs.includes(left.tab) ? left.tab : null;
     if (first) setTab(first);
-    if (was?.y && first === was.tab) window.requestAnimationFrame(() => page()?.scrollTo(0, was.y));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // En tornar del formulari. Si s'hi havia entrat per un enllaç, aquesta pantalla no s'ha
+  // tret mai de sota: se sap perquè torna a ser la seva adreça.
+  const here = usePathname() === `${base}/concerts/${c.id}`;
+  useEffect(() => {
+    const on = page(), body = mark.current?.parentElement;
+    if (here && left?.id === c.id && on && body) return returnTo(on, body, left);
+  }, [here, c.id]);
 
   // La capçalera petita surt quan la gran ja ha marxat per dalt.
   const [stuck, setStuck] = useState(false);
@@ -119,10 +145,10 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
   const moments = useMemo(() => eventMoments(c), [c]);
   const called = isCalled(data);
   const list = `${base}/concerts`, form = `${list}/${c.id}/editar`, opening = { ...c, noMoney: !can.admin };
-  const leave = () => { left = { id: c.id, tab, y: page()?.scrollTop || 0 }; };
+  const leave = (el?: Element, at = "") => { left = { id: c.id, tab, y: page()?.scrollTop || 0, at, name: el ? nameOf(el) : "", top: el?.getBoundingClientRect().top || 0 }; };
   const edit: EventCtx["edit"] = (at) => {
     const href = at ? `${form}#${at}` : form, show = previewOnClick(href, opening);
-    return { href, onClick: (e) => { leave(); show(e); } };
+    return { href, onClick: (e) => { leave(e.currentTarget, at); show(e); } };
   };
   const ctx: EventCtx = { data, places, moments, now, attendance, answer, busy, called, saved: !!saved, fail, done, edit };
 
