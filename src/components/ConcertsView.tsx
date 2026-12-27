@@ -668,7 +668,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
       skipDefaults: true,
     });
     if (!created) return;
-    openEvent(router, `/concerts/${created.id}`, created);
+    openEvent(router, `/concerts/${created.id}/editar`, created);
   }
 
   async function discardDraftAndClose() {

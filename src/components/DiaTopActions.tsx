@@ -21,8 +21,8 @@ const KIND_FOR: Record<string, string> = { bolo: "per l'actuació", assaig: "per
 // "onInstagramClick", si es dona, substitueix l'obertura del modal del pòster.
 // "canWhatsApp": l'enllaç per confirmar l'assistència només el fan els admins.
 // "onEdit": si es pot editar el full de ruta, el llapis de dins del PDF hi porta.
-export default function DiaTopActions({ concert, band, iconBtnClass = "dia-top-icon-btn", onInstagramClick, showRouteSheet = true, canWhatsApp = true, onEdit }: {
-  concert: Concert; band: Band | null; iconBtnClass?: string; onInstagramClick?: () => void; showRouteSheet?: boolean; canWhatsApp?: boolean; onEdit?: () => void;
+export default function DiaTopActions({ concert, band, iconBtnClass, onInstagramClick, showRouteSheet = true, canWhatsApp = true, onEdit }: {
+  concert: Concert; band: Band | null; iconBtnClass: string; onInstagramClick?: () => void; showRouteSheet?: boolean; canWhatsApp?: boolean; onEdit?: () => void;
 }) {
   const [rsOpen, setRsOpen] = useState(false);
   const [posterOpen, setPosterOpen] = useState(false);
@@ -36,8 +36,10 @@ export default function DiaTopActions({ concert, band, iconBtnClass = "dia-top-i
     function onDocClick(e: MouseEvent) {
       if (shareWrapRef.current && !shareWrapRef.current.contains(e.target as Node)) setShareMenuOpen(false);
     }
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setShareMenuOpen(false); };
     document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
+    window.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("mousedown", onDocClick); window.removeEventListener("keydown", onKey); };
   }, [shareMenuOpen]);
 
   // Prepara el missatge per defecte i l'obre en un editor abans d'enviar-lo

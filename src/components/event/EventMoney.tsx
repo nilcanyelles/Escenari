@@ -162,7 +162,7 @@ export default function EventMoney({ ctx }: { ctx: EventCtx }) {
             </div>
           ))}
           {!people.length && <p className="es-text es-dim es-gap">Encara no hi ha ningú convocat per repartir.</p>}
-          {can.form && <Link href={`${data.base}/concerts/${c.id}/editar#facturacio`} className="es-btn wide es-gap" data-help="balanc-canvia"><Icon name="pencil" size={17} />Canvia caixet, comissió o imports</Link>}
+          {can.form && <Link {...ctx.edit("facturacio")} className="es-btn wide es-gap" data-help="balanc-canvia"><Icon name="pencil" size={17} />Canvia caixet, comissió o imports</Link>}
         </Box>
       </div>
     </div>

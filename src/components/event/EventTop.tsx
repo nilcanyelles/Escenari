@@ -9,7 +9,7 @@ import type { Concert } from "@/lib/types";
 // La capçalera de la pantalla d'un esdeveniment i les pestanyes. La mateixa
 // mentre es carrega (EventPreviewLayer), perquè res no es mogui en arribar.
 
-export type TopEvent = Pick<Concert, "bandName" | "status" | "date" | "time" | "city" | "venue" | "festaEntitat"> & { kind?: string; exactTime?: string };
+export type TopEvent = Pick<Concert, "bandName" | "date" | "time" | "city" | "venue" | "festaEntitat"> & { status: string; kind?: string; exactTime?: string };
 
 const weekday = (date: string) => { const [y, m, d] = date.split("-").map(Number); return new Date(y, m - 1, d).getDay(); };
 
@@ -47,6 +47,9 @@ export function EventTop({ e, today, back, tools, children }: { e: TopEvent; tod
   );
 }
 
+// Les marques de l'ajuda guiada (data-help) de cada pestanya.
+const helpOf: Record<EventTab, string> = { informacio: "esdeveniment-informacio", ubicacions: "esdeveniment-ubicacions", convocatoria: "esdeveniment-convocatoria", balanc: "esdeveniment-balanc" };
+
 // Les pestanyes, només amb icones: el nom surt en passar-hi el ratolí.
 // «news»: les que tenen alguna cosa per mirar, amb un punt.
 export function EventTabs({ tabs, current, onPick, news = {} }: { tabs: EventTab[]; current: EventTab; onPick?: (t: EventTab) => void; news?: Partial<Record<EventTab, string>> }) {
@@ -62,7 +65,7 @@ export function EventTabs({ tabs, current, onPick, news = {} }: { tabs: EventTab
       }}>
       {tabs.map((t) => (
         <button key={t} type="button" role="tab" id={"es-tab-" + t} aria-selected={t === current} aria-controls="es-panel" tabIndex={t === current ? 0 : -1}
-          aria-label={[EVENT_TABS[t].label, news[t]].filter(Boolean).join(", ")} title={[EVENT_TABS[t].label, news[t]].filter(Boolean).join(": ")} data-help={"esdeveniment-" + t} onClick={() => onPick?.(t)}>
+          aria-label={[EVENT_TABS[t].label, news[t]].filter(Boolean).join(", ")} title={[EVENT_TABS[t].label, news[t]].filter(Boolean).join(": ")} data-help={helpOf[t]} onClick={() => onPick?.(t)}>
           <Icon name={EVENT_TABS[t].icon} size={25} />{news[t] && <i className="es-dot" />}
         </button>
       ))}

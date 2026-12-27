@@ -31,7 +31,6 @@ export function splitExpenses(list: Transaction[], legacyAgencyAssumes: boolean)
 export type PayoutSummary = {
   amount: number;
   expenses: Record<ExpensePayer, number>;
-  expenseList: { id: string; label: string; amount: number; payer: ExpensePayer }[];
   totalExpenses: number;
   sharedNet: number;
   agencyPct: number;
@@ -104,10 +103,7 @@ export function computePayouts(
   }
   payouts[AGENCY_PAYOUT_NAME] = agencyAmt;
 
-  return {
-    amount, expenses, agencyPct, ...sums, payouts, saved,
-    expenseList: expenseTxs.map((t) => ({ id: t.id, label: t.category + (t.notes ? " — " + t.notes : ""), amount: t.amount, payer: expensePayer(t, legacy) })),
-  };
+  return { amount, expenses, agencyPct, ...sums, payouts, saved };
 }
 
 // El que li toca a una persona (pel nom, sense distingir accents), o null

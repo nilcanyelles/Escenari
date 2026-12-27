@@ -9,6 +9,7 @@ import { setLeaveGuard, clearLeaveGuard } from "@/lib/leave-guard";
 import { useRouter } from "next/navigation";
 import Dropdown from "@/components/Dropdown";
 import { CONCERT_TABS } from "@/lib/event-preview";
+import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
 import type { Band, Concert, CompanyInfo, ClientDetails, Contact, Formation } from "@/lib/types";
 import { formatCurrency, formatDate, formatDateFull, capitalize, statusColors, pad2, unavailText } from "@/lib/format";
 import { bandColor, personPhotoDataUri, instrumentsFor, splitInstruments } from "@/lib/tags";
@@ -288,7 +289,12 @@ export default function ConcertDetailView({
     if (created > 0) router.refresh();
   }
   const [rsPreviewOpen, setRsPreviewOpen] = useState(false);
-  const [tab, setTab] = useState<"info" | "assistencia" | "ruta" | "viatges" | "facturacio">("info");
+  const [tab, setTab] = useState<(typeof CONCERT_TABS)[number][0]>("info");
+  // «…/editar#ruta» l'obre per aquella pestanya.
+  useIsomorphicLayoutEffect(() => {
+    const asked = CONCERT_TABS.find(([k]) => k === window.location.hash.slice(1));
+    if (asked) setTab(asked[0]);
+  }, []);
   // Res no es desa sol: cada canvi (informació, assistència, convocatòria,
   // suplents) només queda apuntat aquí fins que es clica "Guarda" — vegeu
   // schedulePersist/saveNow.

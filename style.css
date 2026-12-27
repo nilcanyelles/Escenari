@@ -1057,9 +1057,8 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
   overscroll-behavior: none;
 }
 .modal.wide { width: 440px; }
-/* Finestra emergent d'una ruta interceptada (crear/editar un esdeveniment
-   des de la llista): el mateix contingut que la pàgina sencera, dins un
-   panell gran i desplaçable en comptes de navegar-hi. */
+/* Finestra d'una ruta interceptada (un esdeveniment o el seu formulari, oberts
+   des d'una altra pantalla de l'app): un panell gran i desplaçable a sobre. */
 .route-modal-overlay {
   position: fixed; inset: 0; background: var(--bg-deep); z-index: 45;
   display: flex; align-items: flex-start; justify-content: center;
@@ -2821,20 +2820,6 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
   white-space: nowrap;
 }
 
-/* Assistència de l'artista: opcions quan no pot venir */
-.attendance-wrap { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
-.attendance-no-options { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
-.attendance-publish-btn {
-  border: 1px dashed oklch(0.68 0.19 290 / 0.5);
-  background: transparent;
-  color: var(--accent-text);
-  font-size: 12px;
-  border-radius: 999px;
-  padding: 5px 12px;
-  cursor: pointer;
-  font-family: inherit;
-}
-.attendance-published { font-size: 12px; color: var(--green); }
 .apply-form { display: flex; gap: 8px; align-items: center; }
 
 /* ============ Formulari públic (/f/token) ============ */
@@ -4418,16 +4403,7 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
   gap: 14px;
   padding-bottom: 30px;
 }
-.dia-top { display: flex; justify-content: space-between; align-items: center; }
-.dia-top-right { display: flex; align-items: center; gap: 10px; }
 .dia-top-actions { display: flex; gap: 6px; }
-.dia-top-icon-btn {
-  all: unset; box-sizing: border-box; cursor: pointer;
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 30px; height: 30px; border-radius: 50%;
-  background: oklch(0.68 0.19 290 / 0.14); color: var(--accent-text);
-}
-.dia-top-icon-btn:active { background: oklch(0.68 0.19 290 / 0.24); }
 .dia-share-wrap { position: relative; }
 .dia-share-menu {
   position: absolute; top: calc(100% + 6px); right: 0; z-index: 41; min-width: 170px;
@@ -6170,8 +6146,8 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .band-rail-link .band-rail-avatar-all { font-size: 15px; }
 .band-chips a.band-chip { text-decoration: none; }
 
-/* ============ Fitxa de concert del músic ============ */
-.acd-info-rows, .acd-band-rows { display: flex; flex-direction: column; }
+/* ============ Estadístiques del músic ============ */
+.acd-band-rows { display: flex; flex-direction: column; }
 .acd-info-row {
   display: flex; align-items: center; justify-content: space-between; gap: 14px;
   padding: 9px 0;
@@ -6179,14 +6155,6 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
   font-size: 13.5px;
 }
 .acd-info-row:last-child { border-bottom: none; }
-.acd-rs-inline { max-height: 520px; overflow: auto; border: 1px solid var(--border-soft); border-radius: 12px; }
-.acd-payout { text-align: center; padding: 18px 0 8px; }
-.acd-payout-amount {
-  font-family: var(--font-display, 'Space Grotesk'), sans-serif;
-  font-size: 44px; font-weight: 700;
-  color: oklch(0.78 0.15 155);
-  margin-bottom: 8px;
-}
 .acd-month-bars { display: flex; gap: 8px; align-items: flex-end; height: 140px; }
 .acd-month-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 100%; }
 .acd-month-bar {
@@ -7194,14 +7162,6 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
 .subs-prefs-row { display: flex; gap: 12px; flex-wrap: wrap; }
 .subs-prefs-field { display: flex; flex-direction: column; gap: 4px; min-width: 200px; flex: 1; }
 .subs-prefs-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-
-/* ============ Fitxa del concert (músic): diners ============ */
-.acd-money { display: flex; flex-direction: column; gap: 16px; }
-.acd-money-block { display: flex; flex-direction: column; gap: 6px; }
-.acd-money-row { display: flex; align-items: center; gap: 10px; font-size: 13.5px; padding: 4px 0; border-bottom: 1px solid var(--border-soft); }
-.acd-money-row:last-child { border-bottom: none; }
-.acd-money-name { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 3px; }
-.acd-money-amt { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* ---------- /ia: CONNECTAR A CLAUDE I CHATGPT ---------- */
 .ia-url { display: flex; align-items: center; gap: 10px; }
@@ -9835,6 +9795,9 @@ button.pm-who { width: 100%; padding: 8px 10px; border: 0; border-radius: inheri
 .es-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .es-btns > * { flex: 1 1 auto; }
 .es-toast { position: fixed; z-index: 210; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 9px; width: max-content; max-width: calc(100vw - 28px); padding: 12px 16px; border-radius: 16px; background: var(--text); color: var(--bg); font-size: 14px; font-weight: 500; line-height: 1.35; }
+.es-missing { min-height: 90dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; }
+.es-missing > .ico { color: var(--accent-text); }
+.es-missing h1 { font-size: 21px; margin-bottom: 8px; }
 .es-mark { height: 0; scroll-margin-top: calc(54px + env(safe-area-inset-top)); }
 
 /* ---- Capçalera ---- */

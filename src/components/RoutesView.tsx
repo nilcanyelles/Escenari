@@ -14,7 +14,7 @@ import {
   assignTransportAction, createFromConcertsAction, createTourAction, deleteGroupingAction, renameGroupingAction, setRouteTourAction, setTripsPublishedAction,
 } from "@/app/(app)/rutes/actions";
 import { formatDate, formatDateShort } from "@/lib/format";
-import { showEventPreview } from "@/lib/event-preview";
+import { previewOnClick } from "@/lib/event-preview";
 import DeleteButton from "@/components/DeleteButton";
 import {
   compareConcerts, concertShortName, concertsOfTrips, findConcert, LEVEL_LABELS, levelFor, realDate, routeName, splitIntoRoutes,
@@ -196,7 +196,7 @@ export default function RoutesView({ bands, today, base = "", navApp }: { bands:
     return gigs.length > 0 && (
       <div className="route-stops">
         {gigs.map((c) => <Link key={c.id} href={`${base}/concerts/${c.id}`} className="route-stop"
-          onClick={(e) => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey) showEventPreview(`${base}/concerts/${c.id}`, { ...c, bandName: data.bandName, festaEntitat: c.title }); }}><span className="t-dim">{formatDateShort(c.date)}</span> {concertShortName(c)}</Link>)}
+          onClick={previewOnClick(`${base}/concerts/${c.id}`, { ...c, bandName: data.bandName, festaEntitat: c.title })}><span className="t-dim">{formatDateShort(c.date)}</span> {concertShortName(c)}</Link>)}
       </div>
     );
   }

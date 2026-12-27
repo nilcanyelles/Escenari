@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ComponentType } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Icon from "@/components/Icon";
 import Sheet from "@/components/Sheet";
@@ -178,7 +179,8 @@ export default function EventPlaces({ ctx }: { ctx: EventCtx }) {
       <div className="es-stack">
         <EventMap ctx={ctx} />
         {places.length > 0 && showTrips && <Places places={places} />}
-        {!places.length && <p className="es-note es-o3">Encara no hi ha cap lloc posat.</p>}
+        {!places.length && (data.can.form ? <Link {...ctx.edit("info")} className="es-fill es-o3"><Icon name="plus" size={17} />Afegeix el lloc</Link>
+          : <p className="es-note es-o3">Encara no hi ha cap lloc posat.</p>)}
       </div>
       <div className="es-stack">
         {!showTrips && places.length > 0 && <Places places={places} />}

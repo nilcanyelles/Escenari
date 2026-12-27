@@ -3,7 +3,8 @@
 import Link from "next/link";
 import BandLogo from "@/components/BandLogo";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
 import { NavIcon, type NavPage } from "@/lib/nav";
 import { bandPhotoDataUri } from "@/lib/tags";
 import type { HelpAccess } from "@/lib/help";
@@ -13,7 +14,6 @@ import { HelpButton, HelpDialog, HelpGuide } from "@/components/Help";
 import { SearchButton, SearchDialog } from "@/components/SearchDialog";
 import { showSoon, SoonToast } from "@/components/Soon";
 
-const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 export type ShellUser = {
   name: string;
@@ -85,7 +85,7 @@ export default function AppShell({
   // sota no s'ha de tornar a construir (ni animar) en obrir-la o tancar-la,
   // i així conserva els filtres i el lloc on eres.
   const pageKeyRef = useRef(pathname);
-  if (!pathname.startsWith(routeBase + "/concerts/") || pathname.endsWith("/dia")) pageKeyRef.current = pathname;
+  if (!pathname.startsWith(routeBase + "/concerts/")) pageKeyRef.current = pathname;
   const [, startTransition] = useTransition();
   const topnavRef = useRef<HTMLDivElement>(null);
   const [indicator, setIndicator] = useState<{ left: number; width: number; ready: boolean }>({ left: 0, width: 0, ready: false });

@@ -1,4 +1,3 @@
-import { notFound } from "next/navigation";
 import { ensureShareLinkForConcert } from "@/app/(app)/concerts/share-actions";
 import { getArtistBandsFull, getArtistConcertsFull } from "./artist-data";
 import { requireConcertAccess } from "./band-access";
@@ -25,8 +24,9 @@ import { getUnavailabilityTitlesOnDate } from "./unavailability";
 
 // Tot el que ensenya la pantalla d'un esdeveniment, per a qui la mira. La
 // mateixa per al gestor («base» buida) i per a l'àrea de músic: el que canvia
-// són els permisos, i el que cadascú no pot veure no surt d'aquí.
-export async function getEventData(id: string, base: "" | "/artista"): Promise<EventData> {
+// són els permisos, i el que cadascú no pot veure no surt d'aquí. Torna null si
+// l'esdeveniment no hi és, o si no és dels que veu.
+export async function getEventData(id: string, base: "" | "/artista"): Promise<EventData | null> {
   const profile = await (base ? requireArtist() : requireManager());
   const link = (await db().query(
     "select m.member_name from band_members m join concerts c on c.band_id = m.band_id where c.id=$1 and m.clerk_user_id=$2",
@@ -36,7 +36,7 @@ export async function getEventData(id: string, base: "" | "/artista"): Promise<E
 
   // El músic, només els esdeveniments que ja veu a la seva llista.
   const seen = base ? (await getArtistConcertsFull(profile.clerkUserId, { id }))[0] : await getConcertById(profile.workspaceId!, id);
-  if (!seen) notFound();
+  if (!seen) return null;
   const workspaceId: string = base ? (await db().query("select workspace_id from bands where id=$1", [seen.bandId])).rows[0]?.workspace_id : profile.workspaceId;
   const full = (await (base ? getArtistBandsFull(profile.clerkUserId) : getBands(workspaceId))).find((b) => b.id === seen.bandId) || null;
   const perms = base ? permsIn(full, me) : { ...ALL_PERMS };

@@ -55,10 +55,10 @@ const RIDER = {
 const State = ({ s }: { s?: { pill: string; text: string; icon: IconName } }) => s ? <span className={"es-pill " + s.pill}><Icon name={s.icon} size={14} />{s.text}</span> : null;
 
 export default function EventInfo({ ctx }: { ctx: EventCtx }) {
-  const { data, moments, now } = ctx, { concert: c, base, can } = data, kind = c.kind || "bolo", bolo = kind === "bolo";
+  const { data, moments, now, edit } = ctx, { concert: c, can } = data, kind = c.kind || "bolo", bolo = kind === "bolo";
   const info = eventInfo(c, data.navApp, data.today);
   const fill = (text: string, where: "info" | "ruta") => can.form
-    ? <Link key={text} href={`${base}/concerts/${c.id}/editar#${where}`} className="es-fill"><Icon name="plus" size={17} />{text}</Link> : null;
+    ? <Link key={text} {...edit(where)} className="es-fill"><Icon name="plus" size={17} />{text}</Link> : null;
   const eats = info.meals.length > 0, sleeps = !!info.hotel, tech = data.riders.length > 0 || !!info.counter || info.tech.length > 0;
   const gig = kind === "reunio" ? gigPlace(c, data.navApp) : null;
 

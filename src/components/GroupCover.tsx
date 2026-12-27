@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
 import { coverFocus, coverMotion, coverRoom, coverY, type CoverStep } from "@/lib/cover";
 
 // La foto de portada de l'Inici del grup. Es veu retallada, com l'han enquadrat,
@@ -9,7 +10,6 @@ import { coverFocus, coverMotion, coverRoom, coverY, type CoverStep } from "@/li
 // més llarga (--open) i la pàgina s'obre ja baixada aquest tros. Per sota del nom
 // la foto continua, cada cop més fluixa, fins al final de la fitxa d'Equip (--tail).
 
-const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 const ratios = new Map<string, number>(); // la forma de cada foto ja vista
 
 /** L'alçada de la capçalera de l'app que es vegi (la del mòbil o la de l'escriptori). */

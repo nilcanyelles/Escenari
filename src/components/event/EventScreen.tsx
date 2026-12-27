@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type MouseEventHandler } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import DiaTopActions from "@/components/DiaTopActions";
@@ -12,6 +12,7 @@ import EventPlaces from "@/components/event/EventPlaces";
 import { EventTabs, EventTop, eventLine } from "@/components/event/EventTop";
 import { setPersonCallupAction } from "@/app/(app)/concerts/actions";
 import { publishBackupSearchAction, setMyAttendanceAction } from "@/app/(artist)/actions";
+import { openEvent, previewOnClick } from "@/lib/event-preview";
 import { eventMoments, eventPlaces, eventTabs, eventTitle, nowAndNext, outOfCallup, placeForPhase, untilText, type EventData, type EventPlace, type EventTab, type Moment } from "@/lib/event-screen";
 
 // La pantalla per consultar un esdeveniment: la mateixa per a tothom, amb el
@@ -25,6 +26,7 @@ export type EventCtx = {
   attendance: Record<string, string>; answer: (name: string, value: Answer) => void; busy: string;
   called: boolean; // si qui mira està convocat
   fail: (text: string) => void; done: (text: string) => void; // avisos que marxen sols
+  edit: (at?: string) => { href: string; onClick: MouseEventHandler }; // l'enllaç al formulari, per la pestanya que toqui
 };
 
 // L'hora, al dia. "clock": una hora fixa, per fer proves.
@@ -112,16 +114,21 @@ export default function EventScreen({ data, modal = false, clock }: { data: Even
   const places = useMemo(() => eventPlaces(c, data.navApp), [c, data.navApp]);
   const moments = useMemo(() => eventMoments(c), [c]);
   const called = isCalled(data);
-  const ctx: EventCtx = { data, places, moments, now, attendance, answer, busy, called, fail, done };
+  const list = `${base}/concerts`, form = `${list}/${c.id}/editar`;
+  const leave = () => { left = { id: c.id, tab }; };
+  const edit: EventCtx["edit"] = (at) => {
+    const href = at ? `${form}#${at}` : form, show = previewOnClick(href, c);
+    return { href, onClick: (e) => { leave(); show(e); } };
+  };
+  const ctx: EventCtx = { data, places, moments, now, attendance, answer, busy, called, fail, done, edit };
 
-  const list = `${base}/concerts`;
   const back = modal
     ? <button type="button" className="es-round" aria-label="Torna" title="Torna" onClick={() => router.back()} data-help="esdeveniment-tornar"><Icon name="back" size={20} /></button>
     : <Link href={list} className="es-round" aria-label="Torna als esdeveniments" title="Torna als esdeveniments"><Icon name="back" size={20} /></Link>;
   const pencil = can.form && (
-    <Link href={`${list}/${c.id}/editar`} className="es-round main" aria-label="Edita" title="Edita" data-help="esdeveniment-edita" onClick={() => { left = { id: c.id, tab }; }}><Icon name="pencil" size={20} /></Link>
+    <Link {...edit()} className="es-round main" aria-label="Edita" title="Edita" data-help="esdeveniment-edita"><Icon name="pencil" size={20} /></Link>
   );
-  const share = (sheet: boolean) => <DiaTopActions concert={c} band={data.band} iconBtnClass="es-round" showRouteSheet={sheet} canWhatsApp={can.admin} onEdit={can.form ? () => { left = { id: c.id, tab }; router.push(`${list}/${c.id}/editar#ruta`); } : undefined} />;
+  const share = (sheet: boolean) => <DiaTopActions concert={c} band={data.band} iconBtnClass="es-round" showRouteSheet={sheet} canWhatsApp={can.admin} onEdit={can.form ? () => { leave(); openEvent(router, `${form}#ruta`, c); } : undefined} />;
   const soon = upNext(moments, places, c.date, now);
 
   return (

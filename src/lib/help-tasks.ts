@@ -15,6 +15,8 @@ const HOME = "/resum";
 
 const MENU = { text: "Prem la teva foto o les teves inicials, a dalt a la dreta.", help: "perfil-menu" };
 const OPEN_GIG = { text: "Obre el bolo: prem-ne la fila a la llista." };
+// El formulari del bolo, des de la seva pantalla.
+const EDIT_GIG = [OPEN_GIG, { text: "Prem el llapis, a dalt a la dreta («Edita»).", help: "esdeveniment-edita" }];
 const SAVE_GIG = [
   { text: "Per desar, prem la fletxa de tornar, a dalt a l'esquerra.", help: "bolo-tornar" },
   { text: "A «Vols desar els canvis?», prem «Sí».", help: "desar-si" },
@@ -550,7 +552,7 @@ const CONCERTS: HelpTask[] = [
     summary: "L'estat diu en quin punt és cada bolo. A la llista, cada toc a l'etiqueta el passa al següent; dins del bolo es tria del desplegable.",
     steps: [
       { text: "A la llista, prem l'etiqueta d'estat del bolo: cada toc el passa al següent.", help: "bolo-fila-estat" },
-      { text: "O obre el bolo i tria'l a «Estat», a dalt.", help: "bolo-estat" },
+      { text: "O obre el bolo, prem el llapis i tria'l a «Estat», a dalt.", help: "bolo-estat" },
     ],
   },
   {
@@ -589,7 +591,7 @@ const CONCERTS: HelpTask[] = [
     route: "/concerts",
     summary: "La convocatòria diu qui toca en un bolo. Tries la formació, marques qui hi va i l'envies al grup per WhatsApp o amb un enllaç, on cadascú confirma.",
     steps: [
-      OPEN_GIG,
+      ...EDIT_GIG,
       { text: "Prem la pestanya «Convocatòria».", help: "bolo-tab-convocatoria" },
       { text: "Si el grup té formacions, tria-la a «Formació». Toca una plaça per triar qui hi toca, o prem «Omple».", help: "bolo-formacio" },
       { text: "A «Músics» i a «Crew», prem una persona per veure què hi fa o treure-la de la convocatòria.", help: "bolo-musics" },
@@ -606,7 +608,7 @@ const CONCERTS: HelpTask[] = [
     route: "/concerts",
     summary: "Amb el llapis de la convocatòria canvies les places de la formació sense sortir del bolo. És la mateixa del grup: el canvi es veu a tots els bolos que la fan servir. Per fer-ne una de nova, obre el desplegable de la formació i prem «Nova formació».",
     steps: [
-      OPEN_GIG,
+      ...EDIT_GIG,
       { text: "Prem la pestanya «Convocatòria».", help: "bolo-tab-convocatoria" },
       { text: "Al costat del nom de la formació, prem el llapis («Edita la formació»).", help: "bolo-formacio-edita" },
       { text: "Afegeix, mou o treu instruments i prem «Desa».", help: "formacio-desa" },
@@ -622,9 +624,8 @@ const CONCERTS: HelpTask[] = [
     summary: "Qui té l'app confirma sol; per als altres, ho apuntes tu amb el ✓ o la ✕ al costat del seu nom.",
     steps: [
       OPEN_GIG,
-      { text: "Prem la pestanya «Convocatòria».", help: "bolo-tab-convocatoria" },
-      { text: "Al costat de cada persona, prem ✓ (disponible) o ✕ (no disponible). El rellotge vol dir que encara no ha respost.", help: "bolo-assistencia-resposta" },
-      ...SAVE_GIG,
+      { text: "Prem la pestanya «Convocatòria», la de les persones.", help: "esdeveniment-convocatoria" },
+      { text: "Al costat de cada persona, prem ✓ (disponible) o ✕ (no disponible). Es desa a l'acte.", help: "esdeveniment-resposta" },
     ],
   },
   {
@@ -637,11 +638,10 @@ const CONCERTS: HelpTask[] = [
     summary: "Quan algú no pot anar a un bolo, hi poses un suplent de confiança o publiques la cerca a la borsa de suplències d'Escenari, i acceptes qui s'hi presenti.",
     steps: [
       OPEN_GIG,
-      { text: "Prem la pestanya «Convocatòria».", help: "bolo-tab-convocatoria" },
-      { text: "Marca amb ✕ qui no hi pot anar.", help: "bolo-assistencia-resposta" },
+      { text: "Prem la pestanya «Convocatòria», la de les persones.", help: "esdeveniment-convocatoria" },
+      { text: "Marca amb ✕ qui no hi pot anar.", help: "esdeveniment-resposta" },
       { text: "A «Formació», toca la plaça de qui no ve i tria qui el cobreix, o escriu-ne el nom a «Assigna un suplent». Per a la crew, o si no hi ha cap formació triada, toca la persona.", help: "bolo-suplent-assignar" },
       { text: "Si no en tens cap, prem «Publica cerca».", help: "bolo-suplent-publica" },
-      ...SAVE_GIG,
     ],
   },
   {
@@ -653,7 +653,7 @@ const CONCERTS: HelpTask[] = [
     route: "/concerts",
     summary: "Eliminar un esdeveniment l'esborra amb la seva convocatòria i el seu full de ruta. Si només s'ha anul·lat, millor posa'l «cancel·lat»: així queda a l'historial.",
     steps: [
-      OPEN_GIG,
+      ...EDIT_GIG,
       { text: "A la pestanya «Informació», a baix de tot, prem «Eliminar bolo».", help: "bolo-eliminar" },
       { text: "Prem «Eliminar el bolo» per confirmar-ho.", help: "dialeg-confirma" },
     ],
@@ -667,7 +667,7 @@ const CONCERTS: HelpTask[] = [
     route: "/concerts",
     summary: "El formulari del promotor és un enllaç que envies a qui contracta el bolo: hi omple els horaris, el lloc, l'hospitalitat i el contacte, i tot va a parar a la fitxa i al full de ruta.",
     steps: [
-      OPEN_GIG,
+      ...EDIT_GIG,
       { text: "Baixa fins a «Formulari del promotor».", help: "bolo-promotor" },
       { text: "Prem «Crear enllaç».", help: "promotor-crea" },
       { text: "Copia l'enllaç o envia'l per WhatsApp o correu al promotor." },
@@ -687,7 +687,7 @@ const RUTES: HelpTask[] = [
     route: "/concerts",
     summary: "El full de ruta té tot el que cal saber el dia del bolo: lloc, horaris, hospitalitat, detalls tècnics i contactes. Es desa sol mentre l'omples.",
     steps: [
-      OPEN_GIG,
+      ...EDIT_GIG,
       { text: "Prem la pestanya «Full de ruta».", help: "bolo-tab-ruta" },
       { text: "A «Lloc», omple l'adreça, l'aparcament i les matrícules.", help: "ruta-lloc" },
       { text: "A «Horaris», afegeix les fases: sortida, prova de so, actuació…", help: "ruta-horaris" },
@@ -719,7 +719,7 @@ const RUTES: HelpTask[] = [
     route: "/concerts",
     summary: "Els camps de «Lloc», «Hospitalitat» i «Detalls tècnics» es poden canviar i desar com a predeterminats del grup: els bolos nous ja sortiran així. El que hi ha escrit no es copia.",
     steps: [
-      OPEN_GIG,
+      ...EDIT_GIG,
       { text: "Prem la pestanya «Full de ruta».", help: "bolo-tab-ruta" },
       { text: "Prem el llapis d'un apartat («Edita els camps»).", help: "ruta-camps-edita" },
       { text: "Afegeix, treu o reordena els camps i prem «Desa com a predeterminat».", help: "ruta-predeterminat" },
@@ -734,7 +734,7 @@ const RUTES: HelpTask[] = [
     route: "/concerts",
     summary: "A cada bolo pots programar l'anada i la tornada: vehicles, hora de sortida, qui va a cada cotxe i el mapa del trajecte.",
     steps: [
-      OPEN_GIG,
+      ...EDIT_GIG,
       { text: "Prem la pestanya «Desplaçaments».", help: "bolo-tab-desplacaments" },
       { text: "Prem «Programa el viatge».", help: "viatge-programa" },
       { text: "Tria el vehicle, l'hora de sortida i qui hi va, i desa." },
@@ -829,14 +829,15 @@ const DINERS: HelpTask[] = [
     section: "estadistiques",
     who: "manager",
     route: "/concerts",
-    summary: "Les despeses d'un bolo es resten del caixet abans de repartir-lo. Per a cadascuna dius qui la paga: l'agència, el grup, tots dos o tercers.",
+    summary: "Les despeses d'un bolo es resten del caixet abans de repartir-lo. Per a cadascuna dius qui la paga: l'agència, el grup, tots dos o tercers. Mentre l'escrius ja veus quant quedaria per repartir.",
     steps: [
       OPEN_GIG,
-      { text: "Prem la pestanya «Balanç econòmic».", help: "bolo-tab-balanc" },
+      { text: "Prem la pestanya del balanç (€).", help: "esdeveniment-balanc" },
+      { text: "Prem «Afegeix una despesa».", help: "despesa-nova" },
       { text: "Escriu el «Concepte».", help: "despesa-concepte" },
       { text: "Escriu l'«Import (€)».", help: "despesa-import" },
       { text: "A «Qui ho paga», tria «Agència», «Grup», «Tots dos» o «Tercers».", help: "despesa-qui" },
-      { text: "Prem «Afegeix la despesa».", help: "despesa-afegeix" },
+      { text: "Prem «Afegeix».", help: "despesa-afegeix" },
     ],
   },
   {
@@ -848,7 +849,7 @@ const DINERS: HelpTask[] = [
     route: "/concerts",
     summary: "El repartiment parteix el caixet (menys les despeses compartides) entre l'agència i els músics que hi van. Es pot fer a parts iguals o posar l'import o el percentatge de cadascú.",
     steps: [
-      OPEN_GIG,
+      ...EDIT_GIG,
       { text: "Prem la pestanya «Balanç econòmic».", help: "bolo-tab-balanc" },
       { text: "Ves a «Repartiment».", help: "bolo-repartiment" },
       { text: "Prem «A parts iguals», o escriu l'import o el percentatge de cadascú.", help: "repartiment-iguals" },
@@ -864,7 +865,7 @@ const DINERS: HelpTask[] = [
     route: "/concerts",
     summary: "El contracte surt amb les dades del bolo i clàusules ja redactades. Hi afegeixes les dades del client i l'envies en PDF o amb un enllaç. Està en beta i inclòs al pla Grup.",
     steps: [
-      OPEN_GIG,
+      ...EDIT_GIG,
       { text: "Prem la pestanya «Balanç econòmic».", help: "bolo-tab-balanc" },
       { text: "Ves a «Contracte» i omple la raó social, el CIF i l'adreça del client.", help: "bolo-contracte" },
       { text: "Prem «Previsualitza / PDF».", help: "contracte-pdf" },
@@ -978,11 +979,27 @@ const MUSIC: HelpTask[] = [
     section: "concerts",
     who: "artist",
     route: "/artista/concerts",
-    summary: "A cada bolo hi ha l'hora, el lloc (amb el mapa), qui hi va, el viatge i el que et toca cobrar. El «dia del bolo» ho junta tot en una pantalla de mòbil.",
+    summary: "A cada bolo hi ha els horaris, el lloc (amb el mapa i com anar-hi), qui hi va, els cotxes i el que et toca cobrar. El dia del bolo, a dalt surt el que toca a cada moment.",
     steps: [
       { text: "Obre el bolo: prem-ne la fila a la llista." },
-      { text: "Mira les pestanyes «Informació», «Assistència», «Viatges» i «El meu caixet».", help: "music-bolo-tabs" },
-      { text: "Prem la icona del mòbil per veure tot el dia del bolo en una pantalla.", help: "music-dia" },
+      { text: "A «Informació» hi ha els horaris, els contactes, el sopar i la setlist.", help: "esdeveniment-informacio" },
+      { text: "A «Ubicacions», el mapa, com anar a cada lloc i el teu viatge.", help: "esdeveniment-ubicacions" },
+      { text: "A «Convocatòria», qui hi va; a «Balanç» (€), el que et toca.", help: "esdeveniment-convocatoria" },
+    ],
+  },
+  {
+    id: "music-cotxe",
+    title: "Proposar un cotxe o apuntar-te al d'algú",
+    words: ["cotxe", "coche", "apuntar-me", "places", "conduir", "conduce", "transport", "viatge", "furgoneta", "compartir cotxe", "car", "carpool"],
+    section: "rutes",
+    who: "artist",
+    route: "/artista/concerts",
+    summary: "Si encara no tens com anar a un bolo, apunta't a un cotxe amb lloc o proposa el teu: tries els horaris, el punt de sortida i qui hi va.",
+    steps: [
+      { text: "Obre el bolo: prem-ne la fila a la llista." },
+      { text: "Prem la pestanya «Ubicacions», la del punt al mapa.", help: "esdeveniment-ubicacions" },
+      { text: "En un cotxe amb lloc, prem «M'hi apunto».", help: "cotxe-apunta" },
+      { text: "O prem «Proposa un cotxe» i segueix els passos.", help: "cotxe-proposa" },
     ],
   },
   {
@@ -1218,7 +1235,7 @@ const QUE: HelpTask[] = [
     section: "estadistiques",
     who: "manager",
     route: "/concerts",
-    summary: "El caixet és el que cobra el grup per un bolo, sense IVA. Al «Balanç econòmic» se li resten les despeses compartides i el que queda es reparteix entre l'agència i els músics que hi van.",
+    summary: "El caixet és el que cobra el grup per un bolo, sense IVA. Al balanç del bolo se li resten les despeses compartides i el que queda es reparteix entre l'agència i els músics que hi van.",
     steps: [],
   },
 ];

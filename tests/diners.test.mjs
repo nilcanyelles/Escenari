@@ -5,8 +5,7 @@ import assert from "node:assert/strict";
 import { actAs, freshDb, load } from "./support/app.mjs";
 
 const { getArtistBandsFull, getArtistConcertsFull } = await load("lib/artist-data.ts");
-const { default: FitxaContent } = await load("app/(artist)/artista/concerts/[id]/ArtistConcertDetailContent.tsx");
-const { default: DiaPage } = await load("app/(artist)/artista/concerts/[id]/dia/page.tsx");
+const { default: EventPage } = await load("components/event/EventPage.tsx");
 const { default: LlistaPage } = await load("app/(artist)/artista/concerts/page.tsx");
 const { default: AgendaPage } = await load("app/(artist)/artista/agenda/page.tsx");
 const { default: GrupPage } = await load("app/(artist)/artista/grup/page.tsx");
@@ -57,13 +56,11 @@ beforeEach(async () => {
 // Tot el que una pàgina envia al navegador: el que porten els components, sense dibuixar-los.
 const sent = (el) => JSON.stringify(el, (k, v) => (typeof v === "function" ? undefined : v));
 async function page(who, run) { actAs(who); return sent(await run()); }
-const params = Promise.resolve({ id: "c" });
 const PAGES = {
   "la llista": () => LlistaPage({ searchParams: Promise.resolve({}) }),
   "el calendari": () => AgendaPage(),
   "el grup": () => GrupPage(),
-  "la fitxa": () => FitxaContent({ id: "c" }),
-  "el dia del bolo": () => DiaPage({ params }),
+  "la fitxa": () => EventPage({ id: "c", base: "/artista" }),
 };
 
 test("sense «Dades econòmiques», a cap pàgina no hi arriba res més que la part pròpia", async () => {

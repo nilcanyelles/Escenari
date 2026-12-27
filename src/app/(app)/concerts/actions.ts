@@ -944,7 +944,6 @@ export async function setConvocatoriaAction(
     [JSON.stringify(attendance), JSON.stringify(substitutes), JSON.stringify(substituteConfirmed || {}), concertId, workspaceId]
   );
   revalidatePath(`/concerts/${concertId}`);
-  revalidatePath(`/concerts/${concertId}/dia`);
 }
 
 // La resposta d'una persona i qui la cobreix. Ho pot fer qui edita els
@@ -1020,7 +1019,6 @@ export async function setSetlistHighlightsAction(concertId: string, highlights: 
     [JSON.stringify(highlights), concertId, workspaceId]
   );
   revalidatePath(`/concerts/${concertId}`);
-  revalidatePath(`/concerts/${concertId}/dia`);
 }
 
 // Factura del client adjuntada a mà (PDF) — bloc "Client" de Despeses i

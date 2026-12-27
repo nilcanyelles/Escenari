@@ -6,6 +6,9 @@ import { actAs, freshDb, load } from "./support/app.mjs";
 
 const { getEventData } = await load("lib/event-data.ts");
 const { eventMoments, eventPlaces, eventTabs, eventTitle, nowAndNext, outOfCallup, placeForPhase } = await load("lib/event-screen.ts");
+const { default: EventPage } = await load("components/event/EventPage.tsx");
+const { default: ArtistForm } = await load("app/(artist)/artista/concerts/[id]/ArtistConcertDetailContent.tsx");
+const { cancelEventPreview, getEventPreview, showEventPreview, takeCancelledEvent } = await load("lib/event-preview.ts");
 const { applyCallup } = await load("lib/callup.ts");
 const { changeCallupAction } = await load("app/(app)/concerts/actions.ts");
 
@@ -53,13 +56,46 @@ test("cadascú rep només el que pot veure", async () => {
 });
 
 test("ningú de fora no hi entra, i un esdeveniment que no es veu a la llista tampoc no s'obre", async () => {
-  await assert.rejects(getting("gestor2"), /notFound/);
-  await assert.rejects(getting("gestor", "no-hi-es"), /notFound/);
+  assert.equal(await getting("gestor2"), null);
+  assert.equal(await getting("gestor", "no-hi-es"), null);
   await db.query("insert into profiles (clerk_user_id, role, name, username) values ('altri', 'artist', 'Altri', 'altri')");
-  await assert.rejects(getting("altri"), /notFound/);
+  assert.equal(await getting("altri"), null);
   await db.query("update concerts set convocatoria_excluded='{\"Prova res\":true}' where id='b'");
-  await assert.rejects(getting("res"), /notFound/, "si no hi està convocat i no veu tots els esdeveniments");
+  assert.equal(await getting("res"), null, "si no hi està convocat i no veu tots els esdeveniments");
   assert.equal((await getting("fora")).concert.id, "b", "amb «Veure tots els esdeveniments», sí");
+});
+
+test("un esdeveniment que no es veu ensenya un avís, no una pàgina d'error", async () => {
+  actAs("gestor");
+  const page = JSON.stringify(await EventPage({ id: "no-hi-es", base: "" }), (k, v) => (typeof v === "function" ? v.name : v));
+  assert.ok(page.includes("Missing") && !page.includes("EventScreen"));
+});
+
+test("el formulari, a l'àrea de músic, només s'obre a qui és admin del grup; els altres tornen a la pantalla", async () => {
+  for (const who of Object.keys(PERMS).filter((x) => x !== "admin")) { actAs(who); await assert.rejects(ArtistForm({ id: "b" }), /redirect \/artista\/concerts\/b$/, who); }
+  actAs("admin");
+  assert.equal((await ArtistForm({ id: "b" })).props.concert.amount, 1000);
+  await assert.rejects(ArtistForm({ id: "no-hi-es" }), /redirect/);
+});
+
+test("els enllaços antics i el formulari recarregat porten a la pantalla de l'esdeveniment", async () => {
+  const params = Promise.resolve({ id: "b" });
+  for (const last of ["dia", "editar"]) for (const [file, to] of [["app/(app)/concerts", "/concerts/b"], ["app/(artist)/artista/concerts", "/artista/concerts/b"]]) {
+    const { default: Page } = await load(`${file}/[id]/${last}/page.tsx`);
+    await assert.rejects(Page({ params }), (e) => e.message === "redirect " + to, `${file} ${last}`);
+  }
+});
+
+test("la finestra provisional sap a quina pestanya va, i si es tanca abans d'hora no s'obre res", () => {
+  globalThis.window = { location: { pathname: "/concerts/b" } };
+  try {
+    showEventPreview("/concerts/b/editar#ruta", { bandId: "g", bandName: "Grup", status: "pendent", date: "2031-05-10", time: "", city: "", venue: "", festaEntitat: "" });
+    const e = getEventPreview();
+    assert.deepEqual([e.href, e.tab, e.from], ["/concerts/b/editar", "ruta", "/concerts/b"]);
+    cancelEventPreview();
+    assert.equal(takeCancelledEvent("/concerts/b"), false);
+    assert.equal(takeCancelledEvent("/concerts/b/editar"), true);
+  } finally { delete globalThis.window; }
 });
 
 test("la convocatòria la canvia qui edita esdeveniments, i ningú més", async () => {
