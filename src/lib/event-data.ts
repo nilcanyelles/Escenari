@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { ensureShareLinkForConcert } from "@/app/(app)/concerts/share-actions";
 import { getArtistBandsFull, getArtistConcertsFull } from "./artist-data";
+import { requireConcertAccess } from "./band-access";
 import { requireArtist, requireManager } from "./current-user";
 import { getBands, getConcertById } from "./data";
 import { db } from "./db";
@@ -15,6 +16,8 @@ import { computePayouts, myPayout } from "./payouts";
 import { ALL_PERMS, permsIn } from "./perms";
 import { getTeamPhotosAndIg } from "./person-profile";
 import { getShareLinks } from "./share-data";
+import { carStarts, getBandTrips } from "./trips-data";
+import { tripsOf } from "./cars";
 import { getUnavailabilityTitlesOnDate } from "./unavailability";
 
 // Tot el que ensenya la pantalla d'un esdeveniment, per a qui la mira. La
@@ -53,6 +56,10 @@ export async function getEventData(id: string, base: "" | "/artista"): Promise<E
     bolo ? getTransactions(workspaceId, id) : [],
   ]);
 
+  // Els viatges, amb les mateixes regles de sempre (qui no edita, només els seus i publicats).
+  const all = band && concert.kind !== "reunio" ? await getBandTrips(band.id, { ...(await requireConcertAccess(id)), memberName: me }) : null;
+  const starts = all && band ? await carStarts(band.id, all.trips, me) : [];
+
   const unavail: Record<string, string> = {};
   if (perms.admin && linked.length) {
     const titles = await getUnavailabilityTitlesOnDate(linked.map((m) => m.clerkUserId), concert.date);
@@ -80,6 +87,7 @@ export async function getEventData(id: string, base: "" | "/artista"): Promise<E
     setlist: setlist ? { id: setlist.id, name: setlist.name, songs: setlist.songs.map((s) => s.title.trim()).filter(Boolean), token: setlist.publicToken } : null,
     setlists: perms.setlists ? setlists.map((s) => ({ id: s.id, name: s.name })) : [],
     shareLink: regidorLink ? { id: regidorLink.id, code: regidorLink.accessCode || "" } : null,
+    trips: all && tripsOf(all, id), starts,
     money: perms.finances ? money : null, mine: money && me ? myPayout(money.payouts, me) : null,
   };
 }

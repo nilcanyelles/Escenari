@@ -117,6 +117,12 @@ export type TripTransport = {
   // cada tram de carretera entre parades, si s'han calculat amb elles.
   stops?: TripStop[];
   legs?: number[];
+  // Un cotxe que ha proposat algú de la convocatòria (el seu nom): el pot canviar i
+  // eliminar, i un editor el confirma. "pair": el de l'altre sentit, si es va proposar
+  // per a l'anada i la tornada alhora.
+  proposedBy?: string;
+  confirmed?: boolean;
+  pair?: string;
 };
 
 // Una parada: per descansar (s'hi està uns minuts) o per recollir algú (es
@@ -149,6 +155,7 @@ export type Trip = {
   assignments: Record<string, string>;
   notes: string;
   published: boolean;
+  stamp?: string; // com eren els vehicles i qui hi anava en llegir-lo, per no trepitjar canvis d'altres
 };
 
 export type TripInput = Omit<Trip, "id"> & { id: string | null };
@@ -725,8 +732,10 @@ export function tripWarnings(t: Trip, concerts: TripConcert[], everyone: string[
   const gone = Object.keys(t.assignments).filter((n) => t.assignments[n] !== NOT_GOING && !people.some((p) => normalize(p) === normalize(n)));
   if (gone.length) out.push(`Ja no ${gone.length === 1 ? "està convocat" : "estan convocats"}: ${gone.join(", ")}.`);
 
-  // Anar a dormir, o cap al bolo següent, no és una altra tornada.
-  const twin = allTrips.some((o) => o.id !== t.id && (
+  // Anar a dormir, o cap al bolo següent, no és una altra tornada. Els cotxes que
+  // proposa la gent poden tenir el seu viatge a part.
+  const proposed = (o: Trip) => o.transports.length > 0 && o.transports.every((x) => x.proposedBy);
+  const twin = !proposed(t) && allTrips.some((o) => o.id !== t.id && !proposed(o) && (
     (isReturn(t) && isReturn(o) && o.fromConcertId === t.fromConcertId) || (t.toConcertId && o.toConcertId === t.toConcertId)));
   if (twin) out.push("Hi ha més d'un viatge d'anada o de tornada per al mateix esdeveniment.");
   return out;
@@ -854,6 +863,8 @@ export function cleanTransports(v: unknown, date: string): TripTransport[] {
       notes: str(x.notes, 1000),
       ...(own && Array.isArray(x.stops) && x.stops.length ? { stops: cleanStops(x.stops) } : {}),
       ...(km != null && Array.isArray(x.legs) && x.legs.length ? { legs: x.legs.slice(0, 21).map((n: unknown) => posInt(n, 100000) ?? 0) } : {}),
+      ...(str(x.proposedBy) ? { proposedBy: str(x.proposedBy), ...(x.confirmed === true ? { confirmed: true } : {}) } : {}),
+      ...(str(x.pair, 40) ? { pair: str(x.pair, 40) } : {}),
     });
   }
   return out;

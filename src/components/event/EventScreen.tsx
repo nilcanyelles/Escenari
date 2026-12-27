@@ -7,6 +7,7 @@ import DiaTopActions from "@/components/DiaTopActions";
 import Icon from "@/components/Icon";
 import EventCallup from "@/components/event/EventCallup";
 import EventInfo from "@/components/event/EventInfo";
+import EventPlaces from "@/components/event/EventPlaces";
 import { EventTabs, EventTop, eventLine } from "@/components/event/EventTop";
 import { setPersonCallupAction } from "@/app/(app)/concerts/actions";
 import { publishBackupSearchAction, setMyAttendanceAction } from "@/app/(artist)/actions";
@@ -22,7 +23,7 @@ export type EventCtx = {
   now: number | null; // null fins que hi ha rellotge (al servidor no se sap quina hora és per a qui mira)
   attendance: Record<string, string>; answer: (name: string, value: Answer) => void; busy: string;
   called: boolean; // si qui mira està convocat
-  fail: (text: string) => void;
+  fail: (text: string) => void; done: (text: string) => void; // avisos que marxen sols
 };
 
 // L'hora, al dia. "clock": una hora fixa, per fer proves.
@@ -84,13 +85,13 @@ export default function EventScreen({ data, modal = false, clock }: { data: Even
   const [attendance, setAttendance] = useState<Record<string, string>>(c.attendance || {});
   useEffect(() => setAttendance(c.attendance || {}), [c.attendance]);
   const [busy, setBusy] = useState("");
-  const [problem, setProblem] = useState("");
-  const fail = useCallback((text: string) => setProblem(text), []);
+  const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null);
+  const fail = useCallback((text: string) => setNote({ text, bad: true }), []), done = useCallback((text: string) => setNote({ text, bad: false }), []);
   useEffect(() => {
-    if (!problem) return;
-    const t = window.setTimeout(() => setProblem(""), 5000);
+    if (!note) return;
+    const t = window.setTimeout(() => setNote(null), note.bad ? 5000 : 3500);
     return () => window.clearTimeout(t);
-  }, [problem]);
+  }, [note]);
   const answer = async (name: string, value: Answer) => {
     if (busy) return;
     const before = attendance, next = { ...attendance };
@@ -110,7 +111,7 @@ export default function EventScreen({ data, modal = false, clock }: { data: Even
   const places = useMemo(() => eventPlaces(c, data.navApp), [c, data.navApp]);
   const moments = useMemo(() => eventMoments(c), [c]);
   const called = isCalled(data);
-  const ctx: EventCtx = { data, places, moments, now, attendance, answer, busy, called, fail };
+  const ctx: EventCtx = { data, places, moments, now, attendance, answer, busy, called, fail, done };
 
   const list = `${base}/concerts`;
   const back = modal
@@ -134,10 +135,11 @@ export default function EventScreen({ data, modal = false, clock }: { data: Even
       <div ref={mark} className="es-mark" />
       <div className="es-tabs-w"><EventTabs tabs={tabs} current={tab} onPick={pick} /></div>
       <div className="es-body" id="es-panel" role="tabpanel" aria-labelledby={"es-tab-" + tab}>
+        {tab === "ubicacions" && <EventPlaces ctx={ctx} />}
         {tab === "informacio" && <EventInfo ctx={ctx} />}
         {tab === "convocatoria" && <EventCallup ctx={ctx} />}
       </div>
-      {problem && <div className="es-toast" role="alert"><Icon name="alert" size={18} />{problem}</div>}
+      {note && <div className="es-toast" role={note.bad ? "alert" : "status"}><Icon name={note.bad ? "alert" : "check"} size={18} />{note.text}</div>}
     </div>
   );
 }

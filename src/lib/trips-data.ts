@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { db } from "./db";
 import type { BandAccess } from "./band-access";
 import { bandRoster } from "./roster";
@@ -9,7 +10,7 @@ import { mealOf, mealPins, mealsOffArrival, mealStops } from "./meals";
 import { defaultRouteSheet, isParkingItem, isPlaceItem, normalizeRouteSheet, venuePointOf, withLiveConcertStart, type RouteSheet, type RouteSheetDefaults } from "./route-sheet";
 import { geocodeCitiesCached, haversineKm, type LatLon } from "./geocode";
 import {
-  arrivalPoint, canSeeTrip, cityFactor, cleanPlace, routeVia, upgradeRoad, compareTrips, concertPeople, concertPlace, EMPTY_PLACE, isOwnVehicle, isVerified, meetingPoint, onlyCalled,
+  arrivalPoint, assignmentOf, canSeeTrip, cityFactor, cleanPlace, routeVia, upgradeRoad, compareTrips, concertPeople, concertPlace, EMPTY_PLACE, isOwnVehicle, isVerified, meetingPoint, onlyCalled,
   type BandTrips, type KmSource, type Trip, type TripConcert, type TripHotel, type TripPhase, type TripPlace, type TripSpot,
 } from "./trips";
 
@@ -18,6 +19,9 @@ function dateStr(d: Date | string): string {
   const p = (n: number) => String(n).padStart(2, "0");
   return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
 }
+
+// Com són els vehicles i qui hi va: si canvia, és que algú hi ha tocat mentrestant.
+export const tripStamp = (r: { transports: unknown; assignments: unknown }) => createHash("sha1").update(JSON.stringify([r.transports || [], r.assignments || {}])).digest("hex").slice(0, 16);
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function rowToTrip(r: any): Trip {
@@ -28,7 +32,7 @@ export function rowToTrip(r: any): Trip {
     departTime: r.depart_time, arriveTime: r.arrive_time,
     km: r.km ?? null, minutes: r.minutes ?? null, kmSource: (r.km_source || "") as KmSource, kmKey: r.km_key || "",
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    transports: (r.transports || []).map((x: any) => upgradeRoad(x)), assignments: r.assignments || {}, notes: r.notes, published: !!r.published,
+    transports: (r.transports || []).map((x: any) => upgradeRoad(x)), assignments: r.assignments || {}, notes: r.notes, published: !!r.published, stamp: tripStamp(r),
   };
 }
 
@@ -174,6 +178,20 @@ export async function getBandTrips(bandId: string, access: BandAccess): Promise<
     // La foto de perfil de cada persona del grup, per a les bombolles.
     photos: Object.fromEntries(people.map((n) => [n, team?.photosByName[normalize(n)] || ""]).filter(([, f]) => f)),
   };
+}
+
+// Punts de sortida que se suggereixen a qui proposa un cotxe: on assaja el grup i
+// d'on ha sortit ell mateix altres vegades. Mai d'on surten els altres.
+export async function carStarts(bandId: string, trips: Trip[], me: string): Promise<TripPlace[]> {
+  const { rows } = await db().query(
+    "select venue, address, city, route_sheet from concerts where band_id=$1 and kind='assaig' and coalesce(address, '') <> '' and date >= current_date - interval '12 months' order by date desc limit 40", [bandId]);
+  const out: TripPlace[] = [], add = (p: TripPlace) => { if (isVerified(p) && !out.some((o) => normalize(o.address) === normalize(p.address))) out.push({ name: p.name, address: p.address, city: p.city, lat: p.lat, lon: p.lon }); };
+  for (const r of rows) {
+    const at = venuePointOf({ address: r.address, routeSheet: r.route_sheet });
+    if (at) add({ name: r.venue || "Local d'assaig", address: r.address.trim(), city: r.city || "", lat: at.lat, lon: at.lon });
+  }
+  for (const t of me ? [...trips].reverse() : []) for (const x of t.transports) if (x.from && assignmentOf(t, me) === x.id && (!x.proposedBy || normalize(x.proposedBy) === normalize(me))) add(x.from);
+  return out.slice(0, 5);
 }
 
 // ---- Quilòmetres ----

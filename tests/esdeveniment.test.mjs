@@ -110,7 +110,7 @@ test("als assajos amb gent triada, tornar-hi algú és convidar-l'hi", async () 
 const concert = (over = {}) => ({ id: "x", date: "2031-05-10", time: "23:00", bandId: "g", bandName: "Grup", venue: "Plaça Inventada", city: "Vallserena", address: "", attendance: {}, substitutes: {}, routeSheet: {}, ...over });
 test("les pestanyes i el títol, segons el tipus", () => {
   assert.deepEqual(["bolo", "assaig", "reunio", "premsa", "altre", undefined].map((k) => eventTabs(k).join(" ")), [
-    "ubicacions informacio convocatoria balanc", "ubicacions informacio convocatoria", "informacio convocatoria", "ubicacions informacio convocatoria", "ubicacions informacio convocatoria", "ubicacions informacio convocatoria balanc"]);
+    "informacio ubicacions convocatoria balanc", "informacio ubicacions convocatoria", "informacio convocatoria", "informacio ubicacions convocatoria", "informacio ubicacions convocatoria", "informacio ubicacions convocatoria balanc"]);
   assert.equal(eventTitle(concert()).title, "Vallserena");
   assert.equal(eventTitle(concert({ festaEntitat: "Festa major" })).title, "Festa major");
 });
@@ -132,4 +132,10 @@ test("el que passa després de mitjanit va al final del dia", () => {
   assert.equal(at("2031-05-11T00:30:00")[0], "Actuació");
   assert.deepEqual(at("2031-05-09T19:20:00"), [undefined, undefined, false], "el dia abans, res");
   assert.equal(placeForPhase("Prova de so", eventPlaces(c, "google")).name, "Plaça Inventada");
+});
+
+test("el motiu de qui té el dia marcat com a no disponible", async () => {
+  const { unavailText } = await load("lib/format.ts");
+  assert.deepEqual(["Viatge", " Casament a Olot", "MRI", "", "A fora"].map(unavailText), [
+    "Marcat com a no disponible: viatge", "Marcat com a no disponible: casament a Olot", "Marcat com a no disponible: MRI", "Marcat com a no disponible", "Marcat com a no disponible: a fora"]);
 });

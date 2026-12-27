@@ -62,7 +62,17 @@ export async function freshDb() {
     catch (err) { throw new Error(`${file}: ${err.message}`); }
   }
   const query = async (sql, params) => { const r = await pg.query(sql, params); return { rows: r.rows, rowCount: r.affectedRows ?? r.rows.length }; };
-  globalThis._pgPool = { query, connect: async () => ({ query, release() {} }) };
+  // Només hi ha una connexió: qui en demana una per a tota una operació s'espera que
+  // l'anterior acabi, com faria el bloqueig de la base de dades de debò.
+  let turn = Promise.resolve();
+  const connect = async () => {
+    let release;
+    const before = turn;
+    turn = new Promise((r) => { release = r; });
+    await before;
+    return { query, release };
+  };
+  globalThis._pgPool = { query, connect };
   return { query, close: () => pg.close() };
 }
 

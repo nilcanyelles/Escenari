@@ -2,6 +2,7 @@ import type { IconName } from "@/components/Icon";
 import type { PlaceIcon } from "@/components/PlaceDot";
 import type { Band, Concert, Formation } from "./types";
 import type { BackupRequest } from "./group-data";
+import type { BandTrips, TripPlace } from "./trips";
 import type { PayoutSummary } from "./payouts";
 import type { RiderApproval } from "./material-types";
 import { excludedNames } from "./callup";
@@ -33,20 +34,22 @@ export type EventData = {
   riders: { id: string; name: string; token: string }[]; riderAnswer: RiderApproval["status"] | "";
   setlist: { id: string; name: string; songs: string[]; token: string } | null; setlists: { id: string; name: string }[];
   shareLink: { id: string; code: string } | null;
+  trips: BandTrips | null; // els viatges que pot veure, amb qui hi està convocat
+  starts: TripPlace[]; // punts de sortida per triar: llocs d'assaig i els seus; mai la casa de ningú més
   money: PayoutSummary | null; mine: number | null; // tot el repartiment, o només la seva part
 };
 
 export type EventTab = "ubicacions" | "informacio" | "convocatoria" | "balanc";
 export const EVENT_TABS: Record<EventTab, { label: string; icon: IconName }> = {
-  ubicacions: { label: "Ubicacions", icon: "pin" },
   informacio: { label: "Informació", icon: "info" },
+  ubicacions: { label: "Ubicacions", icon: "pin" },
   convocatoria: { label: "Convocatòria", icon: "users" },
   balanc: { label: "Balanç", icon: "euro" },
 };
 // Una reunió té un sol lloc, que va dins d'Informació; els diners són dels bolos.
 export function eventTabs(kind = "bolo"): EventTab[] {
-  return kind === "bolo" ? ["ubicacions", "informacio", "convocatoria", "balanc"]
-    : kind === "reunio" ? ["informacio", "convocatoria"] : ["ubicacions", "informacio", "convocatoria"];
+  return kind === "bolo" ? ["informacio", "ubicacions", "convocatoria", "balanc"]
+    : kind === "reunio" ? ["informacio", "convocatoria"] : ["informacio", "ubicacions", "convocatoria"];
 }
 
 // Els mateixos noms i colors que KIND_META (CalendariView), sense carregar aquell component.
