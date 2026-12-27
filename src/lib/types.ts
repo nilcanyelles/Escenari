@@ -133,6 +133,9 @@ export type Concert = {
   // músics a la formació" en comptes d'una llista plana sense estructura.
   formationId: string | null;
   formationAssignments: Record<string, string>;
+  // Què hi fa cadascú (nom -> funcions de la crew o, sense formació, instruments).
+  // Qui no hi surt fa tot el del seu perfil. Sense valor: aquí no s'ha carregat.
+  personRoles?: Record<string, string[]>;
   // Factura adjuntada a mà (PDF) — vegeu el bloc "Client" de Despeses i
   // facturació: no es genera, només es penja.
   clientInvoiceFileId: string | null;

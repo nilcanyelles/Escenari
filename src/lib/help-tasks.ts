@@ -592,7 +592,7 @@ const CONCERTS: HelpTask[] = [
       OPEN_GIG,
       { text: "Prem la pestanya «Convocatòria».", help: "bolo-tab-convocatoria" },
       { text: "Si el grup té formacions, tria-la a «Formació». Toca una plaça per triar qui hi toca, o prem «Omple».", help: "bolo-formacio" },
-      { text: "A «Músics», prem una persona per triar-ne l'instrument o treure-la de la convocatòria.", help: "bolo-musics" },
+      { text: "A «Músics» i a «Crew», prem una persona per marcar què hi farà (pot ser més d'una cosa) o treure-la de la convocatòria.", help: "bolo-musics" },
       { text: "Prem «Envia la convocatòria per WhatsApp» o «Copia l'enllaç de la convocatòria».", help: "convocatoria-whatsapp" },
       ...SAVE_GIG,
     ],

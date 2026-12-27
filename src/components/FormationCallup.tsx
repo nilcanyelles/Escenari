@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { createPortal } from "react-dom";
 import type { BackupPerson, Formation, FormationSlot, Person } from "@/lib/types";
 import { normalize } from "@/lib/text";
-import { instrumentsFor } from "@/lib/tags";
+import { instrumentsFor, splitInstruments } from "@/lib/tags";
 import { noOneLeft } from "@/lib/callup";
 import { instrumentIconKey } from "@/lib/instruments";
 import { CrewRoleSvg, crewRoleIconKey } from "@/lib/crewRoles";
@@ -93,7 +93,7 @@ export default function FormationCallup({ head, formation, assignments, members,
   const called = crew.filter((c) => !isOut(c.name));
   const spots: Spot[] = music
     ? slots.map((s) => { const person = (assignments[s.id] || "").trim(); return { id: s.id, what: s.instrument, label: slotLabel(slots, s), person, ...(person ? said(person) : { name: "Lliure", state: "free" as State }) }; })
-    : called.map((c) => ({ id: "crew:" + c.name, what: c.role || "Crew", label: c.role || "Crew", person: c.name, ...said(c.name) }));
+    : called.map((c) => ({ id: "crew:" + c.name, what: splitInstruments(c.role)[0] || "Crew", label: splitInstruments(c.role).join(", ") || "Crew", person: c.name, ...said(c.name) }));
 
   // La crew no té llocs desats: es reparteix sola en una fila o més.
   const crewSlots = useMemo<FormationSlot[]>(() => {
@@ -109,12 +109,15 @@ export default function FormationCallup({ head, formation, assignments, members,
   useEffect(() => { setSel(null); setHand(null); }, [formation.id, tab]);
   useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(""), 3500); return () => clearTimeout(t); }, [note]);
 
-  // Posa algú en una plaça. Si ja en tenia una altra, hi va qui hi havia aquí (si la toca).
-  function put(slotId: string, name: string) {
-    const next = { ...assignments }, old = (next[slotId] || "").trim(), was = slots.find((s) => next[s.id] && same(next[s.id], name));
+  // Posa algú en una plaça. Pot tenir-ne més d'una si són d'instruments diferents;
+  // si en canvia (l'arrossegues des de «from» o ja en té una del mateix instrument),
+  // a la que deixa hi va qui hi havia aquí (si la toca).
+  function put(slotId: string, name: string, from?: string | null) {
+    const next = { ...assignments }, old = (next[slotId] || "").trim(), mine = slots.filter((s) => next[s.id] && same(next[s.id], name));
+    const here = slots.find((s) => s.id === slotId), was = mine.find((s) => (from ? s.id === from : !!here && same(s.instrument, here.instrument)));
     setSel(null);
     setHand(null);
-    if (was?.id === slotId) return;
+    if (mine.some((s) => s.id === slotId)) return;
     if (was) { if (old && can(old, was.instrument)) next[was.id] = old; else delete next[was.id]; }
     next[slotId] = name;
     onAssign(next);
@@ -169,7 +172,7 @@ export default function FormationCallup({ head, formation, assignments, members,
       dragged.current = true; // el clic que ve de deixar-lo anar no compta
       setTimeout(() => { dragged.current = false; }, 80);
       const over = target(name, e.clientX, e.clientY), r = stage.current?.getBoundingClientRect();
-      if (over) put(over, name);
+      if (over) put(over, name, from);
       else if (from && r && (e.clientY > r.bottom || e.clientY < r.top || e.clientX > r.right || e.clientX < r.left)) empty(from);
     },
     onPointerCancel: () => { clearTimeout(drag.current?.timer); drag.current = null; setLive(null); },
@@ -190,7 +193,7 @@ export default function FormationCallup({ head, formation, assignments, members,
     setHand(hand === name ? null : name);
   }
 
-  const placeOf = (name: string) => slots.find((s) => assignments[s.id] && same(assignments[s.id], name));
+  const placesOf = (name: string) => slots.filter((s) => assignments[s.id] && same(assignments[s.id], name)), placeOf = (name: string) => placesOf(name)[0];
   const chosen = music ? spots.find((s) => s.id === sel) : undefined, open = slots.filter((s) => !(assignments[s.id] || "").trim());
   const RANK: Record<string, number> = { yes: 0, wait: 1, no: 3 };
   const subs = !!chosen && noOneLeft({ members }, chosen.what, slots, assignments, attendance);
@@ -201,7 +204,7 @@ export default function FormationCallup({ head, formation, assignments, members,
         ...(chosen.person ? [{ name: chosen.person, shown: chosen.name, now: true, state: chosen.state, sub: same(chosen.name, chosen.person) ? chosen.label : `Suplent de ${shortName(chosen.person)}`, rank: -1 }] : []),
         ...members.filter((m) => !same(m.name, chosen.person) && can(m.name, chosen.what)).map((m) => {
           const state: State = attendance[m.name] === "yes" ? "yes" : attendance[m.name] === "no" ? "no" : "wait", place = placeOf(m.name);
-          return { name: m.name, state, sub: place ? slotLabel(slots, place) : CAN_BE[state] || SAYS[state], rank: RANK[state] + (place ? 2.5 : 0) };
+          return { name: m.name, state, sub: place ? placesOf(m.name).map((s) => slotLabel(slots, s)).join(", ") : CAN_BE[state] || SAYS[state], rank: RANK[state] + (place ? 2.5 : 0) };
         }),
         // Els suplents, només quan del grup ja no queda ningú que el toqui.
         ...(!subs ? [] : backups).filter((b) => !placeOf(b.name) && b.instruments?.some((i) => same(i, chosen.what))).map((b) => ({ name: b.name, state: "sub" as State, sub: "Suplent", rank: 2 })),
@@ -288,7 +291,7 @@ export default function FormationCallup({ head, formation, assignments, members,
             </div>
           )}
           <div className="fc-legend">
-            {LEGEND.map(([k, one, more]) => { const n = spots.filter((s) => s.state === k).length; return n > 0 && <span key={k} className={"st-" + k}><Icon name={k === "wait" ? "clock" : MARK[k]} size={k === "wait" ? 14 : 13} />{n} {n === 1 ? one : more}</span>; })}
+            {LEGEND.map(([k, one, more]) => { const all = spots.filter((s) => s.state === k), n = k === "free" ? all.length : new Set(all.map((s) => normalize(s.name))).size; return n > 0 && <span key={k} className={"st-" + k}><Icon name={k === "wait" ? "clock" : MARK[k]} size={k === "wait" ? 14 : 13} />{n} {n === 1 ? one : more}</span>; })}
           </div>
         </div>
 

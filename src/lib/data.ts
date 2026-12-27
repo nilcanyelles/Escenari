@@ -75,6 +75,7 @@ function mapConcertRow(r: any): Concert {
     convocatoriaExcluded: r.convocatoria_excluded || {},
     formationId: r.formation_id || null,
     formationAssignments: r.formation_assignments || {},
+    personRoles: r.person_roles || undefined,
     clientInvoiceFileId: r.client_invoice_file_id || null,
     setlistHighlights: r.setlist_highlights || {},
     contact: normalizeContact(r.contact),

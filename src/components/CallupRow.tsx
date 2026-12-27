@@ -4,20 +4,25 @@ import { useLayoutEffect, useRef, useState } from "react";
 import Icon from "@/components/Icon";
 import Sheet from "@/components/Sheet";
 import { instrumentIconFor } from "@/lib/tags";
+import { CrewRoleSvg, crewRoleIconKey } from "@/lib/crewRoles";
 
 // La fila de cada persona de la convocatòria: els instruments en una sola línia
 // (al costat del nom; al mòbil, a sota) i, en prémer-la, el panell amb la resta.
 
 // "mine": la plaça que ocupa · "open": n'hi ha una de lliure · "": la té algú altre (by, amb el nom sencer).
-export type PersonInstrument = { name: string; slot: "mine" | "open" | ""; by?: string };
+// mark: no és cap plaça, només es marca si ho farà ("mine") o no ("open"). role: és una funció de la crew.
+// Se'n pot tenir més d'un de "mine".
+export type PersonInstrument = { name: string; slot: "mine" | "open" | ""; by?: string; mark?: boolean; role?: boolean };
+const Pic = ({ x, alt = "" }: { x: PersonInstrument; alt?: string }) =>
+  x.role ? <><CrewRoleSvg icon={crewRoleIconKey(x.name)} size={16} />{alt && <span className="sr-only">{alt}</span>}</> : <img src={instrumentIconFor(x.name)} alt={alt} />;
 
 // Amb "onPick", les places lliures i la que ocupa es trien prement l'instrument
 // a la fila mateixa; la resta de la fila obre el panell.
 function Chip({ x, named, onPick }: { x: PersonInstrument; named: boolean; onPick?: (instrument: string) => void }) {
   const cls = "cv-chip" + (x.slot ? " " + x.slot : "") + (named ? " named" : "");
-  const body = <><img src={instrumentIconFor(x.name)} alt={named ? "" : x.name} />{named && <span>{x.name}</span>}</>;
+  const body = <><Pic x={x} alt={named ? "" : x.name} />{named && <span>{x.name}</span>}</>;
   if (!onPick || !x.slot) return <span className={cls} title={x.name}>{body}</span>;
-  return <button type="button" className={cls} aria-pressed={x.slot === "mine"} title={`${x.name}: ${x.slot === "mine" ? "treu-la d'aquesta plaça" : "assigna-la a aquesta plaça"}`} onClick={() => onPick(x.name)}>{body}</button>;
+  return <button type="button" className={cls} aria-pressed={x.slot === "mine"} title={`${x.name}: ${x.mark ? (x.slot === "mine" ? "desmarca-ho" : "marca que ho farà en aquest bolo") : x.slot === "mine" ? "treu-la d'aquesta plaça" : "assigna-la a aquesta plaça"}`} onClick={() => onPick(x.name)}>{body}</button>;
 }
 
 // Els instruments, en una sola línia: amb nom si hi caben tots; si no, només la
@@ -54,29 +59,30 @@ export function InstrumentLine({ items, onPick }: { items: PersonInstrument[]; o
   );
 }
 
-// El panell de la persona: a quina plaça va i treure-la de la convocatòria.
+// El panell de la persona: a quines places va (o què hi farà) i treure-la de la
+// convocatòria. Si pot triar més d'una cosa, queda obert per marcar-ne més.
 export function PersonSheet({ name, role, instruments, formation, out, onInstrument, onToggleOut, onClose }: {
   name: string; role?: string; instruments: PersonInstrument[]; formation?: string; out: boolean;
   onInstrument: (instrument: string) => void; onToggleOut: () => void; onClose: () => void;
 }) {
-  const pick = (run: () => void) => () => { run(); onClose(); };
+  const marks = instruments.some((x) => x.mark);
   return (
-    <Sheet alone title={name} sub={role || formation} onClose={onClose}>
-      {formation ? (
+    <Sheet alone title={name} sub={marks ? "Marca què hi farà. Pot ser més d'una cosa." : role || formation} onClose={onClose}>
+      {formation || marks ? (
         <div className="cv-places">
           {instruments.map((x) => (
-            <button key={x.name} type="button" className="te-opt" aria-pressed={x.slot === "mine"} disabled={!x.slot} onClick={pick(() => onInstrument(x.name))}>
-              <span className="te-car-ic"><img src={instrumentIconFor(x.name)} alt="" /></span>
-              <span><b>{x.name}</b>{x.slot !== "mine" && <small>{x.slot === "open" ? "Plaça lliure" : `Assignat a ${x.by}`}</small>}</span>
+            <button key={x.name} type="button" className="te-opt" aria-pressed={x.slot === "mine"} disabled={!x.slot} onClick={() => { onInstrument(x.name); if (instruments.length < 2) onClose(); }}>
+              <span className="te-car-ic"><Pic x={x} /></span>
+              <span><b>{x.name}</b>{x.slot !== "mine" && !x.mark && <small>{x.slot === "open" ? "Plaça lliure" : `Assignat a ${x.by}`}</small>}</span>
               {x.slot === "mine" ? <Icon name="check" /> : x.slot === "open" && <span className="cv-plus" aria-hidden="true">+</span>}
             </button>
           ))}
           {instruments.length === 0 && <p className="t-dim">No toca cap instrument d'aquesta formació.</p>}
         </div>
       ) : instruments.length > 0 && (
-        <div className="cv-names">{instruments.map((x) => <span key={x.name} className="cv-chip named"><img src={instrumentIconFor(x.name)} alt="" /><span>{x.name}</span></span>)}</div>
+        <div className="cv-names">{instruments.map((x) => <span key={x.name} className="cv-chip named"><Pic x={x} /><span>{x.name}</span></span>)}</div>
       )}
-      <button type="button" className={"cv-out" + (out ? " back" : "")} onClick={pick(onToggleOut)}>
+      <button type="button" className={"cv-out" + (out ? " back" : "")} onClick={() => { onToggleOut(); onClose(); }}>
         <Icon name={out ? "refresh" : "trash"} />{out ? "Tornar a la convocatòria" : "Treure de la convocatòria"}
       </button>
     </Sheet>

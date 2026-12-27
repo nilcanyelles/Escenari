@@ -11,7 +11,7 @@ import Dropdown from "@/components/Dropdown";
 import { CONCERT_TABS } from "@/lib/event-preview";
 import type { Band, Concert, CompanyInfo, ClientDetails, Contact, Formation } from "@/lib/types";
 import { formatCurrency, formatDate, formatDateFull, capitalize, statusColors, pad2 } from "@/lib/format";
-import { bandColor, personPhotoDataUri, instrumentsFor } from "@/lib/tags";
+import { bandColor, personPhotoDataUri, instrumentsFor, splitInstruments } from "@/lib/tags";
 import { instrumentIconKey } from "@/lib/instruments";
 import { InstrumentIcon } from "@/components/InstrumentPicker";
 import FormationEditor from "@/components/FormationEditor";
@@ -26,13 +26,13 @@ import { setConcertRidersAction, acceptCounterRiderAction, deleteRiderApprovalAc
 import { sendApprovalEmailAction } from "@/app/a/actions";
 import RiderPicker from "@/components/RiderPicker";
 import { shareLinkStatus } from "@/lib/share-data";
-import { saveConcertAction, setVenuePointAction, savePayoutsAction, setConcertKindAction, setAgencyPctAction, repeatConcertAction, deleteConcertAction, searchVenuesAction, addressFromMapsLinkAction, searchVenuesGoogleAction, getPlaceDetailsAction } from "@/app/(app)/concerts/actions";
+import { saveConcertAction, setPersonRolesAction, setVenuePointAction, savePayoutsAction, setConcertKindAction, setAgencyPctAction, repeatConcertAction, deleteConcertAction, searchVenuesAction, addressFromMapsLinkAction, searchVenuesGoogleAction, getPlaceDetailsAction } from "@/app/(app)/concerts/actions";
 import { upsertClientDetailsAction } from "@/app/(app)/base-de-dades/actions";
 import { SHARE_SECTION_LABELS } from "@/lib/share-sections";
 import { CheckedAddressField, MapsCheckButton, TickCrossButtons, type RsSection } from "@/components/RouteSheetFields";
 import ConvocatoriaShare from "@/components/ConvocatoriaShare";
 import { publishBackupRequestAction, setBackupRequestStatusAction, respondBackupApplicationAction } from "@/app/(app)/grup/actions";
-import { calledPeople, callupCount, excludedAfterFormation, excludedNames, leftOut } from "@/lib/callup";
+import { calledPeople, callupCount, excludedAfterFormation, excludedNames, leftOut, markedOf } from "@/lib/callup";
 import { shareOut } from "@/lib/payouts";
 import { feeParts, feePercent } from "@/lib/fee-chart";
 import { numberText } from "@/lib/number-text";
@@ -327,6 +327,9 @@ export default function ConcertDetailView({
   const formations = !justSaved ? savedFormations : savedFormations.some((f) => f.id === justSaved.id) ? savedFormations.map((f) => (f.id === justSaved.id ? justSaved : f)) : [...savedFormations, justSaved];
   const [formationId, setFormationId] = useState<string | null>(concert.formationId || null);
   const [formationAssignments, setFormationAssignments] = useState<Record<string, string>>({ ...(concert.formationAssignments || {}) });
+  // Què hi fa cadascú: funcions de la crew i, sense formació, instruments.
+  const [personRoles, setPersonRoles] = useState<Record<string, string[]>>({ ...(concert.personRoles || {}) });
+  const rolesSaved = useRef(personRoles), canMark = concert.personRoles !== undefined;
   // Contacte principal d'aquest concert (organitzador/promotor).
   const [contact, setContact] = useState<Concert["contact"]>({ ...(concert.contact || { email: "", name: "", phone: "", company: "" }) });
   // Còpia en directe del full de ruta (el manté RouteSheetEditor, aquí només
@@ -379,7 +382,7 @@ export default function ConcertDetailView({
   const pendingSaveRef = useRef<{
     next: typeof cf; att: typeof attendance; subs: typeof substitutes; noSubs: typeof noSubstitute;
     excl: typeof convocatoriaExcluded; cont: typeof contact; subConfirmed: typeof substituteConfirmed;
-    fId: typeof formationId; fAssign: typeof formationAssignments;
+    fId: typeof formationId; fAssign: typeof formationAssignments; does: typeof personRoles;
   } | null>(null);
   const [dirty, setDirty] = useState(false);
   const [confirmBackOpen, setConfirmBackOpen] = useState(false);
@@ -554,7 +557,7 @@ export default function ConcertDetailView({
   const venueColor = bandColor("venue:" + (cf.venue || "?"));
   const sc = statusColors(cf.status);
 
-  const liveConcert: Concert = { ...concert, ...cf, amount: parseInt(cf.amount, 10) || 0, status: cf.status as Concert["status"], attendance: attendance as Concert["attendance"], substitutes, noSubstitute, convocatoriaExcluded, formationId, formationAssignments, contact, canAnnounce: cf.canAnnounce as Concert["canAnnounce"], ticketType: cf.ticketType as Concert["ticketType"], routeSheet: liveRs ?? concert.routeSheet };
+  const liveConcert: Concert = { ...concert, ...cf, amount: parseInt(cf.amount, 10) || 0, status: cf.status as Concert["status"], attendance: attendance as Concert["attendance"], substitutes, noSubstitute, convocatoriaExcluded, formationId, formationAssignments, personRoles, contact, canAnnounce: cf.canAnnounce as Concert["canAnnounce"], ticketType: cf.ticketType as Concert["ticketType"], routeSheet: liveRs ?? concert.routeSheet };
   // Amb el tipus triat ara mateix (pot ser que encara no hagi tornat del servidor).
   const info = infoCompletion({ ...liveConcert, kind: kind as Concert["kind"] }, { amountFilled: cf.amount.trim() !== "" });
   // Tot el bolo junt (Informació i Full de ruta), per a la barra de dalt. Es
@@ -603,9 +606,9 @@ export default function ConcertDetailView({
   // botó "Guarda" de la capçalera.
   function schedulePersist(
     next: typeof cf, att = attendance, subs = substitutes, noSubs = noSubstitute, excl = convocatoriaExcluded, cont = contact, subConfirmed = substituteConfirmed,
-    fId = formationId, fAssign = formationAssignments,
+    fId = formationId, fAssign = formationAssignments, does = personRoles,
   ) {
-    pendingSaveRef.current = { next, att, subs, noSubs, excl, cont, subConfirmed, fId, fAssign };
+    pendingSaveRef.current = { next, att, subs, noSubs, excl, cont, subConfirmed, fId, fAssign, does };
     setDirty(true);
   }
 
@@ -628,6 +631,7 @@ export default function ConcertDetailView({
         ticketType: p.next.ticketType as Concert["ticketType"],
         skipDefaults: true,
       });
+      if (p.does !== rolesSaved.current) { await setPersonRolesAction(concert.id, p.does); rolesSaved.current = p.does; }
       // Si no hi havia cap repartiment desat, no cal: el predeterminat ja surt
       // de qui està convocat.
       if (splitFollowsRef.current && splitSavedRef.current) await savePayoutsAction(concert.id, payouts);
@@ -825,19 +829,24 @@ export default function ConcertDetailView({
     return filled;
   }
   // Clicar l'instrument il·luminat d'un músic l'assigna a la primera plaça
-  // lliure d'aquell instrument (traient-lo abans de qualsevol altra plaça
-  // que ja tingués) — tornar a clicar-lo el treu de la formació.
+  // lliure d'aquell instrument, sense deixar les que ja tingui d'altres
+  // instruments — tornar a clicar-lo el treu d'aquella plaça.
   function assignSlot(instrument: string, personName: string) {
     const f = formationId ? formations.find((x) => x.id === formationId) : null;
     if (!f) return;
-    const next = { ...formationAssignments };
-    Object.keys(next).forEach((slotId) => { if (normalize(next[slotId]) === normalize(personName)) delete next[slotId]; });
-    const already = f.slots.some((s) => normalize(formationAssignments[s.id] || "") === normalize(personName) && s.instrument.toLowerCase() === instrument.toLowerCase());
-    if (!already) {
-      const openSlot = f.slots.find((s) => s.instrument.toLowerCase() === instrument.toLowerCase() && !next[s.id]);
-      if (openSlot) next[openSlot.id] = personName;
-    }
+    const next = { ...formationAssignments }, places = f.slots.filter((s) => s.instrument.toLowerCase() === instrument.toLowerCase());
+    const mine = places.filter((s) => normalize(next[s.id] || "") === normalize(personName)), open = places.find((s) => !next[s.id]);
+    if (mine.length) mine.forEach((s) => delete next[s.id]);
+    else if (open) next[open.id] = personName;
     commitFormation(formationId, next);
+  }
+  // Marca (o desmarca) una cosa que algú farà en aquest bolo; en pot fer més d'una.
+  function toggleDoes(name: string, what: string) {
+    const on = personRoles[name] || [], list = on.some((x) => normalize(x) === normalize(what)) ? on.filter((x) => normalize(x) !== normalize(what)) : [...on, what];
+    const next = { ...personRoles, [name]: list };
+    if (!list.length) delete next[name];
+    setPersonRoles(next);
+    schedulePersist(cf, attendance, substitutes, noSubstitute, convocatoriaExcluded, contact, substituteConfirmed, formationId, formationAssignments, next);
   }
   function setContactField(field: keyof Concert["contact"], v: string) {
     const next = { ...contact, [field]: v };
@@ -860,9 +869,9 @@ export default function ConcertDetailView({
   // suplent hi entra amb l'instrument/càrrec de qui substitueix.
   // Amb una formació, primer hi surt qui té plaça (vegeu calledPeople).
   const bandPersonInfo = useMemo(() => {
-    const list = calledPeople(band, { attendance, substitutes, convocatoriaExcluded }, activeSlots, formationAssignments);
+    const list = calledPeople(band, { attendance, substitutes, convocatoriaExcluded, personRoles }, activeSlots, formationAssignments);
     return { order: list.map((p) => p.name), roleLabelsByName: Object.fromEntries(list.map((p) => [p.name, p.roles])) as Record<string, string[]> };
-  }, [band, attendance, substitutes, convocatoriaExcluded, activeSlots, formationAssignments]);
+  }, [band, attendance, substitutes, convocatoriaExcluded, personRoles, activeSlots, formationAssignments]);
 
   const amountNum = parseInt(cf.amount, 10) || 0;
   // Base de la comissió de l'agència: el caixet menys les despeses
@@ -1145,8 +1154,17 @@ export default function ConcertDetailView({
     const wanted = new Set(activeFormation.slots.map((s) => s.instrument.toLowerCase()));
     return instrumentsFor(m).filter((i) => wanted.has(i.toLowerCase()));
   }
+  // Quan no hi ha places: d'entre el que fa algú, què s'ha marcat que hi farà. Si
+  // només fa una cosa, no cal marcar res.
+  function markItems(name: string, all: string[], role?: boolean): PersonInstrument[] {
+    const on = markedOf(name, all, personRoles), mark = canMark && all.length > 1 && !isOut(name);
+    return all.map((x) => ({ name: x, role, mark, slot: !mark ? "" : on.includes(x) ? "mine" : "open" }));
+  }
+  const crewItems = (m: (typeof crew)[number]) => markItems(m.name, splitInstruments(m.role), true);
+  const crewDoes = (m: (typeof crew)[number]) => markedOf(m.name, splitInstruments(m.role), personRoles).join(", ") || m.role || "";
   // Els instruments d'una persona i si hi té plaça, per a la fila i el panell.
   function personInstruments(m: (typeof members)[number]): PersonInstrument[] {
+    if (!activeFormation) return markItems(m.name, instrumentsFor(m));
     return shownInstruments(m).map((ins) => {
       const slots = (activeFormation?.slots || []).filter((s) => s.instrument.toLowerCase() === ins.toLowerCase());
       const mine = slots.some((s) => normalize(formationAssignments[s.id] || "") === normalize(m.name));
@@ -1415,7 +1433,7 @@ export default function ConcertDetailView({
             {activeFormation ? (
               <FormationCallup
                 head={formationSelect}
-                formation={activeFormation} assignments={formationAssignments} members={members} crew={crew} backups={backups}
+                formation={activeFormation} assignments={formationAssignments} members={members} crew={crew.map((c) => ({ ...c, role: crewDoes(c) }))} backups={backups}
                 attendance={attendance} substitutes={substitutes} substituteConfirmed={substituteConfirmed} isOut={isOut} shortName={callupName} counts={callup}
                 onAssign={(next) => commitFormation(formationId, next)} onFill={fillEmptySlots} onCrew={setPersonOpen} onBack={(name) => setExcludedFor(name, false)}
                 onEdit={band ? () => setFormationEdit({ f: activeFormation }) : undefined}
@@ -1437,10 +1455,11 @@ export default function ConcertDetailView({
         ) : (
           <div className="cd-fbox cd-attendance-list cd-att-table" data-help="bolo-musics">
             {sortedMembers.map((m) => attRow(m.name, (() => {
-              const items = personInstruments(m), inss = items.map((x) => x.name), mine = items.find((x) => x.slot === "mine");
+              const items = personInstruments(m), all = items.map((x) => x.name), mine = items.filter((x) => x.slot === "mine").map((x) => x.name);
+              const inss = mine.length && !activeFormation ? mine : all, pick = activeFormation ? assignSlot : (what: string, name: string) => toggleDoes(name, what);
               // De qui és fora només cal veure què toca si pot omplir una plaça.
               const show = items.length > 0 && (!isOut(m.name) || canFill(m));
-              return { search: { instruments: inss }, line: show && <InstrumentLine items={items} onPick={(ins) => assignSlot(ins, m.name)} />, about: mine ? mine.name : inss.join(", ") };
+              return { search: { instruments: inss }, line: show && <InstrumentLine items={items} onPick={(ins) => pick(ins, m.name)} />, about: (mine.length ? mine : all).join(", ") };
             })()))}
           </div>
         )}
@@ -1459,7 +1478,7 @@ export default function ConcertDetailView({
               {callupBadge(callup.crew)}
             </div>
             <div className="cd-fbox cd-attendance-list cd-att-table">
-              {sortedCrew.map((m) => attRow(m.name, { search: { role: m.role }, line: m.role && !isOut(m.name) && <span className="cv-line cv-role" title={m.role}>{m.role}</span>, about: m.role || "" }))}
+              {sortedCrew.map((m) => attRow(m.name, { search: { role: crewDoes(m) }, line: m.role && !isOut(m.name) && <InstrumentLine items={crewItems(m)} onPick={(what) => toggleDoes(m.name, what)} />, about: crewDoes(m) }))}
             </div>
           </section>
         )}
@@ -1467,8 +1486,8 @@ export default function ConcertDetailView({
         {(sheetMember || sheetCrew) && (
           <PersonSheet
             name={(sheetMember || sheetCrew)!.name} role={sheetCrew?.role} out={isOut((sheetMember || sheetCrew)!.name)}
-            instruments={sheetMember ? personInstruments(sheetMember) : []} formation={sheetMember && activeFormation ? activeFormation.name : undefined}
-            onInstrument={(ins) => assignSlot(ins, sheetMember!.name)} onToggleOut={() => setExcludedFor(personOpen!, !isOut(personOpen!))} onClose={() => setPersonOpen(null)}
+            instruments={sheetMember ? personInstruments(sheetMember) : crewItems(sheetCrew!).filter((x) => x.mark)} formation={sheetMember && activeFormation ? activeFormation.name : undefined}
+            onInstrument={(ins) => (sheetMember && activeFormation ? assignSlot(ins, sheetMember.name) : toggleDoes(personOpen!, ins))} onToggleOut={() => setExcludedFor(personOpen!, !isOut(personOpen!))} onClose={() => setPersonOpen(null)}
           />
         )}
 
