@@ -22,7 +22,8 @@ import type { Person } from "@/lib/types";
 
 // Convocatòria: qui ocupa cada plaça, què ha respost cadascú i el crew. Qui pot
 // editar esdeveniments ho canvia tot des d'aquí; la resta, només ho mira i hi
-// posa la seva resposta.
+// posa la seva resposta. El rellotge de qui encara no ha respost només surt a la
+// formació; a les files, no.
 
 const SAYS: Record<string, { pill: string; icon: IconName; text: string; many: string }> = {
   yes: { pill: "ok", icon: "check", text: "Disponible", many: "disponibles" }, wait: { pill: "wait", icon: "clock-hands", text: "Pendent", many: "pendents" }, no: { pill: "no", icon: "x", text: "No disponible", many: "no disponibles" },
@@ -115,11 +116,11 @@ export default function EventCallup({ ctx }: { ctx: EventCtx }) {
         {gone ? <button type="button" className="es-btn sm" title={`Torna ${name} a la convocatòria`} onClick={() => void change({ back: name })}><Icon name="refresh" size={15} />Torna-l&apos;hi</button>
           : edit || (mine && c.date >= data.today) ? (
             <span className="es-tc" role="group" aria-label={`Resposta de ${name}`} data-help={mine ? undefined : "esdeveniment-resposta"}>
-              {st === "wait" && <span className="es-pill wait dot" title="Pendent de respondre"><Icon name="clock-hands" size={12} /><span className="sr-only">Pendent de respondre</span></span>}
+              {st === "wait" && <span className="sr-only">Pendent de respondre</span>}
               <button type="button" className="y" disabled={!!busy} aria-pressed={st === "yes"} aria-label={`${name}, disponible`} title="Disponible" onClick={() => answer(name, st === "yes" ? null : "yes")}><Icon name="check" size={18} /></button>
               <button type="button" className="n" disabled={!!busy} aria-pressed={st === "no"} aria-label={`${name}, no disponible`} title="No disponible" onClick={() => answer(name, st === "no" ? null : "no")}><Icon name="x" size={18} /></button>
             </span>
-          ) : <span className={"es-pill " + s.pill}><Icon name={s.icon} size={13} />{s.text}</span>}
+          ) : <span className={"es-pill " + s.pill}>{st !== "wait" && <Icon name={s.icon} size={13} />}{s.text}</span>}
       </div>
     );
   }
@@ -157,7 +158,7 @@ export default function EventCallup({ ctx }: { ctx: EventCtx }) {
     <div className={stage ? "es-cols conv" : "es-stack"}>
       {stage && <div className={"es-stack" + (edit ? "" : " es-stay")}>{stage}</div>}
       <div className="es-stack">
-        {!formation && legend.length > 0 && <div className="es-legend">{legend.map(({ k, n }) => <span key={k} className={"st-" + k}><Icon name={k === "wait" ? "clock" : SAYS[k].icon} size={14} />{n} {n === 1 ? SAYS[k].text.toLowerCase() : SAYS[k].many}</span>)}</div>}
+        {!formation && legend.length > 0 && <div className="es-legend">{legend.map(({ k, n }) => <span key={k} className={"st-" + k}>{k !== "wait" && <Icon name={SAYS[k].icon} size={14} />}{n} {n === 1 ? SAYS[k].text.toLowerCase() : SAYS[k].many}</span>)}</div>}
         {(here.length > 0 || guests.length > 0) && (
           <Box icon="music" title="Músics" end={`${count.music.yes}/${count.music.total}`}>
             {here.map(row)}

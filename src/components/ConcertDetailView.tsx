@@ -1124,7 +1124,7 @@ export default function ConcertDetailView({
     return (
       <div key={name} className={"cd-att-row cv-row" + (excluded ? " att-excluded" : "")}>
         <img className="member-photo backup-photo" src={photo ? `/api/file/${photo}` : personPhotoDataUri(name)} alt="" />
-        {!excluded && att !== "yes" && att !== "no" && <i className="cv-wait" title="Pendent de respondre"><Icon name="clock-hands" size={10} /><span className="sr-only">Pendent de respondre</span></i>}
+        {!excluded && att !== "yes" && att !== "no" && <span className="sr-only">Pendent de respondre</span>}
         <span className="cv-name">
           <span className="cd-wide-only">{name}</span><span className="cd-narrow-only">{callupName(name)}</span>
           {linked && <VerifiedTick size={13} title={`Usuari d'Escenari: ${linked.email} — pot confirmar des de la seva app`} />}
