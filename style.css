@@ -1097,6 +1097,7 @@ body:has(.event-preview) { overflow: hidden; }
 .cf-confirm-message { font-size: 14px; color: var(--text); margin-bottom: 18px; }
 .cf-confirm-actions { justify-content: center; margin-top: 0; }
 .modal .cf-confirm-title:has(+ .cf-confirm-save) { margin-bottom: 18px; }
+.cf-confirm-save .btn-save { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
 .modal.band-edit-modal { width: 620px; max-width: 95vw; }
 .modal.narrow { width: 400px; }
 .modal.edit-profile-modal { width: 640px; max-width: 95vw; }
