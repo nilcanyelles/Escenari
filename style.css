@@ -7010,6 +7010,10 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
   background: rgba(6, 5, 12, 0.62); color: #fff; font-size: 11px; border-radius: 999px; padding: 4px 10px;
 }
 button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
+/* sempre-fosc: va damunt de la foto */
+.ga-cover-out { position: absolute; right: 10px; top: 10px; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: rgba(6, 5, 12, 0.72); color: #fff; cursor: pointer; }
+.ga-cover-out::after { content: ""; position: absolute; inset: -5px; }
+.ga-cover-out:hover { background: oklch(0.5 0.18 25); }
 
 /* ============ Enllaç de suplent (/s/token) ============ */
 .sub-event { background: var(--bg-card-2); border: 1px solid var(--border-soft); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 3px; margin-top: 6px; }

@@ -380,14 +380,14 @@ const GRUP: HelpTask[] = [
   {
     id: "grup-editar",
     title: "Canviar el nom, el logo, la portada o els colors del grup",
-    words: ["logo", "logotip", "portada", "foto del grup", "colors", "nom del grup", "aparenca", "etiquetes", "imatge", "editar grup"],
+    words: ["logo", "logotip", "portada", "foto del grup", "colors", "nom del grup", "aparenca", "etiquetes", "imatge", "editar grup", "eliminar foto de fons", "treure la portada"],
     section: "grup",
     who: "manager",
     route: "/grup",
     summary: "L'aparença del grup (nom, logo, portada, colors i etiquetes) surt a la seva pàgina, a la pàgina pública i a les imatges per compartir.",
     steps: [
       { text: "Prem «Edita el grup».", help: "grup-edita" },
-      { text: "Prem «Puja una portada» (o «Canvia la portada»).", help: "grup-portada" },
+      { text: "Prem «Puja una portada» (o «Canvia la portada»). Per treure la foto de fons, prem la paperera de la cantonada.", help: "grup-portada" },
       { text: "Prem el logo per pujar-ne un de nou.", help: "grup-logo" },
       { text: "Canvia el nom, els colors o les etiquetes i prem «Desa».", help: "grup-aparenca-desa" },
     ],

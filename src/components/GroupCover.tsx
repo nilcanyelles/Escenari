@@ -115,6 +115,23 @@ export default function GroupCover({ src, pos }: { src: string; pos?: string }) 
     };
   }, [src, pos, loaded]);
 
+  // Si s'elimina la foto sense sortir de l'Inici, la capçalera torna a la mida
+  // de sempre i la vista es queda on era.
+  const here = useRef(false);
+  useIsomorphicLayoutEffect(() => {
+    const hero = cover.current!.parentElement!;
+    here.current = true;
+    return () => {
+      here.current = false;
+      const open = opened.current, y = window.scrollY;
+      queueMicrotask(() => {
+        if (here.current || !hero.isConnected) return;
+        hero.style.removeProperty("--open");
+        if (open) window.scrollTo(0, Math.max(0, y - open));
+      });
+    };
+  }, []);
+
   return (
     <div ref={cover} className="gr-cover">
       <div className="gr-view"><div ref={photo} className="gr-photo" style={{ backgroundImage: `url(${src})`, backgroundPosition: pos || "50% 50%" }} /></div>

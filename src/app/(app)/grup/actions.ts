@@ -7,7 +7,7 @@ import { requireBandAccess } from "@/lib/band-access";
 import { normalize } from "@/lib/text";
 import { PERM_LABELS } from "@/lib/perms";
 import type { MemberPerms, Vehicle, SocialLinks, Person } from "@/lib/types";
-import { uploadFileBlob } from "@/lib/blob-storage";
+import { deleteFileBlob, uploadFileBlob } from "@/lib/blob-storage";
 import { instrumentsFor } from "@/lib/tags";
 
 export type BackupPerson = { name: string; instruments: string[]; phone: string; email: string; role?: string };
@@ -118,6 +118,31 @@ export async function uploadBandImageAction(formData: FormData): Promise<{ ok: b
   revalidatePath("/grup");
   revalidatePath("/agencia");
   return { ok: true, url };
+}
+
+// Treu la foto de fons (la portada) del grup i n'esborra el fitxer: l'Inici
+// torna a sortir amb els colors del grup.
+export async function removeBandCoverAction(bandId: string): Promise<{ ok: boolean; error?: string }> {
+  const { workspaceId } = await requireBandAccess(bandId, "admin");
+  const old = (await db().query(
+    `update bands b set cover_url='', cover_pos='50% 50%'
+     from (select id, cover_url from bands where id=$1 and workspace_id=$2 for update) o
+     where b.id=o.id returning o.cover_url`,
+    [bandId, workspaceId]
+  )).rows[0];
+  if (!old) return { ok: false, error: "Grup no trobat" };
+  const url: string = old.cover_url || "", fileId = url.match(/^\/api\/file\/([\w-]+)$/)?.[1];
+  if (fileId) {
+    // Només si és d'aquest grup i cap logo ni portada no la fa servir.
+    const file = (await db().query(
+      "delete from files where id=$1 and band_id=$2 and not exists (select 1 from bands where logo=$3 or cover_url=$3) returning blob_url",
+      [fileId, bandId, url]
+    )).rows[0];
+    if (file?.blob_url) await deleteFileBlob(file.blob_url).catch(() => { /* orfe al magatzem: la foto ja no surt enlloc */ });
+  }
+  revalidateGroup();
+  revalidatePath("/agencia");
+  return { ok: true };
 }
 
 export async function saveBandAppearanceAction(bandId: string, input: { name: string; color1: string; color2: string; tags: string[]; logoAspect?: string; coverPos?: string }) {
