@@ -9,7 +9,7 @@ import Icon, { type IconName } from "@/components/Icon";
 import SubstituteBox from "@/components/SubstituteBox";
 import VerifiedTick from "@/components/VerifiedTick";
 import { PersonSheet, type PersonInstrument } from "@/components/CallupRow";
-import { Box } from "@/components/event/EventInfo";
+import { Box, Pencil } from "@/components/event/EventInfo";
 import type { EventCtx } from "@/components/event/EventScreen";
 import { changeCallupAction, setPersonCallupAction } from "@/app/(app)/concerts/actions";
 import { publishBackupRequestAction, setBackupRequestStatusAction } from "@/app/(app)/grup/actions";
@@ -147,13 +147,14 @@ export default function EventCallup({ ctx }: { ctx: EventCtx }) {
 
   if (!members.length && !crew.length) return <p className="es-note">Aquest grup encara no té ningú a l&apos;equip.</p>;
   const pick = <FormationSelect value={state.formationId || ""} formations={formations} onChange={(id) => { if ((id || null) !== state.formationId) void change({ formation: id || null }); }} />;
+  const pencil = <Pencil ctx={ctx} at="assistencia/formacio" what="la formació" />;
   const stage: ReactNode = bolo && (formation ? (
-    <FormationCallup head={pick} formation={formation} assignments={assignments} members={members} crew={crew.map((m) => ({ ...m, role: crewDoes(m) }))} backups={backups}
+    <FormationCallup head={<>{pick}{pencil}</>} formation={formation} assignments={assignments} members={members} crew={crew.map((m) => ({ ...m, role: crewDoes(m) }))} backups={backups}
       attendance={attendance} substitutes={cover.substitutes} substituteConfirmed={cover.confirmed} isOut={isOut} shortName={shortName} counts={count} readOnly={!edit} me={me}
       onAssign={put} onFill={fill} onCrew={setOpen} onBack={(name) => void change({ back: name })} onCover={(name, sub) => void setSub(name, sub)}
       cover={(name) => { const m = members.find((x) => same(x.name, name)); return m && attendance[m.name] === "no" ? coverBox(m.name, false) : null; }} />
-  ) : edit && formations.length > 0 ? <Box icon="rows" title="Formació"><p className="es-text">Tria&apos;n una i assigna qui ocupa cada plaça.</p>{pick}</Box>
-    : can.form ? <Link {...ctx.edit("assistencia")} className="es-fill"><Icon name="plus" size={17} />Crea una formació</Link> : null);
+  ) : edit && formations.length > 0 ? <Box icon="rows" title="Formació" pencil={pencil}><p className="es-text">Tria&apos;n una i assigna qui ocupa cada plaça.</p>{pick}</Box>
+    : can.form ? <Link {...ctx.edit("assistencia/formacio")} className="es-fill"><Icon name="plus" size={17} />Crea una formació</Link> : null);
 
   return (<>
     <div className={stage ? "es-cols conv" : "es-stack"}>
@@ -161,12 +162,12 @@ export default function EventCallup({ ctx }: { ctx: EventCtx }) {
       <div className="es-stack">
         {!formation && legend.length > 0 && <div className="es-legend">{legend.map(({ k, n }) => <span key={k} className={"st-" + k}>{k !== "wait" && <Icon name={SAYS[k].icon} size={14} />}{n} {n === 1 ? SAYS[k].text.toLowerCase() : SAYS[k].many}</span>)}</div>}
         {(here.length > 0 || guests.length > 0) && (
-          <Box icon="music" title="Músics" end={`${count.music.yes}/${count.music.total}`}>
+          <Box icon="music" title="Músics" end={`${count.music.yes}/${count.music.total}`} pencil={<Pencil ctx={ctx} at="assistencia/musics" what="els músics" />}>
             {here.map(row)}
             {guests.map((g) => <div key={g.name + g.instrument} className="es-row"><img className="es-av" src={personPhotoDataUri(g.name)} alt="" /><div className="t"><b>{g.name}</b><small>{g.instrument}, suplent</small></div></div>)}
           </Box>
         )}
-        {tech.length > 0 && <Box icon="headphones" title="Crew" end={`${count.crew.yes}/${count.crew.total}`}>{tech.map(row)}</Box>}
+        {tech.length > 0 && <Box icon="headphones" title="Crew" end={`${count.crew.yes}/${count.crew.total}`} pencil={<Pencil ctx={ctx} at="assistencia/crew" what="la crew" />}>{tech.map(row)}</Box>}
         {edit && gone.length > 0 && (
           <Box icon="user" title="Fora de la convocatòria" end={gone.length}>
             {showOut && gone.map(row)}

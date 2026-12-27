@@ -10,6 +10,23 @@ export const CONCERT_TABS = [
   ["viatges", "Desplaçaments"], ["facturacio", "Balanç econòmic"],
 ] as const;
 
+// Els apartats del formulari on porta cada llapis de la pantalla de l'esdeveniment:
+// «…/editar#ruta/horaris» obre el Full de ruta amb només «Horaris» desplegat. El
+// nom és el títol de l'apartat, tal com surt al formulari (components/FoldTitle.tsx).
+export const FORM_PARTS = {
+  "info/general": "Informació general", "info/riders": "Riders",
+  "ruta/lloc": "Lloc", "ruta/horaris": "Horaris", "ruta/hospitalitat": "Hospitalitat", "ruta/tecnic": "Detalls tècnics", "ruta/contactes": "Contactes", "ruta/detalls": "Detalls",
+  "assistencia/formacio": "Formació", "assistencia/musics": "Músics", "assistencia/crew": "Crew",
+  "facturacio/despeses": "Despeses", "facturacio/repartiment": "Repartiment",
+} as const;
+export type FormPart = keyof typeof FORM_PARTS;
+
+// Què demana l'adreça del formulari: la pestanya i, si n'hi ha, l'apartat.
+export function formPlace(hash: string): { tab: string; part: string } {
+  const at = hash.replace(/^#/, "");
+  return { tab: at.split("/")[0], part: (FORM_PARTS as Record<string, string>)[at] || "" };
+}
+
 export type EventPreview = {
   bandId: string;
   bandName: string;
@@ -42,7 +59,7 @@ export function subscribeEventPreview(l: () => void) {
 export const getEventPreview = () => open;
 
 export function showEventPreview(to: string, e: EventPreview) {
-  const [href, tab = ""] = to.split("#");
+  const [href, at = ""] = to.split("#"), { tab } = formPlace(at);
   cancelled = "";
   set({
     href, tab, from: window.location.pathname,

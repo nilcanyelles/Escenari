@@ -685,7 +685,7 @@ const RUTES: HelpTask[] = [
     section: "rutes",
     who: "manager",
     route: "/concerts",
-    summary: "El full de ruta té tot el que cal saber el dia del bolo: lloc, horaris, hospitalitat, detalls tècnics i contactes. Es desa sol mentre l'omples.",
+    summary: "El full de ruta té tot el que cal saber el dia del bolo: lloc, horaris, hospitalitat, detalls tècnics i contactes. Es desa sol mentre l'omples. Per canviar una sola cosa, prem el llapis del seu apartat a la pantalla del bolo: s'obre només aquell.",
     steps: [
       ...EDIT_GIG,
       { text: "Prem la pestanya «Full de ruta».", help: "bolo-tab-ruta" },

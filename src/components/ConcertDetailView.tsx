@@ -1,14 +1,14 @@
 "use client";
 
 import EventHead from "@/components/EventHead";
-import FoldTitle from "@/components/FoldTitle";
+import FoldTitle, { OnlyOpen } from "@/components/FoldTitle";
 import Icon, { type IconName } from "@/components/Icon";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import SaveChangesDialog from "@/components/SaveChangesDialog";
 import { setLeaveGuard, clearLeaveGuard } from "@/lib/leave-guard";
 import { useRouter } from "next/navigation";
 import Dropdown from "@/components/Dropdown";
-import { CONCERT_TABS } from "@/lib/event-preview";
+import { CONCERT_TABS, formPlace } from "@/lib/event-preview";
 import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
 import type { Band, Concert, CompanyInfo, ClientDetails, Contact, Formation } from "@/lib/types";
 import { formatCurrency, formatDate, formatDateFull, capitalize, statusColors, pad2, unavailText } from "@/lib/format";
@@ -290,11 +290,21 @@ export default function ConcertDetailView({
   }
   const [rsPreviewOpen, setRsPreviewOpen] = useState(false);
   const [tab, setTab] = useState<(typeof CONCERT_TABS)[number][0]>("info");
-  // «…/editar#ruta» l'obre per aquella pestanya.
+  // «…/editar#ruta» l'obre per aquella pestanya; «…/editar#ruta/horaris», a més, amb
+  // només aquell apartat desplegat (el llapis de cada bloc, a la pantalla de l'esdeveniment).
+  const [only, setOnly] = useState<Set<string> | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   useIsomorphicLayoutEffect(() => {
-    const asked = CONCERT_TABS.find(([k]) => k === window.location.hash.slice(1));
+    const at = formPlace(window.location.hash), asked = CONCERT_TABS.find(([k]) => k === at.tab);
     if (asked) setTab(asked[0]);
+    if (at.part) setOnly(new Set([at.part]));
   }, []);
+  // Si queda avall i no hi cap sencer, s'hi baixa.
+  useEffect(() => {
+    if (!only) return;
+    const part = rootRef.current?.querySelector('.cd-fold-btn[aria-expanded="true"]')?.closest(".cd-fsec"), box = part?.getBoundingClientRect();
+    if (box && box.bottom > window.innerHeight && box.top > window.innerHeight * 0.35) part!.scrollIntoView();
+  }, [only]);
   // Res no es desa sol: cada canvi (informació, assistència, convocatòria,
   // suplents) només queda apuntat aquí fins que es clica "Guarda" — vegeu
   // schedulePersist/saveNow.
@@ -1152,7 +1162,8 @@ export default function ConcertDetailView({
   }
 
   return (
-    <div className="glow concert-detail" style={{ ["--band-accent" as string]: accent }}>
+    <OnlyOpen.Provider value={only}>
+    <div ref={rootRef} className="glow concert-detail" style={{ ["--band-accent" as string]: accent }}>
 
       {/* Capçalera */}
       <div className="cd-topbar">
@@ -1406,8 +1417,8 @@ export default function ConcertDetailView({
       </div>
       )}
 
-      {/* Viatges */}
-      {tab === "viatges" && <TripsPanel concertId={concert.id} base={base} people={kind === "bolo" ? bandPersonInfo.order : undefined} />}
+      {/* Viatges: un sol apartat, sempre desplegat encara que s'hi vingui d'un altre. */}
+      {tab === "viatges" && <OnlyOpen.Provider value={null}><TripsPanel concertId={concert.id} base={base} people={kind === "bolo" ? bandPersonInfo.order : undefined} /></OnlyOpen.Provider>}
 
       {/* Riders */}
       {tab === "info" && (
@@ -1715,5 +1726,6 @@ export default function ConcertDetailView({
         <RouteSheetPreview concert={concert} onClose={() => setRsPreviewOpen(false)} onEdit={() => setRsPreviewOpen(false)} />
       )}
     </div>
+    </OnlyOpen.Provider>
   );
 }

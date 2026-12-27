@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Icon from "@/components/Icon";
 import NumberField from "@/components/NumberField";
 import Sheet from "@/components/Sheet";
-import { Box } from "@/components/event/EventInfo";
+import { Box, Pencil } from "@/components/event/EventInfo";
 import type { EventCtx } from "@/components/event/EventScreen";
 import { acceptClaimAction, addExpenseAction, rejectClaimAction, removeExpenseAction, sendClaimAction, withdrawClaimAction } from "@/app/(app)/concerts/expense-actions";
 import { calledPeople } from "@/lib/callup";
@@ -20,7 +19,7 @@ import { normalize } from "@/lib/text";
 
 // Balanç: què queda per repartir, en què se'n va el caixet i qui cobra què. Des
 // d'aquí només s'hi apunten despeses; el caixet, la comissió i els imports de
-// cadascú es canvien al formulari. Sense «Dades econòmiques», només la part
+// cadascú es canvien al formulari, on porta el llapis de cada apartat. Sense «Dades econòmiques», només la part
 // pròpia i «He pagat jo».
 
 const eur = formatCurrency;
@@ -131,17 +130,17 @@ export default function EventMoney({ ctx }: { ctx: EventCtx }) {
       <div className="es-stack es-stay">
         <div className="es-sums es-o1">
           <div className="es-sum main">Queda per repartir entre el grup<span className="num tn">{eur(money.bandPool)}</span><small>El caixet, menys la comissió i les despeses</small></div>
-          <div className="es-sum">Caixet<span className="num tn">{eur(money.amount)}</span></div>
+          <div className="es-sum"><Pencil ctx={ctx} at="info/general" what="el caixet" />Caixet<span className="num tn">{eur(money.amount)}</span></div>
           <div className="es-sum">Despeses<span className="num tn">{eur(money.totalExpenses)}</span></div>
         </div>
         {waiting.length > 0 && <Box icon="receipt" title="He pagat jo" className="es-o2">{claimRows(waiting)}</Box>}
-        <Box icon="pie" title="Repartiment" className="es-o3">
+        <Box icon="pie" title="Repartiment" className="es-o3" pencil={<Pencil ctx={ctx} at="facturacio/repartiment" what="el repartiment" />}>
           <Donut rows={rows} fee={money.amount} whole={parts.whole} lit={lit} />
           {parts.over > 0 && <p className="es-warn" role="alert"><Icon name="alert" size={17} />La suma passa del caixet: hi ha {eur(parts.over)} de més.</p>}
         </Box>
       </div>
       <div className="es-stack">
-        <Box icon="receipt" title="Despeses" end={<span className="tn">{eur(money.totalExpenses)}</span>} className="es-o5">
+        <Box icon="receipt" title="Despeses" end={<span className="tn">{eur(money.totalExpenses)}</span>} className="es-o5" pencil={<Pencil ctx={ctx} at="facturacio/despeses" what="les despeses" />}>
           {expenses.map((x) => (
             <div key={x.id} className="es-row">
               <div className="t"><b>{x.title || "Despesa"}</b><small>{x.notes && `${x.notes}. `}{x.payer === "altre" ? `La paga ${x.third || "algú altre"}, no hi compta` : `La paga: ${EXPENSE_PAYER_LABELS[x.payer].toLowerCase()}`}</small></div>
@@ -152,7 +151,7 @@ export default function EventMoney({ ctx }: { ctx: EventCtx }) {
           {!expenses.length && <p className="es-text es-dim">Encara no hi ha cap despesa apuntada.</p>}
           <button type="button" className="es-btn main es-fab" data-help="despesa-nova" disabled={!!busy} onClick={() => setPanel({ kind: "add", draft: EMPTY })}><Icon name="plus" size={18} />Afegeix una despesa</button>
         </Box>
-        <Box icon="users" title="Qui cobra què" className="es-o4">
+        <Box icon="users" title="Qui cobra què" className="es-o4" pencil={<Pencil ctx={ctx} at="facturacio/repartiment" what="la comissió i què cobra cadascú" />}>
           {rows.map((r, i) => (
             <div key={r.id} className="es-pay-w">
               {r.group !== rows[i - 1]?.group && <div className="es-gr"><span>{r.group}</span><span className="tn">{eur(total(r.group))}</span></div>}
@@ -162,7 +161,6 @@ export default function EventMoney({ ctx }: { ctx: EventCtx }) {
             </div>
           ))}
           {!people.length && <p className="es-text es-dim es-gap">Encara no hi ha ningú convocat per repartir.</p>}
-          {can.form && <Link {...ctx.edit("facturacio")} className="es-btn wide es-gap" data-help="balanc-canvia"><Icon name="pencil" size={17} />Canvia caixet, comissió o imports</Link>}
         </Box>
       </div>
     </div>

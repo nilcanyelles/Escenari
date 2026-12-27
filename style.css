@@ -8198,7 +8198,7 @@ button.te-place:hover b { color: var(--accent-text); }
 .cd-tab-badge { margin-left: 6px; font-weight: 500; color: var(--text-faint); }
 .cd-tab-badge.done { color: oklch(0.74 0.2 310); font-weight: 700; }
 
-.cd-fsec { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.cd-fsec { display: flex; flex-direction: column; gap: 10px; min-width: 0; scroll-margin-top: calc(18px + env(safe-area-inset-top)); }
 .cd-fsec-title { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-faint); }
 .cd-fbox { background: var(--bg-panel); border: 1px solid oklch(1 0 0 / 0.09); border-radius: 12px; padding: 18px 20px; }
 .cd-fgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 16px; align-items: start; }
@@ -9813,6 +9813,14 @@ button.pm-who { width: 100%; padding: 8px 10px; border: 0; border-radius: inheri
 .es-saved-row .es-date { width: 52px; padding: 6px 0 7px; border-radius: 13px; } .es-saved-row .es-date strong { font-size: 22px; }
 .es-saved-row .t { flex: 1; min-width: 0; display: grid; gap: 1px; } .es-saved-row b { font-size: 15.5px; } .es-saved-row small { font-size: 13px; color: var(--text-dim); }
 .es-saved-row > .ico { color: var(--text-dim); }
+/* El llapis d'un apartat: petit i suau, amb una zona per tocar-lo més gran que el dibuix. */
+.es-pencil { position: relative; flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: var(--es-soft-2); color: var(--text-dim); }
+.es-pencil::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; }
+.es-pencil .ico, .es-box > h2 .es-pencil .ico { color: inherit; }
+.es-box > h2 .es-pencil { margin: -6px -4px -6px auto; } .es-box > h2 .end + .es-pencil { margin-left: 4px; }
+.es .fc-head .es-pencil { width: 40px; height: 40px; }
+.es-sum { position: relative; } .es-sum > .es-pencil { position: absolute; top: 7px; right: 7px; }
+@media (hover: hover) { .es-pencil:hover { background: var(--es-lilac); color: var(--accent-text); } }
 .es-mark { height: 0; scroll-margin-top: calc(54px + env(safe-area-inset-top)); }
 
 /* ---- Capçalera ---- */

@@ -1,17 +1,24 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
+import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
 
 // Què hi ha plegat, mentre l'app és oberta: en canviar de pestanya de la fitxa
 // i tornar-hi, cada apartat queda com l'has deixat.
 const folded = new Set<string>();
 
+// Quan s'hi ha entrat pel llapis d'un apartat: els que són desplegats. Al principi
+// només aquell; els altres s'obren i es pleguen com sempre, i no se'n recorda res
+// quan se surt.
+export const OnlyOpen = createContext<Set<string> | null>(null);
+
 function useFold(name: string): [boolean, () => void] {
-  const [open, setOpen] = useState(true);
-  useEffect(() => { setOpen(!folded.has(window.location.pathname + name)); }, [name]);
+  const only = useContext(OnlyOpen);
+  const [open, setOpen] = useState(!only || only.has(name));
+  useIsomorphicLayoutEffect(() => { setOpen(only ? only.has(name) : !folded.has(window.location.pathname + name)); }, [name, only]);
   return [open, () => {
-    const key = window.location.pathname + name;
-    if (open) folded.add(key); else folded.delete(key);
+    if (only) { if (open) only.delete(name); else only.add(name); }
+    else { const key = window.location.pathname + name; if (open) folded.add(key); else folded.delete(key); }
     setOpen(!open);
   }];
 }

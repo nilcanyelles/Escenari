@@ -12,7 +12,7 @@ import EventPlaces from "@/components/event/EventPlaces";
 import { EventTabs, EventTop, eventLine } from "@/components/event/EventTop";
 import { setPersonCallupAction } from "@/app/(app)/concerts/actions";
 import { publishBackupSearchAction, setMyAttendanceAction } from "@/app/(artist)/actions";
-import { openEvent, previewOnClick } from "@/lib/event-preview";
+import { openEvent, previewOnClick, type FormPart } from "@/lib/event-preview";
 import { MONTH_ABBR, daysBetween, today } from "@/lib/format";
 import { eventMoments, eventPlaces, eventTabs, eventTitle, nowAndNext, outOfCallup, placeForPhase, untilText, type EventData, type EventPlace, type EventTab, type Moment } from "@/lib/event-screen";
 
@@ -28,7 +28,7 @@ export type EventCtx = {
   called: boolean; // si qui mira està convocat
   saved: boolean; // la còpia desada en aquest aparell: només per mirar
   fail: (text: string) => void; done: (text: string) => void; // avisos que marxen sols
-  edit: (at?: string) => { href: string; onClick: MouseEventHandler }; // l'enllaç al formulari, per la pestanya que toqui
+  edit: (at?: FormPart) => { href: string; onClick: MouseEventHandler }; // l'enllaç al formulari, amb només aquell apartat desplegat
 };
 
 // L'hora, al dia. "clock": una hora fixa, per fer proves.
@@ -50,8 +50,8 @@ function isCalled({ concert: c, band, me, formations }: EventData): boolean {
   return !!me && !outOfCallup(c, band, formations.find((f) => f.id === c.formationId)?.slots)[me];
 }
 
-// La pestanya on s'era en obrir el formulari, per tornar-hi en sortir-ne.
-let left: { id: string; tab: EventTab } | null = null;
+// On s'era en obrir el formulari (la pestanya i l'alçada), per tornar-hi en sortir-ne.
+let left: { id: string; tab: EventTab; y: number } | null = null;
 
 // «saved»: sense cobertura, la còpia que hi ha desada en aquest aparell (app/sense-cobertura).
 export default function EventScreen({ data, modal = false, clock, saved }: { data: EventData; modal?: boolean; clock?: number; saved?: { at: number; back: () => void } }) {
@@ -61,16 +61,17 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
   const [tab, setTab] = useState<EventTab>(tabs[0]);
   const now = useNow(clock);
 
+  const mark = useRef<HTMLDivElement>(null), page = () => mark.current?.closest(".route-modal-overlay");
   useEffect(() => {
-    const kept = left?.id === c.id ? left.tab : null, hash = window.location.hash.slice(1) as EventTab;
+    const was = left?.id === c.id ? left : null, hash = window.location.hash.slice(1) as EventTab;
     left = null;
-    const first = tabs.includes(hash) ? hash : kept && tabs.includes(kept) ? kept : null;
+    const first = tabs.includes(hash) ? hash : was && tabs.includes(was.tab) ? was.tab : null;
     if (first) setTab(first);
+    if (was?.y && first === was.tab) window.requestAnimationFrame(() => page()?.scrollTo(0, was.y));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // La capçalera petita surt quan la gran ja ha marxat per dalt.
-  const mark = useRef<HTMLDivElement>(null);
   const [stuck, setStuck] = useState(false);
   useEffect(() => {
     const el = mark.current;
@@ -118,7 +119,7 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
   const moments = useMemo(() => eventMoments(c), [c]);
   const called = isCalled(data);
   const list = `${base}/concerts`, form = `${list}/${c.id}/editar`;
-  const leave = () => { left = { id: c.id, tab }; };
+  const leave = () => { left = { id: c.id, tab, y: page()?.scrollTop || 0 }; };
   const edit: EventCtx["edit"] = (at) => {
     const href = at ? `${form}#${at}` : form, show = previewOnClick(href, c);
     return { href, onClick: (e) => { leave(); show(e); } };

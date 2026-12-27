@@ -2,13 +2,14 @@
 // i com s'ordenen les fases i els llocs (tot amb gent i bolos inventats).
 import test, { before, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { actAs, freshDb, load } from "./support/app.mjs";
 
 const { getEventData } = await load("lib/event-data.ts");
 const { eventMoments, eventPlaces, eventTabs, eventTitle, nowAndNext, outOfCallup, placeForPhase } = await load("lib/event-screen.ts");
 const { default: EventPage } = await load("components/event/EventPage.tsx");
 const { default: ArtistForm } = await load("app/(artist)/artista/concerts/[id]/ArtistConcertDetailContent.tsx");
-const { cancelEventPreview, getEventPreview, showEventPreview, takeCancelledEvent } = await load("lib/event-preview.ts");
+const { CONCERT_TABS, FORM_PARTS, cancelEventPreview, formPlace, getEventPreview, showEventPreview, takeCancelledEvent } = await load("lib/event-preview.ts");
 const { applyCallup } = await load("lib/callup.ts");
 const { changeCallupAction } = await load("app/(app)/concerts/actions.ts");
 
@@ -92,10 +93,23 @@ test("la finestra provisional sap a quina pestanya va, i si es tanca abans d'hor
     showEventPreview("/concerts/b/editar#ruta", { bandId: "g", bandName: "Grup", status: "pendent", date: "2031-05-10", time: "", city: "", venue: "", festaEntitat: "" });
     const e = getEventPreview();
     assert.deepEqual([e.href, e.tab, e.from], ["/concerts/b/editar", "ruta", "/concerts/b"]);
+    showEventPreview("/concerts/b/editar#assistencia/crew", { ...e, kind: "bolo" });
+    assert.deepEqual([getEventPreview().href, getEventPreview().tab], ["/concerts/b/editar", "assistencia"]);
     cancelEventPreview();
     assert.equal(takeCancelledEvent("/concerts/b"), false);
     assert.equal(takeCancelledEvent("/concerts/b/editar"), true);
   } finally { delete globalThis.window; }
+});
+
+test("cada llapis porta a un apartat que el formulari té de debò, a la seva pestanya", async () => {
+  const src = (f) => readFile(new URL(`../src/components/${f}`, import.meta.url), "utf8");
+  const form = await src("ConcertDetailView.tsx") + await src("RouteSheetEditor.tsx");
+  for (const [at, title] of Object.entries(FORM_PARTS)) {
+    assert.ok(form.includes(`<FoldTitle>${title}</FoldTitle>`) || form.includes(`title: "${title}"`) || form.includes(`<FoldBar title="${title}"`), `«${title}» no és cap apartat del formulari`);
+    assert.deepEqual(formPlace("#" + at), { tab: at.split("/")[0], part: title });
+    assert.ok(CONCERT_TABS.some(([k]) => k === at.split("/")[0]), at);
+  }
+  assert.deepEqual([formPlace("#ruta"), formPlace(""), formPlace("#ruta/res")], [{ tab: "ruta", part: "" }, { tab: "", part: "" }, { tab: "ruta", part: "" }], "sense apartat, tot com sempre");
 });
 
 test("la convocatòria la canvia qui edita esdeveniments, i ningú més", async () => {
