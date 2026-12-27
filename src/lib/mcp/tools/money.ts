@@ -1,8 +1,8 @@
 import "server-only";
 
 // Diners d'un bolo: get_event_money (lectura) i add_event_money (canvi), a
-// través de saveTransactionAction (estadistiques/finance-actions.ts). Només
-// per al gestor o un admin del grup, com a l'app.
+// través de saveTransactionAction (estadistiques/finance-actions.ts). Per al
+// gestor, els admins del grup i qui hi té «Dades econòmiques», com a l'app.
 
 import * as z from "zod";
 import type { McpServer } from "@modelcontextprotocol/server";
@@ -24,7 +24,7 @@ function toDateStr(d: Date | string): string {
 async function requireMoney(eventIdValue: string): Promise<{ e: EventRow; g: GroupAccess }> {
   const profile = await requireProfile();
   const { event: e, group: g } = await eventFor(profile, eventIdValue);
-  if (!can.money(g)) throw new ToolMessage(`The money of ${g.name}'s events is for the manager or the group's Admin only.`);
+  if (!can.seeMoney(g)) throw new ToolMessage(`The money of ${g.name}'s events is only for the manager, the group's Admins and whoever has its «Dades econòmiques» permission.`);
   return { e, g };
 }
 
@@ -59,7 +59,7 @@ function register(server: McpServer): void {
   server.registerTool("get_event_money", {
     title: "Get a gig's money",
     description: "A gig's fee, whether it was paid, and its expense and income lines (category, amount, date, who bears it, notes), " +
-      "with totals. For the manager or the group's Admin.",
+      "with totals. For the manager, the group's Admins and whoever has its «Dades econòmiques» permission.",
     inputSchema: z.object({ event_id: eventId }),
     annotations: READ,
   }, guard<{ event_id: string }>("get_event_money", async ({ event_id }, userId) => {
@@ -94,7 +94,8 @@ function register(server: McpServer): void {
   server.registerTool("add_event_money", {
     title: "Add an expense or income to a gig",
     description: "Record an expense (transport, equipment, food, rehearsal space, a musician's pay, promotion, other) or extra " +
-      "income (tips, merch, grant…) against a gig, with who bears an expense. For the manager or the group's Admin.",
+      "income (tips, merch, grant…) against a gig, with who bears an expense. For the manager or the group's Admin; whoever has " +
+      "its «Dades econòmiques» permission can add expenses only.",
     inputSchema: addArgs,
     annotations: WRITE_ADD,
   }, guard<AddArgs>("add_event_money", async (args, userId) => writeFlow({
@@ -103,6 +104,8 @@ function register(server: McpServer): void {
       const { e, g } = await requireMoney(a.event_id);
       const errors: string[] = [];
       const warnings: string[] = [];
+      if (!can.money(g) && a.kind === "income") errors.push("Adding income needs the manager or the group's Admin permission.");
+      if (!can.money(g) && a.member) errors.push("Tying an expense to a person needs the manager or the group's Admin permission: say who in notes instead.");
       // Com a la fitxa del bolo, la categoria és text lliure: si coincideix amb una de les habituals, s'escriu com aquella.
       const category = categoryFor(a.kind, a.category) ?? a.category.trim();
       if (a.kind === "income" && a.paid_by) errors.push("paid_by is for expenses only.");
@@ -135,6 +138,6 @@ function register(server: McpServer): void {
 
 export const money: ToolDomain = {
   name: "money",
-  instructions: "Amounts are whole euros. Money is only for the manager or a group Admin; others get a refusal.",
+  instructions: "Amounts are whole euros. Money is for the manager, the group Admins and whoever has «Dades econòmiques», who sees it and adds expenses; others get a refusal.",
   register,
 };
