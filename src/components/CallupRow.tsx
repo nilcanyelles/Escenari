@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import Icon from "@/components/Icon";
 import Sheet from "@/components/Sheet";
 import { instrumentIconFor } from "@/lib/tags";
@@ -27,17 +27,17 @@ function Chip({ x, named, onPick }: { x: PersonInstrument; named: boolean; onPic
 
 // Els instruments, en una sola línia: amb nom si hi caben tots; si no, només la
 // icona, i els que encara no hi caben, «+2». El de la plaça que ocupa va davant
-// de tot i sempre porta nom.
-export function InstrumentLine({ items, onPick }: { items: PersonInstrument[]; onPick?: (instrument: string) => void }) {
+// de tot i sempre porta nom. "tail": el que va al final, sencer (qui el cobreix).
+export function InstrumentLine({ items, onPick, tail }: { items: PersonInstrument[]; onPick?: (instrument: string) => void; tail?: ReactNode }) {
   const list = [...items].sort((a, b) => Number(b.slot === "mine") - Number(a.slot === "mine"));
   const [named, setNamed] = useState(false), [more, setMore] = useState(0), [spare, setSpare] = useState(0);
-  const line = useRef<HTMLSpanElement>(null), probe = useRef<HTMLSpanElement>(null), icons = useRef<HTMLSpanElement>(null);
+  const line = useRef<HTMLSpanElement>(null), probe = useRef<HTMLSpanElement>(null), icons = useRef<HTMLSpanElement>(null), end = useRef<HTMLSpanElement>(null);
   const key = list.map((x) => x.name + x.slot).join("|");
   useLayoutEffect(() => {
     const el = line.current;
     if (!el) return;
     const measure = () => {
-      const fit = !!probe.current && probe.current.offsetWidth <= el.clientWidth;
+      const fit = !!probe.current && probe.current.offsetWidth <= el.clientWidth - (end.current ? end.current.offsetWidth + 4 : 0);
       const kids = icons.current ? ([...icons.current.children] as HTMLElement[]) : [];
       setNamed(fit);
       const seenKids = kids.filter((k) => k.offsetTop <= kids[0].offsetTop + 4), last = seenKids[seenKids.length - 1], box = icons.current;
@@ -49,21 +49,22 @@ export function InstrumentLine({ items, onPick }: { items: PersonInstrument[]; o
     const seen = new ResizeObserver(measure); // també quan es fa visible
     seen.observe(el);
     return () => seen.disconnect();
-  }, [key, named, more]);
+  }, [key, named, more, !!tail]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <span ref={line} className="cv-line">
       <span className="cv-probe" aria-hidden="true"><span ref={probe}>{list.map((x) => <Chip key={x.name} x={x} named />)}</span></span>
       <span ref={icons} className="cv-icons">{list.map((x) => <Chip key={x.name} x={x} named={named || x.slot === "mine"} onPick={onPick} />)}</span>
       {more > 0 && <span className="cv-more" style={{ left: -spare }}>+{more}</span>}
+      {tail && <span ref={end} className="cv-tail" style={{ left: -spare }}>{tail}</span>}
     </span>
   );
 }
 
 // El panell de la persona: a quines places va (o què hi farà) i treure-la de la
 // convocatòria. Si pot triar més d'una cosa, queda obert per marcar-ne més.
-export function PersonSheet({ name, role, instruments, formation, out, onInstrument, onToggleOut, onClose }: {
+export function PersonSheet({ name, role, instruments, formation, out, onInstrument, onToggleOut, onClose, children }: {
   name: string; role?: string; instruments: PersonInstrument[]; formation?: string; out: boolean;
-  onInstrument: (instrument: string) => void; onToggleOut: () => void; onClose: () => void;
+  onInstrument: (instrument: string) => void; onToggleOut: () => void; onClose: () => void; children?: ReactNode;
 }) {
   const marks = instruments.some((x) => x.mark);
   return (
@@ -82,6 +83,7 @@ export function PersonSheet({ name, role, instruments, formation, out, onInstrum
       ) : instruments.length > 0 && (
         <div className="cv-names">{instruments.map((x) => <span key={x.name} className="cv-chip named"><Pic x={x} /><span>{x.name}</span></span>)}</div>
       )}
+      {children}
       <button type="button" className={"cv-out" + (out ? " back" : "")} onClick={() => { onToggleOut(); onClose(); }}>
         <Icon name={out ? "refresh" : "trash"} />{out ? "Tornar a la convocatòria" : "Treure de la convocatòria"}
       </button>

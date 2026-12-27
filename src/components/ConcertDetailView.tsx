@@ -31,8 +31,8 @@ import { upsertClientDetailsAction } from "@/app/(app)/base-de-dades/actions";
 import { SHARE_SECTION_LABELS } from "@/lib/share-sections";
 import { CheckedAddressField, MapsCheckButton, TickCrossButtons, type RsSection } from "@/components/RouteSheetFields";
 import ConvocatoriaShare from "@/components/ConvocatoriaShare";
-import { publishBackupRequestAction, setBackupRequestStatusAction, respondBackupApplicationAction } from "@/app/(app)/grup/actions";
-import { calledPeople, callupCount, excludedAfterFormation, excludedNames, leftOut, markedOf } from "@/lib/callup";
+import { publishBackupRequestAction, setBackupRequestStatusAction } from "@/app/(app)/grup/actions";
+import { calledPeople, callupCount, excludedAfterFormation, excludedNames, leftOut, markedOf, playsAt } from "@/lib/callup";
 import { shareOut } from "@/lib/payouts";
 import { feeParts, feePercent } from "@/lib/fee-chart";
 import { numberText } from "@/lib/number-text";
@@ -64,6 +64,7 @@ import DeleteButton from "@/components/DeleteButton";
 import NumberField from "@/components/NumberField";
 import { compactNames } from "@/lib/names";
 import { InstrumentLine, PersonSheet, type PersonInstrument } from "@/components/CallupRow";
+import SubstituteBox from "@/components/SubstituteBox";
 
 const STATUS_CYCLE = ["pendent", "reservat", "confirmat", "cancel·lat"];
 const EVENT_KINDS = ["bolo", "assaig", "reunio", "premsa", "altre"] as const;
@@ -113,60 +114,6 @@ function rsSectionTracking(c: Concert, section: RsSection): { filled: string[]; 
 }
 
 const ALL_RS_SECTIONS: RsSection[] = ["lloc", "contacts", "schedule", "hospitalitat", "tecnic"];
-
-// Cerca de suplent oberta d'un membre: d'on ve (borsa o enllaç de
-// confirmació), l'enllaç del suplent proposat (per copiar-lo) i les
-// candidatures, que el gestor accepta o rebutja aquí mateix — en acceptar,
-// la persona passa a suplent d'aquest concert i a suplent de confiança.
-function SubRequestBox({ req, onDecided, onWithdraw }: {
-  req: BackupRequest;
-  onDecided: (app: BackupRequest["applications"][number], status: "acceptada" | "rebutjada") => void;
-  onWithdraw: () => void;
-}) {
-  const [busy, setBusy] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
-  async function decide(app: BackupRequest["applications"][number], status: "acceptada" | "rebutjada") {
-    setBusy(app.clerkUserId + status);
-    await respondBackupApplicationAction(req.id, app.clerkUserId, status);
-    setBusy(null);
-    onDecided(app, status);
-  }
-  const n = req.applications.length;
-  return (
-    <div className="cd-sub-box">
-      <span className="cd-search-open">
-        {req.proposedBy ? "Suplent proposat des de l'enllaç de confirmació" : "Cerca publicada"} · {n} {n === 1 ? "candidatura" : "candidatures"}
-        {req.token && (
-          <button type="button" className="link-btn" onClick={() => { navigator.clipboard.writeText(`${window.location.origin}/s/${req.token}`); setCopied(true); window.setTimeout(() => setCopied(false), 1500); }}>
-            {copied ? "enllaç copiat ✓" : "copia l'enllaç del suplent"}
-          </button>
-        )}
-        <button type="button" className="link-btn" onClick={onWithdraw}>retira</button>
-      </span>
-      {n > 0 && (
-        <div className="cd-sub-apps">
-          {req.applications.map((a) => (
-            <div key={a.clerkUserId} className="cd-sub-app">
-              <span className="cd-sub-app-name">
-                {a.name}<VerifiedTick size={11} />
-                {a.instruments.length > 0 && <span className="t-dim"> · {a.instruments.slice(0, 2).join(", ")}</span>}
-              </span>
-              {a.message && <span className="cd-sub-app-msg t-dim">&ldquo;{a.message}&rdquo;</span>}
-              {a.status === "pendent" ? (
-                <span className="cd-sub-app-actions">
-                  <button type="button" className="btn-save" disabled={!!busy} onClick={() => decide(a, "acceptada")}>{busy === a.clerkUserId + "acceptada" ? "…" : "Accepta"}</button>
-                  <button type="button" className="btn-outline" disabled={!!busy} onClick={() => decide(a, "rebutjada")}>Rebutja</button>
-                </span>
-              ) : (
-                <span className={"cfm-badge " + (a.status === "acceptada" ? "yes" : "no")}>{a.status}</span>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
 
 const AGENCY_PAYOUT_NAME = "Agència";
 
@@ -586,7 +533,6 @@ export default function ConcertDetailView({
   const isOut = (name: string) => !!outNames[name];
   const [formationEdit, setFormationEdit] = useState<{ f: Formation | null } | null>(null); // l'editor: la triada o, si el grup encara no en té cap, una de nova
   const [personOpen, setPersonOpen] = useState<string | null>(null); // el panell d'una persona de la convocatòria
-  const [subOpen, setSubOpen] = useState<string | null>(null); // a qui se li està escrivint el suplent
   // Els de fora van a baix i apagats. Mentre hi ha places buides, qui en pot
   // omplir una no es mou de lloc, perquè la llista no salti en anar triant.
   const openInstruments = new Set((activeSlots || []).filter((s) => !formationAssignments[s.id]).map((s) => s.instrument.toLowerCase()));
@@ -1175,10 +1121,35 @@ export default function ConcertDetailView({
   const callupName = compactNames([...members, ...crew].map((p) => p.name));
   const sheetMember = personOpen ? members.find((m) => m.name === personOpen) : undefined;
   const sheetCrew = personOpen && !sheetMember ? crew.find((m) => m.name === personOpen) : undefined;
-  function attRow(name: string, { search, line, about }: { search: { instruments?: string[]; role?: string }; line: React.ReactNode; about: string }) {
+  // Qui cobreix algú que ha dit que no: s'assigna des de la plaça de la formació i,
+  // si no en té (la crew, o sense cap formació triada), des del panell de la persona.
+  function coverBox(name: string, assign: boolean) {
+    const m = members.find((x) => x.name === name), c = m ? undefined : crew.find((x) => x.name === name);
+    const does = m ? playsAt(m, activeSlots, formationAssignments, personRoles) : splitInstruments(c ? crewDoes(c) : "");
+    const fits = (b: (typeof backups)[number]) => [...(b.instruments || []), ...splitInstruments(b.role || "")].some((x) => does.some((y) => normalize(x) === normalize(y)));
+    const first = backups.filter(fits);
+    return (
+      <SubstituteBox
+        key={name} name={name} assign={assign} sub={substitutes[name] || ""} confirmed={!!substituteConfirmed[name]} req={requestByMember[name]}
+        backups={[...first, ...backups.filter((b) => !fits(b))]} instruments={first.length}
+        onSub={(sub) => setSubstituteFor(name, sub)} onConfirm={() => toggleSubConfirmed(name)}
+        onPublish={async () => { await publishBackupRequestAction({ bandId: concert.bandId, concertId: concert.id, memberName: name, ...(m ? { instruments: does } : { role: does.join(", ") }), note: "" }); router.refresh(); }}
+        onAccepted={(sub) => { setSubstitutes((prev) => ({ ...prev, [name]: sub })); router.refresh(); }}
+        onWithdraw={async () => { await setBackupRequestStatusAction(requestByMember[name].id, "cancel·lada"); router.refresh(); }}
+      />
+    );
+  }
+  // A la fila només es veu, sense tocar-hi res.
+  function coverChip(name: string) {
+    if (attendance[name] !== "no") return null;
+    const sub = substitutes[name], req = requestByMember[name], n = req?.applications.length || 0;
+    if (!sub && !req) return null;
+    const text = sub ? callupName(sub) : n ? `${n} ${n === 1 ? "candidatura" : "candidatures"}` : "Cerca publicada";
+    return <span className="cv-chip named cover" title={sub ? `El cobreix ${sub}${substituteConfirmed[name] ? "" : " (per confirmar)"}` : text}><Icon name={sub ? "swap" : "search"} /><span>{text}</span></span>;
+  }
+  function attRow(name: string, { line, about }: { line: React.ReactNode; about: string }) {
     const linked = linkedByName[name];
     const att = attendance[name];
-    const req = requestByMember[name];
     const excluded = isOut(name);
     const photo = photosByName[normalize(name)];
     return (
@@ -1200,48 +1171,7 @@ export default function ConcertDetailView({
           </button>
         ) : (
           <div className="cd-att-tc" role="group" aria-label={`Resposta de ${name}`} data-help="bolo-assistencia-resposta">
-            <TickCrossButtons value={att === "yes" ? true : att === "no" ? false : undefined} onChange={(v) => { setSubOpen(null); setAttendanceFor(name, v === true ? "yes" : v === false ? "no" : null); }} />
-          </div>
-        )}
-        {!excluded && att === "no" && !substitutes[name] && !req && subOpen !== name && (
-          <div className="cd-att-sub cv-sub-closed">
-            <button type="button" className="cv-sub-add" aria-label={`Assignar suplent a ${name}`} onClick={() => setSubOpen(name)} data-help="bolo-suplent-assignar">+ Assignar suplent</button>
-          </div>
-        )}
-        {!excluded && att === "no" && (!!substitutes[name] || !!req || subOpen === name) && (
-          <div className="cd-att-sub">
-            <input
-              className="field-input" type="text" list="cd-backups-list" placeholder="Suplent" aria-label={`Suplent de ${name}`}
-              value={substitutes[name] || ""} autoFocus={subOpen === name}
-              onFocus={() => setSubOpen(name)}
-              onKeyDown={(e) => { if (e.key === "Escape" && !substitutes[name]) setSubOpen(null); }}
-              onChange={(e) => setSubstituteFor(name, e.target.value)}
-            />
-            {substitutes[name] && (
-              <button
-                type="button" className={"cd-att-btn cd-att-icon-btn yes" + (substituteConfirmed[name] ? " active" : "")}
-                title={substituteConfirmed[name] ? "Suplent confirmat — toca per treure la confirmació" : "Marca el suplent com a confirmat"}
-                onClick={() => toggleSubConfirmed(name)}
-              >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-              </button>
-            )}
-            {!substitutes[name] && !req && (
-              <button
-                type="button" className="btn-outline cd-publish-btn" data-help="bolo-suplent-publica"
-                onClick={async () => {
-                  await publishBackupRequestAction({ bandId: concert.bandId, concertId: concert.id, memberName: name, ...search, note: "" });
-                  router.refresh();
-                }}
-              ><span className="cd-wide-only">Publica cerca de suplent</span><span className="cd-narrow-only">Publica cerca</span></button>
-            )}
-            {req && (
-              <SubRequestBox
-                req={req}
-                onDecided={(app, status) => { if (status === "acceptada") setSubstitutes((prev) => ({ ...prev, [name]: app.name })); router.refresh(); }}
-                onWithdraw={async () => { await setBackupRequestStatusAction(req.id, "cancel·lada"); router.refresh(); }}
-              />
-            )}
+            <TickCrossButtons value={att === "yes" ? true : att === "no" ? false : undefined} onChange={(v) => setAttendanceFor(name, v === true ? "yes" : v === false ? "no" : null)} />
           </div>
         )}
       </div>
@@ -1403,12 +1333,6 @@ export default function ConcertDetailView({
       {/* Assistència */}
       {tab === "assistencia" && (
       <div className="cd-tabbody" id="cd-assistencia">
-        {/* Compartida per tots els camps de substitut d'aquesta pestanya —
-            suggereix els suplents de confiança del grup, però deixa
-            escriure qualsevol altre nom que encara no hi sigui guardat. */}
-        <datalist id="cd-backups-list">
-          {backups.map((b) => <option key={b.name} value={b.name} />)}
-        </datalist>
         {/* El format, a dalt de tot: es tria primer i després qui ocupa cada plaça. */}
         {formations.length === 0 && kind === "bolo" && (
           <section className="cd-fsec">
@@ -1437,6 +1361,8 @@ export default function ConcertDetailView({
                 attendance={attendance} substitutes={substitutes} substituteConfirmed={substituteConfirmed} isOut={isOut} shortName={callupName} counts={callup}
                 onAssign={(next) => commitFormation(formationId, next)} onFill={fillEmptySlots} onCrew={setPersonOpen} onBack={(name) => setExcludedFor(name, false)}
                 onEdit={band ? () => setFormationEdit({ f: activeFormation }) : undefined}
+                onCover={setSubstituteFor}
+                cover={(person) => { const m = members.find((x) => normalize(x.name) === normalize(person)); return m && attendance[m.name] === "no" ? coverBox(m.name, false) : null; }}
               />
             ) : <div className="fc-head">{formationSelect}</div>}
           </div>
@@ -1456,10 +1382,10 @@ export default function ConcertDetailView({
           <div className="cd-fbox cd-attendance-list cd-att-table" data-help="bolo-musics">
             {sortedMembers.map((m) => attRow(m.name, (() => {
               const items = personInstruments(m), all = items.map((x) => x.name), mine = items.filter((x) => x.slot === "mine").map((x) => x.name);
-              const inss = mine.length && !activeFormation ? mine : all, pick = activeFormation ? assignSlot : (what: string, name: string) => toggleDoes(name, what);
+              const pick = activeFormation ? assignSlot : (what: string, name: string) => toggleDoes(name, what);
               // De qui és fora només cal veure què toca si pot omplir una plaça.
               const show = items.length > 0 && (!isOut(m.name) || canFill(m));
-              return { search: { instruments: inss }, line: show && <InstrumentLine items={items} onPick={(ins) => pick(ins, m.name)} />, about: (mine.length ? mine : all).join(", ") };
+              return { line: show && <InstrumentLine items={items} onPick={(ins) => pick(ins, m.name)} tail={coverChip(m.name)} />, about: (mine.length ? mine : all).join(", ") };
             })()))}
           </div>
         )}
@@ -1478,7 +1404,7 @@ export default function ConcertDetailView({
               {callupBadge(callup.crew)}
             </div>
             <div className="cd-fbox cd-attendance-list cd-att-table">
-              {sortedCrew.map((m) => attRow(m.name, { search: { role: crewDoes(m) }, line: m.role && !isOut(m.name) && <InstrumentLine items={crewItems(m)} onPick={(what) => toggleDoes(m.name, what)} />, about: crewDoes(m) }))}
+              {sortedCrew.map((m) => attRow(m.name, { line: m.role && !isOut(m.name) && <InstrumentLine items={crewItems(m)} onPick={(what) => toggleDoes(m.name, what)} tail={coverChip(m.name)} />, about: crewDoes(m) }))}
             </div>
           </section>
         )}
@@ -1488,7 +1414,9 @@ export default function ConcertDetailView({
             name={(sheetMember || sheetCrew)!.name} role={sheetCrew?.role} out={isOut((sheetMember || sheetCrew)!.name)}
             instruments={sheetMember ? personInstruments(sheetMember) : crewItems(sheetCrew!).filter((x) => x.mark)} formation={sheetMember && activeFormation ? activeFormation.name : undefined}
             onInstrument={(ins) => (sheetMember && activeFormation ? assignSlot(ins, sheetMember.name) : toggleDoes(personOpen!, ins))} onToggleOut={() => setExcludedFor(personOpen!, !isOut(personOpen!))} onClose={() => setPersonOpen(null)}
-          />
+          >
+            {!isOut(personOpen!) && attendance[personOpen!] === "no" && (!activeFormation || !!sheetCrew || !!substitutes[personOpen!] || !!requestByMember[personOpen!]) && coverBox(personOpen!, true)}
+          </PersonSheet>
         )}
 
         {members.length > 0 && <ConvocatoriaShare concert={concert} />}

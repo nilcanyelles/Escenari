@@ -32,30 +32,33 @@ type Live = { name: string; x: number; y: number; over: string | null };
 // Escriure hi filtra la llista de confiança del grup; també s'hi pot posar
 // qualsevol altre nom, però només en confirmar-lo (mai en tocar fora).
 // suggest: si la llista surt només de tocar-hi, o cal començar a escriure.
-function OtherName({ backups, suggest, onCommit }: { backups: BackupPerson[]; suggest: boolean; onCommit: (v: string) => void }) {
+export function OtherName({ backups, suggest, onCommit }: { backups: BackupPerson[]; suggest: boolean; onCommit: (v: string) => void }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const found = backups.filter((b) => normalize(b.name).includes(normalize(text)));
+  const commit = (v: string) => { setText(""); setOpen(false); onCommit(v); };
   return (
-    <div className="cd-dropdown fc-other">
+    <div className="cd-dropdown fc-other" data-help="bolo-suplent-assignar">
       <input value={text} placeholder="Assigna un suplent" aria-label="Assigna un suplent" onFocus={() => setOpen(true)} onChange={(e) => { setText(e.target.value); setOpen(true); }}
-        onBlur={() => setOpen(false)} onKeyDown={(e) => { if (e.key === "Enter" && text.trim()) { e.preventDefault(); onCommit(text.trim()); } if (e.key === "Escape") setText(""); }} />
-      {text.trim() && <button type="button" className="fm-pill" aria-pressed="true" onMouseDown={(e) => e.preventDefault()} onClick={() => onCommit(text.trim())}>Posa&apos;l</button>}
+        onBlur={() => setOpen(false)} onKeyDown={(e) => { if (e.key === "Enter" && text.trim()) { e.preventDefault(); commit(text.trim()); } if (e.key === "Escape") setText(""); }} />
+      {text.trim() && <button type="button" className="fm-pill" aria-pressed="true" onMouseDown={(e) => e.preventDefault()} onClick={() => commit(text.trim())}>Posa&apos;l</button>}
       {open && (suggest || text.trim()) && found.length > 0 && (
         <div className="cd-dropdown-menu">
-          {found.map((b) => <button key={b.name} type="button" className="cd-dropdown-item" onMouseDown={(e) => e.preventDefault()} onClick={() => onCommit(b.name)}>{b.name}</button>)}
+          {found.map((b) => <button key={b.name} type="button" className="cd-dropdown-item" onMouseDown={(e) => e.preventDefault()} onClick={() => commit(b.name)}>{b.name}</button>)}
         </div>
       )}
     </div>
   );
 }
 
-export default function FormationCallup({ head, formation, assignments, members, crew, backups, attendance, substitutes, substituteConfirmed, isOut, shortName, counts, onAssign, onFill, onCrew, onBack, onEdit }: {
+export default function FormationCallup({ head, formation, assignments, members, crew, backups, attendance, substitutes, substituteConfirmed, isOut, shortName, counts, onAssign, onFill, onCrew, onBack, onEdit, cover, onCover }: {
   head: ReactNode; formation: Formation; assignments: Record<string, string>;
   members: Person[]; crew: Person[]; backups: BackupPerson[];
   attendance: Record<string, string>; substitutes: Record<string, string>; substituteConfirmed: Record<string, boolean>;
   isOut: (name: string) => boolean; shortName: (name: string) => string; counts: { music: { yes: number; total: number }; crew: { yes: number; total: number } };
   onAssign: (next: Record<string, string>) => void; onFill: () => number; onCrew: (name: string) => void; onBack: (name: string) => void; onEdit?: () => void;
+  onCover?: (person: string, sub: string) => void; // qui cobreix algú que no pot venir, sense treure'l de la plaça
+  cover?: (person: string) => ReactNode; // de qui té una plaça i no pot venir: la cerca de suplent
 }) {
   const [tab, setTab] = useState<"music" | "crew">("music");
   const [list, setList] = useState(false);
@@ -115,6 +118,10 @@ export default function FormationCallup({ head, formation, assignments, members,
   function put(slotId: string, name: string, from?: string | null) {
     const next = { ...assignments }, old = (next[slotId] || "").trim(), mine = slots.filter((s) => next[s.id] && same(next[s.id], name));
     const here = slots.find((s) => s.id === slotId), was = mine.find((s) => (from ? s.id === from : !!here && same(s.instrument, here.instrument)));
+    // Un suplent a la plaça de qui no pot venir: el cobreix. La plaça continua sent
+    // seva (si al final hi va, torna a sortir-hi), i el panell queda obert per confirmar-lo.
+    const away = old ? known(old)?.name : undefined;
+    if (away && onCover && attendance[away] === "no" && !known(name) && !mine.length) { setHand(null); onCover(away, name); return; }
     setSel(null);
     setHand(null);
     if (mine.some((s) => s.id === slotId)) return;
@@ -197,6 +204,8 @@ export default function FormationCallup({ head, formation, assignments, members,
   const chosen = music ? spots.find((s) => s.id === sel) : undefined, open = slots.filter((s) => !(assignments[s.id] || "").trim());
   const RANK: Record<string, number> = { yes: 0, wait: 1, no: 3 };
   const subs = !!chosen && noOneLeft({ members }, chosen.what, slots, assignments, attendance);
+  // El suplent que ja cobreix algú d'aquest bolo.
+  const covering = (name: string) => Object.entries(substitutes).some(([p, sub]) => attendance[p] === "no" && same(sub, name));
   // shown: el nom que es veu, si no és el de la persona (hi va el seu suplent). now: qui hi ha ara.
   type Candidate = { name: string; state: State; sub: string; shown?: string; now?: boolean };
   // Primer qui hi té la plaça, després qui el pot substituir i, al final, qui ja en té una altra o no hi va.
@@ -207,7 +216,7 @@ export default function FormationCallup({ head, formation, assignments, members,
           return { name: m.name, state, sub: place ? placesOf(m.name).map((s) => slotLabel(slots, s)).join(", ") : CAN_BE[state] || SAYS[state], rank: RANK[state] + (place ? 2.5 : 0) };
         }),
         // Els suplents, només quan del grup ja no queda ningú que el toqui.
-        ...(!subs ? [] : backups).filter((b) => !placeOf(b.name) && b.instruments?.some((i) => same(i, chosen.what))).map((b) => ({ name: b.name, state: "sub" as State, sub: "Suplent", rank: 2 })),
+        ...(!subs ? [] : backups).filter((b) => !placeOf(b.name) && !covering(b.name) && b.instruments?.some((i) => same(i, chosen.what))).map((b) => ({ name: b.name, state: "sub" as State, sub: "Suplent", rank: 2 })),
       ].sort((a, b) => a.rank - b.rank);
   // Sense triar cap plaça, només qui encara en pot omplir alguna de lliure.
   const loose: Candidate[] = !music
@@ -263,6 +272,7 @@ export default function FormationCallup({ head, formation, assignments, members,
                         <OtherName backups={backups} suggest={subs} onCommit={(v) => put(s.id, v)} />
                         {s.person && <button type="button" className="fm-pill" onClick={() => { empty(s.id); setSel(null); }}>Buida la plaça</button>}
                       </div>
+                      {s.person && cover?.(s.person)}
                     </div>
                   )}
                 </div>
@@ -309,6 +319,7 @@ export default function FormationCallup({ head, formation, assignments, members,
             {!people.length && <p className="fc-none">{none}</p>}
           </div>
           {aside && <OtherName key={aside.id} backups={backups} suggest={subs} onCommit={(v) => put(aside.id, v)} />}
+          {aside?.person && cover?.(aside.person)}
         </div>
       </div>
       {live && createPortal(<span className="fc-ghost" style={{ left: live.x, top: live.y }}>{first(live.name)}</span>, document.body)}
