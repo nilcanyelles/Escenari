@@ -599,12 +599,12 @@ const CONCERTS: HelpTask[] = [
   },
   {
     id: "bolo-formacio-edita",
-    title: "Canviar una formació des d'un bolo",
-    words: ["editar formacio", "formacio", "afegir una plaça", "treure una plaça", "places", "instruments", "llapis", "formacion"],
+    title: "Canviar o crear una formació des d'un bolo",
+    words: ["editar formacio", "nova formacio", "crear formacio", "formacio", "afegir una plaça", "treure una plaça", "places", "instruments", "llapis", "formacion"],
     section: "concerts",
     who: "manager",
     route: "/concerts",
-    summary: "Amb el llapis de la convocatòria canvies les places de la formació sense sortir del bolo. És la mateixa del grup: el canvi es veu a tots els bolos que la fan servir.",
+    summary: "Amb el llapis de la convocatòria canvies les places de la formació sense sortir del bolo. És la mateixa del grup: el canvi es veu a tots els bolos que la fan servir. Per fer-ne una de nova, obre el desplegable de la formació i prem «Nova formació».",
     steps: [
       OPEN_GIG,
       { text: "Prem la pestanya «Convocatòria».", help: "bolo-tab-convocatoria" },

@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import type { BackupPerson, Formation, FormationSlot, Person } from "@/lib/types";
 import { normalize } from "@/lib/text";
 import { instrumentsFor } from "@/lib/tags";
+import { noOneLeft } from "@/lib/callup";
 import { instrumentIconKey } from "@/lib/instruments";
 import { CrewRoleSvg, crewRoleIconKey } from "@/lib/crewRoles";
 import { layTags, slotLabel, START_BEND } from "@/lib/formation-layout";
@@ -27,7 +28,8 @@ type Live = { name: string; x: number; y: number; over: string | null };
 
 // Escriure hi filtra la llista de confiança del grup; també s'hi pot posar
 // qualsevol altre nom, però només en confirmar-lo (mai en tocar fora).
-function OtherName({ backups, onCommit }: { backups: BackupPerson[]; onCommit: (v: string) => void }) {
+// suggest: si la llista surt només de tocar-hi, o cal començar a escriure.
+function OtherName({ backups, suggest, onCommit }: { backups: BackupPerson[]; suggest: boolean; onCommit: (v: string) => void }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const found = backups.filter((b) => normalize(b.name).includes(normalize(text)));
@@ -36,7 +38,7 @@ function OtherName({ backups, onCommit }: { backups: BackupPerson[]; onCommit: (
       <input value={text} placeholder="Un altre nom…" aria-label="Escriu un altre nom" onFocus={() => setOpen(true)} onChange={(e) => { setText(e.target.value); setOpen(true); }}
         onBlur={() => setOpen(false)} onKeyDown={(e) => { if (e.key === "Enter" && text.trim()) { e.preventDefault(); onCommit(text.trim()); } if (e.key === "Escape") setText(""); }} />
       {text.trim() && <button type="button" className="fm-pill" aria-pressed="true" onMouseDown={(e) => e.preventDefault()} onClick={() => onCommit(text.trim())}>Posa&apos;l</button>}
-      {open && found.length > 0 && (
+      {open && (suggest || text.trim()) && found.length > 0 && (
         <div className="cd-dropdown-menu">
           {found.map((b) => <button key={b.name} type="button" className="cd-dropdown-item" onMouseDown={(e) => e.preventDefault()} onClick={() => onCommit(b.name)}>{b.name}</button>)}
         </div>
@@ -58,6 +60,8 @@ export default function FormationCallup({ head, formation, assignments, members,
   const [hand, setHand] = useState<string | null>(null); // qui s'ha agafat de «Sense plaça» i encara no té lloc
   const [live, setLive] = useState<Live | null>(null);
   const [note, setNote] = useState("");
+  const [settled, setSettled] = useState(false); // en obrir-se, cadascú surt ja al seu lloc, sense lliscar-hi
+  useEffect(() => { const f = requestAnimationFrame(() => setSettled(true)); return () => cancelAnimationFrame(f); }, []);
   const root = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null), wide = useRef<HTMLDivElement>(null);
   const box = useStageBox(stage), base = useStageBox(wide);
   const music = tab === "music" || !crew.length, slots = formation.slots;
@@ -173,28 +177,35 @@ export default function FormationCallup({ head, formation, assignments, members,
   }
 
   const placeOf = (name: string) => slots.find((s) => assignments[s.id] && same(assignments[s.id], name));
-  const chosen = music ? spots.find((s) => s.id === sel) : undefined;
+  const chosen = music ? spots.find((s) => s.id === sel) : undefined, open = slots.filter((s) => !(assignments[s.id] || "").trim());
   const RANK: Record<string, number> = { yes: 0, wait: 1, no: 3 };
-  const people = !music
+  const subs = !!chosen && noOneLeft({ members }, chosen.what, slots, assignments, attendance);
+  // shown: el nom que es veu, si no és el de la persona (hi va el seu suplent). now: qui hi ha ara.
+  const people: { name: string; state: State; sub: string; shown?: string; now?: boolean }[] = !music
     ? crew.filter((c) => isOut(c.name)).map((c) => ({ name: c.name, state: "free" as State, sub: c.role || "Crew" }))
     : chosen
+      // Primer qui hi té la plaça, després qui el pot substituir i, al final, qui ja en té una altra o no hi va.
       ? [
+        ...(chosen.person ? [{ name: chosen.person, shown: chosen.name, now: true, state: chosen.state, sub: same(chosen.name, chosen.person) ? chosen.label : `Suplent de ${shortName(chosen.person)}`, rank: -1 }] : []),
         ...members.filter((m) => !same(m.name, chosen.person) && can(m.name, chosen.what)).map((m) => {
           const state: State = attendance[m.name] === "yes" ? "yes" : attendance[m.name] === "no" ? "no" : "wait", place = placeOf(m.name);
-          return { name: m.name, state, sub: place ? `Ara toca: ${slotLabel(slots, place)}` : SAYS[state], rank: RANK[state] + (place ? 2.5 : 0) };
+          return { name: m.name, state, sub: place ? slotLabel(slots, place) : SAYS[state], rank: RANK[state] + (place ? 2.5 : 0) };
         }),
-        ...backups.filter((b) => !placeOf(b.name) && b.instruments?.some((i) => same(i, chosen.what))).map((b) => ({ name: b.name, state: "sub" as State, sub: "Suplent", rank: 2 })),
+        // Els suplents, només quan del grup ja no queda ningú que el toqui.
+        ...(!subs ? [] : backups).filter((b) => !placeOf(b.name) && b.instruments?.some((i) => same(i, chosen.what))).map((b) => ({ name: b.name, state: "sub" as State, sub: "Suplent", rank: 2 })),
       ].sort((a, b) => a.rank - b.rank)
-      : members.filter((m) => !placeOf(m.name)).map((m) => ({ name: m.name, state: (attendance[m.name] === "yes" ? "yes" : attendance[m.name] === "no" ? "no" : "wait") as State, sub: instrumentsFor(m).filter((i) => slots.some((s) => same(s.instrument, i))).join(", ") })).filter((p) => p.sub);
-  const title = !music ? "Fora de la convocatòria" : hand ? `On toca ${first(hand)}?` : chosen ? `Qui hi toca: ${chosen.label}` : "Sense plaça";
-  const none = !music ? "Tota la crew hi està convocada" : chosen ? "Ningú més del grup el toca" : "Tothom que hi toca té plaça";
+      // Sense triar cap plaça, només qui encara en pot omplir alguna de lliure.
+      : members.filter((m) => !placeOf(m.name)).map((m) => ({ name: m.name, state: (attendance[m.name] === "yes" ? "yes" : attendance[m.name] === "no" ? "no" : "wait") as State, sub: instrumentsFor(m).filter((i) => open.some((s) => same(s.instrument, i))).join(", ") })).filter((p) => p.sub);
+  const full = music && !hand && !chosen && slots.length > 0 && !open.length;
+  const title = !music ? "Fora de la convocatòria" : hand ? `On toca ${first(hand)}?` : chosen ? chosen.label : full ? "Formació completa" : "Sense plaça";
+  const none = !music ? "Tota la crew hi està convocada" : chosen ? "Ningú del grup el toca" : full ? "Toca una plaça per canviar qui hi toca" : slots.length ? "Ningú més del grup toca el que falta" : "Aquesta formació encara no té places";
 
   const aim = live?.name || hand;
   const picture = (s: Spot, px: number, disc = false) => (music ? <InstrumentIcon name={s.what} icon={instrumentIconKey(s.what)} size={px} disc={disc} /> : <CrewRoleSvg icon={crewRoleIconKey(s.what)} size={Math.round(px * 0.8)} />);
   const aria = (s: Spot) => `${s.label}: ${s.state === "free" ? SAYS.free : `${s.name}, ${SAYS[s.state]}`}`;
 
   return (
-    <div className="fc" ref={root}>
+    <div className={"fc" + (settled ? "" : " fresh")} ref={root}>
       <div className="fc-head">
         {head}
         {onEdit && <button type="button" className="fm-rb" aria-label={`Edita la formació ${formation.name}`} title="Edita la formació" data-help="bolo-formacio-edita" onClick={onEdit}><Icon name="pencil" size={18} /></button>}
@@ -251,6 +262,7 @@ export default function FormationCallup({ head, formation, assignments, members,
         <div className="fc-side">
           <div className="fc-side-head">
             {chosen && picture(chosen, 26)}
+            {full && <i className="fc-dot st-yes"><Icon name="check" size={10} /></i>}
             <h3>{title}</h3>
             {chosen?.person && <button type="button" className="fm-pill" onClick={() => { empty(chosen.id); setSel(null); }}>Buida la plaça</button>}
             {hand && <button type="button" className="fm-pill" onClick={() => setHand(null)}>Cancel·la</button>}
@@ -258,14 +270,14 @@ export default function FormationCallup({ head, formation, assignments, members,
           {note && <p className="fc-note" role="status">{note}</p>}
           <div className="fc-people">
             {people.map((p) => (
-              <button key={p.name} type="button" className={"fc-person st-" + p.state} aria-pressed={hand === p.name} onClick={tapped(() => (music ? tapPerson(p.name) : onBack(p.name)))} {...hold(p.name, null)} title={music ? undefined : "Torna'l a la convocatòria"}>
+              <button key={p.name} type="button" className={"fc-person st-" + p.state} aria-pressed={!!p.now || hand === p.name} onClick={tapped(() => (music ? tapPerson(p.name) : onBack(p.name)))} {...hold(p.name, null)} title={music ? undefined : "Torna'l a la convocatòria"}>
                 <i className="fc-dot"><Icon name={MARK[p.state]} size={10} /></i>
-                <span><b>{p.name}</b><small>{p.sub}</small></span>
+                <span><b>{p.shown || p.name}</b><small>{p.sub}</small></span>
               </button>
             ))}
             {!people.length && <p className="fc-none">{none}</p>}
           </div>
-          {chosen && <OtherName key={chosen.id} backups={backups} onCommit={(v) => put(chosen.id, v)} />}
+          {chosen && <OtherName key={chosen.id} backups={backups} suggest={subs} onCommit={(v) => put(chosen.id, v)} />}
         </div>
       </div>
       {live && createPortal(<span className="fc-ghost" style={{ left: live.x, top: live.y }}>{first(live.name)}</span>, document.body)}

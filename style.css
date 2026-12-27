@@ -1097,6 +1097,7 @@ body:has(.event-preview) { overflow: hidden; }
 .cf-confirm-message { font-size: 14px; color: var(--text); margin-bottom: 18px; }
 .cf-confirm-actions { justify-content: center; margin-top: 0; }
 .modal .cf-confirm-title:has(+ .cf-confirm-save) { margin-bottom: 18px; }
+.cf-confirm-save .btn-save { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
 .modal.band-edit-modal { width: 620px; max-width: 95vw; }
 .modal.narrow { width: 400px; }
 .modal.edit-profile-modal { width: 640px; max-width: 95vw; }
@@ -9718,9 +9719,12 @@ button.pm-who { width: 100%; padding: 8px 10px; border: 0; border-radius: inheri
 .fc-head .cd-dropdown { flex: 1; min-width: 0; max-width: 420px; width: auto; }
 .fc-head .cd-dropdown-trigger { margin-top: 0; height: 40px; padding-top: 0; padding-bottom: 0; }
 .fc-head > .fm-pill { min-height: 40px; }
+/* Sempre a la vista, encara que n'hi hagi moltes. */
+.cd-dropdown-item.new { position: sticky; bottom: -4px; display: flex; align-items: center; gap: 7px; margin-top: 4px; padding-block: 10px; border-radius: 0 0 6px 6px; border-top: 1px solid var(--border-input); background: var(--bg-deep); color: var(--accent-text); font-weight: 600; }
 .fc-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .fc-main { display: grid; gap: 14px; }
 .fc-left { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.fc.fresh .fm-slot { transition: none; }
 .fc-wide { overflow-x: auto; scrollbar-width: none; border-radius: 18px; }
 .fc-wide::-webkit-scrollbar { display: none; }
 .fc .fm-stage { height: 370px; }

@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { load } from "./support/app.mjs";
 
-const { callupCount, callupSize, confirmedPeople, excludedAfterFormation, excludedNames, leftOut } = await load("lib/callup.ts");
+const { callupCount, callupSize, confirmedPeople, excludedAfterFormation, excludedNames, leftOut, noOneLeft } = await load("lib/callup.ts");
 // Dos cantants, dos baixistes, un que toca bateria i teclat, i dos que no toquen res de la formació.
 const plays = { Ana: ["Veu"], Biel: ["veu", "Tuba"], Carla: ["Baix"], "Dídac": ["Baix"], Elna: ["Bateria", "Teclat"], Ferran: ["Guitarra"], Gina: ["Trompeta"], Hug: [] };
 const names = Object.keys(plays);
@@ -130,4 +130,15 @@ test("si s'edita la formació des del bolo, qui perd la plaça queda fora i qui 
   assert.ok(!outOf(add.excl, more, add.asg).includes("Gina"));
   // Només moure'ls de lloc no canvia res.
   assert.equal(outOf(edit(st, [...slots].reverse()).excl, slots, st.asg), outOf(st.excl, slots, st.asg));
+});
+
+test("els suplents només es recomanen quan ningú del grup no pot tocar l'instrument", () => {
+  const left = (ins, asg, att = {}) => noOneLeft(band, ins, slots, asg, att);
+  assert.equal(left("Baix", {}), false);
+  assert.equal(left("Baix", { s1: "Carla" }), false); // encara queda en Dídac
+  assert.equal(left("Baix", { s1: "Carla" }, yes("Dídac")), false);
+  assert.equal(left("Baix", { s1: "Carla" }, { "Dídac": "no" }), true);
+  assert.equal(left("Baix", {}, { Carla: "no", "Dídac": "no" }), true);
+  assert.equal(left("teclat", { s2: "Elna" }), true); // ja té plaça, encara que sigui de bateria
+  assert.equal(left("Arpa", {}), true); // al grup no la toca ningú
 });
