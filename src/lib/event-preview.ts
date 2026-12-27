@@ -18,13 +18,12 @@ export const formTabs = (admin: boolean) => CONCERT_TABS.filter(([k]) => admin |
 export const FORM_PARTS = {
   "info/general": "Informació general", "info/riders": "Riders",
   "ruta/lloc": "Lloc", "ruta/horaris": "Horaris", "ruta/hospitalitat": "Hospitalitat", "ruta/tecnic": "Detalls tècnics", "ruta/contactes": "Contactes", "ruta/detalls": "Detalls",
-  "assistencia/formacio": "Formació", "assistencia/musics": "Músics", "assistencia/crew": "Crew",
-  "facturacio/despeses": "Despeses", "facturacio/repartiment": "Repartiment",
 } as const;
 export type FormPart = keyof typeof FORM_PARTS;
+// El llapis de la capçalera obre la pestanya del formulari que toca a la que s'està mirant.
+export const FORM_TAB = { informacio: "info", ubicacions: "viatges", convocatoria: "assistencia", balanc: "facturacio" } as const;
 // Quins apartats pot canviar cadascú, d'entre qui pot obrir el formulari.
-export const canEditPart = (can: { form: boolean; admin: boolean; riders: boolean }, at: FormPart) =>
-  can.form && (at.startsWith("facturacio/") ? can.admin : at !== "info/riders" || can.riders);
+export const canEditPart = (can: { form: boolean; riders: boolean }, at: FormPart) => can.form && (at !== "info/riders" || can.riders);
 
 // Què demana l'adreça del formulari: la pestanya i, si n'hi ha, l'apartat.
 export function formPlace(hash: string): { tab: string; part: string } {

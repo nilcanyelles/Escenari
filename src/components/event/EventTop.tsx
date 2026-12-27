@@ -2,8 +2,8 @@
 
 import type { ReactNode } from "react";
 import Icon from "@/components/Icon";
-import { EVENT_TABS, KINDS, eventTitle, type EventTab } from "@/lib/event-screen";
-import { MONTH_ABBR, WEEKDAY_FULL, WEEKDAY_SHORT, capitalize, daysBetween, formatConcertTimePhrase, statusColors } from "@/lib/format";
+import { EVENT_TABS, KINDS, eventHead, eventTitle, type EventTab } from "@/lib/event-screen";
+import { WEEKDAY_FULL, capitalize, daysBetween, formatConcertTimePhrase, formatDateHead, statusColors } from "@/lib/format";
 import type { Concert } from "@/lib/types";
 
 // La capçalera de la pantalla d'un esdeveniment i les pestanyes. La mateixa
@@ -25,16 +25,16 @@ function daysLeft(date: string, today: string): string {
 }
 
 export function EventTop({ e, today, back, tools, children }: { e: TopEvent; today: string; back: ReactNode; tools?: ReactNode; children?: ReactNode }) {
-  const [y, m, d] = e.date.split("-").map(Number), kind = KINDS[e.kind || "bolo"] || KINDS.altre, status = statusColors(e.status);
+  const { town, title } = eventHead(e), kind = KINDS[e.kind || "bolo"] || KINDS.altre, status = statusColors(e.status);
   const left = e.status === "cancel·lat" ? "" : daysLeft(e.date, today);
   return (
     <header className="es-top">
       <div className="es-top-row">{back}<span className="grow">{e.bandName}</span>{tools}</div>
       <div className="es-who">
-        <div className="es-date"><span>{MONTH_ABBR[m - 1]}</span><strong>{d}</strong><span>{WEEKDAY_SHORT[(weekday(e.date) + 6) % 7]}{String(y) !== today.slice(0, 4) ? ` ${y}` : ""}</span></div>
         <div>
-          <h1>{eventTitle(e).title}</h1>
-          <p>{eventLine(e)}</p>
+          <h1>{town}</h1>
+          {title && <p className="es-name">{title}</p>}
+          <p>{formatDateHead(e.date)}</p>
           <div className="es-pills">
             <span className="es-pill" style={{ color: kind.color, background: kind.soft }}>{kind.label}</span>
             <span className="es-pill" style={{ color: status.color, background: status.bg }}>{e.status === "confirmat" && <Icon name="check" size={14} />}{capitalize(e.status)}</span>

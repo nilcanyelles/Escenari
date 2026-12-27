@@ -8,6 +8,7 @@ import type { PayoutSummary } from "./payouts";
 import type { RiderApproval } from "./material-types";
 import { excludedNames } from "./callup";
 import { bandRoster } from "./roster";
+import { hotelRow, hotelThere } from "./hospitality";
 import { dietesIndex, mealOf, shownMeals } from "./meals";
 import { mapsHrefFor } from "./nav-app";
 import { formatDateFull, today } from "./format";
@@ -74,6 +75,12 @@ export function eventTitle(c: Pick<Concert, "festaEntitat" | "city" | "venue"> &
   return { title, where };
 }
 
+// La capçalera: la població, en gran; el títol, a sota. Sense població, el títol puja; sense títol, el lloc.
+export function eventHead(c: Parameters<typeof eventTitle>[0]): { town: string; title: string } {
+  const { title, where } = eventTitle(c), town = townOf(c.city) || title, own = (c.festaEntitat || "").trim() || where || kindLabel(c.kind) || "";
+  return { town, title: normalize(own) === normalize(town) ? "" : own };
+}
+
 // Qui no hi està convocat: als bolos, segons la formació i a qui s'ha tret; a la
 // resta, també qui no és dels convidats, si se n'han triat.
 export function outOfCallup(c: Pick<Concert, "kind" | "invited" | "convocatoriaExcluded" | "formationAssignments">, band: Band | null, slots?: Formation["slots"]): Record<string, boolean> {
@@ -123,6 +130,21 @@ export function nowAndNext(list: Moment[], date: string, now: number): { cur: nu
   return { cur, next: list.findIndex((p) => p.at > now), live: true };
 }
 
+// El que s'ensenya a dalt: la fase que s'està fent («now») i, a sota, quant falta per a
+// la següent o, a l'última, perquè s'acabi tot. Entre dues fases, o abans de la primera,
+// «now» és buit i s'ensenya la que ve. «left» és 0 si no se sap quan s'acaba.
+export type Coming = { now: string; next: string; time: string; left: number };
+export function comingUp(list: Moment[], date: string, now: number): Coming | null {
+  const { cur, next, live } = nowAndNext(list, date, now), n = list[next];
+  if (!live) return null;
+  const at = list[cur]?.until && list[cur].until <= now ? undefined : list[cur];
+  if (!at && !n) return null;
+  return { now: at?.name || "", next: n?.name || "", time: n?.time || at?.end || "", left: Math.max(0, (n?.at || at?.until || 0) - now) };
+}
+// «Proves de so» → «proves de so», però «DJ» es queda com és.
+const lowerFirst = (s: string) => (/^\p{Lu}\p{Lu}/u.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));
+export const comingLine = (c: Coming) => !c.left ? "" : `D'aquí a ${untilText(c.left)}, ${c.now ? (c.next ? lowerFirst(c.next) : "fi de l'esdeveniment") : `a les ${c.time}`}`;
+
 export function untilText(ms: number): string {
   const min = Math.max(1, Math.round(ms / 60000)), h = Math.floor(min / 60), rest = min % 60;
   return h ? `${h} h${rest ? ` ${rest} min` : ""}` : `${rest} min`;
@@ -144,8 +166,8 @@ export function gigPlace(c: Concert, navApp?: string): EventPlace {
 }
 
 export const hotelOf = (rs: RouteSheet): HospitalitatItem | undefined => {
-  const h = rs.hospitalitat.find((x) => ["allotjament", "hotel"].includes((x.label || "").trim().toLowerCase()));
-  return h && h.included !== false && ((h.value || "").trim() || (h.location || "").trim()) ? h : undefined;
+  const h = hotelRow(rs);
+  return hotelThere(h) ? h : undefined;
 };
 function hotelHref(h: HospitalitatItem, navApp?: string): string {
   const at = (h.location || "").trim();
@@ -159,7 +181,7 @@ export function eventPlaces(c: Concert, navApp?: string): EventPlace[] {
   if (gig.href) out.push(gig);
   rs.lloc.filter(isPlaceItem).forEach((it, i) => {
     const href = llocItemMapsHref(it, navApp), address = (it.address || "").trim() || (isLink(it.value) ? "" : (it.value || "").trim());
-    if (href) out.push({ id: it.id || "lloc" + i, icon: isParkingItem(it) ? "parking" : "dot", label: (it.label || "").trim() || "Lloc", name: "", address, href });
+    if (href) out.push({ id: it.id || "lloc" + i, icon: isParkingItem(it) ? "parking" : llocKind(it.label) === "descarrega" ? "load" : "dot", label: (it.label || "").trim() || "Lloc", name: "", address, href });
   });
   shownMeals(rs, navApp).forEach((m) => { if (m.href) out.push({ id: m.id, icon: "meal", label: m.name, name: isLink(m.value) ? "" : m.value, address: "", href: m.href }); });
   const hotel = hotelOf(rs), at = hotel && hotelHref(hotel, navApp);

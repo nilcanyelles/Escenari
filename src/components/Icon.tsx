@@ -72,7 +72,6 @@ const PATHS = {
   // Ajuda, cercador i menú del perfil (capçalera).
   info: <><circle cx="12" cy="12" r="9.500" /><path d="M12 11v5.500" /><path d="M12 7.500h.01" /></>,
   // Anar-hi (obre l'app de mapes), i les de la pantalla de l'esdeveniment.
-  nav: <path d="M12 2.500L20 21l-8-4-8 4z" />,
   minus: <path d="M5 12h14" />,
   pie: <><path d="M21 12a9 9 0 1 1-9-9" /><path d="M16 3.500A9 9 0 0 1 20.500 8H16z" /></>,
   megaphone: <><path d="M3 10v4a1 1 0 0 0 1 1h3l9 5V4L7 9H4a1 1 0 0 0-1 1z" /><path d="M19.500 9.500a4 4 0 0 1 0 5" /></>,
