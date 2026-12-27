@@ -216,6 +216,17 @@ export function instrumentIconFor(name: string): string {
   return file ? "/instruments/" + file : GENERIC_INSTRUMENT_ICON;
 }
 
+// Com s'encaixa la icona dins la rodona d'una formació:
+//   cut   el dibuix ja està tallat en rodó i l'omple, amb la punta sortint-ne;
+//   flat  no té punta (percussió, teclats): hi va sencer, sense tocar la vora;
+//   tip   la resta: sencer, amb la punta sortint una mica per dalt a la dreta.
+const ICON_CUT = new Set(["clarinet", "clarinet-baix", "contrafagot", "dolcaina", "fagot", "flauti", "gralla", "oboe", "piccolo", "saxo-alto", "saxo-bariton", "saxo-soprano", "saxo-tenor", "tarota", "tenora", "tible", "trombo", "trompeta"]);
+const ICON_FLAT = new Set(["acordio", "bateria", "bombo", "bongos", "caixa", "caixa-de-ritmes", "caixo", "campanes-tubulars", "castanyoles", "celesta", "contrasurdo", "darbukka", "glockenspiel", "gong", "harmonica", "maraques", "melodica", "metallofon", "orgue", "pandereta", "pandero", "piano", "plats", "sintetitzador", "surdo", "tabal", "tambori", "timbal", "timbala", "triangle", "vibrafon", "xequere", "xilofon"]);
+export function instrumentIconFit(src: string): "cut" | "tip" | "flat" {
+  const file = /^\/instruments\/(.+)\.png$/.exec(src)?.[1];
+  return !file || ICON_FLAT.has(file) ? "flat" : ICON_CUT.has(file) ? "cut" : "tip";
+}
+
 // Icones entre les quals triar per a un instrument personalitzat: una per
 // fitxer, etiquetada amb el primer instrument que la fa servir.
 export const INSTRUMENT_ICON_CHOICES: { file: string; label: string }[] = (() => {

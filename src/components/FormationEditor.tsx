@@ -262,7 +262,7 @@ export default function FormationEditor({ band, formation, onClose }: { band: Ba
                   aria-label={i.instrument + (free ? "" : ", fila " + (rows.findIndex((r) => r.items.includes(i)) + 1))} aria-pressed={sel === i.id}
                   onPointerDown={(e) => down(e, i.id)} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { grab.current = null; setDrag(null); }}
                   onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel(i.id); setCur(Math.max(0, rows.findIndex((r) => r.items.includes(i)))); } }}>
-                  <span className="fm-disc" style={{ width: size, height: size }}><InstrumentIcon name={i.instrument} icon={instrumentIconKey(i.instrument)} size={Math.round(size * 0.8)} /></span>
+                  <span className="fm-disc" style={{ width: size, height: size }}><InstrumentIcon name={i.instrument} icon={instrumentIconKey(i.instrument)} size={Math.round(size * 0.8)} disc /></span>
                 </button>
               );
             })}
