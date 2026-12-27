@@ -62,8 +62,8 @@ function Round({ icon, label, onClick, look = "", ...rest }: { icon: IconName; l
 // Editor d'una formació: l'escenari vist des de dalt, amb el públic a baix. En
 // files (com una orquestra, cada una més o menys corbada) o lliure. Al mòbil es
 // pot girar per veure'l més gran; no cal que el telèfon tingui el gir activat.
-// Des d'un bolo (onSaved) es pot canviar però no eliminar: la fan servir tots.
-export default function FormationEditor({ band, formation, onSaved, onClose }: { band: Band; formation: Formation | null; onSaved?: (slots: FormationSlot[]) => void; onClose: () => void }) {
+// Des d'un bolo (onSaved, amb com ha quedat) es pot canviar però no eliminar: la fan servir tots.
+export default function FormationEditor({ band, formation, onSaved, onClose }: { band: Band; formation: Formation | null; onSaved?: (f: Formation) => void; onClose: () => void }) {
   const [name, setName] = useState(formation?.name || "");
   const [preferred, setPreferred] = useState(formation?.preferred || false);
   const [st, setSt] = useState<State>(() => begin(formation));
@@ -211,8 +211,8 @@ export default function FormationEditor({ band, formation, onSaved, onClose }: {
     setError("");
     const slots: FormationSlot[] = free ? items.map((i) => ({ ...i, x: Math.round(spots[i.id].x * 10) / 10, y: Math.round(spots[i.id].y * 10) / 10 })) : slotsFromRows(rows);
     try {
-      await saveFormationAction({ id: formation?.id || null, bandId: band.id, name: name.trim() || "Formació", preferred, slots });
-      onSaved?.(slots);
+      const f = { bandId: band.id, name: name.trim() || "Formació", preferred, slots }, { id } = await saveFormationAction({ id: formation?.id || null, ...f });
+      onSaved?.({ id, ...f });
       onClose();
     } catch { setError("No s'ha pogut desar. Torna-ho a provar."); setSaving(false); }
   }

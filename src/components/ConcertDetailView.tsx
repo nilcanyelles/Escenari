@@ -230,7 +230,7 @@ function PayoutDonut({ segments, total, fee }: { segments: { color: string; amou
 // Desplegable propi (no un <select> natiu) perquè el menú surti sempre just
 // a sota de la casella i amb la seva mateixa amplada — el navegador decideix
 // això tot sol en un <select> natiu i no es pot forçar amb CSS.
-function FormationSelect({ value, formations, onChange }: { value: string; formations: Formation[]; onChange: (id: string) => void }) {
+function FormationSelect({ value, formations, onChange, onNew }: { value: string; formations: Formation[]; onChange: (id: string) => void; onNew?: () => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -253,6 +253,7 @@ function FormationSelect({ value, formations, onChange }: { value: string; forma
               {f.preferred ? "★ " : ""}{f.name}
             </button>
           ))}
+          {onNew && <button type="button" className="cd-dropdown-item new" onClick={() => { setOpen(false); onNew(); }}><Icon name="plus" size={15} />Nova formació</button>}
         </div>
       )}
     </div>
@@ -265,8 +266,10 @@ const FORMATION_HELP: InfoRow[] = [
   { icon: "refresh", title: "Es fa un sol cop", text: "Es guarda al grup i la pots fer servir a tots els bolos." },
 ];
 
+const NO_FORMATIONS: Formation[] = [];
+
 export default function ConcertDetailView({
-  concert, band, bands, companyInfo, clientDetails, contacts = [], linkedMembers, unavailByMember = {}, shareLinks, backupRequests, riders, formations = [], riderApprovals, clashes, clientHistory, concertExpenses: expenseList, emailReady, photosByName = {}, today, managerName,
+  concert, band, bands, companyInfo, clientDetails, contacts = [], linkedMembers, unavailByMember = {}, shareLinks, backupRequests, riders, formations: savedFormations = NO_FORMATIONS, riderApprovals, clashes, clientHistory, concertExpenses: expenseList, emailReady, photosByName = {}, today, managerName,
   billing, activeLinks, canUpgrade = true, base = "",
 }: {
   concert: Concert;
@@ -318,6 +321,10 @@ export default function ConcertDetailView({
   const [convocatoriaExcluded, setConvocatoriaExcluded] = useState<Record<string, boolean>>({ ...(concert.convocatoriaExcluded || {}) });
   // Formació triada per a aquest bolo, i qui ocupa cada posició — vegeu
   // FormationAssignment, dins la pestanya Convocatòria.
+  // La formació que s'acaba de crear o d'editar des d'aquí, fins que arriba del servidor.
+  const [justSaved, setJustSaved] = useState<Formation | null>(null);
+  useEffect(() => { setJustSaved((f) => (f && !savedFormations.some((x) => x.id === f.id) ? f : null)); }, [savedFormations]);
+  const formations = !justSaved ? savedFormations : savedFormations.some((f) => f.id === justSaved.id) ? savedFormations.map((f) => (f.id === justSaved.id ? justSaved : f)) : [...savedFormations, justSaved];
   const [formationId, setFormationId] = useState<string | null>(concert.formationId || null);
   const [formationAssignments, setFormationAssignments] = useState<Record<string, string>>({ ...(concert.formationAssignments || {}) });
   // Contacte principal d'aquest concert (organitzador/promotor).
@@ -771,17 +778,21 @@ export default function ConcertDetailView({
     schedulePersist(cf, attendance, substitutes, noSubstitute, excl, contact, substituteConfirmed, id, assign);
   }
 
-  // S'ha editat la formació des d'aquí: qui tenia una plaça que ja no hi és la
-  // deixa, i es torna a mirar qui hi cap. Si res d'això canvia (només s'han mogut
+  // S'ha desat una formació des d'aquí. Si és nova, queda triada, sense ningú
+  // assignat. Si és la que ja hi havia, qui tenia una plaça que ja no hi és la
+  // deixa i es torna a mirar qui hi cap; i si res d'això canvia (només s'han mogut
   // de lloc), el bolo no queda pendent de desar.
-  function formationSaved(slots: Formation["slots"]) {
-    const assign = Object.fromEntries(Object.entries(formationAssignments).filter(([id]) => slots.some((s) => s.id === id)));
-    const excl = excludedWith(slots, assign), out = excludedNames(band, excl, slots, assign);
-    const same = Object.keys(assign).length === Object.keys(formationAssignments).length && Object.keys(out).sort().join("|") === Object.keys(outNames).sort().join("|");
+  function formationSaved(f: Formation) {
+    setJustSaved(f);
+    const isNew = f.id !== formationId;
+    const assign = isNew ? {} : Object.fromEntries(Object.entries(formationAssignments).filter(([id]) => f.slots.some((s) => s.id === id)));
+    const excl = excludedWith(f.slots, assign), out = excludedNames(band, excl, f.slots, assign);
+    const same = !isNew && Object.keys(assign).length === Object.keys(formationAssignments).length && Object.keys(out).sort().join("|") === Object.keys(outNames).sort().join("|");
     if (same) return;
+    setFormationId(f.id);
     setFormationAssignments(assign);
     setConvocatoriaExcluded(excl);
-    schedulePersist(cf, attendance, substitutes, noSubstitute, excl, contact, substituteConfirmed, formationId, assign);
+    schedulePersist(cf, attendance, substitutes, noSubstitute, excl, contact, substituteConfirmed, f.id, assign);
   }
 
   // Triar una formació nova sempre comença sense ningú assignat — qui toca
@@ -1127,6 +1138,7 @@ export default function ConcertDetailView({
 
   // ---- Convocatòria: una fila per persona (músics i crew, igual) ----
   const activeFormation = formationId ? formations.find((f) => f.id === formationId) || null : null;
+  const formationSelect = <FormationSelect value={formationId || ""} formations={formations} onChange={(id) => setFormation(id || null)} onNew={band ? () => setFormationEdit({ f: null }) : undefined} />;
   // Amb una formació triada, només els instruments que hi encaixen.
   function shownInstruments(m: (typeof members)[number]): string[] {
     if (!activeFormation) return instrumentsFor(m);
@@ -1402,18 +1414,18 @@ export default function ConcertDetailView({
           <div className="cd-fbox cd-formation-picker" data-help="bolo-formacio">
             {activeFormation ? (
               <FormationCallup
-                head={<FormationSelect value={formationId || ""} formations={formations} onChange={(id) => setFormation(id || null)} />}
+                head={formationSelect}
                 formation={activeFormation} assignments={formationAssignments} members={members} crew={crew} backups={backups}
                 attendance={attendance} substitutes={substitutes} substituteConfirmed={substituteConfirmed} isOut={isOut} shortName={callupName} counts={callup}
                 onAssign={(next) => commitFormation(formationId, next)} onFill={fillEmptySlots} onCrew={setPersonOpen} onBack={(name) => setExcludedFor(name, false)}
                 onEdit={band ? () => setFormationEdit({ f: activeFormation }) : undefined}
               />
-            ) : <div className="fc-head"><FormationSelect value={formationId || ""} formations={formations} onChange={(id) => setFormation(id || null)} /></div>}
+            ) : <div className="fc-head">{formationSelect}</div>}
           </div>
           </section>
         )}
 
-        {band && formationEdit && <FormationEditor band={band} formation={formationEdit.f} onSaved={formationEdit.f ? formationSaved : undefined} onClose={() => { setFormationEdit(null); router.refresh(); }} />}
+        {band && formationEdit && <FormationEditor band={band} formation={formationEdit.f} onSaved={formationSaved} onClose={() => { setFormationEdit(null); router.refresh(); }} />}
 
         <section className="cd-fsec">
         <div className="cd-fsec-head">
