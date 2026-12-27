@@ -9582,12 +9582,12 @@ button.pm-who { width: 100%; padding: 8px 10px; border: 0; border-radius: inheri
 .fm-ed, .fc { --fm-disc: oklch(0.36 0.045 285); --fm-hole: oklch(0.23 0.045 285); --hue: 290; }
 :root[data-theme="light"] :is(.fm-ed, .fc) { --fm-disc: oklch(0.995 0.004 290); --fm-hole: oklch(0.95 0.02 290); }
 .fm-stage {
-  position: relative; border-radius: 18px; border-bottom: 4px solid oklch(0.68 0.19 290 / 0.55); user-select: none; -webkit-user-select: none;
+  position: relative; border-radius: 18px; user-select: none; -webkit-user-select: none;
   background: radial-gradient(90% 80% at 50% 100%, oklch(0.68 0.19 290 / 0.24), transparent), oklch(0.68 0.19 290 / 0.07);
 }
 .fm-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; fill: none; stroke: oklch(1 0 0 / 0.16); stroke-width: 1.5; stroke-linecap: round; }
 .fm-lines .on { stroke: oklch(0.68 0.19 290 / 0.8); stroke-width: 2.5; }
-.fm-public { position: absolute; left: 50%; bottom: 3px; transform: translateX(-50%); font-size: 10.5px; font-weight: 700; letter-spacing: 0.24em; color: var(--text-muted); pointer-events: none; }
+.fm-public { position: absolute; left: 50%; bottom: 7px; transform: translateX(-50%); font-size: 10.5px; font-weight: 700; letter-spacing: 0.24em; color: var(--text-muted); pointer-events: none; }
 .fm-label { position: absolute; z-index: 3; transform: translateX(-50%); font-size: 11px; line-height: 13px; font-weight: 600; color: var(--text-dim); white-space: nowrap; pointer-events: none; transition: left 0.2s, top 0.2s; }
 .fm-slot {
   position: absolute; z-index: 2; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text); cursor: grab;
