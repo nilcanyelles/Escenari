@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import Dropdown from "@/components/Dropdown";
 import type { Band, Concert, Invoice } from "@/lib/types";
 import { formatCurrency, formatDate, today } from "@/lib/format";
+import NumberField from "@/components/NumberField";
+import { numberOf } from "@/lib/number-text";
 import { INCOME_CATEGORIES, EXPENSE_CATEGORIES, type Transaction } from "@/lib/finance";
 import { saveTransactionAction, deleteTransactionAction, uploadReceiptAction } from "@/app/(app)/estadistiques/finance-actions";
 import { DateField } from "@/components/WheelPicker";
@@ -97,7 +99,7 @@ export default function FinancePanel({ transactions, bands, concerts, invoices =
       id: null,
       kind: form.kind,
       category: form.category,
-      amount: parseInt(form.amount, 10) || 0,
+      amount: numberOf(form.amount),
       date: form.date,
       concertId: form.concertId || null,
       member: form.member,
@@ -159,7 +161,7 @@ export default function FinancePanel({ transactions, bands, concerts, invoices =
               <Dropdown className="field-input compact-field" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
                 {cats.map((c) => <option key={c}>{c}</option>)}
               </Dropdown>
-              <input className="field-input compact-field" type="number" placeholder="Import €" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
+              <NumberField decimals={2} className="field-input compact-field" placeholder="Import €" value={form.amount} onChange={(_, amount) => setForm({ ...form, amount })} />
               <DateField className="field-input compact-field" title="Data" value={form.date} onChange={(date) => setForm({ ...form, date })} />
               <Dropdown className="field-input compact-field" value={form.concertId} onChange={(e) => setForm({ ...form, concertId: e.target.value })}>
                 <option value="">Sense concert</option>

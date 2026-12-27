@@ -3,6 +3,7 @@ import type { PlaceIcon } from "@/components/PlaceDot";
 import type { Band, Concert, Formation } from "./types";
 import type { BackupRequest } from "./group-data";
 import type { BandTrips, TripPlace } from "./trips";
+import type { ExpensePayer } from "./finance";
 import type { PayoutSummary } from "./payouts";
 import type { RiderApproval } from "./material-types";
 import { excludedNames } from "./callup";
@@ -37,7 +38,11 @@ export type EventData = {
   trips: BandTrips | null; // els viatges que pot veure, amb qui hi està convocat
   starts: TripPlace[]; // punts de sortida per triar: llocs d'assaig i els seus; mai la casa de ningú més
   money: PayoutSummary | null; mine: number | null; // tot el repartiment, o només la seva part
+  expenses: EventExpense[]; cents: boolean; // les despeses, una per una (només amb el repartiment sencer), i si poden dur cèntims
+  claims: ExpenseClaim[] | null; // «He pagat jo»: totes, o només les seves. null: encara no està disponible
 };
+export type EventExpense = { id: string; title: string; notes: string; amount: number; payer: ExpensePayer; third: string; removable: boolean };
+export type ExpenseClaim = { id: string; member: string; title: string; amount: number; mine: boolean; status: "pendent" | "acceptada" | "rebutjada" | "treta" };
 
 export type EventTab = "ubicacions" | "informacio" | "convocatoria" | "balanc";
 export const EVENT_TABS: Record<EventTab, { label: string; icon: IconName }> = {

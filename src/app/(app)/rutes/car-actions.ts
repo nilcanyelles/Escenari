@@ -7,6 +7,7 @@ import { requireConcertAccess } from "@/lib/band-access";
 import { today, addDays } from "@/lib/format";
 import { normalize } from "@/lib/text";
 import { getOff, holdsCars, isCar, legOf, legTrips, mergeRiders, ridersOf, rideOf, type CarItem, type Leg } from "@/lib/cars";
+import { attempt, No, type Result } from "@/lib/refusal";
 import { soonMode } from "@/lib/soon";
 import { getTripConcerts, rowToTrip } from "@/lib/trips-data";
 import {
@@ -19,8 +20,6 @@ import {
 // Els canvis d'un mateix esdeveniment van en fila (amb el bolo bloquejat), i així dues
 // persones que s'apunten alhora no es trepitgen ni ocupen la mateixa plaça.
 
-type Result = { error?: string };
-class No extends Error {}
 const newId = (prefix: string) => prefix + randomUUID().replace(/-/g, "").slice(0, 20);
 const same = (a: string, b: string) => normalize(a) === normalize(b);
 const has = (list: string[], name: string) => list.some((n) => same(n, name));
@@ -53,10 +52,10 @@ async function change(c: Ctx, run: (w: Work) => Promise<void>): Promise<void> {
   } catch (err) { await query("rollback").catch(() => {}); throw err; } finally { client.release(); }
 }
 
-async function attempt(run: () => Promise<void>): Promise<Result> {
-  try { await run(); } catch (err) { if (err instanceof No) return { error: err.message }; throw err; }
-  for (const p of ["/rutes", "/artista/rutes", "/grup", "/artista"]) revalidatePath(p);
-  return {};
+async function act(run: () => Promise<void>): Promise<Result> {
+  const r = await attempt(run);
+  if (!r.error) for (const p of ["/rutes", "/artista/rutes", "/grup", "/artista"]) revalidatePath(p);
+  return r;
 }
 
 // Desa els vehicles i qui hi va, amb el resum del viatge al dia. Un viatge que es
@@ -124,7 +123,7 @@ const mine = (c: Ctx, x: TripTransport) => !!x.proposedBy && (c.editor || (!!c.m
 // Proposa un vehicle, o canvia el que ja s'havia proposat; si serveix per a l'anada i
 // la tornada, tots dos de cop. O es desa tot o res.
 export async function saveCarAction(concertId: string, input: CarItem[]): Promise<Result> {
-  return attempt(async () => {
+  return act(async () => {
     const c = await enter(concertId), items = (Array.isArray(input) ? input.slice(0, 2) : []).map((i) => clean(c, i));
     if (!items.length || (items[1] && (items[0].leg === items[1].leg || items[0].car.id === items[1].car.id))) throw new No("Falta el vehicle.");
     await change(c, async (w) => {
@@ -176,7 +175,7 @@ async function newTrip(c: Ctx, w: Work, leg: Leg, car: TripTransport): Promise<T
 
 // Elimina un cotxe proposat i, si n'hi ha, el de l'altre sentit que hi anava lligat.
 export async function removeCarAction(concertId: string, tripId: string, carId: string): Promise<Result> {
-  return attempt(async () => {
+  return act(async () => {
     const c = await enter(concertId);
     await change(c, async (w) => {
       const { x } = find(c, w, tripId, carId);
@@ -191,7 +190,7 @@ export async function removeCarAction(concertId: string, tripId: string, carId: 
 }
 
 export async function confirmCarAction(concertId: string, tripId: string, carId: string): Promise<Result> {
-  return attempt(async () => {
+  return act(async () => {
     const c = await enter(concertId);
     if (!c.editor) throw new No("Només ho pot confirmar qui edita esdeveniments.");
     await change(c, async (w) => {
@@ -204,7 +203,7 @@ export async function confirmCarAction(concertId: string, tripId: string, carId:
 // «M'hi apunto»: una plaça lliure, per a un mateix. Si només queda la de qui
 // condueix, és aquesta.
 export async function joinCarAction(concertId: string, tripId: string, carId: string): Promise<Result> {
-  return attempt(async () => {
+  return act(async () => {
     const c = await enter(concertId);
     if (!has(c.called, c.me)) throw new No("Només s'hi pot apuntar qui hi està convocat.");
     await change(c, async (w) => {
@@ -228,7 +227,7 @@ export async function joinCarAction(concertId: string, tripId: string, carId: st
 
 // Baixar d'un vehicle: cadascú, del seu.
 export async function leaveCarAction(concertId: string, tripId: string, carId: string): Promise<Result> {
-  return attempt(async () => {
+  return act(async () => {
     const c = await enter(concertId);
     await change(c, async (w) => {
       const { t, x } = find(c, w, tripId, carId);

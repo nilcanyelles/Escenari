@@ -35,9 +35,9 @@ import ConvocatoriaShare from "@/components/ConvocatoriaShare";
 import { publishBackupRequestAction, setBackupRequestStatusAction } from "@/app/(app)/grup/actions";
 import { calledPeople, callupCount, excludedAfterFormation, excludedNames, leftOut, markedOf, playsAt } from "@/lib/callup";
 import { shareOut } from "@/lib/payouts";
-import { feeParts, feePercent } from "@/lib/fee-chart";
-import { numberText } from "@/lib/number-text";
-import { EXPENSE_PAYER_LABELS, type Transaction, type ExpensePayer } from "@/lib/finance";
+import { AGENCY_COLOR, EXPENSES_COLOR, LEFT_COLOR, payoutColor, feeParts, feePercent } from "@/lib/fee-chart";
+import { numberOf, numberText } from "@/lib/number-text";
+import { EXPENSE_PAYER_HINTS, EXPENSE_PAYER_LABELS, type Transaction, type ExpensePayer } from "@/lib/finance";
 import { saveTransactionAction, setTransactionAmountAction, deleteTransactionAction, setTransactionPayerAction } from "@/app/(app)/estadistiques/finance-actions";
 import TripsPanel from "@/components/TripsPanel";
 import RouteSheetEditor from "@/components/RouteSheetEditor";
@@ -150,9 +150,6 @@ const AGENCY_DEFAULT_PCT = 20;
 // Gràfic del repartiment: l'anell sencer és el caixet. Hi ha un tros per persona
 // i, en tons neutres, les despeses, la comissió de l'agència i el que quedi per
 // repartir. En passar-hi per sobre en diu el nom, l'import i el percentatge.
-const AGENCY_COLOR = "oklch(var(--agency-l) 0.02 280)"; // neutre: no es confon amb cap persona
-const EXPENSES_COLOR = "oklch(var(--expenses-l) 0.02 280)", LEFT_COLOR = "oklch(var(--left-l) 0.015 280)";
-const payoutColor = (i: number) => `oklch(0.7 0.14 ${(i * 47 + 250) % 360})`;
 function PayoutDonut({ segments, total, fee }: { segments: { color: string; amount: number; label: string }[]; total: number; fee: number }) {
   const r = 42, c = 2 * Math.PI * r;
   let offset = 0;
@@ -360,9 +357,9 @@ export default function ConcertDetailView({
     .map((t) => (expenseAmounts[t.id] === undefined ? t : { ...t, amount: expenseAmounts[t.id] }));
   const expenseSplit = splitExpenses(visibleExpenseList, agencyAssumesExpenses);
   // Cost real del bolo: tot menys el que paga algú altre.
-  const totalExpenses = expenseSplit.agencia + expenseSplit.grup + expenseSplit.ambdos;
+  const totalExpenses = round2(expenseSplit.agencia + expenseSplit.grup + expenseSplit.ambdos);
   async function addExpense() {
-    const amount = parseInt(expenseForm.amount, 10) || 0;
+    const amount = numberOf(expenseForm.amount);
     if (!amount || !expenseForm.title.trim()) return;
     setExpenseSaving(true);
     await saveTransactionAction({
@@ -793,7 +790,7 @@ export default function ConcertDetailView({
   // compartides ("agència i grup"). Les que paga l'agència surten de la
   // seva comissió; les que paga el grup, del que es reparteixen músics i
   // crew; les d'altres no compten enlloc.
-  const sharedNet = Math.max(0, amountNum - expenseSplit.ambdos);
+  const sharedNet = Math.max(0, round2(amountNum - expenseSplit.ambdos));
   // L'import de l'agència sempre es deriva del seu % (fix) i la base
   // vigent — mai a l'inrevés. Si canvien les despeses o el caixet, el %
   // no es toca; només varia aquest import.
@@ -822,7 +819,7 @@ export default function ConcertDetailView({
   // sempre sumen 100% entre ells mateixos, no es dilueixen amb el de
   // l'agència.
   const bandNames = bandPersonInfo.order;
-  const bandPool = Math.max(0, sharedNet - agencyAmt - expenseSplit.grup);
+  const bandPool = Math.max(0, round2(sharedNet - agencyAmt - expenseSplit.grup));
   const namesKey = bandNames.join("\n");
   const prevNamesRef = useRef(namesKey);
   // El pes de cadascú, també el dels que ara són fora: si tornen a la
@@ -1508,7 +1505,7 @@ export default function ConcertDetailView({
                       </span>
                     </div>
                     <label className={"cd-split-num" + (payer === "altre" ? " t-dim" : "")}>
-                      <NumberField className="field-input cd-payout-input" title="Canvia l'import" aria-label={`Import de ${t.category}`}
+                      <NumberField decimals={2} className="field-input cd-payout-input" title="Canvia l'import" aria-label={`Import de ${t.category}`}
                         value={t.amount} onFocus={(e) => e.target.select()} onCommit={(v) => commitExpenseAmount(t, v)} />
                       <span>€</span>
                     </label>
@@ -1527,7 +1524,7 @@ export default function ConcertDetailView({
               <datalist id="cd-expense-kinds">{["Peatges", "Gasolina", "Dietes", "Lloguer", "Hotel"].map((k) => <option key={k} value={k} />)}</datalist>
             </label>
             <label className="cd-f" data-help="despesa-import"><span className="cd-flabel">Import (€)</span>
-              <NumberField className="field-input cd-payout-input" placeholder="0" value={expenseForm.amount} onChange={(_, amount) => setExpenseForm({ ...expenseForm, amount })} />
+              <NumberField decimals={2} className="field-input cd-payout-input" placeholder="0" value={expenseForm.amount} onChange={(_, amount) => setExpenseForm({ ...expenseForm, amount })} />
             </label>
             <div className="cd-f cd-exp-who" data-help="despesa-qui"><span className="cd-flabel">Qui ho paga</span>
               <div className="cd-seg" role="group" aria-label="Qui ho paga">
@@ -1536,18 +1533,13 @@ export default function ConcertDetailView({
                 ))}
               </div>
             </div>
-            <button type="button" className="btn-save cd-exp-add" disabled={expenseSaving || !expenseForm.title.trim() || !(parseInt(expenseForm.amount, 10) || 0)} onClick={addExpense} data-help="despesa-afegeix">Afegeix la despesa</button>
+            <button type="button" className="btn-save cd-exp-add" disabled={expenseSaving || !expenseForm.title.trim() || !numberOf(expenseForm.amount)} onClick={addExpense} data-help="despesa-afegeix">Afegeix la despesa</button>
             {expenseForm.payer === "altre" && (
               <label className="cd-f cd-exp-third"><span className="cd-flabel">Qui és (opcional)</span>
                 <input type="text" className="field-input" placeholder="Promotor, sala…" value={expenseForm.thirdPartyName} onChange={(e) => setExpenseForm({ ...expenseForm, thirdPartyName: e.target.value })} />
               </label>
             )}
-            <div className="cd-exp-hint">{{
-              agencia: "Es descompta de la comissió de l'agència.",
-              grup: "Es descompta del que es reparteixen músics i crew.",
-              ambdos: "Es descompta del caixet abans de repartir res.",
-              altre: "La paga algú altre i no compta al repartiment.",
-            }[expenseForm.payer]}</div>
+            <div className="cd-exp-hint">{EXPENSE_PAYER_HINTS[expenseForm.payer]}</div>
           </div>
         </section>
 

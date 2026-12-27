@@ -7,6 +7,7 @@ import DiaTopActions from "@/components/DiaTopActions";
 import Icon from "@/components/Icon";
 import EventCallup from "@/components/event/EventCallup";
 import EventInfo from "@/components/event/EventInfo";
+import EventMoney from "@/components/event/EventMoney";
 import EventPlaces from "@/components/event/EventPlaces";
 import { EventTabs, EventTop, eventLine } from "@/components/event/EventTop";
 import { setPersonCallupAction } from "@/app/(app)/concerts/actions";
@@ -133,11 +134,12 @@ export default function EventScreen({ data, modal = false, clock }: { data: Even
         {called && c.date >= data.today && c.status !== "cancel·lat" && <MyAnswer ctx={ctx} />}
       </EventTop>
       <div ref={mark} className="es-mark" />
-      <div className="es-tabs-w"><EventTabs tabs={tabs} current={tab} onPick={pick} /></div>
+      <div className="es-tabs-w"><EventTabs tabs={tabs} current={tab} onPick={pick} news={can.admin && data.claims?.some((x) => x.status === "pendent") ? { balanc: "hi ha despeses per acceptar" } : undefined} /></div>
       <div className="es-body" id="es-panel" role="tabpanel" aria-labelledby={"es-tab-" + tab}>
         {tab === "ubicacions" && <EventPlaces ctx={ctx} />}
         {tab === "informacio" && <EventInfo ctx={ctx} />}
         {tab === "convocatoria" && <EventCallup ctx={ctx} />}
+        {tab === "balanc" && <EventMoney ctx={ctx} />}
       </div>
       {note && <div className="es-toast" role={note.bad ? "alert" : "status"}><Icon name={note.bad ? "alert" : "check"} size={18} />{note.text}</div>}
     </div>

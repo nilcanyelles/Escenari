@@ -48,7 +48,8 @@ export function EventTop({ e, today, back, tools, children }: { e: TopEvent; tod
 }
 
 // Les pestanyes, només amb icones: el nom surt en passar-hi el ratolí.
-export function EventTabs({ tabs, current, onPick }: { tabs: EventTab[]; current: EventTab; onPick?: (t: EventTab) => void }) {
+// «news»: les que tenen alguna cosa per mirar, amb un punt.
+export function EventTabs({ tabs, current, onPick, news = {} }: { tabs: EventTab[]; current: EventTab; onPick?: (t: EventTab) => void; news?: Partial<Record<EventTab, string>> }) {
   return (
     <div className="es-tabs" role="tablist" aria-label="Pestanyes de l'esdeveniment"
       onKeyDown={(e) => {
@@ -61,8 +62,8 @@ export function EventTabs({ tabs, current, onPick }: { tabs: EventTab[]; current
       }}>
       {tabs.map((t) => (
         <button key={t} type="button" role="tab" id={"es-tab-" + t} aria-selected={t === current} aria-controls="es-panel" tabIndex={t === current ? 0 : -1}
-          aria-label={EVENT_TABS[t].label} title={EVENT_TABS[t].label} data-help={"esdeveniment-" + t} onClick={() => onPick?.(t)}>
-          <Icon name={EVENT_TABS[t].icon} size={25} />
+          aria-label={[EVENT_TABS[t].label, news[t]].filter(Boolean).join(", ")} title={[EVENT_TABS[t].label, news[t]].filter(Boolean).join(": ")} data-help={"esdeveniment-" + t} onClick={() => onPick?.(t)}>
+          <Icon name={EVENT_TABS[t].icon} size={25} />{news[t] && <i className="es-dot" />}
         </button>
       ))}
     </div>

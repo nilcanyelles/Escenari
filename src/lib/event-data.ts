@@ -6,13 +6,16 @@ import { requireArtist, requireManager } from "./current-user";
 import { getBands, getConcertById } from "./data";
 import { db } from "./db";
 import type { EventData } from "./event-screen";
+import { getClaims, moneyReady } from "./event-money";
 import { getTransactions } from "./finance";
 import { today } from "./format";
+import { normalize } from "./text";
 import { getFormations } from "./formation-data";
 import { getBackupRequests, getLinkedMembers } from "./group-data";
 import { getRiderApprovals, getRiders, getSetlists } from "./material-data";
 import { bandFor, concertFor } from "./money-for";
-import { computePayouts, myPayout } from "./payouts";
+import { calledPeople } from "./callup";
+import { computePayouts, expensePayer, myPayout } from "./payouts";
 import { ALL_PERMS, permsIn } from "./perms";
 import { getTeamPhotosAndIg } from "./person-profile";
 import { getShareLinks } from "./share-data";
@@ -77,6 +80,10 @@ export async function getEventData(id: string, base: "" | "/artista"): Promise<E
     full, expenses.filter((t) => t.kind === "despesa"), formation ? { formation, assignments: concert.formationAssignments || {} } : null
   ) : null;
 
+  // La seva part, només si hi va: un repartiment desat pot dur encara qui ja ha dit que no.
+  const goes = !!me && calledPeople(full, concert, formation?.slots, concert.formationAssignments).some((p) => normalize(p.name) === normalize(me));
+  const ready = bolo ? await moneyReady() : null;
+
   const setlist = setlists.find((s) => s.id === concert.setlistId), regidorLink = links.find((l) => l.isDefault && !l.revoked) || links[0];
   return {
     concert, band, base, navApp: profile.navApp, today: today(), me,
@@ -88,6 +95,11 @@ export async function getEventData(id: string, base: "" | "/artista"): Promise<E
     setlists: perms.setlists ? setlists.map((s) => ({ id: s.id, name: s.name })) : [],
     shareLink: regidorLink ? { id: regidorLink.id, code: regidorLink.accessCode || "" } : null,
     trips: all && tripsOf(all, id), starts,
-    money: perms.finances ? money : null, mine: money && me ? myPayout(money.payouts, me) : null,
+    money: perms.finances ? money : null, mine: money && goes ? myPayout(money.payouts, me) : null, cents: !!ready?.cents,
+    expenses: perms.finances ? expenses.filter((t) => t.kind === "despesa").reverse().map((t) => ({
+      id: t.id, title: t.category, notes: t.notes, amount: t.amount, payer: expensePayer(t, raw?.agency_assumes_expenses !== false), third: t.payerThirdParty || "",
+      removable: perms.admin || (!!t.createdBy && t.createdBy === profile.clerkUserId),
+    })) : [],
+    claims: ready?.claims ? await getClaims(id, profile.clerkUserId, perms.finances) : null,
   };
 }
