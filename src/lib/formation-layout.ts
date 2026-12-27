@@ -105,8 +105,8 @@ export function freeSize(points: Point[], box: StageBox): number {
 
 // Una colla molt junta s'eixampla (tothom igual, sense canviar com estan posats)
 // fins que els noms hi caben o fins a les vores de l'escenari.
-export function spread<T extends Point>(points: T[], box: StageBox): Record<"x" | "y", number>[] {
-  const near = nearest(points, box), want = Math.min(64, roomyPx(box)), k = near > 0 && near < want ? want / near : 1;
+export function spread<T extends Point>(points: T[], box: StageBox, least = 1): Record<"x" | "y", number>[] {
+  const near = nearest(points, box), want = Math.min(64, roomyPx(box)), k = Math.max(least, near > 0 && near < want ? want / near : 1);
   const wider = (key: "x" | "y", from: number, to: number) => {
     const all = points.map((p) => p[key]), a = Math.min(...all), b = Math.max(...all), by = Math.max(1, Math.min(k, b > a ? (to - from) / (b - a) : k));
     if (by === 1) return all;
@@ -132,6 +132,95 @@ export function layFormation(slots: FormationSlot[], box: StageBox): { at: Recor
 export function arc(row: StageLayout["rows"][number]): string {
   const a = 50 - row.reach, y = row.y(a);
   return `M${round(a)} ${round(y)}Q50 ${round(2 * row.y(50) - y)} ${round(100 - a)} ${round(y)}`;
+}
+
+// Numera les places repetides del mateix instrument ("Gralla dolça 1", "Gralla
+// dolça 2") i deixa sense número les úniques.
+export function slotLabel(slots: { id: string; instrument: string }[], slot: { id: string; instrument: string }): string {
+  const same = slots.filter((s) => s.instrument.toLowerCase() === slot.instrument.toLowerCase());
+  return same.length > 1 ? `${slot.instrument} ${same.findIndex((s) => s.id === slot.id) + 1}` : slot.instrument;
+}
+
+// La convocatòria: a sota de cada icona, l'instrument i, a sota, qui hi toca. Els
+// noms hi van sempre sencers: cada fila es reparteix segons el que ocupa cadascun;
+// si no hi caben, l'instrument es parteix entre paraules (el número no se'n separa
+// mai) i, si tampoc, l'escenari s'eixampla.
+export type StageTag = { what: string; name: string };
+export type TaggedStage = { at: Record<string, Point>; lines: string; size: number; deep: number; tags: Record<string, { lines: string[]; name: string; shift: number }>; need: StageBox };
+// L'amplada aproximada d'un text, i l'alçada d'una línia i l'aire entre dues etiquetes.
+const letter = (c: string) => (/[iljíìïI.,'’· ]/.test(c) ? 0.28 : /[ftr-]/.test(c) ? 0.38 : /[mwMW]/.test(c) ? 0.86 : /[A-ZÀ-Ý]/.test(c) ? 0.68 : /\d/.test(c) ? 0.62 : 0.58);
+const long = (text: string, px: number) => [...text].reduce((n, c) => n + letter(c), 0) * px;
+const wide = (text: string) => long(text, 10.7), called = (text: string) => long(text, 11.7), LINE = 13, APART = 6;
+const words = (text: string) => text.trim().split(/\s+(?!\d+$)/);
+const least = (t: StageTag) => Math.max(called(t.name), ...words(t.what).map(wide));
+export function wrapTag(text: string, width: number): string[] {
+  return words(text).reduce<string[]>((out, w) => {
+    const last = out[out.length - 1];
+    return last !== undefined && wide(`${last} ${w}`) <= width ? [...out.slice(0, -1), `${last} ${w}`] : [...out, w];
+  }, []);
+}
+
+// base és el lloc que hi ha a la pantalla; box, l'escenari tal com és ara; need, el
+// que ha de fer com a mínim perquè res no tapi res.
+export function layTags(slots: FormationSlot[], tags: Record<string, StageTag>, box: StageBox, base: StageBox): TaggedStage {
+  const rows = rowsOf(slots), min = (id: string) => least(tags[id]);
+  // La placa d'un: les línies que hi caben, i què ocupa.
+  const plate = (id: string, width: number) => {
+    const lines = wrapTag(tags[id].what, Math.max(min(id), width));
+    return { lines, w: Math.max(called(tags[id].name), ...lines.map(wide)), h: (lines.length + 1) * LINE + 3 };
+  };
+  // Fins on pot arribar una placa sense tocar les del costat (dx: on són, en píxels).
+  const roomFor = (sides: { id: string; dx: number }[]) => Math.min(110, ...sides.map((o) => 2 * o.dx - 2 * APART + 2 - Math.max(min(o.id), o.dx - APART)));
+  const shiftIn = (x: number, w: number) => (w + 6 > box.w ? 0 : Math.round(Math.min(box.w - w / 2 - 3, Math.max(w / 2 + 3, x)) - x));
+  const at: TaggedStage["at"] = {}, out: TaggedStage["tags"] = {};
+
+  if (!rows) {
+    // Col·locació lliure: la colla s'eixampla fins que hi caben; si no n'hi ha prou, creix l'escenari.
+    const big = biggest(base), high = (id: string) => big + plate(id, 80).h + 4;
+    const clashes = (points: Point[], b: StageBox) => slots.flatMap((s, i) => slots.flatMap((o, j) => {
+      const dy = ((points[j].y - points[i].y) / 100) * b.h, dx = (Math.abs(points[j].x - points[i].x) / 100) * b.w, broad = Math.max((min(s.id) + min(o.id)) / 2 + APART, (min(s.id) + big) / 2);
+      return i === j || dy < 0 || (dy === 0 && j < i) || dy >= high(s.id) || dx >= broad ? [] : [{ x: dx ? broad / dx : Infinity, y: dy ? high(s.id) / dy : Infinity }];
+    }));
+    const place = (b: StageBox) => spread(slots, b, Math.min(6, Math.max(1, ...clashes(slots, b).map((c) => Math.min(c.x, c.y)))));
+    const need = { w: 0, h: 0 };
+    clashes(place(base), base).forEach((c) => { if (c.y < c.x) need.h = Math.max(need.h, Math.min(700, Math.ceil(base.h * c.y))); else need.w = Math.max(need.w, Math.min(900, Math.ceil(base.w * c.x))); });
+    const spots = place(box), size = Math.min(Math.round(big), freeSize(spots, box));
+    slots.forEach((s, i) => {
+      const x = (spots[i].x / 100) * box.w, near = slots.map((o, j) => ({ id: o.id, dx: Math.abs((spots[j].x / 100) * box.w - x), dy: Math.abs(((spots[j].y - spots[i].y) / 100) * box.h) })).filter((o) => o.id !== s.id && o.dy < size + 3 * LINE && o.dx > size / 2);
+      const p = plate(s.id, roomFor(near));
+      out[s.id] = { lines: p.lines, name: tags[s.id].name, shift: shiftIn(x, p.w) };
+      at[s.id] = { x: spots[i].x, y: Math.min(spots[i].y, 100 - ((size / 2 + p.h + 4) / box.h) * 100) };
+    });
+    return { at, lines: "", size, deep: 0, tags: out, need };
+  }
+
+  // En files, tot en píxels: primer on va cadascú d'esquerra a dreta.
+  const size = Math.round(biggest(base)), need = { w: 0, h: 0 };
+  const laid = rows.map((r) => {
+    const w = r.items.map((i) => min(i.id)), k = w.length, ends = (w[0] + w[k - 1]) / 2 + 8;
+    const tight = w.slice(1).map((n, i) => Math.max(size * 1.1, (n + w[i]) / 2 + APART)), sum = tight.reduce((a, b) => a + b, 0), even = Math.max(...tight, Math.min(roomyPx(base), (box.w * WIDTH) / 100 / Math.max(1, k - 1)));
+    need.w = Math.max(need.w, Math.ceil(sum + ends));
+    const gaps = even * (k - 1) + ends <= box.w ? tight.map(() => even) : tight.map((g) => g + Math.max(0, box.w - ends - sum) / (k - 1)), total = gaps.reduce((a, b) => a + b, 0);
+    let x = Math.max((box.w - total) / 2, Math.min(w[0] / 2 + 4, box.w / 2));
+    const xs = r.items.map((_, i) => (i ? (x += gaps[i - 1]) : x)), half = (total / 2 / box.w) * 100, arch = 23 + 0.45 * Math.max(half, 8), end = half / arch;
+    // Com de corbada és, en píxels: les puntes, cap al públic.
+    const bow = (px: number) => 120 * r.bend * ((((px / box.w) * 100 - 50) / arch) ** 2 - (end * end) / 2);
+    const items = r.items.map((it, i) => ({ id: it.id, x: xs[i], bow: bow(xs[i]), ...plate(it.id, roomFor([i - 1, i + 1].filter((j) => xs[j] !== undefined).map((j) => ({ id: r.items[j].id, dx: Math.abs(xs[j] - xs[i]) })))) }));
+    return { items, half, bow };
+  });
+  // I després, quant s'han de separar les files perquè cap placa no tapi qui té a sota.
+  const apart = laid.slice(1).map((back, i) => Math.max(size * 1.5, ...back.items.flatMap((a) => laid[i].items.filter((b) => Math.abs(a.x - b.x) < Math.max(a.w + size, a.w + b.w) / 2 + 3).map((b) => size + a.h + 5 + a.bow - b.bow))));
+  const stand = (extra: number) => laid.map((_, r) => -apart.slice(0, r).reduce((n, g) => n + g + extra, 0));
+  const reach = (y: number[]) => ({ top: Math.min(...laid.flatMap((r, i) => r.items.map((it) => y[i] + it.bow - size / 2 - 14))), low: Math.max(...laid.flatMap((r, i) => r.items.map((it) => y[i] + it.bow + size / 2 + it.h + 16))) });
+  const close = reach(stand(0));
+  need.h = Math.ceil(close.low - close.top);
+  const y = stand(Math.min(34, Math.max(0, box.h - need.h) / (rows.length + 1))), all = reach(y), from = (box.h - all.low - all.top) / 2;
+  laid.forEach((r, i) => r.items.forEach((it) => {
+    at[it.id] = { x: (it.x / box.w) * 100, y: ((from + y[i] + it.bow) / box.h) * 100 };
+    out[it.id] = { lines: it.lines, name: tags[it.id].name, shift: shiftIn(it.x, it.w) };
+  }));
+  const lines = laid.map((r, i) => arc({ half: r.half, reach: Math.min(49, Math.max(r.half, 6) + (size / box.w) * 75), y: (x) => ((from + y[i] + r.bow((x / 100) * box.w)) / box.h) * 100 })).join("");
+  return { at, lines, size, deep: rows.length, tags: out, need };
 }
 
 // Els noms, al primer lloc on no tapin ningú: a sota de la colla, a sota d'algun

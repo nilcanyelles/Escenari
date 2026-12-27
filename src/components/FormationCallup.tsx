@@ -2,18 +2,18 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { BackupPerson, Formation, Person } from "@/lib/types";
+import type { BackupPerson, Formation, FormationSlot, Person } from "@/lib/types";
 import { normalize } from "@/lib/text";
 import { instrumentsFor } from "@/lib/tags";
 import { instrumentIconKey } from "@/lib/instruments";
 import { CrewRoleSvg, crewRoleIconKey } from "@/lib/crewRoles";
-import { arc, layFormation, layRows, placeLabels, START_BEND, type StageRow } from "@/lib/formation-layout";
+import { layTags, slotLabel, START_BEND } from "@/lib/formation-layout";
 import { InstrumentIcon } from "@/components/InstrumentPicker";
 import { useStageBox } from "@/components/FormationEditor";
 import Icon, { type IconName } from "@/components/Icon";
 
 // La convocatòria d'un bolo pintada a l'escenari: a cada rodona, l'instrument (o
-// el càrrec, a «Crew»), a sota qui hi va i, amb el color de la vora, què ha dit.
+// el càrrec, a «Crew»), a sota què és i qui hi va i, amb el color de la vora, què ha dit.
 // Es toca una plaça per triar qui l'ocupa, o s'hi arrossega algú.
 
 type State = "yes" | "wait" | "no" | "sub" | "free";
@@ -21,7 +21,8 @@ const MARK: Record<State, IconName> = { yes: "check", wait: "exclamation", no: "
 const SAYS: Record<State, string> = { yes: "hi va", wait: "per confirmar", no: "no hi va", sub: "suplent", free: "plaça lliure" };
 const LEGEND: [State, string, string][] = [["yes", "hi va", "hi van"], ["wait", "per confirmar", "per confirmar"], ["no", "no hi va", "no hi van"], ["sub", "suplent", "suplents"], ["free", "lliure", "lliures"]];
 const same = (a: string, b: string) => normalize(a) === normalize(b);
-type Spot = { id: string; what: string; person: string; name: string; state: State };
+// label: l'instrument amb el número, si n'hi ha més d'un d'igual.
+type Spot = { id: string; what: string; label: string; person: string; name: string; state: State };
 type Live = { name: string; x: number; y: number; over: string | null };
 
 // Escriure hi filtra la llista de confiança del grup; també s'hi pot posar
@@ -44,12 +45,12 @@ function OtherName({ backups, onCommit }: { backups: BackupPerson[]; onCommit: (
   );
 }
 
-export default function FormationCallup({ head, formation, assignments, members, crew, backups, attendance, substitutes, substituteConfirmed, isOut, shortName, counts, onAssign, onFill, onCrew, onBack }: {
+export default function FormationCallup({ head, formation, assignments, members, crew, backups, attendance, substitutes, substituteConfirmed, isOut, shortName, counts, onAssign, onFill, onCrew, onBack, onEdit }: {
   head: ReactNode; formation: Formation; assignments: Record<string, string>;
   members: Person[]; crew: Person[]; backups: BackupPerson[];
   attendance: Record<string, string>; substitutes: Record<string, string>; substituteConfirmed: Record<string, boolean>;
   isOut: (name: string) => boolean; shortName: (name: string) => string; counts: { music: { yes: number; total: number }; crew: { yes: number; total: number } };
-  onAssign: (next: Record<string, string>) => void; onFill: () => number; onCrew: (name: string) => void; onBack: (name: string) => void;
+  onAssign: (next: Record<string, string>) => void; onFill: () => number; onCrew: (name: string) => void; onBack: (name: string) => void; onEdit?: () => void;
 }) {
   const [tab, setTab] = useState<"music" | "crew">("music");
   const [list, setList] = useState(false);
@@ -58,7 +59,7 @@ export default function FormationCallup({ head, formation, assignments, members,
   const [live, setLive] = useState<Live | null>(null);
   const [note, setNote] = useState("");
   const root = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null), wide = useRef<HTMLDivElement>(null);
-  const box = useStageBox(stage);
+  const box = useStageBox(stage), base = useStageBox(wide);
   const music = tab === "music" || !crew.length, slots = formation.slots;
 
   const known = (name: string) => members.find((m) => same(m.name, name)) || crew.find((m) => same(m.name, name));
@@ -74,27 +75,19 @@ export default function FormationCallup({ head, formation, assignments, members,
 
   const called = crew.filter((c) => !isOut(c.name));
   const spots: Spot[] = music
-    ? slots.map((s) => { const person = (assignments[s.id] || "").trim(); return { id: s.id, what: s.instrument, person, ...(person ? said(person) : { name: "Lliure", state: "free" as State }) }; })
-    : called.map((c) => ({ id: "crew:" + c.name, what: c.role || "Crew", person: c.name, ...said(c.name) }));
+    ? slots.map((s) => { const person = (assignments[s.id] || "").trim(); return { id: s.id, what: s.instrument, label: slotLabel(slots, s), person, ...(person ? said(person) : { name: "Lliure", state: "free" as State }) }; })
+    : called.map((c) => ({ id: "crew:" + c.name, what: c.role || "Crew", label: c.role || "Crew", person: c.name, ...said(c.name) }));
 
   // La crew no té llocs desats: es reparteix sola en una fila o més.
-  const crewRows = useMemo<StageRow[]>(() => {
-    const per = Math.max(3, Math.floor(box.w / 84)), n = Math.max(1, Math.ceil(called.length / per)), size = Math.ceil(called.length / n);
-    return Array.from({ length: n }, (_, i) => ({ bend: START_BEND, items: called.slice(i * size, (i + 1) * size).map((c) => ({ id: "crew:" + c.name, instrument: "" })) }));
-  }, [box.w, called.map((c) => c.name).join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
-  const lay = music ? layFormation(slots, box) : (() => { const l = layRows(crewRows, box); return { at: l.at, lines: l.rows.map(arc).join(""), size: l.size, widest: 0, deep: 0 }; })();
-
-  // A l'escenari, el nom de pila; si n'hi ha dos d'iguals, el curt («Maria P.»).
-  const first = (n: string) => n.trim().split(/\s+/)[0], firsts = spots.map((s) => normalize(first(s.name)));
-  const stageName = (n: string) => (firsts.filter((x) => x === normalize(first(n))).length > 1 ? shortName(n) : first(n));
-  const labels = placeLabels(spots.filter((s) => lay.at[s.id]).map((s) => {
-    const n = s.state === "free" ? s.name : stageName(s.name);
-    return { key: s.id, texts: n.length > 7 ? [n, n.slice(0, 5).replace(/[aeiouàèéíòóú\s.]+$/i, "") + "."] : [n], at: [lay.at[s.id]], always: true };
-  }), spots.map((s) => lay.at[s.id]).filter(Boolean), lay.size, box);
-
-  // Amb files molt llargues, al mòbil l'escenari és més ample que la pantalla i
-  // es desplaça de costat, començant pel mig: així sempre s'hi llegeixen els noms.
-  const need = music && lay.widest > 1 ? Math.round(((lay.widest - 1) * 54) / 0.8) : 0, tall = lay.deep > 3 ? 120 + lay.deep * 84 : 0;
+  const crewSlots = useMemo<FormationSlot[]>(() => {
+    const per = Math.max(3, Math.floor(base.w / 84)), n = Math.max(1, Math.ceil(called.length / per)), size = Math.ceil(called.length / n);
+    return called.map((c, i) => ({ id: "crew:" + c.name, instrument: "", x: i, y: 0, row: Math.floor(i / size), bend: START_BEND }));
+  }, [base.w, called.map((c) => c.name).join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A sota de cada icona, l'instrument i el nom amb la inicial del cognom («Laia P.»).
+  // Si no hi caben, l'escenari és més ample que la pantalla (es desplaça de costat,
+  // començant pel mig) o més alt.
+  const lay = layTags(music ? slots : crewSlots, Object.fromEntries(spots.map((s) => [s.id, { what: s.label, name: s.state === "free" ? s.name : shortName(s.name) }])), box, { w: base.w, h: 370 });
+  const need = lay.need.w > base.w ? lay.need.w : 0, first = (n: string) => n.trim().split(/\s+/)[0];
   useEffect(() => { const w = wide.current; if (w) w.scrollLeft = (w.scrollWidth - w.clientWidth) / 2; }, [need, music, list]);
   useEffect(() => { setSel(null); setHand(null); }, [formation.id, tab]);
   useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(""), 3500); return () => clearTimeout(t); }, [note]);
@@ -188,22 +181,23 @@ export default function FormationCallup({ head, formation, assignments, members,
       ? [
         ...members.filter((m) => !same(m.name, chosen.person) && can(m.name, chosen.what)).map((m) => {
           const state: State = attendance[m.name] === "yes" ? "yes" : attendance[m.name] === "no" ? "no" : "wait", place = placeOf(m.name);
-          return { name: m.name, state, sub: place ? `Ara toca: ${place.instrument}` : SAYS[state], rank: RANK[state] + (place ? 2.5 : 0) };
+          return { name: m.name, state, sub: place ? `Ara toca: ${slotLabel(slots, place)}` : SAYS[state], rank: RANK[state] + (place ? 2.5 : 0) };
         }),
         ...backups.filter((b) => !placeOf(b.name) && b.instruments?.some((i) => same(i, chosen.what))).map((b) => ({ name: b.name, state: "sub" as State, sub: "Suplent", rank: 2 })),
       ].sort((a, b) => a.rank - b.rank)
       : members.filter((m) => !placeOf(m.name)).map((m) => ({ name: m.name, state: (attendance[m.name] === "yes" ? "yes" : attendance[m.name] === "no" ? "no" : "wait") as State, sub: instrumentsFor(m).filter((i) => slots.some((s) => same(s.instrument, i))).join(", ") })).filter((p) => p.sub);
-  const title = !music ? "Fora de la convocatòria" : hand ? `On toca ${first(hand)}?` : chosen ? `Qui hi toca: ${chosen.what}` : "Sense plaça";
+  const title = !music ? "Fora de la convocatòria" : hand ? `On toca ${first(hand)}?` : chosen ? `Qui hi toca: ${chosen.label}` : "Sense plaça";
   const none = !music ? "Tota la crew hi està convocada" : chosen ? "Ningú més del grup el toca" : "Tothom que hi toca té plaça";
 
   const aim = live?.name || hand;
   const picture = (s: Spot, px: number, disc = false) => (music ? <InstrumentIcon name={s.what} icon={instrumentIconKey(s.what)} size={px} disc={disc} /> : <CrewRoleSvg icon={crewRoleIconKey(s.what)} size={Math.round(px * 0.8)} />);
-  const aria = (s: Spot) => `${s.what}: ${s.state === "free" ? SAYS.free : `${s.name}, ${SAYS[s.state]}`}`;
+  const aria = (s: Spot) => `${s.label}: ${s.state === "free" ? SAYS.free : `${s.name}, ${SAYS[s.state]}`}`;
 
   return (
     <div className="fc" ref={root}>
       <div className="fc-head">
         {head}
+        {onEdit && <button type="button" className="fm-rb" aria-label={`Edita la formació ${formation.name}`} title="Edita la formació" data-help="bolo-formacio-edita" onClick={onEdit}><Icon name="pencil" size={18} /></button>}
         <button type="button" className="fm-pill" aria-pressed="true" title="Omple les places buides amb qui ha dit que sí" onClick={() => { setSel(null); setHand(null); const n = onFill(); setNote(n ? `${n} ${n === 1 ? "plaça omplerta" : "places omplertes"}` : "No hi ha ningú confirmat per a les places buides"); }}><Icon name="sparkles" size={16} />Omple</button>
       </div>
       <div className="fc-bar">
@@ -223,13 +217,13 @@ export default function FormationCallup({ head, formation, assignments, members,
             <div className="fc-list">
               {spots.map((s) => (
                 <button key={s.id} type="button" className={"st-" + s.state} aria-pressed={sel === s.id} aria-label={aria(s)} disabled={!!hand && !can(hand, s.what)} onClick={() => tapSpot(s)}>
-                  {picture(s, 26)}<span>{s.what}</span><b>{s.name}</b><i className="fc-dot"><Icon name={MARK[s.state]} size={10} /></i>
+                  {picture(s, 26)}<span>{s.label}</span><b>{s.name}</b><i className="fc-dot"><Icon name={MARK[s.state]} size={10} /></i>
                 </button>
               ))}
             </div>
           ) : (
             <div className="fc-wide" ref={wide}>
-              <div className={"fm-stage" + ((music ? lay.deep : crewRows.length) === 1 ? " low" : "")} ref={stage} style={need ? { minWidth: need, minHeight: tall || undefined } : undefined} onClick={(e) => { if (e.target === e.currentTarget) { setSel(null); setHand(null); } }}>
+              <div className={"fm-stage" + (lay.deep === 1 ? " low" : "")} ref={stage} style={{ minWidth: need || undefined, minHeight: lay.need.h || undefined }} onClick={(e) => { if (e.target === e.currentTarget) { setSel(null); setHand(null); } }}>
                 {lay.lines && <svg className="fm-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d={lay.lines} vectorEffect="non-scaling-stroke" /></svg>}
                 {music && <span className="fm-public">PÚBLIC</span>}
                 {spots.map((s) => {
@@ -241,10 +235,10 @@ export default function FormationCallup({ head, formation, assignments, members,
                       style={{ left: p.x + "%", top: p.y + "%", width: lay.size, height: lay.size }} onClick={tapped(() => tapSpot(s))} {...hold(s.person, s.id)}>
                       <span className="fm-disc">{picture(s, Math.round(lay.size * 0.66), true)}</span>
                       <i className="fc-dot"><Icon name={MARK[s.state]} size={10} /></i>
+                      <span className="fc-tag" style={{ marginLeft: lay.tags[s.id].shift }}>{lay.tags[s.id].lines.map((l, i) => <span key={i}>{l}</span>)}<b>{lay.tags[s.id].name}</b></span>
                     </button>
                   );
                 })}
-                {labels.map((l) => <span key={l.key} className="fm-label" style={{ left: l.x + "%", top: l.y + "%" }}>{l.text}</span>)}
                 {!music && !called.length && <p className="fm-empty">Ningú de la crew hi està convocat</p>}
               </div>
             </div>

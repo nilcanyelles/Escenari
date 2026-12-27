@@ -114,3 +114,20 @@ test("sense formació, qui s'ha tret de la convocatòria no compta; el crew tret
   assert.equal(count(att, { Biel: true }, null, null), "1/7");
   assert.deepEqual(confirmedPeople(band, att, { Tec: true }, slots, {}), { music: ["Ana", "Biel"], crew: [], all: ["Ana", "Biel"] });
 });
+
+test("si s'edita la formació des del bolo, qui perd la plaça queda fora i qui en guanya una torna", () => {
+  const st = put(start(), { s0: "Ana", s4: "Ferran" });
+  const edit = (now, sl, before = slots) => {
+    const asg = Object.fromEntries(Object.entries(now.asg).filter(([id]) => sl.some((s) => s.id === id)));
+    return { asg, excl: excludedAfterFormation(band, now.excl, { slots: before, assignments: now.asg }, { slots: sl, assignments: asg }) };
+  };
+  const less = slots.filter((s) => s.id !== "s4"), out = edit(st, less);
+  assert.deepEqual(out.asg, { s0: "Ana" });
+  assert.equal(outOf(out.excl, less, out.asg), outOf(st.excl, slots, st.asg).replace("Biel", "Biel Ferran"));
+  // S'hi afegeix una trompeta: la Gina, que no hi cabia, torna a estar convocada.
+  const more = [...slots, { id: "s9", instrument: "Trompeta" }], add = edit(st, more);
+  assert.deepEqual(add.asg, st.asg);
+  assert.ok(!outOf(add.excl, more, add.asg).includes("Gina"));
+  // Només moure'ls de lloc no canvia res.
+  assert.equal(outOf(edit(st, [...slots].reverse()).excl, slots, st.asg), outOf(st.excl, slots, st.asg));
+});

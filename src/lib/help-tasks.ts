@@ -598,6 +598,21 @@ const CONCERTS: HelpTask[] = [
     ],
   },
   {
+    id: "bolo-formacio-edita",
+    title: "Canviar una formació des d'un bolo",
+    words: ["editar formacio", "formacio", "afegir una plaça", "treure una plaça", "places", "instruments", "llapis", "formacion"],
+    section: "concerts",
+    who: "manager",
+    route: "/concerts",
+    summary: "Amb el llapis de la convocatòria canvies les places de la formació sense sortir del bolo. És la mateixa del grup: el canvi es veu a tots els bolos que la fan servir.",
+    steps: [
+      OPEN_GIG,
+      { text: "Prem la pestanya «Convocatòria».", help: "bolo-tab-convocatoria" },
+      { text: "Al costat del nom de la formació, prem el llapis («Edita la formació»).", help: "bolo-formacio-edita" },
+      { text: "Afegeix, mou o treu instruments i prem «Desa».", help: "formacio-desa" },
+    ],
+  },
+  {
     id: "bolo-assistencia",
     title: "Apuntar qui pot anar a un bolo (assistència dels músics)",
     words: ["assistencia", "asistencia", "qui pot venir", "confirmar per un music", "si o no", "disponibilitat", "attendance"],

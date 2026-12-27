@@ -574,7 +574,7 @@ export default function ConcertDetailView({
   const activeSlots = formationId ? formations.find((f) => f.id === formationId)?.slots || null : null;
   const outNames = excludedNames(band, convocatoriaExcluded, activeSlots, formationAssignments);
   const isOut = (name: string) => !!outNames[name];
-  const [newFormation, setNewFormation] = useState(false); // l'editor, quan el grup encara no en té cap
+  const [formationEdit, setFormationEdit] = useState<{ f: Formation | null } | null>(null); // l'editor: la triada o, si el grup encara no en té cap, una de nova
   const [personOpen, setPersonOpen] = useState<string | null>(null); // el panell d'una persona de la convocatòria
   const [subOpen, setSubOpen] = useState<string | null>(null); // a qui se li està escrivint el suplent
   // Els de fora van a baix i apagats. Mentre hi ha places buides, qui en pot
@@ -769,6 +769,19 @@ export default function ConcertDetailView({
     setFormationAssignments(assign);
     setConvocatoriaExcluded(excl);
     schedulePersist(cf, attendance, substitutes, noSubstitute, excl, contact, substituteConfirmed, id, assign);
+  }
+
+  // S'ha editat la formació des d'aquí: qui tenia una plaça que ja no hi és la
+  // deixa, i es torna a mirar qui hi cap. Si res d'això canvia (només s'han mogut
+  // de lloc), el bolo no queda pendent de desar.
+  function formationSaved(slots: Formation["slots"]) {
+    const assign = Object.fromEntries(Object.entries(formationAssignments).filter(([id]) => slots.some((s) => s.id === id)));
+    const excl = excludedWith(slots, assign), out = excludedNames(band, excl, slots, assign);
+    const same = Object.keys(assign).length === Object.keys(formationAssignments).length && Object.keys(out).sort().join("|") === Object.keys(outNames).sort().join("|");
+    if (same) return;
+    setFormationAssignments(assign);
+    setConvocatoriaExcluded(excl);
+    schedulePersist(cf, attendance, substitutes, noSubstitute, excl, contact, substituteConfirmed, formationId, assign);
   }
 
   // Triar una formació nova sempre comença sense ningú assignat — qui toca
@@ -1375,9 +1388,8 @@ export default function ConcertDetailView({
                 <div className="cd-subtitle">Encara no n&apos;hi ha cap</div>
                 <InfoButton title="Formació" rows={FORMATION_HELP} />
               </div>
-              {band && <button type="button" className="btn-outline cd-head-btn" onClick={() => setNewFormation(true)} data-help="bolo-formacio-crea">Crear formació</button>}
+              {band && <button type="button" className="btn-outline cd-head-btn" onClick={() => setFormationEdit({ f: null })} data-help="bolo-formacio-crea">Crear formació</button>}
             </div>
-            {band && newFormation && <FormationEditor band={band} formation={null} onClose={() => { setNewFormation(false); router.refresh(); }} />}
           </section>
         )}
         {formations.length > 0 && (
@@ -1394,11 +1406,14 @@ export default function ConcertDetailView({
                 formation={activeFormation} assignments={formationAssignments} members={members} crew={crew} backups={backups}
                 attendance={attendance} substitutes={substitutes} substituteConfirmed={substituteConfirmed} isOut={isOut} shortName={callupName} counts={callup}
                 onAssign={(next) => commitFormation(formationId, next)} onFill={fillEmptySlots} onCrew={setPersonOpen} onBack={(name) => setExcludedFor(name, false)}
+                onEdit={band ? () => setFormationEdit({ f: activeFormation }) : undefined}
               />
             ) : <div className="fc-head"><FormationSelect value={formationId || ""} formations={formations} onChange={(id) => setFormation(id || null)} /></div>}
           </div>
           </section>
         )}
+
+        {band && formationEdit && <FormationEditor band={band} formation={formationEdit.f} onSaved={formationEdit.f ? formationSaved : undefined} onClose={() => { setFormationEdit(null); router.refresh(); }} />}
 
         <section className="cd-fsec">
         <div className="cd-fsec-head">

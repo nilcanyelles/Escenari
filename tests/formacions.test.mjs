@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { load } from "./support/app.mjs";
 
-const { arc, freeSize, guessRows, layFormation, layRows, moveTo, placeLabels, rowsOf, slotsFromRows, snapRows, SMALL_STAGE } = await load("lib/formation-layout.ts");
+const { arc, freeSize, guessRows, layFormation, layRows, layTags, moveTo, placeLabels, rowsOf, slotLabel, slotsFromRows, snapRows, SMALL_STAGE, wrapTag } = await load("lib/formation-layout.ts");
 const { INSTRUMENT_ICON_CHOICES, instrumentIconFit, instrumentIconFor } = await load("lib/tags.ts");
 const row = (bend, ...ids) => ({ bend, items: ids.map((id) => ({ id, instrument: "Tible" })) });
 const ids = (rows) => rows.map((r) => r.items.map((i) => i.id).join(""));
@@ -85,6 +85,49 @@ test("els noms no es tapen entre ells; el que no hi cap s'escurça o no surt", (
   assert.deepEqual(placeLabels(at.map((p, i) => ({ key: "k" + i, texts: ["Montserrat", "Mo."], at: [p] })), at, 40, phone).map((l) => l.text), ["Montserrat", "Mo."].slice(0, 2));
   assert.ok(freeSize(at, phone) < 45);
   assert.match(arc(layRows([row(1, "a", "b")], phone).rows[0]), /^M[\d.]+ [\d.]+Q50 [\d.-]+ [\d.]+ [\d.]+$/);
+});
+
+test("a la convocatòria, cada plaça porta l'instrument, amb número només si n'hi ha més d'un", () => {
+  const slots = ["Trompeta", "Trombó", "trompeta", "Gralla dolça", "Gralla dolça"].map((instrument, i) => ({ id: "s" + i, instrument }));
+  assert.deepEqual(slots.map((s) => slotLabel(slots, s)), ["Trompeta 1", "Trombó", "trompeta 2", "Gralla dolça 1", "Gralla dolça 2"]);
+  // Es parteix entre paraules, mai per dins, i el número no es queda sol.
+  assert.deepEqual(wrapTag("Flauta travessera 2", 20), ["Flauta", "travessera 2"]);
+  assert.deepEqual(wrapTag("Flauta travessera 2", 200), ["Flauta travessera 2"]);
+});
+
+// Dibuixa les plaques com la pantalla: primer amb el lloc que hi ha i, després, amb l'escenari que demana.
+const tagged = (slots, base) => {
+  const tags = Object.fromEntries(slots.map((s, i) => [s.id, { what: slotLabel(slots, s), name: ["Laia P.", "Montserrat R.", "Lliure", "Oriol C."][i % 4] }]));
+  let box = base, lay;
+  for (let i = 0; i < 4; i++) { lay = layTags(slots, tags, box, base); box = { w: Math.max(base.w, lay.need.w), h: Math.max(base.h, lay.need.h) }; }
+  assert.ok(lay.need.w <= box.w && lay.need.h <= box.h);
+  const px = (t, n) => t.length * n * 0.5; // per sota del que ocupen, perquè només falli si es tapen de debò
+  return { box, lay, plates: slots.map((s) => {
+    const p = lay.at[s.id], t = lay.tags[s.id], x = (p.x / 100) * box.w, y = (p.y / 100) * box.h, w = Math.max(px(t.name, 11), ...t.lines.map((l) => px(l, 10)));
+    assert.equal(t.lines.join(" "), tags[s.id].what);
+    return { id: s.id, disc: [x - lay.size / 2, y - lay.size / 2, x + lay.size / 2, y + lay.size / 2], tag: [x + t.shift - w / 2, y + lay.size / 2 + 3, x + t.shift + w / 2, y + lay.size / 2 + 3 + 13 * (t.lines.length + 1)] };
+  }) };
+};
+const cross = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+function clear({ box, plates }) {
+  plates.forEach((a, i) => {
+    assert.ok(a.tag[0] >= 0 && a.tag[2] <= box.w && a.tag[3] <= box.h && a.disc[1] >= 0, a.id + " surt de l'escenari");
+    plates.forEach((b, j) => { if (i !== j) { assert.ok(!cross(a.tag, b.disc), `${a.id} tapa la icona ${b.id}`); assert.ok(!cross(a.tag, b.tag), `${a.id} tapa el nom ${b.id}`); } });
+  });
+}
+
+test("les plaques de sota les icones no es tapen, amb una fila o amb una orquestra, corbes o rectes", () => {
+  const of = (bend, sizes, names) => { let n = 0; return slotsFromRows(sizes.map((k) => ({ bend, items: Array.from({ length: k }, () => ({ id: "s" + n, instrument: names[n++ % names.length] })) }))); };
+  for (const base of [{ w: 332, h: 370 }, { w: 372, h: 370 }, { w: 852, h: 440 }]) for (const bend of [0, 0.5, 1])
+    for (const sizes of [[1], [5], [5, 6], [2, 9], [9, 11, 8, 8]]) clear(tagged(of(bend, sizes, ["Trompeta", "Flauta travessera", "Contrafagot", "Tible", "Guitarra elèctrica"]), base));
+  // Una cobla de sis en una fila hi cap sencera en un mòbil corrent, sense desplaçar-la.
+  assert.equal(tagged(of(0.5, [5, 6], ["Tible", "Tible", "Tenora", "Trombó", "Fiscorn"]), { w: 372, h: 370 }).box.w, 372);
+});
+
+test("les plaques tampoc no es tapen en una col·locació lliure molt junta", () => {
+  const line = [29.6, 39.6, 50, 59, 68].map((x, i) => ({ id: "p" + i, instrument: "Gralla dolça", x, y: 45 - i * 0.2 }));
+  const two = [...line, { id: "q0", instrument: "Contrabaix", x: 40, y: 58 }, { id: "q1", instrument: "Bateria", x: 60, y: 58 }];
+  for (const base of [{ w: 372, h: 370 }, { w: 852, h: 440 }]) { clear(tagged(line, base)); clear(tagged(two, base)); }
 });
 
 test("cada icona sap com encaixa a la rodona, i les tallades són quadrades", () => {

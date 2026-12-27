@@ -8608,10 +8608,9 @@ button.cv-chip { cursor: pointer; pointer-events: auto; }
 
 /* Desplaçament: el mapa i els viatges directament, com a l'inici del grup */
 .concert-detail .gig-trips { margin-top: 0; }
-/* A l'escriptori, la convocatòria estreta, centrada i amb les files més baixes. */
+/* A l'escriptori, les files de la convocatòria, més baixes. */
 @media (min-width: 641px) {
-  #cd-assistencia > * { width: 100%; max-width: 760px; align-self: center; box-sizing: border-box; }
-  .cd-att-table .cv-row { --cv-h: 24px; grid-template-columns: 32px minmax(130px, 36%) minmax(0, 1fr) auto; padding: 6px 0; }
+  .cd-att-table .cv-row { --cv-h: 24px; grid-template-columns: 32px minmax(130px, min(36%, 270px)) minmax(0, 1fr) auto; padding: 6px 0; }
   .cv-row > .member-photo { width: 32px; height: 32px; }
   .cv-row .cv-name { font-size: 14px; }
   .cv-row .cd-att-tc .rs-tick-cross-btn { width: 30px; height: 30px; }
@@ -9739,6 +9738,10 @@ button.pm-who { width: 100%; padding: 8px 10px; border: 0; border-radius: inheri
 .fc-dot svg { stroke-width: 4; }
 /* A dalt a l'esquerra: a la dreta hi ha la punta de l'instrument. */
 .fc-slot .fc-dot { position: absolute; left: -4px; top: -4px; pointer-events: none; }
+/* A sota de cada icona, què és i qui hi toca. */
+.fc-tag { position: absolute; left: 50%; top: calc(100% + 3px); transform: translateX(-50%); width: max-content; display: grid; justify-items: center; font-size: 10.5px; line-height: 13px; font-weight: 600; color: var(--text-muted); white-space: nowrap; }
+.fc-tag b { font-size: 11.5px; font-weight: 700; color: var(--text); }
+.fc-slot.st-free .fc-tag b { color: var(--st); }
 .fc-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 0 4px; font-size: 13px; font-weight: 600; }
 .fc-legend span { display: inline-flex; align-items: center; gap: 5px; color: var(--st); }
 .fc-legend svg { stroke-width: 3.4; }

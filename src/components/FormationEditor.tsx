@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject }
 import type { Band, Formation, FormationSlot } from "@/lib/types";
 import { instrumentsFor } from "@/lib/tags";
 import { instrumentIconKey } from "@/lib/instruments";
-import { arc, freeSize, guessRows, layRows, MAX_ROWS, moveTo, nearestRow, placeLabels, rowsOf, slotsFromRows, snapRows, SMALL_STAGE, START_BEND, type StageBox, type StageItem, type StageRow } from "@/lib/formation-layout";
+import { arc, freeSize, guessRows, layRows, MAX_ROWS, moveTo, nearestRow, placeLabels, rowsOf, slotLabel, slotsFromRows, snapRows, SMALL_STAGE, START_BEND, type StageBox, type StageItem, type StageRow } from "@/lib/formation-layout";
 import InstrumentPicker, { InstrumentIcon } from "@/components/InstrumentPicker";
 import { saveFormationAction, deleteFormationAction } from "@/app/(app)/grup/formation-actions";
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -14,15 +14,6 @@ let idCounter = 0;
 function nextId(): string {
   idCounter += 1;
   return "fs" + Date.now() + "_" + idCounter;
-}
-
-// Numera les posicions repetides del mateix instrument ("Gralla dolça 1",
-// "Gralla dolça 2") i deixa sense número les úniques.
-function slotLabel(slots: FormationSlot[], slot: FormationSlot): string {
-  const sameKind = slots.filter((s) => s.instrument === slot.instrument);
-  if (sameKind.length <= 1) return slot.instrument;
-  const idx = sameKind.findIndex((s) => s.id === slot.id);
-  return slot.instrument + " " + (idx + 1);
 }
 
 export function formationSummary(f: Formation): string {
@@ -71,7 +62,8 @@ function Round({ icon, label, onClick, look = "", ...rest }: { icon: IconName; l
 // Editor d'una formació: l'escenari vist des de dalt, amb el públic a baix. En
 // files (com una orquestra, cada una més o menys corbada) o lliure. Al mòbil es
 // pot girar per veure'l més gran; no cal que el telèfon tingui el gir activat.
-export default function FormationEditor({ band, formation, onClose }: { band: Band; formation: Formation | null; onClose: () => void }) {
+// Des d'un bolo (onSaved) es pot canviar però no eliminar: la fan servir tots.
+export default function FormationEditor({ band, formation, onSaved, onClose }: { band: Band; formation: Formation | null; onSaved?: (slots: FormationSlot[]) => void; onClose: () => void }) {
   const [name, setName] = useState(formation?.name || "");
   const [preferred, setPreferred] = useState(formation?.preferred || false);
   const [st, setSt] = useState<State>(() => begin(formation));
@@ -205,6 +197,14 @@ export default function FormationEditor({ band, formation, onClose }: { band: Ba
 
   const count = items.length, same = rows.every((r) => Math.abs(r.bend - rows[row].bend) < 0.005), widest = Math.max(...rows.map((r) => r.items.length));
   const leave = () => (touched && !saving ? setAsking("leave") : onClose());
+  // Esc tanca només el que hi ha a sobre, mai la finestra del bolo de sota (per això, en captura).
+  const back = useRef(leave);
+  back.current = () => { if (saving) return; if (asking) setAsking(""); else if (picking) setPicking(false); else leave(); };
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopImmediatePropagation(); back.current(); } };
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
+  }, []);
 
   async function save() {
     setSaving(true);
@@ -212,6 +212,7 @@ export default function FormationEditor({ band, formation, onClose }: { band: Ba
     const slots: FormationSlot[] = free ? items.map((i) => ({ ...i, x: Math.round(spots[i.id].x * 10) / 10, y: Math.round(spots[i.id].y * 10) / 10 })) : slotsFromRows(rows);
     try {
       await saveFormationAction({ id: formation?.id || null, bandId: band.id, name: name.trim() || "Formació", preferred, slots });
+      onSaved?.(slots);
       onClose();
     } catch { setError("No s'ha pogut desar. Torna-ho a provar."); setSaving(false); }
   }
@@ -235,7 +236,7 @@ export default function FormationEditor({ band, formation, onClose }: { band: Ba
                 <button type="button" aria-pressed={free} onClick={() => setFree(true)}><Icon name="dots" size={17} />Lliure</button>
               </div>
               <span className="fm-count">{count} {count === 1 ? "músic" : "músics"}</span>
-              {formation && <Round icon="trash" label="Elimina la formació" look="red" onClick={() => setAsking("delete")} disabled={saving} />}
+              {formation && !onSaved && <Round icon="trash" label="Elimina la formació" look="red" onClick={() => setAsking("delete")} disabled={saving} />}
             </div>
             <Round icon="star" label="Formació de preferència" look={preferred ? "fav" : ""} aria-pressed={preferred} onClick={() => { setPreferred(!preferred); setTouched(true); }} />
             <button type="button" className="fm-save" disabled={saving} onClick={save} data-help="formacio-desa">{saving ? "Desant…" : "Desa"}</button>
