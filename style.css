@@ -9327,14 +9327,15 @@ a.gr-card:hover { color: var(--text); }
 .gs-person > b { max-width: 100%; display: flex; justify-content: center; align-items: flex-start; gap: 4px; margin-top: 10px; font-size: 13.5px; font-weight: 650; line-height: 1.25; }
 .gs-person > b > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .gs-person > b .verified-badge { flex: none; margin: 2px 0 0; }
-/* El que toca: dues línies, cada una amb la icona i el nom (vegeu Does). */
+/* El que toca: la icona i el nom i, si són tres coses o més, només les icones de la resta (vegeu Does). */
 .gs-does { width: calc(100% + 12px); margin: 5px -6px 0; font-size: 12px; line-height: 20px; color: var(--text-muted); }
 .gs-does > * { display: block; }
 .gs-does > .gs-do { display: flex; justify-content: center; justify-content: safe center; align-items: center; gap: 4px; overflow: hidden; white-space: nowrap; }
 .gs-does > * > :is(img, svg) { flex: none; display: inline-block; width: 15px; height: 15px; object-fit: contain; }
 .gs-does > :not(.gs-do) > :is(img, svg) { margin-right: 4px; vertical-align: -3px; }
 .gs-do > * { flex: none; }
-.gs-do > i { margin-left: 2px; font-style: normal; font-size: 11.5px; font-weight: 700; color: oklch(var(--tag-l) 0.14 var(--hue)); }
+.gs-does > .gs-also { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 7px; margin-top: 2px; }
+.gs-does > .gs-also > :is(img, svg) { width: 18px; height: 18px; margin: 0; }
 .gs-reach { display: flex; justify-content: center; gap: 6px; width: 100%; margin-top: auto; padding-top: 11px; }
 .gs-reach .gs-btn { flex: 0 1 36px; width: auto; min-width: 0; height: 34px; border-radius: 12px; pointer-events: auto; }
 .gs-reach .gs-btn::after { inset: -5px -3px; }
@@ -9392,6 +9393,7 @@ a.gr-card:hover { color: var(--text); }
   .gs-reach { gap: 5px; }
   .gs-person > b { font-size: 13px; }
   .gs-does { width: calc(100% + 8px); margin-inline: -4px; font-size: 11.5px; }
+  .gs-does > .gs-also { column-gap: 4px; }
   .gr-hit ~ .gs-corner { left: 5px; top: 5px; }
   .gr-hit ~ .gs-corner.out { left: auto; right: 5px; }
   .gs-formations { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -9399,7 +9401,8 @@ a.gr-card:hover { color: var(--text); }
 @media (max-width: 379px) {
   .gs-does { width: calc(100% + 10px); margin-inline: -5px; font-size: 11px; }
   .gs-does > .gs-do { gap: 3px; }
-  .gs-does > * > :is(img, svg) { width: 13px; height: 13px; }
+  .gs-does > .gs-do > :is(img, svg) { width: 13px; height: 13px; }
+  .gs-does > .gs-also > :is(img, svg) { width: 16px; height: 16px; }
 }
 
 /* ============ Cançons i Documents ============ */

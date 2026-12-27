@@ -28,6 +28,8 @@ import SetlistEditor from "@/components/SetlistEditor";
 import { setConcertMaterialAction } from "@/app/(app)/grup/material-actions";
 import SongsPanel from "@/components/SongsPanel";
 import { normalize } from "@/lib/text";
+import { mostDone } from "@/lib/callup";
+import { addDays, today } from "@/lib/format";
 
 function SetlistIcon() {
   return (
@@ -217,6 +219,8 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [leaveBusy, setLeaveBusy] = useState(false);
   const can: MemberPerms = isMgr ? { ...ALL_PERMS } : (caps || { ...DEFAULT_PERMS });
+  // Què fa més cadascú, segons les convocatòries de l'últim any i les que vindran.
+  const byMost = useMemo(() => mostDone(band, concerts.filter((c) => c.date >= addDays(today(), -365)), formations), [band, concerts, formations]);
   // Pestanya Contactes: només els relatius a aquest grup concret, no tot el
   // llistat de l'agència — músics i crew del grup, més qui s'hagi afegit al
   // full de ruta d'algun dels seus concerts.
@@ -313,7 +317,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
         <>
           <GroupHero {...head} />
           <GroupCards
-            band={band} photosByName={photosByName} backups={band.backups?.length || 0} onOpen={openTab} cards={cards}
+            band={band} photosByName={photosByName} backups={band.backups?.length || 0} mostDone={byMost} onOpen={openTab} cards={cards}
             pending={isAdminLike ? openRequests.reduce((n, r) => n + r.applications.filter((a) => a.status === "pendent").length, 0) : 0}
             invite={isAdminLike ? { copied: joinCopied, run: invite } : undefined}
             socialPrev={socialPrev} socialsHref={isMgr ? "/grup/xarxes" : undefined} editsSocials={isAdminLike}
@@ -345,7 +349,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
 
       {tab === "equip" && (
         <GroupTeam
-          band={band} photosByName={photosByName} igByName={igByName} linkedMembers={linkedMembers} formations={formations} openRequests={openRequests} concerts={concerts}
+          band={band} photosByName={photosByName} igByName={igByName} linkedMembers={linkedMembers} formations={formations} openRequests={openRequests} concerts={concerts} mostDone={byMost}
           can={can} isAdminLike={isAdminLike} onLeave={isMgr ? undefined : () => setLeaveOpen(true)}
           join={{
             code: (effectiveJoinActive && effectiveJoinCode) || "", copied: joinCopied, busy: codeBusy, copy: copyJoin, generate: handleGenerateCode, ref: joinPanel,

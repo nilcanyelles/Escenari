@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { load } from "./support/app.mjs";
 
-const { callupCount, callupSize, confirmedPeople, excludedAfterFormation, excludedNames, leftOut, noOneLeft } = await load("lib/callup.ts");
+const { callupCount, callupSize, confirmedPeople, excludedAfterFormation, excludedNames, leftOut, mostDone, noOneLeft } = await load("lib/callup.ts");
 // Dos cantants, dos baixistes, un que toca bateria i teclat, i dos que no toquen res de la formació.
 const plays = { Ana: ["Veu"], Biel: ["veu", "Tuba"], Carla: ["Baix"], "Dídac": ["Baix"], Elna: ["Bateria", "Teclat"], Ferran: ["Guitarra"], Gina: ["Trompeta"], Hug: [] };
 const names = Object.keys(plays);
@@ -141,4 +141,26 @@ test("els suplents només es recomanen quan ningú del grup no pot tocar l'instr
   assert.equal(left("Baix", {}, { Carla: "no", "Dídac": "no" }), true);
   assert.equal(left("teclat", { s2: "Elna" }), true); // ja té plaça, encara que sigui de bateria
   assert.equal(left("Arpa", {}), true); // al grup no la toca ningú
+});
+
+test("a l'equip, primer va el que cadascú ha fet més vegades segons les convocatòries", () => {
+  const team = {
+    members: [{ name: "Ona", role: "", instruments: ["Tible", "Tenora", "Flabiol"] }, { name: "Pau", role: "", instruments: ["Tenora", "Tible"] }],
+    crew: [{ name: "Tec", role: "Backliner, Tècnic de so" }, { name: "Llum", role: "Tècnic de llums" }, { name: "Dos", role: "Backliner, Tècnic de llums" }],
+  };
+  const cobla = { id: "f", slots: [{ id: "a", instrument: "Tible" }, { id: "b", instrument: "Tenora" }] };
+  const gig = (asg, x = {}) => ({ status: "confirmat", attendance: {}, substitutes: {}, convocatoriaExcluded: {}, formationId: "f", formationAssignments: asg, ...x });
+  const first = (list, name, does) => mostDone(team, list, [cobla])(name, does).join(" ");
+  const ona = team.members[0].instruments, pau = team.members[1].instruments;
+  assert.equal(first([], "Ona", ona), "Tible Tenora Flabiol"); // sense dades, com al perfil
+  assert.equal(first([gig({ b: "Ona" })], "ona", ona), "Tenora Tible Flabiol");
+  assert.equal(first([gig({ b: "Ona" }), gig({ a: "Ona" })], "Ona", ona), "Tible Tenora Flabiol"); // empatats
+  // No hi compten els cancel·lats, les places que ja no hi són ni qui ha dit que no.
+  for (const x of [{ status: "cancel·lat" }, { attendance: { Ona: "no" } }, { formationId: null }]) assert.equal(first([gig({ b: "Ona" }, x)], "Ona", ona), "Tible Tenora Flabiol");
+  // Qui el cobreix, sí.
+  assert.equal(first([gig({ a: "Ona" }, { attendance: { Ona: "no" }, substitutes: { Ona: "Pau" } })], "Pau", pau), "Tible Tenora");
+  // De la crew només se sap quan cobreix algú altre.
+  const crew = (p) => p.role.split(", ");
+  assert.equal(first([gig({ a: "Ona" })], "Tec", crew(team.crew[0])), "Backliner Tècnic de so");
+  assert.equal(first([gig({}, { attendance: { Llum: "no" }, substitutes: { Llum: "Dos" } })], "Dos", crew(team.crew[2])), "Tècnic de llums Backliner");
 });

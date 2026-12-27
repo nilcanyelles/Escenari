@@ -1,7 +1,7 @@
 import { bandRoster } from "./roster";
-import { instrumentsFor } from "./tags";
+import { instrumentBaseName, instrumentsFor } from "./tags";
 import { normalize } from "./text";
-import type { FormationSlot, Person } from "./types";
+import type { Concert, FormationSlot, Person } from "./types";
 
 // Qui està convocat a un bolo. Amb una formació triada, un músic hi és mentre
 // tingui plaça o en pugui ocupar alguna de lliure: d'entrada queden fora els
@@ -142,4 +142,31 @@ export function calledPeople(
     addPerson(p.name, p.instruments?.length ? p.instruments.join(", ") : p.role || "");
   });
   return list;
+}
+
+// Què fa més cadascú al grup: torna la llista amb el que ha fet més vegades al
+// davant, i els empats com al perfil. Compta un cop per convocatòria el que se'n
+// sap del cert: la plaça que té a la formació i a qui cobreix quan fa de suplent.
+// No hi entren les cancel·lades ni qui ha dit que no.
+type Callup = Pick<Concert, "status" | "attendance" | "substitutes" | "convocatoriaExcluded" | "formationId" | "formationAssignments">;
+export function mostDone(team: Team, callups: Callup[], formations: { id: string; slots: Slots }[]): (name: string, does: string[]) => string[] {
+  const people = [...(team?.members || []), ...(team?.crew || [])];
+  const times = new Map<string, number>(), key = (name: string, what: string) => normalize(name) + "\n" + normalize(instrumentBaseName(what));
+  callups.forEach((c) => {
+    if (c.status === "cancel·lat") return;
+    const did = new Set<string>(), placed = slotPeople(formations.find((f) => f.id === c.formationId)?.slots, c.formationAssignments);
+    const add = (person: string, does: string[]) => {
+      const name = people.find((p) => same(p.name, person))?.name || person;
+      if ((c.convocatoriaExcluded || {})[name]) return;
+      const who = (c.attendance || {})[name] === "no" ? ((c.substitutes || {})[name] || "").trim() : name;
+      if (who) does.forEach((x) => did.add(key(who, x)));
+    };
+    placed.forEach((s) => add(s.name, [s.instrument]));
+    people.filter((p) => (c.attendance || {})[p.name] === "no" && !placed.some((s) => same(s.name, p.name))).forEach((p) => add(p.name, instrumentsFor(p)));
+    did.forEach((k) => times.set(k, (times.get(k) || 0) + 1));
+  });
+  return (name, does) => {
+    const n = new Map(does.map((x) => [x, times.get(key(name, x)) || 0]));
+    return [...does].sort((a, b) => n.get(b)! - n.get(a)!);
+  };
 }
