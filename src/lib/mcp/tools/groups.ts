@@ -13,8 +13,8 @@ function whatCan(g: GroupAccess): string[] {
   if (g.perms.admin) return g.memberName ? ["everything", "answer own attendance"] : ["everything"];
   const out: string[] = ["see events", "answer own attendance"];
   if (g.access === "manager" || g.perms.seeAllEvents) out[0] = "see all events";
-  if (can.createGig(g)) out.push("create and edit gigs", "set anyone's attendance");
-  if (can.editEvents(g)) out.push("create rehearsals and meetings", "change status", "delete events");
+  if (can.createGig(g)) out.push("create and edit gigs");
+  if (can.editEvents(g)) out.push("create rehearsals and meetings", "change status", "delete events", "set anyone's attendance");
   if (can.seeMoney(g)) out.push("see fees, paid and expenses", "add gig expenses");
   if (!g.memberName) out.splice(out.indexOf("answer own attendance"), 1);
   return out;

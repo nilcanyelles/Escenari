@@ -9,7 +9,7 @@ import type { Band, Concert, Contact, FormationSlot } from "@/lib/types";
 import type { Setlist } from "@/lib/material-types";
 import { setConcertMaterialAction } from "@/app/(app)/grup/material-actions";
 import Dropdown from "@/components/Dropdown";
-import { saveConcertAction, setConvocatoriaAction, setVenuePointAction } from "@/app/(app)/concerts/actions";
+import { saveConcertAction, setPersonCallupAction, setVenuePointAction } from "@/app/(app)/concerts/actions";
 import { setShareLinkCodeAction, clearShareLinkCodeAction } from "@/app/(app)/concerts/share-actions";
 import type { ShareLink } from "@/lib/share-data";
 import { formatCurrency, formatDateFull, capitalize, formatDate, formatConcertTime } from "@/lib/format";
@@ -23,6 +23,7 @@ import { mapsHrefFor, readNavAppCookie, type NavApp } from "@/lib/nav-app";
 import RouteSheetPreview from "@/components/RouteSheetPreview";
 import TripsPanel from "@/components/TripsPanel";
 import RouteSheetEditor from "@/components/RouteSheetEditor";
+import { TickCrossButtons } from "@/components/RouteSheetFields";
 import VenueSearchField, { linkToVenue, resolvePlaceToVenueFields, type VenuePick } from "@/components/VenueSearchField";
 import AddressInput from "@/components/AddressInput";
 import AttendanceButtons from "@/app/(artist)/artista/AttendanceButtons";
@@ -41,15 +42,17 @@ type Tab = "info" | "ruta" | "viatges" | "assistencia" | "diners";
 // (amb compartir i, per als admins del grup, el full de ruta), informació,
 // assistència i diners. Un admin del grup hi pot fer exactament el mateix
 // que el gestor: editar informació, full de ruta i assistència de tothom
-// (caixet, despeses, comissió i repartiment, ara mateix només lectura —
-// s'editen des d'Estadístiques); la resta, només el que els toca.
-export default function ArtistConcertDetail({ concert, band, slots, myName, myAmount, isAdmin = false, money = null, photosByName = {}, setlists = [], canSetlists = false, linkedNames = [], contacts = [], today, canEvents = false, shareLink = null }: {
+// (els diners, ara mateix només lectura: s'editen des d'Estadístiques). Qui té
+// «Editar esdeveniments» hi marca l'assistència; qui té «Dades econòmiques» hi
+// veu els diners sencers. La resta, només el que els toca.
+export default function ArtistConcertDetail({ concert, band, slots, myName, myAmount, isAdmin = false, canCallup = isAdmin, money = null, photosByName = {}, setlists = [], canSetlists = false, linkedNames = [], contacts = [], today, canEvents = false, shareLink = null }: {
   concert: Concert;
   band: Band | null;
   slots?: FormationSlot[]; // places de la formació triada, si n'hi ha
   myName: string;
   myAmount: number | null; // null = no forma part del repartiment
   isAdmin?: boolean;
+  canCallup?: boolean; // amb «Editar esdeveniments» marca la resposta de tothom
   money?: PayoutSummary | null; // tot el desglossament, només amb «Dades econòmiques»
   photosByName?: Record<string, string>;
   setlists?: Setlist[];
@@ -117,9 +120,7 @@ export default function ArtistConcertDetail({ concert, band, slots, myName, myAm
   const [savingAtt, setSavingAtt] = useState<string | null>(null);
   async function setAttendanceFor(name: string, val: "yes" | "no" | null) {
     setSavingAtt(name);
-    const att: Record<string, "yes" | "no"> = { ...(concert.attendance as Record<string, "yes" | "no">) };
-    if (val === null) delete att[name]; else att[name] = val;
-    await setConvocatoriaAction(concert.id, att, concert.substitutes || {});
+    await setPersonCallupAction(concert.id, name, { answer: val });
     setSavingAtt(null);
     router.refresh();
   }
@@ -342,13 +343,11 @@ export default function ArtistConcertDetail({ concert, band, slots, myName, myAm
                       })}
                     </div>
                   </div>
-                  {isAdmin ? (
-                    <div style={{ display: "flex", gap: 6 }}>
-                      <button type="button" className={"cd-att-btn yes" + (att === "yes" ? " active" : "")} disabled={savingAtt === m.name}
-                        onClick={() => setAttendanceFor(m.name, att === "yes" ? null : "yes")}>Sí</button>
-                      <button type="button" className={"cd-att-btn no" + (att === "no" ? " active" : "")} disabled={savingAtt === m.name}
-                        onClick={() => setAttendanceFor(m.name, att === "no" ? null : "no")}>No</button>
-                    </div>
+                  {canCallup ? (<>
+                    {att !== "yes" && att !== "no" && <span className="cfm-badge pending" title="Pendent de respondre"><Icon name="clock" size={14} /><span className="sr-only">Pendent de respondre</span></span>}
+                    <div className="cd-att-tc" role="group" aria-label={`Resposta de ${m.name}`} style={savingAtt === m.name ? { opacity: 0.5, pointerEvents: "none" } : undefined}>
+                      <TickCrossButtons yes="Disponible" no="No disponible" value={att === "yes" ? true : att === "no" ? false : undefined} onChange={(v) => setAttendanceFor(m.name, v === true ? "yes" : v === false ? "no" : null)} />
+                    </div></>
                   ) : (
                     <span className={"cfm-badge " + (att === "yes" ? "yes" : att === "no" ? "no" : "pending")}>
                       <Icon name={att === "yes" ? "check" : att === "no" ? "x" : "clock"} /> {att === "yes" ? "Disponible" : att === "no" ? "No disponible" : "Pendent"}

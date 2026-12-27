@@ -207,3 +207,48 @@ test("el que s'ha marcat es desa a part i només ho pot fer qui porta el grup", 
     assert.deepEqual(await now(), { Tec: ["Backliner", "Tècnic de so"] });
   } finally { await db.close(); }
 });
+
+test("la resposta d'una altra persona la pot marcar qui edita els esdeveniments, sense tocar res més", async () => {
+  const db = await freshDb(), { setPersonCallupAction, setConvocatoriaAction } = await load("app/(app)/concerts/actions.ts");
+  const PERMS = { res: {}, admin: { admin: true }, edita: { events: true }, diners: { finances: true }, veu: { seeAllEvents: true } }, nom = (id) => "Prova " + id;
+  try {
+    await db.query("insert into workspaces (id, name) values ('ws', 'Agència de prova'), ('ws2', 'Una altra')");
+    await db.query("insert into bands (id, name, workspace_id, join_code, members, crew) values ('g', 'Grup de prova', 'ws', 'codi', $1, $2)",
+      [JSON.stringify(Object.keys(PERMS).map((id) => ({ name: nom(id), role: "", perms: PERMS[id] }))), JSON.stringify([{ name: "Tec Prova", role: "Tècnic de so" }])]);
+    await db.query("insert into profiles (clerk_user_id, role, name, workspace_id, agency_owner) values ('gestor', 'manager', 'Gestor Prova', 'ws', true), ('gestor2', 'manager', 'De fora', 'ws2', true)");
+    for (const id of Object.keys(PERMS)) {
+      await db.query("insert into profiles (clerk_user_id, role, name) values ($1, 'artist', $2)", [id, nom(id)]);
+      await db.query("insert into band_members (band_id, clerk_user_id, member_name) values ('g', $1, $2)", [id, nom(id)]);
+    }
+    await db.query(`insert into concerts (id, date, time, workspace_id, band_id, band_name, venue, city, amount, status, attendance, no_substitute)
+      values ('b', '2031-05-10', '22:00', 'ws', 'g', 'Grup de prova', 'Sala Inventada', 'Girona', 100, 'confirmat', '{"Prova admin":"yes"}', '{"Prova res":true}')`);
+    const row = async () => (await db.query("select * from concerts where id='b'")).rows[0], before = await row();
+    const can = [];
+    for (const who of [...Object.keys(PERMS), "gestor", "gestor2"]) { actAs(who); try { await setPersonCallupAction("b", nom("res"), { answer: "no" }); can.push(who); } catch { /* no pot */ } }
+    assert.deepEqual(can, ["admin", "edita", "gestor"]);
+    actAs("edita");
+    await assert.rejects(setConvocatoriaAction("b", {}, {}), undefined, "desar-ho tot de cop, només admins");
+    // Dues persones responen alhora: hi queden totes dues, i la que ja hi havia.
+    await Promise.all([setPersonCallupAction("b", "Tec Prova", { answer: "yes" }), setPersonCallupAction("b", nom("veu"), { answer: "potser" })]);
+    assert.deepEqual((await row()).attendance, { "Prova admin": "yes", "Prova res": "no", "Tec Prova": "yes", "Prova veu": "potser" });
+    // Un suplent nou comença sense confirmar.
+    const subs = async () => { const r = await row(); return [r.substitutes, r.substitute_confirmed, r.no_substitute]; };
+    await setPersonCallupAction("b", nom("res"), { confirmed: true });
+    assert.deepEqual(await subs(), [{}, {}, { "Prova res": true }], "sense suplent no hi ha res per confirmar");
+    await setPersonCallupAction("b", nom("res"), { substitute: " Suplent Inventat " });
+    await setPersonCallupAction("b", nom("res"), { confirmed: true });
+    assert.deepEqual(await subs(), [{ "Prova res": "Suplent Inventat" }, { "Prova res": true }, {}]);
+    await setPersonCallupAction("b", nom("res"), { substitute: "Suplent Inventat" });
+    assert.deepEqual((await subs())[1], { "Prova res": true }, "és el mateix: segueix confirmat");
+    await setPersonCallupAction("b", nom("res"), { substitute: "Una altra" });
+    assert.deepEqual(await subs(), [{ "Prova res": "Una altra" }, {}, {}]);
+    // Si al final està disponible, el suplent marxa; i es pot treure la resposta.
+    await setPersonCallupAction("b", nom("res"), { answer: "yes" });
+    assert.deepEqual(await subs(), [{}, {}, {}]);
+    await setPersonCallupAction("b", nom("res"), { answer: null });
+    for (const [name, change] of [["Algú de fora", { answer: "yes" }], [nom("res"), { answer: "vés a saber" }], [nom("res"), { answer: "yes", substitute: "X" }]]) await assert.rejects(setPersonCallupAction("b", name, change));
+    const after = await row(), rest = (r) => Object.fromEntries(Object.entries(r).filter(([k]) => !["attendance", "substitutes", "substitute_confirmed", "no_substitute", "updated_at"].includes(k)));
+    assert.deepEqual(after.attendance, { "Prova admin": "yes", "Tec Prova": "yes", "Prova veu": "potser" });
+    assert.deepEqual(rest(after), rest(before), "la resta del bolo, igual");
+  } finally { await db.close(); }
+});

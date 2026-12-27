@@ -2695,6 +2695,7 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 }
 .cd-att-row:has(> .cfm-badge) { flex-wrap: nowrap; }
 .cd-att-row:has(> .cfm-badge) .cd-att-main { min-width: 0; }
+.cd-att-row > .cfm-badge.pending { background: color-mix(in oklch, var(--amber) 14%, transparent); color: var(--amber); }
 .cd-att-row.att-yes { border-color: oklch(0.72 0.15 155 / 0.35); }
 .cd-att-row.att-no { border-color: oklch(0.68 0.18 25 / 0.35); }
 .cd-att-row.att-excluded { opacity: 0.45; filter: grayscale(0.8); }

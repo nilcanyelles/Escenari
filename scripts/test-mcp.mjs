@@ -26,7 +26,7 @@ const STUBS = {
   "next/headers": stub("export const cookies = async () => ({ get: () => undefined }); export const headers = async () => new Headers();"),
   "next/navigation": stub("export const redirect = () => { throw new Error('redirect'); }; export const notFound = () => { throw new Error('notFound'); };"),
   "@clerk/nextjs/server": stub("export const auth = async () => ({ userId: null }); export const currentUser = async () => null; export const clerkClient = async () => ({ users: { getUser: async () => null } });"),
-  "@/app/(app)/concerts/actions": failing(["saveConcertAction", "createEventAction", "setConcertStatusAction", "setConcertPaidAction", "deleteConcertAction"]),
+  "@/app/(app)/concerts/actions": failing(["saveConcertAction", "createEventAction", "setConcertStatusAction", "setConcertPaidAction", "deleteConcertAction", "setPersonCallupAction"]),
   "@/app/(artist)/actions": failing(["setMyAttendanceAction", "createUnavailabilityAction", "deleteUnavailabilityAction"]),
   "@/app/(app)/estadistiques/finance-actions": failing(["saveTransactionAction"]),
 };

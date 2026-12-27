@@ -15,6 +15,8 @@ import { geocodeCitiesCached, normalizeForMatch } from "@/lib/geocode";
 import { autoCreateShareLinkForConcert } from "@/app/(app)/concerts/share-actions";
 import { moveRecipientsWithContact } from "@/lib/share-data";
 import { uploadFileBlob } from "@/lib/blob-storage";
+import { bandRoster } from "@/lib/roster";
+import { normalize } from "@/lib/text";
 
 // Utilitats de cerca/geocodificació (Photon, Google Places, Overpass): no
 // toquen cap dada d'un workspace concret, són pura consulta a serveis
@@ -942,6 +944,38 @@ export async function setConvocatoriaAction(
   );
   revalidatePath(`/concerts/${concertId}`);
   revalidatePath(`/concerts/${concertId}/dia`);
+}
+
+// La resposta d'una persona i qui la cobreix. Ho pot fer qui edita els
+// esdeveniments del grup i només toca aquesta persona: si dues persones
+// responen alhora, cap no esborra el que ha dit l'altra.
+export async function setPersonCallupAction(
+  concertId: string, name: string,
+  change: { answer?: "yes" | "no" | "potser" | null; substitute?: string; confirmed?: boolean }
+): Promise<void> {
+  const { workspaceId, bandId } = await requireConcertAccess(concertId, "events"), pool = db();
+  const band = (await pool.query("select members, crew from bands where id=$1", [bandId])).rows[0];
+  const person = bandRoster(band).find((p) => normalize(p.name) === normalize(name || ""))?.name;
+  if (!person) throw new Error("Aquesta persona no és del grup");
+  const { answer, confirmed } = change, sub = change.substitute?.trim();
+  if (answer != null && !["yes", "no", "potser"].includes(answer)) throw new Error("Resposta no vàlida");
+  if (answer === "yes" && sub) throw new Error("Qui està disponible no porta suplent");
+  const set: string[] = [], args: unknown[] = [person, concertId, workspaceId], arg = (v: unknown) => "$" + args.push(v);
+  if (answer === null) set.push("attendance = attendance - $1::text");
+  else if (answer) set.push(`attendance = attendance || jsonb_build_object($1::text, ${arg(answer)}::text)`);
+  if (answer === "yes" || sub === "") {
+    set.push("substitutes = substitutes - $1::text", "substitute_confirmed = substitute_confirmed - $1::text");
+    if (answer === "yes") set.push("no_substitute = no_substitute - $1::text");
+  } else {
+    const other = sub ? `${arg(sub)}::text` : "";
+    if (other) set.push(`substitutes = substitutes || jsonb_build_object($1::text, ${other})`, "no_substitute = no_substitute - $1::text");
+    // Un suplent nou comença sense confirmar; i només se'n pot confirmar un si n'hi ha.
+    if (typeof confirmed === "boolean") set.push(`substitute_confirmed = case when coalesce(${other || "substitutes->>$1::text"}, '') = '' then substitute_confirmed else substitute_confirmed || jsonb_build_object($1::text, ${arg(confirmed)}::boolean) end`);
+    else if (other) set.push(`substitute_confirmed = case when substitutes->>$1::text = ${other} then substitute_confirmed else substitute_confirmed - $1::text end`);
+  }
+  if (!set.length) return;
+  await pool.query(`update concerts set ${set.join(", ")} where id=$2 and workspace_id=$3`, args);
+  revalidateAll();
 }
 
 // Cançons destacades de la setlist assignada, per a aquest assaig en
