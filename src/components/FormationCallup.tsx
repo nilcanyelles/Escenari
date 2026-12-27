@@ -38,7 +38,7 @@ function OtherName({ backups, suggest, onCommit }: { backups: BackupPerson[]; su
   const found = backups.filter((b) => normalize(b.name).includes(normalize(text)));
   return (
     <div className="cd-dropdown fc-other">
-      <input value={text} placeholder="Un altre nom…" aria-label="Escriu un altre nom" onFocus={() => setOpen(true)} onChange={(e) => { setText(e.target.value); setOpen(true); }}
+      <input value={text} placeholder="Assigna un suplent" aria-label="Assigna un suplent" onFocus={() => setOpen(true)} onChange={(e) => { setText(e.target.value); setOpen(true); }}
         onBlur={() => setOpen(false)} onKeyDown={(e) => { if (e.key === "Enter" && text.trim()) { e.preventDefault(); onCommit(text.trim()); } if (e.key === "Escape") setText(""); }} />
       {text.trim() && <button type="button" className="fm-pill" aria-pressed="true" onMouseDown={(e) => e.preventDefault()} onClick={() => onCommit(text.trim())}>Posa&apos;l</button>}
       {open && (suggest || text.trim()) && found.length > 0 && (
