@@ -2,7 +2,7 @@
 // retallar en baixar (src/components/GroupCover.tsx). Aquí, només els números.
 
 export type CoverStep = { at: number; y: number };
-/** `open`: quant s'allarga; `tall`: la foto sencera; `steps`: on ha de ser la foto segons el desplaçament. */
+/** `open`: quant s'allarga (0 si no hi ha res per descobrir); `tall`: la foto sencera; `steps`: on ha de ser la foto segons el desplaçament. */
 export type CoverMotion = { open: number; tall: number; steps: CoverStep[] };
 
 const MIN_OPEN = 24; // per menys que això no val la pena
@@ -16,16 +16,17 @@ export const coverFocus = (pos?: string) => {
 // La finestra per on es veu la foto creix sempre des del centre del tros triat;
 // quan arriba a una vora de la foto, continua només cap a l'altra banda. Amb la
 // pàgina a `open` queda exactament el retall de sempre. `ratio` és alt/ample.
+// Una foto més baixa que el retall (panoràmica) no té res per moure: null.
 export function coverMotion({ width, ratio, closed, room, focus }: { width: number; ratio: number; closed: number; room: number; focus: number }): CoverMotion | null {
-  const tall = width * ratio, open = Math.floor(Math.min(tall, room) - closed);
-  if (!(open >= MIN_OPEN)) return null;
+  const tall = width * ratio, more = Math.floor(Math.min(tall, room) - closed), open = more >= MIN_OPEN ? more : 0;
+  if (!(tall >= closed)) return null;
   const mid = (tall - closed) * focus + closed / 2;
   const y = (at: number) => {
     const h = closed + open - at;
     return at - Math.min(tall - h, Math.max(0, mid - h / 2));
   };
   const edge = closed + open - 2 * Math.min(mid, tall - mid); // on toca una vora
-  return { open, tall, steps: [0, ...(edge > 0 && edge < open ? [edge] : []), open].map((at) => ({ at, y: y(at) })) };
+  return { open, tall, steps: [...new Set([0, ...(edge > 0 && edge < open ? [edge] : []), open])].map((at) => ({ at, y: y(at) })) };
 }
 
 /** La posició de la foto a mig camí, per als navegadors que no ho saben fer sols. */

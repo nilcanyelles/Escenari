@@ -9067,13 +9067,21 @@ input[type="date"].field-input, input[type="time"].field-input { box-sizing: bor
 /* --shut: la portada retallada; --open: el tros que s'hi afegeix quan es puja a
    dalt de tot per veure la foto sencera (vegeu GroupCover). */
 .gr-hero { --shut: 290px; position: relative; }
-.gr-cover {
-  --fade: linear-gradient(#000 calc(100% - 0.6 * var(--shut)), transparent calc(100% - 0.02 * var(--shut)));
-  position: relative; height: calc(var(--shut) + var(--open, 0px)); overflow: hidden; -webkit-mask-image: var(--fade); mask-image: var(--fade);
+.gr-cover { --tail: 0px; position: relative; height: calc(var(--shut) + var(--open, 0px)); }
+/* La foto passa per sota del nom i de les fitxes i s'esvaeix a poc a poc fins al
+   final de la d'Equip (--tail); si s'acaba abans, continua amb el seu reflex, borrós. */
+@property --tail { syntax: "<length>"; inherits: true; initial-value: 0px; }
+.gr-cover:not(.plain) { transition: --tail 0.6s ease-out; }
+.gr-view {
+  --len: calc(0.58 * var(--shut) + var(--tail));
+  --fade: linear-gradient(#000 calc(100% - var(--len)), rgba(0,0,0,0.9) calc(100% - 0.8 * var(--len)), rgba(0,0,0,0.74) calc(100% - 0.6 * var(--len)), rgba(0,0,0,0.55) calc(100% - 0.4 * var(--len)), rgba(0,0,0,0.33) calc(100% - 0.2 * var(--len)), transparent);
+  position: absolute; inset: 0 0 calc(-1 * var(--tail)); overflow: hidden; pointer-events: none; -webkit-mask-image: var(--fade); mask-image: var(--fade);
 }
-.gr-photo { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-size: cover; background-repeat: no-repeat; will-change: transform; }
+.gr-photo { position: absolute; top: 0; left: 0; width: 100%; height: calc(100% - var(--tail)); background-size: cover; background-repeat: no-repeat; will-change: transform; }
+.gr-photo::after { content: ""; position: absolute; inset: calc(100% - 16px) -20px auto; height: 100%; background: inherit; transform: scaleY(-1); filter: blur(7px); }
 /* Qui recol·loca la pàgina quan la portada s'allarga és GroupCover, no el navegador. */
 html:has(.gr-photo) { overflow-anchor: none; }
+.gr-cover.plain { --fade: linear-gradient(#000 calc(100% - 0.6 * var(--shut)), transparent calc(100% - 0.02 * var(--shut))); overflow: hidden; -webkit-mask-image: var(--fade); mask-image: var(--fade); }
 .gr-cover.plain { /* sempre-fosc */ background-image: linear-gradient(115deg, color-mix(in oklab, var(--c1) 64%, #10141f), color-mix(in oklab, var(--c2) 64%, #10141f)); }
 .gr-cover.plain i {
   /* sempre-fosc */
@@ -9082,6 +9090,19 @@ html:has(.gr-photo) { overflow-anchor: none; }
 }
 .gr-id { position: relative; margin-top: -132px; padding: 0 var(--side); display: flex; flex-direction: column; align-items: center; text-align: center; }
 .gr-name { margin: 18px 0 0; max-width: 100%; font-family: "Space Grotesk", sans-serif; font-size: 44px; font-weight: 700; line-height: 1.05; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; }
+/* Sobre la foto, el nom, les etiquetes i la fitxa d'Equip tenen una mica del color de la pàgina al darrere. */
+.gr-photo-on, .gr-photo-on + .gr-home { --veil: 42%; }
+:root[data-theme="light"] :is(.gr-photo-on, .gr-photo-on + .gr-home) { --veil: 64%; }
+.gr-photo-on .gr-id { isolation: isolate; }
+.gr-photo-on .gr-name { position: relative; text-shadow: 0 0 14px color-mix(in oklab, var(--bg) var(--veil), transparent); }
+.gr-photo-on .gr-name::before { content: ""; position: absolute; z-index: -1; inset: -16px -56px -14px; background: radial-gradient(closest-side, color-mix(in oklab, var(--bg) var(--veil), transparent) 35%, transparent); }
+.gr-photo-on .gr-tag { background: color-mix(in oklab, var(--bg) 62%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.gr-photo-on + .gr-home .gr-main > .gr-card { background-image: linear-gradient(color-mix(in oklab, var(--bg) var(--veil), transparent) 0 0); }
+.gr-photo-on + .gr-home .gr-main > .gr-card small { color: var(--text-dim); }
+@media (min-width: 1180px) { /* al costat d'Equip hi ha les xarxes, també sobre la foto */
+  .gr-photo-on + .gr-home .gr-nets { position: relative; isolation: isolate; }
+  .gr-photo-on + .gr-home .gr-nets::before { content: ""; position: absolute; z-index: -1; inset: -14px -16px auto; height: 100px; border-radius: 24px; background: color-mix(in oklab, var(--bg) var(--veil), transparent); filter: blur(9px); }
+}
 .gr-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 12px; }
 .gr-tag { padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; color: var(--text-dim); background: oklch(1 0 0 / 0.08); }
 
@@ -9136,7 +9157,7 @@ html:has(.gr-photo) { overflow-anchor: none; }
 
 /* Una fitxa per secció, amb la capa suau del seu color. Es clica sencera
    (.gr-hit, a sota de tot) i els botons de dins funcionen a part. */
-.gr-home { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px 18px; align-items: start; }
+.gr-home { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px 18px; align-items: start; }
 .gr-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .gr-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .gr-tiles > :last-child:nth-child(odd) { grid-column: 1 / -1; }
