@@ -171,7 +171,7 @@ export default function ArtistConcertDetail({ concert, band, slots, myName, myAm
               </Link>
             )}
             {/* Compartir (Instagram / WhatsApp) i, només per als admins, el full de ruta. */}
-            <DiaTopActions concert={concert} band={band} base="/artista" iconBtnClass="cd-poster-icon-btn" showRouteSheet={isAdmin} />
+            <DiaTopActions concert={concert} band={band} iconBtnClass="cd-poster-icon-btn" showRouteSheet={isAdmin} />
           </div>
       </EventHead>
 

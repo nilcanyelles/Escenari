@@ -100,7 +100,8 @@ export async function getArtistBandsFull(clerkUserId: string): Promise<import(".
 // pestanya "Concerts" del músic, sense tocar la resta de pantalles que
 // segueixen fent servir aquesta mateixa funció sense l'opció (calendari,
 // estadístiques...).
-export async function getArtistConcertsFull(clerkUserId: string, opts?: { monthsBack?: number }): Promise<import("./types").Concert[]> {
+// "id": només aquest esdeveniment, si el pot veure.
+export async function getArtistConcertsFull(clerkUserId: string, opts?: { monthsBack?: number; id?: string }): Promise<import("./types").Concert[]> {
   // El que pot fer a cadascun dels seus grups. On té "Veure tots els
   // esdeveniments" hi veu també aquells als quals no està convocat (se salta
   // el filtre de convocatòria de sota).
@@ -134,8 +135,9 @@ export async function getArtistConcertsFull(clerkUserId: string, opts?: { months
             or c.band_id = any($3::text[])
             )
        and ($2::int is null or c.date >= (current_date - ($2 || ' months')::interval))
+       and ($4::text is null or c.id = $4)
      order by c.date desc`,
-    [clerkUserId, opts?.monthsBack ?? null, bypassBandIds]
+    [clerkUserId, opts?.monthsBack ?? null, bypassBandIds, opts?.id ?? null]
   );
   return rows.map((r) => concertFor({
     id: r.id,

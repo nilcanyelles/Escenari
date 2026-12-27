@@ -1,0 +1,224 @@
+"use client";
+
+import { useState, useTransition, type ReactNode } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import Dropdown from "@/components/Dropdown";
+import Icon, { type IconName } from "@/components/Icon";
+import PlaceDot from "@/components/PlaceDot";
+import type { EventCtx } from "@/components/event/EventScreen";
+import { clearShareLinkCodeAction, setShareLinkCodeAction } from "@/app/(app)/concerts/share-actions";
+import { setConcertMaterialAction } from "@/app/(app)/grup/material-actions";
+import { eventInfo, gigPlace, nowAndNext, untilText, type EventPlace, type PhoneLinks } from "@/lib/event-screen";
+import { copyText } from "@/lib/share-out";
+
+// Informació: els horaris i el que se sap de l'esdeveniment, en aquest ordre i
+// cada apartat només si té contingut. A qui el pot omplir, els que són buits hi
+// surten com un accés discret al formulari.
+
+const isLink = (v: string) => /^https?:\/\/\S+$/i.test(v);
+const pad = (n: number) => String(n).padStart(2, "0");
+
+export function Box({ icon, title, end, className = "", children }: { icon: IconName; title: string; end?: ReactNode; className?: string; children: ReactNode }) {
+  return <section className={("es-box " + className).trim()}><h2><Icon name={icon} size={19} />{title}{end && <span className="end">{end}</span>}</h2>{children}</section>;
+}
+
+export function GoTo({ place }: { place: Pick<EventPlace, "label" | "name" | "href"> }) {
+  const label = `Anar-hi: ${place.name || place.label}`;
+  return <a className="es-act" href={place.href} target="_blank" rel="noreferrer" aria-label={label} title={label}><Icon name="nav" size={19} /></a>;
+}
+
+export function PlaceRow({ place }: { place: EventPlace }) {
+  return (
+    <div className="es-row">
+      <PlaceDot icon={place.icon} />
+      <div className="t"><b>{place.label}{place.name && `: ${place.name}`}</b>{place.address && <small>{place.address}</small>}</div>
+      {place.href && <GoTo place={place} />}
+    </div>
+  );
+}
+
+function Phone({ who, phone }: { who: string; phone: PhoneLinks | null }) {
+  if (!phone) return null;
+  return (<>
+    <a className="es-act" href={phone.tel} aria-label={`Truca a ${who}, ${phone.shown}`} title={`Truca a ${who}, ${phone.shown}`}><Icon name="phone" size={19} /></a>
+    <a className="es-act wa" href={phone.wa} target="_blank" rel="noreferrer" aria-label={`WhatsApp a ${who}`} title={`WhatsApp a ${who}`}><Icon name="whatsapp" size={19} /></a>
+  </>);
+}
+
+const COUNTER = {
+  aprovat: { pill: "ok", text: "Acceptat", icon: "check" }, "esperant-canvis": { pill: "wait", text: "Esperant canvis", icon: "clock" }, "no-rebut": { pill: "wait", text: "No rebut", icon: "clock" },
+} as const;
+const RIDER = {
+  aprovat: { pill: "ok", text: "Acceptat", icon: "check" }, contrarider: { pill: "wait", text: "Demanen canvis", icon: "alert" }, pendent: { pill: "wait", text: "Enviat", icon: "clock" },
+} as const;
+const State = ({ s }: { s?: { pill: string; text: string; icon: IconName } }) => s ? <span className={"es-pill " + s.pill}><Icon name={s.icon} size={14} />{s.text}</span> : null;
+
+export default function EventInfo({ ctx }: { ctx: EventCtx }) {
+  const { data, moments, now } = ctx, { concert: c, base, can } = data, kind = c.kind || "bolo", bolo = kind === "bolo";
+  const info = eventInfo(c, data.navApp, data.today);
+  const fill = (text: string, where: "info" | "ruta") => can.form
+    ? <Link key={text} href={`${base}/concerts/${c.id}/editar#${where}`} className="es-fill"><Icon name="plus" size={17} />{text}</Link> : null;
+  const eats = info.meals.length > 0, sleeps = !!info.hotel, tech = data.riders.length > 0 || !!info.counter || info.tech.length > 0;
+  const gig = kind === "reunio" ? gigPlace(c, data.navApp) : null;
+
+  const blocks = [
+    gig && (gig.name || gig.address) && <Box key="lloc" icon="pin" title="Lloc"><PlaceRow place={gig} /></Box>,
+
+    info.announce || info.ticket ? (
+      <Box key="anunci" icon="megaphone" title="Anunci i entrada">
+        <div className={info.announce && info.ticket ? "es-two" : "es-stack"}>
+          {info.announce && <div className={"es-tile" + (info.announce.ok ? " ok" : "")}><Icon name={info.announce.ok ? "megaphone" : "lock"} size={21} /><b>{info.announce.text}</b>{info.announce.sub && <small>{info.announce.sub}</small>}</div>}
+          {info.ticket && <div className="es-tile"><Icon name="ticket" size={21} /><b>{info.ticket === "gratuit" ? "Entrada gratuïta" : "Entrada de pagament"}</b></div>}
+        </div>
+      </Box>
+    ) : bolo && fill("Afegeix si es pot anunciar i l'entrada", "info"),
+
+    tech ? (
+      <Box key="tecnica" icon="sliders" title="Tècnica">
+        {data.riders.map((r) => (
+          <div key={r.id} className="es-row"><div className="t"><b>{r.name}</b><small>Rider del grup</small></div><State s={data.riderAnswer ? RIDER[data.riderAnswer] : undefined} />
+            <a className="es-act" href={`/m/${r.token}`} target="_blank" rel="noreferrer" aria-label={`Obre el rider: ${r.name}`} title={`Obre el rider: ${r.name}`}><Icon name="file" size={19} /></a></div>
+        ))}
+        {info.counter && (
+          <div className="es-row"><div className="t"><b>Contrarider</b>{(info.counter.notes || info.counter.file) && <small>{info.counter.notes || info.counter.file?.name}</small>}</div><State s={info.counter.status ? COUNTER[info.counter.status] : undefined} />
+            {info.counter.file && <a className="es-act" href={info.counter.file.url} target="_blank" rel="noreferrer" aria-label="Obre el contrarider" title="Obre el contrarider"><Icon name="file" size={19} /></a>}</div>
+        )}
+        <Facts rows={info.tech} />
+      </Box>
+    ) : bolo && fill("Afegeix la informació tècnica", "ruta"),
+
+    eats || sleeps || info.care.length ? (
+      <Box key="menjar" icon="utensils" title="Restaurants i allotjament">
+        {info.meals.map((m) => (
+          <div key={m.id} className="es-row"><PlaceDot icon="meal" /><div className="t"><b>{m.name}{m.time && `, ${m.time}`}</b>{m.value && !isLink(m.value) && <small>{m.value}</small>}</div>
+            {m.href && <GoTo place={{ label: m.name, name: isLink(m.value) ? "" : m.value, href: m.href }} />}</div>
+        ))}
+        {info.hotel && (<>
+          <div className="es-row"><PlaceDot icon="hotel" /><div className="t"><b>{info.hotel.name}</b>{info.hotel.address && <small>{info.hotel.address}</small>}</div>
+            {info.hotel.phone && <a className="es-act" href={info.hotel.phone.tel} aria-label={`Truca a ${info.hotel.name}, ${info.hotel.phone.shown}`} title={`Truca a ${info.hotel.name}, ${info.hotel.phone.shown}`}><Icon name="phone" size={19} /></a>}
+            {info.hotel.href && <GoTo place={{ label: "Allotjament", name: info.hotel.name, href: info.hotel.href }} />}</div>
+          {info.hotel.facts.length > 0 && <div className="es-facts">{info.hotel.facts.map((f) => <div key={f.label}>{f.label}<b>{f.value}</b></div>)}</div>}
+        </>)}
+        <Facts rows={info.care} />
+        {!eats && fill("Afegeix on mengeu", "ruta")}
+        {!sleeps && fill("Afegeix on dormiu", "ruta")}
+      </Box>
+    ) : bolo && fill("Afegeix on mengeu o dormiu", "ruta"),
+
+    info.contacts.length ? (
+      <Box key="contactes" icon="phone" title="Contactes">
+        {info.contacts.map((x, i) => <div key={i} className="es-row"><div className="t"><b>{x.name}</b>{x.role && <small>{x.role}</small>}</div><Phone who={x.name} phone={x.phone} /></div>)}
+      </Box>
+    ) : fill("Afegeix contactes", "ruta"),
+
+    (data.setlist || can.setlists) && (bolo || kind === "assaig" || data.setlist) && <Songs key="setlist" ctx={ctx} title={kind === "assaig" ? "Què s'assaja" : "Setlist"} />,
+
+    info.notes ? <Box key="detalls" icon="list" title={kind === "reunio" ? "Ordre del dia" : "Detalls"}><Words text={info.notes} /></Box> : fill("Afegeix detalls", "ruta"),
+
+    data.shareLink && <Regidor key="regidor" ctx={ctx} />,
+  ].filter(Boolean);
+
+  // Els apartats amb contingut, primer; els accessos per omplir els buits, tots plegats al final.
+  const isFill = (b: ReactNode) => (b as { props?: { className?: string } }).props?.className === "es-fill";
+  const full = blocks.filter((b) => !isFill(b)), empty = blocks.filter(isFill);
+  const hours = moments.length ? <Hours ctx={ctx} /> : fill("Afegeix els horaris", "ruta");
+  if (!hours && !blocks.length) return <p className="es-note">Encara no hi ha cap informació.</p>;
+  return (
+    <div className={hours ? "es-cols info" : ""}>
+      {hours}
+      <div className="es-masonry">{full}{empty.length > 0 && <div className="es-stack">{empty}</div>}</div>
+    </div>
+  );
+}
+
+// Els horaris, com una línia del dia: el que ja ha passat, el que hi ha ara i quant en queda.
+function Hours({ ctx: { data, moments, now } }: { ctx: EventCtx }) {
+  const { cur, live } = now === null ? { cur: -1, live: false } : nowAndNext(moments, data.concert.date, now);
+  const at = now === null ? null : new Date(now);
+  return (
+    <Box icon="clock" title="Horaris" className="es-stay" end={live && at && `Són les ${pad(at.getHours())}:${pad(at.getMinutes())}`}>
+      <ol className="es-line">
+        {moments.map((p, i) => {
+          const next = moments[i + 1], here = live && i === cur, stop = p.until || next?.at || 0;
+          const done = i < cur ? 100 : here && next && now !== null ? Math.min(100, Math.round(((now - p.at) / Math.max(1, next.at - p.at)) * 100)) : 0;
+          const more = here ? (stop && now !== null && stop > now ? `Ara. Queden ${untilText(stop - now)}` : "Ara")
+            : live && i === 0 && cur < 0 && now !== null ? `D'aquí a ${untilText(p.at - now)}` : [p.end && `Fins a les ${p.end}`, p.notes].filter(Boolean).join(". ");
+          return (
+            <li key={i} className={"es-ph" + (live && i < cur ? " past" : "") + (here ? " cur" : "") + (p.hl ? " hl" : "")} style={{ ["--done" as string]: `${live ? done : 0}%` }} aria-current={here ? "step" : undefined}>
+              <time>{p.time}</time><span className="es-bul" /><div className="es-what"><b>{p.name}</b>{more && <small>{more}</small>}</div>
+            </li>
+          );
+        })}
+      </ol>
+    </Box>
+  );
+}
+
+// Dades curtes, una per línia. Les que són un enllaç, amb el botó per obrir-lo.
+function Facts({ rows }: { rows: { label: string; value: string }[] }) {
+  if (!rows.length) return null;
+  const links = rows.filter((r) => isLink(r.value)), texts = rows.filter((r) => !isLink(r.value));
+  return (<>
+    {links.map((r) => <div key={r.label} className="es-row"><div className="t"><b>{r.label}</b></div><a className="es-act" href={r.value} target="_blank" rel="noreferrer" aria-label={`Obre: ${r.label}`} title={`Obre: ${r.label}`}><Icon name="external" size={19} /></a></div>)}
+    {texts.length > 0 && <ul className="es-list">{texts.map((r) => <li key={r.label}><span><b>{r.label}</b> {r.value}</span></li>)}</ul>}
+  </>);
+}
+
+// El text lliure, amb els enllaços que hi hagi com a botó.
+function Words({ text }: { text: string }) {
+  return <p className="es-text">{text.split(/(https?:\/\/\S+)/i).map((t, i) => i % 2
+    ? <a key={i} className="es-tag" href={t} target="_blank" rel="noreferrer" title={t}><Icon name="external" size={14} />{t.replace(/^https?:\/\/(www\.)?/i, "").split("/")[0]}</a> : t)}</p>;
+}
+
+function Songs({ ctx: { data, fail }, title }: { ctx: EventCtx; title: string }) {
+  const router = useRouter(), { setlist, setlists, can, concert: c } = data;
+  const [saving, start] = useTransition();
+  const [open, setOpen] = useState(false);
+  const songs = setlist?.songs || [], shown = open ? songs : songs.slice(0, 4);
+  return (
+    <Box icon="music" title={title} end={setlist ? `${songs.length} ${songs.length === 1 ? "cançó" : "cançons"}` : undefined}>
+      {can.setlists && (setlists.length > 0 ? (
+        <Dropdown className="es-input es-pick" title="Quina setlist es toca" disabled={saving} value={setlist?.id || ""} onChange={(e) => start(async () => {
+          try { await setConcertMaterialAction(c.id, "setlist", e.target.value || null); router.refresh(); } catch { fail("No s'ha pogut canviar la setlist. Torna-ho a provar."); }
+        })}>
+          <option value="">Cap setlist triada</option>
+          {setlists.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </Dropdown>
+      ) : <p className="es-text">El grup encara no té cap setlist.</p>)}
+      {setlist && (<>
+        {!can.setlists && <p className="es-text">{setlist.name}</p>}
+        <div className="es-songs">
+          {shown.map((s, i) => <span key={i} className="es-tag"><i>{i + 1}</i>{s}</span>)}
+          {songs.length > 4 && <button type="button" className="es-tag" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Mostra'n menys" : `i ${songs.length - 4} més`}</button>}
+        </div>
+        <div className="es-btns">
+          <Link className="es-btn lilac" href={`/escenari-mode/${setlist.id}?concert=${c.id}`}><Icon name="play" size={17} />Mode escenari</Link>
+          <a className="es-btn" href={`/m/${setlist.token}`} target="_blank" rel="noreferrer"><Icon name="file" size={17} />PDF</a>
+        </div>
+      </>)}
+    </Box>
+  );
+}
+
+// L'enllaç perquè l'ajuntament, el promotor o la sala hi posin el que falta:
+// per a qui pot editar esdeveniments sense ser admin (que el té al formulari).
+function Regidor({ ctx: { data, fail } }: { ctx: EventCtx }) {
+  const router = useRouter(), link = data.shareLink!;
+  const [copied, setCopied] = useState(false);
+  const [busy, start] = useTransition();
+  const url = () => `${window.location.origin}/f/${link.id}`;
+  const code = () => start(async () => {
+    try { await (link.code ? clearShareLinkCodeAction(link.id) : setShareLinkCodeAction(link.id, "event")); router.refresh(); } catch { fail("No s'ha pogut canviar el codi. Torna-ho a provar."); }
+  });
+  return (
+    <Box icon="link" title="Enllaç per al promotor">
+      <p className="es-text">Perquè l&apos;ajuntament, el promotor o la sala hi posin el que falta.</p>
+      {link.code && <div className="es-facts"><div>Codi d&apos;accés<b>{link.code}</b></div></div>}
+      <div className="es-btns">
+        <button type="button" className="es-btn lilac" onClick={async () => { await copyText(url()); setCopied(true); window.setTimeout(() => setCopied(false), 1600); }}><Icon name={copied ? "check" : "copy"} size={17} />{copied ? "Copiat" : "Copia l'enllaç"}</button>
+        <button type="button" className="es-btn" disabled={busy} onClick={code}><Icon name={link.code ? "x" : "lock"} size={17} />{link.code ? "Treu el codi" : "Posa-hi un codi"}</button>
+      </div>
+    </Box>
+  );
+}

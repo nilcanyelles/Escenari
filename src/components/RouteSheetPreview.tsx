@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import type { Concert } from "@/lib/types";
 import RouteSheetPreviewDoc from "@/components/RouteSheetPreviewDoc";
 
-export default function RouteSheetPreview({ concert, onClose, onEdit }: { concert: Concert; onClose: () => void; onEdit: () => void }) {
+export default function RouteSheetPreview({ concert, onClose, onEdit }: { concert: Concert; onClose: () => void; onEdit?: () => void }) {
   // Penjat de <body> via portal: en imprimir, el CSS de @media print amaga
   // tots els altres fills de <body> i deixa només aquest overlay, així no
   // queda cap pàgina en blanc abans/després (la resta de l'app ja no ocupa
@@ -19,9 +19,9 @@ export default function RouteSheetPreview({ concert, onClose, onEdit }: { concer
       <div className="modal wide rs-doc-modal" onClick={(e) => e.stopPropagation()}>
         <div className="rs-doc-top-toolbar">
           <div className="spacer"></div>
-          <button type="button" className="rs-doc-icon-btn" title="Edita" onClick={onEdit}>
+          {onEdit && <button type="button" className="rs-doc-icon-btn" title="Edita" onClick={onEdit}>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
-          </button>
+          </button>}
           <button type="button" className="rs-doc-icon-btn" title="Descarrega en PDF" onClick={() => window.print()} data-help="fdr-pdf">
             <svg width="15" height="15" viewBox="0 0 24 24">
               <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"></path>

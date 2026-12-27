@@ -47,7 +47,7 @@ export default async function ArtistDiaPage({ params }: { params: Promise<{ id: 
         <BackLink href={`/artista/concerts/${id}`}>Concert</BackLink>
         <div className="dia-top-right">
           <span className="t-dim" style={{ fontSize: 12 }}>{c.bandName}</span>
-          <DiaTopActions concert={c} band={band || null} base="/artista" />
+          <DiaTopActions concert={c} band={band || null} />
         </div>
       </div>
 

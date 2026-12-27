@@ -37,10 +37,10 @@ function toDateStr(d: Date | string): string {
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 }
 
-export async function getTransactions(workspaceId: string): Promise<Transaction[]> {
+export async function getTransactions(workspaceId: string, concertId?: string): Promise<Transaction[]> {
   const { rows } = await db().query(
-    "select * from transactions where workspace_id=$1 order by tdate desc, created_at desc",
-    [workspaceId]
+    "select * from transactions where workspace_id=$1 and ($2::text is null or concert_id=$2) order by tdate desc, created_at desc",
+    [workspaceId, concertId ?? null]
   );
   return rows.map((r) => ({
     id: r.id,

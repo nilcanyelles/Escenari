@@ -70,6 +70,13 @@ const PATHS = {
   exit: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="M16 17l5-5-5-5" /><path d="M21 12H9" /></>,
   edit: <><path d="M12 20h9" /><path d="M16.500 3.500a2.120 2.120 0 0 1 3 3L7 19l-4 1 1-4z" /></>,
   // Ajuda, cercador i menú del perfil (capçalera).
+  info: <><circle cx="12" cy="12" r="9.500" /><path d="M12 11v5.500" /><path d="M12 7.500h.01" /></>,
+  // Anar-hi (obre l'app de mapes), i les de la pantalla de l'esdeveniment.
+  nav: <path d="M12 2.500L20 21l-8-4-8 4z" />,
+  minus: <path d="M5 12h14" />,
+  pie: <><path d="M21 12a9 9 0 1 1-9-9" /><path d="M16 3.500A9 9 0 0 1 20.500 8H16z" /></>,
+  megaphone: <><path d="M3 10v4a1 1 0 0 0 1 1h3l9 5V4L7 9H4a1 1 0 0 0-1 1z" /><path d="M19.500 9.500a4 4 0 0 1 0 5" /></>,
+  ticket: <><path d="M3 9V6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v3a3 3 0 0 0 0 6v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a3 3 0 0 0 0-6z" /><path d="M14 5v2.500" /><path d="M14 11v2" /><path d="M14 16.500V19" /></>,
   help: <><circle cx="12" cy="12" r="10" /><path d="M9.100 9a3 3 0 0 1 5.800 1c0 2-3 3-3 3" /><path d="M12 17h.01" /></>,
   logout: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="M16 17l5-5-5-5" /><path d="M21 12H9" /></>,
   back: <><path d="M19 12H5" /><path d="M12 19l-7-7 7-7" /></>,
