@@ -10,7 +10,7 @@ import { useRouter } from "next/navigation";
 import Dropdown from "@/components/Dropdown";
 import { CONCERT_TABS } from "@/lib/event-preview";
 import type { Band, Concert, CompanyInfo, ClientDetails, Contact, Formation } from "@/lib/types";
-import { formatCurrency, formatDate, formatDateFull, capitalize, statusColors, pad2 } from "@/lib/format";
+import { formatCurrency, formatDate, formatDateFull, capitalize, statusColors, pad2, unavailText } from "@/lib/format";
 import { bandColor, personPhotoDataUri, instrumentsFor, splitInstruments } from "@/lib/tags";
 import { instrumentIconKey } from "@/lib/instruments";
 import { InstrumentIcon } from "@/components/InstrumentPicker";
@@ -1132,7 +1132,7 @@ export default function ConcertDetailView({
         </span>
         {line}
         {!excluded && unavailByMember[name] && (
-          <div className="cd-att-unavail-warning">Marcat com a no disponible: &quot;{unavailByMember[name]}&quot;</div>
+          <div className="cd-att-unavail-warning">{unavailText(unavailByMember[name])}</div>
         )}
         <button type="button" className="cv-open" aria-haspopup="dialog" aria-label={[name, about, "més opcions"].filter(Boolean).join(", ")} onClick={() => setPersonOpen(name)} />
         {excluded ? (

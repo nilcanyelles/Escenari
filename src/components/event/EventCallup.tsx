@@ -15,6 +15,7 @@ import { changeCallupAction, setPersonCallupAction } from "@/app/(app)/concerts/
 import { publishBackupRequestAction, setBackupRequestStatusAction } from "@/app/(app)/grup/actions";
 import { applyCallup, callupCount, markedOf, playsAt, slotPeople, type CallupChange, type CallupState } from "@/lib/callup";
 import { outOfCallup } from "@/lib/event-screen";
+import { unavailText } from "@/lib/format";
 import { compactNames } from "@/lib/names";
 import { instrumentsFor, personPhotoDataUri, splitInstruments } from "@/lib/tags";
 import { normalize } from "@/lib/text";
@@ -108,7 +109,7 @@ export default function EventCallup({ ctx }: { ctx: EventCtx }) {
     const who = (<>
       <img className="es-av" src={photo ? `/api/file/${photo}` : personPhotoDataUri(name)} alt="" />
       <span className="t"><b>{name}{mine && " (tu)"}{linked.has(normalize(name)) && <VerifiedTick size={13} />}</b><small>{does(m)}</small>
-        {sub && <em>{`Hi va ${sub}${cover.confirmed[name] ? "" : ", per confirmar"}`}</em>}{edit && !gone && data.unavail[name] && <em>{`Té marcat que no pot: ${data.unavail[name]}`}</em>}</span>
+        {sub && <em>{`Hi va ${sub}${cover.confirmed[name] ? "" : ", per confirmar"}`}</em>}{edit && !gone && data.unavail[name] && <em>{unavailText(data.unavail[name])}</em>}</span>
     </>);
     return (
       <div key={name} className={"es-row" + (mine ? " me-r" : "") + (gone ? " gone" : "")}>
