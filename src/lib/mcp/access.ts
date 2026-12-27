@@ -24,7 +24,6 @@ export type GroupAccess = {
   // El seu nom dins el grup ("" si hi entra només com a gestor).
   memberName: string;
   perms: MemberPerms;
-  showFees: boolean;
   rate: number;
   members: Person[];
   crew: Person[];
@@ -40,7 +39,7 @@ export const can = {
   editEvents: (g: GroupAccess) => g.perms.events,
   // Caixet, cobrat, despeses (requireConcertAccess(…, "admin")).
   money: (g: GroupAccess) => g.perms.admin,
-  seeFees: (g: GroupAccess) => g.perms.admin || g.showFees,
+  seeFees: (g: GroupAccess) => g.perms.admin,
   contacts: (g: GroupAccess) => g.perms.admin || g.perms.contacts,
 };
 
@@ -70,7 +69,6 @@ function toGroup(r: any, access: GroupAccess["access"], memberName: string, perm
     access,
     memberName,
     perms,
-    showFees: !!r.show_fees,
     rate: Number(r.rate) || 0,
     members: r.members || [],
     crew: r.crew || [],

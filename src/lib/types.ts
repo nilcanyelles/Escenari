@@ -64,7 +64,6 @@ export type Band = {
   color1?: string;
   color2?: string;
   backups?: BackupPerson[];
-  showFees?: boolean;
   coverUrl?: string;
   // Proporció del logo (clau de LOGO_ASPECTS: "1:1", "4:3", "16:9", "3:1")
   // i punt focal de la portada (background-position, p. ex. "50% 30%") —

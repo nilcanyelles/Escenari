@@ -3,6 +3,7 @@ import BackLink from "@/components/BackLink";
 import { requireArtist } from "@/lib/current-user";
 import { requireConcertAccess } from "@/lib/band-access";
 import { getBands, getConcerts } from "@/lib/data";
+import { bandFor, concertFor } from "@/lib/money-for";
 import { PosterDate } from "@/components/DayPartIcon";
 import DiaTopActions from "@/components/DiaTopActions";
 import DiaTrips from "@/components/DiaTrips";
@@ -20,11 +21,14 @@ export const dynamic = "force-dynamic";
 export default async function ArtistDiaPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const profile = await requireArtist();
-  const { workspaceId } = await requireConcertAccess(id);
+  const { workspaceId, perms, memberName } = await requireConcertAccess(id);
   const [bands, concerts] = await Promise.all([getBands(workspaceId), getConcerts(workspaceId)]);
-  const c = concerts.find((x) => x.id === id);
-  if (!c) notFound();
-  const band = bands.find((b) => b.id === c.bandId);
+  const found = concerts.find((x) => x.id === id);
+  if (!found) notFound();
+  // Tot el que ve d'aquí s'envia al navegador: cap diner que no pugui veure.
+  const c = concertFor(found, perms, memberName);
+  const full = bands.find((b) => b.id === c.bandId);
+  const band = full && bandFor(full, perms);
   const [linkedMembers, formations, teamPhotos] = await Promise.all([
     band ? getLinkedMembers(band.id) : Promise.resolve([]),
     band ? getFormations(band.id) : Promise.resolve([]),

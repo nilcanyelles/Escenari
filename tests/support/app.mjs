@@ -43,6 +43,7 @@ registerHooks({
   },
   load(url, context, next) {
     if (url.startsWith("stub:")) return { format: "module", source: STUBS[url.slice(5)], shortCircuit: true };
+    if (url.endsWith(".css")) return { format: "module", source: "", shortCircuit: true };
     if (!/\.tsx?$/.test(url)) return next(url, context);
     const { outputText } = ts.transpileModule(readFileSync(fileURLToPath(url), "utf8"), {
       fileName: fileURLToPath(url),

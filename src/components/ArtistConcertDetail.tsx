@@ -43,13 +43,12 @@ type Tab = "info" | "ruta" | "viatges" | "assistencia" | "diners";
 // que el gestor: editar informació, full de ruta i assistència de tothom
 // (caixet, despeses, comissió i repartiment, ara mateix només lectura —
 // s'editen des d'Estadístiques); la resta, només el que els toca.
-export default function ArtistConcertDetail({ concert, band, slots, myName, myAmount, showFees, isAdmin = false, money = null, photosByName = {}, setlists = [], canSetlists = false, linkedNames = [], contacts = [], today, canEvents = false, shareLink = null }: {
+export default function ArtistConcertDetail({ concert, band, slots, myName, myAmount, isAdmin = false, money = null, photosByName = {}, setlists = [], canSetlists = false, linkedNames = [], contacts = [], today, canEvents = false, shareLink = null }: {
   concert: Concert;
   band: Band | null;
   slots?: FormationSlot[]; // places de la formació triada, si n'hi ha
   myName: string;
   myAmount: number | null; // null = no forma part del repartiment
-  showFees: boolean;       // el grup mostra el caixet total als membres
   isAdmin?: boolean;
   money?: PayoutSummary | null; // només per als admins: tot el desglossament
   photosByName?: Record<string, string>;
@@ -81,15 +80,14 @@ export default function ArtistConcertDetail({ concert, band, slots, myName, myAm
   const myAnswer = attendance[myName] === "yes" ? "yes" : attendance[myName] === "no" ? "no" : null;
   const linkedSet = new Set(linkedNames.map(normalize));
   const kind = concert.kind || "bolo";
-  const amountShown = money ? money.amount : showFees ? concert.amount : 0;
+  const amountShown = money ? money.amount : 0;
   const [navApp, setNavApp] = useState<NavApp>("google");
   useEffect(() => { setNavApp(readNavAppCookie()); }, []);
   const mapsQuery = [concert.venue, concert.address, concert.city].filter(Boolean).join(", ");
 
   // Formulari d'informació de l'esdeveniment: només per als admins. El
-  // caixet real (money.amount, que ja arriba sense el filtre de "show_fees")
-  // es conserva tal qual en desar qualsevol altre camp — mai concert.amount,
-  // que un grup sense el caixet visible als membres rep sempre a 0.
+  // caixet real (money.amount) es conserva tal qual en desar qualsevol altre
+  // camp — mai concert.amount, que sense permís arriba a 0 (vegeu money-for).
   const [form, setForm] = useState({
     status: concert.status, date: concert.date, time: concert.time, exactTime: concert.exactTime,
     venue: concert.venue, city: concert.city, address: concert.address, festaEntitat: concert.festaEntitat,
@@ -377,7 +375,6 @@ export default function ArtistConcertDetail({ concert, band, slots, myName, myAm
                 <div className="acd-payout-amount">{formatCurrency(myAmount)}</div>
                 <div className="t-dim" style={{ fontSize: 12.5 }}>
                   El que et toca del bolo del {formatDate(concert.date)}. Només lectura — el repartiment el fa el gestor.
-                  {!showFees && " El grup no mostra el caixet total als membres."}
                 </div>
               </div>
             )

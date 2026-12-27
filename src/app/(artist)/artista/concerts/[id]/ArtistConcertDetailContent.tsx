@@ -159,7 +159,6 @@ export default async function ArtistConcertDetailContent({ id }: { id: string })
       slots={activeFormation?.slots}
       myName={myName}
       myAmount={myAmount}
-      showFees={!!band?.showFees}
       isAdmin={isAdmin}
       money={isAdmin ? summary : null}
       photosByName={photosByName}

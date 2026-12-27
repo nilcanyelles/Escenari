@@ -305,14 +305,6 @@ export async function invitePersonAction(bandId: string, memberName: string, ema
   return { ok: true };
 }
 
-// Visibilitat del caixet per als membres del grup (àrea d'artista).
-export async function setShowFeesAction(bandId: string, show: boolean) {
-  const { workspaceId } = await requireBandAccess(bandId, "admin");
-  await db().query("update bands set show_fees=$1 where id=$2 and workspace_id=$3", [show, bandId, workspaceId]);
-  revalidatePath("/grup");
-  revalidatePath("/artista");
-}
-
 // Desa una secció del full de ruta com a plantilla predeterminada del grup
 // (només les seves "opcions" — etiquetes/fases/càrrecs i interruptors — mai
 // detalls ni enllaços concrets, que ja s'han retallat abans de cridar això).
