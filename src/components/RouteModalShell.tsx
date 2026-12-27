@@ -23,6 +23,18 @@ export default function RouteModalShell({ at, children }: { at: string; children
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [away, at]);
 
+  // Si la pantalla de sota s'havia obert per un enllaç i des d'aquí s'ha desat res,
+  // Next ja no la té: en tornar-hi es quedaria esperant-la per sempre, amb aquesta
+  // finestra encara a sobre. Si passa, se li torna a demanar.
+  useEffect(() => {
+    if (away) return;
+    let wait = 0;
+    const onPop = () => { window.clearTimeout(wait); if (window.location.pathname !== at) wait = window.setTimeout(() => router.refresh(), 250); };
+    window.addEventListener("popstate", onPop);
+    return () => { window.clearTimeout(wait); window.removeEventListener("popstate", onPop); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [away, at]);
+
   // S'havia tancat la finestra provisional abans que arribés la fitxa:
   // es torna enrere sense arribar a ensenyar-la.
   useIsomorphicLayoutEffect(() => {

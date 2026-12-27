@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import Icon from "@/components/Icon";
 import Sheet from "@/components/Sheet";
 import TripMap from "@/components/TripMap";
-import { Box, PlaceRow } from "@/components/event/EventInfo";
+import { Box, Pencil, PlaceRow } from "@/components/event/EventInfo";
 import type { EventCtx } from "@/components/event/EventScreen";
 import { confirmCarAction, joinCarAction, leaveCarAction, removeCarAction, saveCarAction } from "@/app/(app)/rutes/car-actions";
 import { calledTo, carName, holdsCars, iconOf, isCar, legTrips, noRide, of, passengersOf, rideOf, ridersOf, type Leg } from "@/lib/cars";
@@ -178,12 +178,12 @@ export default function EventPlaces({ ctx }: { ctx: EventCtx }) {
     <div className={showTrips ? "es-cols ubi" : places.length ? "es-cols ubi" : "es-stack"}>
       <div className="es-stack">
         {!saved && <EventMap ctx={ctx} />}
-        {places.length > 0 && showTrips && <Places places={places} />}
-        {!places.length && (data.can.form ? <Link {...ctx.edit("info")} className="es-fill es-o3"><Icon name="plus" size={17} />Afegeix el lloc</Link>
+        {places.length > 0 && showTrips && <Places ctx={ctx} />}
+        {!places.length && (data.can.form ? <Link {...ctx.edit("info/general")} className="es-fill es-o3"><Icon name="plus" size={17} />Afegeix el lloc</Link>
           : <p className="es-note es-o3">Encara no hi ha cap lloc posat.</p>)}
       </div>
       <div className="es-stack">
-        {!showTrips && places.length > 0 && <Places places={places} />}
+        {!showTrips && places.length > 0 && <Places ctx={ctx} />}
         {yours()}
         {showTrips && (
           <section className="es-stack es-o4" id="es-viatges">
@@ -224,7 +224,15 @@ function arrives(t: Trip, x: TripTransport, all: BandTrips): { time: string; sur
   return due ? { time: due, sure: true } : null;
 }
 
-const Places = ({ places }: { places: EventCtx["places"] }) => <Box icon="pin" title={places.length > 1 ? "Llocs" : "Lloc"} className="es-o3">{places.map((p) => <PlaceRow key={p.id} place={p} />)}</Box>;
+// Els llocs, i a part on es menja i es dorm: són dos apartats del formulari.
+function Places({ ctx }: { ctx: EventCtx }) {
+  const care = ctx.places.filter((p) => p.icon === "meal" || p.icon === "hotel"), spots = ctx.places.filter((p) => !care.includes(p));
+  const rows = (list: EventCtx["places"]) => list.map((p) => <PlaceRow key={p.id} place={p} />);
+  return (<>
+    {spots.length > 0 && <Box icon="pin" title={spots.length > 1 ? "Llocs" : "Lloc"} className="es-o3" pencil={<Pencil ctx={ctx} at="ruta/lloc" what={spots.length > 1 ? "els llocs" : "el lloc"} />}>{rows(spots)}</Box>}
+    {care.length > 0 && <Box icon="utensils" title="Restaurants i allotjament" className="es-o3" pencil={<Pencil ctx={ctx} at="ruta/hospitalitat" what="els restaurants i l'allotjament" />}>{rows(care)}</Box>}
+  </>);
+}
 
 // El mapa dels viatges de sempre: els camins dels vehicles i els llocs. Es torna a
 // demanar quan canvia algun vehicle.

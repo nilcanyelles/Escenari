@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import type { Contact } from "@/lib/types";
 import { requireManagerAction } from "@/lib/current-user";
+import { requireConcertAccess } from "@/lib/band-access";
 // La pujada/creació de contactes viu a contacts-data.ts, compartida amb el
 // formulari públic de regidor (f/contact-actions.ts).
 import { upsertContact, createRouteContact } from "@/lib/contacts-data";
@@ -21,9 +22,10 @@ export async function syncBandPeopleToContacts(workspaceId: string, people: { na
 
 // Contacte creat a mà des del full de ruta d'un concert (botó "Crea «nom»
 // com a contacte nou" del desplegable de Contactes): queda a Contactes de
-// l'agència a l'instant i es torna per omplir la fila.
-export async function createRouteSheetContactAction(input: { name: string; role: string; phone: string; company: string }): Promise<Contact | null> {
-  const { workspaceId } = await requireManagerAction();
+// l'agència a l'instant i es torna per omplir la fila. Ho pot fer el gestor i qui
+// té el permís «Contactes» al grup d'aquest bolo (els admins, sempre).
+export async function createRouteSheetContactAction(concertId: string, input: { name: string; role: string; phone: string; company: string }): Promise<Contact | null> {
+  const { workspaceId } = await requireConcertAccess(concertId, "contacts");
   const c = await createRouteContact(workspaceId, input);
   if (c) revalidateAll();
   return c;

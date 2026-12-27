@@ -9,6 +9,28 @@ export const CONCERT_TABS = [
   ["info", "Informació"], ["ruta", "Full de ruta"], ["assistencia", "Convocatòria"],
   ["viatges", "Desplaçaments"], ["facturacio", "Balanç econòmic"],
 ] as const;
+// Sense ser admin del grup, el formulari no té la pestanya dels diners.
+export const formTabs = (admin: boolean) => CONCERT_TABS.filter(([k]) => admin || k !== "facturacio");
+
+// Els apartats del formulari on porta cada llapis de la pantalla de l'esdeveniment:
+// «…/editar#ruta/horaris» obre el Full de ruta amb només «Horaris» desplegat. El
+// nom és el títol de l'apartat, tal com surt al formulari (components/FoldTitle.tsx).
+export const FORM_PARTS = {
+  "info/general": "Informació general", "info/riders": "Riders",
+  "ruta/lloc": "Lloc", "ruta/horaris": "Horaris", "ruta/hospitalitat": "Hospitalitat", "ruta/tecnic": "Detalls tècnics", "ruta/contactes": "Contactes", "ruta/detalls": "Detalls",
+  "assistencia/formacio": "Formació", "assistencia/musics": "Músics", "assistencia/crew": "Crew",
+  "facturacio/despeses": "Despeses", "facturacio/repartiment": "Repartiment",
+} as const;
+export type FormPart = keyof typeof FORM_PARTS;
+// Quins apartats pot canviar cadascú, d'entre qui pot obrir el formulari.
+export const canEditPart = (can: { form: boolean; admin: boolean; riders: boolean }, at: FormPart) =>
+  can.form && (at.startsWith("facturacio/") ? can.admin : at !== "info/riders" || can.riders);
+
+// Què demana l'adreça del formulari: la pestanya i, si n'hi ha, l'apartat.
+export function formPlace(hash: string): { tab: string; part: string } {
+  const at = hash.replace(/^#/, "");
+  return { tab: at.split("/")[0], part: (FORM_PARTS as Record<string, string>)[at] || "" };
+}
 
 export type EventPreview = {
   bandId: string;
@@ -21,6 +43,7 @@ export type EventPreview = {
   city: string;
   venue: string;
   festaEntitat: string;
+  noMoney?: boolean; // el formulari, sense la pestanya dels diners
 };
 type Open = EventPreview & { href: string; tab: string; from: string }; // tab: la pestanya («…/editar#ruta»), si se'n demana una
 
@@ -42,12 +65,12 @@ export function subscribeEventPreview(l: () => void) {
 export const getEventPreview = () => open;
 
 export function showEventPreview(to: string, e: EventPreview) {
-  const [href, tab = ""] = to.split("#");
+  const [href, at = ""] = to.split("#"), { tab } = formPlace(at);
   cancelled = "";
   set({
     href, tab, from: window.location.pathname,
     bandId: e.bandId, bandName: e.bandName, kind: e.kind, status: e.status, date: e.date, time: e.time,
-    exactTime: e.exactTime, city: e.city, venue: e.venue, festaEntitat: e.festaEntitat,
+    exactTime: e.exactTime, city: e.city, venue: e.venue, festaEntitat: e.festaEntitat, noMoney: e.noMoney,
   });
 }
 export const clearEventPreview = () => set(null);

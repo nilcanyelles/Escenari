@@ -10,17 +10,25 @@ import type { EventCtx } from "@/components/event/EventScreen";
 import { clearShareLinkCodeAction, setShareLinkCodeAction } from "@/app/(app)/concerts/share-actions";
 import { setConcertMaterialAction } from "@/app/(app)/grup/material-actions";
 import { eventInfo, gigPlace, nowAndNext, untilText, type EventPlace, type PhoneLinks } from "@/lib/event-screen";
+import { canEditPart, type FormPart } from "@/lib/event-preview";
 import { copyText } from "@/lib/share-out";
 
 // Informació: els horaris i el que se sap de l'esdeveniment, en aquest ordre i
 // cada apartat només si té contingut. A qui el pot omplir, els que són buits hi
-// surten com un accés discret al formulari.
+// surten com un accés discret al formulari. Cada apartat porta el seu llapis, que
+// obre el formulari just on es canvia.
 
 const isLink = (v: string) => /^https?:\/\/\S+$/i.test(v);
 const pad = (n: number) => String(n).padStart(2, "0");
 
-export function Box({ icon, title, end, className = "", children }: { icon: IconName; title: string; end?: ReactNode; className?: string; children: ReactNode }) {
-  return <section className={("es-box " + className).trim()}><h2><Icon name={icon} size={19} />{title}{end && <span className="end">{end}</span>}</h2>{children}</section>;
+export function Box({ icon, title, end, pencil, className = "", children }: { icon: IconName; title: string; end?: ReactNode; pencil?: ReactNode; className?: string; children: ReactNode }) {
+  return <section className={("es-box " + className).trim()}><h2><Icon name={icon} size={19} />{title}{end && <span className="end">{end}</span>}{pencil}</h2>{children}</section>;
+}
+
+// El llapis d'un apartat: només per a qui el pot canviar al formulari. «what»: què s'hi canvia.
+export function Pencil({ ctx, at, what }: { ctx: EventCtx; at: FormPart; what: string }) {
+  if (!canEditPart(ctx.data.can, at)) return null;
+  return <Link {...ctx.edit(at)} className="es-pencil" aria-label={`Edita: ${what}`} title={`Edita: ${what}`}><Icon name="pencil" size={16} /></Link>;
 }
 
 export function GoTo({ place }: { place: Pick<EventPlace, "label" | "name" | "href"> }) {
@@ -55,41 +63,47 @@ const RIDER = {
 const State = ({ s }: { s?: { pill: string; text: string; icon: IconName } }) => s ? <span className={"es-pill " + s.pill}><Icon name={s.icon} size={14} />{s.text}</span> : null;
 
 export default function EventInfo({ ctx }: { ctx: EventCtx }) {
-  const { data, moments, now, edit } = ctx, { concert: c, can } = data, kind = c.kind || "bolo", bolo = kind === "bolo";
+  const { data, moments, edit } = ctx, { concert: c, can } = data, kind = c.kind || "bolo", bolo = kind === "bolo";
   const info = eventInfo(c, data.navApp, data.today);
-  const fill = (text: string, where: "info" | "ruta") => can.form
+  const pencil = (at: FormPart, what: string) => <Pencil ctx={ctx} at={at} what={what} />;
+  const fill = (text: string, where: FormPart) => canEditPart(can, where)
     ? <Link key={text} {...edit(where)} className="es-fill"><Icon name="plus" size={17} />{text}</Link> : null;
-  const eats = info.meals.length > 0, sleeps = !!info.hotel, tech = data.riders.length > 0 || !!info.counter || info.tech.length > 0;
+  const eats = info.meals.length > 0, sleeps = !!info.hotel, tech = !!info.counter || info.tech.length > 0;
   const gig = kind === "reunio" ? gigPlace(c, data.navApp) : null;
 
   const blocks = [
-    gig && (gig.name || gig.address) && <Box key="lloc" icon="pin" title="Lloc"><PlaceRow place={gig} /></Box>,
+    gig && (gig.name || gig.address) && <Box key="lloc" icon="pin" title="Lloc" pencil={pencil("info/general", "el lloc")}><PlaceRow place={gig} /></Box>,
 
     info.announce || info.ticket ? (
-      <Box key="anunci" icon="megaphone" title="Anunci i entrada">
+      <Box key="anunci" icon="megaphone" title="Anunci i entrada" pencil={pencil("info/general", "l'anunci i l'entrada")}>
         <div className={info.announce && info.ticket ? "es-two" : "es-stack"}>
           {info.announce && <div className={"es-tile" + (info.announce.ok ? " ok" : "")}><Icon name={info.announce.ok ? "megaphone" : "lock"} size={21} /><b>{info.announce.text}</b>{info.announce.sub && <small>{info.announce.sub}</small>}</div>}
           {info.ticket && <div className="es-tile"><Icon name="ticket" size={21} /><b>{info.ticket === "gratuit" ? "Entrada gratuïta" : "Entrada de pagament"}</b></div>}
         </div>
       </Box>
-    ) : bolo && fill("Afegeix si es pot anunciar i l'entrada", "info"),
+    ) : bolo && fill("Afegeix si es pot anunciar i l'entrada", "info/general"),
 
-    tech ? (
-      <Box key="tecnica" icon="sliders" title="Tècnica">
+    data.riders.length ? (
+      <Box key="riders" icon="file" title={data.riders.length > 1 ? "Riders" : "Rider"} pencil={pencil("info/riders", data.riders.length > 1 ? "els riders" : "el rider")}>
         {data.riders.map((r) => (
-          <div key={r.id} className="es-row"><div className="t"><b>{r.name}</b><small>Rider del grup</small></div><State s={data.riderAnswer ? RIDER[data.riderAnswer] : undefined} />
+          <div key={r.id} className="es-row"><div className="t"><b>{r.name}</b></div><State s={data.riderAnswer ? RIDER[data.riderAnswer] : undefined} />
             <a className="es-act" href={`/m/${r.token}`} target="_blank" rel="noreferrer" aria-label={`Obre el rider: ${r.name}`} title={`Obre el rider: ${r.name}`}><Icon name="file" size={19} /></a></div>
         ))}
+      </Box>
+    ) : bolo && fill("Tria el rider", "info/riders"),
+
+    tech ? (
+      <Box key="tecnica" icon="sliders" title="Tècnica" pencil={pencil("ruta/tecnic", "la tècnica")}>
         {info.counter && (
           <div className="es-row"><div className="t"><b>Contrarider</b>{(info.counter.notes || info.counter.file) && <small>{info.counter.notes || info.counter.file?.name}</small>}</div><State s={info.counter.status ? COUNTER[info.counter.status] : undefined} />
             {info.counter.file && <a className="es-act" href={info.counter.file.url} target="_blank" rel="noreferrer" aria-label="Obre el contrarider" title="Obre el contrarider"><Icon name="file" size={19} /></a>}</div>
         )}
         <Facts rows={info.tech} />
       </Box>
-    ) : bolo && fill("Afegeix la informació tècnica", "ruta"),
+    ) : bolo && fill("Afegeix la informació tècnica", "ruta/tecnic"),
 
     eats || sleeps || info.care.length ? (
-      <Box key="menjar" icon="utensils" title="Restaurants i allotjament">
+      <Box key="menjar" icon="utensils" title="Restaurants i allotjament" pencil={pencil("ruta/hospitalitat", "els restaurants i l'allotjament")}>
         {info.meals.map((m) => (
           <div key={m.id} className="es-row"><PlaceDot icon="meal" /><div className="t"><b>{m.name}{m.time && `, ${m.time}`}</b>{m.value && !isLink(m.value) && <small>{m.value}</small>}</div>
             {m.href && <GoTo place={{ label: m.name, name: isLink(m.value) ? "" : m.value, href: m.href }} />}</div>
@@ -101,20 +115,20 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
           {info.hotel.facts.length > 0 && <div className="es-facts">{info.hotel.facts.map((f) => <div key={f.label}>{f.label}<b>{f.value}</b></div>)}</div>}
         </>)}
         <Facts rows={info.care} />
-        {!eats && fill("Afegeix on mengeu", "ruta")}
-        {!sleeps && fill("Afegeix on dormiu", "ruta")}
+        {!eats && fill("Afegeix on mengeu", "ruta/hospitalitat")}
+        {!sleeps && fill("Afegeix on dormiu", "ruta/hospitalitat")}
       </Box>
-    ) : bolo && fill("Afegeix on mengeu o dormiu", "ruta"),
+    ) : bolo && fill("Afegeix on mengeu o dormiu", "ruta/hospitalitat"),
 
     info.contacts.length ? (
-      <Box key="contactes" icon="phone" title="Contactes">
+      <Box key="contactes" icon="phone" title="Contactes" pencil={pencil("ruta/contactes", "els contactes")}>
         {info.contacts.map((x, i) => <div key={i} className="es-row"><div className="t"><b>{x.name}</b>{x.role && <small>{x.role}</small>}</div><Phone who={x.name} phone={x.phone} /></div>)}
       </Box>
-    ) : fill("Afegeix contactes", "ruta"),
+    ) : fill("Afegeix contactes", "ruta/contactes"),
 
     (data.setlist || can.setlists) && (bolo || kind === "assaig" || data.setlist) && <Songs key="setlist" ctx={ctx} title={kind === "assaig" ? "Què s'assaja" : "Setlist"} />,
 
-    info.notes ? <Box key="detalls" icon="list" title={kind === "reunio" ? "Ordre del dia" : "Detalls"}><Words text={info.notes} /></Box> : fill("Afegeix detalls", "ruta"),
+    info.notes ? <Box key="detalls" icon="list" title={kind === "reunio" ? "Ordre del dia" : "Detalls"} pencil={pencil("ruta/detalls", kind === "reunio" ? "l'ordre del dia" : "els detalls")}><Words text={info.notes} /></Box> : fill("Afegeix detalls", "ruta/detalls"),
 
     data.shareLink && <Regidor key="regidor" ctx={ctx} />,
   ].filter(Boolean);
@@ -122,7 +136,7 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
   // Els apartats amb contingut, primer; els accessos per omplir els buits, tots plegats al final.
   const isFill = (b: ReactNode) => (b as { props?: { className?: string } }).props?.className === "es-fill";
   const full = blocks.filter((b) => !isFill(b)), empty = blocks.filter(isFill);
-  const hours = moments.length ? <Hours ctx={ctx} /> : fill("Afegeix els horaris", "ruta");
+  const hours = moments.length ? <Hours ctx={ctx} /> : fill("Afegeix els horaris", "ruta/horaris");
   if (!hours && !blocks.length) return <p className="es-note">Encara no hi ha cap informació.</p>;
   return (
     <div className={hours ? "es-cols info" : ""}>
@@ -133,11 +147,12 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
 }
 
 // Els horaris, com una línia del dia: el que ja ha passat, el que hi ha ara i quant en queda.
-function Hours({ ctx: { data, moments, now } }: { ctx: EventCtx }) {
+function Hours({ ctx }: { ctx: EventCtx }) {
+  const { data, moments, now } = ctx;
   const { cur, live } = now === null ? { cur: -1, live: false } : nowAndNext(moments, data.concert.date, now);
   const at = now === null ? null : new Date(now);
   return (
-    <Box icon="clock" title="Horaris" className="es-stay" end={live && at && `Són les ${pad(at.getHours())}:${pad(at.getMinutes())}`}>
+    <Box icon="clock" title="Horaris" className="es-stay" end={live && at && `Són les ${pad(at.getHours())}:${pad(at.getMinutes())}`} pencil={<Pencil ctx={ctx} at="ruta/horaris" what="els horaris" />}>
       <ol className="es-line">
         {moments.map((p, i) => {
           const next = moments[i + 1], here = live && i === cur, stop = p.until || next?.at || 0;

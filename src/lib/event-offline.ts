@@ -14,7 +14,7 @@ import { EMPTY_PLACE } from "./trips";
 
 export type SavedEvent = { id: string; at: number; who: string; data: EventData; instruments: CustomInstrument[] };
 const KEEP = 30, DAYS = 60;
-const NONE = { form: false, admin: false, events: false, finances: false, setlists: false };
+const NONE = { form: false, admin: false, events: false, finances: false, setlists: false, riders: false, members: false };
 
 // El que se'n desa: com si qui mira no pogués editar ni veure cap diner.
 export function offlineCopy(d: EventData): EventData {

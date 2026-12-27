@@ -6,6 +6,9 @@ import { actAs, freshDb, load } from "./support/app.mjs";
 
 const { getArtistBandsFull, getArtistConcertsFull } = await load("lib/artist-data.ts");
 const { default: EventPage } = await load("components/event/EventPage.tsx");
+const { default: ArtistForm } = await load("app/(artist)/artista/concerts/[id]/ArtistConcertDetailContent.tsx");
+const { infoCompletion } = await load("components/ConcertDetailView.tsx");
+const { createRouteSheetContactAction } = await load("app/(app)/contactes/actions.ts");
 const { default: LlistaPage } = await load("app/(artist)/artista/concerts/page.tsx");
 const { default: AgendaPage } = await load("app/(artist)/artista/agenda/page.tsx");
 const { default: GrupPage } = await load("app/(artist)/artista/grup/page.tsx");
@@ -84,6 +87,69 @@ test("amb «Dades econòmiques» arriba el desglossament sencer, també a la cre
   }
 });
 
+// ---- El formulari, per a qui té «Editar esdeveniments» sense ser admin ----
+
+test("qui edita sense ser admin obre el formulari, i no hi arriba cap diner, ni amb «Dades econòmiques»", async () => {
+  for (const more of [{}, { finances: true }]) {
+    await db.query("update bands set members = (select jsonb_agg(case when m->>'name' = 'Prova edita' then jsonb_set(m, '{perms}', (m->'perms') || $1::jsonb) else m end) from jsonb_array_elements(members) m) where id='g'", [JSON.stringify(more)]);
+    actAs("edita");
+    const el = await ArtistForm({ id: "c" }), got = sent(el);
+    assert.ok(got.includes("Vilaprova"), "hi ha el bolo");
+    for (const [what, n] of Object.entries({ caixet: CAIXET, predeterminat: PREDETERMINAT, agència: AGENCIA, despesa: DESPESA, ...COBRA })) assert.ok(!got.includes(String(n)), "hi arriba: " + what);
+    for (const no of ["secret-contracte", "Benzina inventada", "Promotor de prova", "agencyPct"]) assert.ok(!got.includes(no), no);
+    const p = el.props;
+    assert.deepEqual([p.companyInfo, p.billing, p.activeLinks, p.concertExpenses, p.clientHistory, p.shareLinks, p.riderApprovals, p.backupRequests, p.unavailByMember], [undefined, undefined, undefined, [], [], [], [], [], {}]);
+    assert.ok(!infoCompletion(p.concert, { noMoney: true }).missing.includes("Import"), "no li surt com a pendent un import que no veu");
+  }
+});
+
+const fitxa = (more) => ({ id: "c", bandId: "g", bandName: "Grup de prova", date: "2030-06-02", time: "21:00", venue: "Teatre", city: "Vilaprova", festaEntitat: "Festa", status: "pendent", skipDefaults: true, ...more });
+const bolo = async (id = "c") => (await db.query("select * from concerts where id=$1", [id])).rows[0];
+const DINERS = ["amount", "payouts", "agency_pct", "agency_assumes_expenses", "contract", "contract_token", "client_invoice_file_id", "paid"];
+const nomes = (r, keys) => Object.fromEntries(keys.map((k) => [k, r[k]]));
+
+test("canviar l'esdeveniment ho pot fer qui l'edita, però mai el caixet ni res dels diners", async () => {
+  await db.query("update concerts set kind='assaig' where id='c'");
+  for (const [name, run] of Object.entries({
+    fitxa: () => concerts.saveConcertAction(fitxa()), ruta: () => concerts.saveRouteSheetAction("c", { notes: "Hola" }), funcions: () => concerts.setPersonRolesAction("c", { [nom("tecnic")]: ["Llums"] }),
+    punt: () => concerts.setVenuePointAction("c", { address: "Plaça", lat: 41, lon: 2 }), tipus: () => concerts.setConcertKindAction("c", "assaig"), repetir: () => concerts.repeatConcertAction("c", "setmanal", "2030-06-10"),
+  })) assert.equal(await whoCan(run), "admin edita gestor", name);
+  await db.query("update concerts set kind='bolo' where id='c'");
+  const was = await bolo();
+  for (const amount of [undefined, 0, 5]) {
+    actAs("edita");
+    const back = await concerts.saveConcertAction(fitxa({ amount, venue: "Teatre " + amount }));
+    assert.equal(back.amount, 0, "el caixet tampoc no torna amb la resposta");
+    const now = await bolo();
+    assert.deepEqual([now.venue, nomes(now, DINERS)], ["Teatre " + amount, nomes(was, DINERS)]);
+  }
+  actAs("admin");
+  await concerts.saveConcertAction(fitxa({ amount: 900 }));
+  assert.equal((await bolo()).amount, 900, "un admin, sí");
+});
+
+test("qui edita sense ser admin no crea bolos, ni amb un identificador inventat ni repetint-ne un, ni toca els d'altres grups", async () => {
+  await db.query("insert into concerts (id, workspace_id, band_id, band_name, date, time, venue, city, status, amount) values ('x', 'ws', 'g2', 'Un altre grup', '2030-07-01', '22:00', 'Sala', 'Lluny', 'confirmat', 10)");
+  const count = async () => (await db.query("select count(*)::int n from concerts")).rows[0].n, n = await count();
+  for (const run of [
+    () => concerts.saveConcertAction(fitxa({ id: null, amount: 5 })), () => concerts.saveConcertAction(fitxa({ id: "inventat" })), () => concerts.saveConcertAction(fitxa({ id: "x" })), () => concerts.saveConcertAction(fitxa({ id: "x", bandId: "g2" })),
+    () => concerts.saveConcertAction(fitxa({ bandId: undefined })), () => concerts.repeatConcertAction("c", "setmanal", "2030-06-30"), () => concerts.saveRouteSheetAction("x", {}), () => concerts.setConcertKindAction("x", "assaig"),
+  ]) assert.equal(await can("edita", run), false, String(run));
+  assert.deepEqual([await count(), (await bolo("x")).city], [n, "Lluny"]);
+});
+
+test("desar el formulari sense tocar la convocatòria no esborra el que la gent ha respost mentrestant", async () => {
+  await db.query(`update concerts set attendance='{"Prova res":"yes"}', substitutes='{"Prova tecnic":"Algú"}', substitute_confirmed='{"Prova tecnic":true}', convocatoria_excluded='{"Prova contactes":true}' where id='c'`);
+  const keys = ["attendance", "substitutes", "substitute_confirmed", "no_substitute", "convocatoria_excluded", "formation_id", "formation_assignments"], was = nomes(await bolo(), keys);
+  for (const who of ["edita", "admin"]) { actAs(who); await concerts.saveConcertAction(fitxa({ amount: 1 })); assert.deepEqual(nomes(await bolo(), keys), was, who); }
+  await concerts.saveConcertAction(fitxa({ attendance: {}, substitutes: {}, noSubstitute: {} }));
+  assert.deepEqual([(await bolo()).attendance, (await bolo()).substitutes, (await bolo()).substitute_confirmed], [{}, {}, {}], "si s'ha tocat, sí que es desa");
+});
+
+test("crear un contacte de l'agència des del full de ruta, només qui té «Contactes»", async () => {
+  assert.equal(await whoCan(() => createRouteSheetContactAction("c", { name: "Nou contacte", role: "", phone: "", company: "" })), "admin contactes gestor");
+});
+
 test("el caixet predeterminat del grup només arriba a qui té el permís", async () => {
   for (const id of ALL) {
     assert.equal((await getArtistBandsFull(id))[0].rate, SEES.includes(id) ? PREDETERMINAT : 0, id);
@@ -105,7 +171,7 @@ test("el connector de Claude segueix el mateix permís", async () => {
   }
 });
 
-const can = async (who, run) => { actAs(who); try { await run(); return true; } catch { return false; } };
+async function can(who, run) { actAs(who); try { await run(); return true; } catch { return false; } }
 async function whoCan(run) { const out = []; for (const who of [...ALL, "gestor", "gestor2", "fora"]) if (await can(who, run)) out.push(who); return out.join(" "); }
 const moviment = (more) => ({ id: null, kind: "despesa", category: "Dietes", amount: 40, date: "2030-06-01", concertId: "c", member: "", fund: "", notes: "", paidBy: "grup", ...more });
 

@@ -2,13 +2,14 @@
 // i com s'ordenen les fases i els llocs (tot amb gent i bolos inventats).
 import test, { before, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { actAs, freshDb, load } from "./support/app.mjs";
 
 const { getEventData } = await load("lib/event-data.ts");
 const { eventMoments, eventPlaces, eventTabs, eventTitle, nowAndNext, outOfCallup, placeForPhase } = await load("lib/event-screen.ts");
 const { default: EventPage } = await load("components/event/EventPage.tsx");
 const { default: ArtistForm } = await load("app/(artist)/artista/concerts/[id]/ArtistConcertDetailContent.tsx");
-const { cancelEventPreview, getEventPreview, showEventPreview, takeCancelledEvent } = await load("lib/event-preview.ts");
+const { CONCERT_TABS, FORM_PARTS, canEditPart, cancelEventPreview, formPlace, formTabs, getEventPreview, showEventPreview, takeCancelledEvent } = await load("lib/event-preview.ts");
 const { applyCallup } = await load("lib/callup.ts");
 const { changeCallupAction } = await load("app/(app)/concerts/actions.ts");
 
@@ -49,7 +50,7 @@ test("cadascú rep només el que pot veure", async () => {
       if (who !== "res") assert.ok(!/\b77\b/.test(all), `${who} no ha de rebre el que cobra un altre`);
     }
   }
-  assert.deepEqual([money, form, edit], [["admin", "diners", "gestor"], ["admin", "gestor"], ["admin", "edita", "gestor"]]);
+  assert.deepEqual([money, form, edit], [["admin", "diners", "gestor"], ["admin", "edita", "gestor"], ["admin", "edita", "gestor"]]);
   const mine = await getting("res");
   assert.equal(mine.mine, 77, "el que cobra, sí");
   assert.equal(mine.me, nom("res"));
@@ -71,10 +72,13 @@ test("un esdeveniment que no es veu ensenya un avís, no una pàgina d'error", a
   assert.ok(page.includes("Missing") && !page.includes("EventScreen"));
 });
 
-test("el formulari, a l'àrea de músic, només s'obre a qui és admin del grup; els altres tornen a la pantalla", async () => {
-  for (const who of Object.keys(PERMS).filter((x) => x !== "admin")) { actAs(who); await assert.rejects(ArtistForm({ id: "b" }), /redirect \/artista\/concerts\/b$/, who); }
+test("el formulari, a l'àrea de músic, només s'obre a qui edita esdeveniments; els altres tornen a la pantalla", async () => {
+  for (const who of Object.keys(PERMS).filter((x) => !["admin", "edita"].includes(x))) { actAs(who); await assert.rejects(ArtistForm({ id: "b" }), /redirect \/artista\/concerts\/b$/, who); }
   actAs("admin");
   assert.equal((await ArtistForm({ id: "b" })).props.concert.amount, 1000);
+  actAs("edita");
+  const f = (await ArtistForm({ id: "b" })).props;
+  assert.deepEqual([f.concert.amount, f.concert.payouts, f.perms.admin], [0, {}, false], "sense ser admin, sense els diners");
   await assert.rejects(ArtistForm({ id: "no-hi-es" }), /redirect/);
 });
 
@@ -92,10 +96,31 @@ test("la finestra provisional sap a quina pestanya va, i si es tanca abans d'hor
     showEventPreview("/concerts/b/editar#ruta", { bandId: "g", bandName: "Grup", status: "pendent", date: "2031-05-10", time: "", city: "", venue: "", festaEntitat: "" });
     const e = getEventPreview();
     assert.deepEqual([e.href, e.tab, e.from], ["/concerts/b/editar", "ruta", "/concerts/b"]);
+    showEventPreview("/concerts/b/editar#assistencia/crew", { ...e, kind: "bolo" });
+    assert.deepEqual([getEventPreview().href, getEventPreview().tab], ["/concerts/b/editar", "assistencia"]);
     cancelEventPreview();
     assert.equal(takeCancelledEvent("/concerts/b"), false);
     assert.equal(takeCancelledEvent("/concerts/b/editar"), true);
   } finally { delete globalThis.window; }
+});
+
+test("cada llapis porta a un apartat que el formulari té de debò, a la seva pestanya", async () => {
+  const src = (f) => readFile(new URL(`../src/components/${f}`, import.meta.url), "utf8");
+  const form = await src("ConcertDetailView.tsx") + await src("RouteSheetEditor.tsx");
+  for (const [at, title] of Object.entries(FORM_PARTS)) {
+    assert.ok(form.includes(`<FoldTitle>${title}</FoldTitle>`) || form.includes(`title: "${title}"`) || form.includes(`<FoldBar title="${title}"`), `«${title}» no és cap apartat del formulari`);
+    assert.deepEqual(formPlace("#" + at), { tab: at.split("/")[0], part: title });
+    assert.ok(CONCERT_TABS.some(([k]) => k === at.split("/")[0]), at);
+  }
+  assert.deepEqual([formPlace("#ruta"), formPlace(""), formPlace("#ruta/res")], [{ tab: "ruta", part: "" }, { tab: "", part: "" }, { tab: "ruta", part: "" }], "sense apartat, tot com sempre");
+});
+
+test("sense ser admin, ni llapis ni pestanya dels diners; i els riders, amb el seu permís", () => {
+  const parts = (can) => Object.keys(FORM_PARTS).filter((at) => !canEditPart({ form: true, admin: false, riders: true, ...can }, at));
+  assert.deepEqual(parts({}), ["facturacio/despeses", "facturacio/repartiment"]);
+  assert.deepEqual(parts({ riders: false }), ["info/riders", "facturacio/despeses", "facturacio/repartiment"]);
+  assert.deepEqual([parts({ admin: true }), parts({ form: false }).length], [[], Object.keys(FORM_PARTS).length]);
+  assert.deepEqual([formTabs(false).map(([k]) => k), formTabs(true).length], [["info", "ruta", "assistencia", "viatges"], CONCERT_TABS.length]);
 });
 
 test("la convocatòria la canvia qui edita esdeveniments, i ningú més", async () => {
