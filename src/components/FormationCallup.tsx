@@ -15,7 +15,8 @@ import Icon, { type IconName } from "@/components/Icon";
 
 // La convocatòria d'un bolo pintada a l'escenari: a cada rodona, l'instrument (o
 // el càrrec, a «Crew»), a sota què és i qui hi va i, amb el color de la vora, què ha dit.
-// Es toca una plaça per triar qui l'ocupa, o s'hi arrossega algú.
+// Es toca una plaça per triar qui l'ocupa, o s'hi arrossega algú. «readOnly»: només
+// per mirar-lo. «me»: qui mira, amb un cercle a la seva plaça.
 
 type State = "yes" | "wait" | "no" | "sub" | "free";
 const MARK: Record<State, IconName> = { yes: "check", wait: "clock-hands", no: "x", sub: "swap", free: "plus" };
@@ -49,14 +50,15 @@ export function OtherName({ backups, suggest, onCommit }: { backups: BackupPerso
   );
 }
 
-export default function FormationCallup({ head, formation, assignments, members, crew, backups, attendance, substitutes, substituteConfirmed, isOut, shortName, counts, onAssign, onFill, onCrew, onBack, onEdit, cover, onCover }: {
-  head: ReactNode; formation: Formation; assignments: Record<string, string>;
+export default function FormationCallup({ head, formation, assignments, members, crew, backups, attendance, substitutes, substituteConfirmed, isOut, shortName, counts, onAssign, onFill, onCrew, onBack, onEdit, cover, onCover, readOnly = false, me }: {
+  head?: ReactNode; formation: Formation; assignments: Record<string, string>;
   members: Person[]; crew: Person[]; backups: BackupPerson[];
   attendance: Record<string, string>; substitutes: Record<string, string>; substituteConfirmed: Record<string, boolean>;
   isOut: (name: string) => boolean; shortName: (name: string) => string; counts: { music: { yes: number; total: number }; crew: { yes: number; total: number } };
-  onAssign: (next: Record<string, string>) => void; onFill: () => number; onCrew: (name: string) => void; onBack: (name: string) => void; onEdit?: () => void;
+  onAssign?: (next: Record<string, string>) => void; onFill?: () => number; onCrew?: (name: string) => void; onBack?: (name: string) => void; onEdit?: () => void;
   onCover?: (person: string, sub: string) => void; // qui cobreix algú que no pot venir, sense treure'l de la plaça
   cover?: (person: string) => ReactNode; // de qui té una plaça i no pot venir: la cerca de suplent
+  readOnly?: boolean; me?: string;
 }) {
   const [tab, setTab] = useState<"music" | "crew">("music");
   const [list, setList] = useState(false);
@@ -125,12 +127,12 @@ export default function FormationCallup({ head, formation, assignments, members,
     if (mine.some((s) => s.id === slotId)) return;
     if (was) { if (old && can(old, was.instrument)) next[was.id] = old; else delete next[was.id]; }
     next[slotId] = name;
-    onAssign(next);
+    onAssign?.(next);
   }
   function empty(slotId: string) {
     const next = { ...assignments };
     delete next[slotId];
-    onAssign(next);
+    onAssign?.(next);
   }
 
   // Arrossegar: amb el ratolí, de seguida; amb el dit, mantenint premut (si no,
@@ -149,7 +151,7 @@ export default function FormationCallup({ head, formation, assignments, members,
     slots.forEach((s) => { const p = lay.at[s.id], d = p ? Math.hypot(r.left + (p.x / 100) * r.width - x, r.top + (p.y / 100) * r.height - y) : Infinity; if (d < near && can(name, s.instrument)) { near = d; best = s.id; } });
     return best;
   }
-  const hold = (name: string, from: string | null) => (!music || !name || list ? {} : {
+  const hold = (name: string, from: string | null) => (readOnly || !music || !name || list ? {} : {
     onPointerDown: (e: React.PointerEvent) => {
       dragged.current = false;
       if (e.button) return;
@@ -186,7 +188,8 @@ export default function FormationCallup({ head, formation, assignments, members,
   const tapped = (run: () => void) => () => { if (dragged.current) { dragged.current = false; return; } run(); };
 
   function tapSpot(s: Spot) {
-    if (!music) return onCrew(s.person);
+    if (readOnly) return;
+    if (!music) return onCrew?.(s.person);
     if (hand) { if (can(hand, s.what)) put(s.id, hand); return; }
     setSel(sel === s.id ? null : s.id);
   }
@@ -229,20 +232,21 @@ export default function FormationCallup({ head, formation, assignments, members,
   const aim = live?.name || hand;
   const picture = (s: Spot, px: number, disc = false) => (music ? <InstrumentIcon name={s.what} icon={instrumentIconKey(s.what)} size={px} disc={disc} /> : <CrewRoleSvg icon={crewRoleIconKey(s.what)} size={Math.round(px * 0.8)} />);
   const chip = (p: Candidate, spot?: string) => (
-    <button key={p.name} type="button" className={"fc-person st-" + p.state} aria-pressed={!!p.now || hand === p.name} onClick={tapped(() => (music ? tapPerson(p.name, spot) : onBack(p.name)))} {...hold(p.name, null)} title={music ? undefined : "Torna'l a la convocatòria"}>
+    <button key={p.name} type="button" className={"fc-person st-" + p.state} aria-pressed={!!p.now || hand === p.name} onClick={tapped(() => (music ? tapPerson(p.name, spot) : onBack?.(p.name)))} {...hold(p.name, null)} title={music ? undefined : "Torna'l a la convocatòria"}>
       <i className="fc-dot"><Icon name={MARK[p.state]} size={10} /></i>
       <span><b>{p.shown || p.name}</b><small>{p.sub}</small></span>
     </button>
   );
+  const Tap = readOnly ? "div" : "button", isMe = (s: Spot) => !!me && s.state !== "free" && (same(s.name, me) || same(s.person, me));
   const aria = (s: Spot) => `${s.label}: ${s.state === "free" ? SAYS.free : `${s.name}, ${SAYS[s.state]}`}`;
 
   return (
     <div className={"fc" + (settled ? "" : " fresh")} ref={root}>
-      <div className="fc-head">
+      {!readOnly && <div className="fc-head">
         {head}
         {onEdit && <button type="button" className="fm-rb" aria-label={`Edita la formació ${formation.name}`} title="Edita la formació" data-help="bolo-formacio-edita" onClick={onEdit}><Icon name="pencil" size={18} /></button>}
-        <button type="button" className="fm-pill" aria-pressed="true" title="Omple les places buides amb qui ha dit que sí" onClick={() => { setSel(null); setHand(null); const n = onFill(); setNote(n ? `${n} ${n === 1 ? "plaça omplerta" : "places omplertes"}` : "No hi ha ningú confirmat per a les places buides"); }}><Icon name="sparkles" size={16} />Omple</button>
-      </div>
+        <button type="button" className="fm-pill" aria-pressed="true" title="Omple les places buides amb qui ha dit que sí" onClick={() => { setSel(null); setHand(null); const n = onFill?.() || 0; setNote(n ? `${n} ${n === 1 ? "plaça omplerta" : "places omplertes"}` : "No hi ha ningú confirmat per a les places buides"); }}><Icon name="sparkles" size={16} />Omple</button>
+      </div>}
       <div className="fc-bar">
         <div className="fm-seg" role="group" aria-label="Qui es veu">
           <button type="button" aria-pressed={music} onClick={() => setTab("music")}>Músics <small>{counts.music.yes}/{counts.music.total}</small></button>
@@ -254,15 +258,15 @@ export default function FormationCallup({ head, formation, assignments, members,
         </div>
       </div>
 
-      <div className="fc-main">
+      <div className={"fc-main" + (readOnly ? " solo" : "")}>
         <div className="fc-left">
           {list ? (
             <div className="fc-list">
               {spots.map((s) => (
                 <div key={s.id} className={"fc-item" + (sel === s.id ? " on" : "")}>
-                  <button type="button" className={"fc-line st-" + s.state} aria-expanded={music ? sel === s.id : undefined} aria-label={aria(s)} disabled={!!hand && !can(hand, s.what)} onClick={(e) => { still.current = { el: e.currentTarget, top: e.currentTarget.getBoundingClientRect().top }; tapSpot(s); }}>
+                  <Tap {...(readOnly ? {} : { type: "button" as const, "aria-expanded": music ? sel === s.id : undefined, disabled: !!hand && !can(hand, s.what) })} className={"fc-line st-" + s.state + (isMe(s) ? " me" : "")} aria-label={aria(s)} onClick={(e: React.MouseEvent<HTMLElement>) => { still.current = { el: e.currentTarget, top: e.currentTarget.getBoundingClientRect().top }; tapSpot(s); }}>
                     {picture(s, 26)}<span>{s.label}</span><b>{s.name}</b><i className="fc-dot"><Icon name={MARK[s.state]} size={10} /></i>
-                  </button>
+                  </Tap>
                   {chosen?.id === s.id && (
                     <div className="fc-pick" role="group" aria-label={`Qui pot tocar ${s.label}`} onAnimationEnd={(e) => { if (e.target === e.currentTarget) e.currentTarget.scrollIntoView({ block: "nearest", behavior: "smooth" }); }}>
                       <div className="fc-people">{candidates.map((p) => chip(p, s.id))}{!candidates.length && <p className="fc-none">{NOBODY}</p>}</div>
@@ -286,12 +290,12 @@ export default function FormationCallup({ head, formation, assignments, members,
                   if (!p) return null;
                   const off = !!aim && music && !can(aim, s.what);
                   return (
-                    <button key={s.id} type="button" className={`fm-slot fc-slot st-${s.state}${sel === s.id || live?.over === s.id || (hand && !off) ? " sel" : ""}${off ? " off" : ""}`} aria-label={aria(s)} title={aria(s)} aria-pressed={sel === s.id}
+                    <Tap key={s.id} {...(readOnly ? { role: "img" } : { type: "button" as const, "aria-pressed": sel === s.id })} className={`fm-slot fc-slot st-${s.state}${isMe(s) ? " me" : ""}${sel === s.id || live?.over === s.id || (hand && !off) ? " sel" : ""}${off ? " off" : ""}`} aria-label={aria(s)} title={aria(s)}
                       style={{ left: p.x + "%", top: p.y + "%", width: lay.size, height: lay.size }} onClick={tapped(() => tapSpot(s))} {...hold(s.person, s.id)}>
                       <span className="fm-disc">{picture(s, Math.round(lay.size * 0.66), true)}</span>
                       <i className="fc-dot"><Icon name={MARK[s.state]} size={10} /></i>
                       <span className="fc-tag" style={{ marginLeft: lay.tags[s.id].shift }}>{lay.tags[s.id].lines.map((l, i) => <span key={i}>{l}</span>)}<b>{lay.tags[s.id].name}</b></span>
-                    </button>
+                    </Tap>
                   );
                 })}
                 {!music && !called.length && <p className="fm-empty">Ningú de la crew hi està convocat</p>}
@@ -303,7 +307,7 @@ export default function FormationCallup({ head, formation, assignments, members,
           </div>
         </div>
 
-        <div className="fc-side">
+        {!readOnly && <div className="fc-side">
           <div className="fc-side-head">
             {aside && picture(aside, 26)}
             {full && <i className="fc-dot st-yes"><Icon name="check" size={10} /></i>}
@@ -318,7 +322,7 @@ export default function FormationCallup({ head, formation, assignments, members,
           </div>
           {aside && <OtherName key={aside.id} backups={backups} suggest={subs} onCommit={(v) => put(aside.id, v)} />}
           {aside?.person && cover?.(aside.person)}
-        </div>
+        </div>}
       </div>
       {live && createPortal(<span className="fc-ghost" style={{ left: live.x, top: live.y }}>{first(live.name)}</span>, document.body)}
     </div>

@@ -79,6 +79,39 @@ export function excludedAfterFormation(team: Team, excluded: Excluded, before: F
   return next;
 }
 
+// Un canvi a la convocatòria: quina formació, qui ocupa unes places («was»: qui hi
+// havia, perquè no es trepitgi el que hagi fet algú altre mentrestant) o treure o
+// tornar a convocar algú. El navegador l'ensenya a l'acte i el servidor el desa.
+export type CallupState = { formationId: string | null; assignments: Record<string, string>; excluded: Excluded };
+export type CallupChange = { formation: string | null } | { places: { slot: string; was: string; name: string }[] } | { out: string } | { back: string };
+export function applyCallup(team: Team, slotsOf: (id: string) => Slots, s: CallupState, change: CallupChange): CallupState | { error: string } {
+  const slots = (s.formationId && slotsOf(s.formationId)) || null, before = { slots, assignments: s.assignments };
+  const settle = (assignments: Record<string, string>) => excludedAfterFormation(team, s.excluded, before, { slots, assignments });
+  if ("formation" in change) {
+    if (change.formation === s.formationId) return s;
+    const next = change.formation ? slotsOf(change.formation) : null;
+    if (change.formation && !next) return { error: "Aquesta formació ja no hi és." };
+    return { formationId: change.formation, assignments: {}, excluded: excludedAfterFormation(team, s.excluded, before, { slots: next, assignments: {} }) };
+  }
+  if ("places" in change) {
+    const assignments = { ...s.assignments };
+    for (const p of change.places) {
+      if (!slots?.some((x) => x.id === p.slot)) return { error: "Aquesta plaça ja no hi és." };
+      if (!same(s.assignments[p.slot] || "", p.was)) return { error: "Algú altre acaba de canviar aquesta plaça." };
+      if (p.name.trim()) assignments[p.slot] = p.name.trim(); else delete assignments[p.slot];
+    }
+    return { ...s, assignments, excluded: settle(assignments) };
+  }
+  if ("out" in change) {
+    const assignments = Object.fromEntries(Object.entries(s.assignments).filter(([, n]) => !same(n, change.out)));
+    const moved = Object.keys(assignments).length !== Object.keys(s.assignments).length;
+    return { ...s, assignments, excluded: { ...(moved ? settle(assignments) : s.excluded), [change.out]: true } };
+  }
+  const excluded = { ...s.excluded }, m = (team?.members || []).find((x) => same(x.name, change.back));
+  if (m && leftOut(m, slots, s.assignments)) excluded[change.back] = false; else delete excluded[change.back];
+  return { ...s, excluded };
+}
+
 // Quanta gent és la convocatòria. Amb una formació triada, dels músics són les
 // seves places, plenes o buides (no tots els que encara en podrien ocupar una),
 // i qui s'hi ha tornat a posar a mà sense tenir-ne.

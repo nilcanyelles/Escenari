@@ -16,6 +16,7 @@ import { autoCreateShareLinkForConcert } from "@/app/(app)/concerts/share-action
 import { moveRecipientsWithContact } from "@/lib/share-data";
 import { uploadFileBlob } from "@/lib/blob-storage";
 import { bandRoster } from "@/lib/roster";
+import { applyCallup, type CallupChange } from "@/lib/callup";
 import { normalize } from "@/lib/text";
 
 // Utilitats de cerca/geocodificació (Photon, Google Places, Overpass): no
@@ -976,6 +977,37 @@ export async function setPersonCallupAction(
   if (!set.length) return;
   await pool.query(`update concerts set ${set.join(", ")} where id=$2 and workspace_id=$3`, args);
   revalidateAll();
+}
+
+// Qui ocupa les places, quina formació hi ha i qui queda fora. També ho pot fer
+// qui edita els esdeveniments del grup. Es calcula sobre el que hi ha desat ara
+// mateix: si algú altre ho canvia alhora, es torna a mirar i no es perd res.
+export async function changeCallupAction(concertId: string, change: CallupChange): Promise<{ error?: string }> {
+  const { workspaceId, bandId } = await requireConcertAccess(concertId, "events"), pool = db();
+  const band = (await pool.query("select members, crew from bands where id=$1", [bandId])).rows[0];
+  const formations: { id: string; slots: { id: string; instrument: string }[] }[] = (await pool.query("select id, slots from formations where band_id=$1", [bandId])).rows;
+  const who = "out" in change ? change.out : "back" in change ? change.back : null, person = who === null ? null : bandRoster(band).find((p) => normalize(p.name) === normalize(who || ""))?.name;
+  if (person === undefined) return { error: "Aquesta persona ja no és del grup." };
+  const wanted: CallupChange = person === null ? change : "out" in change ? { out: person } : { back: person };
+  if ("places" in wanted && wanted.places.some((p) => typeof p.name !== "string" || p.name.length > 120)) return { error: "Aquest nom no val." };
+  for (let i = 0; i < 4; i++) {
+    const c = (await pool.query("select formation_id, formation_assignments, convocatoria_excluded from concerts where id=$1 and workspace_id=$2", [concertId, workspaceId])).rows[0];
+    if (!c) return { error: "Aquest esdeveniment ja no hi és." };
+    const now = { formationId: c.formation_id || null, assignments: c.formation_assignments || {}, excluded: c.convocatoria_excluded || {} };
+    const next = applyCallup(band, (id) => formations.find((f) => f.id === id)?.slots, now, wanted);
+    if ("error" in next) return next;
+    // Als assajos i les reunions amb gent triada, tornar-hi algú també és convidar-l'hi.
+    const saved = await pool.query(
+      `update concerts set formation_id=$1, formation_assignments=$2, convocatoria_excluded=$3,
+         invited = case when $4::text is not null and jsonb_array_length(coalesce(invited, '[]'::jsonb)) > 0 and not invited ? $4 then invited || to_jsonb($4::text) else invited end
+       where id=$5 and workspace_id=$6 and formation_id is not distinct from $7
+         and coalesce(formation_assignments, '{}'::jsonb) = $8::jsonb and coalesce(convocatoria_excluded, '{}'::jsonb) = $9::jsonb`,
+      [next.formationId, JSON.stringify(next.assignments), JSON.stringify(next.excluded), "back" in wanted ? wanted.back : null, concertId, workspaceId,
+        now.formationId, JSON.stringify(now.assignments), JSON.stringify(now.excluded)]
+    );
+    if (saved.rowCount) { revalidateAll(); return {}; }
+  }
+  return { error: "S'està canviant ara mateix. Torna-ho a provar." };
 }
 
 // Cançons destacades de la setlist assignada, per a aquest assaig en

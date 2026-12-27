@@ -68,7 +68,8 @@ export default function SubstituteBox({ name, assign, sub, confirmed, req, backu
   name: string; assign: boolean; sub: string; confirmed: boolean; req?: BackupRequest;
   backups: BackupPerson[]; // els de confiança, primer els que fan el mateix
   instruments: number; // quants dels primers fan el mateix
-  onSub: (name: string) => void; onConfirm: () => void; onPublish: () => Promise<unknown>; onAccepted: (name: string) => void; onWithdraw: () => void;
+  onSub: (name: string) => void; onConfirm: () => void; onPublish?: () => Promise<unknown>; // sense: només els de confiança
+  onAccepted: (name: string) => void; onWithdraw: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   return (
@@ -90,9 +91,9 @@ export default function SubstituteBox({ name, assign, sub, confirmed, req, backu
         )}
         <div className="cv-cover-row">
           {assign && <OtherName backups={backups} suggest={false} onCommit={onSub} />}
-          <button type="button" className="fm-pill" data-help="bolo-suplent-publica" title="Publica la cerca de suplent a la borsa" disabled={busy} onClick={async () => { setBusy(true); try { await onPublish(); } finally { setBusy(false); } }}>
+          {onPublish && <button type="button" className="fm-pill" data-help="bolo-suplent-publica" title="Publica la cerca de suplent a la borsa" disabled={busy} onClick={async () => { setBusy(true); try { await onPublish(); } finally { setBusy(false); } }}>
             <Icon name="search" size={15} />Publica cerca
-          </button>
+          </button>}
         </div>
       </>)}
     </div>
