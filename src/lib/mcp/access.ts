@@ -37,9 +37,10 @@ export const can = {
   editGig: (g: GroupAccess) => g.perms.admin,
   // createEventAction, setConcertStatusAction, deleteConcertAction: "events".
   editEvents: (g: GroupAccess) => g.perms.events,
-  // Caixet, cobrat, despeses (requireConcertAccess(…, "admin")).
+  // Canviar el caixet, el cobrat o els ingressos (requireConcertAccess(…, "admin")).
   money: (g: GroupAccess) => g.perms.admin,
-  seeFees: (g: GroupAccess) => g.perms.admin,
+  // Veure'ls, i apuntar despeses d'un bolo: «Dades econòmiques».
+  seeMoney: (g: GroupAccess) => g.perms.finances,
   contacts: (g: GroupAccess) => g.perms.admin || g.perms.contacts,
 };
 
@@ -301,8 +302,8 @@ export function eventLine(e: EventRow, g: GroupAccess): Record<string, unknown> 
     venue: e.venue || undefined,
     city: e.city || undefined,
     status: e.status,
-    ...(can.seeFees(g) && e.kind === "bolo" ? { fee: e.amount } : {}),
-    ...(can.money(g) && e.kind === "bolo" ? { paid: e.paid } : {}),
+    ...(can.seeMoney(g) && e.kind === "bolo" ? { fee: e.amount } : {}),
+    ...(can.seeMoney(g) && e.kind === "bolo" ? { paid: e.paid } : {}),
     ...(g.memberName ? { my_answer: isConvoked(g.memberName, e) ? answerOf(e, g.memberName) : "not_convoked" } : {}),
     attendance: counts,
   };

@@ -53,6 +53,7 @@ const PATHS = {
   film: <><rect x="2" y="2" width="20" height="20" rx="2" /><path d="M7 2v20" /><path d="M17 2v20" /><path d="M2 12h20" /><path d="M2 7h5" /><path d="M2 17h5" /><path d="M17 17h5" /><path d="M17 7h5" /></>,
   image: <><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.500" cy="8.500" r="1.500" /><path d="M21 15l-5-5L5 21" /></>,
   paperclip: <path d="M21.440 11.050l-9.190 9.190a6 6 0 0 1-8.490-8.490l9.190-9.190a4 4 0 0 1 5.660 5.660l-9.200 9.190a2 2 0 0 1-2.830-2.830l8.490-8.480" />,
+  euro: <><path d="M18.5 5.5A8 8 0 1 0 18.5 18.5" /><path d="M3 10.2h11.5" /><path d="M3 13.8h10" /></>,
   receipt: <><path d="M4 2v20l2.500-1.500L9 22l3-1.500L15 22l2.500-1.500L20 22V2l-2.500 1.500L15 2l-3 1.500L9 2 6.500 3.500z" /><path d="M8 9h8" /><path d="M8 14h8" /></>,
   download: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M7 10l5 5 5-5" /><path d="M12 15V3" /></>,
   upload: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="M17 8l-5-5-5 5" /><path d="M12 3v12" /></>,

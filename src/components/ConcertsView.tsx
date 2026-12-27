@@ -457,11 +457,12 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
     const myAns = myName ? attendanceMap[myName] : undefined;
     const myPerson = myName ? attPeople.find((p) => p.name === myName) : undefined;
     const myIsAdmin = myPerson ? memberPerms(myPerson).admin : false;
-    // Import que surt al tooltip de "Pagat": el gestor (sempre) i els
-    // membres admin del grup hi veuen el total del bolo — la resta, només
-    // la seva pròpia part del repartiment.
+    // Import que surt al tooltip de "Pagat": el gestor (sempre) i qui té
+    // «Dades econòmiques» hi veuen el total del bolo — la resta, només la
+    // seva pròpia part del repartiment.
+    const seesFee = isMgr || (!!myPerson && memberPerms(myPerson).finances);
     const displayPaid = paidOverride ?? c.paid;
-    const paidAmount = isMgr || myIsAdmin ? c.amount : (c.payouts?.[myName || ""] ?? 0);
+    const paidAmount = seesFee ? c.amount : (c.payouts?.[myName || ""] ?? 0);
     // Si t'han exclòs d'aquesta convocatòria en concret: si ets admin del
     // grup, t'ho diem directament a la columna ("No convocat", sense haver
     // de passar-hi el cursor) — si no ho ets, no et surt res especial (com

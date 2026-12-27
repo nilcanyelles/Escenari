@@ -300,12 +300,12 @@ function register(server: McpServer): void {
       const { time, exactTime } = eventTimes(a.time_slot, a.exact_time, "21:00");
       const fee = a.fee ?? g.rate;
       // Qui no pot veure els caixets del grup no en veu ni el predeterminat a la previsualització.
-      const showFee = can.seeFees(g) || a.fee != null;
+      const showFee = can.seeMoney(g) || a.fee != null;
       const venue = (a.venue || "").trim() || "Sala per determinar";
       const city = (a.city || "").trim() || g.city;
       const checks = await dateWarnings(g, a.date, null);
       const warnings = [...checks.warnings];
-      if (a.fee == null && can.seeFees(g)) warnings.push(`No fee given: the group's default fee (${g.rate} €) will be used.`);
+      if (a.fee == null && can.seeMoney(g)) warnings.push(`No fee given: the group's default fee (${g.rate} €) will be used.`);
       if (!a.venue) warnings.push('No venue given: it will say "Sala per determinar".');
       const contact = { name: a.contact?.name?.trim() || "", phone: a.contact?.phone?.trim() || "", email: a.contact?.email?.trim() || "", company: a.contact?.company?.trim() || "" };
       const payload: SaveConcertInput = {

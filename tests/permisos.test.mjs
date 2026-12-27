@@ -68,6 +68,15 @@ test("cadascú veu les pestanyes dels permisos que té, i Permisos només els ad
   assert.ok(!PERM_LABELS.some((l) => l.key === "perms"), "«Permisos» ja no es dona a part");
 });
 
+test("«Dades econòmiques» ve apagat, i els admins i el gestor el tenen sempre", async () => {
+  assert.equal(await whoCan(() => requireBandAccess("g", "finances")), "admin crewadmin gestor");
+  assert.ok(PERM_LABELS.some((l) => l.key === "finances" && l.label === "Dades econòmiques"));
+  actAs("gestor");
+  await team.setMemberPermAction("g", nom("res"), "finances", true);
+  await team.setMemberPermAction("g", nom("crewres"), "finances", true);
+  assert.equal(await whoCan(() => requireBandAccess("g", "finances")), "admin res crewadmin crewres gestor");
+});
+
 test("un admin de la crew és tan admin com un músic", () => {
   const band = { members: [{ name: "Ana", role: "" }], crew: [{ name: "Tècnic Prova", role: "So", perms: { admin: true } }] };
   assert.equal(permsIn(band, "tecnic prova").admin, true);

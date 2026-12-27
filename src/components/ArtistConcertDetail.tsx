@@ -50,7 +50,7 @@ export default function ArtistConcertDetail({ concert, band, slots, myName, myAm
   myName: string;
   myAmount: number | null; // null = no forma part del repartiment
   isAdmin?: boolean;
-  money?: PayoutSummary | null; // només per als admins: tot el desglossament
+  money?: PayoutSummary | null; // tot el desglossament, només amb «Dades econòmiques»
   photosByName?: Record<string, string>;
   setlists?: Setlist[];
   canSetlists?: boolean; // amb el permís "Setlists" pot triar-la des d'aquí
@@ -176,7 +176,7 @@ export default function ArtistConcertDetail({ concert, band, slots, myName, myAm
 
       <div className="stats-tabs cd-tabs" data-help="music-bolo-tabs">
         {tab === "info" && isAdmin && savingInfo && <span className="t-dim" style={{ fontSize: 11 }}>Desant…</span>}
-        {[["info", "Informació"], ...(isAdmin ? ([["ruta", "Full de ruta"]] as [Tab, string][]) : []), ["assistencia", "Assistència"], ["viatges", "Viatges"], ["diners", isAdmin ? "Diners" : "El meu caixet"]].map(([k, label]) => (
+        {[["info", "Informació"], ...(isAdmin ? ([["ruta", "Full de ruta"]] as [Tab, string][]) : []), ["assistencia", "Assistència"], ["viatges", "Viatges"], ["diners", money ? "Diners" : "El meu caixet"]].map(([k, label]) => (
           <button key={k} type="button" className={"stats-tab" + (tab === k ? " active" : "")} onClick={() => setTab(k as Tab)}>{label}</button>
         ))}
       </div>
@@ -364,8 +364,8 @@ export default function ArtistConcertDetail({ concert, band, slots, myName, myAm
 
       {tab === "diners" && (
         <div className="panel cd-section">
-          <div className="panel-title cd-section-title">{isAdmin ? "Diners" : "El meu caixet"}</div>
-          {!isAdmin ? (
+          <div className="panel-title cd-section-title">{money ? "Diners" : "El meu caixet"}</div>
+          {!money ? (
             myAmount === null ? (
               <div className="t-dim" style={{ fontSize: 13.5 }}>
                 No formes part del repartiment d&apos;aquest bolo{attendance[myName] === "no" ? " (has dit que no hi seràs)" : ""}.
@@ -378,7 +378,7 @@ export default function ArtistConcertDetail({ concert, band, slots, myName, myAm
                 </div>
               </div>
             )
-          ) : money && (
+          ) : (
             <div className="acd-money">
               <div className="kpi-grid">
                 <div className="card card-centered"><div className="card-title">Caixet</div><div className="card-value">{formatCurrency(money.amount)}</div></div>

@@ -160,7 +160,7 @@ export default async function ArtistConcertDetailContent({ id }: { id: string })
       myName={myName}
       myAmount={myAmount}
       isAdmin={isAdmin}
-      money={isAdmin ? summary : null}
+      money={perms.finances ? summary : null}
       photosByName={photosByName}
       setlists={setlists}
       canSetlists={perms.setlists}

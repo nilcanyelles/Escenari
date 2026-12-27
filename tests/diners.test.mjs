@@ -17,12 +17,12 @@ const { getProfile } = await load("lib/current-user.ts");
 
 // Imports que no es poden confondre amb cap altra xifra de la pàgina.
 const CAIXET = 73331, PREDETERMINAT = 61117, AGENCIA = 14447, DESPESA = 1973;
-const COBRA = { admin: 5011, gent: 5021, res: 5031, edita: 5041, contactes: 5051, tecnic: 5061, tecnica: 5071 };
+const COBRA = { admin: 5011, economiques: 5021, res: 5031, edita: 5041, contactes: 5051, tecnic: 5061, tecnica: 5071 };
 const PERMS = {
-  admin: { admin: true }, gent: { members: true }, res: undefined, edita: { events: true, seeAllEvents: true }, contactes: { contacts: true },
-  tecnic: undefined, tecnica: { events: true },
+  admin: { admin: true }, economiques: { finances: true }, res: undefined, edita: { events: true, seeAllEvents: true }, contactes: { contacts: true },
+  tecnic: undefined, tecnica: { finances: true },
 };
-const SEES = ["admin"]; // qui veu els diners de tothom
+const SEES = ["admin", "economiques", "tecnica"]; // qui té «Dades econòmiques» (o és admin)
 const ALL = Object.keys(PERMS), CREW = ["tecnic", "tecnica"];
 const nom = (id) => "Prova " + id;
 const person = (id) => ({ name: nom(id), role: "", instruments: [], ...(PERMS[id] ? { perms: PERMS[id] } : {}) });
@@ -64,7 +64,7 @@ const PAGES = {
   "el dia del bolo": () => DiaPage({ params }),
 };
 
-test("a qui no és admin, a cap pàgina no hi arriba res més que la part pròpia", async () => {
+test("sense «Dades econòmiques», a cap pàgina no hi arriba res més que la part pròpia", async () => {
   for (const id of ALL.filter((x) => !SEES.includes(x))) {
     for (const [name, run] of Object.entries(PAGES)) {
       const got = await page(id, run), has = (n) => got.includes(String(n));
@@ -77,7 +77,15 @@ test("a qui no és admin, a cap pàgina no hi arriba res més que la part pròpi
   }
 });
 
-test("el caixet predeterminat del grup només arriba als admins", async () => {
+test("amb «Dades econòmiques» arriba el desglossament sencer, també a la crew, però no el contracte", async () => {
+  for (const id of ["economiques", "tecnica"]) {
+    const got = await page(id, PAGES["la fitxa"]);
+    for (const n of [CAIXET, DESPESA, ...Object.values(COBRA)]) assert.ok(got.includes(String(n)), `${id}: ${n}`);
+    for (const run of Object.values(PAGES)) assert.ok(!(await page(id, run)).includes("secret-contracte"), id);
+  }
+});
+
+test("el caixet predeterminat del grup només arriba a qui té el permís", async () => {
   for (const id of ALL) {
     assert.equal((await getArtistBandsFull(id))[0].rate, SEES.includes(id) ? PREDETERMINAT : 0, id);
     const [c] = await getArtistConcertsFull(id);
@@ -88,7 +96,7 @@ test("el caixet predeterminat del grup només arriba als admins", async () => {
   assert.ok(!(await page("res", () => MaterialPage({ params: Promise.resolve({ bandId: "g" }) }))).includes(String(PREDETERMINAT)), "material");
 });
 
-test("el connector de Claude segueix la mateixa regla", async () => {
+test("el connector de Claude segueix el mateix permís", async () => {
   for (const id of [...ALL, "gestor"]) {
     actAs(id);
     const { event, group } = await eventFor(await getProfile(), "c");

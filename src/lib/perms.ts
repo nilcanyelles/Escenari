@@ -16,6 +16,7 @@ export const DEFAULT_PERMS: MemberPerms = {
   perms: false,
   admin: false,
   contacts: false,
+  finances: false,
 };
 
 // Tot permès — el gestor del workspace, i qualsevol membre marcat "Admin".
@@ -30,6 +31,7 @@ export const ALL_PERMS: MemberPerms = {
   perms: true,
   admin: true,
   contacts: true,
+  finances: true,
 };
 
 export const PERM_LABELS: { key: keyof MemberPerms; label: string }[] = [
@@ -41,6 +43,7 @@ export const PERM_LABELS: { key: keyof MemberPerms; label: string }[] = [
   { key: "events", label: "Editar esdeveniments" },
   { key: "seeAllEvents", label: "Veure tots els esdeveniments" },
   { key: "contacts", label: "Contactes" },
+  { key: "finances", label: "Dades econòmiques" },
   { key: "admin", label: "Admin" },
 ];
 
