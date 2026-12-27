@@ -9749,6 +9749,7 @@ button.pm-who { width: 100%; padding: 8px 10px; border: 0; border-radius: inheri
 .fc-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 0 4px; font-size: 13px; font-weight: 600; }
 .fc-legend span { display: inline-flex; align-items: center; gap: 5px; color: var(--st); }
 .fc-legend svg { stroke-width: 3.4; }
+.fc-legend .st-wait svg { stroke-width: 2.6; }
 .fc-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 2px 14px; }
 .fc-list button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 5px 8px; border: 0; border-radius: 12px; background: none; color: var(--text); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
 .fc-list button[aria-pressed="true"] { background: oklch(0.68 0.19 290 / 0.18); }

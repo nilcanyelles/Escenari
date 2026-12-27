@@ -25,6 +25,8 @@ const PATHS = {
   check: <polyline points="20 6 9 17 4 12" />,
   exclamation: <><path d="M12 4v10" /><path d="M12 19.5h.01" /></>,
   expand: <><path d="M15 3h6v6" /><path d="M9 21H3v-6" /><path d="M21 3l-7 7" /><path d="M3 21l7-7" /></>,
+  // Només les busques: dins d'una rodoneta plena, que ja fa d'esfera.
+  "clock-hands": <path d="M12 3.5V12l6 4" />,
   clock: <><circle cx="12" cy="12" r="9.5" /><path d="M12 7v5l3 2" /></>,
   road: <><path d="M5 21 9 3" /><path d="M19 21 15 3" /><path d="M12 5v2" /><path d="M12 11v2" /><path d="M12 17v2" /></>,
   trash: <><path d="M3 6h18" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /><path d="M10 11v6" /><path d="M14 11v6" /></>,
