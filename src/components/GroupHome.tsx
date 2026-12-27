@@ -103,25 +103,27 @@ function HeadButtons({ onShare, sharing, onEdit }: Omit<HeadProps, "band">) {
 }
 
 export function GroupHero({ band, ...buttons }: HeadProps) {
-  const c1 = band.color1 || "#8b7bff", c2 = band.color2 || "#3b3358", logo = useLogo(band), ref = useRef<HTMLElement>(null);
+  const c1 = band.color1 || "#8b7bff", c2 = band.color2 || "#3b3358", logo = useLogo(band), ref = useRef<HTMLDivElement>(null);
   useStick(ref);
   return (
-    <header className="gr-hero" ref={ref}>
-      {band.coverUrl
-        ? <GroupCover src={band.coverUrl} pos={band.coverPos} />
-        : (
-          // Sense foto: els colors del grup, apagats, i el logo gran al fons.
-          <div className="gr-cover plain" style={{ "--c1": c1, "--c2": c2 } as CSSProperties}>
-            {logo && logo.plate !== "plena" && <i style={{ WebkitMaskImage: `url(${logo.src})`, maskImage: `url(${logo.src})` }} />}
-          </div>
-        )}
-      <div className="gr-top"><HeadButtons {...buttons} /></div>
-      <div className="gr-id">
-        <GroupLogo logo={logo} />
-        <h1 className="gr-name">{band.name}</h1>
-        {(band.tags || []).length > 0 && <div className="gr-tags">{band.tags.map((t) => <span key={t} className="gr-tag">{t}</span>)}</div>}
-      </div>
-    </header>
+    <>
+      <div className="gr-top" ref={ref}><HeadButtons {...buttons} /></div>
+      <header className="gr-hero">
+        {band.coverUrl
+          ? <GroupCover src={band.coverUrl} pos={band.coverPos} />
+          : (
+            // Sense foto: els colors del grup, apagats, i el logo gran al fons.
+            <div className="gr-cover plain" style={{ "--c1": c1, "--c2": c2 } as CSSProperties}>
+              {logo && logo.plate !== "plena" && <i style={{ WebkitMaskImage: `url(${logo.src})`, maskImage: `url(${logo.src})` }} />}
+            </div>
+          )}
+        <div className="gr-id">
+          <GroupLogo logo={logo} />
+          <h1 className="gr-name">{band.name}</h1>
+          {(band.tags || []).length > 0 && <div className="gr-tags">{band.tags.map((t) => <span key={t} className="gr-tag">{t}</span>)}</div>}
+        </div>
+      </header>
+    </>
   );
 }
 
