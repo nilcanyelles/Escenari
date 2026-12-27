@@ -32,6 +32,13 @@ export function leftOut(m: Person, slots: Slots, assignments: Assignments): bool
   return !instrumentsFor(m).some((i) => open.some((s) => same(s.instrument, i)));
 }
 
+// Si ja no queda ningú del grup per a un instrument: tots els que el toquen tenen
+// plaça o han dit que no hi van. És quan toca recomanar suplents.
+export function noOneLeft(team: Team, instrument: string, slots: Slots, assignments: Assignments, attendance: Record<string, string> | null | undefined): boolean {
+  const placed = slotPeople(slots, assignments);
+  return (team?.members || []).filter((m) => instrumentsFor(m).some((i) => same(i, instrument))).every((m) => (attendance || {})[m.name] === "no" || placed.some((s) => same(s.name, m.name)));
+}
+
 // Els noms que queden fora de la convocatòria.
 export function excludedNames(team: Team, excluded: Excluded | null | undefined, slots: Slots, assignments: Assignments): Excluded {
   const out: Excluded = {};

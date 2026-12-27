@@ -9724,6 +9724,7 @@ button.pm-who { width: 100%; padding: 8px 10px; border: 0; border-radius: inheri
 .fc-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .fc-main { display: grid; gap: 14px; }
 .fc-left { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.fc.fresh .fm-slot { transition: none; }
 .fc-wide { overflow-x: auto; scrollbar-width: none; border-radius: 18px; }
 .fc-wide::-webkit-scrollbar { display: none; }
 .fc .fm-stage { height: 370px; }
