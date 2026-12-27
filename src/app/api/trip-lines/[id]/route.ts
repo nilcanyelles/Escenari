@@ -11,7 +11,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const access = await requireConcertAccess(id).catch(() => null);
   if (!access) return Response.json({ error: "Sense accés" }, { status: 403 });
   const d = await getBandTrips(access.bandId, access);
-  // També els llocs del full de ruta (descàrrega, pàrquing, allotjament) i, si
+  // També els llocs del full de ruta (descàrrega, pàrquing, allotjament, restaurants) i, si
   // no hi ha cap traçat, on és l'esdeveniment.
   const [lines, places] = await Promise.all([
     tripLines(d.trips.filter((t) => t.fromConcertId === id || t.toConcertId === id), d.concerts),
