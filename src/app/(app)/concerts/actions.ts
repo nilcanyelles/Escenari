@@ -43,12 +43,13 @@ export type SaveConcertInput = {
   city: string;
   address?: string;
   festaEntitat: string;
-  amount: number;
+  // El caixet i la convocatòria, si no s'hi envien, es queden com estan.
+  amount?: number;
   status: string;
-  attendance: Record<string, string>;
-  substitutes: Record<string, string>;
+  attendance?: Record<string, string>;
+  substitutes?: Record<string, string>;
   substituteConfirmed?: Record<string, boolean>;
-  noSubstitute: Record<string, boolean>;
+  noSubstitute?: Record<string, boolean>;
   convocatoriaExcluded?: Record<string, boolean>;
   formationId?: string | null;
   formationAssignments?: Record<string, string>;
@@ -94,7 +95,7 @@ export async function saveConcertAction(data: SaveConcertInput) {
   const typedName = (data.bandName || "").trim();
   const typedLower = typedName.toLowerCase();
 
-  let workspaceId: string;
+  let workspaceId: string, admin = true;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let bandRow: any;
 
@@ -103,8 +104,11 @@ export async function saveConcertAction(data: SaveConcertInput) {
     // el seu bandId) — es va directe a aquell grup, sense cercar-lo ni
     // crear-ne un altre per nom (evita que un typo al nom en creï un de
     // duplicat, i evita haver de confiar en el nom com a identificador).
-    const access = await requireBandAccess(data.bandId, "admin");
+    // Crear un bolo, només els admins; canviar-lo, també qui té «Editar
+    // esdeveniments», que no en pot tocar el caixet.
+    const access = await requireBandAccess(data.bandId, data.id ? "events" : "admin");
     workspaceId = access.workspaceId;
+    admin = access.perms.admin;
     bandRow = (await pool.query("select * from bands where id=$1", [data.bandId])).rows[0];
     if (!bandRow) throw new Error("Grup no trobat");
   } else {
@@ -126,7 +130,7 @@ export async function saveConcertAction(data: SaveConcertInput) {
       const newId = "b" + Date.now();
       await pool.query(
         "insert into bands (id, name, city, rate, contact, phone, tags, members, crew, workspace_id, join_code) values ($1,$2,$3,$4,'','', '[]'::jsonb, '[]'::jsonb, '[]'::jsonb, $5, $6)",
-        [newId, typedName, data.city || "—", Math.round(data.amount) || 0, workspaceId, generateJoinCode()]
+        [newId, typedName, data.city || "—", Math.round(data.amount || 0) || 0, workspaceId, generateJoinCode()]
       );
       bandRow = (await pool.query("select * from bands where id=$1", [newId])).rows[0];
     }
@@ -141,7 +145,7 @@ export async function saveConcertAction(data: SaveConcertInput) {
   // passant-hi el seu id a mà.
   if (data.bandId && data.id) {
     const existing = (await pool.query("select band_id from concerts where id=$1 and workspace_id=$2", [data.id, workspaceId])).rows[0];
-    if (existing && existing.band_id !== data.bandId) throw new Error("Aquest concert no és d'aquest grup");
+    if (existing ? existing.band_id !== data.bandId : !admin) throw new Error("Aquest concert no és d'aquest grup");
   }
 
   const venue = data.skipDefaults ? data.venue.trim() : (data.venue.trim() || "Sala per determinar");
@@ -154,26 +158,30 @@ export async function saveConcertAction(data: SaveConcertInput) {
   const canAnnounce = data.canAnnounce === "yes" || data.canAnnounce === "no" ? data.canAnnounce : "";
   const announceAfter = data.announceAfter || "";
   const ticketType = data.ticketType === "pagament" ? "pagament" : data.ticketType === "gratuit" ? "gratuit" : "";
+  const amount = admin ? Math.round(data.amount || 0) || 0 : 0;
   const oldContact = data.id ? (await pool.query("select contact from concerts where id=$1 and workspace_id=$2", [id, workspaceId])).rows[0]?.contact : null;
   await pool.query(
     `insert into concerts (id, date, time, exact_time, venue, city, address, festa_entitat, band_id, band_name, tags, status, amount, attendance, substitutes, substitute_confirmed, no_substitute, convocatoria_excluded, contact, can_announce, announce_after, ticket_type, workspace_id, formation_id, formation_assignments)
      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)
      on conflict (id) do update set
-       date=$2, time=$3, exact_time=$4, venue=$5, city=$6, address=$7, festa_entitat=$8, band_id=$9, band_name=$10, tags=$11, status=$12, amount=$13,
-       attendance=$14, substitutes=$15, substitute_confirmed=$16, no_substitute=$17,
+       date=$2, time=$3, exact_time=$4, venue=$5, city=$6, address=$7, festa_entitat=$8, band_id=$9, band_name=$10, tags=$11, status=$12, amount=case when $28::boolean then concerts.amount else $13 end,
+       attendance=coalesce($29::jsonb, concerts.attendance), substitutes=coalesce($30::jsonb, concerts.substitutes),
+       substitute_confirmed=coalesce($31::jsonb, concerts.substitute_confirmed), no_substitute=coalesce($32::jsonb, concerts.no_substitute),
        convocatoria_excluded=case when $26::boolean and concerts.band_id is not distinct from $9 then concerts.convocatoria_excluded else $18 end, contact=$19, can_announce=$20, announce_after=$21, ticket_type=$22,
        formation_id=case when $27::boolean and concerts.band_id is not distinct from $9 then concerts.formation_id else $24 end,
        formation_assignments=case when $27::boolean and concerts.band_id is not distinct from $9 then concerts.formation_assignments else $25 end
      where concerts.workspace_id = excluded.workspace_id`,
     [
       id, data.date, data.time, exactTime, venue, city, address, (data.festaEntitat || "").trim(),
-      bandRow ? bandRow.id : null, bandRow ? bandRow.name : "", JSON.stringify(bandRow?.tags || []), data.status, Math.round(data.amount) || 0,
+      bandRow ? bandRow.id : null, bandRow ? bandRow.name : "", JSON.stringify(bandRow?.tags || []), data.status, amount,
       JSON.stringify(data.attendance || {}), JSON.stringify(data.substitutes || {}), JSON.stringify(data.substituteConfirmed || {}), JSON.stringify(data.noSubstitute || {}),
       JSON.stringify(data.convocatoriaExcluded || {}), JSON.stringify(contact), canAnnounce, announceAfter, ticketType,
       workspaceId, data.formationId || null, JSON.stringify(data.formationAssignments || {}),
       // Qui desa sense dir res de la convocatòria o la formació (l'edició
       // ràpida, la vista de músic) no les ha d'esborrar.
       data.convocatoriaExcluded === undefined, data.formationId === undefined,
+      !admin || data.amount === undefined,
+      ...[data.attendance, data.substitutes, data.substituteConfirmed ?? (data.substitutes && {}), data.noSubstitute].map((x) => (x ? JSON.stringify(x) : null)),
     ]
   );
 
@@ -210,7 +218,7 @@ export async function saveConcertAction(data: SaveConcertInput) {
     bandName: bandRow ? bandRow.name : "",
     tags: bandRow?.tags || [],
     status: data.status as Concert["status"],
-    amount: Math.round(data.amount) || 0,
+    amount,
     attendance: data.attendance || {},
     substitutes: data.substitutes || {},
     substituteConfirmed: data.substituteConfirmed || {},
@@ -227,7 +235,7 @@ export async function saveConcertAction(data: SaveConcertInput) {
 // El punt exacte del recinte triat, amb l'adreça a què correspon (vegeu
 // venuePointOf). Va a part del full de ruta, que l'editor desa sencer.
 export async function setVenuePointAction(concertId: string, point: VenuePoint) {
-  const { workspaceId } = await requireConcertAccess(concertId, "admin");
+  const { workspaceId } = await requireConcertAccess(concertId, "events");
   const clean = cleanVenuePoint(point);
   if (!clean) return;
   await db().query("update concerts set route_sheet = coalesce(route_sheet, '{}'::jsonb) || jsonb_build_object('venuePoint', $1::jsonb) where id=$2 and workspace_id=$3", [JSON.stringify(clean), concertId, workspaceId]);
@@ -237,7 +245,7 @@ export async function setVenuePointAction(concertId: string, point: VenuePoint) 
 // Què fa cadascú en aquest bolo (vegeu Concert.personRoles). Va a part de
 // saveConcertAction, que reescriu el bolo sencer: qui desa des d'un altre lloc no ho esborra.
 export async function setPersonRolesAction(concertId: string, roles: Record<string, string[]>) {
-  const { workspaceId } = await requireConcertAccess(concertId, "admin");
+  const { workspaceId } = await requireConcertAccess(concertId, "events");
   const clean = Object.fromEntries(Object.entries(roles || {})
     .map(([name, list]) => [name, [...new Set((Array.isArray(list) ? list : []).map((x) => String(x).trim()).filter(Boolean))]] as const)
     .filter(([name, list]) => name.trim() && list.length));
@@ -246,7 +254,7 @@ export async function setPersonRolesAction(concertId: string, roles: Record<stri
 }
 
 export async function saveRouteSheetAction(concertId: string, routeSheet: unknown) {
-  const { workspaceId } = await requireConcertAccess(concertId, "admin");
+  const { workspaceId } = await requireConcertAccess(concertId, "events");
   const pool = db();
   const current = (await pool.query("select route_sheet from concerts where id=$1 and workspace_id=$2", [concertId, workspaceId])).rows[0]?.route_sheet;
   await pool.query("update concerts set route_sheet = $1 where id = $2 and workspace_id=$3", [JSON.stringify(keepHotelStay(routeSheet, current)), concertId, workspaceId]);
@@ -454,7 +462,7 @@ export async function createEventAction(input: {
 
 // Tipus d'esdeveniment del calendari (bolo, assaig, reunió, altre).
 export async function setConcertKindAction(id: string, kind: "bolo" | "assaig" | "reunio" | "altre" | "premsa") {
-  const { workspaceId } = await requireConcertAccess(id, "admin");
+  const { workspaceId } = await requireConcertAccess(id, "events");
   await db().query("update concerts set kind=$1 where id=$2 and workspace_id=$3", [kind, id, workspaceId]);
   revalidateAll();
   revalidatePath(`/concerts/${id}`);
@@ -466,10 +474,12 @@ export async function setConcertKindAction(id: string, kind: "bolo" | "assaig" |
 // assistència ni substituts, que són propis de cada dia). Topall de
 // seguretat perquè una data massa llunyana no en generi milers.
 export async function repeatConcertAction(id: string, freq: "setmanal" | "quinzenal" | "mensual", untilDate: string): Promise<{ created: number }> {
-  const { workspaceId } = await requireConcertAccess(id, "admin");
+  const { workspaceId, perms } = await requireConcertAccess(id, "events");
   const pool = db();
   const c = (await pool.query("select * from concerts where id=$1 and workspace_id=$2", [id, workspaceId])).rows[0];
   if (!c || !untilDate) return { created: 0 };
+  // Els bolos, amb el seu caixet, només els creen els admins.
+  if (!perms.admin && (c.kind || "bolo") === "bolo") throw new Error("El gestor no t'ha donat aquest permís");
   const baseDate = typeof c.date === "string" ? c.date.slice(0, 10) : c.date.toISOString().slice(0, 10);
   if (untilDate <= baseDate) return { created: 0 };
   const p = baseDate.split("-").map(Number);

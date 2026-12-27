@@ -154,7 +154,7 @@ export default function EventCallup({ ctx }: { ctx: EventCtx }) {
       onAssign={put} onFill={fill} onCrew={setOpen} onBack={(name) => void change({ back: name })} onCover={(name, sub) => void setSub(name, sub)}
       cover={(name) => { const m = members.find((x) => same(x.name, name)); return m && attendance[m.name] === "no" ? coverBox(m.name, false) : null; }} />
   ) : edit && formations.length > 0 ? <Box icon="rows" title="Formació" pencil={pencil}><p className="es-text">Tria&apos;n una i assigna qui ocupa cada plaça.</p>{pick}</Box>
-    : can.form ? <Link {...ctx.edit("assistencia/formacio")} className="es-fill"><Icon name="plus" size={17} />Crea una formació</Link> : null);
+    : can.form && can.members ? <Link {...ctx.edit("assistencia/formacio")} className="es-fill"><Icon name="plus" size={17} />Crea una formació</Link> : null);
 
   return (<>
     <div className={stage ? "es-cols conv" : "es-stack"}>

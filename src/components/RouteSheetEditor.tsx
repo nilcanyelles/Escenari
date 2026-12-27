@@ -27,7 +27,7 @@ type Section = RsSection;
 // La marca de l'ajuda guiada (data-help) de cada apartat del full de ruta.
 const helpOf: Record<Section, string> = { lloc: "ruta-lloc", contacts: "ruta-contactes", schedule: "ruta-horaris", hospitalitat: "ruta-hospitalitat", tecnic: "ruta-tecnic" };
 
-export default function RouteSheetEditor({ layout = "folds", actuacioField, concert, venue, city, onVenueCityChange, address, onAddressChange, exactTime, onExactTimeChange, vehicles = [], bandDefaultRouteSheet = null, contacts = [], onCompleteChange, onPercentChange, onRouteSheetChange, onSaved }: {
+export default function RouteSheetEditor({ layout = "folds", actuacioField, concert, venue, city, onVenueCityChange, address, onAddressChange, exactTime, onExactTimeChange, vehicles = [], bandDefaultRouteSheet = null, contacts = [], onCompleteChange, onPercentChange, onRouteSheetChange, onSaved, canSetDefault = true, canAddContact = true }: {
   // "folds": cada secció és un desplegable (finestra ràpida, artista).
   // "form": totes obertes com a apartats d'un formulari (fitxa del bolo).
   layout?: "folds" | "form";
@@ -61,6 +61,10 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
   onPercentChange?: (percent: number) => void;
   onRouteSheetChange?: (rs: RouteSheet) => void;
   onSaved?: () => void;
+  // Desar els apartats com a predeterminats del grup, només els admins; crear un
+  // contacte a l'agència, qui té el permís «Contactes».
+  canSetDefault?: boolean;
+  canAddContact?: boolean;
 }) {
   const router = useRouter();
   const form = layout === "form";
@@ -126,7 +130,7 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
     window.setTimeout(() => setSavedSection((s) => (s === section ? null : s)), 1800);
   }
   function SectionDefaultBtn({ section }: { section: Section }) {
-    if (!isSectionDirty(section) && savedSection !== section) return null;
+    if (!canSetDefault || (!isSectionDirty(section) && savedSection !== section)) return null;
     const saved = savedSection === section;
     // A la barra de la fitxa; al mòbil només la icona, que la barra no es parteixi.
     if (form) {
@@ -206,7 +210,7 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
       onChange={(patch) => updateSection("contacts", (arr) => arr.map((x, xi) => xi === i ? { ...x, ...patch } : x))}
       onRemove={() => confirmRemove("contacts", i)}
       dragProps={dragHandlers("contacts", i)}
-      onCreateContact={async (it) => { const c = await createRouteSheetContactAction(it); router.refresh(); return c; }}
+      onCreateContact={canAddContact ? async (it) => { const c = await createRouteSheetContactAction(concert.id, it); router.refresh(); return c; } : undefined}
     />
   ));
 

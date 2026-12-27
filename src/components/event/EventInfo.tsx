@@ -10,7 +10,7 @@ import type { EventCtx } from "@/components/event/EventScreen";
 import { clearShareLinkCodeAction, setShareLinkCodeAction } from "@/app/(app)/concerts/share-actions";
 import { setConcertMaterialAction } from "@/app/(app)/grup/material-actions";
 import { eventInfo, gigPlace, nowAndNext, untilText, type EventPlace, type PhoneLinks } from "@/lib/event-screen";
-import type { FormPart } from "@/lib/event-preview";
+import { canEditPart, type FormPart } from "@/lib/event-preview";
 import { copyText } from "@/lib/share-out";
 
 // Informació: els horaris i el que se sap de l'esdeveniment, en aquest ordre i
@@ -25,9 +25,9 @@ export function Box({ icon, title, end, pencil, className = "", children }: { ic
   return <section className={("es-box " + className).trim()}><h2><Icon name={icon} size={19} />{title}{end && <span className="end">{end}</span>}{pencil}</h2>{children}</section>;
 }
 
-// El llapis d'un apartat: només per a qui pot obrir el formulari. «what»: què s'hi canvia.
+// El llapis d'un apartat: només per a qui el pot canviar al formulari. «what»: què s'hi canvia.
 export function Pencil({ ctx, at, what }: { ctx: EventCtx; at: FormPart; what: string }) {
-  if (!ctx.data.can.form) return null;
+  if (!canEditPart(ctx.data.can, at)) return null;
   return <Link {...ctx.edit(at)} className="es-pencil" aria-label={`Edita: ${what}`} title={`Edita: ${what}`}><Icon name="pencil" size={16} /></Link>;
 }
 
@@ -66,7 +66,7 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
   const { data, moments, edit } = ctx, { concert: c, can } = data, kind = c.kind || "bolo", bolo = kind === "bolo";
   const info = eventInfo(c, data.navApp, data.today);
   const pencil = (at: FormPart, what: string) => <Pencil ctx={ctx} at={at} what={what} />;
-  const fill = (text: string, where: FormPart) => can.form
+  const fill = (text: string, where: FormPart) => canEditPart(can, where)
     ? <Link key={text} {...edit(where)} className="es-fill"><Icon name="plus" size={17} />{text}</Link> : null;
   const eats = info.meals.length > 0, sleeps = !!info.hotel, tech = !!info.counter || info.tech.length > 0;
   const gig = kind === "reunio" ? gigPlace(c, data.navApp) : null;

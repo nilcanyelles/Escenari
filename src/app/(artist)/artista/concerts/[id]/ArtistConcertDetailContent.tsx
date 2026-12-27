@@ -8,6 +8,7 @@ import { getFormations } from "@/lib/formation-data";
 import { getLinkedMembers, getBackupRequests } from "@/lib/group-data";
 import { getShareLinks } from "@/lib/share-data";
 import { getTransactions } from "@/lib/finance";
+import { bandFor, concertFor } from "@/lib/money-for";
 import { getTeamPhotosAndIg } from "@/lib/person-profile";
 import { permsIn } from "@/lib/perms";
 import { today } from "@/lib/format";
@@ -17,9 +18,10 @@ import { ensureShareLinkForConcert } from "@/app/(app)/concerts/share-actions";
 import { getUnavailabilityTitlesOnDate } from "@/lib/unavailability";
 import { db } from "@/lib/db";
 
-// El formulari d'un esdeveniment a l'àrea de músic: només per a qui és admin del
-// grup, que hi pot fer exactament el mateix que el gestor. Els altres tenen la
-// pantalla de l'esdeveniment (EventPage).
+// El formulari d'un esdeveniment a l'àrea de músic. Qui és admin del grup hi pot
+// fer exactament el mateix que el gestor. Qui té «Editar esdeveniments» sense ser-ho
+// l'obre sense els diners: ni el caixet, ni el balanç, ni el contracte, ni el que
+// només fan els admins no surten d'aquí. Els altres tenen la pantalla (EventPage).
 export default async function ArtistConcertDetailContent({ id }: { id: string }) {
   const profile = await requireArtist();
   const [bands, [seen]] = await Promise.all([getArtistBandsFull(profile.clerkUserId), getArtistConcertsFull(profile.clerkUserId, { id })]);
@@ -28,28 +30,29 @@ export default async function ArtistConcertDetailContent({ id }: { id: string })
     "select b.workspace_id, m.member_name from bands b join band_members m on m.band_id = b.id where b.id=$1 and m.clerk_user_id=$2",
     [band.id, profile.clerkUserId]
   )).rows[0];
-  if (!mine || !permsIn(band, mine.member_name).admin) redirect(`/artista/concerts/${id}`);
-  const workspaceId: string = mine.workspace_id;
+  const perms = permsIn(band, mine?.member_name || ""), { admin } = perms;
+  if (!mine || !band || !perms.events) redirect(`/artista/concerts/${id}`);
+  const workspaceId: string = mine.workspace_id, noMoney = { ...perms, finances: false };
 
-  await ensureShareLinkForConcert(id, workspaceId);
+  if (admin) await ensureShareLinkForConcert(id, workspaceId);
   const [concert, companyInfo, clientDetails, contacts, billing, activeLinks,
     linkedMembers, shareLinks, backupRequests, riders, formations, riderApprovals, transactions, teamPhotos] = await Promise.all([
-    getConcertById(workspaceId, id), getCompanyInfo(workspaceId),
-    getClientDetails(workspaceId), getContacts(workspaceId), getWorkspaceBilling(workspaceId), activeLinksForConcert(workspaceId, id),
-    getLinkedMembers(band.id), getShareLinks(workspaceId, id), getBackupRequests(workspaceId, { concertId: id }),
-    getRiders(band.id), getFormations(band.id), getRiderApprovals(workspaceId, id), getTransactions(workspaceId),
+    admin ? getConcertById(workspaceId, id) : concertFor(seen, noMoney, ""), admin ? getCompanyInfo(workspaceId) : undefined,
+    admin ? getClientDetails(workspaceId) : {}, perms.contacts ? getContacts(workspaceId) : [], admin ? getWorkspaceBilling(workspaceId) : undefined, admin ? activeLinksForConcert(workspaceId, id) : undefined,
+    getLinkedMembers(band.id), admin ? getShareLinks(workspaceId, id) : [], admin ? getBackupRequests(workspaceId, { concertId: id }) : [],
+    perms.riders ? getRiders(band.id) : [], getFormations(band.id), admin ? getRiderApprovals(workspaceId, id) : [], admin ? getTransactions(workspaceId) : [],
     getTeamPhotosAndIg(workspaceId, [band.id]),
   ]);
   if (!concert) notFound();
   const concertExpenses = transactions.filter((t) => t.concertId === id && t.kind === "despesa");
   const { photosByName } = teamPhotos;
 
-  const unavailTitles = await getUnavailabilityTitlesOnDate(linkedMembers.map((lm) => lm.clerkUserId), concert.date);
+  const unavailTitles = admin ? await getUnavailabilityTitlesOnDate(linkedMembers.map((lm) => lm.clerkUserId), concert.date) : {};
   const unavailByMember: Record<string, string> = {};
   linkedMembers.forEach((lm) => { if (unavailTitles[lm.clerkUserId]) unavailByMember[lm.memberName] = unavailTitles[lm.clerkUserId]; });
 
   const clashes: string[] = [];
-  if (concert.status !== "cancel·lat") {
+  if (perms.seeAllEvents && concert.status !== "cancel·lat") {
     const sameDay = await getConcertsOnDate(workspaceId, concert.date, id);
     sameDay.forEach((o) => {
       if (o.bandId !== concert.bandId || o.time !== concert.time) return;
@@ -57,7 +60,7 @@ export default async function ArtistConcertDetailContent({ id }: { id: string })
     });
   }
 
-  const clientHistoryConcerts = await getClientHistory(workspaceId, concert.contact?.company || "", id, { bandId: concert.bandId });
+  const clientHistoryConcerts = !admin ? [] : await getClientHistory(workspaceId, concert.contact?.company || "", id, { bandId: concert.bandId });
   const clientHistory = clientHistoryConcerts.map((c) => ({
     date: c.date, city: c.city || c.venue || "—", amount: c.amount, status: c.status, paid: c.paid,
   }));
@@ -65,12 +68,13 @@ export default async function ArtistConcertDetailContent({ id }: { id: string })
   return (
     <ConcertDetailView
       concert={concert}
-      band={band}
-      bands={[band]}
+      band={admin ? band : bandFor(band, noMoney)}
+      bands={admin ? [band] : []}
+      perms={perms}
       companyInfo={companyInfo}
       clientDetails={clientDetails}
       contacts={contacts}
-      linkedMembers={linkedMembers}
+      linkedMembers={admin ? linkedMembers : linkedMembers.map((m) => ({ ...m, email: "", clerkUserId: "" }))}
       unavailByMember={unavailByMember}
       shareLinks={shareLinks}
       backupRequests={backupRequests}

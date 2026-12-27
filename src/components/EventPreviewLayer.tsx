@@ -3,7 +3,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import BackLink from "@/components/BackLink";
-import { CONCERT_TABS, cancelEventPreview, clearEventPreview, getEventPreview, subscribeEventPreview } from "@/lib/event-preview";
+import { cancelEventPreview, clearEventPreview, formTabs, getEventPreview, subscribeEventPreview } from "@/lib/event-preview";
 import EventHead, { EventPills } from "@/components/EventHead";
 import Icon from "@/components/Icon";
 import { EventTabs, EventTop } from "@/components/event/EventTop";
@@ -73,7 +73,7 @@ function Form({ e, accent }: { e: Opening; accent: string }) {
         <EventPills where="cd-kind-mob" kind={e.kind} status={e.status} />
       </EventHead>
       <div className="cd-tabs" aria-hidden="true">
-        {CONCERT_TABS.map(([k, label]) => <span key={k} className={"cd-tab" + (k === (e.tab || "info") ? " active" : "")}>{label}</span>)}
+        {formTabs(!e.noMoney).map(([k, label]) => <span key={k} className={"cd-tab" + (k === (e.tab || "info") ? " active" : "")}>{label}</span>)}
       </div>
       {[2, 4].map((n) => (
         <div key={n} className="panel cd-section ep-panel" aria-hidden="true">

@@ -19,7 +19,7 @@ import { normalize } from "@/lib/text";
 
 // Balanç: què queda per repartir, en què se'n va el caixet i qui cobra què. Des
 // d'aquí només s'hi apunten despeses; el caixet, la comissió i els imports de
-// cadascú es canvien al formulari, on porta el llapis de cada apartat. Sense «Dades econòmiques», només la part
+// cadascú es canvien al formulari, on porta el llapis de cada apartat (només admins). Sense «Dades econòmiques», només la part
 // pròpia i «He pagat jo».
 
 const eur = formatCurrency;
@@ -130,7 +130,7 @@ export default function EventMoney({ ctx }: { ctx: EventCtx }) {
       <div className="es-stack es-stay">
         <div className="es-sums es-o1">
           <div className="es-sum main">Queda per repartir entre el grup<span className="num tn">{eur(money.bandPool)}</span><small>El caixet, menys la comissió i les despeses</small></div>
-          <div className="es-sum"><Pencil ctx={ctx} at="info/general" what="el caixet" />Caixet<span className="num tn">{eur(money.amount)}</span></div>
+          <div className="es-sum">{can.admin && <Pencil ctx={ctx} at="info/general" what="el caixet" />}Caixet<span className="num tn">{eur(money.amount)}</span></div>
           <div className="es-sum">Despeses<span className="num tn">{eur(money.totalExpenses)}</span></div>
         </div>
         {waiting.length > 0 && <Box icon="receipt" title="He pagat jo" className="es-o2">{claimRows(waiting)}</Box>}

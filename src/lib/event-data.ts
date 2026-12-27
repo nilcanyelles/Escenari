@@ -87,7 +87,7 @@ export async function getEventData(id: string, base: "" | "/artista"): Promise<E
   const setlist = setlists.find((s) => s.id === concert.setlistId), regidorLink = links.find((l) => l.isDefault && !l.revoked) || links[0];
   return {
     concert, band, base, navApp: profile.navApp, today: today(), me, who: profile.clerkUserId,
-    can: { form: perms.admin, admin: perms.admin, events: perms.events, finances: perms.finances, setlists: perms.setlists },
+    can: { form: perms.events, admin: perms.admin, events: perms.events, finances: perms.finances, setlists: perms.setlists, riders: perms.riders, members: perms.members },
     formations, photos: team.photosByName, linked: linked.map((m) => m.memberName), unavail, requests,
     riders: riders.filter((r) => concert.riderIds?.includes(r.id)).map((r) => ({ id: r.id, name: r.name, token: r.publicToken })),
     riderAnswer: approvals[0]?.status || "",

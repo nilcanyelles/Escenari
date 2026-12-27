@@ -118,10 +118,10 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
   const places = useMemo(() => eventPlaces(c, data.navApp), [c, data.navApp]);
   const moments = useMemo(() => eventMoments(c), [c]);
   const called = isCalled(data);
-  const list = `${base}/concerts`, form = `${list}/${c.id}/editar`;
+  const list = `${base}/concerts`, form = `${list}/${c.id}/editar`, opening = { ...c, noMoney: !can.admin };
   const leave = () => { left = { id: c.id, tab, y: page()?.scrollTop || 0 }; };
   const edit: EventCtx["edit"] = (at) => {
-    const href = at ? `${form}#${at}` : form, show = previewOnClick(href, c);
+    const href = at ? `${form}#${at}` : form, show = previewOnClick(href, opening);
     return { href, onClick: (e) => { leave(); show(e); } };
   };
   const ctx: EventCtx = { data, places, moments, now, attendance, answer, busy, called, saved: !!saved, fail, done, edit };
@@ -132,7 +132,7 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
   const pencil = can.form && (
     <Link {...edit()} className="es-round main" aria-label="Edita" title="Edita" data-help="esdeveniment-edita"><Icon name="pencil" size={20} /></Link>
   );
-  const share = (sheet: boolean) => !saved && <DiaTopActions concert={c} band={data.band} iconBtnClass="es-round" showRouteSheet={sheet} canWhatsApp={can.admin} onEdit={can.form ? () => { leave(); openEvent(router, `${form}#ruta`, c); } : undefined} />;
+  const share = (sheet: boolean) => !saved && <DiaTopActions concert={c} band={data.band} iconBtnClass="es-round" showRouteSheet={sheet} canWhatsApp={can.admin} onEdit={can.form ? () => { leave(); openEvent(router, `${form}#ruta`, opening); } : undefined} />;
   const soon = upNext(moments, places, c.date, now);
 
   return (

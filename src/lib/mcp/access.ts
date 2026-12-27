@@ -32,7 +32,8 @@ export type GroupAccess = {
 
 // Què permet cada acció de l'app (vegeu els requireBandAccess de cada una).
 export const can = {
-  // saveConcertAction amb bandId: "admin".
+  // saveConcertAction amb bandId: "admin" per crear. Canviar els detalls, a l'app,
+  // també ho pot fer qui té «events» (sense el caixet); des d'aquí, només els admins.
   createGig: (g: GroupAccess) => g.perms.admin,
   editGig: (g: GroupAccess) => g.perms.admin,
   // createEventAction, setConcertStatusAction, deleteConcertAction: "events".

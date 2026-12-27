@@ -8,9 +8,10 @@ import SaveChangesDialog from "@/components/SaveChangesDialog";
 import { setLeaveGuard, clearLeaveGuard } from "@/lib/leave-guard";
 import { useRouter } from "next/navigation";
 import Dropdown from "@/components/Dropdown";
-import { CONCERT_TABS, formPlace } from "@/lib/event-preview";
+import { CONCERT_TABS, formPlace, formTabs } from "@/lib/event-preview";
+import { ALL_PERMS } from "@/lib/perms";
 import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
-import type { Band, Concert, CompanyInfo, ClientDetails, Contact, Formation } from "@/lib/types";
+import type { Band, Concert, CompanyInfo, ClientDetails, Contact, Formation, MemberPerms } from "@/lib/types";
 import { formatCurrency, formatDate, formatDateFull, capitalize, statusColors, pad2, unavailText } from "@/lib/format";
 import { bandColor, personPhotoDataUri, instrumentsFor, splitInstruments } from "@/lib/tags";
 import { instrumentIconKey } from "@/lib/instruments";
@@ -75,8 +76,9 @@ const EVENT_KINDS = ["bolo", "assaig", "reunio", "premsa", "altre"] as const;
 // d'Informació general i de Contacte (els Documents van a part).
 // "amountFilled" ve a part perquè "0 € (de veres)" i "encara buit" tots dos
 // es guarden com el mateix 0 numèric — només l'estat local de l'input (un
-// text, no un número) sap distingir-los mentre s'edita.
-export function infoCompletion(c: Concert, opts?: { amountFilled?: boolean }): { percent: number; missing: string[]; filled: string[] } {
+// text, no un número) sap distingir-los mentre s'edita. "noMoney": qui no veu
+// l'import no l'ha de tenir com a pendent.
+export function infoCompletion(c: Concert, opts?: { amountFilled?: boolean; noMoney?: boolean }): { percent: number; missing: string[]; filled: string[] } {
   const bolo = !c.kind || c.kind === "bolo";
   const ct = c.contact || { name: "", phone: "", email: "", company: "" };
   const checks: [string, boolean][] = [
@@ -88,7 +90,7 @@ export function infoCompletion(c: Concert, opts?: { amountFilled?: boolean }): {
     ["Recinte", !!c.venue.trim() && c.venue !== "Sala per determinar"],
     // Només els bolos tenen aquests camps.
     ...(bolo ? [
-      ["Import", opts?.amountFilled ?? c.amount > 0],
+      ...(opts?.noMoney ? [] : [["Import", opts?.amountFilled ?? c.amount > 0]]),
       ["Es pot anunciar?", !!c.canAnnounce],
       ["Tipus d'entrada", !!c.ticketType],
     ] as [string, boolean][] : []),
@@ -181,15 +183,16 @@ const FORMATION_HELP: InfoRow[] = [
 ];
 
 const NO_FORMATIONS: Formation[] = [];
+const CALLUP_KEYS = ["att", "subs", "noSubs", "excl", "subConfirmed", "fId", "fAssign"] as const;
 
 export default function ConcertDetailView({
   concert, band, bands, companyInfo, clientDetails, contacts = [], linkedMembers, unavailByMember = {}, shareLinks, backupRequests, riders, formations: savedFormations = NO_FORMATIONS, riderApprovals, clashes, clientHistory, concertExpenses: expenseList, emailReady, photosByName = {}, today, managerName,
-  billing, activeLinks, canUpgrade = true, base = "",
+  billing, activeLinks, canUpgrade = true, base = "", perms = ALL_PERMS,
 }: {
   concert: Concert;
   band: Band | null;
   bands: Band[];
-  companyInfo: CompanyInfo;
+  companyInfo?: CompanyInfo;
   clientDetails: Record<string, ClientDetails>;
   contacts?: Contact[];
   linkedMembers: LinkedMember[];
@@ -209,14 +212,18 @@ export default function ConcertDetailView({
   today: string;
   managerName: string;
   // Pla del workspace: què està bloquejat (contractes, factures, enllaços).
-  billing: BillingInfo;
-  activeLinks: { count: number; cap: number | null; reached: boolean };
+  billing?: BillingInfo;
+  activeLinks?: { count: number; cap: number | null; reached: boolean };
   canUpgrade?: boolean;
   // "" (gestor) o "/artista" (músic admin del grup) — rutes de tornada i
   // enllaços a "dia de bolo".
   base?: string;
+  // El que hi pot fer. Qui edita esdeveniments sense ser admin del grup no hi té
+  // els diners, el contracte, l'enllaç del promotor ni el de la convocatòria: ni
+  // hi surten ni n'arriben les dades (vegeu ArtistConcertDetailContent).
+  perms?: MemberPerms;
 }) {
-  const router = useRouter();
+  const router = useRouter(), { admin } = perms, tabs = formTabs(admin);
   const [cf, setCf] = useState({
     date: concert.date, time: concert.time, exactTime: concert.exactTime || "", venue: concert.venue, city: concert.city,
     address: concert.address || "",
@@ -295,9 +302,10 @@ export default function ConcertDetailView({
   const [only, setOnly] = useState<Set<string> | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   useIsomorphicLayoutEffect(() => {
-    const at = formPlace(window.location.hash), asked = CONCERT_TABS.find(([k]) => k === at.tab);
+    const at = formPlace(window.location.hash), asked = tabs.find(([k]) => k === at.tab);
     if (asked) setTab(asked[0]);
-    if (at.part) setOnly(new Set([at.part]));
+    if (at.part && asked) setOnly(new Set([at.part]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // Si queda avall i no hi cap sencer, s'hi baixa.
   useEffect(() => {
@@ -313,6 +321,10 @@ export default function ConcertDetailView({
     excl: typeof convocatoriaExcluded; cont: typeof contact; subConfirmed: typeof substituteConfirmed;
     fId: typeof formationId; fAssign: typeof formationAssignments; does: typeof personRoles;
   } | null>(null);
+  // La convocatòria que hi ha desada, per saber si se n'ha tocat res.
+  const callupSaved = useRef<Pick<NonNullable<typeof pendingSaveRef.current>, (typeof CALLUP_KEYS)[number]>>({
+    att: attendance, subs: substitutes, noSubs: noSubstitute, excl: convocatoriaExcluded, subConfirmed: substituteConfirmed, fId: formationId, fAssign: formationAssignments,
+  });
   const [dirty, setDirty] = useState(false);
   const [confirmBackOpen, setConfirmBackOpen] = useState(false);
   function handleBack() {
@@ -488,7 +500,7 @@ export default function ConcertDetailView({
 
   const liveConcert: Concert = { ...concert, ...cf, amount: parseInt(cf.amount, 10) || 0, status: cf.status as Concert["status"], attendance: attendance as Concert["attendance"], substitutes, noSubstitute, convocatoriaExcluded, formationId, formationAssignments, personRoles, contact, canAnnounce: cf.canAnnounce as Concert["canAnnounce"], ticketType: cf.ticketType as Concert["ticketType"], routeSheet: liveRs ?? concert.routeSheet };
   // Amb el tipus triat ara mateix (pot ser que encara no hagi tornat del servidor).
-  const info = infoCompletion({ ...liveConcert, kind: kind as Concert["kind"] }, { amountFilled: cf.amount.trim() !== "" });
+  const info = infoCompletion({ ...liveConcert, kind: kind as Concert["kind"] }, { amountFilled: cf.amount.trim() !== "", noMoney: !admin });
   // Tot el bolo junt (Informació i Full de ruta), per a la barra de dalt. Es
   // compta camp per camp, i un full de ruta encara sense desar hi compta igual.
   const wholeConcert: Concert = { ...liveConcert, routeSheet: normalizeRouteSheet(liveConcert.routeSheet as RouteSheet | null, { venue: liveConcert.venue, time: liveConcert.time }, band?.defaultRouteSheet as RouteSheetDefaults | null | undefined) as Concert["routeSheet"] };
@@ -552,17 +564,21 @@ export default function ConcertDetailView({
         bandId: concert.bandId,
         bandName: concert.bandName,
         date: p.next.date, time: p.next.time, exactTime: p.next.exactTime, venue: p.next.venue, city: p.next.city, address: p.next.address,
-        festaEntitat: p.next.festaEntitat, amount: parseInt(p.next.amount, 10) || 0, status: p.next.status,
-        attendance: p.att, substitutes: p.subs, substituteConfirmed: p.subConfirmed, noSubstitute: p.noSubs, convocatoriaExcluded: { ...p.excl, ...excludedNames(band, p.excl, p.fId ? formations.find((f) => f.id === p.fId)?.slots : null, p.fAssign) }, contact: p.cont,
-        formationId: p.fId, formationAssignments: p.fAssign,
+        festaEntitat: p.next.festaEntitat, amount: admin ? parseInt(p.next.amount, 10) || 0 : undefined, status: p.next.status, contact: p.cont,
+        // La convocatòria només s'envia si s'ha tocat aquí: si no, no trepitja el que la gent hagi respost mentrestant.
+        ...(CALLUP_KEYS.some((k) => p[k] !== callupSaved.current[k]) && {
+          attendance: p.att, substitutes: p.subs, substituteConfirmed: p.subConfirmed, noSubstitute: p.noSubs, convocatoriaExcluded: { ...p.excl, ...excludedNames(band, p.excl, p.fId ? formations.find((f) => f.id === p.fId)?.slots : null, p.fAssign) },
+          formationId: p.fId, formationAssignments: p.fAssign,
+        }),
         canAnnounce: p.next.canAnnounce as Concert["canAnnounce"], announceAfter: p.next.announceAfter,
         ticketType: p.next.ticketType as Concert["ticketType"],
         skipDefaults: true,
       });
+      callupSaved.current = p;
       if (p.does !== rolesSaved.current) { await setPersonRolesAction(concert.id, p.does); rolesSaved.current = p.does; }
       // Si no hi havia cap repartiment desat, no cal: el predeterminat ja surt
       // de qui està convocat.
-      if (splitFollowsRef.current && splitSavedRef.current) await savePayoutsAction(concert.id, payouts);
+      if (admin && splitFollowsRef.current && splitSavedRef.current) await savePayoutsAction(concert.id, payouts);
       splitFollowsRef.current = false;
       pendingSaveRef.current = null;
       setContactSaved(p.cont);
@@ -878,6 +894,7 @@ export default function ConcertDetailView({
   }
 
   async function persistPayouts(next: Record<string, number>) {
+    if (!admin) return;
     splitSavedRef.current = true;
     setPayoutsSaving(true);
     await savePayoutsAction(concert.id, next);
@@ -1075,7 +1092,7 @@ export default function ConcertDetailView({
 
   // ---- Convocatòria: una fila per persona (músics i crew, igual) ----
   const activeFormation = formationId ? formations.find((f) => f.id === formationId) || null : null;
-  const formationSelect = <FormationSelect value={formationId || ""} formations={formations} onChange={(id) => setFormation(id || null)} onNew={band ? () => setFormationEdit({ f: null }) : undefined} />;
+  const formationSelect = <FormationSelect value={formationId || ""} formations={formations} onChange={(id) => setFormation(id || null)} onNew={band && perms.members ? () => setFormationEdit({ f: null }) : undefined} />;
   // Amb una formació triada, només els instruments que hi encaixen.
   function shownInstruments(m: (typeof members)[number]): string[] {
     if (!activeFormation) return instrumentsFor(m);
@@ -1115,7 +1132,7 @@ export default function ConcertDetailView({
         key={name} name={name} assign={assign} sub={substitutes[name] || ""} confirmed={!!substituteConfirmed[name]} req={requestByMember[name]}
         backups={[...first, ...backups.filter((b) => !fits(b))]} instruments={first.length}
         onSub={(sub) => setSubstituteFor(name, sub)} onConfirm={() => toggleSubConfirmed(name)}
-        onPublish={async () => { await publishBackupRequestAction({ bandId: concert.bandId, concertId: concert.id, memberName: name, ...(m ? { instruments: does } : { role: does.join(", ") }), note: "" }); router.refresh(); }}
+        onPublish={!admin ? undefined : async () => { await publishBackupRequestAction({ bandId: concert.bandId, concertId: concert.id, memberName: name, ...(m ? { instruments: does } : { role: does.join(", ") }), note: "" }); router.refresh(); }}
         onAccepted={(sub) => { setSubstitutes((prev) => ({ ...prev, [name]: sub })); router.refresh(); }}
         onWithdraw={async () => { await setBackupRequestStatusAction(requestByMember[name].id, "cancel·lada"); router.refresh(); }}
       />
@@ -1140,7 +1157,7 @@ export default function ConcertDetailView({
         {!excluded && att !== "yes" && att !== "no" && <span className="sr-only">Pendent de respondre</span>}
         <span className="cv-name">
           <span className="cd-wide-only">{name}</span><span className="cd-narrow-only">{callupName(name)}</span>
-          {linked && <VerifiedTick size={13} title={`Usuari d'Escenari: ${linked.email} — pot confirmar des de la seva app`} />}
+          {linked && <VerifiedTick size={13} title={`Usuari d'Escenari${linked.email && `: ${linked.email}`} — pot confirmar des de la seva app`} />}
           <span className="cv-go" aria-hidden="true">›</span>
         </span>
         {line}
@@ -1197,7 +1214,7 @@ export default function ConcertDetailView({
 
       {/* Pestanyes, amb el que porta fet cadascuna (i la seva marca de l'ajuda guiada, data-help) */}
       <div className="cd-tabs" role="tablist">
-        {CONCERT_TABS.map(([k, label]) => (
+        {tabs.map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={"cd-tab" + (tab === k ? " active" : "")} onClick={() => setTab(k)} data-help={helpOf[k]}>
             {label}{tabBadge[k] && <span className={"cd-tab-badge" + (tabDone[k] ? " done" : "")}>{tabBadge[k]}</span>}
           </button>
@@ -1213,12 +1230,12 @@ export default function ConcertDetailView({
             <label className="cd-flabel" htmlFor="cd-f-title">Títol</label>
             <input id="cd-f-title" className="field-input" value={cf.festaEntitat} onChange={(e) => setField("festaEntitat", e.target.value)} placeholder="Festa major, ajuntament…" />
           </div>
-          <div className="cd-f" data-help="bolo-data">
+          <div className={"cd-f" + (kind === "bolo" && !admin ? " span-2" : "")} data-help="bolo-data">
             <span className="cd-flabel">Data</span>
             <InlineDatePicker value={cf.date} onChange={(v) => setField("date", v)} today={today} />
           </div>
-          {/* L'import al costat de la data, perquè les dues hores vagin juntes. */}
-          {kind === "bolo" && (
+          {/* L'import al costat de la data, perquè les dues hores vagin juntes (sense import, la data ocupa els dos llocs). */}
+          {kind === "bolo" && admin && (
             <div className="cd-f" data-help="bolo-import">
               <label className="cd-flabel" htmlFor="cd-f-amount">Import (sense IVA)</label>
               <div className="cd-money">
@@ -1318,7 +1335,7 @@ export default function ConcertDetailView({
       {tab === "assistencia" && (
       <div className="cd-tabbody" id="cd-assistencia">
         {/* El format, a dalt de tot: es tria primer i després qui ocupa cada plaça. */}
-        {formations.length === 0 && kind === "bolo" && (
+        {formations.length === 0 && kind === "bolo" && band && perms.members && (
           <section className="cd-fsec">
             <FoldTitle>Formació</FoldTitle>
             <div className="cd-fbox cd-formation-empty">
@@ -1326,7 +1343,7 @@ export default function ConcertDetailView({
                 <div className="cd-subtitle">Encara no n&apos;hi ha cap</div>
                 <InfoButton title="Formació" rows={FORMATION_HELP} />
               </div>
-              {band && <button type="button" className="btn-outline cd-head-btn" onClick={() => setFormationEdit({ f: null })} data-help="bolo-formacio-crea">Crear formació</button>}
+              <button type="button" className="btn-outline cd-head-btn" onClick={() => setFormationEdit({ f: null })} data-help="bolo-formacio-crea">Crear formació</button>
             </div>
           </section>
         )}
@@ -1344,7 +1361,7 @@ export default function ConcertDetailView({
                 formation={activeFormation} assignments={formationAssignments} members={members} crew={crew.map((c) => ({ ...c, role: crewDoes(c) }))} backups={backups}
                 attendance={attendance} substitutes={substitutes} substituteConfirmed={substituteConfirmed} isOut={isOut} shortName={callupName} counts={callup}
                 onAssign={(next) => commitFormation(formationId, next)} onFill={fillEmptySlots} onCrew={setPersonOpen} onBack={(name) => setExcludedFor(name, false)}
-                onEdit={band ? () => setFormationEdit({ f: activeFormation }) : undefined}
+                onEdit={band && perms.members ? () => setFormationEdit({ f: activeFormation }) : undefined}
                 onCover={setSubstituteFor}
                 cover={(person) => { const m = members.find((x) => normalize(x.name) === normalize(person)); return m && attendance[m.name] === "no" ? coverBox(m.name, false) : null; }}
               />
@@ -1403,7 +1420,7 @@ export default function ConcertDetailView({
           </PersonSheet>
         )}
 
-        {members.length > 0 && <ConvocatoriaShare concert={concert} />}
+        {admin && members.length > 0 && <ConvocatoriaShare concert={concert} />}
       </div>
       )}
 
@@ -1413,7 +1430,7 @@ export default function ConcertDetailView({
         <div className="cd-tab-tools">
           <button type="button" className="btn-outline cd-head-btn" onClick={() => setRsPreviewOpen(true)} data-help="bolo-ruta-previsualitza">Previsualitza el full de ruta</button>
         </div>
-        <RouteSheetEditor layout="form" actuacioField={venueField} concert={concert} venue={cf.venue} city={cf.city} onVenueCityChange={commitVenue} address={cf.address} onAddressChange={(v) => setField("address", v)} exactTime={cf.exactTime} onExactTimeChange={(v) => setField("exactTime", v)} vehicles={band?.vehicles || []} bandDefaultRouteSheet={band?.defaultRouteSheet || null} contacts={contacts} onRouteSheetChange={setLiveRs} />
+        <RouteSheetEditor layout="form" canSetDefault={admin} canAddContact={perms.contacts} actuacioField={venueField} concert={concert} venue={cf.venue} city={cf.city} onVenueCityChange={commitVenue} address={cf.address} onAddressChange={(v) => setField("address", v)} exactTime={cf.exactTime} onExactTimeChange={(v) => setField("exactTime", v)} vehicles={band?.vehicles || []} bandDefaultRouteSheet={band?.defaultRouteSheet || null} contacts={contacts} onRouteSheetChange={setLiveRs} />
       </div>
       )}
 
@@ -1421,7 +1438,7 @@ export default function ConcertDetailView({
       {tab === "viatges" && <OnlyOpen.Provider value={null}><TripsPanel concertId={concert.id} base={base} people={kind === "bolo" ? bandPersonInfo.order : undefined} /></OnlyOpen.Provider>}
 
       {/* Riders */}
-      {tab === "info" && (
+      {tab === "info" && perms.riders && (
       <section className="cd-fsec" id="cd-material">
         <FoldTitle>Riders</FoldTitle>
         <div className="cd-fbox cd-material-col">
@@ -1489,7 +1506,7 @@ export default function ConcertDetailView({
       )}
 
       {/* Facturació: cada bloc és un desplegable amb el resum a la capçalera */}
-      {tab === "facturacio" && (
+      {tab === "facturacio" && admin && (
       <div className="cd-tabbody" id="cd-facturacio">
         <div className="cd-fbox cd-money-strip">
           <div><span>Caixet</span><strong>{formatCurrency(amountNum)}</strong></div>
@@ -1642,7 +1659,7 @@ export default function ConcertDetailView({
           <FoldPanel variant="section" help="bolo-contracte" title="Contracte">
             <SoonRow icon="file" what="Contractes">Contracte d&apos;actuació</SoonRow>
           </FoldPanel>
-        ) : (
+        ) : billing && companyInfo && (
         <FoldPanel variant="section" help="bolo-contracte" title="Contracte" summary={<><span className="beta-badge">Beta</span>{!billing.caps.contracts ? "Pla Grup" : concert.contract ? (concert.contractToken ? "Generat · amb enllaç" : "Redactat") : "Properament"}</>} defaultOpen={false}>
           <div className="beta-note">
             <span aria-hidden="true"><Icon name="barrier" /></span>
@@ -1686,11 +1703,11 @@ export default function ConcertDetailView({
       {/* El formulari del promotor: a Informació i també al final del Full de
           ruta — només per als bolos (els altres tipus no es comparteixen amb
           ningú extern). */}
-      {kind === "bolo" && (tab === "info" || tab === "ruta") && (
+      {admin && billing && kind === "bolo" && (tab === "info" || tab === "ruta") && (
         <PromoterForm
           concert={concert} links={shareLinks.filter((l) => shareLinkStatus(l) === "activa")} contact={contact} savedContact={contactSaved || concert.contact || contact}
           onSaveGig={async () => { await savePending(); router.refresh(); }} emailReady={emailReady}
-          limit={activeLinks.reached && (
+          limit={activeLinks?.reached && (
             <div className="sh-none">
               <span className="t-dim">Has arribat als {activeLinks.cap} enllaços actius del pla gratuït.</span>
               <PlanLock billing={billing} required="grup" compact canUpgrade={canUpgrade} title={`Has arribat als ${activeLinks.cap} enllaços actius del pla gratuït`} />
