@@ -351,7 +351,7 @@ export default function ArtistConcertDetail({ concert, band, slots, myName, myAm
                     </div>
                   ) : (
                     <span className={"cfm-badge " + (att === "yes" ? "yes" : att === "no" ? "no" : "pending")}>
-                      {att === "yes" ? "Hi serà ✓" : att === "no" ? "No hi serà" : "Pendent"}
+                      <Icon name={att === "yes" ? "check" : att === "no" ? "x" : "clock"} /> {att === "yes" ? "Disponible" : att === "no" ? "No disponible" : "Pendent"}
                     </span>
                   )}
                 </div>

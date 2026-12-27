@@ -39,14 +39,14 @@ export default function AttendanceButtons({
           onClick={() => choose("yes")}
           type="button"
         >
-          Hi seré
+          Disponible
         </button>
         <button
           className={"attendance-btn no" + (value === "no" ? " active" : "")}
           onClick={() => choose("no")}
           type="button"
         >
-          No puc
+          No disponible
         </button>
       </div>
 

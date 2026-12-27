@@ -1155,6 +1155,7 @@ export default function ConcertDetailView({
     return (
       <div key={name} className={"cd-att-row cv-row" + (excluded ? " att-excluded" : "")}>
         <img className="member-photo backup-photo" src={photo ? `/api/file/${photo}` : personPhotoDataUri(name)} alt="" />
+        {!excluded && att !== "yes" && att !== "no" && <i className="cv-wait" title="Pendent de respondre"><Icon name="clock-hands" size={10} /><span className="sr-only">Pendent de respondre</span></i>}
         <span className="cv-name">
           <span className="cd-wide-only">{name}</span><span className="cd-narrow-only">{callupName(name)}</span>
           {linked && <VerifiedTick size={13} title={`Usuari d'Escenari: ${linked.email} — pot confirmar des de la seva app`} />}
@@ -1171,7 +1172,7 @@ export default function ConcertDetailView({
           </button>
         ) : (
           <div className="cd-att-tc" role="group" aria-label={`Resposta de ${name}`} data-help="bolo-assistencia-resposta">
-            <TickCrossButtons value={att === "yes" ? true : att === "no" ? false : undefined} onChange={(v) => setAttendanceFor(name, v === true ? "yes" : v === false ? "no" : null)} />
+            <TickCrossButtons yes="Disponible" no="No disponible" value={att === "yes" ? true : att === "no" ? false : undefined} onChange={(v) => setAttendanceFor(name, v === true ? "yes" : v === false ? "no" : null)} />
           </div>
         )}
       </div>
@@ -1630,7 +1631,7 @@ export default function ConcertDetailView({
                   {splitRow("Per repartir", { color: LEFT_COLOR, amount: parts.left, pct: splitPct(parts.left), picture: splitIcon("users") })}
                 </div>
               )}
-              {bandNames.length === 0 && <div className="t-dim">Encara no hi ha ningú per repartir: marca qui hi va a Convocatòria.</div>}
+              {bandNames.length === 0 && <div className="t-dim">Encara no hi ha ningú per repartir: marca qui està disponible a Convocatòria.</div>}
             </div>
             <div className="cd-split-tools">
               <button type="button" className="btn-outline cd-split-btn" disabled={!bandNames.length || !bandPool} onClick={equalSplit} data-help="repartiment-iguals">A parts iguals</button>

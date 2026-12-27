@@ -19,11 +19,9 @@ import Icon, { type IconName } from "@/components/Icon";
 
 type State = "yes" | "wait" | "no" | "sub" | "free";
 const MARK: Record<State, IconName> = { yes: "check", wait: "clock-hands", no: "x", sub: "swap", free: "plus" };
-// En triar qui ocupa una plaça: si hi pot ser, no si ja hi va.
-const CAN_BE: Partial<Record<State, string>> = { yes: "disponible", no: "no disponible" };
-const SAYS: Record<State, string> = { yes: "hi va", wait: "per confirmar", no: "no hi va", sub: "suplent", free: "plaça lliure" };
+const SAYS: Record<State, string> = { yes: "disponible", wait: "per confirmar", no: "no disponible", sub: "suplent", free: "plaça lliure" };
 const NOBODY = "Ningú del grup el toca";
-const LEGEND: [State, string, string][] = [["yes", "hi va", "hi van"], ["wait", "per confirmar", "per confirmar"], ["no", "no hi va", "no hi van"], ["sub", "suplent", "suplents"], ["free", "lliure", "lliures"]];
+const LEGEND: [State, string, string][] = [["yes", "disponible", "disponibles"], ["wait", "per confirmar", "per confirmar"], ["no", "no disponible", "no disponibles"], ["sub", "suplent", "suplents"], ["free", "lliure", "lliures"]];
 const same = (a: string, b: string) => normalize(a) === normalize(b);
 // label: l'instrument amb el número, si n'hi ha més d'un d'igual.
 type Spot = { id: string; what: string; label: string; person: string; name: string; state: State };
@@ -213,7 +211,7 @@ export default function FormationCallup({ head, formation, assignments, members,
         ...(chosen.person ? [{ name: chosen.person, shown: chosen.name, now: true, state: chosen.state, sub: same(chosen.name, chosen.person) ? chosen.label : `Suplent de ${shortName(chosen.person)}`, rank: -1 }] : []),
         ...members.filter((m) => !same(m.name, chosen.person) && can(m.name, chosen.what)).map((m) => {
           const state: State = attendance[m.name] === "yes" ? "yes" : attendance[m.name] === "no" ? "no" : "wait", place = placeOf(m.name);
-          return { name: m.name, state, sub: place ? placesOf(m.name).map((s) => slotLabel(slots, s)).join(", ") : CAN_BE[state] || SAYS[state], rank: RANK[state] + (place ? 2.5 : 0) };
+          return { name: m.name, state, sub: place ? placesOf(m.name).map((s) => slotLabel(slots, s)).join(", ") : SAYS[state], rank: RANK[state] + (place ? 2.5 : 0) };
         }),
         // Els suplents, només quan del grup ja no queda ningú que el toqui.
         ...(!subs ? [] : backups).filter((b) => !placeOf(b.name) && !covering(b.name) && b.instruments?.some((i) => same(i, chosen.what))).map((b) => ({ name: b.name, state: "sub" as State, sub: "Suplent", rank: 2 })),

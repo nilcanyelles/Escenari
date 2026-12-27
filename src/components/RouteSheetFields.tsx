@@ -131,13 +131,13 @@ export function TimePairInput({ value, onChange, title = "Hora", suggest }: { va
 // Sí/No amb dos botonets separats (tick i creu) en comptes d'un sol
 // interruptor — cap dels dos surt marcat fins que se'n cliqui un: mai
 // activat o desactivat per defecte, sinó "encara per decidir".
-export function TickCrossButtons({ value, onChange }: { value: boolean | undefined; onChange: (v: boolean | undefined) => void }) {
+export function TickCrossButtons({ value, onChange, yes = "Sí", no = "No" }: { value: boolean | undefined; onChange: (v: boolean | undefined) => void; yes?: string; no?: string }) {
   return (
     <div className="rs-tick-cross">
-      <button type="button" className={"rs-tick-cross-btn yes" + (value === true ? " active" : "")} title="Sí" onClick={() => onChange(value === true ? undefined : true)}>
+      <button type="button" className={"rs-tick-cross-btn yes" + (value === true ? " active" : "")} title={yes} onClick={() => onChange(value === true ? undefined : true)}>
         <ToggleIcon yes={true} />
       </button>
-      <button type="button" className={"rs-tick-cross-btn no" + (value === false ? " active" : "")} title="No" onClick={() => onChange(value === false ? undefined : false)}>
+      <button type="button" className={"rs-tick-cross-btn no" + (value === false ? " active" : "")} title={no} onClick={() => onChange(value === false ? undefined : false)}>
         <ToggleIcon yes={false} />
       </button>
     </div>

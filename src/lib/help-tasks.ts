@@ -623,7 +623,7 @@ const CONCERTS: HelpTask[] = [
     steps: [
       OPEN_GIG,
       { text: "Prem la pestanya «Convocatòria».", help: "bolo-tab-convocatoria" },
-      { text: "Al costat de cada persona, prem ✓ (hi va) o ✕ (no hi pot anar).", help: "bolo-assistencia-resposta" },
+      { text: "Al costat de cada persona, prem ✓ (disponible) o ✕ (no disponible). El rellotge vol dir que encara no ha respost.", help: "bolo-assistencia-resposta" },
       ...SAVE_GIG,
     ],
   },
@@ -967,7 +967,7 @@ const MUSIC: HelpTask[] = [
     summary: "Quan et convoquen a un bolo o a un assaig, digues si hi seràs. Si no pots, pots proposar un suplent.",
     steps: [
       { text: "A la llista, a «Assistència», prem ✓ (hi seré) o ✕ (no hi seré).", help: "assistencia-llista" },
-      { text: "O obre el bolo i prem «Hi seré» o «No puc».", help: "assistencia-botons" },
+      { text: "O obre el bolo i prem «Disponible» o «No disponible».", help: "assistencia-botons" },
       { text: "Si no pots, tria un suplent del desplegable que surt." },
     ],
   },
