@@ -1,5 +1,5 @@
 // Els diners del bolo: què n'arriba a cadascú (a la pàgina i al connector de
-// Claude). Tot amb gent i imports inventats.
+// Claude) i qui hi pot apuntar despeses. Tot amb gent i imports inventats.
 import test, { before, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
 import { actAs, freshDb, load } from "./support/app.mjs";
@@ -14,6 +14,8 @@ const { default: ContactesPage } = await load("app/(artist)/artista/contactes/pa
 const { default: MaterialPage } = await load("app/(artist)/material/[bandId]/page.tsx");
 const { eventLine, eventFor } = await load("lib/mcp/access.ts");
 const { getProfile } = await load("lib/current-user.ts");
+const finance = await load("app/(app)/estadistiques/finance-actions.ts");
+const concerts = await load("app/(app)/concerts/actions.ts");
 
 // Imports que no es poden confondre amb cap altra xifra de la pàgina.
 const CAIXET = 73331, PREDETERMINAT = 61117, AGENCIA = 14447, DESPESA = 1973;
@@ -104,4 +106,32 @@ test("el connector de Claude segueix el mateix permís", async () => {
     assert.equal(line.fee, sees ? CAIXET : undefined, id);
     assert.equal("paid" in line, sees, id);
   }
+});
+
+const can = async (who, run) => { actAs(who); try { await run(); return true; } catch { return false; } };
+async function whoCan(run) { const out = []; for (const who of [...ALL, "gestor", "gestor2", "fora"]) if (await can(who, run)) out.push(who); return out.join(" "); }
+const moviment = (more) => ({ id: null, kind: "despesa", category: "Dietes", amount: 40, date: "2030-06-01", concertId: "c", member: "", fund: "", notes: "", paidBy: "grup", ...more });
+
+test("apuntar una despesa del bolo es pot fer amb el permís; la resta de diners, només admins", async () => {
+  assert.equal(await whoCan(() => finance.saveTransactionAction(moviment())), "admin economiques tecnica gestor");
+  assert.equal(await whoCan(() => finance.saveTransactionAction(moviment({ kind: "ingres" }))), "admin gestor");
+  assert.equal(await whoCan(() => finance.saveTransactionAction(moviment({ id: "t" }))), "admin gestor");
+  assert.equal(await whoCan(() => finance.saveTransactionAction(moviment({ concertId: null }))), "gestor gestor2");
+  assert.equal(await whoCan(() => finance.setTransactionAmountAction("t", 10)), "admin gestor");
+  assert.equal(await whoCan(() => finance.setTransactionPayerAction("t", "agencia")), "admin gestor");
+  assert.equal(await whoCan(() => concerts.savePayoutsAction("c", {})), "admin gestor");
+  assert.equal(await whoCan(() => concerts.setAgencyPctAction("c", 10)), "admin gestor");
+  assert.equal(await whoCan(() => concerts.setAgencyAssumesExpensesAction("c", true)), "admin gestor");
+  assert.equal(await whoCan(() => concerts.setConcertPaidAction("c", true)), "admin gestor");
+  await db.query("delete from transactions");
+  await db.query("insert into transactions (id, workspace_id, kind, category, amount, tdate, concert_id) values ('t', 'ws', 'despesa', 'Benzina', 5, '2030-06-01', 'c')");
+  assert.equal(await can("economiques", () => finance.deleteTransactionAction("t")), false);
+});
+
+test("una despesa apuntada amb el permís ha de tenir concepte i import", async () => {
+  actAs("economiques");
+  for (const bad of [{ amount: 0 }, { amount: -50 }, { amount: NaN }, { category: "  " }, { member: nom("res") }, { fund: "Gira" }]) await assert.rejects(finance.saveTransactionAction(moviment(bad)), undefined, JSON.stringify(bad));
+  const { id } = await finance.saveTransactionAction(moviment({ category: " Peatges " }));
+  const row = (await db.query("select * from transactions where id=$1", [id])).rows[0];
+  assert.deepEqual([row.kind, row.category, row.amount, row.concert_id, row.workspace_id, row.paid_by], ["despesa", "Peatges", 40, "c", "ws", "grup"]);
 });
