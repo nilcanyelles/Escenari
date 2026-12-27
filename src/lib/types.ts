@@ -8,6 +8,9 @@ export type MemberPerms = {
   // Accedeix a la llista de contactes de l'agència (full de ruta, informació
   // general del bolo, pàgina pròpia de Contactes) — vegeu memberPerms.
   contacts: boolean;
+  // «Dades econòmiques»: veu el caixet, les despeses i el repartiment sencer
+  // dels bolos, i hi pot apuntar despeses. Sense, només la seva part (money-for).
+  finances: boolean;
 };
 
 export type Person = { name: string; role: string; phone?: string; whatsapp?: string; email?: string; instruments?: string[]; perms?: Partial<MemberPerms> };
@@ -64,7 +67,6 @@ export type Band = {
   color1?: string;
   color2?: string;
   backups?: BackupPerson[];
-  showFees?: boolean;
   coverUrl?: string;
   // Proporció del logo (clau de LOGO_ASPECTS: "1:1", "4:3", "16:9", "3:1")
   // i punt focal de la portada (background-position, p. ex. "50% 30%") —

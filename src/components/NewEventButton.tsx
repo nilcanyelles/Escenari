@@ -99,7 +99,7 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
     });
     setBusy(false);
     setStep("closed");
-    if (created) openEvent(router, `${detailBase}/${created.id}`, created);
+    if (created) openEvent(router, `${detailBase}/${created.id}/editar`, created);
   }
 
   function openKinds() { setDate(defaultDate || todayStr); setStep("kind"); }

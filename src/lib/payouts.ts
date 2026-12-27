@@ -24,14 +24,13 @@ export function expensePayer(t: Transaction, legacyAgencyAssumes: boolean): Expe
 }
 export function splitExpenses(list: Transaction[], legacyAgencyAssumes: boolean): Record<ExpensePayer, number> {
   const out: Record<ExpensePayer, number> = { agencia: 0, grup: 0, ambdos: 0, altre: 0 };
-  list.forEach((t) => { out[expensePayer(t, legacyAgencyAssumes)] += t.amount; });
+  list.forEach((t) => { const p = expensePayer(t, legacyAgencyAssumes); out[p] = round2(out[p] + t.amount); });
   return out;
 }
 
 export type PayoutSummary = {
   amount: number;
   expenses: Record<ExpensePayer, number>;
-  expenseList: { id: string; label: string; amount: number; payer: ExpensePayer }[];
   totalExpenses: number;
   sharedNet: number;
   agencyPct: number;
@@ -64,6 +63,27 @@ export function shareOut(names: string[], pool: number, weights: Record<string, 
   return out;
 }
 
+// Els totals d'un bolo: el que se'n va en despeses i comissió, i el que queda per al grup.
+function totals(amount: number, expenses: Record<ExpensePayer, number>, agencyPct: number) {
+  const sharedNet = Math.max(0, round2(amount - expenses.ambdos)), agencyAmt = round2((agencyPct / 100) * sharedNet);
+  return {
+    totalExpenses: round2(expenses.agencia + expenses.grup + expenses.ambdos), sharedNet, agencyAmt, agencyNet: round2(agencyAmt - expenses.agencia),
+    bandPool: Math.max(0, round2(sharedNet - agencyAmt - expenses.grup)),
+  };
+}
+
+// El repartiment tornat a quadrar amb el que queda, amb les mateixes proporcions.
+export function rescale(m: Pick<PayoutSummary, "bandPool" | "agencyAmt" | "payouts">, names: string[]): Record<string, number> {
+  return { ...m.payouts, ...shareOut(names, m.bandPool, m.payouts), [AGENCY_PAYOUT_NAME]: m.agencyAmt };
+}
+
+// Com quedaria tot amb una despesa més (o una de menys, amb l'import en negatiu).
+export function withExpense(m: PayoutSummary, names: string[], payer: ExpensePayer, amount: number): PayoutSummary {
+  const expenses = { ...m.expenses, [payer]: Math.max(0, round2(m.expenses[payer] + amount)) };
+  const next = { ...m, expenses, ...totals(m.amount, expenses, m.agencyPct) };
+  return { ...next, payouts: next.bandPool === m.bandPool ? { ...m.payouts, [AGENCY_PAYOUT_NAME]: next.agencyAmt } : rescale(next, names) };
+}
+
 export function computePayouts(
   concert: Pick<Concert, "attendance" | "substitutes"> & { convocatoriaExcluded?: Record<string, boolean>; amount: number; payouts?: Record<string, number>; agencyPct?: number; agencyAssumesExpenses?: boolean },
   band: Band | null,
@@ -73,12 +93,7 @@ export function computePayouts(
   const legacy = concert.agencyAssumesExpenses !== false;
   const expenses = splitExpenses(expenseTxs, legacy);
   const amount = concert.amount || 0;
-  const totalExpenses = expenses.agencia + expenses.grup + expenses.ambdos;
-  const sharedNet = Math.max(0, amount - expenses.ambdos);
-  const agencyPct = concert.agencyPct ?? AGENCY_DEFAULT_PCT;
-  const agencyAmt = round2((agencyPct / 100) * sharedNet);
-  const agencyNet = round2(agencyAmt - expenses.agencia);
-  const bandPool = Math.max(0, sharedNet - agencyAmt - expenses.grup);
+  const agencyPct = concert.agencyPct ?? AGENCY_DEFAULT_PCT, sums = totals(amount, expenses, agencyPct), { agencyAmt, bandPool } = sums;
 
   const payouts: Record<string, number> = { ...(concert.payouts || {}) };
   const saved = Object.keys(payouts).some((k) => k !== AGENCY_PAYOUT_NAME);
@@ -88,10 +103,7 @@ export function computePayouts(
   }
   payouts[AGENCY_PAYOUT_NAME] = agencyAmt;
 
-  return {
-    amount, expenses, totalExpenses, sharedNet, agencyPct, agencyAmt, agencyNet, bandPool, payouts, saved,
-    expenseList: expenseTxs.map((t) => ({ id: t.id, label: t.category + (t.notes ? " — " + t.notes : ""), amount: t.amount, payer: expensePayer(t, legacy) })),
-  };
+  return { amount, expenses, agencyPct, ...sums, payouts, saved };
 }
 
 // El que li toca a una persona (pel nom, sense distingir accents), o null

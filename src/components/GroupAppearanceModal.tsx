@@ -5,12 +5,13 @@ import BandLogo from "@/components/BandLogo";
 import { useRouter } from "next/navigation";
 import type { Band } from "@/lib/types";
 import { bandPhotoDataUri } from "@/lib/tags";
-import { uploadBandImageAction, saveBandAppearanceAction, deleteBandAction } from "@/app/(app)/grup/actions";
+import { uploadBandImageAction, removeBandCoverAction, saveBandAppearanceAction, deleteBandAction } from "@/app/(app)/grup/actions";
 import { removeSimpleBackground } from "@/lib/image-bg-remove";
 import { LOGO_ASPECTS, logoRatio } from "@/lib/logo";
 import ImageCropModal from "@/components/ImageCropModal";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import DeleteButton from "@/components/DeleteButton";
+import Icon from "@/components/Icon";
 
 function CameraIcon() {
   return (
@@ -46,6 +47,9 @@ export default function GroupAppearanceModal({ band, canDelete = false, onClose 
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
   const [uploading, setUploading] = useState<string | null>(null);
+  // Treure la portada: preguntant-ho, perquè la foto s'esborra del tot.
+  const [coverOut, setCoverOut] = useState<"" | "ask" | "busy" | "done">("");
+  const [coverError, setCoverError] = useState("");
   const [saving, setSaving] = useState(false);
   const [logoAspect, setLogoAspect] = useState(band.logoAspect || "1:1");
   const [aspectOpen, setAspectOpen] = useState(false);
@@ -65,7 +69,7 @@ export default function GroupAppearanceModal({ band, canDelete = false, onClose 
   const [coverNat, setCoverNat] = useState<{ w: number; h: number } | null>(null);
   const coverDrag = useRef<{ x: number; y: number; px: number; py: number; moved: boolean } | null>(null);
 
-  const coverSrc = coverPreview || band.coverUrl || "";
+  const coverSrc = coverPreview || (coverOut === "done" ? "" : band.coverUrl) || "";
   useEffect(() => {
     if (!coverSrc) { setCoverNat(null); return; }
     const img = new Image();
@@ -87,10 +91,20 @@ export default function GroupAppearanceModal({ band, canDelete = false, onClose 
     if (!res.ok) alert(res.error);
     else {
       const preview = URL.createObjectURL(finalFile);
-      if (kind === "logo") setLogoPreview(preview); else { setCoverPreview(preview); setCoverPos("50% 50%"); }
+      if (kind === "logo") setLogoPreview(preview); else { setCoverPreview(preview); setCoverPos("50% 50%"); setCoverOut(""); }
     }
     router.refresh();
     setUploading(null);
+  }
+
+  async function removeCover() {
+    setCoverOut("busy");
+    const res = await removeBandCoverAction(band.id).catch(() => ({ ok: false, error: "" }));
+    if (!res.ok) { setCoverError(res.error || "No s'ha pogut eliminar. Torna-ho a provar."); setCoverOut("ask"); return; }
+    setCoverPreview(null);
+    setCoverPos("50% 50%");
+    setCoverOut("done");
+    router.refresh();
   }
 
   async function onCropped(blob: Blob) {
@@ -179,6 +193,14 @@ export default function GroupAppearanceModal({ band, canDelete = false, onClose 
               onPointerDown={onCoverPointerDown} onPointerMove={onCoverPointerMove} onPointerUp={onCoverPointerUp} onPointerCancel={onCoverPointerUp}
             >
               {coverSrc && <span className="ga-cover-pos-hint">Arrossega per enquadrar</span>}
+              {coverSrc && (
+                <button
+                  type="button" className="ga-cover-out" data-help="grup-portada-treu" disabled={!!uploading}
+                  aria-label="Elimina la foto de fons" title="Elimina la foto de fons"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => { e.stopPropagation(); setCoverError(""); setCoverOut("ask"); }}
+                ><Icon name="trash" size={17} /></button>
+              )}
               <button
                 type="button" className="ga-cover-hint" data-help="grup-portada"
                 onPointerDown={(e) => e.stopPropagation()}
@@ -253,6 +275,17 @@ export default function GroupAppearanceModal({ band, canDelete = false, onClose 
           file={cropFile} aspect={logoRatio(logoAspect)}
           title={`Retalla el logo (${LOGO_ASPECTS.find((a) => a.key === logoAspect)?.label || logoAspect})`}
           onCancel={() => setCropFile(null)} onDone={onCropped}
+        />
+      )}
+      {(coverOut === "ask" || coverOut === "busy") && (
+        <ConfirmDialog
+          title="Vols eliminar la foto de fons?"
+          message={<>
+            La foto s&apos;esborrarà del tot i l&apos;inici del grup sortirà amb els colors del grup.
+            {coverError && <div className="fin-neg" role="alert" style={{ fontSize: 13, marginTop: 8 }}>{coverError}</div>}
+          </>}
+          confirmLabel="Elimina la foto" busy={coverOut === "busy"}
+          onCancel={() => setCoverOut("")} onConfirm={removeCover}
         />
       )}
       {deleteOpen && (

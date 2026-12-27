@@ -1,14 +1,6 @@
 import type { ReactNode } from "react";
+import { KINDS as KIND } from "@/lib/event-screen";
 import { capitalize, formatDateWeekdayAbbr, statusColors } from "@/lib/format";
-
-// Els mateixos noms i colors que KIND_META (CalendariView), sense carregar aquell component.
-const KIND: Record<string, { label: string; color: string }> = {
-  bolo: { label: "Bolo", color: "oklch(var(--tag-l) 0.16 290)" },
-  assaig: { label: "Assaig", color: "oklch(var(--tag-l) 0.15 155)" },
-  reunio: { label: "Reunió", color: "oklch(var(--tag-l) 0.14 70)" },
-  altre: { label: "Altre", color: "oklch(var(--tag-l) 0.12 230)" },
-  premsa: { label: "Premsa", color: "oklch(var(--tag-l) 0.16 10)" },
-};
 
 // La capçalera d'un esdeveniment: població, grup, data i, a sota, el títol. La
 // mateixa a la fitxa (de gestor i de músic), mentre es carrega i en desplegar

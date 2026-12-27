@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
 import { coverFocus, coverMotion, coverRoom, coverY, type CoverStep } from "@/lib/cover";
 
 // La foto de portada de l'Inici del grup. Es veu retallada, com l'han enquadrat,
@@ -9,7 +10,6 @@ import { coverFocus, coverMotion, coverRoom, coverY, type CoverStep } from "@/li
 // més llarga (--open) i la pàgina s'obre ja baixada aquest tros. Per sota del nom
 // la foto continua, cada cop més fluixa, fins al final de la fitxa d'Equip (--tail).
 
-const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 const ratios = new Map<string, number>(); // la forma de cada foto ja vista
 
 /** L'alçada de la capçalera de l'app que es vegi (la del mòbil o la de l'escriptori). */
@@ -114,6 +114,23 @@ export default function GroupCover({ src, pos }: { src: string; pos?: string }) 
       page.style.minHeight = "";
     };
   }, [src, pos, loaded]);
+
+  // Si s'elimina la foto sense sortir de l'Inici, la capçalera torna a la mida
+  // de sempre i la vista es queda on era.
+  const here = useRef(false);
+  useIsomorphicLayoutEffect(() => {
+    const hero = cover.current!.parentElement!;
+    here.current = true;
+    return () => {
+      here.current = false;
+      const open = opened.current, y = window.scrollY;
+      queueMicrotask(() => {
+        if (here.current || !hero.isConnected) return;
+        hero.style.removeProperty("--open");
+        if (open) window.scrollTo(0, Math.max(0, y - open));
+      });
+    };
+  }, []);
 
   return (
     <div ref={cover} className="gr-cover">

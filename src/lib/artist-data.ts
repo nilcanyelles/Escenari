@@ -1,8 +1,8 @@
 import { riderIdsOf } from "@/lib/rider-ids";
 import { db } from "./db";
-import { normalizeContact, type Person } from "./types";
-import { normalize } from "./text";
-import { memberPerms } from "./perms";
+import { normalizeContact, type MemberPerms } from "./types";
+import { memberPerms, permsIn } from "./perms";
+import { bandFor, concertFor } from "./money-for";
 
 export type ArtistBand = {
   id: string;
@@ -13,26 +13,6 @@ export type ArtistBand = {
   color2: string;
   memberCount: number;
   memberName: string;
-};
-
-export type ArtistGig = {
-  id: string;
-  date: string;
-  time: string;
-  venue: string;
-  city: string;
-  festaEntitat: string;
-  status: "confirmat" | "pendent" | "cancel·lat";
-  bandId: string;
-  bandName: string;
-  bandLogo: string;
-  color1: string;
-  color2: string;
-  myAttendance: "yes" | "no" | null;
-  mySubstitute: string;
-  myNoSubstitute: boolean;
-  bandBackups: { name: string; instruments: string[] }[];
-  amount: number | null; // només si el gestor ha activat "els membres veuen el caixet"
 };
 
 export type PendingInvitation = {
@@ -75,54 +55,15 @@ export async function getArtistBands(clerkUserId: string): Promise<ArtistBand[]>
   }));
 }
 
-export async function getArtistGigs(clerkUserId: string): Promise<ArtistGig[]> {
-  const { rows } = await db().query(
-    `select c.id, c.date, c.time, c.venue, c.city, c.festa_entitat, c.status,
-            c.attendance, c.substitutes, c.no_substitute, c.amount, c.kind, c.invited, bm.member_name,
-            b.id as band_id, b.name as band_name, b.logo, b.color1, b.color2, b.backups, b.show_fees
-     from concerts c
-     join band_members bm on bm.band_id = c.band_id and bm.clerk_user_id = $1
-     join bands b on b.id = c.band_id
-     where c.status <> 'cancel·lat'
-       and ((coalesce(c.kind, 'bolo') = 'bolo' and coalesce((c.convocatoria_excluded->>bm.member_name)::boolean, false) = false)
-            or jsonb_array_length(coalesce(c.invited, '[]'::jsonb)) = 0
-            or c.invited ? bm.member_name)
-     order by c.date, c.time`,
-    [clerkUserId]
-  );
-  return rows.map((r) => {
-    const att = (r.attendance || {})[r.member_name];
-    return {
-      id: r.id,
-      date: toDateStr(r.date),
-      time: r.time,
-      venue: r.venue,
-      city: r.city,
-      festaEntitat: r.festa_entitat,
-      status: r.status,
-      bandId: r.band_id,
-      bandName: r.band_name,
-      bandLogo: r.logo,
-      color1: r.color1,
-      color2: r.color2,
-      myAttendance: att === "yes" || att === "no" ? att : null,
-      mySubstitute: (r.substitutes || {})[r.member_name] || "",
-      myNoSubstitute: !!(r.no_substitute || {})[r.member_name],
-      bandBackups: (r.backups || []).map((b: { name?: string; instruments?: string[] }) => ({ name: b.name || "", instruments: b.instruments || [] })),
-      amount: r.show_fees ? r.amount : null,
-    };
-  });
-}
-
 // Grups complets (forma Band) on l'usuari és membre — per reutilitzar les
 // vistes del gestor (calendari, grup, concerts) dins l'àrea d'artista.
 export async function getArtistBandsFull(clerkUserId: string): Promise<import("./types").Band[]> {
   const { rows } = await db().query(
-    `select b.* from band_members bm join bands b on b.id = bm.band_id
+    `select b.*, bm.member_name from band_members bm join bands b on b.id = bm.band_id
      where bm.clerk_user_id = $1 order by b.name`,
     [clerkUserId]
   );
-  return rows.map((r) => ({
+  return rows.map((r) => bandFor({
     id: r.id,
     name: r.name,
     city: r.city,
@@ -138,7 +79,6 @@ export async function getArtistBandsFull(clerkUserId: string): Promise<import(".
     color1: r.color1,
     color2: r.color2,
     backups: r.backups || [],
-    showFees: !!r.show_fees,
     coverUrl: r.cover_url || "",
     logoAspect: r.logo_aspect || "1:1",
     coverPos: r.cover_pos || "50% 50%",
@@ -149,43 +89,37 @@ export async function getArtistBandsFull(clerkUserId: string): Promise<import(".
     bio: r.bio || "",
     vehicles: r.vehicles || [],
     defaultRouteSheet: r.default_route_sheet || null,
-  }));
+  }, permsIn(r, r.member_name)));
 }
 
 // Concerts complets (forma Concert) dels grups on l'usuari és membre, per a
-// les vistes de calendari i llistat de l'àrea d'artista. Amaga els diners:
-// amount es posa a 0 tret que el grup mostri caixets, i respecta els convidats
+// les vistes de calendari i llistat de l'àrea d'artista. De diners només n'hi
+// van els que cadascú pot veure (vegeu concertFor), i respecta els convidats
 // dels esdeveniments que no són bolos.
 // "monthsBack": vegeu getConcerts a data.ts — mateix estalvi per a la
 // pestanya "Concerts" del músic, sense tocar la resta de pantalles que
 // segueixen fent servir aquesta mateixa funció sense l'opció (calendari,
 // estadístiques...).
-export async function getArtistConcertsFull(clerkUserId: string, opts?: { monthsBack?: number }): Promise<import("./types").Concert[]> {
-  // Grups on té el permís "Veure tots els esdeveniments": hi veu també els
-  // bolos, assajos, reunions i altres als quals no estigui convocat
-  // (bypass del filtre de convocatòria de sota).
+// "id": només aquest esdeveniment, si el pot veure.
+export async function getArtistConcertsFull(clerkUserId: string, opts?: { monthsBack?: number; id?: string }): Promise<import("./types").Concert[]> {
+  // El que pot fer a cadascun dels seus grups. On té "Veure tots els
+  // esdeveniments" hi veu també aquells als quals no està convocat (se salta
+  // el filtre de convocatòria de sota).
   const links = (await db().query(
     "select band_id, member_name from band_members where clerk_user_id=$1", [clerkUserId]
   )).rows;
-  let bypassBandIds: string[] = [];
+  const perms = new Map<string, MemberPerms>();
   if (links.length) {
     const bandRows = (await db().query(
       "select id, members, crew from bands where id = any($1::text[])",
       [links.map((l) => l.band_id)]
     )).rows;
-    bypassBandIds = bandRows
-      .filter((b) => {
-        const link = links.find((l) => l.band_id === b.id);
-        if (!link) return false;
-        const people: Person[] = [...(b.members || []), ...(b.crew || [])];
-        const me = people.find((p) => normalize(p.name) === normalize(link.member_name)) || null;
-        return memberPerms(me).seeAllEvents;
-      })
-      .map((b) => b.id);
+    bandRows.forEach((b) => perms.set(b.id, permsIn(b, links.find((l) => l.band_id === b.id)!.member_name)));
   }
+  const bypassBandIds = [...perms].filter(([, can]) => can.seeAllEvents).map(([id]) => id);
 
   const { rows } = await db().query(
-    `select c.*, b.show_fees, bm.member_name
+    `select c.*, bm.member_name
      from concerts c
      join band_members bm on bm.band_id = c.band_id and bm.clerk_user_id = $1
      join bands b on b.id = c.band_id
@@ -201,10 +135,11 @@ export async function getArtistConcertsFull(clerkUserId: string, opts?: { months
             or c.band_id = any($3::text[])
             )
        and ($2::int is null or c.date >= (current_date - ($2 || ' months')::interval))
+       and ($4::text is null or c.id = $4)
      order by c.date desc`,
-    [clerkUserId, opts?.monthsBack ?? null, bypassBandIds]
+    [clerkUserId, opts?.monthsBack ?? null, bypassBandIds, opts?.id ?? null]
   );
-  return rows.map((r) => ({
+  return rows.map((r) => concertFor({
     id: r.id,
     date: toDateStr(r.date),
     time: r.time,
@@ -218,7 +153,7 @@ export async function getArtistConcertsFull(clerkUserId: string, opts?: { months
     tags: r.tags,
     status: r.status,
     paid: !!r.paid,
-    amount: r.show_fees ? r.amount : 0,
+    amount: r.amount,
     attendance: r.attendance,
     substitutes: r.substitutes,
     substituteConfirmed: r.substitute_confirmed || {},
@@ -240,7 +175,7 @@ export async function getArtistConcertsFull(clerkUserId: string, opts?: { months
     announceAfter: r.announce_after || "",
     ticketType: r.ticket_type === "pagament" ? "pagament" : r.ticket_type === "gratuit" ? "gratuit" : "",
     invited: r.invited || [],
-  }));
+  }, perms.get(r.band_id) || memberPerms(null), r.member_name));
 }
 
 // Token del feed iCal personal de l'usuari.

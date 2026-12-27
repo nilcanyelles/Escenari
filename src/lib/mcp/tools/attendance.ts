@@ -9,7 +9,7 @@ import * as z from "zod";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { db } from "../../db";
 import { getUnavailability } from "../../unavailability";
-import { saveConcertAction } from "@/app/(app)/concerts/actions";
+import { setPersonCallupAction } from "@/app/(app)/concerts/actions";
 import { createUnavailabilityAction, deleteUnavailabilityAction, setMyAttendanceAction } from "@/app/(artist)/actions";
 import { isHhMm, localToday, matchName } from "../core";
 import {
@@ -103,7 +103,7 @@ function register(server: McpServer): void {
 
   server.registerTool("set_attendance", {
     title: "Set someone's attendance",
-    description: "For the manager or a group Admin: set one person's answer to an event (yes, no, maybe, pending) and/or who " +
+    description: "For the manager, a group Admin or whoever may edit the group's events: set one person's answer to an event (yes, no, maybe, pending) and/or who " +
       "substitutes them and whether that substitute confirmed.",
     inputSchema: attendanceArgs,
     annotations: WRITE_SET,
@@ -116,10 +116,10 @@ function register(server: McpServer): void {
       const warnings: string[] = [];
       const unresolved: Issue[] = [];
       const ambiguous: Issue[] = [];
-      if (!can.editGig(g)) {
+      if (!can.editEvents(g)) {
         return {
           preview: { event: eventLine(e, g) }, payload: null as never,
-          errors: [`Setting other people's attendance in ${g.name} needs the manager or the group's Admin permission.`],
+          errors: [`Setting other people's attendance in ${g.name} needs the manager or the group's permission to edit events.`],
         };
       }
       if (a.answer === undefined && a.substitute === undefined && a.substitute_confirmed === undefined) {
@@ -144,14 +144,13 @@ function register(server: McpServer): void {
       const attendance = { ...e.attendance };
       const substitutes = { ...e.substitutes };
       const substituteConfirmed = { ...e.substituteConfirmed };
-      const noSubstitute = { ...e.noSubstitute };
       if (person) {
         if (a.answer === "pending") delete attendance[person];
         else if (a.answer) attendance[person] = ANSWER_TO_APP[a.answer];
         // Com setMyAttendanceAction: un "sí" treu el suplent que hi hagués.
-        if (a.answer === "yes") { delete substitutes[person]; delete noSubstitute[person]; delete substituteConfirmed[person]; }
+        if (a.answer === "yes") { delete substitutes[person]; delete substituteConfirmed[person]; }
         if (substitute !== undefined) {
-          if (substitute) { substitutes[person] = substitute; delete noSubstitute[person]; }
+          if (substitute) { if (substitute !== substitutes[person]) delete substituteConfirmed[person]; substitutes[person] = substitute; }
           else { delete substitutes[person]; delete substituteConfirmed[person]; }
         }
         if (a.substitute_confirmed !== undefined) {
@@ -169,19 +168,15 @@ function register(server: McpServer): void {
       if (person && JSON.stringify(before) === JSON.stringify(after)) errors.push(`Nothing would change for ${person}.`);
       return {
         preview: { event: eventLine(e, g), person, before, after },
-        payload: { e, g, attendance, substitutes, substituteConfirmed, noSubstitute, person },
+        payload: { e, g, person, change: {
+          ...(a.answer ? { answer: a.answer === "pending" ? null : ANSWER_TO_APP[a.answer] } : {}),
+          ...(substitute !== undefined ? { substitute } : {}), ...(a.substitute_confirmed !== undefined ? { confirmed: a.substitute_confirmed } : {}),
+        } },
         unresolved, ambiguous, errors, warnings,
       };
     },
-    commit: async ({ e, g, attendance, substitutes, substituteConfirmed, noSubstitute, person }) => {
-      // saveConcertAction ho desa tot: la fila tal com és, amb només l'assistència d'aquesta persona canviada.
-      await callAction(() => saveConcertAction({
-        id: e.id, bandId: e.bandId, bandName: g.name, date: e.date, time: e.time, exactTime: e.exactTime,
-        venue: e.venue, city: e.city, address: e.address, festaEntitat: e.title, amount: e.amount, status: e.status,
-        attendance, substitutes, substituteConfirmed, noSubstitute, convocatoriaExcluded: e.convocatoriaExcluded,
-        formationId: e.formationId, formationAssignments: e.formationAssignments, contact: e.contact,
-        canAnnounce: e.canAnnounce, announceAfter: e.announceAfter, ticketType: e.ticketType, skipDefaults: true,
-      }));
+    commit: async ({ e, g, person, change }) => {
+      await callAction(() => setPersonCallupAction(e.id, person!, change));
       return { sentence: `${person}'s attendance for ${g.name} on ${e.date} updated.`, data: { status: "updated", event_id: e.id, person } };
     },
   })));
@@ -270,7 +265,7 @@ function register(server: McpServer): void {
 export const attendance: ToolDomain = {
   name: "attendance",
   instructions:
-    "Answers are yes, no, maybe or pending. A musician answers for themselves with set_my_attendance; the manager or a group " +
-    "Admin sets anyone's with set_attendance. Unavailable days are personal (all of the user's groups).",
+    "Answers are yes, no, maybe or pending. A musician answers for themselves with set_my_attendance; the manager, a group " +
+    "Admin or whoever may edit its events sets anyone's with set_attendance. Unavailable days are personal (all of the user's groups).",
   register,
 };

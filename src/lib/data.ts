@@ -36,7 +36,6 @@ export async function getBands(workspaceId: string): Promise<Band[]> {
     color1: r.color1,
     color2: r.color2,
     backups: r.backups || [],
-    showFees: !!r.show_fees,
     coverUrl: r.cover_url || "",
     logoAspect: r.logo_aspect || "1:1",
     coverPos: r.cover_pos || "50% 50%",

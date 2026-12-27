@@ -9,13 +9,15 @@ import { setLeaveGuard, clearLeaveGuard } from "@/lib/leave-guard";
 import { useRouter } from "next/navigation";
 import Dropdown from "@/components/Dropdown";
 import { CONCERT_TABS } from "@/lib/event-preview";
+import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
 import type { Band, Concert, CompanyInfo, ClientDetails, Contact, Formation } from "@/lib/types";
-import { formatCurrency, formatDate, formatDateFull, capitalize, statusColors, pad2 } from "@/lib/format";
+import { formatCurrency, formatDate, formatDateFull, capitalize, statusColors, pad2, unavailText } from "@/lib/format";
 import { bandColor, personPhotoDataUri, instrumentsFor, splitInstruments } from "@/lib/tags";
 import { instrumentIconKey } from "@/lib/instruments";
 import { InstrumentIcon } from "@/components/InstrumentPicker";
 import FormationEditor from "@/components/FormationEditor";
 import FormationCallup from "@/components/FormationCallup";
+import FormationSelect from "@/components/FormationSelect";
 import { InfoButton, type InfoRow } from "@/components/ShareBits";
 import { normalizeRouteSheet, rsCompletionPercent, rsSectionChecks, venuePointOf, type RouteSheet, type RouteSheetDefaults, type VenuePoint } from "@/lib/route-sheet";
 import { normalize } from "@/lib/text";
@@ -34,9 +36,9 @@ import ConvocatoriaShare from "@/components/ConvocatoriaShare";
 import { publishBackupRequestAction, setBackupRequestStatusAction } from "@/app/(app)/grup/actions";
 import { calledPeople, callupCount, excludedAfterFormation, excludedNames, leftOut, markedOf, playsAt } from "@/lib/callup";
 import { shareOut } from "@/lib/payouts";
-import { feeParts, feePercent } from "@/lib/fee-chart";
-import { numberText } from "@/lib/number-text";
-import { EXPENSE_PAYER_LABELS, type Transaction, type ExpensePayer } from "@/lib/finance";
+import { AGENCY_COLOR, EXPENSES_COLOR, LEFT_COLOR, payoutColor, feeParts, feePercent } from "@/lib/fee-chart";
+import { numberOf, numberText } from "@/lib/number-text";
+import { EXPENSE_PAYER_HINTS, EXPENSE_PAYER_LABELS, type Transaction, type ExpensePayer } from "@/lib/finance";
 import { saveTransactionAction, setTransactionAmountAction, deleteTransactionAction, setTransactionPayerAction } from "@/app/(app)/estadistiques/finance-actions";
 import TripsPanel from "@/components/TripsPanel";
 import RouteSheetEditor from "@/components/RouteSheetEditor";
@@ -149,9 +151,6 @@ const AGENCY_DEFAULT_PCT = 20;
 // Gràfic del repartiment: l'anell sencer és el caixet. Hi ha un tros per persona
 // i, en tons neutres, les despeses, la comissió de l'agència i el que quedi per
 // repartir. En passar-hi per sobre en diu el nom, l'import i el percentatge.
-const AGENCY_COLOR = "oklch(var(--agency-l) 0.02 280)"; // neutre: no es confon amb cap persona
-const EXPENSES_COLOR = "oklch(var(--expenses-l) 0.02 280)", LEFT_COLOR = "oklch(var(--left-l) 0.015 280)";
-const payoutColor = (i: number) => `oklch(0.7 0.14 ${(i * 47 + 250) % 360})`;
 function PayoutDonut({ segments, total, fee }: { segments: { color: string; amount: number; label: string }[]; total: number; fee: number }) {
   const r = 42, c = 2 * Math.PI * r;
   let offset = 0;
@@ -172,38 +171,6 @@ function PayoutDonut({ segments, total, fee }: { segments: { color: string; amou
         );
       })}
     </svg>
-  );
-}
-// Desplegable propi (no un <select> natiu) perquè el menú surti sempre just
-// a sota de la casella i amb la seva mateixa amplada — el navegador decideix
-// això tot sol en un <select> natiu i no es pot forçar amb CSS.
-function FormationSelect({ value, formations, onChange, onNew }: { value: string; formations: Formation[]; onChange: (id: string) => void; onNew?: () => void }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    function onDocClick(e: MouseEvent) { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); }
-    document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
-  }, []);
-  const current = formations.find((f) => f.id === value);
-  return (
-    <div ref={ref} className="cd-dropdown">
-      <button type="button" className="field-input form-field cd-dropdown-trigger" onClick={() => setOpen((v) => !v)}>
-        <span>{current ? (current.preferred ? "★ " : "") + current.name : "Sense formació (convocatòria lliure)"}</span>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-      </button>
-      {open && (
-        <div className="cd-dropdown-menu">
-          <button type="button" className="cd-dropdown-item" onClick={() => { onChange(""); setOpen(false); }}>Sense formació (convocatòria lliure)</button>
-          {formations.map((f) => (
-            <button key={f.id} type="button" className="cd-dropdown-item" onClick={() => { onChange(f.id); setOpen(false); }}>
-              {f.preferred ? "★ " : ""}{f.name}
-            </button>
-          ))}
-          {onNew && <button type="button" className="cd-dropdown-item new" onClick={() => { setOpen(false); onNew(); }}><Icon name="plus" size={15} />Nova formació</button>}
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -322,7 +289,12 @@ export default function ConcertDetailView({
     if (created > 0) router.refresh();
   }
   const [rsPreviewOpen, setRsPreviewOpen] = useState(false);
-  const [tab, setTab] = useState<"info" | "assistencia" | "ruta" | "viatges" | "facturacio">("info");
+  const [tab, setTab] = useState<(typeof CONCERT_TABS)[number][0]>("info");
+  // «…/editar#ruta» l'obre per aquella pestanya.
+  useIsomorphicLayoutEffect(() => {
+    const asked = CONCERT_TABS.find(([k]) => k === window.location.hash.slice(1));
+    if (asked) setTab(asked[0]);
+  }, []);
   // Res no es desa sol: cada canvi (informació, assistència, convocatòria,
   // suplents) només queda apuntat aquí fins que es clica "Guarda" — vegeu
   // schedulePersist/saveNow.
@@ -391,9 +363,9 @@ export default function ConcertDetailView({
     .map((t) => (expenseAmounts[t.id] === undefined ? t : { ...t, amount: expenseAmounts[t.id] }));
   const expenseSplit = splitExpenses(visibleExpenseList, agencyAssumesExpenses);
   // Cost real del bolo: tot menys el que paga algú altre.
-  const totalExpenses = expenseSplit.agencia + expenseSplit.grup + expenseSplit.ambdos;
+  const totalExpenses = round2(expenseSplit.agencia + expenseSplit.grup + expenseSplit.ambdos);
   async function addExpense() {
-    const amount = parseInt(expenseForm.amount, 10) || 0;
+    const amount = numberOf(expenseForm.amount);
     if (!amount || !expenseForm.title.trim()) return;
     setExpenseSaving(true);
     await saveTransactionAction({
@@ -824,7 +796,7 @@ export default function ConcertDetailView({
   // compartides ("agència i grup"). Les que paga l'agència surten de la
   // seva comissió; les que paga el grup, del que es reparteixen músics i
   // crew; les d'altres no compten enlloc.
-  const sharedNet = Math.max(0, amountNum - expenseSplit.ambdos);
+  const sharedNet = Math.max(0, round2(amountNum - expenseSplit.ambdos));
   // L'import de l'agència sempre es deriva del seu % (fix) i la base
   // vigent — mai a l'inrevés. Si canvien les despeses o el caixet, el %
   // no es toca; només varia aquest import.
@@ -853,7 +825,7 @@ export default function ConcertDetailView({
   // sempre sumen 100% entre ells mateixos, no es dilueixen amb el de
   // l'agència.
   const bandNames = bandPersonInfo.order;
-  const bandPool = Math.max(0, sharedNet - agencyAmt - expenseSplit.grup);
+  const bandPool = Math.max(0, round2(sharedNet - agencyAmt - expenseSplit.grup));
   const namesKey = bandNames.join("\n");
   const prevNamesRef = useRef(namesKey);
   // El pes de cadascú, també el dels que ara són fora: si tornen a la
@@ -1155,6 +1127,7 @@ export default function ConcertDetailView({
     return (
       <div key={name} className={"cd-att-row cv-row" + (excluded ? " att-excluded" : "")}>
         <img className="member-photo backup-photo" src={photo ? `/api/file/${photo}` : personPhotoDataUri(name)} alt="" />
+        {!excluded && att !== "yes" && att !== "no" && <span className="sr-only">Pendent de respondre</span>}
         <span className="cv-name">
           <span className="cd-wide-only">{name}</span><span className="cd-narrow-only">{callupName(name)}</span>
           {linked && <VerifiedTick size={13} title={`Usuari d'Escenari: ${linked.email} — pot confirmar des de la seva app`} />}
@@ -1162,7 +1135,7 @@ export default function ConcertDetailView({
         </span>
         {line}
         {!excluded && unavailByMember[name] && (
-          <div className="cd-att-unavail-warning">Marcat com a no disponible: &quot;{unavailByMember[name]}&quot;</div>
+          <div className="cd-att-unavail-warning">{unavailText(unavailByMember[name])}</div>
         )}
         <button type="button" className="cv-open" aria-haspopup="dialog" aria-label={[name, about, "més opcions"].filter(Boolean).join(", ")} onClick={() => setPersonOpen(name)} />
         {excluded ? (
@@ -1171,7 +1144,7 @@ export default function ConcertDetailView({
           </button>
         ) : (
           <div className="cd-att-tc" role="group" aria-label={`Resposta de ${name}`} data-help="bolo-assistencia-resposta">
-            <TickCrossButtons value={att === "yes" ? true : att === "no" ? false : undefined} onChange={(v) => setAttendanceFor(name, v === true ? "yes" : v === false ? "no" : null)} />
+            <TickCrossButtons yes="Disponible" no="No disponible" value={att === "yes" ? true : att === "no" ? false : undefined} onChange={(v) => setAttendanceFor(name, v === true ? "yes" : v === false ? "no" : null)} />
           </div>
         )}
       </div>
@@ -1538,7 +1511,7 @@ export default function ConcertDetailView({
                       </span>
                     </div>
                     <label className={"cd-split-num" + (payer === "altre" ? " t-dim" : "")}>
-                      <NumberField className="field-input cd-payout-input" title="Canvia l'import" aria-label={`Import de ${t.category}`}
+                      <NumberField decimals={2} className="field-input cd-payout-input" title="Canvia l'import" aria-label={`Import de ${t.category}`}
                         value={t.amount} onFocus={(e) => e.target.select()} onCommit={(v) => commitExpenseAmount(t, v)} />
                       <span>€</span>
                     </label>
@@ -1557,7 +1530,7 @@ export default function ConcertDetailView({
               <datalist id="cd-expense-kinds">{["Peatges", "Gasolina", "Dietes", "Lloguer", "Hotel"].map((k) => <option key={k} value={k} />)}</datalist>
             </label>
             <label className="cd-f" data-help="despesa-import"><span className="cd-flabel">Import (€)</span>
-              <NumberField className="field-input cd-payout-input" placeholder="0" value={expenseForm.amount} onChange={(_, amount) => setExpenseForm({ ...expenseForm, amount })} />
+              <NumberField decimals={2} className="field-input cd-payout-input" placeholder="0" value={expenseForm.amount} onChange={(_, amount) => setExpenseForm({ ...expenseForm, amount })} />
             </label>
             <div className="cd-f cd-exp-who" data-help="despesa-qui"><span className="cd-flabel">Qui ho paga</span>
               <div className="cd-seg" role="group" aria-label="Qui ho paga">
@@ -1566,18 +1539,13 @@ export default function ConcertDetailView({
                 ))}
               </div>
             </div>
-            <button type="button" className="btn-save cd-exp-add" disabled={expenseSaving || !expenseForm.title.trim() || !(parseInt(expenseForm.amount, 10) || 0)} onClick={addExpense} data-help="despesa-afegeix">Afegeix la despesa</button>
+            <button type="button" className="btn-save cd-exp-add" disabled={expenseSaving || !expenseForm.title.trim() || !numberOf(expenseForm.amount)} onClick={addExpense} data-help="despesa-afegeix">Afegeix la despesa</button>
             {expenseForm.payer === "altre" && (
               <label className="cd-f cd-exp-third"><span className="cd-flabel">Qui és (opcional)</span>
                 <input type="text" className="field-input" placeholder="Promotor, sala…" value={expenseForm.thirdPartyName} onChange={(e) => setExpenseForm({ ...expenseForm, thirdPartyName: e.target.value })} />
               </label>
             )}
-            <div className="cd-exp-hint">{{
-              agencia: "Es descompta de la comissió de l'agència.",
-              grup: "Es descompta del que es reparteixen músics i crew.",
-              ambdos: "Es descompta del caixet abans de repartir res.",
-              altre: "La paga algú altre i no compta al repartiment.",
-            }[expenseForm.payer]}</div>
+            <div className="cd-exp-hint">{EXPENSE_PAYER_HINTS[expenseForm.payer]}</div>
           </div>
         </section>
 
@@ -1630,7 +1598,7 @@ export default function ConcertDetailView({
                   {splitRow("Per repartir", { color: LEFT_COLOR, amount: parts.left, pct: splitPct(parts.left), picture: splitIcon("users") })}
                 </div>
               )}
-              {bandNames.length === 0 && <div className="t-dim">Encara no hi ha ningú per repartir: marca qui hi va a Convocatòria.</div>}
+              {bandNames.length === 0 && <div className="t-dim">Encara no hi ha ningú per repartir: marca qui està disponible a Convocatòria.</div>}
             </div>
             <div className="cd-split-tools">
               <button type="button" className="btn-outline cd-split-btn" disabled={!bandNames.length || !bandPool} onClick={equalSplit} data-help="repartiment-iguals">A parts iguals</button>

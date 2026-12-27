@@ -8,6 +8,10 @@ export type ExpensePayer = "agencia" | "grup" | "ambdos" | "altre";
 export const EXPENSE_PAYER_LABELS: Record<ExpensePayer, string> = {
   agencia: "Agència", grup: "Grup", ambdos: "Agència i grup", altre: "Tercers",
 };
+export const EXPENSE_PAYER_HINTS: Record<ExpensePayer, string> = {
+  agencia: "Es descompta de la comissió de l'agència.", grup: "Es descompta del que es reparteixen músics i crew.",
+  ambdos: "Es descompta del caixet abans de repartir res.", altre: "La paga algú altre i no compta al repartiment.",
+};
 
 export type Transaction = {
   id: string;
@@ -24,6 +28,7 @@ export type Transaction = {
   paidBy?: ExpensePayer | "";
   // Nom opcional del tercer quan paidBy==="altre" (promotor, sala…).
   payerThirdParty?: string;
+  createdBy?: string; // el compte de qui l'ha apuntada, si se sap
 };
 
 export const INCOME_CATEGORIES = ["Caixet", "Propines", "Marxandatge", "Subvenció", "Altres ingressos"];
@@ -37,16 +42,21 @@ function toDateStr(d: Date | string): string {
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 }
 
-export async function getTransactions(workspaceId: string): Promise<Transaction[]> {
+export async function getTransactions(workspaceId: string, concertId?: string): Promise<Transaction[]> {
   const { rows } = await db().query(
-    "select * from transactions where workspace_id=$1 order by tdate desc, created_at desc",
-    [workspaceId]
+    "select * from transactions where workspace_id=$1 and ($2::text is null or concert_id=$2) order by tdate desc, created_at desc",
+    [workspaceId, concertId ?? null]
   );
-  return rows.map((r) => ({
+  return rows.map(rowToTransaction);
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function rowToTransaction(r: any): Transaction {
+  return {
     id: r.id,
     kind: r.kind,
     category: r.category,
-    amount: r.amount,
+    amount: Number(r.amount) || 0,
     date: toDateStr(r.tdate),
     concertId: r.concert_id,
     member: r.member,
@@ -55,5 +65,6 @@ export async function getTransactions(workspaceId: string): Promise<Transaction[
     receiptFileId: r.receipt_file_id || null,
     paidBy: (r.paid_by as ExpensePayer | "") || "",
     payerThirdParty: r.payer_third_party || "",
-  }));
+    createdBy: r.created_by || "",
+  };
 }

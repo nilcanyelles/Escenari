@@ -15,6 +15,9 @@ import { geocodeCitiesCached, normalizeForMatch } from "@/lib/geocode";
 import { autoCreateShareLinkForConcert } from "@/app/(app)/concerts/share-actions";
 import { moveRecipientsWithContact } from "@/lib/share-data";
 import { uploadFileBlob } from "@/lib/blob-storage";
+import { bandRoster } from "@/lib/roster";
+import { applyCallup, type CallupChange } from "@/lib/callup";
+import { normalize } from "@/lib/text";
 
 // Utilitats de cerca/geocodificació (Photon, Google Places, Overpass): no
 // toquen cap dada d'un workspace concret, són pura consulta a serveis
@@ -941,7 +944,69 @@ export async function setConvocatoriaAction(
     [JSON.stringify(attendance), JSON.stringify(substitutes), JSON.stringify(substituteConfirmed || {}), concertId, workspaceId]
   );
   revalidatePath(`/concerts/${concertId}`);
-  revalidatePath(`/concerts/${concertId}/dia`);
+}
+
+// La resposta d'una persona i qui la cobreix. Ho pot fer qui edita els
+// esdeveniments del grup i només toca aquesta persona: si dues persones
+// responen alhora, cap no esborra el que ha dit l'altra.
+export async function setPersonCallupAction(
+  concertId: string, name: string,
+  change: { answer?: "yes" | "no" | "potser" | null; substitute?: string; confirmed?: boolean }
+): Promise<void> {
+  const { workspaceId, bandId } = await requireConcertAccess(concertId, "events"), pool = db();
+  const band = (await pool.query("select members, crew from bands where id=$1", [bandId])).rows[0];
+  const person = bandRoster(band).find((p) => normalize(p.name) === normalize(name || ""))?.name;
+  if (!person) throw new Error("Aquesta persona no és del grup");
+  const { answer, confirmed } = change, sub = change.substitute?.trim();
+  if (answer != null && !["yes", "no", "potser"].includes(answer)) throw new Error("Resposta no vàlida");
+  if (answer === "yes" && sub) throw new Error("Qui està disponible no porta suplent");
+  const set: string[] = [], args: unknown[] = [person, concertId, workspaceId], arg = (v: unknown) => "$" + args.push(v);
+  if (answer === null) set.push("attendance = attendance - $1::text");
+  else if (answer) set.push(`attendance = attendance || jsonb_build_object($1::text, ${arg(answer)}::text)`);
+  if (answer === "yes" || sub === "") {
+    set.push("substitutes = substitutes - $1::text", "substitute_confirmed = substitute_confirmed - $1::text");
+    if (answer === "yes") set.push("no_substitute = no_substitute - $1::text");
+  } else {
+    const other = sub ? `${arg(sub)}::text` : "";
+    if (other) set.push(`substitutes = substitutes || jsonb_build_object($1::text, ${other})`, "no_substitute = no_substitute - $1::text");
+    // Un suplent nou comença sense confirmar; i només se'n pot confirmar un si n'hi ha.
+    if (typeof confirmed === "boolean") set.push(`substitute_confirmed = case when coalesce(${other || "substitutes->>$1::text"}, '') = '' then substitute_confirmed else substitute_confirmed || jsonb_build_object($1::text, ${arg(confirmed)}::boolean) end`);
+    else if (other) set.push(`substitute_confirmed = case when substitutes->>$1::text = ${other} then substitute_confirmed else substitute_confirmed - $1::text end`);
+  }
+  if (!set.length) return;
+  await pool.query(`update concerts set ${set.join(", ")} where id=$2 and workspace_id=$3`, args);
+  revalidateAll();
+}
+
+// Qui ocupa les places, quina formació hi ha i qui queda fora. També ho pot fer
+// qui edita els esdeveniments del grup. Es calcula sobre el que hi ha desat ara
+// mateix: si algú altre ho canvia alhora, es torna a mirar i no es perd res.
+export async function changeCallupAction(concertId: string, change: CallupChange): Promise<{ error?: string }> {
+  const { workspaceId, bandId } = await requireConcertAccess(concertId, "events"), pool = db();
+  const band = (await pool.query("select members, crew from bands where id=$1", [bandId])).rows[0];
+  const formations: { id: string; slots: { id: string; instrument: string }[] }[] = (await pool.query("select id, slots from formations where band_id=$1", [bandId])).rows;
+  const who = "out" in change ? change.out : "back" in change ? change.back : null, person = who === null ? null : bandRoster(band).find((p) => normalize(p.name) === normalize(who || ""))?.name;
+  if (person === undefined) return { error: "Aquesta persona ja no és del grup." };
+  const wanted: CallupChange = person === null ? change : "out" in change ? { out: person } : { back: person };
+  if ("places" in wanted && wanted.places.some((p) => typeof p.name !== "string" || p.name.length > 120)) return { error: "Aquest nom no val." };
+  for (let i = 0; i < 4; i++) {
+    const c = (await pool.query("select formation_id, formation_assignments, convocatoria_excluded from concerts where id=$1 and workspace_id=$2", [concertId, workspaceId])).rows[0];
+    if (!c) return { error: "Aquest esdeveniment ja no hi és." };
+    const now = { formationId: c.formation_id || null, assignments: c.formation_assignments || {}, excluded: c.convocatoria_excluded || {} };
+    const next = applyCallup(band, (id) => formations.find((f) => f.id === id)?.slots, now, wanted);
+    if ("error" in next) return next;
+    // Als assajos i les reunions amb gent triada, tornar-hi algú també és convidar-l'hi.
+    const saved = await pool.query(
+      `update concerts set formation_id=$1, formation_assignments=$2, convocatoria_excluded=$3,
+         invited = case when $4::text is not null and jsonb_array_length(coalesce(invited, '[]'::jsonb)) > 0 and not invited ? $4 then invited || to_jsonb($4::text) else invited end
+       where id=$5 and workspace_id=$6 and formation_id is not distinct from $7
+         and coalesce(formation_assignments, '{}'::jsonb) = $8::jsonb and coalesce(convocatoria_excluded, '{}'::jsonb) = $9::jsonb`,
+      [next.formationId, JSON.stringify(next.assignments), JSON.stringify(next.excluded), "back" in wanted ? wanted.back : null, concertId, workspaceId,
+        now.formationId, JSON.stringify(now.assignments), JSON.stringify(now.excluded)]
+    );
+    if (saved.rowCount) { revalidateAll(); return {}; }
+  }
+  return { error: "S'està canviant ara mateix. Torna-ho a provar." };
 }
 
 // Cançons destacades de la setlist assignada, per a aquest assaig en
@@ -954,7 +1019,6 @@ export async function setSetlistHighlightsAction(concertId: string, highlights: 
     [JSON.stringify(highlights), concertId, workspaceId]
   );
   revalidatePath(`/concerts/${concertId}`);
-  revalidatePath(`/concerts/${concertId}/dia`);
 }
 
 // Factura del client adjuntada a mà (PDF) — bloc "Client" de Despeses i

@@ -1,21 +1,27 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { takeCancelledEvent } from "@/lib/event-preview";
+import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
 import { canLeave } from "@/lib/leave-guard";
 
-const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
-
-// Embolcall per a una ruta interceptada (p. ex. /concerts/[id] obert des
-// de la llista): mostra exactament el mateix contingut que la pàgina
-// sencera, però per sobre de la llista i a tota la pantalla. Tancar-la (tecla
-// Esc o el propi "Torna") fa history.back() — torna a la llista tal com
-// estava, sense recarregar-la.
-export default function RouteModalShell({ children }: { children: React.ReactNode }) {
+// Embolcall per a una ruta interceptada (/concerts/[id], o el seu formulari,
+// obert des d'una altra pantalla de l'app): surt per sobre de la que hi havia,
+// a tota la pantalla. Tancar-la (Esc, o el seu propi «Torna») és tirar enrere: la
+// de sota queda tal com estava, sense recarregar-la. at: l'adreça de la finestra.
+const left = new Set<string>(); // les que s'han deixat amagades
+export default function RouteModalShell({ at, children }: { at: string; children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [hidden, setHidden] = useState(false);
+  // Si des d'aquí es va a una altra pantalla (el cercador, un enllaç), Next la
+  // deixa muntada: s'amaga, i si s'hi torna es posa al dia.
+  const away = pathname !== at;
+  useEffect(() => {
+    if (away) left.add(at); else if (left.delete(at)) router.refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [away, at]);
 
   // S'havia tancat la finestra provisional abans que arribés la fitxa:
   // es torna enrere sense arribar a ensenyar-la.
@@ -31,8 +37,11 @@ export default function RouteModalShell({ children }: { children: React.ReactNod
   }
 
   useEffect(() => {
+    if (away) return;
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") close();
+      // Si hi ha res obert a sobre (el mapa ampliat, una pregunta, el menú de
+      // compartir…), Esc és per a allò, no per a l'esdeveniment.
+      if (e.key === "Escape" && !document.querySelector(".modal-overlay, .te-scrim, .trip-map-box.big, .dia-share-menu")) close();
     }
     window.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
@@ -41,9 +50,9 @@ export default function RouteModalShell({ children }: { children: React.ReactNod
       document.body.style.overflow = "";
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [away]);
 
-  if (hidden) return null;
+  if (hidden || away) return null;
 
   // Sense ✕ propi: la pròpia fitxa ja té la fletxa de tornar (a dalt a
   // l'esquerra), que pregunta si es desen els canvis.

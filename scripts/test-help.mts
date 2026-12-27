@@ -95,6 +95,7 @@ const SEARCH: [HelpAccess, string, string][] = [
   [MUSIC, "crear un grup", "music-grup-crear"],
   [MUSIC, "google calendar", "music-calendari-google"],
   [MUSIC, "compartir el bolo", "music-bolo-compartir"],
+  [MUSIC, "apuntar-me a un cotxe", "music-cotxe"],
   [MUSIC, "practicar", "practica-registrar"],
   [MUSIC, "sortir", "sessio-tancar"],
   [MUSIC, "mode escenari", "mode-escenari"],

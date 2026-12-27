@@ -5,6 +5,8 @@ import { getHiddenBandsByName } from "@/lib/person-profile";
 import { requireArtist } from "@/lib/current-user";
 import { getArtistBandsFull } from "@/lib/artist-data";
 import { permsByBand } from "@/lib/band-access";
+import { bandFor } from "@/lib/money-for";
+import { memberPerms } from "@/lib/perms";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +23,8 @@ export default async function ArtistContactesPage() {
   }
   // Els de l'agència del grup on té el permís (mai els d'una altra on també
   // toqui); el gestor amb vista de músic, els seus.
-  const allowed = Object.values(await permsByBand(profile.clerkUserId)).find((b) => b.perms.contacts);
+  const mine = await permsByBand(profile.clerkUserId);
+  const allowed = Object.values(mine).find((b) => b.perms.contacts);
   const manages = profile.role === "manager";
   const workspaceId = manages ? profile.workspaceId : allowed?.workspaceId;
   if (!workspaceId) {
@@ -42,5 +45,5 @@ export default async function ArtistContactesPage() {
     });
   });
 
-  return <ContactesView canEdit={manages} contacts={contacts} allBands={allBands} concertCountByPerson={concertCountByPerson} interactions={interactions} hiddenBandsByName={hiddenBandsByName} embedded />;
+  return <ContactesView canEdit={manages} contacts={contacts} allBands={manages ? allBands : allBands.map((b) => bandFor(b, mine[b.id]?.perms || memberPerms(null)))} concertCountByPerson={concertCountByPerson} interactions={interactions} hiddenBandsByName={hiddenBandsByName} embedded />;
 }

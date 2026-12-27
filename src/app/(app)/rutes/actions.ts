@@ -7,7 +7,7 @@ import { getProfile } from "@/lib/current-user";
 import { requireBandAccess, requireConcertAccess, type BandAccess } from "@/lib/band-access";
 import { searchAddresses, type AddressHit } from "@/lib/address-search";
 import { deleteUnusedTickets, ownTickets, ticketIds } from "@/lib/trip-tickets";
-import { getBandTrips, getTripConcerts, roadDistance, routeSheetArrival, routeSheetLloc, rowToTrip } from "@/lib/trips-data";
+import { getBandTrips, getTripConcerts, roadDistance, routeSheetArrival, routeSheetLloc, rowToTrip, tripStamp } from "@/lib/trips-data";
 import {
   arrivalPoint, assignmentOf, blankTransport, NOT_GOING, ON_OWN, onlyCalled, withAssignment, buildLegs, cleanPlace, cleanTripFields, concertPlace, defaultArrival, EMPTY_PLACE, isReturn, isUsablePlace, isVerified, kmKeyFor, levelFor, routeKey, routeVia, modeMeta, placeQuery, routeName, splitIntoRoutes, tripSummary,
   type BandTrips, type KmSource, type Trip, type TripConcert, type TripInput, type TripLevel, type TripPlace, type TripTransport,
@@ -112,7 +112,11 @@ export async function saveTripAction(input: TripInput): Promise<{ trip?: Trip; e
   }
 
   const transports = await ownTickets(bandId, f.transports);
-  const before = input.id ? ticketIds((await db().query("select transports from trips where id=$1", [input.id])).rows[0]?.transports || []) : [];
+  const saved = input.id ? (await db().query("select transports, assignments from trips where id=$1", [input.id])).rows[0] : null;
+  const before = ticketIds(saved?.transports || []);
+  // Mentre s'editava, algú s'ha apuntat a un vehicle o n'ha proposat un: no s'hi passa per sobre.
+  const late = { error: "Mentre l'editaves, algú ha canviat els vehicles o qui hi va. Tanca'l i torna'l a obrir per veure-ho." };
+  if (saved && input.stamp && input.stamp !== tripStamp(saved)) return late;
   const values = [
     input.routeId || null, sum.date, fromC?.id || null, toC?.id || null, JSON.stringify(from), JSON.stringify(back ? sum.to : to),
     sum.departTime, f.arriveTime, f.arriveDate, sum.km, sum.minutes, sum.kmSource, sum.kmKey,
@@ -123,13 +127,15 @@ export async function saveTripAction(input: TripInput): Promise<{ trip?: Trip; e
         `update trips set route_id=$1, date=$2, from_concert_id=$3, to_concert_id=$4, from_place=$5, to_place=$6,
            depart_time=$7, arrive_time=$8, arrive_date=$9, km=$10, minutes=$11, km_source=$12, km_key=$13,
            transports=$14, assignments=$15, notes=$16, published=$17
-         where id=$18 and band_id=$19 returning *`, [...values, input.id, bandId])
+         where id=$18 and band_id=$19 and coalesce(transports, '[]'::jsonb) = $20::jsonb and coalesce(assignments, '{}'::jsonb) = $21::jsonb returning *`,
+        [...values, input.id, bandId, JSON.stringify(saved?.transports || []), JSON.stringify(saved?.assignments || {})])
     : await db().query(
         `insert into trips (route_id, date, from_concert_id, to_concert_id, from_place, to_place,
            depart_time, arrive_time, arrive_date, km, minutes, km_source, km_key, transports, assignments, notes, published,
            id, band_id, workspace_id)
          values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20) returning *`,
         [...values, newId("t"), bandId, workspaceId]);
+  if (!rows[0]) return late;
   await deleteUnusedTickets(bandId, before);
   revalidate();
   return { trip: rowToTrip(rows[0]) };

@@ -109,6 +109,13 @@ export function capitalize(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+// El motiu d'una indisponibilitat, a mitja frase: «Viatge» és «viatge», però unes
+// sigles es queden igual.
+export function unavailText(title: string): string {
+  const t = title.trim();
+  return "Marcat com a no disponible" + (t ? ": " + (/^\p{Lu}(\p{Ll}|\s|$)/u.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t) : "");
+}
+
 export function monthWithPrep(monthFull: string): string {
   return /^[aeiouàéèíòóú]/i.test(monthFull) ? "d'" + monthFull : "de " + monthFull;
 }

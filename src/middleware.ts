@@ -6,11 +6,12 @@ import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 // token propi. /api/mcp (connector de ChatGPT / Claude) verifica el seu
 // token OAuth ell mateix i respon 401 sense: una redirecció a l'inici de
 // sessió trencaria els clients. /.well-known són les metadades OAuth públiques,
-// i /ia la guia per connectar-s'hi.
+// i /ia la guia per connectar-s'hi. /sw.js i /sense-cobertura, el que surt sense
+// connexió: no porten cap dada.
 const isPublic = createRouteMatcher([
   "/", "/onboarding(.*)", "/sign-in(.*)", "/sign-up(.*)", "/f/(.*)", "/m/(.*)", "/a/(.*)", "/p/(.*)", "/g/(.*)", "/j/(.*)", "/i/(.*)", "/u/(.*)", "/ct/(.*)", "/conf/(.*)", "/s/(.*)",
   "/api/ics/(.*)", "/api/public-events/(.*)", "/api/cron/(.*)", "/api/file/(.*)", "/api/rider-pdf/(.*)", "/api/stripe/(.*)",
-  "/api/mcp", "/api/mcp/(.*)", "/.well-known/(.*)", "/ia",
+  "/api/mcp", "/api/mcp/(.*)", "/.well-known/(.*)", "/ia", "/sw.js", "/sense-cobertura",
 ]);
 
 export default clerkMiddleware(async (auth, request) => {

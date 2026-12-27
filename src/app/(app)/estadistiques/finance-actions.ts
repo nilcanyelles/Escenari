@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireManagerAction } from "@/lib/current-user";
 import { requireConcertAccess } from "@/lib/band-access";
 import { uploadFileBlob } from "@/lib/blob-storage";
+import { moneyReady, storable } from "@/lib/event-money";
 
 export type SaveTransactionInput = {
   id: string | null;
@@ -30,7 +31,8 @@ function cleanPayer(v: string | undefined): string {
 // Un moviment lligat a un concert (despesa d'un bolo, p. ex.) el pot tocar
 // el gestor o un admin del grup d'aquell concert; un moviment general de
 // l'agència (sense concert — despeses d'estructura, ingressos varis...)
-// només el gestor, que és qui en té la visió de conjunt.
+// només el gestor, que és qui en té la visió de conjunt. Per apuntar una
+// despesa nova d'un bolo n'hi ha prou amb «Dades econòmiques» (més avall).
 async function resolveTransactionWorkspace(concertId: string | null): Promise<string> {
   if (concertId) {
     const { workspaceId } = await requireConcertAccess(concertId, "admin");
@@ -41,7 +43,7 @@ async function resolveTransactionWorkspace(concertId: string | null): Promise<st
 }
 
 export async function saveTransactionAction(input: SaveTransactionInput): Promise<{ id: string }> {
-  const pool = db();
+  const pool = db(), ready = await moneyReady(), amount = storable(Number(input.amount), ready.cents);
   if (input.id) {
     const existing = (await pool.query("select concert_id from transactions where id=$1", [input.id])).rows[0];
     if (!existing) throw new Error("Moviment no trobat");
@@ -51,19 +53,28 @@ export async function saveTransactionAction(input: SaveTransactionInput): Promis
          paid_by = case when $11 = '' then paid_by else $11 end,
          payer_third_party = case when $12 = '' then payer_third_party else $12 end
        where id=$9 and workspace_id=$10`,
-      [input.kind, input.category, Math.round(input.amount) || 0, input.date, input.concertId, input.member || "", input.fund || "", input.notes || "", input.id, workspaceId, cleanPayer(input.paidBy), (input.payerThirdParty || "").trim()]
+      [input.kind, input.category, amount, input.date, input.concertId, input.member || "", input.fund || "", input.notes || "", input.id, workspaceId, cleanPayer(input.paidBy), (input.payerThirdParty || "").trim()]
     );
     revalidatePath("/estadistiques");
     revalidatePath("/concerts");
     revalidatePath("/artista");
     return { id: input.id };
   }
-  const workspaceId = await resolveTransactionWorkspace(input.concertId);
+  // Una despesa nova d'un bolo també la pot apuntar qui hi té «Dades
+  // econòmiques». Els ingressos, els fons i els pagaments a algú, només admins.
+  const { concertId, kind } = input, category = (input.category || "").trim();
+  let workspaceId: string;
+  if (concertId && kind === "despesa") {
+    const access = await requireConcertAccess(concertId, "finances");
+    if (!access.perms.admin && (!category || !(amount > 0))) throw new Error("Falta el concepte o l'import");
+    if (!access.perms.admin && (input.member || input.fund)) throw new Error("Només els admins poden lligar una despesa a algú o a un fons");
+    workspaceId = access.workspaceId;
+  } else workspaceId = await resolveTransactionWorkspace(concertId);
   const id = "tx" + Date.now();
   await pool.query(
     `insert into transactions (id, workspace_id, kind, category, amount, tdate, concert_id, member, fund, notes, paid_by, payer_third_party)
      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
-    [id, workspaceId, input.kind, input.category, Math.round(input.amount) || 0, input.date, input.concertId, input.member || "", input.fund || "", input.notes || "", cleanPayer(input.paidBy), (input.payerThirdParty || "").trim()]
+    [id, workspaceId, kind, category, amount, input.date, input.concertId, input.member || "", input.fund || "", input.notes || "", cleanPayer(input.paidBy), (input.payerThirdParty || "").trim()]
   );
   revalidatePath("/estadistiques");
   revalidatePath("/concerts");
@@ -88,7 +99,7 @@ export async function setTransactionAmountAction(id: string, amount: number) {
   const existing = (await db().query("select concert_id from transactions where id=$1", [id])).rows[0];
   if (!existing) throw new Error("Moviment no trobat");
   const workspaceId = await resolveTransactionWorkspace(existing.concert_id);
-  const v = Math.round(amount);
+  const v = storable(amount, (await moneyReady()).cents);
   if (!(v > 0)) throw new Error("L'import ha de ser més gran que zero");
   await db().query("update transactions set amount=$1 where id=$2 and workspace_id=$3", [v, id, workspaceId]);
   revalidatePath("/estadistiques");

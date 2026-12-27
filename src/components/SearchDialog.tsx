@@ -8,6 +8,7 @@ import { SOON } from "@/lib/soon";
 import { flat, searchTasks, taskVisible, type HelpAccess, type HelpTask } from "@/lib/help";
 import { loadTasks, startGuide } from "@/components/Help";
 import type { Found, FoundKind } from "@/lib/search";
+import { canLeave } from "@/lib/leave-guard";
 import { goTo } from "@/lib/use-url-param";
 
 // El cercador general: la lupa de la capçalera, Ctrl+K o «/». Porta directe a
@@ -196,6 +197,7 @@ export function SearchDialog({ access }: { access: HelpAccess }) {
     if (!r) return;
     close();
     if (r.soon) showSoon(r.title);
+    else if (!canLeave()) return; // el formulari obert té canvis sense desar: ho pregunta ell
     else if (r.task) startGuide(r.task, router, r.task.steps.some((p) => p.help));
     else if (r.bandId) {
       // La pàgina del grup (i la de la cançó) mostra el grup de la cookie escenari_band, com selectBand a AppShell.

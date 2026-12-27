@@ -24,7 +24,6 @@ export type GroupAccess = {
   // El seu nom dins el grup ("" si hi entra només com a gestor).
   memberName: string;
   perms: MemberPerms;
-  showFees: boolean;
   rate: number;
   members: Person[];
   crew: Person[];
@@ -38,9 +37,10 @@ export const can = {
   editGig: (g: GroupAccess) => g.perms.admin,
   // createEventAction, setConcertStatusAction, deleteConcertAction: "events".
   editEvents: (g: GroupAccess) => g.perms.events,
-  // Caixet, cobrat, despeses (requireConcertAccess(…, "admin")).
+  // Canviar el caixet, el cobrat o els ingressos (requireConcertAccess(…, "admin")).
   money: (g: GroupAccess) => g.perms.admin,
-  seeFees: (g: GroupAccess) => g.perms.admin || g.showFees,
+  // Veure'ls, i apuntar despeses d'un bolo: «Dades econòmiques».
+  seeMoney: (g: GroupAccess) => g.perms.finances,
   contacts: (g: GroupAccess) => g.perms.admin || g.perms.contacts,
 };
 
@@ -70,7 +70,6 @@ function toGroup(r: any, access: GroupAccess["access"], memberName: string, perm
     access,
     memberName,
     perms,
-    showFees: !!r.show_fees,
     rate: Number(r.rate) || 0,
     members: r.members || [],
     crew: r.crew || [],
@@ -303,8 +302,8 @@ export function eventLine(e: EventRow, g: GroupAccess): Record<string, unknown> 
     venue: e.venue || undefined,
     city: e.city || undefined,
     status: e.status,
-    ...(can.seeFees(g) && e.kind === "bolo" ? { fee: e.amount } : {}),
-    ...(can.money(g) && e.kind === "bolo" ? { paid: e.paid } : {}),
+    ...(can.seeMoney(g) && e.kind === "bolo" ? { fee: e.amount } : {}),
+    ...(can.seeMoney(g) && e.kind === "bolo" ? { paid: e.paid } : {}),
     ...(g.memberName ? { my_answer: isConvoked(g.memberName, e) ? answerOf(e, g.memberName) : "not_convoked" } : {}),
     attendance: counts,
   };

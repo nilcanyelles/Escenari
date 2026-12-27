@@ -1,5 +1,9 @@
 import type { ExpensePayer } from "./finance";
 
+// Els colors del repartiment. En tons neutres, els que no són cap persona.
+export const AGENCY_COLOR = "oklch(var(--agency-l) 0.02 280)", EXPENSES_COLOR = "oklch(var(--expenses-l) 0.02 280)", LEFT_COLOR = "oklch(var(--left-l) 0.015 280)";
+export const payoutColor = (i: number) => `oklch(0.7 0.14 ${(i * 47 + 250) % 360})`;
+
 // En què se'n va el caixet sencer, per al gràfic del repartiment. No calcula
 // res de nou: agafa els imports de lib/payouts i mira si quadren amb el total.
 // - Despeses: les compartides i les del grup, que surten del caixet. Les que

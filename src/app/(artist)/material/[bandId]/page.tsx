@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireArtist } from "@/lib/current-user";
 import { permsByBand } from "@/lib/band-access";
+import { bandFor } from "@/lib/money-for";
 import { getRiders, getSetlists } from "@/lib/material-data";
 import { getSongs } from "@/lib/songs";
 import ArtistMaterialView from "./ArtistMaterialView";
@@ -20,12 +21,12 @@ export default async function ArtistMaterialPage({ params }: { params: Promise<{
 
   const bandRow = (await db().query("select * from bands where id=$1", [bandId])).rows[0];
   if (!bandRow) notFound();
-  const band: Band = {
+  const band: Band = bandFor({
     id: bandRow.id, name: bandRow.name, city: bandRow.city, rate: bandRow.rate,
     contact: bandRow.contact, phone: bandRow.phone, tags: bandRow.tags || [],
     members: bandRow.members || [], crew: bandRow.crew || [],
     logo: bandRow.logo, color1: bandRow.color1, color2: bandRow.color2,
-  };
+  }, perms);
 
   const [riders, setlists, songs] = await Promise.all([
     perms.riders ? getRiders(bandId) : [], perms.setlists ? getSetlists(bandId) : [], perms.setlists ? getSongs(bandId) : [],

@@ -268,34 +268,7 @@ export async function setMyAttendanceAction(concertId: string, value: "yes" | "n
   revalidateArtistButConcerts();
 }
 
-// L'artista que no pot venir proposa un suplent de la llista del grup.
-export async function suggestSubstituteAction(concertId: string, subName: string) {
-  const profile = await requireArtistAction();
-  const pool = db();
-  const membership = (
-    await pool.query(
-      `select bm.member_name from band_members bm
-       join concerts c on c.band_id = bm.band_id
-       where c.id = $1 and bm.clerk_user_id = $2`,
-      [concertId, profile.clerkUserId]
-    )
-  ).rows[0];
-  if (!membership) return;
-  if (subName) {
-    await pool.query(
-      `update concerts set substitutes = substitutes || jsonb_build_object($1::text, $2::text), no_substitute = no_substitute - $1 where id = $3`,
-      [membership.member_name, subName, concertId]
-    );
-  } else {
-    await pool.query(
-      `update concerts set substitutes = substitutes - $1 where id = $2`,
-      [membership.member_name, concertId]
-    );
-  }
-  revalidateArtist();
-}
-
-// Sense suplent disponible: l'artista publica una cerca a la borsa de suplències.
+// L'artista que no pot venir publica una cerca a la borsa de suplències.
 export async function publishBackupSearchAction(concertId: string) {
   const profile = await requireArtistAction();
   const pool = db();

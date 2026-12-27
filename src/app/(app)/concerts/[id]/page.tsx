@@ -1,13 +1,9 @@
-import { redirect } from "next/navigation";
+import EventPage from "@/components/event/EventPage";
 
 export const dynamic = "force-dynamic";
 
-// La fitxa d'un esdeveniment només es veu/edita com a finestra emergent
-// (@modal/(.)concerts/[id], des de la llista) — aquesta ruta sencera ja no
-// renderitza mai el contingut, per no fer-lo "parpellejar" un instant com
-// a pàgina completa abans que la finestra emergent la substitueixi quan
-// s'hi arriba directament (URL, refresc...).
-export default async function ConcertDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  await params;
-  redirect("/concerts");
+// La pantalla d'un esdeveniment, quan s'hi entra per un enllaç o es torna a
+// carregar. Des d'una altra pantalla s'obre per sobre seu (@modal).
+export default async function ConcertPage({ params }: { params: Promise<{ id: string }> }) {
+  return <EventPage id={(await params).id} base="" />;
 }
