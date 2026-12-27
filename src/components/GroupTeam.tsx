@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Fragment, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 import type { Band, BackupPerson, Concert, Formation, MemberPerms, Person } from "@/lib/types";
 import type { BackupRequest, LinkedMember } from "@/lib/group-data";
@@ -34,15 +34,16 @@ const cleanBackups = (list: BackupPerson[] = []): BackupPerson[] =>
   list.map((b) => ({ name: b.name || "", instruments: b.instruments || [], phone: b.phone || "", email: b.email || "", ...(b.role ? { role: b.role } : {}) }));
 const errorText = (err: unknown) => String(err instanceof Error ? err.message : err);
 
-// El que toca (o el que fa) algú: la icona i el nom de les dues primeres coses,
-// i «+3» amb les que falten. El nom només s'escurça si sencer no hi cap; si n'hi
-// ha una de sola, continua a la línia de sota.
+// El que toca (o el que fa) algú, amb el que fa més al davant: si són una o dues
+// coses, la icona i el nom de cada una; si en són més, el nom només de la primera
+// i, a sota, les icones de les altres. El nom només s'escurça si sencer no hi cap;
+// si n'hi ha una de sola, continua a la línia de sota.
 function Does({ list }: { list: { name: string; icon: ReactNode }[] }) {
   const box = useRef<HTMLSpanElement>(null), names = list.map((x) => x.name).join("\n");
   useLayoutEffect(() => {
     const el = box.current, all = names.split("\n");
     if (!el || all.length < 2) return;
-    const place = () => [...el.children].forEach((row, i) => {
+    const place = () => el.querySelectorAll(".gs-do").forEach((row, i) => {
       const text = row.querySelector("span")!;
       for (const n of [all[i], ...shorterInstrument(all[i], all)]) {
         text.textContent = n;
@@ -56,13 +57,11 @@ function Does({ list }: { list: { name: string; icon: ReactNode }[] }) {
     ro.observe(el);
     return () => { here = false; ro.disconnect(); };
   }, [names]);
+  const named = list.length > 2 ? 1 : 2;
   return (
     <span className="gs-does" ref={box} aria-hidden="true">
-      {list.slice(0, 2).map((x, i) => (
-        <span key={i} className={list.length > 1 ? "gs-do" : undefined}>
-          {x.icon}<span key={x.name}>{x.name}</span>{i === 1 && list.length > 2 && <i>+{list.length - 2}</i>}
-        </span>
-      ))}
+      {list.slice(0, named).map((x, i) => <span key={i} className={list.length > 1 ? "gs-do" : undefined}>{x.icon}<span key={x.name}>{x.name}</span></span>)}
+      {list.length > named && <span className="gs-also">{list.slice(named).map((x) => <Fragment key={x.name}>{x.icon}</Fragment>)}</span>}
     </span>
   );
 }
@@ -101,7 +100,7 @@ export type JoinCode = { code: string; copied: boolean; busy: boolean; copy: () 
 
 // Pestanya Equip: músics, crew, suplents i formacions, el codi per convidar
 // gent i, a dalt de tot, les cerques de suplent que esperen resposta.
-export default function GroupTeam({ band, photosByName, igByName, linkedMembers, formations, openRequests, concerts, can, isAdminLike, join, onLeave }: {
+export default function GroupTeam({ band, photosByName, igByName, linkedMembers, formations, openRequests, concerts, mostDone, can, isAdminLike, join, onLeave }: {
   band: Band;
   photosByName: Record<string, string>;
   igByName: Record<string, string>;
@@ -109,6 +108,7 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
   formations: Formation[];
   openRequests: BackupRequest[];
   concerts: Concert[];
+  mostDone: (name: string, does: string[]) => string[]; // el que fa més, al davant (vegeu lib/callup)
   can: MemberPerms;
   isAdminLike: boolean;
   join: JoinCode;
@@ -224,7 +224,7 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
     const edit = editing && canEditKind(k), isLinked = k !== "backup" && linked.has(p.name);
     return (
       <PersonCard
-        key={k + p.name + i} name={p.name} photo={photo(p.name, k !== "backup")} linked={isLinked} instruments={instruments} role={role}
+        key={k + p.name + i} name={p.name} photo={photo(p.name, k !== "backup")} linked={isLinked} instruments={mostDone(p.name, instruments)} role={role && mostDone(p.name, splitInstruments(role)).join(", ")}
         reach={edit ? undefined : { phone: p.phone, whatsapp: p.whatsapp, instagram: igByName[normalize(p.name)] }} openLabel={edit ? `Edita ${p.name}` : `Obre el perfil de ${p.name}`}
         onOpen={() => (edit ? setTarget({ name: p.name, kind: k, i, remove: k === "backup" }) : openProfile(p.name))}
       >

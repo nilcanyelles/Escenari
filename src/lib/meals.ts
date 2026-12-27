@@ -113,6 +113,17 @@ export function mealStops(rs: Partial<RouteSheet> | null | undefined): { goal: M
   return mealsOf(rs).filter((m) => m.location && !m.asText && !/^https?:\/\//i.test(m.location)).sort((a, b) => order(a) - order(b))
     .map((m) => ({ goal: m.meal || "restaurant", name: mapsLinkIn(m.value) ? "" : m.value.trim(), address: m.location!, city: "", ...(m.lat != null && m.lon != null ? { lat: m.lat, lon: m.lon } : {}) }));
 }
+// Els que es poden situar al mapa: amb l'adreça triada, o amb un enllaç enganxat.
+// Un nom escrit a mà, sense adreça, no: el cercador el podria posar on no és.
+export function mealPins(rs: Partial<RouteSheet> | null | undefined): { label: string; query: string; link: boolean; lat?: number; lon?: number; placeId?: string }[] {
+  const order = (m: MealPlace) => (m.meal ? MEALS.indexOf(m.meal) : MEALS.length);
+  return mealsOf(rs).filter((m) => !m.asText).sort((a, b) => order(a) - order(b)).flatMap((m) => {
+    const query = m.location || mapsLinkIn(m.value) || "", link = /^https?:\/\//i.test(query);
+    if (!query) return [];
+    const label = m.meal ? MEAL_NAMES[m.meal] : mapsLinkIn(m.value) ? "Restaurant" : m.value.trim() || "Restaurant";
+    return [{ label, query, link, ...(m.lat != null && m.lon != null ? { lat: m.lat, lon: m.lon } : {}), ...(m.placeId ? { placeId: m.placeId } : {}) }];
+  });
+}
 // Els àpats que no compten per a l'hora d'arribada d'aquest bolo.
 export const mealsOffArrival = (rs: Partial<RouteSheet> | null | undefined): MealKind[] => mealsOf(rs).flatMap((m) => (m.noArrival && m.meal ? [m.meal] : []));
 

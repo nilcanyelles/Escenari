@@ -45,6 +45,8 @@ function tripGeo(lines: TripLine[], trips: Trip[], concerts: TripConcert[], spot
     seen.add(x.id);
     for (const st of x.stops || []) {
       if (typeof st.place.lat !== "number" || typeof st.place.lon !== "number") continue;
+      // Si s'hi para a menjar, ja hi surt com a restaurant.
+      if (extras.some((e) => Math.abs(e.at[0] - st.place.lon!) < 1e-4 && Math.abs(e.at[1] - st.place.lat!) < 1e-4)) continue;
       const key = keyOf(st.place.lon, st.place.lat);
       if (!pins.has(key)) pins.set(key, { at: [st.place.lon, st.place.lat], label: shortPlace(placeLabel(st.place) || "Parada"), gig: false, extra: true, stop: true });
     }
@@ -117,7 +119,7 @@ function anchors(east: boolean, d: number): ExpressionSpecification {
 export default function TripMap({ lines, trips, concerts, spot, extras = [], big = false, onClose }: {
   lines: TripLine[]; trips: Trip[]; concerts: TripConcert[];
   spot?: MapSpot | null; // on és l'actuació (sense cap traçat, l'únic punt)
-  extras?: MapSpot[]; // altres llocs del full de ruta: descàrrega, pàrquing, allotjament
+  extras?: MapSpot[]; // altres llocs del full de ruta: descàrrega, pàrquing, allotjament, restaurants
   big?: boolean; onClose?: () => void; // el mateix mapa, ampliat en una finestra al centre
 }) {
   const [enlarged, setEnlarged] = useState(false);

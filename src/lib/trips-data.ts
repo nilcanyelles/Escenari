@@ -5,7 +5,7 @@ import { geocodePlace } from "./geo-search";
 import { linkCoords } from "./maps-link";
 import { normalize } from "./text";
 import { getTeamPhotosAndIg } from "./person-profile";
-import { mealOf, mealsOffArrival, mealStops } from "./meals";
+import { mealOf, mealPins, mealsOffArrival, mealStops } from "./meals";
 import { defaultRouteSheet, isParkingItem, isPlaceItem, normalizeRouteSheet, venuePointOf, withLiveConcertStart, type RouteSheet, type RouteSheetDefaults } from "./route-sheet";
 import { geocodeCitiesCached, haversineKm, type LatLon } from "./geocode";
 import {
@@ -354,11 +354,11 @@ export async function tripLines(trips: Trip[], concerts: TripConcert[]): Promise
 // icon: la que porta el pin a dins (vegeu TripMap).
 // query: l'adreça, per obrir-la amb l'app de navegació; exact: el punt és el
 // triat, i s'obre aquest en lloc de buscar l'adreça.
-export type MapSpot = { at: [number, number]; label: string; icon?: "gig" | "parking" | "hotel"; query?: string; exact?: boolean; placeId?: string };
+export type MapSpot = { at: [number, number]; label: string; icon?: "gig" | "parking" | "hotel" | "meal"; query?: string; exact?: boolean; placeId?: string };
 
 
 // On és un esdeveniment i els altres llocs del seu full de ruta (descàrrega,
-// pàrquing, allotjament), per al mapa del viatge. Un lloc que no es troba, o
+// pàrquing, allotjament, restaurants), per al mapa del viatge. Un lloc que no es troba, o
 // que surt massa lluny del bolo (el cercador s'ha equivocat), no hi surt.
 const MAX_KM_FROM_GIG = 80;
 export async function concertPlaces(id: string): Promise<{ spot: MapSpot | null; extras: MapSpot[] }> {
@@ -386,9 +386,23 @@ export async function concertPlaces(id: string): Promise<{ spot: MapSpot | null;
   const hotelQ = hotel && hotel.included !== false ? (hotel.location || hotel.value || "").trim() : "";
   const hotelAt = hotel && typeof hotel.lat === "number" && typeof hotel.lon === "number" && (hotel.location || "").trim() ? { lat: hotel.lat, lon: hotel.lon } : null;
   if (hotelQ) wanted.push((hotelAt ? Promise.resolve(near(hotelAt)) : find(hotelQ)).then((p): MapSpot | null => (p ? { at: [p.lon, p.lat], label: "Allotjament", icon: "hotel", query: hotelQ, exact: !!hotelAt, placeId: hotel?.placeId } : null)));
-  // Un lloc al mateix punt que el bolo no cal repetir-lo.
-  const same = (s: MapSpot) => gig && Math.abs(s.at[0] - gig.lon) < 1e-4 && Math.abs(s.at[1] - gig.lat) < 1e-4;
-  const extras = (await Promise.all(wanted)).filter((s): s is MapSpot => !!s && !same(s));
+  // Els restaurants de Dietes. El que s'ha triat hi surt sempre, encara que sigui
+  // lluny del bolo: es pot dinar a mig camí.
+  for (const m of mealPins(rs)) {
+    const at = m.lat != null && m.lon != null ? { lat: m.lat, lon: m.lon } : null;
+    wanted.push((at ? Promise.resolve(at) : m.link ? linkCoords(m.query).then(near, () => null) : find(m.query))
+      .then((p): MapSpot | null => (p ? { at: [p.lon, p.lat], label: m.label, icon: "meal", query: m.query, exact: !!at, placeId: m.placeId } : null)));
+  }
+  // Un lloc al mateix punt que el bolo no cal repetir-lo. I si es menja on ja hi ha
+  // un altre lloc (l'hotel, o el restaurant de l'altre àpat), és un sol punt amb
+  // tots dos noms.
+  const close = (s: MapSpot, lon: number, lat: number) => Math.abs(s.at[0] - lon) < 1e-4 && Math.abs(s.at[1] - lat) < 1e-4;
+  const extras: MapSpot[] = [];
+  for (const s of await Promise.all(wanted)) {
+    if (!s || (gig && close(s, gig.lon, gig.lat))) continue;
+    const old = s.icon === "meal" ? extras.find((e) => close(e, s.at[0], s.at[1])) : undefined;
+    if (old) { old.label += "\u00a0· " + s.label; old.icon ||= "meal"; } else extras.push(s);
+  }
   const gigQuery = [c.venue, c.address, c.city].map((v) => String(v || "").trim()).filter(Boolean).join(", ");
   return { spot: gig && { at: [gig.lon, gig.lat], label: "Actuació", icon: "gig", query: gigQuery, exact: !!exact, placeId: exact?.placeId }, extras };
 }

@@ -87,6 +87,19 @@ test("els noms no es tapen entre ells; el que no hi cap s'escurça o no surt", (
   assert.match(arc(layRows([row(1, "a", "b")], phone).rows[0]), /^M[\d.]+ [\d.]+Q50 [\d.-]+ [\d.]+ [\d.]+$/);
 });
 
+test("el nom d'una colla («×2», «×3») va al punt mig de tots, també en una fila corbada", () => {
+  for (const box of [phone, SMALL_STAGE, { w: 900, h: 560 }]) for (const bend of [0, 0.5, 1]) for (const runs of [[2, 1, 1, 2], [1, 2, 2], [3, 3], [2, 3], [5]]) {
+    let k = 0;
+    const colles = runs.map((n) => Array.from({ length: n }, () => "m" + k++)), lay = layRows([row(bend, ...colles.flat())], box), discs = Object.values(lay.at);
+    const groups = colles.map((c, i) => ({ key: "c" + i, texts: ["Trompeta" + (c.length > 1 ? " ×" + c.length : "")], at: c.map((id) => lay.at[id]), above: true })), out = placeLabels(groups, discs, lay.size, box);
+    assert.equal(out.length, groups.length);
+    out.forEach((l) => {
+      const at = groups.find((g) => g.key === l.key).at, half = ((l.text.length * 6) / 2 / box.w) * 100;
+      assert.ok(Math.abs(l.x - Math.min(99 - half, Math.max(1 + half, at.reduce((n, p) => n + p.x, 0) / at.length))) < 1e-9, JSON.stringify([box.w, bend, runs, l]));
+    });
+  }
+});
+
 test("a la convocatòria, cada plaça porta l'instrument, amb número només si n'hi ha més d'un", () => {
   const slots = ["Trompeta", "Trombó", "trompeta", "Gralla dolça", "Gralla dolça"].map((instrument, i) => ({ id: "s" + i, instrument }));
   assert.deepEqual(slots.map((s) => slotLabel(slots, s)), ["Trompeta 1", "Trombó", "trompeta 2", "Gralla dolça 1", "Gralla dolça 2"]);

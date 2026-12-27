@@ -231,6 +231,17 @@ export async function setVenuePointAction(concertId: string, point: VenuePoint) 
   revalidateAll();
 }
 
+// Què fa cadascú en aquest bolo (vegeu Concert.personRoles). Va a part de
+// saveConcertAction, que reescriu el bolo sencer: qui desa des d'un altre lloc no ho esborra.
+export async function setPersonRolesAction(concertId: string, roles: Record<string, string[]>) {
+  const { workspaceId } = await requireConcertAccess(concertId, "admin");
+  const clean = Object.fromEntries(Object.entries(roles || {})
+    .map(([name, list]) => [name, [...new Set((Array.isArray(list) ? list : []).map((x) => String(x).trim()).filter(Boolean))]] as const)
+    .filter(([name, list]) => name.trim() && list.length));
+  await db().query("update concerts set person_roles=$1 where id=$2 and workspace_id=$3", [JSON.stringify(clean), concertId, workspaceId]);
+  revalidateAll();
+}
+
 export async function saveRouteSheetAction(concertId: string, routeSheet: unknown) {
   const { workspaceId } = await requireConcertAccess(concertId, "admin");
   const pool = db();

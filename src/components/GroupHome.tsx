@@ -173,9 +173,10 @@ const NET_HUE: Record<SocialPlatform, number> = { instagram: 0, tiktok: 200, spo
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const signed = (n: number) => (n > 0 ? "+" : "−") + formatNumber(Math.abs(n));
 
-export function GroupCards({ band, photosByName, backups, pending, cards, onOpen, invite, socialPrev, socialsHref, editsSocials }: {
+export function GroupCards({ band, photosByName, mostDone, backups, pending, cards, onOpen, invite, socialPrev, socialsHref, editsSocials }: {
   band: Band;
   photosByName: Record<string, string>;
+  mostDone: (name: string, does: string[]) => string[]; // el que toca més, al davant
   backups: number;
   pending: number; // candidatures de suplent per respondre
   cards: SectionCard[];
@@ -217,7 +218,7 @@ export function GroupCards({ band, photosByName, backups, pending, cards, onOpen
                 return (
                   <span key={p.name} className="gr-person">
                     <img src={photo ? `/api/file/${photo}` : personPhotoDataUriColored(p.name, c1, c2)} alt="" />
-                    <b>{p.name}</b><small>{instrumentsFor(p)[0] || "Músic"}</small>
+                    <b>{p.name}</b><small>{mostDone(p.name, instrumentsFor(p))[0] || "Músic"}</small>
                   </span>
                 );
               })}

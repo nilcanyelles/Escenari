@@ -1,7 +1,7 @@
 import { bandRoster } from "./roster";
-import { instrumentsFor } from "./tags";
+import { instrumentBaseName, instrumentsFor, splitInstruments } from "./tags";
 import { normalize } from "./text";
-import type { FormationSlot, Person } from "./types";
+import type { Concert, FormationSlot, Person } from "./types";
 
 // Qui està convocat a un bolo. Amb una formació triada, un músic hi és mentre
 // tingui plaça o en pugui ocupar alguna de lliure: d'entrada queden fora els
@@ -18,6 +18,21 @@ type Assignments = Record<string, string> | null | undefined;
 type Team = { members?: Person[]; crew?: Person[] } | null | undefined;
 
 const same = (a: string, b: string) => normalize(a) === normalize(b);
+
+// El que s'ha marcat que algú farà en un bolo, d'entre el que fa al grup («all»).
+// Buit si no s'hi ha dit res.
+type Marks = Record<string, string[]> | null | undefined;
+export function markedOf(name: string, all: string[], marks: Marks): string[] {
+  const on = (marks || {})[name] || [];
+  return all.filter((x) => on.some((y) => same(x, y)));
+}
+// Què toca un músic en un bolo: les places que té a la formació o, si no n'hi ha
+// cap de triada, el que s'hi ha marcat. Si no se sap, tot el que toca.
+export function playsAt(m: Person, slots: Slots, assignments: Assignments, marks: Marks): string[] {
+  const all = instrumentsFor(m);
+  const here = slots?.length ? [...new Set(slotPeople(slots, assignments).filter((s) => same(s.name, m.name)).map((s) => s.instrument))] : markedOf(m.name, all, marks);
+  return here.length ? here : all;
+}
 
 // Qui ocupa cada plaça (només les plenes, i només places que encara existeixen).
 export function slotPeople(slots: Slots, assignments: Assignments): { name: string; instrument: string }[] {
@@ -114,7 +129,7 @@ export function callupCount(team: Team, attendance: Record<string, string> | nul
 // i sense suplent no hi surt.
 export function calledPeople(
   team: Team,
-  c: { attendance?: Record<string, string> | null; substitutes?: Record<string, string> | null; convocatoriaExcluded?: Excluded | null },
+  c: { attendance?: Record<string, string> | null; substitutes?: Record<string, string> | null; convocatoriaExcluded?: Excluded | null; personRoles?: Marks },
   slots?: Slots, assignments?: Assignments,
 ): { name: string; roles: string[] }[] {
   const list: { name: string; roles: string[] }[] = [];
@@ -137,9 +152,43 @@ export function calledPeople(
     const p = roster.find((x) => same(x.name, s.name));
     if (p) addPerson(p.name, s.instrument); else add(s.name, s.instrument);
   });
-  [...(team?.members || []).filter((m) => !inSlots.some((s) => same(s.name, m.name))), ...(team?.crew || [])].forEach((p) => {
-    // El càrrec de crew d'algú que ja hi va com a músic s'hi suma.
-    addPerson(p.name, p.instruments?.length ? p.instruments.join(", ") : p.role || "");
-  });
+  const profile = (p: Person) => (p.instruments?.length ? p.instruments.join(", ") : p.role || "");
+  (team?.members || []).filter((m) => !inSlots.some((s) => same(s.name, m.name))).forEach((m) =>
+    addPerson(m.name, (slots?.length ? "" : markedOf(m.name, instrumentsFor(m), c.personRoles).join(", ")) || profile(m)));
+  // El càrrec de crew d'algú que ja hi va com a músic s'hi suma.
+  (team?.crew || []).forEach((p) => addPerson(p.name, markedOf(p.name, splitInstruments(p.role), c.personRoles).join(", ") || profile(p)));
   return list;
+}
+
+// Què fa més cadascú al grup: torna la llista amb el que ha fet més vegades al
+// davant, i els empats com al perfil. Compta un cop per convocatòria el que se'n
+// sap del cert: les places que té a la formació, el que s'hi ha marcat i a qui
+// cobreix quan fa de suplent. No hi entren les cancel·lades ni qui ha dit que no.
+type Callup = Pick<Concert, "status" | "attendance" | "substitutes" | "convocatoriaExcluded" | "formationId" | "formationAssignments" | "personRoles">;
+export function mostDone(team: Team, callups: Callup[], formations: { id: string; slots: Slots }[]): (name: string, does: string[]) => string[] {
+  const people = [...(team?.members || []), ...(team?.crew || [])];
+  const times = new Map<string, number>(), key = (name: string, what: string) => normalize(name) + "\n" + normalize(instrumentBaseName(what));
+  callups.forEach((c) => {
+    if (c.status === "cancel·lat") return;
+    const did = new Set<string>(), slots = formations.find((f) => f.id === c.formationId)?.slots, placed = slotPeople(slots, c.formationAssignments);
+    const add = (person: string, does: string[]) => {
+      const name = people.find((p) => same(p.name, person))?.name || person;
+      if ((c.convocatoriaExcluded || {})[name]) return;
+      const who = (c.attendance || {})[name] === "no" ? ((c.substitutes || {})[name] || "").trim() : name;
+      if (who) does.forEach((x) => did.add(key(who, x)));
+    };
+    placed.forEach((s) => add(s.name, [s.instrument]));
+    // Sense res marcat no se sap; però qui cobreix algú fa el que faria aquell.
+    const known = (p: Person, all: string[], marks: Marks) => {
+      const on = markedOf(p.name, all, marks);
+      if (on.length || (c.attendance || {})[p.name] === "no") add(p.name, on.length ? on : all);
+    };
+    (team?.members || []).filter((m) => !placed.some((s) => same(s.name, m.name))).forEach((m) => known(m, instrumentsFor(m), slots?.length ? null : c.personRoles));
+    (team?.crew || []).forEach((p) => known(p, splitInstruments(p.role), c.personRoles));
+    did.forEach((k) => times.set(k, (times.get(k) || 0) + 1));
+  });
+  return (name, does) => {
+    const n = new Map(does.map((x) => [x, times.get(key(name, x)) || 0]));
+    return [...does].sort((a, b) => n.get(b)! - n.get(a)!);
+  };
 }

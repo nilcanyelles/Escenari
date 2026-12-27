@@ -223,8 +223,10 @@ export function layTags(slots: FormationSlot[], tags: Record<string, StageTag>, 
   return { at, lines, size, deep: rows.length, tags: out, need };
 }
 
-// Els noms, al primer lloc on no tapin ningú: a sota de la colla, a sota d'algun
-// dels seus o, si es deixa, a sobre. Si enlloc no hi caben, no surten.
+// Els noms, al primer lloc on no tapin ningú. El d'una colla («Tible ×3») va al
+// punt mig de tots: a sota, baixant just el que calgui si la fila fa corba, o, si
+// es deixa, a sobre. Si allà no hi cap, a sota o a sobre d'algun dels seus; i si
+// enlloc no hi caben, no surten.
 export type StageLabel = { key: string; text: string; x: number; y: number };
 export function placeLabels(groups: { key: string; texts: string[]; at: Point[]; above?: boolean; always?: boolean }[], discs: Point[], size: number, box: StageBox, char = 6): StageLabel[] {
   const ux = 100 / box.w, uy = 100 / box.h, out: StageLabel[] = [], under = (size / 2 + 2) * uy, over = (size / 2 + 15) * uy;
@@ -233,7 +235,11 @@ export function placeLabels(groups: { key: string; texts: string[]; at: Point[];
     if (!g.at.length) return;
     const mid = (k: "x" | "y") => g.at.reduce((n, p) => n + p[k], 0) / g.at.length, x = mid("x");
     const near = [...g.at].sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x));
-    const tries: Point[] = [{ x, y: mid("y") + under }, ...near.map((p) => ({ x: p.x, y: p.y + under })), { x, y: Math.max(...g.at.map((p) => p.y)) + under }];
+    const heart = near.slice(0, 2 - (g.at.length % 2)), from = heart.reduce((n, p) => n + p.y, 0) / heart.length; // l'alçada dels del mig
+    const middle = (to: number, off: number) => { const n = Math.ceil(Math.abs(to - from) / (3 * uy)); return Array.from({ length: n + 1 }, (_, i) => ({ x, y: from + (n ? ((to - from) * i) / n : 0) + off })); };
+    const ys = g.at.map((p) => p.y), tries: Point[] = middle(Math.max(...ys), under);
+    if (g.above) tries.push(...middle(Math.min(...ys), -over));
+    tries.push(...near.map((p) => ({ x: p.x, y: p.y + under })));
     if (g.above) tries.push(...near.map((p) => ({ x: p.x, y: p.y - over })));
     for (const text of g.texts) for (const t of tries) {
       const half = (text.length * char * ux) / 2, tx = Math.min(99 - half, Math.max(1 + half, t.x)), r = [tx - half, t.y, tx + half, t.y + 12 * uy];

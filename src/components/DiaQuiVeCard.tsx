@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import type { Concert, Band, Formation, Person, BackupPerson } from "@/lib/types";
 import { setConvocatoriaAction } from "@/app/(app)/concerts/actions";
-import { excludedNames } from "@/lib/callup";
+import { excludedNames, playsAt } from "@/lib/callup";
 import { normalize } from "@/lib/text";
 import { instrumentsFor, instrumentIconFor, personPhotoDataUri } from "@/lib/tags";
 import VerifiedTick from "@/components/VerifiedTick";
@@ -49,7 +49,7 @@ export function AttendingRows({ concert, people, backups, activeFormation, linke
     const a = attendance[p.name];
     const sub = substitutes[p.name];
     if (a === "yes") {
-      rows.push({ key: p.name, name: p.name, chips: instrumentsFor(p).map((label) => ({ label, highlighted: false })) });
+      rows.push({ key: p.name, name: p.name, chips: playsAt(p, activeFormation?.slots, concert.formationAssignments, concert.personRoles).map((label) => ({ label, highlighted: false })) });
       already.add(normalize(p.name));
     } else if (a === "no" && sub && !already.has(normalize(sub))) {
       const subPerson = backups.find((b) => normalize(b.name) === normalize(sub));

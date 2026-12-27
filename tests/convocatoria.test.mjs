@@ -1,9 +1,9 @@
 // El comptador de la convocatòria: quants han dit que sí i quants n'hi ha d'anar.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { load } from "./support/app.mjs";
+import { actAs, freshDb, load } from "./support/app.mjs";
 
-const { callupCount, callupSize, confirmedPeople, excludedAfterFormation, excludedNames, leftOut, noOneLeft } = await load("lib/callup.ts");
+const { calledPeople, callupCount, callupSize, confirmedPeople, excludedAfterFormation, excludedNames, leftOut, mostDone, noOneLeft, playsAt } = await load("lib/callup.ts");
 // Dos cantants, dos baixistes, un que toca bateria i teclat, i dos que no toquen res de la formació.
 const plays = { Ana: ["Veu"], Biel: ["veu", "Tuba"], Carla: ["Baix"], "Dídac": ["Baix"], Elna: ["Bateria", "Teclat"], Ferran: ["Guitarra"], Gina: ["Trompeta"], Hug: [] };
 const names = Object.keys(plays);
@@ -141,4 +141,69 @@ test("els suplents només es recomanen quan ningú del grup no pot tocar l'instr
   assert.equal(left("Baix", {}, { Carla: "no", "Dídac": "no" }), true);
   assert.equal(left("teclat", { s2: "Elna" }), true); // ja té plaça, encara que sigui de bateria
   assert.equal(left("Arpa", {}), true); // al grup no la toca ningú
+});
+
+test("a l'equip, primer va el que cadascú ha fet més vegades segons les convocatòries", () => {
+  const team = {
+    members: [{ name: "Ona", role: "", instruments: ["Tible", "Tenora", "Flabiol"] }, { name: "Pau", role: "", instruments: ["Tenora", "Tible"] }],
+    crew: [{ name: "Tec", role: "Backliner, Tècnic de so" }, { name: "Llum", role: "Tècnic de llums" }, { name: "Dos", role: "Backliner, Tècnic de llums" }],
+  };
+  const cobla = { id: "f", slots: [{ id: "a", instrument: "Tible" }, { id: "b", instrument: "Tenora" }] };
+  const gig = (asg, x = {}) => ({ status: "confirmat", attendance: {}, substitutes: {}, convocatoriaExcluded: {}, formationId: "f", formationAssignments: asg, ...x });
+  const first = (list, name, does) => mostDone(team, list, [cobla])(name, does).join(" ");
+  const ona = team.members[0].instruments, pau = team.members[1].instruments;
+  assert.equal(first([], "Ona", ona), "Tible Tenora Flabiol"); // sense dades, com al perfil
+  assert.equal(first([gig({ b: "Ona" })], "ona", ona), "Tenora Tible Flabiol");
+  assert.equal(first([gig({ b: "Ona" }), gig({ a: "Ona" })], "Ona", ona), "Tible Tenora Flabiol"); // empatats
+  // No hi compten els cancel·lats, les places que ja no hi són ni qui ha dit que no.
+  for (const x of [{ status: "cancel·lat" }, { attendance: { Ona: "no" } }, { formationId: null }]) assert.equal(first([gig({ b: "Ona" }, x)], "Ona", ona), "Tible Tenora Flabiol");
+  // Qui el cobreix, sí.
+  assert.equal(first([gig({ a: "Ona" }, { attendance: { Ona: "no" }, substitutes: { Ona: "Pau" } })], "Pau", pau), "Tible Tenora");
+  // De la crew només se sap quan cobreix algú altre.
+  const crew = (p) => p.role.split(", ");
+  assert.equal(first([gig({ a: "Ona" })], "Tec", crew(team.crew[0])), "Backliner Tècnic de so");
+  assert.equal(first([gig({}, { attendance: { Llum: "no" }, substitutes: { Llum: "Dos" } })], "Dos", crew(team.crew[2])), "Tècnic de llums Backliner");
+});
+
+test("es pot marcar més d'una funció a la crew i més d'un instrument als músics", () => {
+  const ona = { name: "Ona", role: "", instruments: ["Tible", "Tenora", "Flabiol"] }, tec = { name: "Tec", role: "Backliner, Tècnic de so, Road mànager" };
+  const team = { members: [ona], crew: [tec] }, cobla = { id: "f", slots: [{ id: "a", instrument: "Tible" }, { id: "b", instrument: "Flabiol" }] };
+  const roles = (c, slots, asg) => calledPeople(team, c, slots, asg).map((p) => `${p.name}: ${p.roles.join(", ")}`);
+  // Sense marcar res, tot el del perfil, com sempre.
+  assert.deepEqual(roles({}), ["Ona: Tible, Tenora, Flabiol", "Tec: Backliner, Tècnic de so, Road mànager"]);
+  const marks = { Ona: ["Tenora", "Flabiol"], Tec: ["Tècnic de so", "Backliner", "Una que ja no fa"] };
+  assert.deepEqual(roles({ personRoles: marks }), ["Ona: Tenora, Flabiol", "Tec: Backliner, Tècnic de so"]);
+  // Amb una formació manen les places: en pot tenir més d'una i compta com una sola persona.
+  const both = { a: "Ona", b: "Ona" };
+  assert.deepEqual(roles({ personRoles: marks }, cobla.slots, both), ["Ona: Tible, Flabiol", "Tec: Backliner, Tècnic de so"]);
+  assert.deepEqual(callupSize(team, {}, cobla.slots, both), { music: 1, crew: 1, total: 2 });
+  assert.deepEqual([playsAt(ona, cobla.slots, both, marks), playsAt(ona, null, {}, marks), playsAt(ona, null, {}, {})], [["Tible", "Flabiol"], ["Tenora", "Flabiol"], ona.instruments]);
+  // I a l'equip va davant el que més s'ha marcat.
+  const gig = (x) => ({ status: "confirmat", attendance: {}, substitutes: {}, convocatoriaExcluded: {}, formationId: null, formationAssignments: {}, ...x });
+  const first = mostDone(team, [gig({ personRoles: { Ona: ["Flabiol"], Tec: ["Road mànager"] } }), gig({ personRoles: { Ona: ["Flabiol", "Tenora"] } }), gig({ status: "cancel·lat", personRoles: { Tec: ["Backliner"] } })], [cobla]);
+  assert.deepEqual(first("Ona", ona.instruments), ["Flabiol", "Tenora", "Tible"]);
+  assert.deepEqual(first("Tec", ["Backliner", "Tècnic de so", "Road mànager"]), ["Road mànager", "Backliner", "Tècnic de so"]);
+});
+
+test("el que s'ha marcat es desa a part i només ho pot fer qui porta el grup", async () => {
+  const db = await freshDb(), { saveConcertAction, setPersonRolesAction } = await load("app/(app)/concerts/actions.ts"), { getConcertById } = await load("lib/data.ts");
+  try {
+    await db.query("insert into workspaces (id, name) values ('ws', 'Agència de prova')");
+    await db.query("insert into bands (id, name, workspace_id, join_code, members) values ('g', 'Grup de prova', 'ws', 'codi', $1)", [JSON.stringify([{ name: "Membre Prova", role: "" }])]);
+    await db.query("insert into profiles (clerk_user_id, role, name, workspace_id) values ('jo', 'manager', 'Gestor Prova', 'ws'), ('altre', 'artist', 'Membre Prova', null)");
+    await db.query("insert into band_members (band_id, clerk_user_id, member_name) values ('g', 'altre', 'Membre Prova')");
+    await db.query("insert into concerts (id, date, time, workspace_id, band_id, band_name, venue, city, amount, status) values ('b', '2031-05-10', '22:00', 'ws', 'g', 'Grup de prova', 'Sala Inventada', 'Girona', 100, 'confirmat')");
+    actAs("jo");
+    const now = async () => (await getConcertById("ws", "b")).personRoles;
+    assert.deepEqual(await now(), {});
+    await setPersonRolesAction("b", { Tec: ["Backliner", " Backliner ", "Tècnic de so", ""], Buit: [] });
+    assert.deepEqual(await now(), { Tec: ["Backliner", "Tècnic de so"] });
+    // Desar el bolo des d'un altre lloc no ho esborra.
+    await saveConcertAction({ id: "b", bandId: "g", bandName: "Grup de prova", date: "2031-05-10", time: "22:00", venue: "Sala Inventada", city: "Girona", amount: 100, status: "confirmat" });
+    assert.deepEqual(await now(), { Tec: ["Backliner", "Tècnic de so"] });
+    actAs("altre");
+    await assert.rejects(setPersonRolesAction("b", {}));
+    actAs("jo");
+    assert.deepEqual(await now(), { Tec: ["Backliner", "Tècnic de so"] });
+  } finally { await db.close(); }
 });

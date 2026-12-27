@@ -13,8 +13,8 @@ import { saveConcertAction, setConvocatoriaAction, setVenuePointAction } from "@
 import { setShareLinkCodeAction, clearShareLinkCodeAction } from "@/app/(app)/concerts/share-actions";
 import type { ShareLink } from "@/lib/share-data";
 import { formatCurrency, formatDateFull, capitalize, formatDate, formatConcertTime } from "@/lib/format";
-import { personPhotoDataUri, instrumentsFor, instrumentIconFor } from "@/lib/tags";
-import { callupCount, excludedNames } from "@/lib/callup";
+import { personPhotoDataUri, instrumentIconFor } from "@/lib/tags";
+import { callupCount, excludedNames, playsAt } from "@/lib/callup";
 import { normalize } from "@/lib/text";
 import { rsCompletionPercent, venuePointOf } from "@/lib/route-sheet";
 import { EXPENSE_PAYER_LABELS } from "@/lib/finance";
@@ -331,7 +331,7 @@ export default function ArtistConcertDetail({ concert, band, slots, myName, myAm
           <div className="cd-attendance-list">
             {members.map((m) => {
               const att = attendance[m.name];
-              const inss = instrumentsFor(m);
+              const inss = playsAt(m, slots, concert.formationAssignments, concert.personRoles);
               return (
                 <div key={m.name} className={"cd-att-row" + (att === "no" ? " att-no" : att === "yes" ? " att-yes" : "")}>
                   <img className="member-photo backup-photo" src={photosByName[normalize(m.name)] ? `/api/file/${photosByName[normalize(m.name)]}` : personPhotoDataUri(m.name)} alt="" />
