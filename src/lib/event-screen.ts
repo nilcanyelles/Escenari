@@ -82,7 +82,7 @@ export function outOfCallup(c: Pick<Concert, "kind" | "invited" | "convocatoriaE
   return out;
 }
 
-const sheetOf = (c: Concert): RouteSheet => normalizeRouteSheet(c.routeSheet as RouteSheet | null, c);
+export const sheetOf = (c: Concert): RouteSheet => normalizeRouteSheet(c.routeSheet as RouteSheet | null, c);
 
 // ---- Els horaris, com a moments del dia ----
 

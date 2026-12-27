@@ -39,7 +39,8 @@ function useDragToClose(onClose: () => void) {
       if (dy > Math.min(140, el.offsetHeight * 0.3) || fast) {
         el.style.transition = "transform 0.16s ease-in";
         el.style.transform = `translateY(${el.offsetHeight}px)`;
-        window.setTimeout(() => close.current(), 150);
+        // Si en lloc de tancar-se pregunta alguna cosa, torna al seu lloc.
+        window.setTimeout(() => { close.current(); window.setTimeout(() => { if (el.isConnected) reset(true); }, 60); }, 150);
         y0 = -1;
       } else reset(true);
     };
