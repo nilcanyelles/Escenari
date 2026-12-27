@@ -2,6 +2,7 @@ import Link from "next/link";
 import Icon from "@/components/Icon";
 import RouteModalShell from "@/components/RouteModalShell";
 import EventScreen from "@/components/event/EventScreen";
+import { ForgetEvents, KeepEvent } from "@/components/event/SavedEvents";
 import { getEventData } from "@/lib/event-data";
 
 // La pantalla d'un esdeveniment, com a pàgina. «modal»: oberta des d'una altra
@@ -10,7 +11,7 @@ import { getEventData } from "@/lib/event-data";
 export default async function EventPage({ id, base, modal = false }: { id: string; base: "" | "/artista"; modal?: boolean }) {
   const data = await getEventData(id, base);
   const list = `${base}/concerts`;
-  const screen = data ? <EventScreen data={data} modal={modal} /> : <Missing list={list} />;
+  const screen = data ? <><EventScreen data={data} modal={modal} /><KeepEvent data={data} /></> : <><Missing list={list} /><ForgetEvents id={id} /></>;
   return modal ? <RouteModalShell at={`${list}/${id}`}>{screen}</RouteModalShell>
     : <div className="route-modal-overlay"><div className="route-modal-panel">{screen}</div></div>;
 }

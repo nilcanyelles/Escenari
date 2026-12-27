@@ -82,6 +82,7 @@ const PATHS = {
   back: <><path d="M19 12H5" /><path d="M12 19l-7-7 7-7" /></>,
   prev: <path d="M15 18l-6-6 6-6" />,
   next: <path d="M9 18l6-6-6-6" />,
+  "no-signal": <><path d="M3 3l18 18" /><path d="M8.500 15.800a5 5 0 0 1 7 0" /><path d="M5 12.300a10 10 0 0 1 4.600-2.600" /><path d="M14 9.600a10 10 0 0 1 5 2.700" /><path d="M1.800 8.800a15 15 0 0 1 4-2.700" /><path d="M10.500 4.600a15 15 0 0 1 11.700 4.200" /><path d="M12 19.500h.01" /></>,
   enter: <><path d="M9 10l-5 5 5 5" /><path d="M20 4v7a4 4 0 0 1-4 4H4" /></>,
   loader: <path d="M21 12a9 9 0 1 1-6.200-8.560" />,
   swap: <><path d="M16 3l4 4-4 4" /><path d="M20 7H4" /><path d="M8 21l-4-4 4-4" /><path d="M4 17h16" /></>,

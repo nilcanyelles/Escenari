@@ -1,9 +1,11 @@
 import { SignIn } from "@clerk/nextjs";
+import { ForgetEvents } from "@/components/event/SavedEvents";
 import { clerkAppearance } from "@/lib/clerk-appearance";
 
 export default function SignInPage() {
   return (
     <div className="login-screen">
+      <ForgetEvents />
       <div className="login-glow"></div>
       <img className="login-bg-logo" src="/logo-escenari.png" alt="" />
       <div className="auth-box">

@@ -1189,6 +1189,16 @@ const MUSIC: HelpTask[] = [
 
 const QUE: HelpTask[] = [
   {
+    id: "que-sense-cobertura",
+    title: "Puc mirar un esdeveniment sense cobertura?",
+    words: ["sense cobertura", "sense internet", "sense connexio", "sense dades", "sin cobertura", "offline"],
+    section: "concerts",
+    who: "all",
+    route: "/concerts",
+    summary: "Sí: els esdeveniments que has obert en aquest aparell es poden tornar a consultar sense cobertura, tal com estaven l'última vegada: horaris, llocs, contactes, convocatòria i el teu viatge. El mapa i els diners no hi surten, i per canviar res cal connexió.",
+    steps: [],
+  },
+  {
     id: "que-es-full-de-ruta",
     title: "Què és el full de ruta?",
     words: ["full de ruta", "hoja de ruta", "fdr", "route sheet", "que es"],

@@ -28,6 +28,7 @@ export type EventData = {
   concert: Concert; band: Band | null;
   base: "" | "/artista"; navApp: string; today: string;
   me: string; // el seu nom al grup; buit si no en forma part
+  who: string; // el seu compte: el que hi ha desat en un aparell només és per a qui ho va obrir
   can: { form: boolean; admin: boolean; events: boolean; finances: boolean; setlists: boolean };
   formations: Formation[]; photos: Record<string, string>; linked: string[];
   unavail: Record<string, string>; // dies marcats com a no disponibles: només per a qui en porta el formulari

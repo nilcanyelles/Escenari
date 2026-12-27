@@ -13,6 +13,7 @@ import { EventTabs, EventTop, eventLine } from "@/components/event/EventTop";
 import { setPersonCallupAction } from "@/app/(app)/concerts/actions";
 import { publishBackupSearchAction, setMyAttendanceAction } from "@/app/(artist)/actions";
 import { openEvent, previewOnClick } from "@/lib/event-preview";
+import { MONTH_ABBR, daysBetween, today } from "@/lib/format";
 import { eventMoments, eventPlaces, eventTabs, eventTitle, nowAndNext, outOfCallup, placeForPhase, untilText, type EventData, type EventPlace, type EventTab, type Moment } from "@/lib/event-screen";
 
 // La pantalla per consultar un esdeveniment: la mateixa per a tothom, amb el
@@ -25,6 +26,7 @@ export type EventCtx = {
   now: number | null; // null fins que hi ha rellotge (al servidor no se sap quina hora és per a qui mira)
   attendance: Record<string, string>; answer: (name: string, value: Answer) => void; busy: string;
   called: boolean; // si qui mira està convocat
+  saved: boolean; // la còpia desada en aquest aparell: només per mirar
   fail: (text: string) => void; done: (text: string) => void; // avisos que marxen sols
   edit: (at?: string) => { href: string; onClick: MouseEventHandler }; // l'enllaç al formulari, per la pestanya que toqui
 };
@@ -51,10 +53,11 @@ function isCalled({ concert: c, band, me, formations }: EventData): boolean {
 // La pestanya on s'era en obrir el formulari, per tornar-hi en sortir-ne.
 let left: { id: string; tab: EventTab } | null = null;
 
-export default function EventScreen({ data, modal = false, clock }: { data: EventData; modal?: boolean; clock?: number }) {
+// «saved»: sense cobertura, la còpia que hi ha desada en aquest aparell (app/sense-cobertura).
+export default function EventScreen({ data, modal = false, clock, saved }: { data: EventData; modal?: boolean; clock?: number; saved?: { at: number; back: () => void } }) {
   const { concert: c, base, can, me } = data;
   const router = useRouter();
-  const tabs = eventTabs(c.kind);
+  const tabs = eventTabs(c.kind).filter((t) => !saved || t !== "balanc");
   const [tab, setTab] = useState<EventTab>(tabs[0]);
   const now = useNow(clock);
 
@@ -120,19 +123,20 @@ export default function EventScreen({ data, modal = false, clock }: { data: Even
     const href = at ? `${form}#${at}` : form, show = previewOnClick(href, c);
     return { href, onClick: (e) => { leave(); show(e); } };
   };
-  const ctx: EventCtx = { data, places, moments, now, attendance, answer, busy, called, fail, done, edit };
+  const ctx: EventCtx = { data, places, moments, now, attendance, answer, busy, called, saved: !!saved, fail, done, edit };
 
-  const back = modal
-    ? <button type="button" className="es-round" aria-label="Torna" title="Torna" onClick={() => router.back()} data-help="esdeveniment-tornar"><Icon name="back" size={20} /></button>
+  const back = modal || saved
+    ? <button type="button" className="es-round" aria-label="Torna" title="Torna" onClick={() => (saved ? saved.back() : router.back())} data-help="esdeveniment-tornar"><Icon name="back" size={20} /></button>
     : <Link href={list} className="es-round" aria-label="Torna als esdeveniments" title="Torna als esdeveniments"><Icon name="back" size={20} /></Link>;
   const pencil = can.form && (
     <Link {...edit()} className="es-round main" aria-label="Edita" title="Edita" data-help="esdeveniment-edita"><Icon name="pencil" size={20} /></Link>
   );
-  const share = (sheet: boolean) => <DiaTopActions concert={c} band={data.band} iconBtnClass="es-round" showRouteSheet={sheet} canWhatsApp={can.admin} onEdit={can.form ? () => { leave(); openEvent(router, `${form}#ruta`, c); } : undefined} />;
+  const share = (sheet: boolean) => !saved && <DiaTopActions concert={c} band={data.band} iconBtnClass="es-round" showRouteSheet={sheet} canWhatsApp={can.admin} onEdit={can.form ? () => { leave(); openEvent(router, `${form}#ruta`, c); } : undefined} />;
   const soon = upNext(moments, places, c.date, now);
 
   return (
     <div className={"es" + (stuck ? " stuck" : "")}>
+      {saved && <Offline at={saved.at} />}
       <div className="es-mini" aria-hidden={!stuck}>
         <div>{back}<div className="es-mini-t"><b>{eventTitle(c).title}</b><span>{soon ? `${soon.name}, d'aquí a ${untilText(soon.left)}` : eventLine(c)}</span></div>{pencil || share(false)}</div>
       </div>
@@ -149,6 +153,26 @@ export default function EventScreen({ data, modal = false, clock }: { data: Even
         {tab === "balanc" && <EventMoney ctx={ctx} />}
       </div>
       {note && <div className="es-toast" role={note.bad ? "alert" : "status"}><Icon name={note.bad ? "alert" : "check"} size={18} />{note.text}</div>}
+    </div>
+  );
+}
+
+// L'avís que el que es veu és una còpia desada, i de quan és.
+function Offline({ at }: { at: number }) {
+  const [online, setOnline] = useState(false);
+  useEffect(() => {
+    const on = () => setOnline(true), off = () => setOnline(false);
+    window.addEventListener("online", on);
+    window.addEventListener("offline", off);
+    return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); };
+  }, []);
+  const d = new Date(at), two = (n: number) => String(n).padStart(2, "0"), ago = daysBetween(`${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`, today());
+  const day = ago === 0 ? "avui" : ago === 1 ? "ahir" : `el ${d.getDate()} ${MONTH_ABBR[d.getMonth()]}`;
+  return (
+    <div className="es-offline" role="status">
+      <Icon name={online ? "refresh" : "no-signal"} size={19} />
+      <span><b>{online ? "Torna a haver-hi cobertura" : "Sense cobertura"}</b><small>Ho veus com estava {day} a les {two(d.getHours())}:{two(d.getMinutes())}</small></span>
+      <button type="button" className="es-btn sm" onClick={() => window.location.reload()}>Actualitza</button>
     </div>
   );
 }
@@ -173,12 +197,17 @@ function NowCard({ moments, places, date, now }: { moments: Moment[]; places: Ev
 }
 
 // La resposta de qui mira. Qui diu que no pot, des d'aquí busca suplent.
-function MyAnswer({ ctx: { data, attendance, answer, busy, fail } }: { ctx: EventCtx }) {
+function MyAnswer({ ctx: { data, attendance, answer, busy, fail, saved } }: { ctx: EventCtx }) {
   const { me, concert: c } = data, mine = attendance[me];
   const [asking, setAsking] = useState(false);
   const [searching, setSearching] = useState(!!c.noSubstitute?.[me]);
   const [pending, start] = useTransition();
   const say = (value: Answer) => { setAsking(false); answer(me, value); };
+  if (saved) return (
+    <div className={"es-answer " + (mine === "yes" || mine === "no" ? mine : "ask")}>
+      <b>{mine === "yes" ? <><Icon name="check" size={19} />Disponible</> : mine === "no" ? <><Icon name="x" size={19} />No disponible</> : "Encara no has respost"}</b>
+    </div>
+  );
   if (asking || (mine !== "yes" && mine !== "no")) return (
     <div className="es-answer ask" data-help="assistencia-botons">
       <b>Hi vas?</b>

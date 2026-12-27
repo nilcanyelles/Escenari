@@ -171,7 +171,7 @@ function Words({ text }: { text: string }) {
     ? <a key={i} className="es-tag" href={t} target="_blank" rel="noreferrer" title={t}><Icon name="external" size={14} />{t.replace(/^https?:\/\/(www\.)?/i, "").split("/")[0]}</a> : t)}</p>;
 }
 
-function Songs({ ctx: { data, fail }, title }: { ctx: EventCtx; title: string }) {
+function Songs({ ctx: { data, fail, saved }, title }: { ctx: EventCtx; title: string }) {
   const router = useRouter(), { setlist, setlists, can, concert: c } = data;
   const [saving, start] = useTransition();
   const [open, setOpen] = useState(false);
@@ -192,10 +192,10 @@ function Songs({ ctx: { data, fail }, title }: { ctx: EventCtx; title: string })
           {shown.map((s, i) => <span key={i} className="es-tag"><i>{i + 1}</i>{s}</span>)}
           {songs.length > 4 && <button type="button" className="es-tag" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Mostra'n menys" : `i ${songs.length - 4} més`}</button>}
         </div>
-        <div className="es-btns">
+        {!saved && <div className="es-btns">
           <Link className="es-btn lilac" href={`/escenari-mode/${setlist.id}?concert=${c.id}`}><Icon name="play" size={17} />Mode escenari</Link>
           <a className="es-btn" href={`/m/${setlist.token}`} target="_blank" rel="noreferrer"><Icon name="file" size={17} />PDF</a>
-        </div>
+        </div>}
       </>)}
     </Box>
   );

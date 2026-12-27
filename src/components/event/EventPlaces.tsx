@@ -27,7 +27,7 @@ const list = (names: string[]) => names.join(", ").replace(/, ([^,]*)$/, " i $1"
 type Editor = { View: ComponentType<{ data: BandTrips; initial: TripInput; propose?: Propose; onClose: () => void; onSaved: (t: Trip | null) => void }>; data: BandTrips; trip: TripInput; propose?: Propose };
 
 export default function EventPlaces({ ctx }: { ctx: EventCtx }) {
-  const { data, places, attendance, now, called, fail, done } = ctx, { concert: c, trips: all, me, can } = data;
+  const { data, places, attendance, now, called, saved, fail, done } = ctx, { concert: c, trips: all, me, can } = data;
   const router = useRouter(), bolo = (c.kind || "bolo") === "bolo";
   const gig = all ? findConcert(all.concerts, c.id) : null;
   const start = gig ? new Date(`${gig.date}T${/^\d\d:\d\d/.test(gig.exactTime || gig.time) ? (gig.exactTime || gig.time).slice(0, 5) : "21:00"}`).getTime() : 0;
@@ -38,14 +38,14 @@ export default function EventPlaces({ ctx }: { ctx: EventCtx }) {
   const [editor, setEditor] = useState<Editor | null>(null);
 
   const mine = called && attendance[me] !== "no", open = c.date >= data.today && c.status !== "cancel·lat";
-  const act = mine || can.events; // qui pot proposar o afegir un cotxe
+  const act = (mine || can.events) && !saved; // qui pot proposar o afegir un cotxe
   const legs = all ? legTrips(all.trips, c.id, leg) : [], people = all ? calledTo(all, c.id) : [];
   const seen = legs.filter((t) => t.published), ride = rideOf(seen, me);
   const cars = legs.flatMap((t) => t.transports.map((x) => ({ t, x }))).sort((a, b) => (a.x.departDate + (a.x.departTime || "99")).localeCompare(b.x.departDate + (b.x.departTime || "99")));
   const lost = cars.length ? noRide(legs, people) : [], own = people.filter((n) => rideOf(legs, n)?.own);
   const short = compactNames([...people, ...(all?.people || [])]);
   const free = cars.filter(({ t, x }) => t.published && isCar(x) && !roomIn(t, x).full);
-  const showTrips = !!all && (bolo || all.trips.length > 0) && (act || all.trips.length > 0);
+  const showTrips = !!all && (bolo || all.trips.length > 0) && (mine || act || all.trips.length > 0);
   const routes = all ? [...all.routes.map((r) => `la ruta ${r.name}`), ...all.tours.map((t) => `la gira ${t.name}`)] : [];
 
   async function run(id: string, job: () => Promise<{ error?: string }>, text: string) {
@@ -101,7 +101,7 @@ export default function EventPlaces({ ctx }: { ctx: EventCtx }) {
     const room = roomIn(t, x), all_ = all!, e = { from: meetingPoint(t, x, all_.concerts), to: arrivalPoint(t, x, all_.concerts) }, door = back ? e.to : e.from;
     const known = !!door.address, when = arrives(t, x, all_), times = stopTimes(x), issue = goalIssue(t, x, all_.concerts);
     const empty = x.seats ? Math.max(0, x.seats - riders.length - (x.external && x.driver ? 1 : 0) - (x.driver ? 0 : 1)) : 0;
-    const canJoin = mine && open && t.published && !isIn && !ride?.car && isCar(x) && !room.full, id = x.id, on = busy === id;
+    const canJoin = act && mine && open && t.published && !isIn && !ride?.car && isCar(x) && !room.full, id = x.id, on = busy === id;
     const face = (n: string, d = false, out = false) => {
       const pic = out ? "" : data.photos[normalize(n)];
       return <span key={(d ? "v" : "") + n} className={"es-seat" + (d ? " drv" : "") + (same(n, me) ? " me" : "")} title={d ? `${n} condueix` : n}><i>{pic ? <img src={`/api/file/${pic}`} alt="" /> : d ? <Icon name="wheel" size={19} /> : n.trim().slice(0, 2)}{pic && d && <em><Icon name="wheel" size={11} /></em>}</i><span>{out ? n : short(n)}{same(n, me) && " (tu)"}</span></span>;
@@ -133,7 +133,7 @@ export default function EventPlaces({ ctx }: { ctx: EventCtx }) {
         </div>
         {(x.notes || t.notes) && <p className="es-car-note">{[x.notes, t.notes].filter(Boolean).join(" · ")}</p>}
         {!!x.tickets?.length && <div className="es-car-f">{x.tickets.map((k) => <a key={k.id} className="es-btn sm" href={`/api/file/${k.id}`} target="_blank" rel="noreferrer"><Icon name="file" size={16} />{k.name}</a>)}</div>}
-        {open && (canJoin || (isIn && t.published && !(drives && byMe)) || (x.proposedBy && (can.events || byMe))) && <div className="es-car-f">
+        {open && !saved && (canJoin || (isIn && t.published && !(drives && byMe)) || (x.proposedBy && (can.events || byMe))) && <div className="es-car-f">
           {can.events && x.proposedBy && !x.confirmed && <button type="button" className="es-btn main sm" disabled={!!busy} onClick={() => run(id, () => confirmCarAction(c.id, t.id, id), x.pair ? "Cotxe confirmat, anada i tornada." : "Cotxe confirmat.")}><Icon name="check" size={16} />{on ? "Desant…" : "Confirma"}</button>}
           {canJoin && <button type="button" className="es-btn lilac sm" disabled={!!busy} data-help="cotxe-apunta" onClick={() => run(id, () => joinCarAction(c.id, t.id, id), `Plaça agafada: ${carName(t, x)}.`)}><Icon name="plus" size={16} />{on ? "Desant…" : room.wheel ? "M'hi apunto i condueixo" : "M'hi apunto"}</button>}
           {isIn && t.published && !(drives && byMe) && <button type="button" className="es-btn sm" disabled={!!busy} onClick={() => run(id, () => leaveCarAction(c.id, t.id, id), "N'has baixat. La plaça torna a estar lliure.")}><Icon name="exit" size={16} />Baixa&apos;n</button>}
@@ -156,11 +156,11 @@ export default function EventPlaces({ ctx }: { ctx: EventCtx }) {
     const away = legs.some((t) => assignmentOf(t, me) === NOT_GOING), alone = legs.some((t) => assignmentOf(t, me) === ON_OWN);
     if (!ride?.car) return (
       <section className="es-mine es-o1">{head}
-        <div className="big"><div className="t"><b>{alone ? "Hi vas pel teu compte" : away ? `No fas ${leg === "anada" ? "l'anada" : "la tornada"} amb el grup` : `Encara no tens transport per a ${leg === "anada" ? "l'anada" : "la tornada"}`}</b><small>{alone || away ? "Si canvies d'idea, pots agafar una plaça lliure." : free.length ? "Agafa una plaça lliure o proposa un cotxe." : "Pots proposar un cotxe, o esperar que et posin en un."}</small></div></div>
-        <div className="acts">
+        <div className="big"><div className="t"><b>{alone ? "Hi vas pel teu compte" : away ? `No fas ${leg === "anada" ? "l'anada" : "la tornada"} amb el grup` : `Encara no tens transport per a ${leg === "anada" ? "l'anada" : "la tornada"}`}</b><small>{saved ? "Quan tinguis cobertura podràs agafar una plaça o proposar un cotxe." : alone || away ? "Si canvies d'idea, pots agafar una plaça lliure." : free.length ? "Agafa una plaça lliure o proposa un cotxe." : "Pots proposar un cotxe, o esperar que et posin en un."}</small></div></div>
+        {!saved && <div className="acts">
           {free.length > 0 && <button type="button" className="es-btn main" onClick={see}><Icon name="car" size={18} />Mira les places lliures</button>}
           {!can.events && !alone && !away && <button type="button" className="es-btn" data-help="cotxe-proposa" disabled={!!busy} onClick={addCar}><Icon name="plus" size={18} />{newCar}</button>}
-        </div>
+        </div>}
       </section>
     );
     const { trip: t, car: x } = ride, back = isReturn(t), door = back ? arrivalPoint(t, x, all.concerts) : meetingPoint(t, x, all.concerts), when = arrives(t, x, all), out = back ? meetingPoint(t, x, all.concerts) : door;
@@ -177,7 +177,7 @@ export default function EventPlaces({ ctx }: { ctx: EventCtx }) {
   return (<>
     <div className={showTrips ? "es-cols ubi" : places.length ? "es-cols ubi" : "es-stack"}>
       <div className="es-stack">
-        <EventMap ctx={ctx} />
+        {!saved && <EventMap ctx={ctx} />}
         {places.length > 0 && showTrips && <Places places={places} />}
         {!places.length && (data.can.form ? <Link {...ctx.edit("info")} className="es-fill es-o3"><Icon name="plus" size={17} />Afegeix el lloc</Link>
           : <p className="es-note es-o3">Encara no hi ha cap lloc posat.</p>)}

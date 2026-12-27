@@ -33,7 +33,7 @@ const same = (a: string, b: string) => normalize(a) === normalize(b);
 type Cover = { substitutes: Record<string, string>; confirmed: Record<string, boolean> };
 
 export default function EventCallup({ ctx }: { ctx: EventCtx }) {
-  const { data, attendance, answer, busy, fail } = ctx, { concert: c, band, formations, me, can, base } = data;
+  const { data, attendance, answer, busy, fail, saved: offline } = ctx, { concert: c, band, formations, me, can, base } = data;
   const router = useRouter(), bolo = (c.kind || "bolo") === "bolo", edit = can.events;
   const members = band?.members || [], crew = band?.crew || [], backups = band?.backups || [];
   const [open, setOpen] = useState<string | null>(null); // de qui s'ha obert el panell
@@ -114,8 +114,8 @@ export default function EventCallup({ ctx }: { ctx: EventCtx }) {
     return (
       <div key={name} className={"es-row" + (mine ? " me-r" : "") + (gone ? " gone" : "")}>
         {edit ? <button type="button" className="es-who-b" aria-haspopup="dialog" aria-label={`${name}, més opcions`} onClick={() => setOpen(name)}>{who}</button> : <div className="es-who-b">{who}</div>}
-        {gone ? <button type="button" className="es-btn sm" title={`Torna ${name} a la convocatòria`} onClick={() => void change({ back: name })}><Icon name="refresh" size={15} />Torna-l&apos;hi</button>
-          : edit || (mine && c.date >= data.today) ? (
+        {gone ? edit && <button type="button" className="es-btn sm" title={`Torna ${name} a la convocatòria`} onClick={() => void change({ back: name })}><Icon name="refresh" size={15} />Torna-l&apos;hi</button>
+          : edit || (mine && !offline && c.date >= data.today) ? (
             <span className="es-tc" role="group" aria-label={`Resposta de ${name}`} data-help={mine ? undefined : "esdeveniment-resposta"}>
               {st === "wait" && <span className="sr-only">Pendent de respondre</span>}
               <button type="button" className="y" disabled={!!busy} aria-pressed={st === "yes"} aria-label={`${name}, disponible`} title="Disponible" onClick={() => answer(name, st === "yes" ? null : "yes")}><Icon name="check" size={18} /></button>
