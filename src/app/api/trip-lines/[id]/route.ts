@@ -15,7 +15,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   // no hi ha cap traçat, on és l'esdeveniment.
   const [lines, places] = await Promise.all([
     tripLines(d.trips.filter((t) => t.fromConcertId === id || t.toConcertId === id), d.concerts),
-    concertPlaces(id).catch((err) => { console.error("concertPlaces:", err); return { spot: null, extras: [] }; }),
+    concertPlaces(id).catch((err) => { console.error("concertPlaces:", err); return { spot: null, extras: [], points: {} }; }),
   ]);
-  return Response.json({ lines, spot: places.spot, extras: places.extras }, { headers: { "Cache-Control": "private, no-store" } });
+  return Response.json({ lines, spot: places.spot, extras: places.extras, points: places.points }, { headers: { "Cache-Control": "private, no-store" } });
 }

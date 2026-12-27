@@ -1,12 +1,13 @@
-// La icona d'un lloc, igual que el seu pin al mapa del viatge: l'actuació, el
-// pàrquing, l'allotjament, un restaurant, un punt de trobada o, si no, una rodoneta.
-export type PlaceIcon = "gig" | "parking" | "hotel" | "meal" | "meet" | "dot";
+// La icona d'un lloc, igual que el seu pin al mapa del viatge: l'actuació, la
+// descàrrega, el pàrquing, l'allotjament, un restaurant, un punt de trobada o, si no, una rodoneta.
+export type PlaceIcon = "gig" | "load" | "parking" | "hotel" | "meal" | "meet" | "dot";
 
 const MEET_ARROWS = "M12 2v5M9.5 4.5 12 7l2.5-2.5M12 22v-5M9.5 19.5 12 17l2.5 2.5M2 12h5M4.5 9.5 7 12l-2.5 2.5M22 12h-5M19.5 9.5 17 12l2.5 2.5";
 
 // Icones de dins dels pins (traços de 24×24, com les de components/Icon.tsx).
 export const PIN_ICONS = {
   parking: "",
+  load: "M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z M3.3 7 12 12l8.7-5 M12 22V12", // la caixa de la descàrrega
   hotel: "M13 5h6l-6 7h6 M5 13h5l-5 6h5", // unes zetes de dormir, com al recorregut
   meal: "M4 2v6c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2 M8 2v20 M20 15V2a4.5 4.5 0 0 0-4 5v6c0 1.1.9 2 2 2h2Zm0 0v7", // forquilla i ganivet
   meet: MEET_ARROWS, // el punt de trobada: quatre fletxes que hi apunten (en blanc, vegeu TripMap)
