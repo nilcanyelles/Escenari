@@ -9067,7 +9067,7 @@ input[type="date"].field-input, input[type="time"].field-input { box-sizing: bor
 /* --shut: la portada retallada; --open: el tros que s'hi afegeix quan es puja a
    dalt de tot per veure la foto sencera (vegeu GroupCover). */
 .gr-hero { --shut: 290px; position: relative; }
-.gr-cover { position: relative; height: calc(var(--shut) + var(--open, 0px)); }
+.gr-cover { --tail: 0px; position: relative; height: calc(var(--shut) + var(--open, 0px)); }
 /* La foto passa per sota del nom i de les fitxes i s'esvaeix a poc a poc fins al
    final de la d'Equip (--tail); si s'acaba abans, continua amb el seu reflex, borrós. */
 @property --tail { syntax: "<length>"; inherits: true; initial-value: 0px; }
