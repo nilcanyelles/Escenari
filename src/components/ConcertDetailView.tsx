@@ -1150,7 +1150,7 @@ export default function ConcertDetailView({
     return shownInstruments(m).map((ins) => {
       const slots = (activeFormation?.slots || []).filter((s) => s.instrument.toLowerCase() === ins.toLowerCase());
       const mine = slots.some((s) => normalize(formationAssignments[s.id] || "") === normalize(m.name));
-      const by = slots.map((s) => formationAssignments[s.id]).filter(Boolean).map(callupName).join(", ");
+      const by = slots.map((s) => formationAssignments[s.id]).filter(Boolean).join(", ").replace(/, ([^,]*)$/, " i $1");
       return { name: ins, slot: mine ? "mine" : slots.some((s) => !formationAssignments[s.id]) ? "open" : "", by };
     });
   }

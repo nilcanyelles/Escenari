@@ -8,7 +8,7 @@ import { instrumentIconFor } from "@/lib/tags";
 // La fila de cada persona de la convocatòria: els instruments en una sola línia
 // (al costat del nom; al mòbil, a sota) i, en prémer-la, el panell amb la resta.
 
-// "mine": la plaça que ocupa · "open": n'hi ha una de lliure · "": cap de les dues.
+// "mine": la plaça que ocupa · "open": n'hi ha una de lliure · "": la té algú altre (by, amb el nom sencer).
 export type PersonInstrument = { name: string; slot: "mine" | "open" | ""; by?: string };
 
 // Amb "onPick", les places lliures i la que ocupa es trien prement l'instrument
@@ -67,7 +67,7 @@ export function PersonSheet({ name, role, instruments, formation, out, onInstrum
           {instruments.map((x) => (
             <button key={x.name} type="button" className="te-opt" aria-pressed={x.slot === "mine"} disabled={!x.slot} onClick={pick(() => onInstrument(x.name))}>
               <span className="te-car-ic"><img src={instrumentIconFor(x.name)} alt="" /></span>
-              <span><b>{x.name}</b><small>{x.slot === "mine" ? "Ocupa aquesta plaça" : x.slot === "open" ? "Plaça lliure" : `La té ${x.by}`}</small></span>
+              <span><b>{x.name}</b>{x.slot !== "mine" && <small>{x.slot === "open" ? "Plaça lliure" : `Assignat a ${x.by}`}</small>}</span>
               {x.slot === "mine" ? <Icon name="check" /> : x.slot === "open" && <span className="cv-plus" aria-hidden="true">+</span>}
             </button>
           ))}

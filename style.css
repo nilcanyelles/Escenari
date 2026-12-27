@@ -8557,6 +8557,9 @@ button.cv-chip { cursor: pointer; pointer-events: auto; }
 .cv-names .cv-chip img { width: 20px; height: 20px; }
 .cv-places .te-opt > span:nth-child(2) { flex: 1; min-width: 0; }
 .cv-places .te-opt img { width: 24px; height: 24px; object-fit: contain; }
+/* La plaça d'un altre s'apaga, però de qui és s'ha de poder llegir. */
+.cv-places .te-opt:disabled { opacity: 1; }
+.cv-places .te-opt:disabled .te-car-ic, .cv-places .te-opt:disabled b { opacity: 0.55; }
 .cv-plus { font-size: 22px; line-height: 1; color: var(--accent-text); }
 .te-sheet .cv-out { box-sizing: border-box; width: 100%; min-height: 48px; margin-top: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 14px; cursor: pointer; font-weight: 600; color: var(--red); background: oklch(0.68 0.18 25 / 0.1); }
 .te-sheet .cv-out.back { color: var(--accent-text); background: var(--lilac-bg); }
