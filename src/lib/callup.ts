@@ -83,15 +83,17 @@ export function excludedAfterFormation(team: Team, excluded: Excluded, before: F
 // havia, perquè no es trepitgi el que hagi fet algú altre mentrestant) o treure o
 // tornar a convocar algú. El navegador l'ensenya a l'acte i el servidor el desa.
 export type CallupState = { formationId: string | null; assignments: Record<string, string>; excluded: Excluded };
-export type CallupChange = { formation: string | null } | { places: { slot: string; was: string; name: string }[] } | { out: string } | { back: string };
+// «slots»: la formació s'acaba de desar i té aquestes places; qui en tenia una que encara hi és, la conserva.
+export type CallupChange = { formation: string | null; slots?: Slots } | { places: { slot: string; was: string; name: string }[] } | { out: string } | { back: string };
 export function applyCallup(team: Team, slotsOf: (id: string) => Slots, s: CallupState, change: CallupChange): CallupState | { error: string } {
   const slots = (s.formationId && slotsOf(s.formationId)) || null, before = { slots, assignments: s.assignments };
   const settle = (assignments: Record<string, string>) => excludedAfterFormation(team, s.excluded, before, { slots, assignments });
   if ("formation" in change) {
-    if (change.formation === s.formationId) return s;
-    const next = change.formation ? slotsOf(change.formation) : null;
+    if (change.formation === s.formationId && !change.slots) return s;
+    const next = change.slots || (change.formation ? slotsOf(change.formation) : null);
     if (change.formation && !next) return { error: "Aquesta formació ja no hi és." };
-    return { formationId: change.formation, assignments: {}, excluded: excludedAfterFormation(team, s.excluded, before, { slots: next, assignments: {} }) };
+    const assignments = change.slots ? Object.fromEntries(Object.entries(s.assignments).filter(([id]) => change.slots!.some((x) => x.id === id))) : {};
+    return { formationId: change.formation, assignments, excluded: excludedAfterFormation(team, s.excluded, before, { slots: next, assignments }) };
   }
   if ("places" in change) {
     const assignments = { ...s.assignments };

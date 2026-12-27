@@ -138,6 +138,9 @@ export function formatDateFull(dateStr: string): string {
   return WEEKDAY_FULL[dt.getDay()] + ", " + p[2] + " " + monthWithPrep(MONTH_FULL[p[1] - 1]) + " de " + p[0];
 }
 
+// «Dimarts 5 de gener de 2027», a la capçalera d'un esdeveniment.
+export const formatDateHead = (dateStr: string) => formatDateFull(dateStr).replace(",", "");
+
 export function formatDateLong(dateStr: string): string {
   const p = dateStr.split("-").map(Number);
   return p[2] + " " + monthWithPrep(MONTH_FULL[p[1] - 1]) + " de " + p[0];

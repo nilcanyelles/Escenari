@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
 import { KINDS as KIND } from "@/lib/event-screen";
-import { capitalize, formatDateWeekdayAbbr, statusColors } from "@/lib/format";
+import { capitalize, formatDateHead, formatDateWeekdayAbbr, statusColors } from "@/lib/format";
 
 // La capçalera d'un esdeveniment: població, grup, data i, a sota, el títol. La
 // mateixa a la fitxa (de gestor i de músic), mentre es carrega i en desplegar
 // un bolo a l'inici del grup.
-export default function EventHead({ city, venue, kind = "bolo", bandName, date, sub, beside, children }: {
+export default function EventHead({ city, venue, kind = "bolo", bandName, date, longDate, sub, beside, children }: {
   city?: string; venue?: string; kind?: string; bandName: string; date?: string;
+  longDate?: boolean; // «Dimarts 5 de gener de 2027», al formulari
   sub?: ReactNode;
   beside?: ReactNode; // al costat del títol (tipus i estat)
   children?: ReactNode; // fila de sota (accions)
@@ -17,7 +18,7 @@ export default function EventHead({ city, venue, kind = "bolo", bandName, date, 
         <div className="cd-head-line">
           <h1 className="cd-head-title">{(city || "").split(",")[0].trim() || venue || KIND[kind]?.label || "Esdeveniment"}</h1>
           <span className="cd-head-band">{bandName}</span>
-          {date && <span className="cd-head-band">{formatDateWeekdayAbbr(date)}</span>}
+          {date && <span className="cd-head-band">{longDate ? formatDateHead(date) : formatDateWeekdayAbbr(date)}</span>}
           {beside}
         </div>
         {sub && <div className="cd-head-sub">{sub}</div>}

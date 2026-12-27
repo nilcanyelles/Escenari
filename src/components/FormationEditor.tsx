@@ -8,6 +8,8 @@ import { arc, freeSize, guessRows, layRows, MAX_ROWS, moveTo, nearestRow, placeL
 import InstrumentPicker, { InstrumentIcon } from "@/components/InstrumentPicker";
 import { saveFormationAction, deleteFormationAction } from "@/app/(app)/grup/formation-actions";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import SaveChangesDialog from "@/components/SaveChangesDialog";
+import { gigOf, type FormationDraft } from "@/lib/formations";
 import Icon, { type IconName } from "@/components/Icon";
 
 let idCounter = 0;
@@ -62,8 +64,9 @@ function Round({ icon, label, onClick, look = "", ...rest }: { icon: IconName; l
 // Editor d'una formació: l'escenari vist des de dalt, amb el públic a baix. En
 // files (com una orquestra, cada una més o menys corbada) o lliure. Al mòbil es
 // pot girar per veure'l més gran; no cal que el telèfon tingui el gir activat.
-// Des d'un bolo (onSaved, amb com ha quedat) es pot canviar però no eliminar: la fan servir tots.
-export default function FormationEditor({ band, formation, onSaved, onClose }: { band: Band; formation: Formation | null; onSaved?: (f: Formation) => void; onClose: () => void }) {
+// Des d'un bolo (onSave) es pot canviar però no eliminar, perquè la fan servir tots; i en
+// desar-la es pregunta si es canvia sencera o només per a aquell bolo («only»).
+export default function FormationEditor({ band, formation, onSave, onClose }: { band: Band; formation: Formation | null; onSave?: (f: FormationDraft, only: boolean) => Promise<void>; onClose: () => void }) {
   const [name, setName] = useState(formation?.name || "");
   const [preferred, setPreferred] = useState(formation?.preferred || false);
   const [st, setSt] = useState<State>(() => begin(formation));
@@ -72,13 +75,14 @@ export default function FormationEditor({ band, formation, onSaved, onClose }: {
   const [drag, showDrag] = useState<Drag | null>(null);
   const [turned, setTurned] = useState(false);
   const [picking, setPicking] = useState(false);
-  const [asking, setAsking] = useState<"" | "leave" | "delete">("");
+  const [asking, setAsking] = useState<"" | "leave" | "delete" | "whole">("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [touched, setTouched] = useState(false);
   const stage = useRef<HTMLDivElement>(null), grab = useRef<(Point & { sx: number; sy: number }) | null>(null), held = useRef<Drag | null>(null), pull = useRef<{ y: number; bend: number } | null>(null);
   const box = useStageBox(stage);
   const { rows, spots, free } = st;
+  const own = !!formation && !!gigOf(formation.id), chooses = !!onSave && !own; // «own»: ja només és d'aquest bolo
 
   const change = (next: Partial<State>) => { setSt((s) => ({ ...s, ...next })); setTouched(true); };
 
@@ -196,7 +200,7 @@ export default function FormationEditor({ band, formation, onSaved, onClose }: {
   }
 
   const count = items.length, same = rows.every((r) => Math.abs(r.bend - rows[row].bend) < 0.005), widest = Math.max(...rows.map((r) => r.items.length));
-  const leave = () => (touched && !saving ? setAsking("leave") : onClose());
+  const leave = () => (touched && !saving ? setAsking(chooses ? "whole" : "leave") : onClose());
   // Esc tanca només el que hi ha a sobre, mai la finestra del bolo de sota (per això, en captura).
   const back = useRef(leave);
   back.current = () => { if (saving) return; if (asking) setAsking(""); else if (picking) setPicking(false); else leave(); };
@@ -206,15 +210,17 @@ export default function FormationEditor({ band, formation, onSaved, onClose }: {
     return () => window.removeEventListener("keydown", key, true);
   }, []);
 
-  async function save() {
+  // «Desa»: des d'un bolo, primer es tria per a qui. Si no s'hi ha tocat res, no cal.
+  const done = () => (!chooses ? void save(own) : touched || !formation ? setAsking("whole") : onClose());
+  async function save(only: boolean) {
     setSaving(true);
     setError("");
     const slots: FormationSlot[] = free ? items.map((i) => ({ ...i, x: Math.round(spots[i.id].x * 10) / 10, y: Math.round(spots[i.id].y * 10) / 10 })) : slotsFromRows(rows);
     try {
-      const f = { bandId: band.id, name: name.trim() || "Formació", preferred, slots }, { id } = await saveFormationAction({ id: formation?.id || null, ...f });
-      onSaved?.({ id, ...f });
+      const f = { id: formation?.id || null, name: name.trim() || "Formació", preferred, slots };
+      if (onSave) await onSave(f, only); else await saveFormationAction({ ...f, bandId: band.id });
       onClose();
-    } catch { setError("No s'ha pogut desar. Torna-ho a provar."); setSaving(false); }
+    } catch { setError("No s'ha pogut desar. Torna-ho a provar."); setSaving(false); setAsking(""); }
   }
   async function remove() {
     if (!formation) return;
@@ -236,10 +242,10 @@ export default function FormationEditor({ band, formation, onSaved, onClose }: {
                 <button type="button" aria-pressed={free} onClick={() => setFree(true)}><Icon name="dots" size={17} />Lliure</button>
               </div>
               <span className="fm-count">{count} {count === 1 ? "músic" : "músics"}</span>
-              {formation && !onSaved && <Round icon="trash" label="Elimina la formació" look="red" onClick={() => setAsking("delete")} disabled={saving} />}
+              {formation && !onSave && <Round icon="trash" label="Elimina la formació" look="red" onClick={() => setAsking("delete")} disabled={saving} />}
             </div>
-            <Round icon="star" label="Formació de preferència" look={preferred ? "fav" : ""} aria-pressed={preferred} onClick={() => { setPreferred(!preferred); setTouched(true); }} />
-            <button type="button" className="fm-save" disabled={saving} onClick={save} data-help="formacio-desa">{saving ? "Desant…" : "Desa"}</button>
+            {!own && <Round icon="star" label="Formació de preferència" look={preferred ? "fav" : ""} aria-pressed={preferred} onClick={() => { setPreferred(!preferred); setTouched(true); }} />}
+            <button type="button" className="fm-save" disabled={saving} onClick={done} data-help="formacio-desa">{saving ? "Desant…" : "Desa"}</button>
           </header>
 
           <div className="fm-stage" ref={stage} onClick={(e) => { if (e.target !== e.currentTarget) return; setSel(null); if (!free) setCur(nearestRow(lay, point(e))); }}>
@@ -317,7 +323,10 @@ export default function FormationEditor({ band, formation, onSaved, onClose }: {
           )}
         </div>
       </div>
-      {asking === "leave" && <ConfirmDialog title="Vols sortir sense desar?" message="Els canvis d'aquesta formació es perdran." confirmLabel="Surt sense desar" cancelLabel="Continua editant" onConfirm={onClose} onCancel={() => setAsking("")} />}
+      {asking === "leave" && <SaveChangesDialog busy={saving} onSave={() => void save(own)} onDiscard={onClose} onStay={() => setAsking("")} />}
+      {asking === "whole" && <SaveChangesDialog busy={saving} onSave={() => void save(false)} onDiscard={onClose} onStay={() => setAsking("")}
+        yes={formation ? { text: "Canvia la formació sencera", sub: "A tots els bolos que la fan servir" } : { text: "Desa-la per al grup", sub: "La podreu triar a qualsevol bolo" }}
+        also={{ text: "Només per a aquest bolo", sub: formation ? "La del grup es queda com estava" : "No sortirà a la llista del grup", onClick: () => void save(true) }} />}
       {asking === "delete" && <ConfirmDialog title={`Vols eliminar «${formation?.name}»?`} message="Els bolos que la fan servir es quedaran sense formació." confirmLabel="Elimina" busy={saving} onConfirm={remove} onCancel={() => setAsking("")} />}
     </div>
   );

@@ -9,6 +9,8 @@ import { moneyReady, storable } from "@/lib/event-money";
 
 export type SaveTransactionInput = {
   id: string | null;
+  // El nom que ja porta una despesa nova que s'havia quedat sense desar: tornar-ho a provar no la duplica.
+  newId?: string;
   kind: "ingres" | "despesa";
   category: string;
   amount: number;
@@ -70,10 +72,10 @@ export async function saveTransactionAction(input: SaveTransactionInput): Promis
     if (!access.perms.admin && (input.member || input.fund)) throw new Error("Només els admins poden lligar una despesa a algú o a un fons");
     workspaceId = access.workspaceId;
   } else workspaceId = await resolveTransactionWorkspace(concertId);
-  const id = "tx" + Date.now();
+  const id = /^tx\d{13}-[a-z0-9]{6,16}$/.test(input.newId || "") ? input.newId! : "tx" + Date.now();
   await pool.query(
     `insert into transactions (id, workspace_id, kind, category, amount, tdate, concert_id, member, fund, notes, paid_by, payer_third_party)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) on conflict (id) do nothing`,
     [id, workspaceId, kind, category, amount, input.date, input.concertId, input.member || "", input.fund || "", input.notes || "", cleanPayer(input.paidBy), (input.payerThirdParty || "").trim()]
   );
   revalidatePath("/estadistiques");

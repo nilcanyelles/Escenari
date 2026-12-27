@@ -10,6 +10,7 @@ import { getTransactions } from "./finance";
 import { today } from "./format";
 import { normalize } from "./text";
 import { getFormations } from "./formation-data";
+import { formationsFor } from "./formations";
 import { getBackupRequests, getLinkedMembers } from "./group-data";
 import { getRiderApprovals, getRiders, getSetlists } from "./material-data";
 import { bandFor, concertFor } from "./money-for";
@@ -47,7 +48,7 @@ export async function getEventData(id: string, base: "" | "/artista"): Promise<E
   if (regidor) await ensureShareLinkForConcert(id, workspaceId);
 
   const [formations, linked, team, riders, approvals, setlists, requests, links, raw, expenses] = await Promise.all([
-    band ? getFormations(band.id) : [],
+    band ? getFormations(band.id).then((all) => formationsFor(all, id)) : [],
     band ? getLinkedMembers(band.id) : [],
     band ? getTeamPhotosAndIg(workspaceId, [band.id]) : { photosByName: {} as Record<string, string> },
     band && concert.riderIds?.length ? getRiders(band.id) : [],

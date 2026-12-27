@@ -69,7 +69,7 @@ function Form({ e, accent }: { e: Opening; accent: string }) {
       <div className="cd-topbar">
         <BackLink onClick={cancelEventPreview} />
       </div>
-      <EventHead city={e.city} venue={e.venue} kind={e.kind} bandName={e.bandName} date={e.date} sub={e.festaEntitat} beside={<EventPills where="cd-kind-desk" kind={e.kind} status={e.status} />}>
+      <EventHead city={e.city} venue={e.venue} kind={e.kind} bandName={e.bandName} date={e.date} longDate sub={e.festaEntitat} beside={<EventPills where="cd-kind-desk" kind={e.kind} status={e.status} />}>
         <EventPills where="cd-kind-mob" kind={e.kind} status={e.status} />
       </EventHead>
       <div className="cd-tabs" aria-hidden="true">
