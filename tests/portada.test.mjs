@@ -58,11 +58,10 @@ test("el punt triat surt de l'enquadrament desat", () => {
   assert.equal(coverFocus(undefined), 0.5);
 });
 
-test("al mòbil, la foto s'obre fins que Equip comença a l'últim terç; a l'ordinador, omple la pantalla", () => {
-  for (const [screen, card] of [[844, 129], [640, 129], [932, 121]]) {
-    const room = coverRoom({ screen, head: 57, name: 101, card, phone: true });
+test("la foto s'obre fins que Equip comença a l'últim terç de la pantalla, al mòbil i a l'ordinador", () => {
+  for (const [screen, card] of [[844, 129], [640, 129], [932, 121], [900, 193], [1080, 193]]) {
+    const room = coverRoom({ screen, head: 57, name: 101, card });
     assert.ok(Math.abs(57 + room + card - (screen * 2) / 3) < 1e-6);
   }
-  assert.equal(coverRoom({ screen: 900, head: 64, name: 101, card: 129, phone: false }), 900 - 64 - 101 - 28);
-  assert.equal(coverRoom({ screen: 844, head: 57, name: 101, phone: true }), 844 - 57 - 101 - 28); // sense fitxes
+  assert.equal(coverRoom({ screen: 844, head: 57, name: 101 }), 844 - 57 - 101 - 28); // sense fitxes
 });
