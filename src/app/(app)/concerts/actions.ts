@@ -9,7 +9,8 @@ import { syncRouteSheetContactsToContacts } from "@/app/(app)/contactes/actions"
 import { getCompanyInfo } from "@/lib/data";
 import { googlePlacesAutocomplete, googlePlaceDetails, photonSearch, photonReverseGeocode, resolveVenueFromDetails, geocodePlace } from "@/lib/geo-search";
 import { addressFromMapsLink } from "@/lib/maps-link";
-import { cleanVenuePoint, keepHotelStay, type VenuePoint } from "@/lib/route-sheet";
+import { cleanVenuePoint, keepHotelStay, normalizeRouteSheet, type RouteSheet, type RouteSheetDefaults, type VenuePoint } from "@/lib/route-sheet";
+import { addHotel, addMeal } from "@/lib/hospitality";
 import type { ImportedConcert } from "@/lib/concert-import";
 import { geocodeCitiesCached, normalizeForMatch } from "@/lib/geocode";
 import { autoCreateShareLinkForConcert } from "@/app/(app)/concerts/share-actions";
@@ -251,6 +252,28 @@ export async function setPersonRolesAction(concertId: string, roles: Record<stri
     .filter(([name, list]) => name.trim() && list.length));
   await db().query("update concerts set person_roles=$1 where id=$2 and workspace_id=$3", [JSON.stringify(clean), concertId, workspaceId]);
   revalidateAll();
+}
+
+// Un restaurant o l'allotjament, des de la pantalla de l'esdeveniment: a sobre del
+// full de ruta que hi hagi desat en aquell moment (vegeu lib/hospitality.ts).
+export async function addHospitalityAction(concertId: string, add: { meal: unknown; time: string } | { hotel: unknown }): Promise<{ error?: string }> {
+  const { workspaceId } = await requireConcertAccess(concertId, "events");
+  const client = await db().connect();
+  try {
+    await client.query("begin");
+    const c = (await client.query("select band_id, venue, time, exact_time, route_sheet from concerts where id=$1 and workspace_id=$2 for update", [concertId, workspaceId])).rows[0];
+    const band = (await client.query("select default_route_sheet from bands where id=$1", [c.band_id])).rows[0];
+    const rs = normalizeRouteSheet(c.route_sheet as RouteSheet | null, { venue: c.venue, time: c.time }, band?.default_route_sheet as RouteSheetDefaults | null);
+    const next = "hotel" in add ? addHotel(rs, add.hotel) : addMeal(rs, add.meal, add.time, c.exact_time || "");
+    if ("error" in next) { await client.query("rollback"); return next; }
+    await client.query("update concerts set route_sheet=$1 where id=$2 and workspace_id=$3", [JSON.stringify(next), concertId, workspaceId]);
+    await client.query("commit");
+  } catch (err) {
+    await client.query("rollback").catch(() => {});
+    throw err;
+  } finally { client.release(); }
+  revalidateAll();
+  return {};
 }
 
 export async function saveRouteSheetAction(concertId: string, routeSheet: unknown) {
@@ -567,6 +590,7 @@ export async function deleteConcertAction(id: string) {
   const pool = db();
   await pool.query("delete from invoices where concert_id=$1 and workspace_id=$2", [id, workspaceId]);
   await pool.query("delete from concerts where id=$1 and workspace_id=$2", [id, workspaceId]);
+  await pool.query("delete from formations where workspace_id=$1 and starts_with(id, $2)", [workspaceId, `bolo:${id}:`]); // la que només era d'aquest bolo
   revalidateAll();
 }
 
@@ -997,7 +1021,7 @@ export async function changeCallupAction(concertId: string, change: CallupChange
   const formations: { id: string; slots: { id: string; instrument: string }[] }[] = (await pool.query("select id, slots from formations where band_id=$1", [bandId])).rows;
   const who = "out" in change ? change.out : "back" in change ? change.back : null, person = who === null ? null : bandRoster(band).find((p) => normalize(p.name) === normalize(who || ""))?.name;
   if (person === undefined) return { error: "Aquesta persona ja no és del grup." };
-  const wanted: CallupChange = person === null ? change : "out" in change ? { out: person } : { back: person };
+  const wanted: CallupChange = person === null ? ("formation" in change ? { formation: change.formation } : change) : "out" in change ? { out: person } : { back: person };
   if ("places" in wanted && wanted.places.some((p) => typeof p.name !== "string" || p.name.length > 120)) return { error: "Aquest nom no val." };
   for (let i = 0; i < 4; i++) {
     const c = (await pool.query("select formation_id, formation_assignments, convocatoria_excluded from concerts where id=$1 and workspace_id=$2", [concertId, workspaceId])).rows[0];

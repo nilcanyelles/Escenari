@@ -2,7 +2,7 @@
 
 import Icon from "@/components/Icon";
 import NoTransport, { type AssignTransport } from "@/components/NoTransport";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { capitalize, formatDateFull, formatDateShort } from "@/lib/format";
 import { mapsHrefFor } from "@/lib/nav-app";
 import { normalize } from "@/lib/text";
@@ -83,11 +83,15 @@ export function StayStop({ hotel: h, navApp, onRemove }: { hotel: TripHotel; nav
   );
 }
 
+// El que es pot fer amb un vehicle (apuntar-s'hi, confirmar-lo...), a la llista
+// plegada: «now», a la vista just a sota; «more», en desplegar-lo.
+export type CarExtras = (t: Trip, x: TripTransport) => { now?: ReactNode; more?: ReactNode };
+
 // Targeta d'un viatge, de només lectura i en l'ordre en què passa: el dia, els
 // vehicles (d'on i quan surten i qui hi va) i, a sota, on s'arriba i a quina
 // hora, amb els horaris del full de ruta plegats. Una tornada va al revés: a
 // dalt, d'on surt tothom, i a cada vehicle, on arriba. La mateixa a la fitxa del bolo, al "dia de bolo" i a Rutes.
-export default function TripCard({ trip: t, concerts, everyone, myName = "", canEdit = false, navApp, allTrips, actions, onEdit, onAssign, opening = false, hideGig = false, own: ownEnd, hideDate = false, fold = false, photos }: {
+export default function TripCard({ trip: t, concerts, everyone, myName = "", canEdit = false, navApp, allTrips, actions, onEdit, onAssign, opening = false, hideGig = false, own: ownEnd, hideDate = false, fold = false, car, photos }: {
   trip: Trip;
   photos?: Record<string, string>; // nom → fitxer de la foto de perfil
   concerts: TripConcert[];
@@ -104,6 +108,7 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
   own?: { time: string; place: string }; // l'hora o el lloc d'aquest viatge, si no són els dels altres
   hideDate?: boolean; // la tornada del mateix dia que l'anada: sense tornar a dir el dia
   fold?: boolean; // cada vehicle plegat: icona, hora, lloc i nom; la resta, en desplegar-lo
+  car?: CarExtras;
 }) {
   const e = tripEnds(t, concerts);
   const people = tripPeople(t, concerts, everyone);
@@ -271,8 +276,9 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
     ) : null;
     // Plegat: a dalt, la icona i el nom del vehicle; a sota, l'hora al costat
     // del lloc. La resta, en desplegar-lo.
-    if (fold) return (
-      <details key={x.id} className={"trip-transport trip-fold" + (mine === x.id ? " mine" : "")}>
+    const extra = fold ? car?.(t, x) : undefined;
+    if (fold) return (<Fragment key={x.id}>
+      <details className={"trip-transport trip-fold" + (mine === x.id ? " mine" : "")}>
         <summary className={"trip-fold-head" + (editBtn ? " has-edit" : "")}>
           <span className="trip-transport-icon" aria-hidden="true"><Icon name={m.icon} /></span>
           <span className="trip-transport-name">{x.name || m.label}{seatsShort && <span className="trip-seat-count" title={seatsNote}> {seatsShort}</span>}</span>
@@ -283,9 +289,11 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
         <div className="trip-transport-main trip-fold-body">
           {foldDetails}
           {rest}
+          {extra?.more}
         </div>
       </details>
-    );
+      {extra?.now}
+    </Fragment>);
     return (
       <div key={x.id} className={"trip-transport" + (mine === x.id ? " mine" : "") + (editBtn ? " has-edit" : "")}>
         <span className="trip-transport-icon" aria-hidden="true"><Icon name={m.icon} /></span>

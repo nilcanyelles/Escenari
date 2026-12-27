@@ -55,7 +55,7 @@ function gigPlace(c: TripConcert): TripPlace {
 function spotIcon(s: TripPlace, c: TripConcert): PlaceIcon {
   if (c.hotel && s.address === c.hotel.address) return "hotel";
   const k = llocKind(s.name);
-  return k === "parking" ? "parking" : k === "actuacio" ? "gig" : "dot";
+  return k === "parking" ? "parking" : k === "actuacio" ? "gig" : k === "descarrega" ? "load" : "dot";
 }
 
 // El destí o un punt de trobada: nom i ubicació (l'hora es canvia tocant-la). Lligat a un esdeveniment, en
@@ -1098,7 +1098,7 @@ export default function TripEditor({ data, initial: saved, propose, onClose, onS
     const at = concertPlace(c).address;
     const spots: { id: string; name: string; address: string; icon: PlaceIcon }[] = [
       { id: GIG_SPOT, name: "Actuació", address: at, icon: "gig" },
-      ...(c.lloc || []).map((s) => ({ id: s.id, name: s.name, address: s.address, icon: (s.parking ? "parking" : "dot") as PlaceIcon })),
+      ...(c.lloc || []).map((s) => ({ id: s.id, name: s.name, address: s.address, icon: (s.parking ? "parking" : llocKind(s.name) === "descarrega" ? "load" : "dot") as PlaceIcon })),
     ];
     // Els viatges d'abans porten l'adreça copiada: es marca el lloc que la té.
     const cur = x.toSpot ? x.toSpot : x.to ? "" : !t.to.custom ? GIG_SPOT : spots.find((s) => s.address && s.address === t.to.address)?.id || "";

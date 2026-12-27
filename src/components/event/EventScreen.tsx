@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type MouseEventHandler } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type MouseEvent, type MouseEventHandler } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import DiaTopActions from "@/components/DiaTopActions";
@@ -9,12 +9,13 @@ import EventCallup from "@/components/event/EventCallup";
 import EventInfo from "@/components/event/EventInfo";
 import EventMoney from "@/components/event/EventMoney";
 import EventPlaces from "@/components/event/EventPlaces";
-import { EventTabs, EventTop, eventLine } from "@/components/event/EventTop";
+import { EventTabs, EventTop } from "@/components/event/EventTop";
+import { useSwipeTabs } from "@/components/event/useSwipeTabs";
 import { setPersonCallupAction } from "@/app/(app)/concerts/actions";
 import { publishBackupSearchAction, setMyAttendanceAction } from "@/app/(artist)/actions";
-import { openEvent, previewOnClick, type FormPart } from "@/lib/event-preview";
-import { MONTH_ABBR, daysBetween, today } from "@/lib/format";
-import { eventMoments, eventPlaces, eventTabs, eventTitle, nowAndNext, outOfCallup, placeForPhase, untilText, type EventData, type EventPlace, type EventTab, type Moment } from "@/lib/event-screen";
+import { FORM_TAB, formTabs, openEvent, previewOnClick, type FormPart } from "@/lib/event-preview";
+import { MONTH_ABBR, daysBetween, formatDateFull, today } from "@/lib/format";
+import { eventHead, eventMoments, eventPlaces, eventTabs, comingLine, comingUp, outOfCallup, placeForPhase, type EventData, type EventPlace, type EventTab, type Moment } from "@/lib/event-screen";
 
 // La pantalla per consultar un esdeveniment: la mateixa per a tothom, amb el
 // que cadascú pot veure i fer (event-data.ts). Es toca el llapis i s'obre el
@@ -28,7 +29,7 @@ export type EventCtx = {
   called: boolean; // si qui mira està convocat
   saved: boolean; // la còpia desada en aquest aparell: només per mirar
   fail: (text: string) => void; done: (text: string) => void; // avisos que marxen sols
-  edit: (at?: FormPart) => { href: string; onClick: MouseEventHandler }; // l'enllaç al formulari, amb només aquell apartat desplegat
+  edit: (at: FormPart) => { href: string; onClick: MouseEventHandler }; // l'enllaç al formulari, amb només aquell apartat desplegat
 };
 
 // L'hora, al dia. "clock": una hora fixa, per fer proves.
@@ -114,6 +115,9 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
     if (stuck) mark.current?.scrollIntoView();
   };
 
+  const panel = useRef<HTMLDivElement>(null), beside = (by: 1 | -1) => tabs[tabs.indexOf(tab) + by];
+  useSwipeTabs(panel, (by) => !!beside(by), (by) => pick(beside(by)));
+
   // Les respostes, totes aquí: la meva surt a dalt i també a Convocatòria.
   const [attendance, setAttendance] = useState<Record<string, string>>(c.attendance || {});
   useEffect(() => setAttendance(c.attendance || {}), [c.attendance]);
@@ -146,26 +150,26 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
   const called = isCalled(data);
   const list = `${base}/concerts`, form = `${list}/${c.id}/editar`, opening = { ...c, noMoney: !can.admin };
   const leave = (el?: Element, at = "") => { left = { id: c.id, tab, y: page()?.scrollTop || 0, at, name: el ? nameOf(el) : "", top: el?.getBoundingClientRect().top || 0 }; };
-  const edit: EventCtx["edit"] = (at) => {
-    const href = at ? `${form}#${at}` : form, show = previewOnClick(href, opening);
-    return { href, onClick: (e) => { leave(e.currentTarget, at); show(e); } };
+  const edit = (to: string, at?: FormPart) => {
+    const href = `${form}#${to}`, show = previewOnClick(href, opening);
+    return { href, onClick: (e: MouseEvent<HTMLAnchorElement>) => { leave(e.currentTarget, at); show(e); } };
   };
-  const ctx: EventCtx = { data, places, moments, now, attendance, answer, busy, called, saved: !!saved, fail, done, edit };
+  const ctx: EventCtx = { data, places, moments, now, attendance, answer, busy, called, saved: !!saved, fail, done, edit: (at) => edit(at, at) };
 
   const back = modal || saved
     ? <button type="button" className="es-round" aria-label="Torna" title="Torna" onClick={() => (saved ? saved.back() : router.back())} data-help="esdeveniment-tornar"><Icon name="back" size={20} /></button>
     : <Link href={list} className="es-round" aria-label="Torna als esdeveniments" title="Torna als esdeveniments"><Icon name="back" size={20} /></Link>;
   const pencil = can.form && (
-    <Link {...edit()} className="es-round main" aria-label="Edita" title="Edita" data-help="esdeveniment-edita"><Icon name="pencil" size={20} /></Link>
+    <Link {...edit(formTabs(can.admin).find(([k]) => k === FORM_TAB[tab])?.[0] || "info")} className="es-round main" aria-label="Edita" title="Edita" data-help="esdeveniment-edita"><Icon name="pencil" size={20} /></Link>
   );
   const share = (sheet: boolean) => !saved && <DiaTopActions concert={c} band={data.band} iconBtnClass="es-round" showRouteSheet={sheet} canWhatsApp={can.admin} onEdit={can.form ? () => { leave(); openEvent(router, `${form}#ruta`, opening); } : undefined} />;
-  const soon = upNext(moments, places, c.date, now);
+  const head = eventHead(c), soon = now === null ? null : comingUp(moments, c.date, now);
 
   return (
     <div className={"es" + (stuck ? " stuck" : "")}>
       {saved && <Offline at={saved.at} />}
       <div className="es-mini" aria-hidden={!stuck}>
-        <div>{back}<div className="es-mini-t"><b>{eventTitle(c).title}</b><span>{soon ? `${soon.name}, d'aquí a ${untilText(soon.left)}` : eventLine(c)}</span></div>{pencil || share(false)}</div>
+        <div>{back}<div className="es-mini-t"><b>{head.town}</b><span>{soon ? [soon.now || soon.next, comingLine(soon)].filter(Boolean).join(". ") : head.title || formatDateFull(c.date)}</span></div>{pencil || share(false)}</div>
       </div>
       <EventTop e={c} today={data.today} back={back} tools={<>{share((c.kind || "bolo") === "bolo")}{pencil}</>}>
         <NowCard moments={moments} places={places} date={c.date} now={now} />
@@ -173,7 +177,7 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
       </EventTop>
       <div ref={mark} className="es-mark" />
       <div className="es-tabs-w"><EventTabs tabs={tabs} current={tab} onPick={pick} news={can.admin && data.claims?.some((x) => x.status === "pendent") ? { balanc: "hi ha despeses per acceptar" } : undefined} /></div>
-      <div className="es-body" id="es-panel" role="tabpanel" aria-labelledby={"es-tab-" + tab}>
+      <div ref={panel} className="es-body" id="es-panel" role="tabpanel" aria-labelledby={"es-tab-" + tab}>
         {tab === "ubicacions" && <EventPlaces ctx={ctx} />}
         {tab === "informacio" && <EventInfo ctx={ctx} />}
         {tab === "convocatoria" && <EventCallup ctx={ctx} />}
@@ -204,21 +208,17 @@ function Offline({ at }: { at: number }) {
   );
 }
 
-// El que ve: la fase següent, amb quant falta i on és.
-function upNext(moments: Moment[], places: EventPlace[], date: string, now: number | null) {
-  if (now === null) return null;
-  const { cur, next, live } = nowAndNext(moments, date, now), n = moments[next];
-  if (!live || !n) return null;
-  return { name: n.name, time: n.time, left: n.at - now, during: moments[cur]?.name || "", place: placeForPhase(n.name, places) };
-}
-
 function NowCard({ moments, places, date, now }: { moments: Moment[]; places: EventPlace[]; date: string; now: number | null }) {
-  const n = upNext(moments, places, date, now);
-  if (!n) return null;
+  const c = now === null ? null : comingUp(moments, date, now), name = c && (c.now || c.next), place = name ? placeForPhase(name, places) : null;
+  if (!c) return null;
   return (
-    <section className="es-now" aria-label="Ara toca">
-      <div className="es-now-t"><small>{n.during ? `Ara: ${n.during.toLowerCase()}` : "Ara toca"}</small><b>{n.name}</b><span className="in">{`d'aquí a ${untilText(n.left)} · ${n.time}`}</span></div>
-      {n.place && <a className="es-go" href={n.place.href} target="_blank" rel="noreferrer" aria-label={`Anar-hi: ${n.place.name || n.place.label}`} title={`Anar-hi: ${n.place.name || n.place.label}`}><Icon name="nav" size={21} /></a>}
+    <section className="es-now" aria-label="Ara mateix">
+      <div className="es-now-t">
+        <small>{c.now ? <><i className="es-live" aria-hidden="true" />Ara</> : "A continuació"}</small>
+        <b>{name}</b>
+        {comingLine(c) && <span className="in">{comingLine(c)}</span>}
+      </div>
+      {place && <a className="es-go" href={place.href} target="_blank" rel="noreferrer" aria-label={`Anar-hi: ${place.name || place.label}`} title={`Anar-hi: ${place.name || place.label}`}><Icon name="pin" size={21} /></a>}
     </section>
   );
 }

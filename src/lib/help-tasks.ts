@@ -606,12 +606,27 @@ const CONCERTS: HelpTask[] = [
     section: "concerts",
     who: "manager",
     route: "/concerts",
-    summary: "Amb el llapis de la convocatòria canvies les places de la formació sense sortir del bolo. És la mateixa del grup: el canvi es veu a tots els bolos que la fan servir. Per fer-ne una de nova, obre el desplegable de la formació i prem «Nova formació».",
+    summary: "Amb el llapis de la formació en canvies les places sense sortir del bolo. En desar, tries si es canvia la formació sencera (a tots els bolos que la fan servir) o només per a aquest bolo. Per fer-ne una de nova, obre el desplegable de la formació i prem «Nova formació».",
     steps: [
-      ...EDIT_GIG,
-      { text: "Prem la pestanya «Convocatòria».", help: "bolo-tab-convocatoria" },
+      OPEN_GIG,
+      { text: "Prem la pestanya «Convocatòria», la de la gent.", help: "esdeveniment-convocatoria" },
       { text: "Al costat del nom de la formació, prem el llapis («Edita la formació»).", help: "bolo-formacio-edita" },
       { text: "Afegeix, mou o treu instruments i prem «Desa».", help: "formacio-desa" },
+      { text: "Tria «Canvia la formació sencera» o «Només per a aquest bolo».", help: "desar-si" },
+    ],
+  },
+  {
+    id: "bolo-hospitalitat",
+    title: "Afegir un restaurant o l'allotjament d'un bolo",
+    words: ["restaurant", "sopar", "dinar", "esmorzar", "menjar", "dietes", "hotel", "allotjament", "dormir", "hospitalitat", "catering"],
+    section: "concerts",
+    who: "manager",
+    route: "/concerts",
+    summary: "A «Hospitalitat», dins del bolo, hi apuntes on es menja i on es dorm: el lloc, l'hora i qui ho porta. Surt al full de ruta i al mapa.",
+    steps: [
+      OPEN_GIG,
+      { text: "A «Hospitalitat», prem «Afegir restaurant»…", help: "hospitalitat-restaurant" },
+      { text: "…o «Afegir allotjament». Omple-ho i prem «Desa».", help: "hospitalitat-allotjament" },
     ],
   },
   {
@@ -685,7 +700,7 @@ const RUTES: HelpTask[] = [
     section: "rutes",
     who: "manager",
     route: "/concerts",
-    summary: "El full de ruta té tot el que cal saber el dia del bolo: lloc, horaris, hospitalitat, detalls tècnics i contactes. Es desa sol mentre l'omples. Per canviar una sola cosa, prem el llapis del seu apartat a la pantalla del bolo: s'obre només aquell.",
+    summary: "El full de ruta té tot el que cal saber el dia del bolo: lloc, horaris, hospitalitat, detalls tècnics i contactes. En sortir, et pregunta si vols desar els canvis. Per canviar una sola cosa, prem el llapis del seu apartat a la pantalla del bolo: s'obre només aquell.",
     steps: [
       ...EDIT_GIG,
       { text: "Prem la pestanya «Full de ruta».", help: "bolo-tab-ruta" },
@@ -694,7 +709,7 @@ const RUTES: HelpTask[] = [
       { text: "A «Hospitalitat», el sopar, el beure i els camerinos.", help: "ruta-hospitalitat" },
       { text: "A «Detalls tècnics», el so, l'escenari i la llum.", help: "ruta-tecnic" },
       { text: "A «Contactes», qui us rebrà el dia del bolo.", help: "ruta-contactes" },
-      { text: "Prem «Previsualitza el full de ruta» per veure com queda.", help: "bolo-ruta-previsualitza" },
+      ...SAVE_GIG,
     ],
   },
   {
@@ -853,6 +868,7 @@ const DINERS: HelpTask[] = [
       { text: "Prem la pestanya «Balanç econòmic».", help: "bolo-tab-balanc" },
       { text: "Ves a «Repartiment».", help: "bolo-repartiment" },
       { text: "Prem «A parts iguals», o escriu l'import o el percentatge de cadascú.", help: "repartiment-iguals" },
+      ...SAVE_GIG,
     ],
   },
   {
@@ -983,7 +999,7 @@ const MUSIC: HelpTask[] = [
     steps: [
       { text: "Obre el bolo: prem-ne la fila a la llista." },
       { text: "A «Informació» hi ha els horaris, els contactes, el sopar i la setlist.", help: "esdeveniment-informacio" },
-      { text: "A «Ubicacions», el mapa, com anar a cada lloc i el teu viatge.", help: "esdeveniment-ubicacions" },
+      { text: "A «Ubicacions», el mapa, els llocs i els trajectes. Toca un lloc i el mapa hi va; amb la xinxeta, hi vas tu.", help: "esdeveniment-ubicacions" },
       { text: "A «Convocatòria», qui hi va; a «Balanç» (€), el que et toca.", help: "esdeveniment-convocatoria" },
     ],
   },

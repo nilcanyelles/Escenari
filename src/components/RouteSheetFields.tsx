@@ -429,6 +429,61 @@ export function ArrangedByToggle({ value, onChange }: { value: "grup" | "promoto
   );
 }
 
+type HotelProps = {
+  item: HospitalitatItem;
+  vehicles: Vehicle[];
+  onUpdate: (patch: Partial<HospitalitatItem>) => void;
+  addressSearchAction: (query: string) => Promise<VenueResult[]>;
+  mapsLinkAction?: ReadMapsLink;
+  showParking?: boolean;
+  parkingVehiclesEditable?: boolean;
+};
+const HotelBy = ({ item, onUpdate }: Pick<HotelProps, "item" | "onUpdate">) => (
+  <div className="cd-f wide"><span className="cd-flabel">A càrrec de</span><div className="rs-hotel-ctl"><ArrangedByToggle value={item.arrangedBy} onChange={(v) => onUpdate({ arrangedBy: v })} /></div></div>
+);
+// Els camps de l'allotjament. També surten a la pantalla de l'esdeveniment, per
+// afegir-lo sense obrir el formulari.
+export function HotelFields({ item, vehicles, onUpdate, addressSearchAction, mapsLinkAction, showParking = true, parkingVehiclesEditable = true }: HotelProps) {
+  const address = (item.location || "").trim(), verified = typeof item.lat === "number" && typeof item.lon === "number" && !!address;
+  const included = item.included === true, breakfastAvailable = item.breakfastAvailable === true;
+  return (
+    <div className="rs-hotel-fields">
+      <div className="cd-f wide">
+        <span className="cd-flabel">Lloc</span>
+        <CheckedAddressField
+          value={item.value} verified={verified} placeholder="Hotel, adreça o enllaç de Google Maps"
+          searchAction={addressSearchAction} linkAction={mapsLinkAction}
+          okText={address && address !== item.value.trim() ? `Adreça comprovada: ${address}` : "Adreça comprovada"}
+          onText={(v) => onUpdate({ value: v, location: "", lat: undefined, lon: undefined, placeId: undefined })}
+          onPick={(p) => onUpdate({ value: (p.name || "").trim() || p.address, location: p.address, lat: p.lat, lon: p.lon, placeId: p.placeId })}
+          after={<MapsCheckButton query={address || item.value.trim()} at={address ? item : null} />}
+        />
+      </div>
+      {included && (
+        <>
+          <label className="cd-f wide"><span className="cd-flabel">Telèfon</span>
+            <input className="field-input" type="tel" value={item.phone || ""} onChange={(e) => onUpdate({ phone: e.target.value })} /></label>
+          <div className="cd-f"><span className="cd-flabel">Check-in</span><div className="rs-hotel-ctl"><TimePairInput title="Check-in" suggest="15:00" value={item.checkIn || ""} onChange={(v) => onUpdate({ checkIn: v })} /></div></div>
+          <div className="cd-f"><span className="cd-flabel">Check-out</span><div className="rs-hotel-ctl"><TimePairInput title="Check-out" suggest="11:00" value={item.checkOut || ""} onChange={(v) => onUpdate({ checkOut: v })} /></div></div>
+          <div className="cd-f wide"><span className="cd-flabel">Esmorzar</span>
+            <div className="rs-hotel-ctl">
+              <TickCrossButtons value={item.breakfastAvailable} onChange={(v) => onUpdate({ breakfastAvailable: v })} />
+              {breakfastAvailable && <TimePairInput title="Esmorzar" suggest="09:00" value={item.breakfastTime || ""} onChange={(v) => onUpdate({ breakfastTime: v })} />}
+            </div></div>
+          {showParking && (
+            <div className="cd-f wide"><span className="cd-flabel">Pàrquing</span>
+              <div className="rs-hotel-ctl">
+                <TickCrossButtons value={item.parkingAvailable} onChange={(v) => onUpdate({ parkingAvailable: v })} />
+                <VehicleChips vehicles={vehicles} plates={item.parkingPlates || ""} onChange={(plates) => onUpdate({ parkingPlates: plates })} readOnly={!parkingVehiclesEditable} />
+              </div></div>
+          )}
+          <HotelBy item={item} onUpdate={onUpdate} />
+        </>
+      )}
+    </div>
+  );
+}
+
 export function HotelBlock({ item, vehicles, onUpdate, addressSearchAction, mapsLinkAction, showParking = true, parkingVehiclesEditable = true, restrictToNameForGroup = false, fixed = false }: {
   fixed?: boolean; // fitxa del bolo: una línia com la resta i, si n'hi ha, els camps amb nom
   item: HospitalitatItem;
@@ -460,13 +515,12 @@ export function HotelBlock({ item, vehicles, onUpdate, addressSearchAction, maps
   const restricted = restrictToNameForGroup && item.arrangedBy === "grup";
 
   if (fixed) {
-    const by = <div className="cd-f wide"><span className="cd-flabel">A càrrec de</span><div className="rs-hotel-ctl"><ArrangedByToggle value={item.arrangedBy} onChange={(v) => onUpdate({ arrangedBy: v })} /></div></div>;
     // La mateixa targeta que un restaurant de Dietes (vegeu MealBlocks).
     const card = (fields: React.ReactNode) => (
       <div className="rs-meals">
         <div className="rs-meal" role="group" aria-label={item.value.trim() ? `Hotel: ${item.value.trim()}` : "Hotel"}>
           <div className="rs-meal-head"><Icon name="sleep" /><b>Hotel</b></div>
-          <div className="rs-hotel-fields">{fields}</div>
+          {fields}
         </div>
       </div>
     );
@@ -475,45 +529,13 @@ export function HotelBlock({ item, vehicles, onUpdate, addressSearchAction, maps
         <span className="rs-hosp-name">{item.label}</span>
         <TickCrossButtons value={item.included} onChange={(v) => onUpdate({ included: v })} />
         {restricted ? card(
-          <>
+          <div className="rs-hotel-fields">
             <div className="cd-f wide"><span className="cd-flabel">Lloc</span><div className="rs-hotel-ctl">{item.value.trim() || "Encara per decidir"}</div></div>
-            {included && by}
-          </>
+            {included && <HotelBy item={item} onUpdate={onUpdate} />}
+          </div>
         ) : (included || !!item.value.trim()) && card(
-          <>
-            <div className="cd-f wide">
-              <span className="cd-flabel">Lloc</span>
-              <CheckedAddressField
-                value={item.value} verified={verified} placeholder="Hotel, adreça o enllaç de Google Maps"
-                searchAction={addressSearchAction} linkAction={mapsLinkAction}
-                okText={address && address !== item.value.trim() ? `Adreça comprovada: ${address}` : "Adreça comprovada"}
-                onText={(v) => onUpdate({ value: v, location: "", lat: undefined, lon: undefined, placeId: undefined })}
-                onPick={(p) => onUpdate({ value: (p.name || "").trim() || p.address, location: p.address, lat: p.lat, lon: p.lon, placeId: p.placeId })}
-                after={<MapsCheckButton query={address || item.value.trim()} at={address ? item : null} />}
-              />
-            </div>
-            {included && (
-              <>
-                <label className="cd-f wide"><span className="cd-flabel">Telèfon</span>
-                  <input className="field-input" type="tel" value={item.phone || ""} onChange={(e) => onUpdate({ phone: e.target.value })} /></label>
-                <div className="cd-f"><span className="cd-flabel">Check-in</span><div className="rs-hotel-ctl"><TimePairInput title="Check-in" suggest="15:00" value={item.checkIn || ""} onChange={(v) => onUpdate({ checkIn: v })} /></div></div>
-                <div className="cd-f"><span className="cd-flabel">Check-out</span><div className="rs-hotel-ctl"><TimePairInput title="Check-out" suggest="11:00" value={item.checkOut || ""} onChange={(v) => onUpdate({ checkOut: v })} /></div></div>
-                <div className="cd-f wide"><span className="cd-flabel">Esmorzar</span>
-                  <div className="rs-hotel-ctl">
-                    <TickCrossButtons value={item.breakfastAvailable} onChange={(v) => onUpdate({ breakfastAvailable: v })} />
-                    {breakfastAvailable && <TimePairInput title="Esmorzar" suggest="09:00" value={item.breakfastTime || ""} onChange={(v) => onUpdate({ breakfastTime: v })} />}
-                  </div></div>
-                {showParking && (
-                  <div className="cd-f wide"><span className="cd-flabel">Pàrquing</span>
-                    <div className="rs-hotel-ctl">
-                      <TickCrossButtons value={item.parkingAvailable} onChange={(v) => onUpdate({ parkingAvailable: v })} />
-                      <VehicleChips vehicles={vehicles} plates={item.parkingPlates || ""} onChange={(plates) => onUpdate({ parkingPlates: plates })} readOnly={!parkingVehiclesEditable} />
-                    </div></div>
-                )}
-                {by}
-              </>
-            )}
-          </>
+          <HotelFields item={item} vehicles={vehicles} onUpdate={onUpdate} addressSearchAction={addressSearchAction} mapsLinkAction={mapsLinkAction}
+            showParking={showParking} parkingVehiclesEditable={parkingVehiclesEditable} />
         )}
       </div>
     );

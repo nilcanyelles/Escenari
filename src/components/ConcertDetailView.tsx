@@ -5,7 +5,8 @@ import FoldTitle, { OnlyOpen } from "@/components/FoldTitle";
 import Icon, { type IconName } from "@/components/Icon";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import SaveChangesDialog from "@/components/SaveChangesDialog";
-import { setLeaveGuard, clearLeaveGuard } from "@/lib/leave-guard";
+import { riderWords } from "@/lib/rider-send";
+import { useLeaveQuestion } from "@/lib/leave-question";
 import { useRouter } from "next/navigation";
 import Dropdown from "@/components/Dropdown";
 import { CONCERT_TABS, formPlace, formTabs } from "@/lib/event-preview";
@@ -17,6 +18,8 @@ import { bandColor, personPhotoDataUri, instrumentsFor, splitInstruments } from 
 import { instrumentIconKey } from "@/lib/instruments";
 import { InstrumentIcon } from "@/components/InstrumentPicker";
 import FormationEditor from "@/components/FormationEditor";
+import { formationsFor } from "@/lib/formations";
+import { saveFormationAction } from "@/app/(app)/grup/formation-actions";
 import FormationCallup from "@/components/FormationCallup";
 import FormationSelect from "@/components/FormationSelect";
 import { InfoButton, type InfoRow } from "@/components/ShareBits";
@@ -29,7 +32,7 @@ import { setConcertRidersAction, acceptCounterRiderAction, deleteRiderApprovalAc
 import { sendApprovalEmailAction } from "@/app/a/actions";
 import RiderPicker from "@/components/RiderPicker";
 import { shareLinkStatus } from "@/lib/share-data";
-import { saveConcertAction, setPersonRolesAction, setVenuePointAction, savePayoutsAction, setConcertKindAction, setAgencyPctAction, repeatConcertAction, deleteConcertAction, searchVenuesAction, addressFromMapsLinkAction, searchVenuesGoogleAction, getPlaceDetailsAction } from "@/app/(app)/concerts/actions";
+import { saveConcertAction, saveRouteSheetAction, setPersonRolesAction, setVenuePointAction, savePayoutsAction, setConcertKindAction, setAgencyPctAction, repeatConcertAction, deleteConcertAction, searchVenuesAction, addressFromMapsLinkAction, searchVenuesGoogleAction, getPlaceDetailsAction } from "@/app/(app)/concerts/actions";
 import { upsertClientDetailsAction } from "@/app/(app)/base-de-dades/actions";
 import { SHARE_SECTION_LABELS } from "@/lib/share-sections";
 import { CheckedAddressField, MapsCheckButton, TickCrossButtons, type RsSection } from "@/components/RouteSheetFields";
@@ -51,7 +54,6 @@ import PromoterForm from "@/components/PromoterForm";
 import ContractPanel from "@/components/ContractPanel";
 import PlanLock from "@/components/PlanLock";
 import type { BillingInfo } from "@/lib/plans";
-import RouteSheetPreview from "@/components/RouteSheetPreview";
 import InlineDatePicker from "@/components/InlineDatePicker";
 import { linkToVenue, resolvePlaceToVenueFields, type VenuePick } from "@/components/VenueSearchField";
 import type { LinkPlace } from "@/lib/maps-link";
@@ -183,6 +185,8 @@ const FORMATION_HELP: InfoRow[] = [
 ];
 
 const NO_FORMATIONS: Formation[] = [];
+// El que es desa a part de la resta de la fitxa.
+type Extra = "tipus" | "ruta" | "punt" | "riders" | "despeses" | "comissio" | "repartiment";
 const CALLUP_KEYS = ["att", "subs", "noSubs", "excl", "subConfirmed", "fId", "fAssign"] as const;
 
 export default function ConcertDetailView({
@@ -245,7 +249,7 @@ export default function ConcertDetailView({
   // La formació que s'acaba de crear o d'editar des d'aquí, fins que arriba del servidor.
   const [justSaved, setJustSaved] = useState<Formation | null>(null);
   useEffect(() => { setJustSaved((f) => (f && !savedFormations.some((x) => x.id === f.id) ? f : null)); }, [savedFormations]);
-  const formations = !justSaved ? savedFormations : savedFormations.some((f) => f.id === justSaved.id) ? savedFormations.map((f) => (f.id === justSaved.id ? justSaved : f)) : [...savedFormations, justSaved];
+  const formations = formationsFor(!justSaved ? savedFormations : savedFormations.some((f) => f.id === justSaved.id) ? savedFormations.map((f) => (f.id === justSaved.id ? justSaved : f)) : [...savedFormations, justSaved], concert.id);
   const [formationId, setFormationId] = useState<string | null>(concert.formationId || null);
   const [formationAssignments, setFormationAssignments] = useState<Record<string, string>>({ ...(concert.formationAssignments || {}) });
   // Què hi fa cadascú: funcions de la crew i, sense formació, instruments.
@@ -295,7 +299,6 @@ export default function ConcertDetailView({
     window.setTimeout(() => setRepeatResult(null), 3000);
     if (created > 0) router.refresh();
   }
-  const [rsPreviewOpen, setRsPreviewOpen] = useState(false);
   const [tab, setTab] = useState<(typeof CONCERT_TABS)[number][0]>("info");
   // «…/editar#ruta» l'obre per aquella pestanya; «…/editar#ruta/horaris», a més, amb
   // només aquell apartat desplegat (el llapis de cada bloc, a la pantalla de l'esdeveniment).
@@ -313,9 +316,9 @@ export default function ConcertDetailView({
     const part = rootRef.current?.querySelector('.cd-fold-btn[aria-expanded="true"]')?.closest(".cd-fsec"), box = part?.getBoundingClientRect();
     if (box && box.bottom > window.innerHeight && box.top > window.innerHeight * 0.35) part!.scrollIntoView();
   }, [only]);
-  // Res no es desa sol: cada canvi (informació, assistència, convocatòria,
-  // suplents) només queda apuntat aquí fins que es clica "Guarda" — vegeu
-  // schedulePersist/saveNow.
+  // Res no es desa sol: cada canvi només queda apuntat, aquí (informació,
+  // convocatòria, suplents) o a «touched» (la resta), fins que en sortir es diu que
+  // sí a «Vols desar els canvis?» — vegeu schedulePersist, touch i savePending.
   const pendingSaveRef = useRef<{
     next: typeof cf; att: typeof attendance; subs: typeof substitutes; noSubs: typeof noSubstitute;
     excl: typeof convocatoriaExcluded; cont: typeof contact; subConfirmed: typeof substituteConfirmed;
@@ -325,21 +328,19 @@ export default function ConcertDetailView({
   const callupSaved = useRef<Pick<NonNullable<typeof pendingSaveRef.current>, (typeof CALLUP_KEYS)[number]>>({
     att: attendance, subs: substitutes, noSubs: noSubstitute, excl: convocatoriaExcluded, subConfirmed: substituteConfirmed, fId: formationId, fAssign: formationAssignments,
   });
-  const [dirty, setDirty] = useState(false);
-  const [confirmBackOpen, setConfirmBackOpen] = useState(false);
-  function handleBack() {
-    if (dirty) setConfirmBackOpen(true);
-    else router.back();
-  }
-  // Tancar la finestra emergent (Esc o tocar el fons) també pregunta si hi
-  // ha canvis sense desar, igual que la fletxa de tornar.
-  const dirtyRef = useRef(dirty);
+  const [changed, setDirty] = useState(false);
+  const touched = useRef(new Set<Extra>());
+  const touch = useCallback((what: Extra) => { touched.current.add(what); setDirty(true); }, []);
+  const [expenseForm, setExpenseForm] = useState<{ title: string; amount: string; payer: ExpensePayer; thirdPartyName: string }>({ title: "", amount: "", payer: "ambdos", thirdPartyName: "" });
+  // Una despesa escrita del tot i sense afegir també és un canvi.
+  const expenseReady = !!expenseForm.title.trim() && numberOf(expenseForm.amount) > 0;
+  const dirty = changed || expenseReady, dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
-  useEffect(() => {
-    const guard = () => { if (dirtyRef.current) { setConfirmBackOpen(true); return false; } return true; };
-    setLeaveGuard(guard);
-    return () => clearLeaveGuard(guard);
-  }, []);
+  const [confirmBackOpen, setConfirmBackOpen] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const askToSave = () => { setSaveError(""); setConfirmBackOpen(true); };
+  const leave = useLeaveQuestion(dirty, askToSave, `${base}/concerts/${concert.id}`);
+  const handleBack = () => (dirty ? askToSave() : leave());
   // Última versió de "cf", sempre al dia — cal per als llocs que combinen
   // "cf" amb una resolució asíncrona (cerca de recinte/allotjament): si
   // s'agafés "cf" directament (capturat en el moment de cridar la funció),
@@ -359,11 +360,10 @@ export default function ConcertDetailView({
   // abans de calcular res — el % de l'agència s'aplica al net) o altres (el
   // promotor, la sala... — no és cap cost del bolo).
   const agencyAssumesExpenses = concert.agencyAssumesExpenses !== false; // criteri antic per a les despeses sense "paidBy"
-  const [expenseForm, setExpenseForm] = useState<{ title: string; amount: string; payer: ExpensePayer; thirdPartyName: string }>({ title: "", amount: "", payer: "ambdos", thirdPartyName: "" });
-  const [expenseSaving, setExpenseSaving] = useState(false);
-  // Eliminar dins la finestra emergent interceptada no sempre refà la llista
-  // amb el router.refresh() (mateix tipus de problema que ja vam veure amb
-  // l'eliminar concert) — s'amaga a l'acte en comptes de confiar-hi.
+  // Els canvis a les despeses, fins que es desen: les noves, les eliminades, i els
+  // imports i qui paga de les que ja hi eren. Un cop desats, s'esborren sols quan
+  // la llista del servidor ja els porta.
+  const [expenseAdds, setExpenseAdds] = useState<Transaction[]>([]);
   const [deletedExpenseIds, setDeletedExpenseIds] = useState<Set<string>>(new Set());
   useEffect(() => {
     setDeletedExpenseIds((prev) => {
@@ -372,62 +372,50 @@ export default function ConcertDetailView({
       return next.size === prev.size ? prev : next;
     });
   }, [expenseList]);
-  // Imports canviats a la taula: el nou es veu (i es compta) a l'acte, sense
-  // esperar que torni del servidor.
-  const [expenseAmounts, setExpenseAmounts] = useState<Record<string, number>>({});
+  const [expenseEdits, setExpenseEdits] = useState<Record<string, { amount?: number; paidBy?: ExpensePayer }>>({});
   useEffect(() => {
-    setExpenseAmounts((prev) => {
-      const left = Object.entries(prev).filter(([id, v]) => expenseList.some((t) => t.id === id && t.amount !== v));
+    setExpenseEdits((prev) => {
+      const left = Object.entries(prev).filter(([id, e]) => expenseList.some((t) => t.id === id && ((e.amount !== undefined && e.amount !== t.amount) || (e.paidBy && e.paidBy !== t.paidBy))));
       return left.length === Object.keys(prev).length ? prev : Object.fromEntries(left);
     });
   }, [expenseList]);
-  const visibleExpenseList = expenseList.filter((t) => !deletedExpenseIds.has(t.id))
-    .map((t) => (expenseAmounts[t.id] === undefined ? t : { ...t, amount: expenseAmounts[t.id] }));
+  const visibleExpenseList = [...expenseList, ...expenseAdds.filter((a) => !expenseList.some((t) => t.id === a.id))]
+    .filter((t) => !deletedExpenseIds.has(t.id)).map((t) => (expenseEdits[t.id] ? { ...t, ...expenseEdits[t.id] } : t));
   const expenseSplit = splitExpenses(visibleExpenseList, agencyAssumesExpenses);
   // Cost real del bolo: tot menys el que paga algú altre.
   const totalExpenses = round2(expenseSplit.agencia + expenseSplit.grup + expenseSplit.ambdos);
-  async function addExpense() {
-    const amount = numberOf(expenseForm.amount);
-    if (!amount || !expenseForm.title.trim()) return;
-    setExpenseSaving(true);
-    await saveTransactionAction({
-      id: null, kind: "despesa", category: expenseForm.title.trim(), amount, date: concert.date,
-      concertId: concert.id, member: "", fund: "", notes: "", paidBy: expenseForm.payer,
-      payerThirdParty: expenseForm.payer === "altre" ? expenseForm.thirdPartyName.trim() : "",
-    });
+  const newExpense = (): Transaction => ({
+    id: `tx${Date.now()}-${Math.random().toString(36).slice(2, 10).padEnd(8, "0")}`, kind: "despesa", category: expenseForm.title.trim(), amount: numberOf(expenseForm.amount), date: concert.date,
+    concertId: concert.id, member: "", fund: "", notes: "", receiptFileId: null, paidBy: expenseForm.payer,
+    payerThirdParty: expenseForm.payer === "altre" ? expenseForm.thirdPartyName.trim() : "",
+  });
+  function addExpense() {
+    if (!expenseReady) return;
+    setExpenseAdds((prev) => [...prev, newExpense()]);
     setExpenseForm({ title: "", amount: "", payer: expenseForm.payer, thirdPartyName: "" });
-    router.refresh();
-    setExpenseSaving(false);
+    touch("despeses");
   }
-  async function removeExpense(id: string) {
-    setDeletedExpenseIds((prev) => new Set(prev).add(id));
-    try {
-      await deleteTransactionAction(id);
-    } catch (e) {
-      setDeletedExpenseIds((prev) => { const n = new Set(prev); n.delete(id); return n; });
-      alert(e instanceof Error ? e.message : "No s'ha pogut eliminar la despesa");
-      return;
-    }
-    router.refresh();
+  function removeExpense(id: string) {
+    if (expenseAdds.some((a) => a.id === id)) setExpenseAdds((prev) => prev.filter((a) => a.id !== id));
+    else setDeletedExpenseIds((prev) => new Set(prev).add(id));
+    touch("despeses");
+  }
+  function editExpense(id: string, patch: { amount?: number; paidBy?: ExpensePayer }) {
+    if (expenseAdds.some((a) => a.id === id)) setExpenseAdds((prev) => prev.map((a) => (a.id === id ? { ...a, ...patch } : a)));
+    else setExpenseEdits((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
+    touch("despeses");
   }
   // En sortir de la casella (o amb Retorn). Buida o a zero, torna a l'import que hi havia.
-  async function commitExpenseAmount(t: Transaction, amount: number) {
-    if (amount <= 0 || amount === t.amount) return;
-    setExpenseAmounts((prev) => ({ ...prev, [t.id]: amount }));
-    setExpenseSaving(true);
-    try {
-      await setTransactionAmountAction(t.id, amount);
-      router.refresh();
-    } catch {
-      setExpenseAmounts((prev) => { const n = { ...prev }; delete n[t.id]; return n; });
-      alert("No s'ha pogut desar l'import. Torna-ho a provar.");
-    } finally {
-      setExpenseSaving(false);
+  const commitExpenseAmount = (t: Transaction, amount: number) => { if (amount > 0 && amount !== t.amount) editExpense(t.id, { amount }); };
+  async function saveExpenses() {
+    for (const t of expenseList) {
+      const e = expenseEdits[t.id];
+      if (deletedExpenseIds.has(t.id)) { await deleteTransactionAction(t.id); continue; }
+      if (e?.amount !== undefined && e.amount !== t.amount) await setTransactionAmountAction(t.id, e.amount);
+      if (e?.paidBy && e.paidBy !== t.paidBy) await setTransactionPayerAction(t.id, e.paidBy);
     }
-  }
-  async function changeExpensePayer(id: string, payer: ExpensePayer) {
-    await setTransactionPayerAction(id, payer);
-    router.refresh();
+    for (const { id, receiptFileId: _, ...t } of expenseAdds) await saveTransactionAction({ ...t, id: null, newId: id });
+    if (expenseReady) { const { id, receiptFileId: _, ...t } = newExpense(); await saveTransactionAction({ ...t, id: null, newId: id }); setExpenseForm({ ...expenseForm, title: "", amount: "", thirdPartyName: "" }); }
   }
 
   // El % de l'agència es guarda fix (no derivat de l'import): si canvien
@@ -452,7 +440,6 @@ export default function ConcertDetailView({
   });
   const splitSavedRef = useRef(Object.keys(concert.payouts || {}).some((n) => n !== AGENCY_PAYOUT_NAME));
   const splitFollowsRef = useRef(false); // ha canviat perquè ha canviat la convocatòria
-  const [payoutsSaving, setPayoutsSaving] = useState(false);
   // Qui ha editat el seu import/% a mà en aquesta sessió — els que encara no
   // hi són es reparteixen automàticament el que queda entre ells (per parts
   // iguals si encara no tenien res, o mantenint les proporcions que ja
@@ -465,23 +452,15 @@ export default function ConcertDetailView({
 
   // ---- Riders del bolo (se'n pot triar més d'un) ----
   const [riderIds, setRiderIds] = useState<string[]>(() => (concert.riderIds ?? (concert.riderId ? [concert.riderId] : [])).filter((id) => riders.some((r) => r.id === id)));
-  const [riderError, setRiderError] = useState("");
   const chosenRiders = riderIds.map((id) => riders.find((r) => r.id === id)).filter((r): r is Rider => !!r);
 
   // ---- Aprovació del rider ----
   const [apEmailStatus, setApEmailStatus] = useState<Record<string, string>>({});
   const currentApprovals = riderApprovals.filter((a) => riderIds.includes(a.riderId));
 
-  async function chooseRiders(ids: string[]) {
-    const before = riderIds;
-    setRiderIds(ids); setRiderError("");
-    try {
-      await setConcertRidersAction(concert.id, ids);
-      router.refresh();
-    } catch {
-      setRiderIds(before);
-      setRiderError("No s'ha pogut desar. Torna-ho a provar.");
-    }
+  function chooseRiders(ids: string[]) {
+    setRiderIds(ids);
+    touch("riders");
   }
 
   function approvalUrl(id: string): string {
@@ -540,10 +519,9 @@ export default function ConcertDetailView({
   );
   const backups = band?.backups || [];
 
-  // Ja no es desa sol: només apunta l'últim estat (informació + assistència
+  // No desa res: només apunta l'últim estat (informació + assistència
   // + convocatòria + suplents, tot plegat en una sola trucada quan es desi
-  // de veres) i marca la pestanya com a bruta — vegeu saveNow, lligat al
-  // botó "Guarda" de la capçalera.
+  // de veres) i marca que hi ha canvis — vegeu savePending.
   function schedulePersist(
     next: typeof cf, att = attendance, subs = substitutes, noSubs = noSubstitute, excl = convocatoriaExcluded, cont = contact, subConfirmed = substituteConfirmed,
     fId = formationId, fAssign = formationAssignments, does = personRoles,
@@ -552,43 +530,58 @@ export default function ConcertDetailView({
     setDirty(true);
   }
 
-  // El tick de la capçalera desa (si hi ha res pendent) i torna directament
-  // a la pestanya d'on venies (calendari o esdeveniments) — desar i sortir
-  // en un sol clic, en comptes de desar i quedar-se a l'edició.
+  // Desa tot el que s'ha tocat, i res més. Si alguna cosa falla, el que ja s'ha
+  // desat no es torna a enviar quan es torna a provar.
   async function savePending() {
-    const p = pendingSaveRef.current;
-    if (p) {
-      setSaving(true);
-      await saveConcertAction({
-        id: concert.id,
-        bandId: concert.bandId,
-        bandName: concert.bandName,
-        date: p.next.date, time: p.next.time, exactTime: p.next.exactTime, venue: p.next.venue, city: p.next.city, address: p.next.address,
-        festaEntitat: p.next.festaEntitat, amount: admin ? parseInt(p.next.amount, 10) || 0 : undefined, status: p.next.status, contact: p.cont,
-        // La convocatòria només s'envia si s'ha tocat aquí: si no, no trepitja el que la gent hagi respost mentrestant.
-        ...(CALLUP_KEYS.some((k) => p[k] !== callupSaved.current[k]) && {
-          attendance: p.att, substitutes: p.subs, substituteConfirmed: p.subConfirmed, noSubstitute: p.noSubs, convocatoriaExcluded: { ...p.excl, ...excludedNames(band, p.excl, p.fId ? formations.find((f) => f.id === p.fId)?.slots : null, p.fAssign) },
-          formationId: p.fId, formationAssignments: p.fAssign,
-        }),
-        canAnnounce: p.next.canAnnounce as Concert["canAnnounce"], announceAfter: p.next.announceAfter,
-        ticketType: p.next.ticketType as Concert["ticketType"],
-        skipDefaults: true,
-      });
-      callupSaved.current = p;
-      if (p.does !== rolesSaved.current) { await setPersonRolesAction(concert.id, p.does); rolesSaved.current = p.does; }
-      // Si no hi havia cap repartiment desat, no cal: el predeterminat ja surt
-      // de qui està convocat.
-      if (admin && splitFollowsRef.current && splitSavedRef.current) await savePayoutsAction(concert.id, payouts);
+    const p = pendingSaveRef.current, t = touched.current;
+    const saveIf = async (what: Extra, save: () => Promise<unknown>) => { if (t.has(what)) { await save(); t.delete(what); } };
+    if (!p && !t.size && !expenseReady) return;
+    if (expenseReady) t.add("despeses");
+    setSaving(true);
+    try {
+      await saveIf("tipus", () => setConcertKindAction(concert.id, kind as (typeof EVENT_KINDS)[number]));
+      if (p) {
+        await saveConcertAction({
+          id: concert.id,
+          bandId: concert.bandId,
+          bandName: concert.bandName,
+          date: p.next.date, time: p.next.time, exactTime: p.next.exactTime, venue: p.next.venue, city: p.next.city, address: p.next.address,
+          festaEntitat: p.next.festaEntitat, amount: admin ? parseInt(p.next.amount, 10) || 0 : undefined, status: p.next.status, contact: p.cont,
+          // La convocatòria només s'envia si s'ha tocat aquí: si no, no trepitja el que la gent hagi respost mentrestant.
+          ...(CALLUP_KEYS.some((k) => p[k] !== callupSaved.current[k]) && {
+            attendance: p.att, substitutes: p.subs, substituteConfirmed: p.subConfirmed, noSubstitute: p.noSubs, convocatoriaExcluded: { ...p.excl, ...excludedNames(band, p.excl, p.fId ? formations.find((f) => f.id === p.fId)?.slots : null, p.fAssign) },
+            formationId: p.fId, formationAssignments: p.fAssign,
+          }),
+          canAnnounce: p.next.canAnnounce as Concert["canAnnounce"], announceAfter: p.next.announceAfter,
+          ticketType: p.next.ticketType as Concert["ticketType"],
+          skipDefaults: true,
+        });
+        callupSaved.current = p;
+        if (p.does !== rolesSaved.current) { await setPersonRolesAction(concert.id, p.does); rolesSaved.current = p.does; }
+        pendingSaveRef.current = null;
+        setContactSaved(p.cont);
+      }
+      await saveIf("ruta", () => saveRouteSheetAction(concert.id, liveRs));
+      await saveIf("punt", async () => { if (venuePoint) await setVenuePointAction(concert.id, venuePoint); });
+      await saveIf("riders", () => setConcertRidersAction(concert.id, riderIds));
+      if (admin) {
+        await saveIf("despeses", saveExpenses);
+        await saveIf("comissio", () => setAgencyPctAction(concert.id, agencyPct));
+        // Si ha canviat qui hi va i no hi havia cap repartiment desat, no cal: el
+        // predeterminat ja surt de qui està convocat.
+        if (splitFollowsRef.current && splitSavedRef.current) t.add("repartiment");
+        await saveIf("repartiment", async () => { await savePayoutsAction(concert.id, payouts); splitSavedRef.current = true; });
+      }
       splitFollowsRef.current = false;
-      pendingSaveRef.current = null;
-      setContactSaved(p.cont);
-      setDirty(false);
+      setDirty(t.size > 0);
+    } finally {
       setSaving(false);
     }
   }
   async function saveNow() {
-    await savePending();
-    router.back();
+    setSaveError("");
+    try { await savePending(); } catch { setSaveError("No s'ha pogut desar. Torna-ho a provar."); return; }
+    leave();
   }
 
   function setField<K extends keyof typeof cf>(k: K, v: string) {
@@ -641,7 +634,7 @@ export default function ConcertDetailView({
     if (lat == null || lon == null || !fields.address) return;
     const point = { address: fields.address, lat, lon, placeId };
     setVenuePoint(point);
-    setVenuePointAction(concert.id, point).catch(() => {});
+    touch("punt");
   }
 
   // Torna algú a la convocatòria, encara que a la formació no hi hagi lloc.
@@ -727,13 +720,13 @@ export default function ConcertDetailView({
   }
 
   // S'ha desat una formació des d'aquí. Si és nova, queda triada, sense ningú
-  // assignat. Si és la que ja hi havia, qui tenia una plaça que ja no hi és la
+  // assignat. Si és la que ja hi havia, o una còpia només per a aquest bolo, qui tenia una plaça que ja no hi és la
   // deixa i es torna a mirar qui hi cap; i si res d'això canvia (només s'han mogut
   // de lloc), el bolo no queda pendent de desar.
   function formationSaved(f: Formation) {
     setJustSaved(f);
     const isNew = f.id !== formationId;
-    const assign = isNew ? {} : Object.fromEntries(Object.entries(formationAssignments).filter(([id]) => f.slots.some((s) => s.id === id)));
+    const assign = Object.fromEntries(Object.entries(formationAssignments).filter(([id]) => f.slots.some((s) => s.id === id)));
     const excl = excludedWith(f.slots, assign), out = excludedNames(band, excl, f.slots, assign);
     const same = !isNew && Object.keys(assign).length === Object.keys(formationAssignments).length && Object.keys(out).sort().join("|") === Object.keys(outNames).sort().join("|");
     if (same) return;
@@ -829,10 +822,9 @@ export default function ConcertDetailView({
   const agencyAmt = round2((agencyPct / 100) * sharedNet);
   // El que de veres li queda a l'agència un cop pagades les seves despeses.
   const agencyNet = round2(agencyAmt - expenseSplit.agencia);
-  async function persistAgencyPct(pct: number) {
+  function changeAgencyPct(pct: number) {
     setAgencyPct(pct);
-    await setAgencyPctAction(concert.id, pct);
-    router.refresh();
+    touch("comissio");
   }
   // Manté payouts["Agència"] sincronitzat amb l'import derivat (per a les
   // altres pantalles — artista, estadístiques — que llegeixen aquesta
@@ -841,7 +833,7 @@ export default function ConcertDetailView({
     if (round2(payouts[AGENCY_PAYOUT_NAME] || 0) === agencyAmt) return;
     const next = { ...payouts, [AGENCY_PAYOUT_NAME]: agencyAmt };
     setPayouts(next);
-    persistPayouts(next);
+    followPayouts(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agencyAmt]);
 
@@ -875,10 +867,10 @@ export default function ConcertDetailView({
     // no es podia escriure l'import de veres — el % es guarda amb tota la
     // precisió que calgui perquè l'import reconstruït sigui exacte.
     const pct = sharedNet ? (value / sharedNet) * 100 : agencyPct;
-    persistAgencyPct(pct);
+    changeAgencyPct(pct);
   }
   function editAgencyPct(pct: number) {
-    persistAgencyPct(Math.max(0, pct));
+    changeAgencyPct(Math.max(0, pct));
   }
 
   function equalSplit() {
@@ -890,16 +882,18 @@ export default function ConcertDetailView({
     setPayouts(next);
     setEditedPayoutNames(new Set());
     rememberSplit(next);
-    persistPayouts(next);
+    touch("repartiment");
   }
 
-  async function persistPayouts(next: Record<string, number>) {
+  // El repartiment s'ha recalculat sol (ha canviat el caixet, una despesa o la
+  // comissió): es desa amb el que s'estigui canviant. Si aquí no s'ha tocat res, és
+  // que el desat havia quedat enrere (una despesa apuntada des d'un altre lloc) i
+  // es posa al dia sense preguntar.
+  function followPayouts(next: Record<string, number>) {
     if (!admin) return;
     splitSavedRef.current = true;
-    setPayoutsSaving(true);
-    await savePayoutsAction(concert.id, next);
-    router.refresh();
-    setPayoutsSaving(false);
+    if (dirtyRef.current) touch("repartiment");
+    else void savePayoutsAction(concert.id, next).then(() => router.refresh(), () => {});
   }
 
   // Si canvia el que queda per repartir entre músics i crew (bandPool —
@@ -920,7 +914,7 @@ export default function ConcertDetailView({
     const next = redistributeAmongFree(editedPayoutNames);
     setPayouts(next);
     rememberSplit(next);
-    persistPayouts(next);
+    followPayouts(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bandPool]);
 
@@ -934,7 +928,7 @@ export default function ConcertDetailView({
     if (prevNamesRef.current !== namesKey) return; // ja ho torna a repartir l'efecte de sota
     if (!bandNames.length || bandTotal <= bandPool + 0.01 || bandTotal <= 0) return;
     const scale = bandPool / bandTotal;
-    const next: Record<string, number> = { ...payouts };
+    const next: Record<string, number> = { ...payouts, [AGENCY_PAYOUT_NAME]: agencyAmt };
     // En cèntims i amb l'última persona quedant-se el que falti o sobri per
     // l'arrodoniment: així la suma és exacta.
     let left = toCents(bandPool);
@@ -944,7 +938,7 @@ export default function ConcertDetailView({
       left -= cents;
     });
     setPayouts(next);
-    persistPayouts(next);
+    followPayouts(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bandTotal, bandPool]);
 
@@ -973,7 +967,7 @@ export default function ConcertDetailView({
   // arrossegar errors d'arrodoniment. L'agència no hi entra mai — sempre
   // va a part (editAgencyAmount / editAgencyPct).
   function redistributeAmongFree(editedNames: Set<string>, overrides: Record<string, number> = {}): Record<string, number> {
-    const next: Record<string, number> = { ...payouts, ...overrides };
+    const next: Record<string, number> = { ...payouts, [AGENCY_PAYOUT_NAME]: agencyAmt, ...overrides };
     const free = bandNames.filter((n) => !editedNames.has(n));
     const editedSumCents = bandNames.filter((n) => editedNames.has(n)).reduce((s, n) => s + toCents(next[n] || 0), 0);
     const remainingCents = Math.max(0, toCents(bandPool) - editedSumCents);
@@ -998,6 +992,7 @@ export default function ConcertDetailView({
     setPayouts(next);
     rememberSplit(next);
     setEditedPayoutNames(newEdited);
+    touch("repartiment");
   }
   // ---- Facturació ----
   const clientKey = concert.venue;
@@ -1028,7 +1023,7 @@ export default function ConcertDetailView({
   const kindSelect = (where: string) => (
     <div className={"cd-kind-wrap " + where} data-help="bolo-estat">
       <Dropdown className="field-input cd-status-select cd-kind-select" title="Tipus d'esdeveniment" value={kind} style={{ color: kindColor, borderColor: kindColor }}
-        onChange={async (e) => { const k = e.target.value; if (k === kind) return; setKind(k as typeof kind); await setConcertKindAction(concert.id, k as (typeof EVENT_KINDS)[number]); router.refresh(); }}>
+        onChange={(e) => { const k = e.target.value; if (k === kind) return; setKind(k); touch("tipus"); }}>
         {EVENT_KINDS.map((k) => <option key={k} value={k} style={{ color: KIND_META[k]?.color }}>{KIND_META[k]?.label || k}</option>)}
       </Dropdown>
       {/* L'estat, just al costat del tipus. Marc i lletra del color de
@@ -1066,7 +1061,7 @@ export default function ConcertDetailView({
   // cauen a la mateixa columna que els de les caselles.
   function splitRow(name: string, o: {
     color: string; detail?: React.ReactNode; amount: number | undefined; pct?: number; tick?: boolean; picture: React.ReactNode;
-    onAmount?: (v: number) => void; onPct?: (v: number) => void; onDone?: () => void;
+    onAmount?: (v: number) => void; onPct?: (v: number) => void;
   }) {
     const read = (text: string, unit: string) => <span className="cd-split-num read"><b>{text}</b><span>{unit}</span></span>;
     return (
@@ -1079,11 +1074,11 @@ export default function ConcertDetailView({
         </span>
         {o.onAmount ? (
           <label className="cd-split-num"><NumberField decimals={2} className="field-input cd-payout-input" aria-label={`Import de ${name}`} placeholder="0"
-            value={o.amount} onChange={o.onAmount} onBlur={o.onDone} /><span>€</span></label>
+            value={o.amount} onChange={o.onAmount} /><span>€</span></label>
         ) : read(numberText(o.amount, 2, true).replace("-", "−"), "€")}
         {o.onPct ? (
           <label className="cd-split-num pct"><NumberField decimals={1} className="field-input cd-payout-pct-input" aria-label={`Percentatge de ${name}`} placeholder="0"
-            value={o.pct} onChange={o.onPct} onBlur={o.onDone} /><span>%</span></label>
+            value={o.pct} onChange={o.onPct} /><span>%</span></label>
         ) : o.pct !== undefined && read(numberText(o.pct, 1, true), "%")}
       </div>
     );
@@ -1191,9 +1186,9 @@ export default function ConcertDetailView({
 
       {confirmBackOpen && (
         <SaveChangesDialog
-          busy={saving}
+          busy={saving} error={saveError}
           onStay={() => setConfirmBackOpen(false)}
-          onDiscard={() => { setConfirmBackOpen(false); router.back(); }}
+          onDiscard={() => { setConfirmBackOpen(false); leave(); }}
           onSave={() => { void saveNow(); }}
         />
       )}
@@ -1207,7 +1202,7 @@ export default function ConcertDetailView({
 
       {/* Capçalera: què és, quan i on, l'estat i les accions. Els
           percentatges d'abans (mesuradors) ara van a les pestanyes. */}
-      <EventHead city={cf.city} venue={cf.venue} kind={kind} bandName={concert.bandName} date={cf.date} sub={cf.festaEntitat} beside={kindSelect("cd-kind-desk")}>
+      <EventHead city={cf.city} venue={cf.venue} kind={kind} bandName={concert.bandName} date={cf.date} longDate sub={cf.festaEntitat} beside={kindSelect("cd-kind-desk")}>
         {/* El tipus decideix què s'hi demana: els bolos ho porten tot. */}
         {kindSelect("cd-kind-mob")}
       </EventHead>
@@ -1370,7 +1365,7 @@ export default function ConcertDetailView({
           </section>
         )}
 
-        {band && formationEdit && <FormationEditor band={band} formation={formationEdit.f} onSaved={formationSaved} onClose={() => { setFormationEdit(null); router.refresh(); }} />}
+        {band && formationEdit && <FormationEditor band={band} formation={formationEdit.f} onSave={async (f, only) => { const { id } = await saveFormationAction({ ...f, bandId: band.id, gig: only ? concert.id : undefined }); formationSaved({ ...f, id, bandId: band.id, preferred: f.preferred && !only }); }} onClose={() => { setFormationEdit(null); router.refresh(); }} />}
 
         <section className="cd-fsec">
         <div className="cd-fsec-head">
@@ -1427,10 +1422,7 @@ export default function ConcertDetailView({
       {/* Full de ruta */}
       {tab === "ruta" && (
       <div className="cd-tabbody" id="cd-ruta">
-        <div className="cd-tab-tools">
-          <button type="button" className="btn-outline cd-head-btn" onClick={() => setRsPreviewOpen(true)} data-help="bolo-ruta-previsualitza">Previsualitza el full de ruta</button>
-        </div>
-        <RouteSheetEditor layout="form" canSetDefault={admin} canAddContact={perms.contacts} actuacioField={venueField} concert={concert} venue={cf.venue} city={cf.city} onVenueCityChange={commitVenue} address={cf.address} onAddressChange={(v) => setField("address", v)} exactTime={cf.exactTime} onExactTimeChange={(v) => setField("exactTime", v)} vehicles={band?.vehicles || []} bandDefaultRouteSheet={band?.defaultRouteSheet || null} contacts={contacts} onRouteSheetChange={setLiveRs} />
+        <RouteSheetEditor layout="form" canSetDefault={admin} canAddContact={perms.contacts} actuacioField={venueField} concert={liveRs && touched.current.has("ruta") ? { ...concert, routeSheet: liveRs } : concert} venue={cf.venue} city={cf.city} onVenueCityChange={commitVenue} address={cf.address} onAddressChange={(v) => setField("address", v)} exactTime={cf.exactTime} onExactTimeChange={(v) => setField("exactTime", v)} vehicles={band?.vehicles || []} bandDefaultRouteSheet={band?.defaultRouteSheet || null} contacts={contacts} onRouteSheetChange={setLiveRs} onTouched={() => touch("ruta")} />
       </div>
       )}
 
@@ -1444,10 +1436,8 @@ export default function ConcertDetailView({
         <div className="cd-fbox cd-material-col">
             <RiderPicker
               riders={riders} value={riderIds} onChange={chooseRiders} mailTo={contact.email}
-              subject={`${chosenRiders.length > 1 ? "Riders" : "Rider"} de ${concert.bandName}${concert.city ? " · " + concert.city : ""} · ${formatDateFull(concert.date)}`}
-              message={`Hola! Us passem ${chosenRiders.length > 1 ? "els riders" : "el rider"} de ${concert.bandName} pel ${formatDateFull(concert.date)}${concert.city ? " a " + concert.city : ""}.`}
+              {...riderWords(chosenRiders.length > 1, concert)}
             />
-            {riderError && <div className="fin-neg" style={{ fontSize: 13 }}>{riderError}</div>}
 
             {/* Les aprovacions que ja s'havien demanat: no se'n demanen de noves. */}
             {currentApprovals.length > 0 && (
@@ -1520,7 +1510,7 @@ export default function ConcertDetailView({
         <section className="cd-fsec">
           <div className="cd-fsec-head">
             <FoldTitle>Despeses</FoldTitle>
-            <span className="cd-fsec-count">{expenseSaving ? "Desant…" : visibleExpenseList.length ? `${visibleExpenseList.length} · ${formatCurrency(totalExpenses)}` : "Cap despesa"}</span>
+            <span className="cd-fsec-count">{visibleExpenseList.length ? `${visibleExpenseList.length} · ${formatCurrency(totalExpenses)}` : "Cap despesa"}</span>
           </div>
           {visibleExpenseList.length > 0 && (
             <div className="cd-fbox cd-exp-list">
@@ -1532,7 +1522,7 @@ export default function ConcertDetailView({
                       <span className="cd-exp-name">{t.category}{t.notes ? " — " + t.notes : ""}</span>
                       <span className="cd-exp-payer">
                         <span className="t-dim">Paga:</span>
-                        <Dropdown className="field-input" value={payer} title="Qui es fa càrrec d'aquesta despesa" onChange={(e) => changeExpensePayer(t.id, e.target.value as ExpensePayer)}>
+                        <Dropdown className="field-input" value={payer} title="Qui es fa càrrec d'aquesta despesa" onChange={(e) => editExpense(t.id, { paidBy: e.target.value as ExpensePayer })}>
                           {EXPENSE_PAYER_KEYS.map((k) => <option key={k} value={k}>{EXPENSE_PAYER_LABELS[k]}</option>)}
                         </Dropdown>
                         {payer === "altre" && t.payerThirdParty && <span className="t-dim">{t.payerThirdParty}</span>}
@@ -1567,7 +1557,7 @@ export default function ConcertDetailView({
                 ))}
               </div>
             </div>
-            <button type="button" className="btn-save cd-exp-add" disabled={expenseSaving || !expenseForm.title.trim() || !numberOf(expenseForm.amount)} onClick={addExpense} data-help="despesa-afegeix">Afegeix la despesa</button>
+            <button type="button" className="btn-save cd-exp-add" disabled={!expenseReady} onClick={addExpense} data-help="despesa-afegeix">Afegeix la despesa</button>
             {expenseForm.payer === "altre" && (
               <label className="cd-f cd-exp-third"><span className="cd-flabel">Qui és (opcional)</span>
                 <input type="text" className="field-input" placeholder="Promotor, sala…" value={expenseForm.thirdPartyName} onChange={(e) => setExpenseForm({ ...expenseForm, thirdPartyName: e.target.value })} />
@@ -1584,7 +1574,7 @@ export default function ConcertDetailView({
           <div className="cd-fsec-head">
             <FoldTitle>Repartiment</FoldTitle>
             <span className={"cd-fsec-count" + (bandTotal > bandPool + 0.01 ? " cd-payout-over" : "")}>
-              {payoutsSaving ? "Desant…" : `${formatCurrency(round2(agencyAmt + bandTotal))} de ${formatCurrency(splitTotal)}`}
+              {`${formatCurrency(round2(agencyAmt + bandTotal))} de ${formatCurrency(splitTotal)}`}
             </span>
           </div>
           <div className="cd-fbox cd-split">
@@ -1617,7 +1607,7 @@ export default function ConcertDetailView({
                     color: payoutColor(bandNames.indexOf(n)), detail: (bandPersonInfo.roleLabelsByName[n] || []).join(" · "),
                     amount: payouts[n], pct: splitPct(payouts[n] || 0), tick: !!linkedByName[n],
                     picture: <img className="member-photo" src={photosByName[normalize(n)] ? `/api/file/${photosByName[normalize(n)]}` : personPhotoDataUri(n)} alt="" />,
-                    onAmount: (v) => editPayout(n, v), onPct: (v) => editPayout(n, (v / 100) * sharedNet), onDone: () => persistPayouts(payouts),
+                    onAmount: (v) => editPayout(n, v), onPct: (v) => editPayout(n, (v / 100) * sharedNet),
                   }))}
                 </div>
               ))}
@@ -1738,9 +1728,6 @@ export default function ConcertDetailView({
             router.replace(`${base}/concerts`);
           }}
         />
-      )}
-      {rsPreviewOpen && (
-        <RouteSheetPreview concert={concert} onClose={() => setRsPreviewOpen(false)} onEdit={() => setRsPreviewOpen(false)} />
       )}
     </div>
     </OnlyOpen.Provider>

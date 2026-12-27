@@ -76,8 +76,8 @@ test("al mapa, els restaurants amb adreça o amb enllaç; un nom escrit a mà o 
   const meals = [
     { id: "a", value: "Can Prova", meal: "sopar", location: "Plaça Nova 2, Girona", lat: 41.98, lon: 2.82, placeId: "p1" }, { id: "b", value: "https://maps.app.goo.gl/inventat", meal: "dinar" }, { id: "c", value: "Bar Sense Adreça", meal: "esmorzar" }];
   const dietes = (included, list = meals) => ({ hospitalitat: [{ label: "Dietes", value: "", included, dietes: true, meals: list }] });
-  assert.deepEqual(mealPins(dietes(true)), [{ label: "Dinar", query: "https://maps.app.goo.gl/inventat", link: true }, { label: "Sopar", query: "Plaça Nova 2, Girona", link: false, lat: 41.98, lon: 2.82, placeId: "p1" }]);
-  assert.deepEqual(mealPins(dietes(true, [{ id: "a", value: "Pizzes al camerino", meal: "dinar", asText: true }, { id: "b", value: "Can Prova", location: "Plaça Nova 2, Girona" }])), [{ label: "Can Prova", query: "Plaça Nova 2, Girona", link: false }]);
+  assert.deepEqual(mealPins(dietes(true)), [{ id: "b", label: "Dinar", query: "https://maps.app.goo.gl/inventat", link: true }, { id: "a", label: "Sopar", query: "Plaça Nova 2, Girona", link: false, lat: 41.98, lon: 2.82, placeId: "p1" }]);
+  assert.deepEqual(mealPins(dietes(true, [{ id: "a", value: "Pizzes al camerino", meal: "dinar", asText: true }, { id: "b", value: "Can Prova", location: "Plaça Nova 2, Girona" }])), [{ id: "b", label: "Can Prova", query: "Plaça Nova 2, Girona", link: false }]);
   assert.deepEqual([mealPins(dietes(false)), mealPins(null)], [[], []]);
 });
 
@@ -141,6 +141,12 @@ test("els restaurants del full de ruta surten al mapa del viatge, un sol punt si
   // Dos àpats al mateix restaurant, i l'esmorzar a l'hotel.
   assert.deepEqual(await seen([{ id: "a", value: "Can Prova", meal: "sopar", location: "Carrer Inventat 5", ...DINAR }, { id: "b", value: "Can Prova", meal: "dinar", location: "Carrer Inventat 5", ...DINAR }, { id: "c", value: "Hotel Inventat", meal: "esmorzar", location: "Carrer Lluny 3, Olot", ...LLIT }]),
     [["Allotjament\u00a0· Esmorzar", ...hotel.slice(1)], ["Dinar\u00a0· Sopar", "meal", DINAR.lon, DINAR.lat]]);
+  // Per anar-hi des de la llista: on és cada lloc, també els que comparteixen punt.
+  const { points } = await concertPlaces("g"), { lon, lat } = DINAR;
+  assert.deepEqual([points.actuacio, points.a, points.b, points.c, points.hotel], [[GIG.lon, GIG.lat], [lon, lat], [lon, lat], [LLIT.lon, LLIT.lat], [LLIT.lon, LLIT.lat]]);
+  await db.query("update concerts set route_sheet=jsonb_set(route_sheet, '{lloc,1}', '{\"id\":\"descarrega\",\"label\":\"Descàrrega\",\"value\":\"\",\"address\":\"Carrer Nou 4\",\"lat\":41.99,\"lon\":2.83}') where id='g'");
+  const load1 = (await concertPlaces("g")).extras.find((e) => e.label === "Descàrrega");
+  assert.deepEqual([load1.icon, load1.id], ["load", "descarrega"]);
   // On es toca ja hi ha l'actuació.
   assert.deepEqual(await seen([{ id: "a", value: "Bar de la sala", meal: "sopar", location: "Plaça Major 1, Girona", ...GIG }]), [hotel]);
 });

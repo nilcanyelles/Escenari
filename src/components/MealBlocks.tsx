@@ -49,66 +49,73 @@ export function DietesRow({ ctx, item, onChange, ...row }: Parameters<typeof Hos
 
 function MealCard({ meal: m, ctx, used, onChange, onRemove }: { meal: MealPlace; ctx: MealContext; used: MealKind[]; onChange: (patch: Partial<MealPlace>) => void; onRemove: () => void }) {
   const [asking, setAsking] = useState(false);
-  const name = m.meal ? MEAL_NAMES[m.meal] : "Restaurant", place = m.value.trim(), address = (m.location || "").trim();
-  const time = mealTime(ctx.schedule, m.meal);
+  const name = m.meal ? MEAL_NAMES[m.meal] : "Restaurant", place = m.value.trim();
   const restricted = !!ctx.promoter && m.arrangedBy === "grup";
-  const arrival = !!ctx.arrival && !!time;
-  const by = <div className="cd-f"><span className="cd-flabel">A càrrec de</span><div className="rs-hotel-ctl"><ArrangedByToggle value={m.arrangedBy} onChange={(v) => onChange({ arrangedBy: v })} /></div></div>;
   return (
     <div className="rs-meal" role="group" aria-label={place ? `${name}: ${place}` : name}>
       <div className="rs-meal-head">
         <Icon name="utensils" /><b>{name}</b>
         {!restricted && <button type="button" className="rs-param-btn danger" aria-label={`Elimina el restaurant${m.meal ? ` del ${name.toLowerCase()}` : ""}`} title="Elimina el restaurant" onClick={() => (place ? setAsking(true) : onRemove())}><Icon name="trash" size={15} /></button>}
       </div>
-      {restricted ? (
-        <div className="rs-hotel-fields">
-          <div className="cd-f wide"><span className="cd-flabel">Lloc</span><div className="rs-hotel-ctl">{place || "Encara per decidir"}</div></div>
-          {by}
-        </div>
-      ) : (
-        <div className="rs-hotel-fields">
-          <div className="cd-f wide">
-            <span className="cd-flabel">Lloc</span>
-            <CheckedAddressField
-              value={m.value} verified={!!address && typeof m.lat === "number" && typeof m.lon === "number"} placeholder="Restaurant, adreça o text"
-              searchAction={ctx.addressSearchAction} linkAction={ctx.mapsLinkAction}
-              okText={address && address !== place ? `Adreça comprovada: ${address}` : "Adreça comprovada"}
-              onText={(v) => onChange({ value: v, location: undefined, lat: undefined, lon: undefined, placeId: undefined, ...(v.trim() ? {} : { asText: undefined }) })}
-              onPick={(p) => onChange({ value: (p.name || "").trim() || p.address, location: p.address, lat: p.lat, lon: p.lon, placeId: p.placeId, asText: undefined })}
-              asText={!!m.asText} onAsText={() => onChange({ asText: true })}
-              after={m.asText ? undefined : <MapsCheckButton query={address || place} at={address ? m : null} />}
-            />
-          </div>
-          <div className="cd-f wide">
-            <span className="cd-flabel">Àpat</span>
-            <div className="rs-hotel-ctl rs-meal-kinds">
-              {MEALS.map((k) => (
-                <button key={k} type="button" className={"rs-arranged-btn" + (m.meal === k ? " active" : "")} aria-pressed={m.meal === k} disabled={used.includes(k)}
-                  title={used.includes(k) ? "Aquest àpat ja té restaurant" : undefined} onClick={() => onChange({ meal: m.meal === k ? undefined : k })}>{MEAL_NAMES[k]}</button>
-              ))}
-            </div>
-          </div>
-          <div className={"cd-f" + (arrival ? " wide" : "")}>
-            <span className="cd-flabel">Hora</span>
-            <div className="rs-hotel-ctl">
-              {!m.meal ? <span className="rs-meal-wait">Tria l&apos;àpat</span>
-                : ctx.canTime === false ? <span className="rs-meal-wait">{time || "Encara per decidir"}</span>
-                : <MealTime key={m.meal} name={name} suggest={MEAL_HOURS[m.meal]} value={time} onChange={(v) => ctx.onTime(m.meal!, v)} />}
-              {arrival && (
-                <button type="button" className={"rs-meal-arrival" + (m.noArrival ? "" : " on")} aria-pressed={!m.noArrival}
-                  title={m.noArrival ? "L'hora d'arribada surt de la primera altra cosa dels horaris" : "Si és el primer dels horaris, s'hi arriba abans d'aquest àpat"}
-                  onClick={() => onChange({ noArrival: m.noArrival ? undefined : true })}><Icon name={m.noArrival ? "x" : "check"} /> Compta per a l&apos;arribada</button>
-              )}
-            </div>
-          </div>
-          {by}
-        </div>
-      )}
+      <MealFields meal={m} ctx={ctx} used={used} onChange={onChange} />
       {asking && (
         <ConfirmDialog title="Eliminar el restaurant" confirmLabel="Eliminar el restaurant"
           message={<>S&apos;esborrarà «{place}».{m.meal && ctx.schedule.some((p) => mealOf(p.phase) === m.meal) ? ` La fase «${name}» dels horaris es queda com està.` : ""}</>}
           onCancel={() => setAsking(false)} onConfirm={() => { setAsking(false); onRemove(); }} />
       )}
+    </div>
+  );
+}
+
+// Els camps d'un restaurant. També surten a la pantalla de l'esdeveniment, per
+// afegir-ne un sense obrir el formulari.
+export function MealFields({ meal: m, ctx, used, onChange }: { meal: MealPlace; ctx: MealContext; used: MealKind[]; onChange: (patch: Partial<MealPlace>) => void }) {
+  const name = m.meal ? MEAL_NAMES[m.meal] : "Restaurant", place = m.value.trim(), address = (m.location || "").trim();
+  const time = mealTime(ctx.schedule, m.meal), arrival = !!ctx.arrival && !!time;
+  const by = <div className="cd-f"><span className="cd-flabel">A càrrec de</span><div className="rs-hotel-ctl"><ArrangedByToggle value={m.arrangedBy} onChange={(v) => onChange({ arrangedBy: v })} /></div></div>;
+  if (ctx.promoter && m.arrangedBy === "grup") return (
+    <div className="rs-hotel-fields">
+      <div className="cd-f wide"><span className="cd-flabel">Lloc</span><div className="rs-hotel-ctl">{place || "Encara per decidir"}</div></div>
+      {by}
+    </div>
+  );
+  return (
+    <div className="rs-hotel-fields">
+      <div className="cd-f wide">
+        <span className="cd-flabel">Lloc</span>
+        <CheckedAddressField
+          value={m.value} verified={!!address && typeof m.lat === "number" && typeof m.lon === "number"} placeholder="Restaurant, adreça o text"
+          searchAction={ctx.addressSearchAction} linkAction={ctx.mapsLinkAction}
+          okText={address && address !== place ? `Adreça comprovada: ${address}` : "Adreça comprovada"}
+          onText={(v) => onChange({ value: v, location: undefined, lat: undefined, lon: undefined, placeId: undefined, ...(v.trim() ? {} : { asText: undefined }) })}
+          onPick={(p) => onChange({ value: (p.name || "").trim() || p.address, location: p.address, lat: p.lat, lon: p.lon, placeId: p.placeId, asText: undefined })}
+          asText={!!m.asText} onAsText={() => onChange({ asText: true })}
+          after={m.asText ? undefined : <MapsCheckButton query={address || place} at={address ? m : null} />}
+        />
+      </div>
+      <div className="cd-f wide">
+        <span className="cd-flabel">Àpat</span>
+        <div className="rs-hotel-ctl rs-meal-kinds">
+          {MEALS.map((k) => (
+            <button key={k} type="button" className={"rs-arranged-btn" + (m.meal === k ? " active" : "")} aria-pressed={m.meal === k} disabled={used.includes(k)}
+              title={used.includes(k) ? "Aquest àpat ja té restaurant" : undefined} onClick={() => onChange({ meal: m.meal === k ? undefined : k })}>{MEAL_NAMES[k]}</button>
+          ))}
+        </div>
+      </div>
+      <div className={"cd-f" + (arrival ? " wide" : "")}>
+        <span className="cd-flabel">Hora</span>
+        <div className="rs-hotel-ctl">
+          {!m.meal ? <span className="rs-meal-wait">Tria l&apos;àpat</span>
+            : ctx.canTime === false ? <span className="rs-meal-wait">{time || "Encara per decidir"}</span>
+            : <MealTime key={m.meal} name={name} suggest={MEAL_HOURS[m.meal]} value={time} onChange={(v) => ctx.onTime(m.meal!, v)} />}
+          {arrival && (
+            <button type="button" className={"rs-meal-arrival" + (m.noArrival ? "" : " on")} aria-pressed={!m.noArrival}
+              title={m.noArrival ? "L'hora d'arribada surt de la primera altra cosa dels horaris" : "Si és el primer dels horaris, s'hi arriba abans d'aquest àpat"}
+              onClick={() => onChange({ noArrival: m.noArrival ? undefined : true })}><Icon name={m.noArrival ? "x" : "check"} /> Compta per a l&apos;arribada</button>
+          )}
+        </div>
+      </div>
+      {by}
     </div>
   );
 }

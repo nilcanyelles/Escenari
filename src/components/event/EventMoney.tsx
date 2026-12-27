@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties, type MouseEvent } from "react";
 import { useRouter } from "next/navigation";
 import Icon from "@/components/Icon";
 import NumberField from "@/components/NumberField";
 import Sheet from "@/components/Sheet";
-import { Box, Pencil } from "@/components/event/EventInfo";
+import { Box } from "@/components/event/EventInfo";
 import type { EventCtx } from "@/components/event/EventScreen";
 import { acceptClaimAction, addExpenseAction, rejectClaimAction, removeExpenseAction, sendClaimAction, withdrawClaimAction } from "@/app/(app)/concerts/expense-actions";
 import { calledPeople } from "@/lib/callup";
@@ -117,30 +117,31 @@ export default function EventMoney({ ctx }: { ctx: EventCtx }) {
     return !members.some((m) => same(m.name, covers)) && (band?.crew || []).some((m) => same(m.name, covers));
   };
   const parts = feeParts({ fee: money.amount, expenses: money.expenses, commission: money.agencyAmt, people: names.map((n) => money.payouts[n] || 0) });
-  const persons = people.map((p, i) => ({ id: p.name, name: p.name + (same(p.name, me) ? " (tu)" : ""), sub: p.roles.join(", "), amount: money.payouts[p.name] || 0, color: payoutColor(i), group: isCrew(p.name) ? "Crew" : "Músics", me: same(p.name, me) }));
+  const persons = people.map((p, i) => ({ id: p.name, name: p.name + (same(p.name, me) ? " (tu)" : ""), sub: p.roles.join(", "), amount: money.payouts[p.name] || 0, color: payoutColor(i), group: isCrew(p.name) ? "Crew" : "Músics" }));
   const rows: Part[] = [
     ...(parts.expenses > 0 ? [{ id: "despeses", name: "Despeses", sub: money.expenses.grup <= 0 ? "Compartides" : money.expenses.ambdos <= 0 ? "Del grup" : "Compartides i del grup", amount: parts.expenses, color: EXPENSES_COLOR, group: "Despeses i agència" }] : []),
     { id: "agencia", name: AGENCY_PAYOUT_NAME, sub: `Comissió del ${numberText(money.agencyPct, 2, true)} %${money.expenses.agencia > 0 ? `, nets ${eur(money.agencyNet)}` : ""}`, amount: money.agencyAmt, color: AGENCY_COLOR, group: "Despeses i agència" },
     ...persons.filter((p) => p.group === "Músics"), ...persons.filter((p) => p.group === "Crew"),
     ...(parts.left > 0 ? [{ id: "falta", name: "Per repartir", sub: "Encara no és de ningú", amount: parts.left, color: LEFT_COLOR, group: "Sense repartir" }] : []),
   ];
+  const pickPart = (id: string) => setLit(lit === id ? "" : id);
   const total = (group: string) => rows.reduce((t, r) => t + (r.group === group ? Math.round(r.amount * 100) : 0), 0) / 100;
   return (<>
     <div className="es-cols bal">
       <div className="es-stack es-stay">
         <div className="es-sums es-o1">
           <div className="es-sum main">Queda per repartir entre el grup<span className="num tn">{eur(money.bandPool)}</span><small>El caixet, menys la comissió i les despeses</small></div>
-          <div className="es-sum">{can.admin && <Pencil ctx={ctx} at="info/general" what="el caixet" />}Caixet<span className="num tn">{eur(money.amount)}</span></div>
+          <div className="es-sum">Caixet<span className="num tn">{eur(money.amount)}</span></div>
           <div className="es-sum">Despeses<span className="num tn">{eur(money.totalExpenses)}</span></div>
         </div>
         {waiting.length > 0 && <Box icon="receipt" title="He pagat jo" className="es-o2">{claimRows(waiting)}</Box>}
-        <Box icon="pie" title="Repartiment" className="es-o3" pencil={<Pencil ctx={ctx} at="facturacio/repartiment" what="el repartiment" />}>
-          <Donut rows={rows} fee={money.amount} whole={parts.whole} lit={lit} />
+        <Box icon="pie" title="Repartiment" className="es-o3">
+          <Donut rows={rows} fee={money.amount} whole={parts.whole} lit={lit} onPick={pickPart} />
           {parts.over > 0 && <p className="es-warn" role="alert"><Icon name="alert" size={17} />La suma passa del caixet: hi ha {eur(parts.over)} de més.</p>}
         </Box>
       </div>
       <div className="es-stack">
-        <Box icon="receipt" title="Despeses" end={<span className="tn">{eur(money.totalExpenses)}</span>} className="es-o5" pencil={<Pencil ctx={ctx} at="facturacio/despeses" what="les despeses" />}>
+        <Box icon="receipt" title="Despeses" end={<span className="tn">{eur(money.totalExpenses)}</span>} className="es-o5">
           {expenses.map((x) => (
             <div key={x.id} className="es-row">
               <div className="t"><b>{x.title || "Despesa"}</b><small>{x.notes && `${x.notes}. `}{x.payer === "altre" ? `La paga ${x.third || "algú altre"}, no hi compta` : `La paga: ${EXPENSE_PAYER_LABELS[x.payer].toLowerCase()}`}</small></div>
@@ -151,11 +152,11 @@ export default function EventMoney({ ctx }: { ctx: EventCtx }) {
           {!expenses.length && <p className="es-text es-dim">Encara no hi ha cap despesa apuntada.</p>}
           <button type="button" className="es-btn main es-fab" data-help="despesa-nova" disabled={!!busy} onClick={() => setPanel({ kind: "add", draft: EMPTY })}><Icon name="plus" size={18} />Afegeix una despesa</button>
         </Box>
-        <Box icon="users" title="Qui cobra què" className="es-o4" pencil={<Pencil ctx={ctx} at="facturacio/repartiment" what="la comissió i què cobra cadascú" />}>
+        <Box icon="users" title="Qui cobra què" className="es-o4">
           {rows.map((r, i) => (
             <div key={r.id} className="es-pay-w">
               {r.group !== rows[i - 1]?.group && <div className="es-gr"><span>{r.group}</span><span className="tn">{eur(total(r.group))}</span></div>}
-              <button type="button" className={"es-pay" + (lit === r.id ? " on" : r.me ? " me-r" : "")} style={{ "--c": r.color } as CSSProperties} aria-pressed={lit === r.id} onClick={() => setLit(lit === r.id ? "" : r.id)}>
+              <button type="button" className={"es-pay" + (lit === r.id ? " on" : "")} style={{ "--c": r.color } as CSSProperties} aria-pressed={lit === r.id} onClick={() => pickPart(r.id)}>
                 <i /><b>{r.name}{r.sub && <small>{r.sub}</small>}</b><span className="amt">{eur(r.amount)}</span><span className="pc">{feePercent(r.amount, money.amount)}</span>
               </button>
             </div>
@@ -168,17 +169,27 @@ export default function EventMoney({ ctx }: { ctx: EventCtx }) {
   </>);
 }
 
-type Part = { id: string; name: string; sub: string; amount: number; color: string; group: string; me?: boolean };
+type Part = { id: string; name: string; sub: string; amount: number; color: string; group: string };
 
-// El caixet sencer en un anell. En tocar una fila, al mig s'hi llegeix la seva part.
+// El caixet sencer en un anell. En tocar-ne un tram, o la seva fila, al mig s'hi llegeix de qui és i quant.
 const R = 43.5, LONG = 2 * Math.PI * R;
-function Donut({ rows, fee, whole, lit }: { rows: Part[]; fee: number; whole: number; lit: string }) {
+function Donut({ rows, fee, whole, lit, onPick }: { rows: Part[]; fee: number; whole: number; lit: string; onPick: (id: string) => void }) {
   const [ready, setReady] = useState(false); // en obrir-se, l'anell s'omple
   useEffect(() => { const t = window.setTimeout(() => setReady(true), 40); return () => window.clearTimeout(t); }, []);
   const on = rows.find((r) => r.id === lit);
+  // Quin tram s'ha tocat: l'anell comença a dalt i va com les agulles del rellotge. S'hi
+  // compta una mica de marge a banda i banda, que amb el dit costa de filar prim.
+  const pick = (e: MouseEvent<HTMLDivElement>) => {
+    const box = e.currentTarget.querySelector("svg")!.getBoundingClientRect(), x = e.clientX - box.left - box.width / 2, y = e.clientY - box.top - box.height / 2;
+    const far = Math.hypot(x, y) / (box.width / 2);
+    if (far < 0.62 || far > 1.12 || whole <= 0) { if (lit) onPick(lit); return; }
+    let left = ((Math.atan2(x, -y) / (2 * Math.PI) + 1) % 1) * whole;
+    const hit = rows.find((r) => { const mine = Math.max(0, r.amount); if (left < mine) return true; left -= mine; return false; });
+    if (hit) onPick(hit.id);
+  };
   let from = 0;
   return (
-    <div className="es-donut" role="img" aria-label={`El caixet, ${eur(fee)}: ${rows.filter((r) => r.amount > 0).map((r) => `${r.name} ${eur(r.amount)}`).join(", ")}`}>
+    <div className="es-donut" role="img" onClick={pick} aria-label={`El caixet, ${eur(fee)}: ${rows.filter((r) => r.amount > 0).map((r) => `${r.name} ${eur(r.amount)}`).join(", ")}`}>
       <svg viewBox="0 0 100 100" aria-hidden="true">
         <circle cx="50" cy="50" r={R} className="bg" />
         {rows.map((r) => {

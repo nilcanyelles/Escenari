@@ -6,12 +6,14 @@ import { readFile } from "node:fs/promises";
 import { actAs, freshDb, load } from "./support/app.mjs";
 
 const { getEventData } = await load("lib/event-data.ts");
-const { eventMoments, eventPlaces, eventTabs, eventTitle, nowAndNext, outOfCallup, placeForPhase } = await load("lib/event-screen.ts");
+const { comingLine, comingUp, eventHead, eventMoments, eventPlaces, eventTabs, eventTitle, nowAndNext, outOfCallup, placeForPhase } = await load("lib/event-screen.ts");
 const { default: EventPage } = await load("components/event/EventPage.tsx");
 const { default: ArtistForm } = await load("app/(artist)/artista/concerts/[id]/ArtistConcertDetailContent.tsx");
-const { CONCERT_TABS, FORM_PARTS, canEditPart, cancelEventPreview, formPlace, formTabs, getEventPreview, showEventPreview, takeCancelledEvent } = await load("lib/event-preview.ts");
+const { CONCERT_TABS, FORM_PARTS, FORM_TAB, canEditPart, cancelEventPreview, formPlace, formTabs, getEventPreview, showEventPreview, takeCancelledEvent } = await load("lib/event-preview.ts");
 const { applyCallup } = await load("lib/callup.ts");
-const { changeCallupAction } = await load("app/(app)/concerts/actions.ts");
+const { addHospitalityAction, changeCallupAction, deleteConcertAction } = await load("app/(app)/concerts/actions.ts");
+const { saveFormationAction, saveGigFormationAction } = await load("app/(app)/grup/formation-actions.ts");
+const { formationsFor, gigOf } = await load("lib/formations.ts");
 
 const PERMS = { res: {}, admin: { admin: true }, edita: { events: true }, diners: { finances: true }, fora: { seeAllEvents: true } }, nom = (id) => "Prova " + id;
 const SLOTS = [{ id: "s1", instrument: "Veu", x: 0, y: 0 }, { id: "s2", instrument: "Baix", x: 1, y: 0 }];
@@ -96,8 +98,8 @@ test("la finestra provisional sap a quina pestanya va, i si es tanca abans d'hor
     showEventPreview("/concerts/b/editar#ruta", { bandId: "g", bandName: "Grup", status: "pendent", date: "2031-05-10", time: "", city: "", venue: "", festaEntitat: "" });
     const e = getEventPreview();
     assert.deepEqual([e.href, e.tab, e.from], ["/concerts/b/editar", "ruta", "/concerts/b"]);
-    showEventPreview("/concerts/b/editar#assistencia/crew", { ...e, kind: "bolo" });
-    assert.deepEqual([getEventPreview().href, getEventPreview().tab], ["/concerts/b/editar", "assistencia"]);
+    showEventPreview("/concerts/b/editar#ruta/horaris", { ...e, kind: "bolo" });
+    assert.deepEqual([getEventPreview().href, getEventPreview().tab], ["/concerts/b/editar", "ruta"]);
     cancelEventPreview();
     assert.equal(takeCancelledEvent("/concerts/b"), false);
     assert.equal(takeCancelledEvent("/concerts/b/editar"), true);
@@ -115,11 +117,10 @@ test("cada llapis porta a un apartat que el formulari té de debò, a la seva pe
   assert.deepEqual([formPlace("#ruta"), formPlace(""), formPlace("#ruta/res")], [{ tab: "ruta", part: "" }, { tab: "", part: "" }, { tab: "ruta", part: "" }], "sense apartat, tot com sempre");
 });
 
-test("sense ser admin, ni llapis ni pestanya dels diners; i els riders, amb el seu permís", () => {
-  const parts = (can) => Object.keys(FORM_PARTS).filter((at) => !canEditPart({ form: true, admin: false, riders: true, ...can }, at));
-  assert.deepEqual(parts({}), ["facturacio/despeses", "facturacio/repartiment"]);
-  assert.deepEqual(parts({ riders: false }), ["info/riders", "facturacio/despeses", "facturacio/repartiment"]);
-  assert.deepEqual([parts({ admin: true }), parts({ form: false }).length], [[], Object.keys(FORM_PARTS).length]);
+test("els llapis, segons el que es pot fer; i el de dalt, a la pestanya que toca", () => {
+  const parts = (can) => Object.keys(FORM_PARTS).filter((at) => !canEditPart({ form: true, riders: true, ...can }, at));
+  assert.deepEqual([parts({}), parts({ riders: false }), parts({ form: false }).length], [[], ["info/riders"], Object.keys(FORM_PARTS).length]);
+  assert.deepEqual(eventTabs("bolo").map((t) => CONCERT_TABS.find(([k]) => k === FORM_TAB[t])[1]), ["Informació", "Desplaçaments", "Convocatòria", "Balanç econòmic"]);
   assert.deepEqual([formTabs(false).map(([k]) => k), formTabs(true).length], [["info", "ruta", "assistencia", "viatges"], CONCERT_TABS.length]);
 });
 
@@ -174,6 +175,11 @@ test("les pestanyes i el títol, segons el tipus", () => {
     "informacio ubicacions convocatoria balanc", "informacio ubicacions convocatoria", "informacio convocatoria", "informacio ubicacions convocatoria", "informacio ubicacions convocatoria", "informacio ubicacions convocatoria balanc"]);
   assert.equal(eventTitle(concert()).title, "Vallserena");
   assert.equal(eventTitle(concert({ festaEntitat: "Festa major" })).title, "Festa major");
+  // A la capçalera, primer la població.
+  assert.deepEqual(eventHead(concert({ festaEntitat: "Festa major" })), { town: "Vallserena", title: "Festa major" });
+  assert.deepEqual(eventHead(concert()), { town: "Vallserena", title: "Plaça Inventada" });
+  assert.deepEqual(eventHead(concert({ city: "", festaEntitat: "Festa major" })), { town: "Festa major", title: "" });
+  assert.deepEqual(eventHead(concert({ city: "", venue: "", kind: "assaig" })), { town: "Assaig", title: "" });
 });
 
 test("qui no hi està convocat: als bolos per la formació, a la resta pels convidats", () => {
@@ -199,4 +205,73 @@ test("el motiu de qui té el dia marcat com a no disponible", async () => {
   const { unavailText } = await load("lib/format.ts");
   assert.deepEqual(["Viatge", " Casament a Olot", "MRI", "", "A fora"].map(unavailText), [
     "Marcat com a no disponible: viatge", "Marcat com a no disponible: casament a Olot", "Marcat com a no disponible: MRI", "Marcat com a no disponible", "Marcat com a no disponible: a fora"]);
+});
+
+test("a dalt, la fase que s'està fent i quant falta per a la següent o, a l'última, per acabar", () => {
+  const day = (end = "") => eventMoments(concert({ exactTime: "23:30", routeSheet: { schedule: [{ phase: "Prova de so", start: "19:00", end: "20:00" }, { phase: "Concert", start: "23:30" }, { phase: "Recollida", start: "01:30", end }] } }));
+  const say = (d, list = day("02:00")) => { const c = comingUp(list, "2031-05-10", new Date(d).getTime()); return c && [c.now, comingLine(c)]; };
+  assert.deepEqual(say("2031-05-10T18:30:00"), ["", "D'aquí a 30 min, a les 19:00"], "abans de començar, la primera");
+  assert.deepEqual(say("2031-05-10T19:15:00"), ["Prova de so", "D'aquí a 4 h 15 min, concert"]);
+  assert.deepEqual(say("2031-05-10T21:00:00"), ["", "D'aquí a 2 h 30 min, a les 23:30"], "entre dues fases, la que ve");
+  assert.deepEqual(say("2031-05-11T00:44:00"), ["Concert", "D'aquí a 46 min, recollida"]);
+  assert.deepEqual(say("2031-05-11T01:45:00"), ["Recollida", "D'aquí a 15 min, fi de l'esdeveniment"]);
+  assert.equal(say("2031-05-11T02:10:00"), null, "ja s'ha acabat");
+  assert.deepEqual(say("2031-05-10T23:45:00", day().slice(0, 2)), ["Concert", ""], "si no se sap quan s'acaba, no s'inventa");
+  assert.equal(say("2031-05-09T12:00:00"), null);
+  assert.equal(comingLine({ now: "Concert", next: "DJ Prova", time: "02:00", left: 600000 }), "D'aquí a 10 min, DJ Prova");
+});
+
+test("des d'un bolo, una formació es canvia sencera o només per a aquell bolo, i ningú no perd la plaça", async () => {
+  await db.query("insert into concerts (id, date, time, workspace_id, band_id, band_name, venue, city, status, formation_id, formation_assignments) values ('b2', '2031-05-12', '22:00', 'ws', 'g', 'Grup de prova', 'Sala', 'Girona', 'confirmat', 'f', '{\"s1\":\"Prova res\"}')");
+  await db.query("update concerts set formation_id='f', formation_assignments='{\"s1\":\"Prova res\",\"s2\":\"Prova diners\"}' where id='b'");
+  const list = async () => (await db.query("select id, name, preferred, slots from formations where band_id='g' order by created_at, id")).rows;
+  const more = { id: "f", name: "Duet", preferred: true, slots: [SLOTS[0], { id: "s3", instrument: "Trompeta", x: 2, y: 0 }] }, before = await list();
+  // Qui no pot editar esdeveniments o l'equip, no.
+  for (const who of ["res", "edita", "diners", "gestor2"]) { actAs(who); for (const only of [true, false]) await assert.rejects(() => saveGigFormationAction("b", more, only), who); }
+  assert.deepEqual(await list(), before);
+
+  actAs("admin");
+  const own = await saveGigFormationAction("b", more, true);
+  assert.equal(gigOf(own.id), "b");
+  assert.deepEqual((await list()).filter((f) => f.id !== own.id), before, "les del grup, com estaven");
+  assert.equal((await list()).find((f) => f.id === own.id).preferred, false);
+  assert.deepEqual([(await row()).formation_id, (await row()).formation_assignments], [own.id, { s1: "Prova res" }], "la plaça que ja no hi és es buida; l'altra, no");
+  assert.ok(!(await row()).convocatoria_excluded["Prova fora"], "qui ara hi té una plaça lliure hi torna a ser");
+  assert.deepEqual([(await row("b2")).formation_id, (await row("b2")).formation_assignments], ["f", { s1: "Prova res" }], "l'altre bolo, igual");
+  // Tornar-la a canviar no en fa cap més. Només surt al seu bolo.
+  assert.equal((await saveGigFormationAction("b", { ...more, id: own.id, name: "Trio" }, true)).id, own.id);
+  const seen = await list();
+  assert.deepEqual([formationsFor(seen).map((f) => f.id).sort(), formationsFor(seen, "b2").length, formationsFor(seen, "b").length, seen.length], [["f", "f2"], 2, 3, 3]);
+  assert.deepEqual([(await getting("admin")).formations.length, (await getting("admin", "b2")).formations.length], [3, 2]);
+
+  // Sencera: canvia per a tothom. I una de nova queda triada.
+  actAs("admin");
+  assert.equal((await saveGigFormationAction("b2", { ...more, slots: [...SLOTS, more.slots[1]] }, false)).id, "f");
+  assert.deepEqual([(await list()).find((f) => f.id === "f").slots.length, (await row("b2")).formation_assignments], [3, { s1: "Prova res" }]);
+  const fresh = await saveGigFormationAction("b2", { id: null, name: "Nova", preferred: false, slots: [{ id: "n1", instrument: "Veu", x: 0, y: 0 }] }, false);
+  assert.deepEqual([gigOf(fresh.id), (await row("b2")).formation_id, (await row("b2")).formation_assignments], ["", fresh.id, {}]);
+  // Ni per a un esdeveniment d'un altre grup, ni en queda cap quan s'elimina el bolo.
+  await assert.rejects(() => saveFormationAction({ ...more, bandId: "g", gig: "no-hi-es" }));
+  await deleteConcertAction("b");
+  assert.deepEqual((await list()).map((f) => gigOf(f.id)).filter(Boolean), []);
+});
+
+test("un restaurant o l'allotjament s'afegeixen des de la pantalla, sobre el que hi ha desat", async () => {
+  const stay = { label: "Allotjament", value: "", included: false, stay: true };
+  await db.query("update concerts set route_sheet=$1 where id='b'", [JSON.stringify({ lloc: [], contacts: [{ name: "Ona", role: "", phone: "", company: "" }], tecnic: [], schedule: [{ phase: "Concert", start: "", end: "" }], hospitalitat: [{ label: "Dietes", value: "12 menús", included: true, meals: [{ id: "a", value: "Can Prova", meal: "dinar" }] }, stay] })]);
+  for (const who of ["res", "diners", "fora", "gestor2"]) { actAs(who); await assert.rejects(() => addHospitalityAction("b", { hotel: { value: "Hostal" } }), who); }
+  actAs("edita");
+  const care = async () => (await row()).route_sheet.hospitalitat, meal = (value, m, id) => ({ meal: { id, value, meal: m, arrangedBy: "grup" }, time: "20:30" });
+  assert.deepEqual(await addHospitalityAction("b", meal("La Fonda", "sopar", "n")), {});
+  const [food] = await care();
+  assert.deepEqual([food.value, food.meals.map((m) => m.value)], ["12 menús", ["Can Prova", "La Fonda"]]);
+  assert.ok((await row()).route_sheet.schedule.some((p) => /sopar/i.test(p.phase) && p.start === "20:30"));
+  assert.equal((await row()).route_sheet.contacts[0].name, "Ona");
+  assert.match((await addHospitalityAction("b", meal("Un altre", "sopar", "z"))).error, /sopar/);
+  assert.match((await addHospitalityAction("b", meal("  ", "esmorzar", "z"))).error, /Falta/);
+  assert.deepEqual(await addHospitalityAction("b", { hotel: { value: "Hostal Inventat", checkIn: "18:00", dolent: 1 } }), {});
+  const hotel = (await care()).find((h) => h.label === "Allotjament");
+  assert.deepEqual([hotel.value, hotel.checkIn, hotel.included, hotel.dolent], ["Hostal Inventat", "18:00", true, undefined]);
+  assert.match((await addHospitalityAction("b", { hotel: { value: "Un altre hotel" } })).error, /Ja hi ha un allotjament/);
+  assert.equal((await care()).find((h) => h.label === "Allotjament").value, "Hostal Inventat");
 });

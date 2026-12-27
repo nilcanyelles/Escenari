@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { createPortal } from "react-dom";
 import Icon from "@/components/Icon";
 import PlaceDot, { PIN_ICONS } from "@/components/PlaceDot";
@@ -116,11 +116,14 @@ function anchors(east: boolean, d: number): ExpressionSpecification {
 // Mapa d'uns viatges: el camí de cada vehicle (la carretera real; puntejat si
 // va per un altre mitjà o no se'n sap el traçat) sobre un mapa amb carreteres i
 // poblacions. La biblioteca de mapes només es descarrega quan se n'obre un.
-export default function TripMap({ lines, trips, concerts, spot, extras = [], big = false, onClose }: {
+export type MapHandle = { show: (at: LonLat) => boolean; home: () => void };
+export default function TripMap({ lines, trips, concerts, spot, extras = [], big = false, onClose, handle, onAway }: {
   lines: TripLine[]; trips: Trip[]; concerts: TripConcert[];
   spot?: MapSpot | null; // on és l'actuació (sense cap traçat, l'únic punt)
   extras?: MapSpot[]; // altres llocs del full de ruta: descàrrega, pàrquing, allotjament, restaurants
   big?: boolean; onClose?: () => void; // el mateix mapa, ampliat en una finestra al centre
+  handle?: Ref<MapHandle>; // per apropar-lo a un lloc des de fora («show» diu si ha pogut)
+  onAway?: () => void; // ja no s'hi està mirant: ha tornat a tota la ruta, o l'han mogut
 }) {
   const [enlarged, setEnlarged] = useState(false);
   const live = useRef<LiveMap | null>(null);
@@ -131,6 +134,8 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
   const atHome = useRef(true);
   const aim = useRef<LonLat | null>(null); // el lloc de la llegenda que s'hi veu centrat, mentre ningú no mogui el mapa
   const idle = useRef<number | undefined>(undefined);
+  const away = useRef(onAway);
+  away.current = onAway;
   // Ampliat: el lloc triat de la llista, on s'ha apropat el mapa.
   const [picked, setPicked] = useState<number | null>(null);
   // La llegenda del mapa ampliat es pot amagar; cada cop que s'obre el mapa, surt oberta.
@@ -155,6 +160,7 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
     atHome.current = true;
     aim.current = null;
     setPicked(null);
+    away.current?.();
     const view = { ...to.camera, padding: to.insets };
     if (ms) live.current.flyTo({ ...view, duration: ms }); else live.current.jumpTo(view);
   }
@@ -215,6 +221,10 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
     }, IDLE_MS);
   };
   useEffect(() => { rest.current(); return () => window.clearTimeout(idle.current); }, [waiting]);
+  useImperativeHandle(handle, () => ({
+    show: (at) => { if (state !== "ready" || !live.current) return false; goTo(-1, at); rest.current(); return true; },
+    home: () => goHome(HOME_MS),
+  }));
 
   // En amagar o mostrar la llegenda, tota la ruta es torna a encaixar. Al mòbil, el
   // lloc triat també; i si s'ha mogut el mapa, el que hi ha al centre puja o baixa.
@@ -279,7 +289,7 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
       // Tocar-lo atura el moviment que hi hagi i torna a començar l'espera.
       const touched = () => { if (m.isMoving()) aim.current = null; m.stop(); rest.current(); };
       for (const type of ["pointerdown", "touchstart", "wheel"] as const) m.getCanvasContainer().addEventListener(type, touched, { passive: true, capture: true });
-      m.on("move", (ev) => { if ((ev as { originalEvent?: Event }).originalEvent) { atHome.current = false; aim.current = null; rest.current(); } });
+      m.on("move", (ev) => { if ((ev as { originalEvent?: Event }).originalEvent) { atHome.current = false; aim.current = null; away.current?.(); rest.current(); } });
       // Sense botons de més i menys: el zoom es fa amb els dits o amb el ratolí.
       m.addControl(new gl.AttributionControl({ compact: true, customAttribution: "Rutes: OSRM · FOSSGIS · CartoCiudad CC-BY 4.0 ign.es" }), "bottom-right");
       m.on("load", () => {

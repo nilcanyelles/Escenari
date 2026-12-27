@@ -27,7 +27,7 @@ type Section = RsSection;
 // La marca de l'ajuda guiada (data-help) de cada apartat del full de ruta.
 const helpOf: Record<Section, string> = { lloc: "ruta-lloc", contacts: "ruta-contactes", schedule: "ruta-horaris", hospitalitat: "ruta-hospitalitat", tecnic: "ruta-tecnic" };
 
-export default function RouteSheetEditor({ layout = "folds", actuacioField, concert, venue, city, onVenueCityChange, address, onAddressChange, exactTime, onExactTimeChange, vehicles = [], bandDefaultRouteSheet = null, contacts = [], onCompleteChange, onPercentChange, onRouteSheetChange, onSaved, canSetDefault = true, canAddContact = true }: {
+export default function RouteSheetEditor({ layout = "folds", actuacioField, concert, venue, city, onVenueCityChange, address, onAddressChange, exactTime, onExactTimeChange, vehicles = [], bandDefaultRouteSheet = null, contacts = [], onCompleteChange, onPercentChange, onRouteSheetChange, onSaved, onTouched, canSetDefault = true, canAddContact = true }: {
   // "folds": cada secció és un desplegable (finestra ràpida, artista).
   // "form": totes obertes com a apartats d'un formulari (fitxa del bolo).
   layout?: "folds" | "form";
@@ -61,6 +61,9 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
   onPercentChange?: (percent: number) => void;
   onRouteSheetChange?: (rs: RouteSheet) => void;
   onSaved?: () => void;
+  // Si hi és, aquí no es desa res: s'avisa que s'ha tocat, i ho desa qui té el
+  // full de ruta (onRouteSheetChange) quan es desa la resta del formulari.
+  onTouched?: () => void;
   // Desar els apartats com a predeterminats del grup, només els admins; crear un
   // contacte a l'agència, qui té el permís «Contactes».
   canSetDefault?: boolean;
@@ -84,7 +87,7 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
   }
   const [saving, setSaving] = useState(false);
   const [savedSection, setSavedSection] = useState<Section | null>(null);
-  const isFirstRender = useRef(true);
+  const lastSaved = useRef(rsf); // tal com ha arribat, o l'última versió que s'ha enviat
   const saveTimer = useRef<number | null>(null);
   const refreshTimer = useRef<number | null>(null);
 
@@ -153,7 +156,9 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
   }
 
   useEffect(() => {
-    if (isFirstRender.current) { isFirstRender.current = false; return; }
+    if (rsf === lastSaved.current) return;
+    lastSaved.current = rsf;
+    if (onTouched) { onTouched(); return; }
     if (saveTimer.current) window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(async () => {
       setSaving(true);

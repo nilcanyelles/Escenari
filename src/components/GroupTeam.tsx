@@ -20,6 +20,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import VerifiedTick from "@/components/VerifiedTick";
 import InstrumentPicker, { InstrumentIcon } from "@/components/InstrumentPicker";
 import FormationEditor, { formationSummary } from "@/components/FormationEditor";
+import { formationsFor } from "@/lib/formations";
 import { GsBtn, GsEmpty, GsHead, GsLink } from "@/components/GroupParts";
 
 type Kind = "member" | "crew" | "backup";
@@ -100,7 +101,7 @@ export type JoinCode = { code: string; copied: boolean; busy: boolean; copy: () 
 
 // Pestanya Equip: músics, crew, suplents i formacions, el codi per convidar
 // gent i, a dalt de tot, les cerques de suplent que esperen resposta.
-export default function GroupTeam({ band, photosByName, igByName, linkedMembers, formations, openRequests, concerts, mostDone, can, isAdminLike, join, onLeave }: {
+export default function GroupTeam({ band, photosByName, igByName, linkedMembers, formations: allFormations, openRequests, concerts, mostDone, can, isAdminLike, join, onLeave }: {
   band: Band;
   photosByName: Record<string, string>;
   igByName: Record<string, string>;
@@ -115,6 +116,7 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
   onLeave?: () => void;
 }) {
   const router = useRouter();
+  const formations = formationsFor(allFormations); // les que només són d'un bolo surten a la seva convocatòria
   const linked = new Set(linkedMembers.map((m) => m.memberName));
   const c1 = band.color1 || bandColor(band.id).color;
   const c2 = band.color2 || bandColor(band.id + "x").color;

@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import Icon from "@/components/Icon";
+import { openMail } from "@/lib/leave-question";
+import { mailUrl, riderText, whatsAppUrl } from "@/lib/rider-send";
 import type { Rider } from "@/lib/material-types";
 
 // Riders del bolo: un desplegable amb tots els del grup (se'n pot triar més
@@ -28,8 +30,7 @@ export default function RiderPicker({ riders, value, onChange, message, subject,
   // En l'ordre en què s'han triat; els esborrats del grup no surten.
   const chosen = value.map((id) => riders.find((r) => r.id === id)).filter((r): r is Rider => !!r);
   const none = chosen.length === 0;
-  const url = (r: Rider) => `${window.location.origin}/m/${r.publicToken}`;
-  const text = () => `${message}\n\n${chosen.map((r) => `${r.name}: ${url(r)}`).join("\n")}`;
+  const text = () => riderText(message, chosen.map((r) => ({ name: r.name, token: r.publicToken })));
   const openPdf = (r: Rider) => { window.open(`/m/${r.publicToken}`, "_blank"); setOpen(""); };
 
   function toggle(id: string) {
@@ -71,9 +72,9 @@ export default function RiderPicker({ riders, value, onChange, message, subject,
           )}
         </div>
         <button type="button" className="rider-icon-btn wa" disabled={none} title="Envia per WhatsApp" aria-label="Envia per WhatsApp"
-          onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(text())}`, "_blank")}><Icon name="whatsapp" /></button>
+          onClick={() => window.open(whatsAppUrl(text()), "_blank")}><Icon name="whatsapp" /></button>
         <button type="button" className="rider-icon-btn" disabled={none} title="Envia per correu" aria-label="Envia per correu"
-          onClick={() => { window.location.href = `mailto:${encodeURIComponent(mailTo || "")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text())}`; }}><Icon name="mail" /></button>
+          onClick={() => openMail(mailUrl(mailTo || "", subject, text()))}><Icon name="mail" /></button>
       </div>
     </div>
   );
