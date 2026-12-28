@@ -139,7 +139,7 @@ export default function SongsPanel({ band, songs, canEdit }: { band: Band; songs
                   <b><span>{s.title}</span>{hasChords(s.lyrics) && <em title="Té acords">♪</em>}</b>
                   <div className="gs-song-sub">
                     <small>{s.artist || band.name}</small>
-                    {scores > 0 && <i title="Partitures"><Icon name="file" />{scores}</i>}
+                    {scores > 0 && <i title="Partitures"><Icon name="score" />{scores}</i>}
                     {audios > 0 && <i title="Àudios"><Icon name="headphones" />{audios}</i>}
                     {s.tags.map((t) => {
                       const tc = tagColors(t), look = { background: tc.bg, color: tc.color };

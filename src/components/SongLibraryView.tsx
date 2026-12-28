@@ -23,14 +23,6 @@ type BandOpt = { id: string; name: string; color1: string; logo: string; canEdit
 
 const MINE = "__mine__";
 
-function ScoreIcon() {
-  return (
-    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-      <polyline points="14 2 14 8 20 8"></polyline>
-    </svg>
-  );
-}
 function WaveformIcon() {
   return (
     <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
@@ -352,7 +344,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
                   </span>
                   <span className="sp-artist">
                     {s.artist || bandName}
-                    {scoreCount > 0 && <span className="sp-file-count" title="Partitures"><ScoreIcon />{scoreCount}</span>}
+                    {scoreCount > 0 && <span className="sp-file-count" title="Partitures"><Icon name="score" size={12} />{scoreCount}</span>}
                     {audioCount > 0 && <span className="sp-file-count" title="Àudios"><WaveformIcon />{audioCount}</span>}
                   </span>
                 </span>
