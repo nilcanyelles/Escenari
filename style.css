@@ -3004,46 +3004,6 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 
 /* Editor de rider */
 .rider-editor { max-width: 880px; width: min(880px, 96vw); max-height: 92vh; display: flex; flex-direction: column; }
-.modal.print-scores-modal { width: auto; max-width: 92vw; height: 96vh; max-height: 96vh; overflow-y: auto; }
-/* Tot el bloc del menú d'imprimir partitures centrat dins el modal (títol,
-   chips d'instruments i la llista de cançons) — però DINS de cada fila de
-   cançó, els elements (tick, número, títol, etiquetes, partitures) van en
-   columnes fixes d'esquerra a dreta, no centrats com a grup: així el tick
-   de totes les files cau exactament al mateix punt, igual que el títol. */
-.print-scores-modal .modal-head { position: relative; justify-content: center; text-align: center; }
-.print-scores-modal .modal-head .cf-head-close { position: absolute; right: 0; top: 0; }
-.print-scores-modal .access-box-title { text-align: center; }
-.print-scores-modal .print-song-list { grid-template-columns: 1fr; max-width: 560px; margin: 0 auto; }
-.print-scores-modal .access-chip img { object-fit: contain; }
-/* Cançó deseleccionada al menú d'imprimir: es queda a la llista (per poder
-   tornar-la a marcar) però esvaïda, igual que un tipus apagat a la
-   llegenda del calendari. */
-.perform-list-item-off { opacity: 0.4; }
-.perform-list-item-off:hover { opacity: 0.65; }
-.print-song-row { gap: 6px; }
-/* Amplada fixa (no només mínima): així la fila "1" i la fila "10" deixen
-   el tick i el títol exactament al mateix punt, en comptes de desplaçar-se
-   segons quants dígits té el número. */
-.print-scores-modal .print-song-drag { cursor: grab; flex-shrink: 0; width: 34px; min-width: 34px; }
-.print-song-check {
-  width: 15px; height: 15px; border-radius: 4px; flex-shrink: 0;
-  border: 1.5px solid var(--border-input); color: #0b0a12; font-size: 10px; font-weight: 800;
-  display: inline-flex; align-items: center; justify-content: center;
-}
-.print-song-check.on { background: var(--accent); border-color: var(--accent); }
-/* El títol no empeny res més enllà de la seva amplada fixa — el recompte
-   de partitures es penja sempre a la mateixa columna, a la vora dreta. */
-.print-scores-modal .perform-list-body { flex: none; }
-.sp-file-count.print-song-filecount { margin-left: auto; flex-shrink: 0; }
-.print-scores-actions { justify-content: center; align-items: center; }
-.print-scores-submit {
-  all: unset; box-sizing: border-box; cursor: pointer;
-  width: 44px; height: 44px; border-radius: 50%;
-  display: inline-flex; align-items: center; justify-content: center;
-  background: var(--accent); color: var(--bg-deep);
-}
-.print-scores-submit:hover { filter: brightness(1.08); }
-.print-scores-submit:disabled { opacity: 0.4; cursor: default; filter: none; }
 .rider-editor-body {
   flex: 1;
   min-height: 0;
@@ -4052,6 +4012,43 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .cs-space b { color: var(--text); font-size: 14px; font-weight: 600; } .cs-space small { font-size: 13px; }
 .cf-confirm-actions.three { flex-direction: column-reverse; align-items: stretch; }
 .cf-confirm-actions.three button { min-height: 44px; }
+
+/* Imprimir les partitures: a l'esquerra com, a la dreta què. */
+.pr { position: relative; display: flex; flex-direction: column; width: 100%; max-width: 980px; max-height: 100%; overflow: hidden; border: 1px solid var(--border); border-radius: 20px; background: var(--bg); }
+.pr-mark { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; background: var(--me-soft); color: var(--accent-text); }
+.pr .me-top { padding-left: max(14px, env(safe-area-inset-left)); }
+.pr .me-title { overflow-wrap: anywhere; }
+.pr-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
+.pr-how, .pr-what { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 20px 22px; }
+.pr-how { display: grid; align-content: start; gap: 24px; border-right: 1px solid var(--border-soft); background: var(--bg-card-2); }
+.me .pr-body h2 { margin-bottom: 10px; font: 700 16px/1.2 "Space Grotesk", sans-serif; }
+.pr-voices { display: flex; flex-wrap: wrap; gap: 7px; }
+.pr-voices button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 13px 4px 7px; border: 0; border-radius: 13px; background: var(--me-fill); font-size: 14px; font-weight: 600; text-align: left; }
+.pr-voices img { flex: none; width: 30px; height: 30px; object-fit: contain; }
+.me .pr-voices [aria-pressed="false"], .me .pr-papers [aria-pressed="false"] { color: var(--text-muted); }
+.pr-voices [aria-pressed="false"] img { opacity: 0.4; }
+.pr-voices [aria-pressed="true"], .pr-papers [aria-pressed="true"] { background: var(--me-on); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.pr-papers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pr-papers button { display: grid; justify-items: center; align-content: center; gap: 9px; padding: 14px 6px 11px; border: 0; border-radius: 15px; background: var(--me-fill); line-height: 1.2; text-align: center; }
+.pr-papers [aria-pressed="true"] svg { color: var(--accent-text); }
+.pr-papers b { display: block; font-size: 16px; } .pr-papers small { display: block; margin-top: 2px; color: var(--text-muted); font-size: 12.5px; }
+.pr-song.off .sle-song > :not(.pr-check) { opacity: 0.45; }
+.pr-n { flex: none; display: inline-flex; align-items: center; gap: 4px; color: var(--text-muted); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pr-check { flex: none; display: grid; place-items: center; width: 26px; height: 26px; margin: 0 8px 0 4px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--border-input); }
+[aria-pressed="true"] > .pr-check { background: var(--accent); box-shadow: none; color: #fff; }
+.pr-foot { flex: none; display: flex; justify-content: flex-end; gap: 10px; padding: 12px max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); border-top: 1px solid var(--border-soft); }
+.me .pr-foot .me-btn { font-weight: 600; white-space: nowrap; }
+.pr-foot .main { min-width: 220px; }
+@media (max-width: 760px) {
+  .pr-body { display: block; overflow-y: auto; overscroll-behavior: contain; }
+  .pr-how, .pr-what { overflow: visible; padding: 16px 14px 18px; }
+  .pr-how { border-right: 0; border-bottom: 1px solid var(--border-soft); }
+  .pr-foot .main { flex: 1; min-width: 0; }
+  .pr-foot .me-btn { padding: 0 12px; }
+}
+@media (max-width: 899px), (max-height: 500px) { .pr { max-width: none; height: 100%; border: 0; border-radius: 0; } }
+@media (max-height: 500px) { .pr-foot { padding-block: 6px; } .pr-papers button { padding: 8px 4px; } }
+@media (hover: hover) { .pr-voices button:hover, .pr-papers button:hover { filter: brightness(1.1); } }
 
 /* El menú d'una fila. */
 .row-menu { position: fixed; z-index: 220; min-width: 200px; max-width: calc(100vw - 16px); padding: 5px; border: 1px solid var(--border-input); border-radius: 15px; background: var(--bg-modal); box-shadow: 0 14px 40px oklch(0 0 0 / 0.35); }
