@@ -37,3 +37,9 @@ test("les d'un grup, els seus membres i la seva agència, com sempre", async () 
 test("un fitxer sense grup ni cançó no s'obre a qui no té agència", async () => {
   for (const who of ["sola", "mireia", "gestor"]) assert.equal(await open(who, "fs"), 403, who);
 });
+
+test("la portada d'una cançó pròpia només la veu qui l'ha pujada", async () => {
+  await db.query("insert into files (id, name, mime, size, data, uploaded_by) values ('fc', 'portada.jpg', 'image/jpeg', 4, 'abcd', 'mireia')");
+  assert.equal(await open("mireia", "fc"), 200);
+  for (const who of ["oriol", "gestor", "gestor2", "sola"]) assert.equal(await open(who, "fc"), 403, who);
+});

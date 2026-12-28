@@ -88,6 +88,15 @@ export function strayInstruments(list: string[], files: SongFileRef[], moved: Re
   return sorted(names.filter((n, i) => names.findIndex((x) => same(x, n)) === i));
 }
 
+// Treu un instrument amb els seus fitxers: o passen a ser de totes les veus («keep»), o
+// l'instrument se'n va i qui crida els elimina. Els que queden, amb el nom que toca.
+export function dropInstrument(list: string[], files: SongFileRef[], moved: Record<string, string>, name: string, keep: boolean): { list: string[]; moved: Record<string, string> } {
+  const own = filesByInstrument(list, files, moved), rest = keep ? files : files.filter((f) => own[f.id] !== name);
+  const shifted = keep ? moveFiles(list, files, moved, { from: name, to: ALL_VOICES }) : moved;
+  const change = removeInstrument(list, name, false);
+  return { list: change.list, moved: moveFiles(list, rest, shifted, change.rename) };
+}
+
 // El que cal escriure als fitxers en desar la cançó: només els que canvien de nom.
 export function filesToRename(list: string[], files: SongFileRef[], moved: Record<string, string> = {}): Record<string, string> {
   const now = filesByInstrument(list, files, moved);

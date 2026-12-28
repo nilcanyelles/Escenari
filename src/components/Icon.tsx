@@ -88,6 +88,7 @@ const PATHS = {
   // Editor de formacions.
   rows: <><path d="M3 9q9-7 18 0" /><path d="M4.500 15q7.500-6 15 0" /><path d="M7 20q5-4 10 0" /></>,
   dots: <g strokeWidth="3.400"><path d="M6 7h.01" /><path d="M14 5h.01" /><path d="M19 11h.01" /><path d="M9 13h.01" /><path d="M15 18h.01" /><path d="M5 19h.01" /></g>,
+  more: <g strokeWidth="3.200"><path d="M12 5h.01" /><path d="M12 12h.01" /><path d="M12 19h.01" /></g>,
   list: <><path d="M8 6h13" /><path d="M8 12h13" /><path d="M8 18h13" /><path d="M3 6h.01" /><path d="M3 12h.01" /><path d="M3 18h.01" /></>,
   flat: <path d="M3 12h18" />,
   arc: <path d="M3 17q9-13 18 0" />,

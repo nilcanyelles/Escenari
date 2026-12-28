@@ -117,3 +117,12 @@ test("desar des de les altres pantalles no toca els fitxers", async () => {
   await saveSongAction(input({ instruments: ["Clarinet"], fileInstruments: { a: "  " } }));
   assert.equal(await insOf("s"), "Clarinet");
 });
+
+test("treure un instrument amb partitures: o passen a totes les veus, o se'n van, i les altres no es barregen", () => {
+  const list = ["Clarinet 1", "Clarinet 2", "Trombó"], files = [{ id: "a", instrument: "Clarinet 1" }, { id: "b", instrument: "Clarinet 2" }, { id: "c", instrument: "Trombó" }];
+  const kept = I.dropInstrument(list, files, {}, "Clarinet 1", true);
+  assert.deepEqual(kept, { list: ["Clarinet", "Trombó"], moved: { a: "Totes les veus", b: "Clarinet" } });
+  const gone = I.dropInstrument(list, files, {}, "Clarinet 1", false);
+  assert.deepEqual(gone, { list: ["Clarinet", "Trombó"], moved: { b: "Clarinet" } }); // «a» no canvia de nom: s'elimina
+  assert.deepEqual(I.dropInstrument(list, files, {}, "Trombó", true), { list: ["Clarinet 1", "Clarinet 2"], moved: { c: "Totes les veus" } });
+});

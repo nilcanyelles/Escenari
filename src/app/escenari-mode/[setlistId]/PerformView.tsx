@@ -32,9 +32,10 @@ type Place = { idx: number; score: number; mode: StageMode; from: 1 | -1 };
 // Mode escenari. Mentre es toca, només hi ha la partitura (o la lletra): els controls surten
 // amb un toc i se'n van sols. S'hi entra per la llista de la setlist, o de dret a una cançó.
 export default function PerformView({
-  name, bandName, songs: given, backHref, skipIntro = false, initialIndex = 0, preload = false, plays, called = false, concertId = null, initialHighlights = {}, canHighlight = false,
+  name, bandName, songs: given, backHref, onLeave, skipIntro = false, initialIndex = 0, startScore, preload = false, plays, called = false, concertId = null, initialHighlights = {}, canHighlight = false,
 }: {
   name: string; bandName: string; songs: PerformSong[]; backHref: string; skipIntro?: boolean; initialIndex?: number;
+  onLeave?: () => void; startScore?: string; // des de l'editor: com es tanca, i quina partitura (id) s'obre
   // Baixar ja les partitures de totes les cançons (una setlist; no pas tot un repertori).
   preload?: boolean;
   // El que toca qui ho mira, i si és el que té a la convocatòria.
@@ -72,6 +73,8 @@ export default function PerformView({
     const p = readPrefs(), v = myVoice(chosenVoice(p, plays), plays, voices);
     setPrefs(p); setVoice(v);
     if (skipIntro) open(Math.min(Math.max(0, initialIndex), songs.length - 1), 1, v);
+    const first = startScore ? songs[0]?.scores.findIndex((x) => x.id === startScore) ?? -1 : -1;
+    if (first >= 0) setPlace({ idx: 0, from: 1, score: first, mode: "score" });
     const measure = () => { setRoomy(window.innerWidth >= 700 && window.innerHeight >= 500); setMouse(window.matchMedia("(hover: hover) and (pointer: fine)").matches); };
     measure();
     window.addEventListener("resize", measure);
@@ -93,7 +96,7 @@ export default function PerformView({
   }
   function leave() {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => { /* ja n'havia sortit */ });
-    router.push(backHref);
+    if (onLeave) onLeave(); else router.push(backHref);
   }
 
   // Els avisos curts: la velocitat, que és l'última cançó, quina ve ara.

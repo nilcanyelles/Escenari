@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { load } from "./support/app.mjs";
 
-const { transposeChord, transposeKey, chordWords, parseKey, keyPitch, keyOfLyrics, parseChord } = await load("lib/chords.ts");
+const { transposeChord, transposeKey, chordWords, parseKey, keyPitch, keyOfLyrics, parseChord, chordsUsed } = await load("lib/chords.ts");
 const { convertChordLyrics } = await load("lib/chords-detect.ts");
 const up = (chords, semis, key = "") => chords.split(" ").map((c) => transposeChord(c, semis, parseKey(key))).join(" ");
 
@@ -119,4 +119,9 @@ test("el to transportat es llegeix com el de la cançó", () => {
   assert.equal(transposeKey("Bb", 2), "C");
   assert.equal(transposeKey("La m", 3), transposeKey("Lam", 3));
   assert.equal(transposeKey("", 3), "");
+});
+
+test("els acords que ja surten a la lletra, per ordre, un sol cop i sense els noms de les parts", () => {
+  assert.deepEqual(chordsUsed("[Tornada]\n[Am]Quan [F]surt el [Am]sol\n[ C7 ]la [Do/Sol]la [] ["), ["Am", "F", "C7", "Do/Sol"]);
+  assert.deepEqual(chordsUsed("sense acords"), []);
 });

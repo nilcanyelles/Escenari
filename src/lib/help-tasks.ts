@@ -451,7 +451,7 @@ const MATERIAL: HelpTask[] = [
     steps: [
       { text: "Prem «Cançons».", help: "grup-tab-cancons" },
       { text: "A «Repertori», prem «+ Cançó».", help: "grup-canco-nova" },
-      { text: "A l'editor, posa el títol, la lletra i puja les partitures o els àudios." },
+      { text: "Posa-hi les dades i, a les pestanyes de dalt, les partitures de cada instrument, la lletra i els àudios. Per acabar, «Desa»." },
     ],
   },
   {
@@ -1157,7 +1157,7 @@ const MUSIC: HelpTask[] = [
     summary: "La biblioteca junta les cançons de tots els teus grups i les teves. Si el grup et deixa, també en pots crear al seu repertori.",
     steps: [
       { text: "Prem «+ Nova cançó».", help: "biblioteca-canco-nova" },
-      { text: "Tria el grup (o només per a tu) i omple-la a l'editor." },
+      { text: "Tria el grup (o només per a tu) i omple-la: dades, partitures, lletra i àudios. Per acabar, «Desa»." },
     ],
   },
   {

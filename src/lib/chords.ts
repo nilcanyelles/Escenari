@@ -142,6 +142,12 @@ export function hasChords(lyrics: string): boolean {
   return /\[[^\]]+\]/.test(lyrics);
 }
 
+// Els acords que ja surten a la lletra, per ordre i un sol cop: per posar-los amb un toc.
+export function chordsUsed(lyrics: string): string[] {
+  const all = Array.from(lyrics.matchAll(/\[([^\]\n]+)\]/g), (m) => m[1].trim());
+  return all.filter((c, i) => !!parseChord(c) && all.indexOf(c) === i);
+}
+
 // Una línia, paraula per paraula: cada acord va damunt del tros de paraula que li toca. Així
 // la línia es parteix entre paraules, mai a mitja, i dos acords seguits no es toquen.
 // `null` és un espai entre paraules. Un acord `loose` té prou lloc fins al següent i pot

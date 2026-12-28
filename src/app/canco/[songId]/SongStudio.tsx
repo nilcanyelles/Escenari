@@ -1,621 +1,238 @@
 "use client";
 
-import Icon from "@/components/Icon";
-import BandLogo from "@/components/BandLogo";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import BackLink from "@/components/BackLink";
-import type { Song, SongFile } from "@/lib/songs";
-import { convertChordLyrics } from "@/lib/chords-detect";
-import { instrumentIconFor, tagColors, instrumentBaseName, sortInstrumentInstances } from "@/lib/tags";
-import { ALL_VOICES as ALL_VOICES_INS, BACKING_TRACK as BACKING_TRACK_INS, addInstrument, filesByInstrument, filesToRename, moveFiles, removeInstrument, restoreInstrument, strayInstruments, type InstrumentChange } from "@/lib/song-instruments";
-import { INSTRUMENT_CATEGORIES } from "@/lib/instruments";
-import { InstrumentIcon } from "@/components/InstrumentPicker";
-import { normalize } from "@/lib/text";
-import { saveSongAction, uploadFileAction, lookupSongAction } from "@/app/(app)/grup/songs-actions";
-import StorageManagerModal from "@/components/StorageManagerModal";
-import SpecularButton from "@/components/SpecularButton";
+import { deleteFileAction, lookupSongAction, saveSongAction, uploadSongCoverAction } from "@/app/(app)/grup/songs-actions";
+import PerformView from "@/app/escenari-mode/[setlistId]/PerformView";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import DeleteFileDialog from "@/components/DeleteFileDialog";
+import Icon, { type IconName } from "@/components/Icon";
+import InstrumentSheet from "@/components/InstrumentSheet";
+import { useNotice } from "@/components/Notice";
+import SaveChangesDialog from "@/components/SaveChangesDialog";
+import StorageManagerModal from "@/components/StorageManagerModal";
+import { useMedia } from "@/components/usePhone";
+import { useLeaveQuestion } from "@/lib/leave-question";
+import { toPerformSong } from "@/lib/perform-song";
+import { ALL_VOICES, BACKING_TRACK, addInstrument, dropInstrument, filesByInstrument, filesToRename, moveFiles, restoreInstrument, strayInstruments, type InstrumentChange } from "@/lib/song-instruments";
+import type { Song, SongFile } from "@/lib/songs";
+import { sings } from "@/lib/stage-voices";
+import { instrumentBaseName, sortInstrumentInstances } from "@/lib/tags";
+import { normalize } from "@/lib/text";
+import SongAudios, { type Progress } from "./SongAudios";
+import SongData, { withTag } from "./SongData";
+import SongLyrics from "./SongLyrics";
+import SongScores from "./SongScores";
 
-function fmtSize(bytes: number): string {
-  if (bytes > 1024 * 1024) return (bytes / 1024 / 1024).toFixed(1) + " MB";
-  return Math.round(bytes / 1024) + " KB";
+export type SongForm = { title: string; artist: string; tempo: string; songKey: string; duration: string; notes: string; lyrics: string; coverUrl: string };
+type Tab = "data" | "scores" | "lyrics" | "audios";
+
+const TABS: [Tab, IconName, string][] = [["data", "info", "Dades"], ["scores", "score", "Partitures"], ["lyrics", "lyrics", "Lletra"], ["audios", "headphones", "Àudios"]];
+const SCORE_ACCEPT = ".pdf,.jpg,.jpeg,.png,.docx,.txt", AUDIO_ACCEPT = ".mp3,.m4a,.wav,.ogg,.aac,.mp4";
+const isTrack = (f: SongFile) => f.mime.startsWith("audio") || normalize(f.instrument) === normalize(BACKING_TRACK);
+
+// La pàgina fa l'alçada que es veu de debò: amb el teclat del mòbil obert, el que és a baix
+// de tot (els acords) queda just a sobre del teclat.
+function useVisibleHeight() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const vv = window.visualViewport, el = ref.current;
+    if (!vv || !el) return;
+    const fit = () => {
+      if (vv.scale > 1.01) return;
+      el.style.setProperty("--me-h", `${vv.height}px`);
+      el.style.setProperty("--me-y", `${vv.offsetTop}px`);
+    };
+    fit();
+    vv.addEventListener("resize", fit);
+    vv.addEventListener("scroll", fit);
+    return () => { vv.removeEventListener("resize", fit); vv.removeEventListener("scroll", fit); };
+  }, []);
+  return ref;
 }
 
-function fmtAudioDuration(secs: number): string {
-  if (!isFinite(secs) || secs <= 0) return "";
-  const m = Math.floor(secs / 60);
-  const s = Math.round(secs % 60).toString().padStart(2, "0");
-  return `${m}:${s}`;
-}
-
-// Rodoneta de progrés per a la pujada d'un fitxer (0-100).
-function UploadRing({ percent, size = 20 }: { percent: number; size?: number }) {
-  const r = (size - 3) / 2;
-  const c = 2 * Math.PI * r;
-  const offset = c - (Math.max(0, Math.min(100, percent)) / 100) * c;
-  return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ flex: "none", display: "block" }}>
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" />
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round"
-        strokeDasharray={c} strokeDashoffset={offset} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
-    </svg>
-  );
-}
-
-// La resta de pistes que no sonen en directe (efectes, claqueta, instruments
-// gravats…) — la llista varia a cada cançó, per això no hi ha una categoria
-// fixa: simplement s'hi pengen tants àudios com calgui.
-const BACKING_TRACK_LABEL = "Àudios";
-
+// El creador de cançons: Dades, Partitures, Lletra i Àudios, una pestanya cada cop. Els canvis
+// es desen amb «Desa»; els fitxers que es pugen, de seguida.
 export default function SongStudio({ song, bandId, bandName, bandLogo, bandColor, bandInstruments, existingTags, backHref, backLabel }: {
   song: Song;
-  bandId: string;
-  bandName: string;
-  bandLogo: string;
-  bandColor: string;
-  bandInstruments: string[];
+  bandId: string; bandName: string; bandLogo: string; bandColor: string;
+  bandInstruments: string[]; // els del grup, que surten posats si la cançó encara no en té
   existingTags: string[];
-  backHref: string;
-  backLabel: string;
+  backHref: string; backLabel: string;
 }) {
   const router = useRouter();
-  const [form, setForm] = useState({
-    title: song.title,
-    artist: song.artist,
-    tempo: song.tempo ? String(song.tempo) : "",
-    songKey: song.songKey,
-    duration: song.duration,
-    notes: song.notes,
-    lyrics: song.lyrics,
-    coverUrl: song.coverUrl,
+  const page = useVisibleHeight(), body = useRef<HTMLElement>(null);
+  const wide = useMedia("(min-width: 900px) and (min-height: 501px)");
+  const { say, notice } = useNotice();
+  const [tab, setTab] = useState<Tab>("data");
+  const [form, setForm] = useState<SongForm>({
+    title: song.title, artist: song.artist, tempo: song.tempo ? String(song.tempo) : "", songKey: song.songKey,
+    duration: song.duration, notes: song.notes, lyrics: song.lyrics, coverUrl: song.coverUrl,
   });
-  const [tags, setTags] = useState<string[]>(song.tags || []);
-  const [tagInput, setTagInput] = useState("");
-  function addTag() {
-    const t = tagInput.trim();
-    if (!t) return;
-    setTags((prev) => (prev.some((x) => x.toLowerCase() === t.toLowerCase()) ? prev : [...prev, t]));
-    setTagInput("");
-  }
-  function removeTag(t: string) {
-    setTags((prev) => prev.filter((x) => x !== t));
-  }
-  function pickTagSuggestion(t: string) {
-    setTags((prev) => (prev.some((x) => x.toLowerCase() === t.toLowerCase()) ? prev : [...prev, t]));
-    setTagInput("");
-  }
-  const tagSuggestions = existingTags
-    .filter((t) => !tags.some((x) => x.toLowerCase() === t.toLowerCase()))
-    .filter((t) => !tagInput.trim() || normalize(t).includes(normalize(tagInput.trim())))
-    .slice(0, 6);
-  // Els instruments propis del grup surten preseleccionats de bon
-  // començament (només quan la cançó encara no en té cap de desat).
-  // Sempre agrupats (Clarinet 1 i Clarinet 2 un darrere l'altre) — així es
-  // manté així a tot arreu on es llegeixi song.instruments.
-  const [instruments, setInstruments] = useState<string[]>(
-    sortInstrumentInstances(song.instruments && song.instruments.length ? song.instruments : bandInstruments, (x) => x)
-  );
-  // Fitxers (per id) que han canviat d'instrument i encara no s'han desat.
-  const [moved, setMoved] = useState<Record<string, string>>({});
-  // La caixa de lletra i acords només té sentit si algú hi canta.
-  const hasVoice = instruments.some((x) => {
-    const base = instrumentBaseName(x).toLowerCase();
-    return base === "veu" || base === "cors";
-  });
-  const [customIns, setCustomIns] = useState("");
-  const [insMenuOpen, setInsMenuOpen] = useState(false);
-  const [audiosOpen, setAudiosOpen] = useState(false);
-  const [storageManagerOpen, setStorageManagerOpen] = useState(false);
-  const [audioDurations, setAudioDurations] = useState<Record<string, string>>({});
-  const [backingProgress, setBackingProgress] = useState<{ index: number; total: number; percent: number } | null>(null);
-  // Per defecte la casella de lletra i acords surt petita i a sobre de tot;
-  // amb aquest botó s'amplia a la vista grossa d'abans (dues columnes).
-  const [lyricsExpanded, setLyricsExpanded] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [dirty, setDirty] = useState(false);
-  const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
-  const [deleting, setDeleting] = useState<SongFile | null>(null);
-  const [looking, setLooking] = useState(false);
-  const [lookupMsg, setLookupMsg] = useState<string | null>(null);
-  const [uploading, setUploading] = useState<string | null>(null); // instrument, o ALL_VOICES_INS
-  const fileInput = useRef<HTMLInputElement>(null);
-  const backingFileInput = useRef<HTMLInputElement>(null);
-  const uploadForRef = useRef<string>("");
-  const isFirst = useRef(true);
+  const [tags, setTags] = useState<string[]>(song.tags || []), [tagText, setTagText] = useState("");
+  const [instruments, setInstruments] = useState<string[]>(() => sortInstrumentInstances(song.instruments?.length ? song.instruments : bandInstruments, (x) => x));
+  const [moved, setMoved] = useState<Record<string, string>>({}); // fitxers (per id) que canvien d'instrument en desar
+  const [gone, setGone] = useState<string[]>([]); // fitxers que s'eliminaran en desar
+  const [saving, setSaving] = useState(false), [failed, setFailed] = useState(false), [asking, setAsking] = useState(false);
+  const [looking, setLooking] = useState(false), [typing, setTyping] = useState(false);
+  const [uploading, setUploading] = useState(""), [progress, setProgress] = useState<Progress | null>(null), [uploadError, setUploadError] = useState("");
+  const [choosing, setChoosing] = useState(false), [space, setSpace] = useState(false);
+  const [deleting, setDeleting] = useState<SongFile | null>(null), [removing, setRemoving] = useState<string | null>(null), [viewing, setViewing] = useState<string | null>(null);
+  const scoreInput = useRef<HTMLInputElement>(null), trackInput = useRef<HTMLInputElement>(null), target = useRef(ALL_VOICES);
 
-  // Ja no es desa sol — només quan es clica "Desa" (handleSaveAndExit). Això
-  // només marca que hi ha canvis pendents, per avisar si es clica "Surt"
-  // sense haver-los desat.
-  useEffect(() => {
-    if (isFirst.current) { isFirst.current = false; return; }
-    setDirty(true);
-  }, [form, instruments, tags]);
+  const now = JSON.stringify([form, tags, tagText.trim(), instruments, moved, gone]);
+  const [before] = useState(now), dirty = now !== before;
+  // L'«enrere» del navegador, amb una partitura oberta, només la tanca.
+  const leave = useLeaveQuestion(dirty || !!viewing, () => (viewing ? setViewing(null) : setAsking(true)), backHref);
 
-  async function handleSaveAndExit() {
-    setSaving(true);
-    await saveSongAction({
-      id: song.id, bandId, title: form.title, artist: form.artist,
-      tempo: parseInt(form.tempo, 10) || 0, songKey: form.songKey, duration: form.duration,
-      notes: form.notes, lyrics: form.lyrics, coverUrl: form.coverUrl, instruments, tags,
-      fileInstruments: filesToRename(instruments, song.files, moved),
-    });
-    setSaving(false);
-    setDirty(false);
-    router.push(backHref);
+  const files = song.files.filter((f) => !gone.includes(f.id));
+  const at = filesByInstrument(instruments, files, moved), of = (ins: string) => files.filter((f) => at[f.id] === ins);
+  const scores = files.filter((f) => !isTrack(f)), tracks = files.filter(isTrack);
+  const strays = strayInstruments(instruments, scores, moved);
+  // La lletra, si algú canta o si ja n'hi ha.
+  const tabs = TABS.filter(([k]) => k !== "lyrics" || tab === "lyrics" || instruments.some(sings) || !!form.lyrics.trim());
+
+  function go(to: Tab) { setTab(to); setTyping(false); if (body.current) body.current.scrollTop = 0; }
+
+  // ---- Desar
+  const erased = useRef<string[]>([]); // els que ja s'han eliminat, si s'ha de tornar a provar
+  async function save() {
+    if (saving) return;
+    setSaving(true); setFailed(false);
+    try {
+      await saveSongAction({
+        id: song.id, bandId, title: form.title.trim(), artist: form.artist, tempo: parseInt(form.tempo, 10) || 0, songKey: form.songKey, duration: form.duration,
+        notes: form.notes, lyrics: form.lyrics, coverUrl: form.coverUrl, instruments, tags: withTag(tags, tagText), fileInstruments: filesToRename(instruments, files, moved),
+      });
+      for (const id of gone) if (!erased.current.includes(id)) { await deleteFileAction(bandId || null, id); erased.current.push(id); }
+    } catch { setSaving(false); setFailed(true); return; }
+    leave();
   }
+  const exit = () => (dirty ? setAsking(true) : leave());
 
-  function handleExit() {
-    if (dirty) { setExitConfirmOpen(true); return; }
-    router.push(backHref);
-  }
-
-  async function handleLookup() {
-    if (!form.title.trim()) { setLookupMsg("Escriu primer el títol"); return; }
+  // ---- Dades
+  async function lookup() {
+    if (!form.title.trim()) { say("Escriu primer el títol"); return; }
     setLooking(true);
-    setLookupMsg(null);
-    const res = await lookupSongAction(bandId, form.title, form.artist);
-    if (!res.found) setLookupMsg("No s'ha trobat res.");
-    else {
-      setForm((p) => ({
-        ...p,
-        artist: p.artist || res.artist || "",
-        duration: p.duration || res.duration || "",
-        tempo: p.tempo || (res.bpm ? String(res.bpm) : ""),
-        coverUrl: res.coverUrl || p.coverUrl,
-        lyrics: p.lyrics.trim() ? p.lyrics : (res.lyrics || ""),
-      }));
-      setLookupMsg("Dades trobades ✓");
-    }
+    const res = await lookupSongAction(bandId, form.title, form.artist).catch(() => null);
     setLooking(false);
+    if (!res) { say("No s'ha pogut buscar. Torna-ho a provar."); return; }
+    if (!res.found) { say("No s'ha trobat res amb aquest títol"); return; }
+    setForm((p) => ({
+      ...p, artist: p.artist || res.artist || "", duration: p.duration || res.duration || "", tempo: p.tempo || (res.bpm ? String(res.bpm) : ""),
+      coverUrl: res.coverUrl || p.coverUrl, lyrics: p.lyrics.trim() ? p.lyrics : res.lyrics || "",
+    }));
+    say("Dades trobades");
   }
-
-  const SCORE_ACCEPT = ".pdf,.jpg,.jpeg,.png,.docx,.txt";
-  const AUDIO_ACCEPT = ".mp3,.m4a,.wav,.ogg,.aac,.mp4";
-
-  function openUpload(instrument: string) {
-    uploadForRef.current = instrument;
-    if (fileInput.current) fileInput.current.accept = SCORE_ACCEPT;
-    fileInput.current?.click();
-  }
-
-  async function doUpload(file: File, instrument: string) {
-    setUploading(instrument);
+  async function newCover(file: File) {
     const fd = new FormData();
-    fd.set("bandId", bandId);
-    fd.set("songId", song.id);
-    fd.set("instrument", instrument);
-    fd.set("file", file);
-    const res = await uploadFileAction(fd);
-    if (!res.ok) alert(res.error);
-    router.refresh();
-    setUploading(null);
+    fd.set("bandId", bandId); fd.set("songId", song.id); fd.set("file", file);
+    const res = await uploadSongCoverAction(fd).catch(() => null);
+    if (res?.url) setForm((p) => ({ ...p, coverUrl: res.url! })); else say(res?.error || "No s'ha pogut pujar la foto");
   }
 
-  // Puja un fitxer via XHR (no server action) perquè es pugui llegir el
-  // progrés real de pujada byte a byte.
-  function uploadWithProgress(file: File, instrument: string, onProgress: (pct: number) => void): Promise<{ ok: boolean; error?: string }> {
+  // ---- Instruments: les seves partitures els segueixen sempre quan canvien de nom.
+  function change(to: InstrumentChange, from = moved) {
+    setMoved(moveFiles(instruments, files, from, to.rename));
+    setInstruments(to.list);
+  }
+  const twins = (name: string) => instruments.filter((i) => normalize(instrumentBaseName(i)) === normalize(name)).length;
+  function add(name: string) {
+    const n = twins(name);
+    change(addInstrument(instruments, name));
+    setChoosing(false);
+    say(n ? `Ara n'hi ha ${n + 1}: ${name}` : `${name}, afegit`);
+  }
+  // Treure un instrument no fa perdre res fins que es desa, i es pot desfer.
+  function remove(name: string, keep: boolean) {
+    const back = { instruments, moved, gone }, own = of(name), next = dropInstrument(instruments, files, moved, name, keep);
+    setInstruments(next.list); setMoved(next.moved);
+    if (!keep) setGone([...gone, ...own.map((f) => f.id)]);
+    setRemoving(null);
+    say(`${name}, fora`, () => { setInstruments(back.instruments); setMoved(back.moved); setGone(back.gone); });
+  }
+
+  // ---- Fitxers: es pugen d'un en un, amb el progrés.
+  function send(file: File, instrument: string, onPercent: (n: number) => void): Promise<{ ok: boolean; error?: string }> {
     return new Promise((resolve) => {
-      const xhr = new XMLHttpRequest();
-      xhr.open("POST", "/api/songs/upload");
-
-      // Animació de progrés en dues fases: puja ràpid del 0 al 95% en 3
-      // segons (l'enviament dels bytes sol ser gairebé instantani), i
-      // després avança cada cop més a poc a poc mentre el servidor encara
-      // processa i desa el fitxer — mai arriba del tot fins que respon.
-      const startedAt = performance.now();
-      const RAMP_MS = 3000;
-      const RAMP_TARGET = 95;
-      let simulated = 0;
+      // Els bytes se'n van de seguida i el que triga és desar-los: el progrés puja de pressa
+      // fins al 95% i després a poc a poc, i no arriba al final fins que el servidor respon.
+      const xhr = new XMLHttpRequest(), start = performance.now();
+      let shown = 0;
       const timer = window.setInterval(() => {
-        const elapsed = performance.now() - startedAt;
-        simulated = elapsed < RAMP_MS ? (elapsed / RAMP_MS) * RAMP_TARGET : simulated + (99 - simulated) * 0.035;
-        onProgress(Math.round(simulated));
+        const ms = performance.now() - start;
+        shown = ms < 3000 ? (ms / 3000) * 95 : shown + (99 - shown) * 0.035;
+        onPercent(Math.round(shown));
       }, 100);
-      const stopSim = () => window.clearInterval(timer);
-
-      xhr.onload = () => {
-        stopSim();
-        onProgress(100);
-        try { resolve(JSON.parse(xhr.responseText)); }
-        catch { resolve({ ok: xhr.status >= 200 && xhr.status < 300, error: "Error pujant el fitxer" }); }
-      };
-      xhr.onerror = () => { stopSim(); resolve({ ok: false, error: "Error de xarxa" }); };
+      const end = (res: { ok: boolean; error?: string }) => { window.clearInterval(timer); resolve(res); };
+      xhr.onload = () => { try { end(JSON.parse(xhr.responseText)); } catch { end({ ok: xhr.status >= 200 && xhr.status < 300, error: "No s'ha pogut pujar el fitxer" }); } };
+      xhr.onerror = () => end({ ok: false, error: "No s'ha pogut pujar: comprova la connexió" });
       const fd = new FormData();
-      fd.set("bandId", bandId);
-      fd.set("songId", song.id);
-      fd.set("instrument", instrument);
-      fd.set("file", file);
+      fd.set("bandId", bandId); fd.set("songId", song.id); fd.set("instrument", instrument); fd.set("file", file);
+      xhr.open("POST", "/api/songs/upload");
       xhr.send(fd);
     });
   }
-
-  // Puja diversos àudios d'un cop (backing track): un darrere l'altre, amb
-  // rodoneta de progrés i comptador "i/total".
-  async function doUploadMany(files: FileList, instrument: string) {
-    const list = Array.from(files);
-    setUploading(instrument);
-    for (let i = 0; i < list.length; i++) {
-      setBackingProgress({ index: i + 1, total: list.length, percent: 0 });
-      const res = await uploadWithProgress(list[i], instrument, (pct) => {
-        setBackingProgress({ index: i + 1, total: list.length, percent: pct });
-      });
-      if (!res.ok) {
-        if (bandId && res.error && res.error.includes("pistes d'àudio")) { setStorageManagerOpen(true); break; }
-        alert(res.error || "Error pujant un fitxer");
-      }
+  async function upload(list: File[], instrument: string) {
+    if (!list.length || uploading) return;
+    setUploading(instrument); setUploadError("");
+    let done = 0;
+    for (const [i, file] of list.entries()) {
+      setProgress({ at: i + 1, of: list.length, percent: 0 });
+      const res = await send(file, instrument, (percent) => setProgress({ at: i + 1, of: list.length, percent }));
+      if (res.ok) { done++; continue; }
+      setUploadError(res.error || "No s'ha pogut pujar el fitxer");
+      if (bandId && res.error?.includes("Elimina'n")) setSpace(true); // no hi caben més pistes
+      break;
     }
-    setBackingProgress(null);
-    setUploading(null);
+    setProgress(null); setUploading("");
+    if (!done) return;
     router.refresh();
+    say(instrument === BACKING_TRACK ? (done === 1 ? "Pista afegida" : `${done} pistes afegides`) : `${done === 1 ? "Partitura afegida" : `${done} partitures afegides`} a ${instrument}`);
   }
 
-  // Els fitxers segueixen el seu instrument quan canvia de nom («Clarinet» passa a
-  // «Clarinet 1» en afegir-n'hi un altre). Queda escrit en desar la cançó.
-  function changeInstruments(change: InstrumentChange) {
-    setMoved(moveFiles(instruments, song.files, moved, change.rename));
-    setInstruments(change.list);
-  }
-
-  const fileInstrument = filesByInstrument(instruments, song.files, moved);
-  const scoresByInstrument = (ins: string) => song.files.filter((f) => fileInstrument[f.id] === ins);
-  const backingFiles = scoresByInstrument(BACKING_TRACK_INS);
-
-  function fileRow(f: SongFile) {
-    return (
-      <div key={f.id} className="file-row">
-        <span className="file-icon">{f.mime.startsWith("audio") ? <Icon name="headphones" /> : <Icon name="file" />}</span>
-        <div className="file-row-main">
-          <a href={`/api/file/${f.id}`} target="_blank" rel="noreferrer" className="file-name">{f.name}</a>
-          {f.mime.startsWith("audio") && <audio controls preload="none" src={`/api/file/${f.id}`} className="file-audio" />}
+  const some = removing ? of(removing).length : 0, one = some === 1;
+  return (<>
+    <div ref={page} className={"me me-page" + (typing ? " typing" : "")}>
+      <header className="me-top">
+        <button type="button" className="me-round" aria-label={`Torna: ${backLabel}`} title={backLabel} onClick={exit}><Icon name="back" size={21} /></button>
+        <div className="me-title">
+          <h1>{form.title.trim() || "Sense títol"}</h1>
+          <p><span className="me-of">{bandName}</span>{failed ? <span className="me-bad"><Icon name="alert" size={14} />No s&apos;ha desat</span> : dirty ? <span>Canvis sense desar</span> : <span className="me-saved"><Icon name="check" size={14} />Desat</span>}</p>
         </div>
-        <span className="t-dim" style={{ fontSize: 11 }}>{fmtSize(f.size)}</span>
-        <button type="button" className="row-delete-btn" title="Elimina" aria-label={`Elimina ${f.name}`} onClick={() => setDeleting(f)}>✕</button>
-      </div>
-    );
-  }
+        <button type="button" className="me-btn main" disabled={saving} data-help="canco-desa" onClick={save}>{saving ? <span className="me-spin" /> : <Icon name="check" size={18} />}{failed ? "Torna-hi" : "Desa"}</button>
+      </header>
+      <nav className="cs-tabs" role="tablist" aria-label="Apartats de la cançó">
+        {tabs.map(([k, icon, name]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => go(k)}><Icon name={icon} size={21} /><span>{name}</span></button>)}
+      </nav>
+      <section ref={body} className={"cs-body " + tab} role="tabpanel">
+        {uploadError && (tab === "scores" || tab === "audios") && <p className="me-error" role="alert">{uploadError}</p>}
+        {tab === "data" && <SongData form={form} onForm={(part) => setForm((p) => ({ ...p, ...part }))} tags={tags} onTags={setTags} tagText={tagText} onTagText={setTagText} known={existingTags} logo={bandLogo} color={bandColor} looking={looking} onLookup={lookup} onCover={newCover} />}
+        {tab === "scores" && <SongScores instruments={instruments} strays={strays} filesOf={(i) => of(i).filter((f) => !isTrack(f))} uploading={uploading} onOpen={(f) => setViewing(f.id)} onDelete={setDeleting}
+          onUpload={(i) => { target.current = i; scoreInput.current?.click(); }} onAdd={() => setChoosing(true)} onTwin={add}
+          onRemove={(i) => (of(i).length ? setRemoving(i) : remove(i, true))} onRestore={(i) => { change(restoreInstrument(instruments, i)); say(`${i} torna a ser a la llista`); }} />}
+        {tab === "lyrics" && <SongLyrics lyrics={form.lyrics} songKey={form.songKey} wide={wide} onChange={(lyrics) => setForm((p) => ({ ...p, lyrics }))} onTyping={setTyping} />}
+        {tab === "audios" && <SongAudios tracks={tracks} ownerOf={(f) => (at[f.id] === BACKING_TRACK || at[f.id] === ALL_VOICES ? "" : at[f.id])} progress={uploading === BACKING_TRACK ? progress : null} bandId={bandId} onUpload={() => trackInput.current?.click()} onDelete={setDeleting} onSpace={() => setSpace(true)} />}
+      </section>
+      {notice}
 
-  // Els documents d'una veu (o de "Totes les veus") no surten tots junts:
-  // es desclouen en dos blocs separats, partitures i àudios, encara que es
-  // pugin des del mateix botó.
-  function renderFileGroup(files: SongFile[]) {
-    const scoreFiles = files.filter((f) => !f.mime.startsWith("audio"));
-    const audioFiles = files.filter((f) => f.mime.startsWith("audio"));
-    return (
-      <>
-        {scoreFiles.length > 0 && (
-          <div className="ss-file-subgroup">
-            <div className="ss-file-subgroup-label">Partitures</div>
-            {scoreFiles.map(fileRow)}
-          </div>
-        )}
-        {audioFiles.length > 0 && (
-          <div className="ss-file-subgroup">
-            <div className="ss-file-subgroup-label">Àudios</div>
-            {audioFiles.map(fileRow)}
-          </div>
-        )}
-      </>
-    );
-  }
-
-  // Cerca en viu dins del mateix menú de bombolles, en lloc d'un desplegable
-  // natiu a part.
-  const insQuery = normalize(customIns.trim());
-  const filteredInsCategories = insQuery
-    ? INSTRUMENT_CATEGORIES.map((c) => ({ name: c.name, items: c.items.filter((i) => normalize(i.name).includes(insQuery)) })).filter((c) => c.items.length > 0)
-    : INSTRUMENT_CATEGORIES;
-
-  return (
-    <div className="studio">
-      {/* Barra superior */}
-      <div className="studio-topbar">
-        <BackLink onClick={handleExit}>{backLabel}</BackLink>
-        <div className="studio-band-name">{bandName}</div>
-        <div className="studio-name studio-name-display">{form.title || "Sense títol"}</div>
-        <div className="studio-topbar-right">
-          <span className="t-dim" style={{ fontSize: 12 }}>{saving ? "Desant…" : dirty ? "Canvis sense desar" : "Desat ✓"}</span>
-          <button type="button" className="btn-save" disabled={saving} onClick={handleSaveAndExit}>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: 6, verticalAlign: "-2px" }}>
-              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
-              <polyline points="17 21 17 13 7 13 7 21" />
-              <polyline points="7 3 7 8 15 8" />
-            </svg>
-            {saving ? "Desant…" : "Desa"}
-          </button>
+      <input ref={scoreInput} type="file" hidden multiple accept={SCORE_ACCEPT} onChange={(e) => { const list = [...(e.target.files || [])]; e.target.value = ""; upload(list, target.current); }} />
+      <input ref={trackInput} type="file" hidden multiple accept={AUDIO_ACCEPT} onChange={(e) => { const list = [...(e.target.files || [])]; e.target.value = ""; upload(list, BACKING_TRACK); }} />
+      {viewing && (
+        <div className="me-viewer">
+          <PerformView name={form.title.trim() || "Sense títol"} bandName={bandName} skipIntro startScore={viewing} plays={[]} backHref={backHref} onLeave={() => setViewing(null)}
+            songs={[toPerformSong({ ...song, ...form, tempo: parseInt(form.tempo, 10) || 0, instruments, files: files.map((f) => ({ ...f, instrument: at[f.id] })) })]} />
         </div>
-      </div>
-      {lookupMsg && <div className="ss-lookup-msg">{lookupMsg}</div>}
-
-      {/* Títol, artista i altres dades bàsiques — sempre a dalt de tot */}
-      <div className="ss-top-wrap">
-        <div className="ss-card ss-top-card">
-          <div className="ss-cover-row">
-            <BandLogo className="ss-cover" cover={form.coverUrl} src={bandLogo} alt=""
-              style={!form.coverUrl && !bandLogo ? { background: `linear-gradient(135deg, ${bandColor}, #17141f)` } : undefined} />
-            <div className="ss-meta-grid">
-              {/* El botó d'autocompletar va enganxat al títol: és d'aquí d'on
-                  treu l'artista, la caràtula, la durada, el BPM i la lletra. */}
-              <div className="ss-title-row">
-                <label className="song-meta" style={{ flex: 1, minWidth: 0 }}>Títol<input className="field-input compact-field" value={form.title} placeholder="Títol de la cançó" onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
-                <SpecularButton size="md" radius={12} tint="#8b7bff" tintOpacity={0.3} baseColor="#8b7bff" lineColor="#ffffff" disabled={looking} onClick={handleLookup}>
-                  {looking ? "Cercant…" : <><Icon name="search" /> Autocompleta</>}
-                </SpecularButton>
-              </div>
-              <label className="song-meta">Artista<input className="field-input compact-field" value={form.artist} onChange={(e) => setForm({ ...form, artist: e.target.value })} /></label>
-              <div className="song-meta-pair">
-                <label className="song-meta">BPM<input className="field-input compact-field" type="number" value={form.tempo} onChange={(e) => setForm({ ...form, tempo: e.target.value })} /></label>
-                <label className="song-meta">To<input className="field-input compact-field" placeholder="Am" value={form.songKey} onChange={(e) => setForm({ ...form, songKey: e.target.value })} /></label>
-                <label className="song-meta">Durada<input className="field-input compact-field" placeholder="3:45" value={form.duration} onChange={(e) => setForm({ ...form, duration: e.target.value })} /></label>
-              </div>
-            </div>
-          </div>
-          <label className="song-meta">Notes
-            <textarea className="field-input rider-textarea" rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
-          </label>
-          <div className="song-meta">
-            Etiquetes
-            <div className="access-box-list" style={{ marginTop: 4 }}>
-              {tags.map((t) => {
-                const tc = tagColors(t);
-                return (
-                  <button key={t} type="button" className="access-chip active" style={{ background: tc.bg, color: tc.color, borderColor: "transparent" }} onClick={() => removeTag(t)} title="Elimina">
-                    {t} ✕
-                  </button>
-                );
-              })}
-              <span className="sp-tag-suggest-wrap">
-                <input
-                  className="field-input compact-field" style={{ width: 140 }}
-                  placeholder="+ Etiqueta…" value={tagInput}
-                  onChange={(e) => setTagInput(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addTag(); } }}
-                />
-                {tagInput.trim().length > 0 && tagSuggestions.length > 0 && (
-                  <div className="sp-tag-suggest-menu">
-                    {tagSuggestions.map((t) => {
-                      const tc = tagColors(t);
-                      return (
-                        <button key={t} type="button" className="sp-tag-suggest-item" onClick={() => pickTagSuggestion(t)}>
-                          <span className="sp-tag-suggest-dot" style={{ background: tc.color }} />
-                          {t}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Instruments d'aquesta cançó */}
-        <div className="ss-card ss-top-card">
-          <div className="rider-block-title">Instruments que hi sonen</div>
-
-          {instruments.length > 0 && (
-            <div className="access-box-list">
-              {instruments.map((ins) => {
-                const icon = instrumentIconFor(instrumentBaseName(ins));
-                return (
-                  <button key={ins} type="button" className="access-chip active" onClick={() => changeInstruments(removeInstrument(instruments, ins, scoresByInstrument(ins).length > 0))} title="Elimina">
-                    {icon && <img src={icon} alt="" style={{ width: 14, height: 14, objectFit: "contain", marginRight: 5, verticalAlign: "-2px" }} />}
-                    {ins} ✕
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          <div style={{ marginTop: 4 }}>
-            <button type="button" className="btn-outline" onClick={() => setInsMenuOpen((o) => !o)}>
-              {insMenuOpen ? "Amaga la llista ▲" : "+ Afegeix un instrument…"}
-            </button>
-            {insMenuOpen && (
-              <div className="instr-panel">
-                <input
-                  className="field-input compact-field"
-                  placeholder="Cerca un instrument…"
-                  value={customIns}
-                  onChange={(e) => setCustomIns(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key !== "Enter") return;
-                    e.preventDefault();
-                    if (filteredInsCategories.length === 0) {
-                      if (customIns.trim()) { changeInstruments(addInstrument(instruments, customIns)); setCustomIns(""); }
-                      return;
-                    }
-                    const flat = filteredInsCategories.flatMap((c) => c.items);
-                    const pick = flat.find((i) => normalize(i.name) === insQuery) || (flat.length === 1 ? flat[0] : null);
-                    if (pick) { changeInstruments(addInstrument(instruments, pick.name)); setCustomIns(""); }
-                  }}
-                />
-                {filteredInsCategories.map((c) => (
-                  <div key={c.name}>
-                    <div className="instr-cat-title">{c.name}</div>
-                    <div className="instr-grid">
-                      {c.items.map((i) => {
-                        const active = instruments.some((x) => instrumentBaseName(x).toLowerCase() === i.name.toLowerCase());
-                        return (
-                          <button key={i.name} type="button" className={"instr-pill" + (active ? " active" : "")}
-                            onClick={() => changeInstruments(addInstrument(instruments, i.name))} title={active ? `Afegeix un altre ${i.name}` : `Afegeix ${i.name}`}>
-                            <InstrumentIcon name={i.name} icon={i.icon} />
-                            {i.name}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-                {filteredInsCategories.length === 0 && customIns.trim() && (
-                  <button type="button" className="btn-ghost-sm" onClick={() => { changeInstruments(addInstrument(instruments, customIns)); setCustomIns(""); }}>
-                    + Afegeix «{customIns.trim()}»
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className="ss-body">
-        {/* Lletra i acords — només si hi ha algun instrument de veu (Veu/Cors) */}
-        {hasVoice && (
-          <div className="ss-main">
-            <div className="song-lyrics-head">
-              <div className="rider-block-title" style={{ margin: 0 }}>Lletra i acords</div>
-              <button type="button" className="btn-outline ss-expand-btn" onClick={() => setLyricsExpanded((v) => !v)}>
-                {lyricsExpanded ? "⤡ Redueix" : "⤢ Amplia"}
-              </button>
-            </div>
-            <textarea
-              className={"field-input rider-textarea ss-lyrics" + (lyricsExpanded ? "" : " ss-lyrics-compact")}
-              placeholder={"Lletra amb acords entre claudàtors:\n[Am]Quan surt el [F]sol a la pla[C]ça…"}
-              value={form.lyrics}
-              onChange={(e) => setForm({ ...form, lyrics: e.target.value })}
-              onPaste={(e) => {
-                const pasted = e.clipboardData.getData("text");
-                if (!pasted) return;
-                const converted = convertChordLyrics(pasted);
-                if (converted === pasted) return; // cap línia d'acords detectada: comportament normal
-                e.preventDefault();
-                const el = e.currentTarget;
-                const start = el.selectionStart, end = el.selectionEnd;
-                const newValue = form.lyrics.slice(0, start) + converted + form.lyrics.slice(end);
-                setForm({ ...form, lyrics: newValue });
-                const caret = start + converted.length;
-                requestAnimationFrame(() => { el.selectionStart = el.selectionEnd = caret; });
-              }}
-            />
-            <div className="t-dim" style={{ fontSize: 11 }}>Format ChordPro: acords entre [claudàtors], surten damunt de la lletra. Si enganxes lletra amb els acords en una línia a part, es detecten i s&apos;ajunten soles.</div>
-          </div>
-        )}
-
-        {/* Columna lateral */}
-        <div className="ss-side">
-          {/* Partitures */}
-          <div className="ss-card">
-            <div className="rider-block-title">Partitures i gravacions</div>
-
-            {/* Totes les veus alhora (partitura general) */}
-            <div className="ss-score-block">
-              <div className="ss-score-head">
-                <span className="ss-score-ins"><Icon name="file" /> {ALL_VOICES_INS}</span>
-                <button type="button" className="btn-outline" disabled={uploading === ALL_VOICES_INS}
-                  onClick={() => openUpload(ALL_VOICES_INS)}>
-                  {uploading === ALL_VOICES_INS ? "Pujant…" : "+ Partitura"}
-                </button>
-              </div>
-              {renderFileGroup(scoresByInstrument(ALL_VOICES_INS))}
-            </div>
-
-            {instruments.length === 0 ? (
-              <div className="t-dim" style={{ fontSize: 12 }}>Marca també els instruments de la cançó: cada un tindrà el seu propi espai de partitura i àudio.</div>
-            ) : (
-              instruments.map((ins) => {
-                const scores = scoresByInstrument(ins);
-                const icon = instrumentIconFor(instrumentBaseName(ins));
-                return (
-                  <div key={ins} className="ss-score-block">
-                    <div className="ss-score-head">
-                      <span className="ss-score-ins">{icon && <img src={icon} alt="" />}{ins}</span>
-                      <button type="button" className="btn-outline" disabled={uploading === ins}
-                        onClick={() => openUpload(ins)}>
-                        {uploading === ins ? "Pujant…" : "+ Partitura"}
-                      </button>
-                    </div>
-                    {renderFileGroup(scores)}
-                  </div>
-                );
-              })
-            )}
-
-            {/* Fitxers d'un instrument que ja no és a la cançó: s'han de veure igualment. */}
-            {strayInstruments(instruments, song.files, moved).map((ins) => {
-              const icon = instrumentIconFor(instrumentBaseName(ins));
-              return (
-                <div key={ins} className="ss-score-block ss-stray">
-                  <div className="ss-score-head">
-                    <span className="ss-score-ins">{icon && <img src={icon} alt="" />}<span>{ins}</span><span className="ss-stray-tag">Fora de la llista</span></span>
-                    <button type="button" className="btn-outline" title={`Torna a posar ${ins} a la cançó`} onClick={() => changeInstruments(restoreInstrument(instruments, ins))}>+ Afegeix</button>
-                  </div>
-                  {renderFileGroup(scoresByInstrument(ins))}
-                </div>
-              );
-            })}
-
-            <div className="ss-score-block ss-backing-block">
-              <div className="ss-score-head">
-                <button type="button" className="ss-audios-toggle" onClick={() => setAudiosOpen((o) => !o)}>
-                  <span className={"ss-audios-arrow" + (audiosOpen ? " open" : "")}>▸</span>
-                  <Icon name="sliders" /> {BACKING_TRACK_LABEL}{backingFiles.length > 0 ? ` (${backingFiles.length})` : ""}
-                </button>
-                <button type="button" className={"btn-outline" + (backingProgress ? " ss-upload-btn" : "")} disabled={uploading === BACKING_TRACK_INS}
-                  onClick={() => backingFileInput.current?.click()}>
-                  {backingProgress ? (
-                    <>
-                      <UploadRing percent={backingProgress.percent} />
-                      {backingProgress.percent}% · {backingProgress.index}/{backingProgress.total}
-                    </>
-                  ) : "Penjar pistes"}
-                </button>
-              </div>
-
-              {/* Sondes silencioses només per llegir la durada de cada pista. */}
-              {backingFiles.map((f) => (
-                <audio key={f.id} hidden preload="metadata" src={`/api/file/${f.id}`}
-                  onLoadedMetadata={(e) => {
-                    // Es llegeix e.currentTarget de seguida: si es referís dins
-                    // de la funció d'actualització de l'estat, quan React
-                    // l'executés ja podria ser null (l'esdeveniment ja hauria
-                    // acabat, o la pista podria haver-se desmuntat).
-                    const dur = fmtAudioDuration(e.currentTarget.duration);
-                    setAudioDurations((prev) => ({ ...prev, [f.id]: dur }));
-                  }} />
-              ))}
-
-              {audiosOpen && (
-                backingFiles.length === 0 ? (
-                  <div className="t-dim" style={{ fontSize: 12 }}>Encara no hi ha cap pista penjada.</div>
-                ) : (
-                  <div className="ss-audios-list">
-                    {backingFiles.map((f) => (
-                      <div key={f.id} className="ss-audio-row">
-                        <a href={`/api/file/${f.id}`} target="_blank" rel="noreferrer" className="ss-audio-name">{f.name}</a>
-                        <span className="ss-audio-duration">{audioDurations[f.id] || "…"}</span>
-                        <button type="button" className="row-delete-btn" title="Elimina" aria-label={`Elimina ${f.name}`} onClick={() => setDeleting(f)}>✕</button>
-                      </div>
-                    ))}
-                  </div>
-                )
-              )}
-            </div>
-          </div>
-
-        </div>
-      </div>
-
-      <input ref={fileInput} type="file" hidden accept={SCORE_ACCEPT + "," + AUDIO_ACCEPT}
-        onChange={(e) => { const f = e.target.files?.[0]; if (f) doUpload(f, uploadForRef.current); e.target.value = ""; }} />
-      <input ref={backingFileInput} type="file" hidden multiple accept={AUDIO_ACCEPT}
-        onChange={(e) => { const files = e.target.files; if (files && files.length) doUploadMany(files, BACKING_TRACK_INS); e.target.value = ""; }} />
-
-      {storageManagerOpen && bandId && (
-        <StorageManagerModal bandId={bandId} onClose={() => setStorageManagerOpen(false)} onChanged={() => router.refresh()} />
-      )}
-
-      {deleting && <DeleteFileDialog bandId={bandId} file={deleting} onClose={() => setDeleting(null)} onDeleted={() => router.refresh()} />}
-
-      {exitConfirmOpen && (
-        <ConfirmDialog
-          title="Sortir sense desar?"
-          message="Els canvis no es guardaran."
-          confirmLabel="Surt sense desar" danger
-          onCancel={() => setExitConfirmOpen(false)}
-          onConfirm={() => router.push(backHref)}
-        />
       )}
     </div>
-  );
+      {choosing && <InstrumentSheet count={twins} onPick={add} onClose={() => setChoosing(false)} />}
+      {space && bandId && <StorageManagerModal bandId={bandId} onClose={() => setSpace(false)} onChanged={() => router.refresh()} />}
+      {deleting && <DeleteFileDialog bandId={bandId} file={deleting} onClose={() => setDeleting(null)} onDeleted={() => router.refresh()} />}
+      {removing && (
+        <ConfirmDialog title={`Treure ${removing}?`} confirmLabel={one ? "Elimina'l també" : "Elimina'ls també"} cancelLabel="Cancel·la"
+          message={one ? "Té un fitxer. Què en fem? Si l'elimines, no es podrà recuperar un cop desis la cançó." : `Té ${some} fitxers. Què en fem? Si els elimines, no es podran recuperar un cop desis la cançó.`}
+          also={{ label: `${one ? "Passa'l" : "Passa'ls"} a «${ALL_VOICES}»`, onClick: () => remove(removing, true) }} onConfirm={() => remove(removing, false)} onCancel={() => setRemoving(null)} />
+      )}
+      {asking && <SaveChangesDialog busy={saving} error={failed ? "No s'ha pogut desar. Comprova la connexió i torna-ho a provar." : ""} onSave={save} onDiscard={leave} onStay={() => setAsking(false)} />}
+  </>);
 }
