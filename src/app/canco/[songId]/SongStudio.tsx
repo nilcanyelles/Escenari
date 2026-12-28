@@ -12,10 +12,11 @@ import { ALL_VOICES as ALL_VOICES_INS, BACKING_TRACK as BACKING_TRACK_INS, addIn
 import { INSTRUMENT_CATEGORIES } from "@/lib/instruments";
 import { InstrumentIcon } from "@/components/InstrumentPicker";
 import { normalize } from "@/lib/text";
-import { saveSongAction, uploadFileAction, deleteFileAction, lookupSongAction } from "@/app/(app)/grup/songs-actions";
+import { saveSongAction, uploadFileAction, lookupSongAction } from "@/app/(app)/grup/songs-actions";
 import StorageManagerModal from "@/components/StorageManagerModal";
 import SpecularButton from "@/components/SpecularButton";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import DeleteFileDialog from "@/components/DeleteFileDialog";
 
 function fmtSize(bytes: number): string {
   if (bytes > 1024 * 1024) return (bytes / 1024 / 1024).toFixed(1) + " MB";
@@ -115,6 +116,7 @@ export default function SongStudio({ song, bandId, bandName, bandLogo, bandColor
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
+  const [deleting, setDeleting] = useState<SongFile | null>(null);
   const [looking, setLooking] = useState(false);
   const [lookupMsg, setLookupMsg] = useState<string | null>(null);
   const [uploading, setUploading] = useState<string | null>(null); // instrument, o ALL_VOICES_INS
@@ -269,7 +271,7 @@ export default function SongStudio({ song, bandId, bandName, bandLogo, bandColor
           {f.mime.startsWith("audio") && <audio controls preload="none" src={`/api/file/${f.id}`} className="file-audio" />}
         </div>
         <span className="t-dim" style={{ fontSize: 11 }}>{fmtSize(f.size)}</span>
-        <button type="button" className="row-delete-btn" onClick={async () => { await deleteFileAction(bandId, f.id); router.refresh(); }}>✕</button>
+        <button type="button" className="row-delete-btn" title="Elimina" aria-label={`Elimina ${f.name}`} onClick={() => setDeleting(f)}>✕</button>
       </div>
     );
   }
@@ -582,7 +584,7 @@ export default function SongStudio({ song, bandId, bandName, bandLogo, bandColor
                       <div key={f.id} className="ss-audio-row">
                         <a href={`/api/file/${f.id}`} target="_blank" rel="noreferrer" className="ss-audio-name">{f.name}</a>
                         <span className="ss-audio-duration">{audioDurations[f.id] || "…"}</span>
-                        <button type="button" className="row-delete-btn" onClick={async () => { await deleteFileAction(bandId, f.id); router.refresh(); }}>✕</button>
+                        <button type="button" className="row-delete-btn" title="Elimina" aria-label={`Elimina ${f.name}`} onClick={() => setDeleting(f)}>✕</button>
                       </div>
                     ))}
                   </div>
@@ -602,6 +604,8 @@ export default function SongStudio({ song, bandId, bandName, bandLogo, bandColor
       {storageManagerOpen && bandId && (
         <StorageManagerModal bandId={bandId} onClose={() => setStorageManagerOpen(false)} onChanged={() => router.refresh()} />
       )}
+
+      {deleting && <DeleteFileDialog bandId={bandId} file={deleting} onClose={() => setDeleting(null)} onDeleted={() => router.refresh()} />}
 
       {exitConfirmOpen && (
         <ConfirmDialog

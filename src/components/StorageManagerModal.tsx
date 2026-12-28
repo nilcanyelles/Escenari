@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getBandAudioUsageAction, deleteSongAudioTracksAction, deleteFileAction, type BandAudioUsage } from "@/app/(app)/grup/songs-actions";
+import { getBandAudioUsageAction, deleteSongAudioTracksAction, type BandAudioUsage } from "@/app/(app)/grup/songs-actions";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import DeleteButton from "@/components/DeleteButton";
+import DeleteFileDialog from "@/components/DeleteFileDialog";
 
 function fmtSize(bytes: number): string {
   if (bytes > 1024 * 1024) return (bytes / 1024 / 1024).toFixed(1) + " MB";
@@ -21,6 +23,8 @@ export default function StorageManagerModal({ bandId, onClose, onChanged }: {
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState<string | null>(null);
+  const [clearing, setClearing] = useState<{ songId: string; title: string } | null>(null);
+  const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null);
 
   async function load() {
     setLoading(true);
@@ -31,20 +35,12 @@ export default function StorageManagerModal({ bandId, onClose, onChanged }: {
   useEffect(() => { load(); }, [bandId]);
 
   async function handleDeleteSong(songId: string) {
-    if (!confirm("Segur que vols eliminar totes les pistes d'àudio d'aquesta cançó?")) return;
     setBusy(songId);
     await deleteSongAudioTracksAction(bandId, songId);
     await load();
     onChanged?.();
     setBusy(null);
-  }
-
-  async function handleDeleteTrack(fileId: string) {
-    setBusy(fileId);
-    await deleteFileAction(bandId, fileId);
-    await load();
-    onChanged?.();
-    setBusy(null);
+    setClearing(null);
   }
 
   return (
@@ -71,7 +67,7 @@ export default function StorageManagerModal({ bandId, onClose, onChanged }: {
                       <span className={"ss-audios-arrow" + (expanded[s.songId] ? " open" : "")}>▸</span>
                       {s.title} ({s.tracks.length}, {fmtSize(s.totalSize)})
                     </button>
-                    <DeleteButton disabled={busy === s.songId} onClick={() => handleDeleteSong(s.songId)}>{busy === s.songId ? "Eliminant…" : "Eliminar totes les pistes"}</DeleteButton>
+                    <DeleteButton disabled={busy === s.songId} onClick={() => setClearing(s)}>{busy === s.songId ? "Eliminant…" : "Eliminar totes les pistes"}</DeleteButton>
                   </div>
                   {expanded[s.songId] && (
                     <div className="ss-audios-list">
@@ -79,7 +75,7 @@ export default function StorageManagerModal({ bandId, onClose, onChanged }: {
                         <div key={t.id} className="ss-audio-row">
                           <span className="ss-audio-name">{t.name}</span>
                           <span className="ss-audio-duration">{fmtSize(t.size)}</span>
-                          <button type="button" className="row-delete-btn" disabled={busy === t.id} onClick={() => handleDeleteTrack(t.id)}>✕</button>
+                          <button type="button" className="row-delete-btn" title="Elimina" aria-label={`Elimina ${t.name}`} onClick={() => setDeleting(t)}>✕</button>
                         </div>
                       ))}
                     </div>
@@ -90,6 +86,14 @@ export default function StorageManagerModal({ bandId, onClose, onChanged }: {
           </div>
         )}
       </div>
+      {deleting && <DeleteFileDialog bandId={bandId} file={deleting} onClose={() => setDeleting(null)} onDeleted={async () => { await load(); onChanged?.(); }} />}
+      {clearing && (
+        <ConfirmDialog
+          title="Vols eliminar totes les pistes?"
+          message={<><b className="cf-confirm-file">{clearing.title}</b>S&apos;eliminen ara mateix els seus àudios i no es poden recuperar. Les partitures es queden.</>}
+          busy={busy === clearing.songId} onConfirm={() => handleDeleteSong(clearing.songId)} onCancel={() => setClearing(null)}
+        />
+      )}
     </div>
   );
 }
