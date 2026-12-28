@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { load } from "./support/app.mjs";
 
-const { transposeChord, parseKey, keyPitch, keyOfLyrics, parseChord } = await load("lib/chords.ts");
+const { transposeChord, transposeKey, chordWords, parseKey, keyPitch, keyOfLyrics, parseChord } = await load("lib/chords.ts");
 const { convertChordLyrics } = await load("lib/chords-detect.ts");
 const up = (chords, semis, key = "") => chords.split(" ").map((c) => transposeChord(c, semis, parseKey(key))).join(" ");
 
@@ -99,4 +99,24 @@ test("en enganxar una lletra, els acords s'ajunten tal com estan escrits", () =>
 test("una línia de lletra no es confon mai amb una d'acords", () => {
   for (const t of ["sol     la     si", "SOL     LA     SI", "La nit és llarga", "Mi    amor", "DO    RE    MI", "A la plaça", "Fa      fred"]) assert.equal(convertChordLyrics(t + "\nI ja està"), t + "\nI ja està");
   assert.ok(parseChord("La"));
+});
+
+test("els acords no parteixen mai una paraula ni els espais", () => {
+  const flat = (line) => chordWords(line).map((w) => (w ? w.map((c) => (c.chord ? `[${c.chord}]` : "") + c.text).join("") : " ")).join("");
+  for (const line of ["[Bb]Quan surt el sol a la [Eb]plaça gran", "Canta[Am]rem to[F]ta la nit", "la[C]la[G7]la", "[Do] [Fa] [Sol]", "sense acords"]) assert.equal(flat(line), line);
+  assert.deepEqual(chordWords("Canta[Am]rem to[F]ta").map((w) => w && w.map((c) => c.text)), [["Canta", "rem"], null, ["to", "ta"]]);
+});
+
+test("un acord amb poc text fins al següent eixampla la paraula; amb prou, no", () => {
+  const loose = (line) => chordWords(line).flatMap((w) => w || []).filter((c) => c.chord).map((c) => !!c.loose);
+  assert.deepEqual(loose("[Sol7][Lam]Ai"), [false, true]);
+  assert.deepEqual(loose("I ve la [Sol7]nit cantarem [Do]ai"), [true, true]);
+  assert.deepEqual(loose("la[C]la[G7]la"), [false, true]);
+});
+
+test("el to transportat es llegeix com el de la cançó", () => {
+  assert.equal(transposeKey("Bb", 0), "Bb");
+  assert.equal(transposeKey("Bb", 2), "C");
+  assert.equal(transposeKey("La m", 3), transposeKey("Lam", 3));
+  assert.equal(transposeKey("", 3), "");
 });

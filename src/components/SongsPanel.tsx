@@ -5,38 +5,13 @@ import BandLogo from "@/components/BandLogo";
 import { useRouter, usePathname } from "next/navigation";
 import type { Band } from "@/lib/types";
 import type { Song } from "@/lib/songs";
-import { hasChords, keyOfLyrics, parseChordLine, transposeChord } from "@/lib/chords";
 import { normalize } from "@/lib/text";
+import { hasChords } from "@/lib/chords";
 import { tagColors, uniqueTags } from "@/lib/tags";
 import { saveSongAction, deleteSongAction, reorderSongsAction } from "@/app/(app)/grup/songs-actions";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import Icon from "@/components/Icon";
 import { GsBtn, GsEmpty, GsHead } from "@/components/GroupParts";
-
-// Lletra amb acords [Am] pintats damunt del text, amb transposició. El to de la
-// cançó decideix com s'escriuen els acords transportats (Eb o D#).
-export function LyricsView({ lyrics, semitones, songKey = "" }: { lyrics: string; semitones: number; songKey?: string }) {
-  const key = keyOfLyrics(lyrics, songKey);
-  return (
-    <div className="lyrics-view">
-      {lyrics.split("\n").map((line, i) => {
-        const chunks = parseChordLine(line);
-        const anyChord = chunks.some((c) => c.chord);
-        if (!anyChord) return <div key={i} className="lyrics-line">{line || " "}</div>;
-        return (
-          <div key={i} className="lyrics-line lyrics-line-chords">
-            {chunks.map((c, j) => (
-              <span key={j} className="lyrics-chunk">
-                <span className="lyrics-chord">{c.chord ? transposeChord(c.chord, semitones, key) : " "}</span>
-                <span>{c.text || (c.chord ? " " : "")}</span>
-              </span>
-            ))}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
 
 const PAGE_SIZE = 6;
 

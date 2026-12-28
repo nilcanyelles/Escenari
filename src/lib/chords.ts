@@ -95,6 +95,14 @@ function moveNote(n: Note, semitones: number, key: SongKey | null): string {
   return writeNote({ step, acc }, n);
 }
 
+// El to de la cançó, pujat o baixat, escrit com l'original: «La m» pujat un to és «Si m».
+export function transposeKey(text: string, semitones: number): string {
+  const key = parseKey(text);
+  if (!key || mod(semitones, 12) === 0) return text;
+  const m = new RegExp(`^${ROOT}\\s*(?:bemoll?|sostingut|sostenido)?(.*)$`, "i").exec(text.trim());
+  return m ? moveNote({ ...readNote(m[1], m[2]), acc: key.acc }, semitones, key) + m[3] : text;
+}
+
 const moveChord = (c: Chord, semitones: number, key: SongKey | null) =>
   moveNote(c.root, semitones, key) + c.quality + (c.bass ? "/" + moveNote(c.bass, semitones, key) : "");
 
@@ -132,4 +140,24 @@ export function parseChordLine(line: string): LyricChunk[] {
 
 export function hasChords(lyrics: string): boolean {
   return /\[[^\]]+\]/.test(lyrics);
+}
+
+// Una línia, paraula per paraula: cada acord va damunt del tros de paraula que li toca. Així
+// la línia es parteix entre paraules, mai a mitja, i dos acords seguits no es toquen.
+// `null` és un espai entre paraules. Un acord `loose` té prou lloc fins al següent i pot
+// sobresortir de la seva paraula; els altres l'eixamplen.
+export type LyricWord = (LyricChunk & { loose?: boolean })[] | null;
+export function chordWords(line: string): LyricWord[] {
+  const out: LyricWord[] = [];
+  let word: NonNullable<LyricWord> = [];
+  const close = () => { if (word.length) out.push(word); word = []; };
+  parseChordLine(line).forEach(({ chord, text }, at, all) => {
+    const parts = text.split(/(\s+)/).filter(Boolean), own = chord ? { chord, loose: at === all.length - 1 || text.length >= chord.length + 2 } : { chord };
+    if (chord && (!parts.length || /^\s/.test(parts[0]))) word.push({ ...own, text: "" });
+    parts.forEach((part, i) => {
+      if (/^\s/.test(part)) { close(); out.push(null); } else word.push({ ...(i ? { chord: "" } : own), text: part });
+    });
+  });
+  close();
+  return out;
 }

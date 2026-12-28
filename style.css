@@ -3825,9 +3825,14 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
   overflow-x: auto;
 }
 .lyrics-line { min-height: 1.4em; white-space: pre-wrap; }
-.lyrics-line-chords { display: flex; flex-wrap: wrap; align-items: flex-end; margin-top: 4px; }
-.lyrics-chunk { display: inline-flex; flex-direction: column; white-space: pre; }
-.lyrics-chord { font-size: 0.78em; font-weight: 700; color: var(--accent-text); min-height: 1.2em; }
+/* Cada acord, damunt de la seva paraula: la línia es parteix entre paraules i dos acords seguits no es toquen. */
+.lyrics-line-chords { margin-top: 4px; }
+.lyrics-word, .lyrics-chunk { display: inline-flex; white-space: pre; }
+.lyrics-chunk { flex-direction: column; }
+.lyrics-chord { min-height: 1.2em; font-size: 0.78em; font-weight: 700; color: var(--accent-text); }
+.lyrics-chord { padding-right: 0.45em; }
+.lyrics-chord.loose { width: 0; padding: 0; }
+.lyrics-line-chords.bare .lyrics-chord + span { display: none; } /* només acords: sense el forat de la lletra */
 
 /* Fitxers */
 .file-list { display: flex; flex-direction: column; gap: 8px; }
