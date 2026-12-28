@@ -100,7 +100,7 @@ const PATHS = {
   "two-pages": <><rect x="2" y="4.500" width="9" height="15" rx="1.800" /><rect x="13" y="4.500" width="9" height="15" rx="1.800" /></>,
   tap: <><path d="M9 11.5V5.8a1.8 1.8 0 0 1 3.6 0V11l5 1a2.5 2.5 0 0 1 2 2.9l-.8 4a3 3 0 0 1-3 2.4H12a4 4 0 0 1-3.2-1.6L5 14.5a1.7 1.7 0 0 1 2.5-2.2z" /></>,
   lyrics: <><path d="M4 6h16" /><path d="M4 12h11" /><path d="M4 18h14" /></>,
-  score: <><path d="M14 2.5H6.500a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8z" /><path d="M14 2.500V8h5.500" /><path d="M10.500 17v-5l4-1v5" /><circle cx="9.200" cy="17" r="1.300" /><circle cx="13.200" cy="16" r="1.300" /></>,
+  score: <><path d="M14 2.5H6.500a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8z" /><path d="M14 2.500V8h5.500" /></>,
   // Un full amb una negra: totes les veus.
   "sheet-note": <><path d="M15.500 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6.500z" /><path d="M12.900 16.300V9.200" /><ellipse cx="10.700" cy="16.700" rx="2.300" ry="1.750" transform="rotate(-20 10.700 16.700)" fill="currentColor" strokeWidth="0.800" /></>,
   metronome: <><path d="M9 3h6l3.500 15.500a2 2 0 0 1-2 2.500h-9a2 2 0 0 1-2-2.500z" /><path d="M7.500 15.500h9" /><path d="M12 15.500l5-9" /></>,

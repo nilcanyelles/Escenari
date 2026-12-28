@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { cameBack } from "@/lib/stage-return";
 import BackLink from "@/components/BackLink";
 import type { Band } from "@/lib/types";
 import type { Rider, Setlist } from "@/lib/material-types";
@@ -16,6 +17,7 @@ export default function ArtistMaterialView({ band, riders, setlists, songs, canR
   canSetlists: boolean;
 }) {
   const [tab, setTab] = useState<"riders" | "setlists">(canRiders ? "riders" : "setlists");
+  useEffect(() => { if (canSetlists && setlists.some((s) => s.id === cameBack()?.id)) setTab("setlists"); /* es torna del mode escenari */ }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>

@@ -145,7 +145,7 @@ export default function PrintScoresModal({ bandId, title, songs, librarySongs, o
           <button type="button" className="me-round" aria-label="Tanca" title="Tanca" onClick={onClose}><Icon name="x" size={21} /></button>
         </header>
         {candidates.length === 0 ? (
-          <p className="me-empty"><Icon name="file" size={30} />Cap d&apos;aquestes cançons té partitures penjades</p>
+          <p className="me-empty"><Icon name="score" size={30} />Cap d&apos;aquestes cançons té partitures penjades</p>
         ) : (
           <>
             <div className="pr-body">
@@ -189,7 +189,7 @@ export default function PrintScoresModal({ bandId, title, songs, librarySongs, o
                             <b>{c.title}</b>
                             <small>{c.tags.map((t) => { const tc = tagColors(t); return <span key={t} className="me-tag" style={{ background: tc.bg, color: tc.color }}>{t}</span>; })}</small>
                           </span>
-                          {n > 0 && <span className="pr-n" title={n === 1 ? "1 partitura" : `${n} partitures`}><Icon name="file" size={15} />{n}</span>}
+                          {n > 0 && <span className="pr-n" title={n === 1 ? "1 partitura" : `${n} partitures`}><Icon name="score" size={15} />{n}</span>}
                           <i className="pr-check">{on && <Icon name="check" size={16} />}</i>
                         </button>
                       </li>

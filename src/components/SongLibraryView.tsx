@@ -2,7 +2,7 @@
 
 import Icon from "@/components/Icon";
 import BandLogo from "@/components/BandLogo";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import type { Song } from "@/lib/songs";
 import type { Setlist } from "@/lib/material-types";
@@ -11,6 +11,7 @@ import { bandPhotoDataUri, tagColors, uniqueTags } from "@/lib/tags";
 import { saveSongAction, deleteSongAction } from "@/app/(app)/grup/songs-actions";
 import { deleteSetlistAction } from "@/app/(app)/grup/material-actions";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { cameBack, markStage, useStageReturn } from "@/lib/stage-return";
 import PrintScoresModal from "@/components/PrintScoresModal";
 import SetlistEditor from "@/components/SetlistEditor";
 import RowMenu, { type RowMenuItem } from "@/components/RowMenu";
@@ -22,14 +23,6 @@ type BandOpt = { id: string; name: string; color1: string; logo: string; canEdit
 
 const MINE = "__mine__";
 
-function ScoreIcon() {
-  return (
-    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-      <polyline points="14 2 14 8 20 8"></polyline>
-    </svg>
-  );
-}
 function WaveformIcon() {
   return (
     <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
@@ -76,6 +69,16 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
   const [editingSetlist, setEditingSetlist] = useState<{ setlist: Setlist | null; band: { id: string; name: string; color1: string; logo: string } | null } | null>(null);
   const [deleteSetlistTarget, setDeleteSetlistTarget] = useState<SetlistItem | null>(null);
   const [deletingSetlist, setDeletingSetlist] = useState(false);
+
+  // En tornar del mode escenari: la mateixa llista, amb els mateixos filtres.
+  const openStage = (to: string, id = "") => router.push(markStage(to, id, { keep: { view, search, filter } }));
+  useEffect(() => {
+    const r = cameBack(), k = r?.keep;
+    if (k?.view === "setlists" || setlistItems.some((it) => it.setlist.id === r?.id)) setView("setlists");
+    if (k) { setSearch(k.search || ""); setFilter(k.filter || ""); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useStageReturn();
 
   const allTags = useMemo(() => uniqueTags(items.map((it) => it.song)), [items]);
 
@@ -154,8 +157,8 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
     setSelected((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   }
   function openSelection() {
-    if (selectedItems.length === 1) router.push(`/escenari-mode/song/${selectedItems[0].song.id}`);
-    else router.push(`/escenari-mode/multi?ids=${selectedItems.map((x) => x.song.id).join(",")}`);
+    if (selectedItems.length === 1) openStage(`/escenari-mode/song/${selectedItems[0].song.id}`, selectedItems[0].song.id);
+    else openStage(`/escenari-mode/multi?ids=${selectedItems.map((x) => x.song.id).join(",")}`, selectedItems[0].song.id);
   }
   function songMenu(it: LibraryItem): RowMenuItem[] {
     return it.canEdit ? [
@@ -280,8 +283,8 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
             const isSelected = selected.has(s.id);
             return (
               <div
-                key={s.id} className={"sp-row clickable" + (isSelected ? " lib-row-selected" : "")}
-                onClick={() => (touch && !choosing ? router.push(`/escenari-mode/song/${s.id}`) : toggle(s.id))}
+                key={s.id} data-stage={s.id} className={"sp-row clickable" + (isSelected ? " lib-row-selected" : "")}
+                onClick={() => (touch && !choosing ? openStage(`/escenari-mode/song/${s.id}`, s.id) : toggle(s.id))}
               >
                 <span className="sp-idx">
                   <span className={"lib-select-check" + (isSelected ? " on" : "")}>{isSelected ? "✓" : choosing ? "" : i + 1}</span>
@@ -341,7 +344,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
                   </span>
                   <span className="sp-artist">
                     {s.artist || bandName}
-                    {scoreCount > 0 && <span className="sp-file-count" title="Partitures"><ScoreIcon />{scoreCount}</span>}
+                    {scoreCount > 0 && <span className="sp-file-count" title="Partitures"><Icon name="score" size={12} />{scoreCount}</span>}
                     {audioCount > 0 && <span className="sp-file-count" title="Àudios"><WaveformIcon />{audioCount}</span>}
                   </span>
                 </span>
@@ -354,7 +357,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
                   <button
                     type="button" className="sp-play"
                     title={isSelected && selectedItems.length > 1 ? "Obre el mode escenari de la sel·lecció" : "Obre el mode escenari"}
-                    onClick={() => (isSelected && selectedItems.length > 1 ? openSelection() : router.push(`/escenari-mode/song/${s.id}`))}
+                    onClick={() => (isSelected && selectedItems.length > 1 ? openSelection() : openStage(`/escenari-mode/song/${s.id}`, s.id))}
                   >
                     <Icon name="play" />
                   </button>
@@ -398,7 +401,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
             const expanded = expandedSetlistId === sl.id;
             return (
               <Fragment key={sl.id}>
-                <div className="sp-row clickable" onClick={() => router.push(`/escenari-mode/${sl.id}`)}>
+                <div data-stage={sl.id} className="sp-row clickable" onClick={() => openStage(`/escenari-mode/${sl.id}`, sl.id)}>
                   <span className="sp-idx"><span className="sp-num">{i + 1}</span></span>
                   {sl.coverUrl || bandLogo ? (
                     <BandLogo className="sp-cover sp-cover-img" cover={sl.coverUrl} src={bandLogo} alt="" loading="lazy" />

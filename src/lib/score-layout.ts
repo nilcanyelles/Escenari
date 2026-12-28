@@ -75,7 +75,8 @@ export function lookOf(score: Score, at: Pick<Spot, "turn" | "zoom" | "stacked">
   const { kind, w: width, middle, over } = at.stacked && base.kind === "one" ? { ...base, kind: "strip" as const, middle: true, over: false } : base;
   const turn = kind === "strip" ? 0 : clamp(at.turn, 0, lastTurn(score, kind));
   const which = kind === "strip" ? pages.map((_, i) => i) : kind === "one" ? [turn] : [turn, turn + 1].filter((i) => i < pages.length);
-  const w = width * at.zoom, size = which.map((p) => ({ p, w, h: (w * pages[p].h) / pages[p].w }));
+  // Les dues pàgines es veuen sempre senceres: no s'amplien.
+  const w = kind === "two" ? width : width * at.zoom, size = which.map((p) => ({ p, w, h: (w * pages[p].h) / pages[p].w }));
   const column = kind === "strip" || over, gap = kind === "strip" ? (middle ? 14 : 7) : AIR;
   if (!column) {
     const total = size.reduce((n, b) => n + b.w, gap * (size.length - 1)), high = Math.max(...size.map((b) => b.h));
@@ -153,7 +154,7 @@ function edgeOf(score: Score, look: Look, b: Box, dir: 1 | -1): number {
 
 // Entrar a la partitura pel començament o, venint de la cançó següent, pel final.
 export function enter(score: Score, zoom = 1, dir: 1 | -1 = 1): Spot {
-  const at = { ...START, zoom: Math.max(zoom, minZoom(score)) }, first = lookOf(score, at);
+  const at = { ...START, zoom: plan(score).kind === "two" ? 1 : Math.max(zoom, minZoom(score)) }, first = lookOf(score, at);
   if (!first.boxes.length) return at;
   if (dir > 0) return limit(first, score.screen, { ...at, x: across(first.boxes[0], score.screen, 0), y: edgeOf(score, first, first.boxes[0], 1) });
   const turn = lastTurn(score, first.kind), look = lookOf(score, { ...at, turn }), b = look.boxes[look.boxes.length - 1];
@@ -254,7 +255,9 @@ export function resettle(before: Score, at: Spot, after: Score, zoom = sameZoom(
   const first = at.clean ? firstWhole(before, at) : undefined, p = Math.min(first ? first.p : readingAt(before, at, false), after.pages.length - 1), g = boxAt(look, p);
   const start = fits(g, s) ? !inColumn(look.boxes) || Math.abs(at.y - middleOf(g, s)) < 14 : Math.abs(at.y - edgeOf(before, look, g, 1)) < 14;
   const middle = (at.y + s.h / 2 - g.y) / g.h;
-  const kind = lookOf(after, { ...at, zoom }).kind, turn = kind === "strip" ? 0 : kind === "two" ? p - (p % 2) : p;
+  const kind = lookOf(after, { ...at, zoom }).kind;
+  if (kind === "two") zoom = 1;
+  const turn = kind === "strip" ? 0 : kind === "two" ? p - (p % 2) : p;
   const next = { ...at, zoom, turn, reading: p, clean: at.clean && (!!first || start) }, now = lookOf(after, next), b = boxAt(now, p), H = after.screen.h;
   const lines = linesIn(after, now.boxes), same = first && lines.filter((l) => l.p === first.p && l.k <= first.k + 0.001).pop();
   const y = fits(b, after.screen) && (start || next.clean) ? middleOf(b, after.screen)
@@ -265,24 +268,43 @@ export function resettle(before: Score, at: Spot, after: Score, zoom = sameZoom(
 // Qui la tenia sencera la continua tenint sencera, encara que canviï la pantalla.
 const sameZoom = (before: Score, { zoom }: Spot, after: Score) => (zoom < 1 && zoom < minZoom(before) * 1.01 ? minZoom(after) : Math.max(zoom, minZoom(after)));
 
+// Ampliar les dues pàgines és passar a veure'n una. La mida d'una pàgina i la de dues no es
+// mesuren igual: `onePageZoom` diu quina tenen ara, comptada com si se'n veiés una.
+const alone = (score: Score): Score => ({ ...score, format: 1 });
+export const onePageZoom = (score: Score) => plan(score).w / plan(alone(score)).w;
+export function forZoom(score: Score, at: Spot, zoom: number): Score {
+  return zoom > 1.04 && lookOf(score, at).kind === "two" ? alone(score) : score;
+}
 // Ampliar amb els dits: sota (x, y) de la pantalla hi continua havent el mateix punt de la música.
 export function zoomAt(score: Score, at: Spot, zoom: number, x: number, y: number, toX = x, toY = y): Spot {
-  const s = score.screen, look = lookOf(score, at), z = roundZoom(score, zoom);
+  const s = score.screen, look = lookOf(score, at), after = forZoom(score, at, zoom), single = after !== score;
+  if (look.kind === "two" && !single) return at;
+  const z = roundZoom(after, single ? zoom * onePageZoom(score) : zoom);
   const g = look.boxes.find((b) => y + at.y <= b.y + b.h && x + at.x <= b.x + b.w) || look.boxes[look.boxes.length - 1];
   if (!g) return at;
-  const fx = (x + at.x - g.x) / g.w, fy = (y + at.y - g.y) / g.h, next = { ...at, zoom: z, clean: false, reading: g.p }, now = lookOf(score, next), b = boxAt(now, g.p);
+  const fx = (x + at.x - g.x) / g.w, fy = (y + at.y - g.y) / g.h, next = { ...at, zoom: z, clean: false, reading: g.p, turn: single ? turnFor(after, g.p) : at.turn }, now = lookOf(after, next), b = boxAt(now, g.p);
   const out = limit(now, s, { ...next, x: b.x + fx * b.w - toX, y: b.y + fy * b.h - toY });
   return z <= 1 && now.kind === "strip" && fits(b, s) ? limit(now, s, { ...out, clean: true, y: middleOf(b, s) }) : out;
 }
+const turnFor = (score: Score, p: number) => (plan(score).kind === "strip" ? 0 : p);
 // Ampliar amb els botons: es queda al mateix pentagrama i, de costat, al mateix punt.
-export function zoomStep(score: Score, at: Spot, zoom: number): Spot {
-  const s = score.screen, look = lookOf(score, at), g = boxAt(look, at.reading), z = roundZoom(score, zoom);
+export function zoomStep(score: Score, at: Spot, zoom: number, after = score): Spot {
+  const s = score.screen, look = lookOf(score, at), g = boxAt(look, at.reading), z = roundZoom(after, zoom);
   if (!g) return at;
-  const k = isWide(look, s) ? (at.x + s.w / 2 - g.x) / g.w : 0.5, next = resettle(score, at, score, z), now = lookOf(score, next), b = boxAt(now, next.reading);
+  const k = isWide(look, s) ? (at.x + s.w / 2 - g.x) / g.w : 0.5, next = resettle(score, at, after, z), now = lookOf(after, next), b = boxAt(now, next.reading);
   return limit(now, s, { ...next, x: b.w <= s.w + 2 ? across(b, s, 0) : clamp(b.x + k * b.w - s.w / 2, b.x, b.x + b.w - s.w) });
 }
 // Els botons van de 5 en 5: des de 112 %, a 115 o a 110.
 export const zoomNotch = (z: number, dir: 1 | -1) => (dir > 0 ? Math.floor(z * 20 + 0.05) + 1 : Math.ceil(z * 20 - 0.05) - 1) / 20;
+// El que fan els botons: +, − i la mida justa (0). Amb dues pàgines, ampliar en deixa una.
+export function zoomPress(score: Score, at: Spot, dir: 1 | -1 | 0): { score: Score; at: Spot } {
+  const two = lookOf(score, at).kind === "two";
+  if (two && dir < 0) return { score, at };
+  const after = two ? alone(score) : score, now = two ? onePageZoom(score) : at.zoom;
+  let z = dir ? zoomNotch(now, dir) : 1;
+  while (dir > 0 && z < minZoom(after) * 1.04) z = zoomNotch(z, 1); // de sencera, un pas que es noti
+  return { score: after, at: zoomStep(score, at, z, after) };
+}
 function roundZoom(score: Score, z: number): number {
   const min = minZoom(score);
   return z < min * 1.04 ? min : Math.abs(z - 1) < 0.04 ? 1 : Math.min(MAX_ZOOM, z);

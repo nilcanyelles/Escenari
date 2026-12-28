@@ -151,7 +151,7 @@ test("els botons d'ampliar van de 5 en 5, amunt i avall", () => {
   assert.deepEqual(tens(1, 1, 5), [105, 110, 115, 120, 125]);
   assert.deepEqual(tens(1.25, -1, 5), [120, 115, 110, 105, 100]);
   assert.deepEqual([M.zoomNotch(1.12, 1), M.zoomNotch(1.12, -1)], [1.15, 1.1]);
-  const sc = score(SCORES["tres pàgines"], "ordinador"), up = M.zoomStep(sc, M.enter(sc), 1.05);
+  const sc = score(SCORES["tres pàgines"], "ordinador", 1), up = M.zoomStep(sc, M.enter(sc), 1.05);
   assert.equal(up.zoom, 1.05);
   assert.equal(M.zoomStep(sc, up, 1).zoom, 1);
 });
@@ -170,4 +170,31 @@ test("el scroll, amb dues pàgines, llegeix una, l'altra, passa de full i s'atur
   while (at) { read.push([at.turn, at.reading]); at = M.readOn(sc, at); }
   assert.deepEqual(read, [[0, 0], [0, 1], [2, 2]]);
   assert.equal(M.readShare(sc, M.enter(sc), 0), 0);
+});
+test("dues pàgines es veuen sempre senceres, i ampliar-les en deixa una", () => {
+  const pages = SCORES["tres pàgines"];
+  for (const screen of ["ordinador", "tauleta girada"]) {
+    const sc = score(pages, screen, 2), at = M.enter(sc, 1.7), look = M.lookOf(sc, at), left = look.boxes[0], right = look.boxes[1];
+    assert.deepEqual([look.kind, at.zoom], ["two", 1]);
+    assert.ok(look.width <= sc.screen.w + 1 && look.height <= sc.screen.h + 1);
+    assert.equal(M.zoomAt(sc, at, 0.6, 300, 300), at); // reduir-les no fa res
+    // Amb els dits: sota el dit, el mateix punt de la mateixa pàgina, i a la mida del gest.
+    const x = right.x + right.w / 2, y = right.y + right.h * 0.4, big = M.zoomAt(sc, at, 1.6, x, y), one = M.forZoom(sc, at, 1.6), box = M.lookOf(one, big).boxes.find((b) => b.p === 1);
+    assert.equal(one.format, 1);
+    assert.equal(big.reading, 1);
+    assert.ok(Math.abs(box.w - right.w * 1.6) < 1, `${box.w} ${right.w}`);
+    assert.ok(Math.abs((big.y + y - box.y) / box.h - 0.4) < 0.01);
+    // Amb el botó: una pàgina, més gran que abans; i el − no fa res.
+    const plus = M.zoomPress(sc, at, 1);
+    assert.equal(plus.score.format, 1);
+    assert.ok(M.lookOf(plus.score, plus.at).boxes[0].w > left.w * 1.02);
+    assert.equal(M.zoomPress(sc, at, -1).at, at);
+  }
+});
+test("de la pàgina sencera, el botó + sempre amplia", () => {
+  for (const screen of Object.keys(SCREENS)) for (const pages of Object.values(SCORES)) {
+    const sc = score(pages, screen, 1), at = M.enter(sc, 0);
+    assert.equal(at.zoom, M.minZoom(sc));
+    assert.ok(M.zoomPress(sc, at, 1).at.zoom > at.zoom, screen);
+  }
 });

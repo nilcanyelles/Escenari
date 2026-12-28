@@ -4287,22 +4287,11 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .stg-tracks button[aria-pressed="true"] { background: oklch(0.68 0.19 290 / 0.3); color: var(--accent-text); }
 .stg-tracks .mute[aria-pressed="true"] { background: oklch(0.68 0.18 25 / 0.2); color: var(--red); }
 
-/* La llista de cançons: una targeta sota el títol al mòbil dret, un tauler al costat amb lloc. */
+/* La llista de cançons. */
 .stg-list { position: absolute; z-index: 6; inset: 0; overflow: hidden auto; overscroll-behavior: contain; padding-bottom: env(safe-area-inset-bottom); background: var(--bg-modal); animation: stg-slide 0.2s ease-out; }
 @keyframes stg-slide { from { transform: translateX(-100%); } }
-@media (min-width: 700px) { .stg-list { right: auto; width: 390px; box-shadow: 10px 0 40px oklch(0 0 0 / 0.4); } }
-@media (max-width: 699px) {
-  .stg-list { inset: calc(66px + env(safe-area-inset-top)) 10px auto; max-height: min(58%, 100% - 76px); padding-bottom: 0; border-radius: 18px; box-shadow: 0 10px 40px oklch(0 0 0 / 0.45), 0 0 0 1px var(--border); animation: sv-fade 0.14s ease-out; }
-  .stg-list header { padding: 6px 4px 6px 14px !important; }
-  .stg-list h2 { font-size: 15.5px !important; }
-  .stg-list header p { font-size: 12.5px !important; }
-  .stg-list .stg-songs { padding: 4px; }
-  .stg-list .stg-song { gap: 9px; min-height: 44px; padding: 5px 2px; }
-  .stg-list .stg-num { width: 22px; font-size: 13.5px; }
-  .stg-list .stg-name b { font-size: 14.5px; }
-  .stg-list .stg-name small, .stg-list .stg-dur { font-size: 12.5px; }
-  .stg-list .stg-star { width: 44px; height: 44px; }
-}
+/* Al mòbil, també girat, ocupa tota la pantalla; als aparells grans, una columna al costat. */
+@media (min-width: 700px) and (min-height: 500px) { .stg-list { right: auto; width: 390px; box-shadow: 10px 0 40px oklch(0 0 0 / 0.4); } }
 .stg-list header { position: sticky; z-index: 2; top: 0; display: flex; align-items: center; gap: 10px; padding: max(10px, env(safe-area-inset-top)) 8px 10px 18px; background: var(--bg-modal); box-shadow: 0 1px 0 var(--border); }
 .stg-list header div { flex: 1; min-width: 0; }
 .stg-list h2 { margin: 0; font-size: 18px; line-height: 1.2; overflow-wrap: anywhere; }
@@ -9451,13 +9440,26 @@ button.gs-tag { position: relative; pointer-events: auto; cursor: pointer; }
 .gs-doc > .gs-t { flex: 1 1 0; }
 .gs-doc > .gs-btn { width: 40px; height: 40px; }
 .gs-doc > .gs-btn svg { width: 18px; height: 18px; }
-.gs-setlist { flex-wrap: nowrap; }
-.gs-setlist .gs-t b { gap: 0; }
-.gs-setlist .gs-t b > span { margin-right: 6px; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
-.gs-setlist .gs-ghost { position: relative; flex: none; pointer-events: auto; }
-.gs-setlist b .gs-ghost { width: 32px; height: 28px; }
-.gs-setlist .gs-ghost::after { content: ""; position: absolute; inset: -8px 0; } /* es toca també pel voltant */
-.gs-setlist .gs-acts { margin: 0 -6px 0 -4px; }
+/* La setlist: el nom, al mig de tot el PDF i imprimir, i a la dreta l'escenari i els tres punts. */
+.gs-setlist { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto minmax(0, 1fr) 38px; }
+.gs-setlist .gs-t b { display: block; overflow-wrap: anywhere; }
+.gs-mid, .gs-end { display: flex; align-items: center; }
+.gs-mid { gap: 8px; }
+.gs-end { grid-column: 4 / -1; justify-content: flex-end; gap: 4px; margin-right: -6px; }
+.gs-setlist .gs-end .gs-btn { width: 40px; height: 40px; }
+.gs-setlist .gs-end .gs-btn svg { width: 18px; height: 18px; }
+.gs-setlist :is(.gs-ghost, .gs-btn) { pointer-events: auto; }
+.gs-end .gs-acts { margin: 0; }
+.gs-end .gs-ghost { height: 44px; }
+.gs-setlist .gs-cover { width: 38px; height: 38px; }
+.gs-mid .gs-ghost { width: 46px; height: 46px; color: var(--text-dim); }
+.gs-mid .gs-ghost svg { width: 23px; height: 23px; }
+@media (max-width: 640px) {
+  .gs-setlist { grid-template-columns: auto minmax(0, 1fr) auto auto; column-gap: 8px; }
+  .gs-end { grid-column: auto; }
+  .gs-mid { gap: 0; }
+  .gs-mid .gs-ghost { width: 40px; }
+}
 .gs-tools { flex-basis: 100%; display: flex; gap: 8px; pointer-events: none; }
 .gs-tools > * { pointer-events: auto; }
 .gs-tools > .danger { margin-left: auto; }
