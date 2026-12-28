@@ -218,7 +218,7 @@ export function readingAt(score: Score, at: Spot, byHand: boolean): number {
   return g.p;
 }
 
-// Els pentagrames que quedarien a mitges no es veuen: surten sencers al pas següent.
+// Els pentagrames que quedarien a mitges es veuen translúcids: surten sencers al pas següent.
 export function coversAt(score: Score, at: Spot): Cover[] {
   if (!at.clean) return [];
   const { h: H } = score.screen, look = lookOf(score, at), lines = linesIn(score, look.boxes);
