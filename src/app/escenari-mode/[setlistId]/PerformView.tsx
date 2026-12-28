@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import BackLink from "@/components/BackLink";
 import { LyricsView } from "@/components/SongsPanel";
+import { keyPitch } from "@/lib/chords";
 import { instrumentIconFor, sortInstrumentInstances, tagColors } from "@/lib/tags";
 import PdfViewer from "@/components/PdfViewer";
 import { setSetlistHighlightsAction } from "@/app/(app)/concerts/actions";
@@ -124,12 +125,6 @@ type TrackMix = { name: string; volume: number; muted: boolean; solo: boolean };
 
 // Nivells de velocitat de l'autoscroll, en píxels per segon.
 const SCROLL_SPEEDS = [2, 3, 4, 5, 7, 9, 12, 16, 21, 27, 34, 42];
-
-const NOTE_FREQ: Record<string, number> = {
-  C: 261.63, "C#": 277.18, Db: 277.18, D: 293.66, "D#": 311.13, Eb: 311.13,
-  E: 329.63, F: 349.23, "F#": 369.99, Gb: 369.99, G: 392.0, "G#": 415.3,
-  Ab: 415.3, A: 440.0, "A#": 466.16, Bb: 466.16, B: 493.88,
-};
 
 function fmtTime(secs: number): string {
   if (!isFinite(secs) || secs < 0) secs = 0;
@@ -641,9 +636,9 @@ export default function PerformView({
   // ---- To inicial ----
   function playPitch() {
     if (!song?.key) return;
-    const root = song.key.match(/^[A-G][b#]?/)?.[0];
-    const freq = root ? NOTE_FREQ[root] : null;
-    if (!freq) return;
+    const pc = keyPitch(song.key);
+    if (pc === null) return;
+    const freq = 440 * 2 ** ((pc - 9) / 12); // del Do central al Si de sobre
     const ac = ctx();
     const osc = ac.createOscillator();
     const gain = ac.createGain();
@@ -880,7 +875,7 @@ export default function PerformView({
             </div>
           </div>
         )}
-        {song!.lyrics.trim() && <LyricsView lyrics={song!.lyrics} semitones={semitones} />}
+        {song!.lyrics.trim() && <LyricsView lyrics={song!.lyrics} semitones={semitones} songKey={song!.key} />}
         <div style={{ height: "45vh" }}></div>
       </div>
 
