@@ -37,7 +37,15 @@ function seen(sc, at) {
     if (b - a <= 1.5 || Math.min(g.x + g.w, at.x + sc.screen.w) - Math.max(g.x, at.x) < Math.min(g.w, sc.screen.w) * 0.9) continue;
     const hidden = covers.filter((c) => c.p === l.p).reduce((n, c) => n + Math.max(0, Math.min(b, g.y + c.top + c.height) - Math.max(a, g.y + c.top)), 0);
     if (hidden > b - a - 3) continue;
-    (music >= at.y - 2 && l.b <= at.y + H + 2 && hidden < 2 ? whole : cut).push(`${l.p}.${l.k}`);
+    if (music >= at.y - 2 && l.b <= at.y + H + 2 && hidden < 2) { whole.push(`${l.p}.${l.k}`); continue; }
+    // D'un sistema en pot faltar un pentagrama, si és l'únic i no se'n veu cap tros.
+    const staves = (Number.isInteger(l.k) && sc.pages[l.p].lines[l.k].staves) || [], states = staves.map(([p, q]) => {
+      const from = g.y + p * g.h, to = g.y + q * g.h, all = to - from;
+      const open = Math.min(to, at.y + H) - Math.max(from, at.y) - covers.filter((c) => c.p === l.p).reduce((n, c) => n + Math.max(0, Math.min(to, at.y + H, g.y + c.top + c.height) - Math.max(from, at.y, g.y + c.top)), 0);
+      return open > all - 3 ? "sencer" : open < 3 ? "amagat" : "tallat";
+    });
+    if (states.length > 1 && !states.includes("tallat") && states.filter((x) => x === "amagat").length === 1) continue;
+    cut.push(`${l.p}.${l.k}`);
   }
   return { whole, cut };
 }
@@ -48,7 +56,7 @@ function walk(sc, zoom, dir) {
 }
 
 test("endavant i enrere, en totes les mides: ni tallats, ni saltats, ni encallats", () => {
-  for (const [name, pages] of Object.entries(SCORES)) for (const screen of Object.keys(SCREENS)) for (const format of [0, 1, 2]) for (const zoom of [1, 1.3, 1.8, 2.7]) for (const dir of [1, -1]) {
+  for (const [name, pages] of Object.entries(SCORES)) for (const screen of Object.keys(SCREENS)) for (const format of [0, 1, 2]) for (const zoom of [0.1, 0.7, 1, 1.3, 1.8, 2.7]) for (const dir of [1, -1]) {
     const sc = score(pages, screen, format), where = `${name}, ${screen}, format ${format}, ×${zoom}, ${dir > 0 ? "endavant" : "enrere"}`, all = new Set(), had = new Set();
     // Les línies que hi ha, tal com surten a aquesta mida (un sistema massa alt va per pentagrames).
     walk(sc, zoom, 1).forEach((at) => M.linesIn(sc, M.lookOf(sc, at).boxes).forEach((l) => { if (l.b - l.a <= sc.screen.h - 2) all.add(`${l.p}.${l.k}`); }));
@@ -60,6 +68,30 @@ test("endavant i enrere, en totes les mides: ni tallats, ni saltats, ni encallat
     });
     assert.deepEqual([...all].filter((x) => !had.has(x)), [], `${where}: saltat`);
   }
+});
+
+test("en passar, els sistemes queden centrats i cap que hi cabria sencer no queda amagat", () => {
+  let steps = 0;
+  for (const [name, pages] of Object.entries(SCORES)) for (const screen of Object.keys(SCREENS)) for (const format of [0, 1]) for (const zoom of [1, 1.3, 1.8]) for (const dir of [1, -1]) {
+    const sc = score(pages, screen, format), H = sc.screen.h;
+    walk(sc, zoom, dir).slice(1).forEach((at, i) => {
+      const look = M.lookOf(sc, at), lines = M.linesIn(sc, look.boxes), { whole } = seen(sc, at);
+      if (look.boxes.length > 1 && look.boxes[1].y < look.boxes[0].y + look.boxes[0].h || look.boxes.some((b) => b.h <= H + 2)) return;
+      const first = lines.findIndex((l) => `${l.p}.${l.k}` === whole[0]), last = first + whole.length - 1, where = `${name}, ${screen}, format ${format}, ×${zoom}, ${dir}, pas ${i + 1}`;
+      if (first > 0) assert.ok(lines[last].b - lines[first - 1].a > H - 3, `${where}: el de dalt hi cabia`);
+      if (last < lines.length - 1) assert.ok(lines[last + 1].b - lines[first].a > H - 3, `${where}: el de baix hi cabia`);
+      const y = (lines[first].a + lines[last].b - H) / 2;
+      assert.ok(Math.abs(at.y - Math.max(0, Math.min(y, look.height - H))) < 6, `${where}: descentrat`);
+      steps++;
+    });
+  }
+  assert.ok(steps > 100);
+  // Cinc sistemes i tres a la vista: en avançar es repeteix el tercer, sencer, amb els dos que falten.
+  const five = score([page(5, { staves: 3, end: 0.93 })], "ordinador", 1), zoom = 800 / (M.lookOf(five, M.START).boxes[0].h * 0.6);
+  const [one, two, more] = walk(five, zoom, 1);
+  assert.deepEqual(seen(five, one).whole, ["0.0", "0.1", "0.2"]);
+  assert.deepEqual(seen(five, two).whole, ["0.2", "0.3", "0.4"]);
+  assert.equal(more, undefined);
 });
 
 test("al mòbil dret, les pàgines van una sota l'altra i cada pas en porta una de centrada", () => {
@@ -100,6 +132,28 @@ test("ampliant amb els dits, el punt de sota els dits no es mou; amb els botons,
   assert.equal(M.zoomAt(sc, at, 9, 10, 10).zoom, M.MAX_ZOOM);
   const two = score(SCORES["tres pàgines"], "ordinador"), back = M.step(two, M.step(two, M.enter(two), 1), -1);
   assert.equal([1.25, 1.5, 1.9].reduce((s, z) => M.zoomStep(two, s, z), back).reading, 0);
+});
+
+test("es pot allunyar fins a veure la pàgina sencera, i en girar l'aparell continua sencera", () => {
+  const pages = SCORES["tres pàgines"], turned = score(pages, "mòbil girat"), whole = M.zoomAt(turned, M.enter(turned), 0.05, 400, 200);
+  const box = (sc, at) => M.lookOf(sc, at).boxes[0];
+  assert.equal(whole.zoom, M.minZoom(turned));
+  assert.ok(box(turned, whole).h <= 390 && box(turned, whole).h > 385);
+  assert.deepEqual(walk(turned, whole.zoom, 1).map((s) => s.reading), [0, 1, 2]); // cada pas, una pàgina
+  const upright = score(pages, "mòbil dret"), back = M.resettle(turned, whole, upright);
+  assert.equal(back.zoom, 1); // dret ja hi cap sencera
+  assert.equal(M.enter(upright, whole.zoom).zoom, 1);
+  assert.equal(M.zoomAt(turned, whole, 0.98, 400, 200).zoom, 1);
+});
+
+test("els botons d'ampliar van de 5 en 5, amunt i avall", () => {
+  const tens = (z, dir, n) => Array.from({ length: n }, () => Math.round((z = M.zoomNotch(z, dir)) * 100));
+  assert.deepEqual(tens(1, 1, 5), [105, 110, 115, 120, 125]);
+  assert.deepEqual(tens(1.25, -1, 5), [120, 115, 110, 105, 100]);
+  assert.deepEqual([M.zoomNotch(1.12, 1), M.zoomNotch(1.12, -1)], [1.15, 1.1]);
+  const sc = score(SCORES["tres pàgines"], "ordinador"), up = M.zoomStep(sc, M.enter(sc), 1.05);
+  assert.equal(up.zoom, 1.05);
+  assert.equal(M.zoomStep(sc, up, 1).zoom, 1);
 });
 
 test("sense saber on són els pentagrames, avança a trossos fins al final i no tapa res", () => {

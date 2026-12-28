@@ -4242,7 +4242,28 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .stg-player p { display: flex; justify-content: space-between; gap: 8px; margin: -1px 0 0; color: var(--text-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .stg-play { flex: none; width: 56px; height: 56px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--accent); color: #fff; }
 .stg-spin { width: 22px; height: 22px; border-radius: 50%; border: 3px solid oklch(1 0 0 / 0.35); border-top-color: #fff; animation: performAudioSpin 0.8s linear infinite; }
-.stg-tracks { display: grid; gap: 8px; }
+.stg-tracks { display: grid; gap: 6px; }
+/* L'àudio cap tot a la vista: els canals sota els controls o, amb la pantalla ampla o baixa,
+   al costat. Si n'hi ha molts, només llisquen els canals. */
+.stg-panel.is-audio { display: flex; flex-direction: column; max-height: calc(100% - 152px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); padding: 12px 14px; }
+.is-audio .stg-mix, .is-audio .stg-chans { display: flex; flex-direction: column; min-height: 0; }
+.is-audio .stg-chans { flex: 0 1 auto; }
+.is-audio .stg-knobs { flex: none; }
+.is-audio h2 { margin-bottom: 6px; }
+.is-audio .stg-row { min-height: 44px; margin-top: 2px; }
+.is-audio .stg-more { flex: none; min-height: 44px; }
+.is-audio .stg-tracks { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+@media (min-width: 700px), (max-height: 480px) {
+  .stg-panel.is-audio:has(.open) { --wide: min(760px, 100% - 20px); }
+  .is-audio .stg-mix.open { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 22px; }
+  .is-audio .open .stg-knobs { min-height: 0; padding-right: 4px; overflow: hidden auto; }
+}
+@media (max-height: 700px) {
+  .is-audio .stg-row, .is-audio .stg-more { min-height: 40px; }
+  .is-audio .stg-step button { height: 40px; }
+  .is-audio .stg-tracks { gap: 4px; }
+  .is-audio .stg-tracks :is(button, .stg-field) { height: 40px; min-height: 0; }
+}
 .stg-tracks > div { display: grid; grid-template-columns: minmax(0, 1fr) 42px 42px minmax(60px, 0.9fr); gap: 6px; align-items: center; }
 .stg-field { width: 100%; min-width: 0; min-height: 42px; padding: 6px 10px; border: 1px solid var(--border-input); border-radius: 11px; background: transparent; color: var(--text); font: inherit; font-size: 16px; }
 .stg-tracks .quiet .stg-field { color: var(--text-ghost); }
@@ -4250,14 +4271,25 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .stg-tracks button[aria-pressed="true"] { background: oklch(0.68 0.19 290 / 0.3); color: var(--accent-text); }
 .stg-tracks .mute[aria-pressed="true"] { background: oklch(0.68 0.18 25 / 0.2); color: var(--red); }
 
-/* La llista de cançons: tota la pantalla al mòbil, un tauler al costat amb lloc. */
-.stg-list { position: absolute; z-index: 6; inset: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: env(safe-area-inset-bottom); background: var(--bg-modal); animation: stg-slide 0.2s ease-out; }
+/* La llista de cançons: una targeta sota el títol al mòbil dret, un tauler al costat amb lloc. */
+.stg-list { position: absolute; z-index: 6; inset: 0; overflow: hidden auto; overscroll-behavior: contain; padding-bottom: env(safe-area-inset-bottom); background: var(--bg-modal); animation: stg-slide 0.2s ease-out; }
 @keyframes stg-slide { from { transform: translateX(-100%); } }
-@media (min-width: 700px) { .stg-list { right: auto; width: 390px; box-shadow: 10px 0 40px oklch(0 0 0 / 0.4); }
+@media (min-width: 700px) { .stg-list { right: auto; width: 390px; box-shadow: 10px 0 40px oklch(0 0 0 / 0.4); } }
+@media (max-width: 699px) {
+  .stg-list { inset: calc(66px + env(safe-area-inset-top)) 10px auto; max-height: min(58%, 100% - 76px); padding-bottom: 0; border-radius: 18px; box-shadow: 0 10px 40px oklch(0 0 0 / 0.45), 0 0 0 1px var(--border); animation: sv-fade 0.14s ease-out; }
+  .stg-list header { padding: 6px 4px 6px 14px !important; }
+  .stg-list h2 { font-size: 15.5px !important; }
+  .stg-list header p { font-size: 12.5px !important; }
+  .stg-list .stg-songs { padding: 4px; }
+  .stg-list .stg-song { gap: 9px; min-height: 44px; padding: 5px 2px; }
+  .stg-list .stg-num { width: 22px; font-size: 13.5px; }
+  .stg-list .stg-name b { font-size: 14.5px; }
+  .stg-list .stg-name small, .stg-list .stg-dur { font-size: 12.5px; }
+  .stg-list .stg-star { width: 44px; height: 44px; }
 }
 .stg-list header { position: sticky; z-index: 2; top: 0; display: flex; align-items: center; gap: 10px; padding: max(10px, env(safe-area-inset-top)) 8px 10px 18px; background: var(--bg-modal); box-shadow: 0 1px 0 var(--border); }
 .stg-list header div { flex: 1; min-width: 0; }
-.stg-list h2 { margin: 0; font-size: 18px; }
+.stg-list h2 { margin: 0; font-size: 18px; line-height: 1.2; overflow-wrap: anywhere; }
 .stg-list header p { margin: 0; color: var(--text-muted); font-size: 13px; }
 .stg-songs { margin: 0; padding: 6px; list-style: none; }
 .stg-songs li { display: flex; align-items: center; border-radius: 14px; }
@@ -4317,6 +4349,8 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
   .stg-tools button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 46px; padding: 0 4px; font-size: 13px; }
   .stg-panel { bottom: calc(54px + env(safe-area-inset-bottom)); max-height: calc(100% - 62px); }
   .stg-panel.is-voice { top: 54px; max-height: calc(100% - 62px); }
+  .stg-panel.is-audio { max-height: calc(100% - 62px); padding-block: 8px; }
+  .is-audio .stg-play { width: 48px; height: 48px; }
 }
 @media (hover: hover) {
   .stg :is(.stg-round, .stg-title, .stg-voice, .stg-star, .stg-item, .stg-voices button, .stg-tools button, .stg-zoom button:enabled, .stg-step button:enabled, .stg-undo, .stg-song):hover { background-color: oklch(1 0 0 / 0.08); }
@@ -5342,8 +5376,12 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
   border: 1px dashed var(--border-input);
 }
 .sp-tag-add-btn:hover { color: var(--accent-text); border-color: var(--accent-text); }
-.sp-tag-inline-input { width: 120px; padding: 2px 8px; font-size: 12px; }
-.sp-tag-suggest-wrap { position: relative; display: inline-flex; }
+/* La casella per escriure una etiqueta fa la mida d'una etiqueta. La lletra és de 16 px
+   reduïda: amb menys, l'iPhone amplia tota la pantalla en tocar-la. */
+.tag-write { position: relative; flex: none; display: inline-block; box-sizing: border-box; width: 92px; height: 20px; border-radius: 999px; background: var(--bg-card-2); box-shadow: inset 0 0 0 1px var(--border-input); pointer-events: auto; }
+.tag-write:focus-within { box-shadow: inset 0 0 0 1px var(--accent); }
+.tag-write input { position: absolute; left: 0; top: 0; box-sizing: border-box; width: calc(100% / 0.72); height: calc(100% / 0.72); min-height: 0; margin: 0; padding: 0 11px; border: 0; outline: 0 !important; background: none; color: var(--text); font-family: inherit; font-size: 16px; font-weight: 500; line-height: 1.2; transform: scale(0.72); transform-origin: 0 0; }
+.sp-tag-suggest-wrap { position: relative; display: inline-flex; align-items: center; gap: 5px; }
 .sp-tag-suggest-menu {
   position: absolute; top: calc(100% + 6px); left: 0; z-index: 41; min-width: 160px;
   background: var(--bg-card); border: 1px solid var(--border-input); border-radius: 10px;
@@ -6455,7 +6493,6 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .lib-touch .lib-select-check.on { box-shadow: none; }
 .lib-touch :is(.sp-tag-add-btn, .lib-expand-btn, .sp-tag-done-btn) { position: relative; }
 .lib-touch :is(.sp-tag-add-btn, .lib-expand-btn, .sp-tag-done-btn)::after { content: ""; position: absolute; inset: -9px; }
-.lib-touch .sp-tag-inline-input { min-height: 38px; font-size: 16px; width: 150px; }
 .lib-touch.choosing { padding-bottom: 76px; }
 :root:has(.lib-bar, .ins-pick) #lm-feedback-root { display: none; }
 .lib-bar { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--bg-modal); }
@@ -9417,9 +9454,11 @@ button.gs-tag { position: relative; pointer-events: auto; cursor: pointer; }
 .gs-tag.add { width: 20px; padding: 0; border: 1px dashed oklch(0.72 0.16 var(--hue) / 0.45); background: none; color: var(--text-muted); }
 .gs-tag.add::after { content: ""; position: absolute; inset: -9px; }
 .gs-tag.add svg { width: 11px; height: 11px; }
-.gs-tagging { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0; pointer-events: auto; }
-.gs-tagging .field-input { flex: 1 1 130px; max-width: 220px; height: 36px; padding: 0 12px; border-radius: 999px; }
-.gs-tagging .gs-tag, .gs-song.tagging .gs-song-sub > .gs-tag { height: 28px; padding: 0 11px; font-size: 12.5px; }
+.gs-tagging { display: contents; }
+.gs-song.tagging .gs-song-sub { row-gap: 9px; }
+.gs-song.tagging button.gs-tag::after { content: ""; position: absolute; inset: -5px -3px; } /* es toca també pel voltant */
+.gs-tagging .gs-btn { width: 20px; height: 20px; pointer-events: auto; }
+.gs-tagging .gs-btn svg { width: 12px; height: 12px; }
 .gs-song .gs-acts { gap: 2px; }
 .gs-ghost { display: grid; place-items: center; width: 34px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--text-faint); cursor: pointer; transition: background 0.15s, color 0.15s; }
 .gs-ghost svg { width: 15px; height: 15px; }

@@ -10,6 +10,7 @@ import ScoreViewer, { SCROLL_SPEEDS, type StageLook, type StageViewer } from "@/
 import StageList from "@/components/stage/StageList";
 import { AudioPanel, LookPanel, MetronomePanel, ScrollPanel, VoiceIcon, VoicePanel } from "@/components/stage/StagePanels";
 import TextViewer, { TEXT_SIZES } from "@/components/stage/TextViewer";
+import { usePeek } from "@/components/stage/usePeek";
 import { useMetronome, useStageAudio } from "@/components/stage/useStageAudio";
 import { useWakeLock } from "@/components/useWakeLock";
 import { transposeKey } from "@/lib/chords";
@@ -54,8 +55,9 @@ export default function PerformView({
   const [look, setLook] = useState<StageLook>(NOT_YET);
   const [metronome, setMetronome] = useState(false);
   const [starred, setStarred] = useState(initialHighlights);
+  const [channels, setChannels] = useState(true); // desplegats; si es pleguen, ho queden fins que se surt
   const [roomy, setRoomy] = useState(true), [mouse, setMouse] = useState(false);
-  const viewer = useRef<StageViewer>(null);
+  const viewer = useRef<StageViewer>(null), stage = useRef<HTMLDivElement>(null);
 
   const song = place ? songs[place.idx] : null, score = (place && place.score >= 0 && song?.scores[place.score]) || null;
   const audio = useStageAudio(song?.tracks || NO_TRACKS, place ? place.idx : -1);
@@ -134,6 +136,10 @@ export default function PerformView({
     return () => window.clearTimeout(t);
   }, [bars, inside, busy, stir, place?.idx]);
 
+  // Quina ve ara, quan ja no queda res per llegir d'aquesta.
+  const at = place?.idx ?? 0, next = songs[at + 1] ? `Següent: ${songs[at + 1].title}` : songs.length > 1 ? "Última cançó" : "";
+  const nextShows = usePeek(viewer, stage, inside && look.end && !busy ? next : "", [at, bars, place?.mode, place?.score, look.zoom, look.two, prefs.size].join());
+
   // El teclat i el pedal bluetooth (que fa de fletxes): primer el que queda de la pàgina,
   // després la pàgina i, a l'última, la cançó següent.
   function press(e: KeyboardEvent) {
@@ -194,8 +200,7 @@ export default function PerformView({
   const { idx, mode, from } = place, hasLyrics = !!song.lyrics.trim(), id = song.id || song.title, own = prefs.songs[id] || {};
   const lyrics = mode === "lyrics", semitones = own.tr || 0, songKey = lyrics ? transposeKey(song.key, semitones) : song.key;
   const dark = prefs.dark ?? mode !== "score", size = prefs.size || (roomy ? 24 : 18);
-  const next = songs[idx + 1] ? `Següent: ${songs[idx + 1].title}` : songs.length > 1 ? "Última cançó" : "";
-  const said = note || (look.end && !busy ? next : "");
+  const said = note || (nextShows ? next : "");
   const metronomeName = song.tempo && song.key ? "Metrònom i to" : song.tempo ? "Metrònom" : "To";
   const pick = (i: number): ScoreFile[] => {
     const s = songs[i], sc = s && opensWith(s, voice) === "score" ? s.scores[scoreFor(s.scores, voice)] : null;
@@ -216,7 +221,7 @@ export default function PerformView({
   ];
 
   return (
-    <div className={"sv stg" + (dark ? " dark" : "") + (bars ? " with-bars" : "")} onPointerDown={() => setStir((n) => n + 1)} onInput={() => setStir((n) => n + 1)}>
+    <div ref={stage} className={"sv stg" + (dark ? " dark" : "") + (bars ? " with-bars" : "")} onPointerDown={() => setStir((n) => n + 1)} onInput={() => setStir((n) => n + 1)}>
       {mode === "score" && score && viewable(score) ? (
         <ScoreViewer {...shared} file={fileOf(score)} format={prefs.format} zoom={own.zoom || 1} onZoom={(zoom) => setPrefs(keepSong(id, { zoom }))}
           ahead={[idx + 1, idx - 1, idx + 2].flatMap(pick)}
@@ -266,9 +271,9 @@ export default function PerformView({
         </div>
         {mouse && mode === "score" && look.zoom !== undefined && (
           <div className="stg-zoom">
-            <button type="button" title="Redueix" aria-label="Redueix" disabled={!look.ready || look.zoom <= 1} onClick={() => viewer.current?.zoomBy?.(0.8)}><Icon name="minus" size={18} /></button>
+            <button type="button" title="Redueix" aria-label="Redueix" disabled={!look.ready || look.zoom <= (look.min ?? 1)} onClick={() => viewer.current?.zoomBy?.(-1)}><Icon name="minus" size={18} /></button>
             <button type="button" title="Mida justa" aria-label={`Ampliació ${Math.round(look.zoom * 100)}%. Torna a la mida justa`} onClick={() => viewer.current?.zoomBy?.(0)}>{Math.round(look.zoom * 100)}%</button>
-            <button type="button" title="Amplia" aria-label="Amplia" disabled={!look.ready || look.zoom >= MAX_ZOOM} onClick={() => viewer.current?.zoomBy?.(1.25)}><Icon name="plus" size={18} /></button>
+            <button type="button" title="Amplia" aria-label="Amplia" disabled={!look.ready || look.zoom >= MAX_ZOOM} onClick={() => viewer.current?.zoomBy?.(1)}><Icon name="plus" size={18} /></button>
           </div>
         )}
       </div>
@@ -281,7 +286,7 @@ export default function PerformView({
           }} />}
           {panel.is === "scroll" && <ScrollPanel on={look.auto} speed={prefs.speed} onToggle={() => { viewer.current?.toggleScroll(false); if (!look.auto) setPanel(null); }} onSpeed={(by) => speedBy(by, false)} />}
           {panel.is === "metronome" && <MetronomePanel title={metronomeName} bpm={bpm} on={metronome} beat={beat} songKey={songKey} onToggle={() => setMetronome(!metronome)} onKey={() => audio.playKey(song.key, lyrics ? semitones : 0)} />}
-          {panel.is === "audio" && <AudioPanel tracks={song.tracks} tempo={song.tempo} audio={audio} />}
+          {panel.is === "audio" && <AudioPanel tracks={song.tracks} tempo={song.tempo} audio={audio} open={channels} onOpen={setChannels} />}
           {panel.is === "look" && <LookPanel dark={dark} onDark={(d) => setPrefs(keepPrefs({ dark: d }))} lyrics={lyrics} size={size} sizes={TEXT_SIZES} onSize={(n) => setPrefs(keepPrefs({ size: n }))} semitones={semitones} songKey={songKey} onTranspose={(by) => setPrefs(keepSong(id, { tr: semitones + by }))} />}
         </section>
       )}

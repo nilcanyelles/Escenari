@@ -4,7 +4,7 @@
 // tocar els costats passa, el mig ensenya els controls i dos dits canvien la mida de la lletra.
 
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
-import { SCROLL_SPEEDS, type StageLook, type StageViewer } from "@/components/ScoreViewer";
+import { SCROLL_SPEEDS, type Area, type StageLook, type StageViewer } from "@/components/ScoreViewer";
 import { windowFor } from "@/lib/score-layout";
 
 export const TEXT_SIZES = [14, 44] as const;
@@ -122,7 +122,14 @@ export default function TextViewer({ song, from, size, custom, speed, onSize, di
     land(); bare(); setAuto(true);
     if (loud) onSay(`Scroll: velocitat ${speed + 1} de ${SCROLL_SPEEDS.length}`);
   }
-  useImperativeHandle(ref, () => ({ step, toggleScroll, speedText: (n) => `${auto ? "Scroll" : "Scroll aturat"}: velocitat ${n + 1} de ${SCROLL_SPEEDS.length}` }));
+  function hides(r: Area): boolean {
+    const text = document.createRange();
+    return [...sheet.current!.querySelectorAll("[data-row], .lyrics-line")].some((row) => {
+      text.selectNodeContents(row);
+      return [...text.getClientRects()].some((q) => q.width > 0 && q.bottom > r.top + 2 && q.top < r.bottom - 2 && q.right > r.left && q.left < r.right);
+    });
+  }
+  useImperativeHandle(ref, () => ({ step, toggleScroll, hides, speedText: (n) => `${auto ? "Scroll" : "Scroll aturat"}: velocitat ${n + 1} de ${SCROLL_SPEEDS.length}` }));
 
   const steps = useRef(step);
   steps.current = step;

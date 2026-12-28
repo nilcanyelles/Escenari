@@ -312,15 +312,14 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
                     {canEdit && !choosing && (
                       tagEditId === s.id ? (
                         <span className="sp-tag-suggest-wrap" onClick={(e) => e.stopPropagation()}>
-                          <input
-                            className="field-input compact-field sp-tag-inline-input" autoFocus
-                            placeholder="Etiqueta…" value={tagInput}
+                          <span className="tag-write"><input
+                            autoFocus placeholder="Etiqueta…" aria-label="Etiqueta nova" value={tagInput}
                             onChange={(e) => setTagInput(e.target.value)}
                             onKeyDown={(e) => {
                               if (e.key === "Enter") { e.preventDefault(); addTagTo(it); }
                               if (e.key === "Escape") { e.preventDefault(); setTagEditId(null); }
                             }}
-                          />
+                          /></span>
                           {tagInput.trim().length > 0 && suggestionsFor(it).length > 0 && (
                             <div className="sp-tag-suggest-menu">
                               {suggestionsFor(it).map((t) => {
