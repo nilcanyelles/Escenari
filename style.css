@@ -5492,10 +5492,7 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .chroma-action:hover { background: rgba(255, 255, 255, 0.16); transform: translateY(-1px); }
 .chroma-compact .chroma-actions { display: none; }
 
-/* ============ Estudi de canco (pagina completa) ============ */
-/* Totes les caselles de l'estudi de cançó, una sota l'altra. */
-/* Per defecte la caixa de lletra i acords surt petita; el botó "Amplia"
-   torna a l'alçada gran d'abans. */
+/* ============ Gestiona l'espai (pistes d'àudio) ============ */
 .ss-score-block { border-top: 1px dashed var(--border-soft); padding-top: 10px; display: flex; flex-direction: column; gap: 8px; }
 .ss-score-block:first-of-type { border-top: none; padding-top: 0; }
 .ss-score-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -6721,8 +6718,6 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .ct-public-bar { display: flex; align-items: center; gap: 14px; padding: 12px 20px; background: var(--bg-deep); color: var(--text); }
 .ct-public-doc { max-width: 820px; width: 100%; margin: 24px auto; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25); }
 @media print { .ct-public-bar { display: none; } .ct-public { background: white; } .ct-public-doc { margin: 0; box-shadow: none; max-width: none; } }
-
-/* Estudi de cançó: més ample en pantalla gran, autocompleta al costat del títol */
 
 /* ============ Plans i pagaments ============ */
 .plan-lock {
