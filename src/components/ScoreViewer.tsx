@@ -10,7 +10,7 @@ import { useAuth } from "@clerk/nextjs";
 import Icon from "@/components/Icon";
 import { drawnPage, drawPage, fetchAhead, openedScore, openScore, pixelsFor, type ScoreDoc, type ScoreFile } from "@/lib/score-docs";
 import {
-  canChoose, coversAt, enter, isEnd, lookOf, MAX_ZOOM, readingAt, readingTop, readOn, readShare, resettle, stackUp, START, step, swipe, zoomAt, zoomStep,
+  canChoose, coversAt, enter, isEnd, lookOf, MAX_ZOOM, minZoom, readingAt, readingTop, readOn, readShare, resettle, stackUp, START, step, swipe, zoomAt, zoomNotch, zoomStep,
   type Box, type Cover, type Score, type Screen, type Spot,
 } from "@/lib/score-layout";
 
@@ -19,14 +19,17 @@ export type StageViewer = {
   step: (dir: 1 | -1) => void;
   toggleScroll: (loud: boolean) => void;
   speedText: (n: number) => string;
-  zoomBy?: (k: number) => void; // 0, la mida justa
+  zoomBy?: (dir: 1 | -1 | 0) => void; // 0, la mida justa
+  hides: (r: Area) => boolean; // si en aquest tros de pantalla s'hi veu música o lletra
   setFormat?: (format: 1 | 2) => void;
 };
 export type StageLook = {
   ready: boolean; auto: boolean; end: boolean;
-  zoom?: number; pages?: string; count?: number;
+  zoom?: number; min?: number; pages?: string; count?: number;
   two?: boolean; canTwo?: boolean; // si es veu en dues pàgines, i si es pot triar
 };
+
+export type Area = { left: number; top: number; right: number; bottom: number };
 
 // Ritmes del scroll, en píxels per segon.
 export const SCROLL_SPEEDS = [1.5, 3, 5, 8, 12, 17, 23, 30, 38, 48, 58, 70];
@@ -34,6 +37,18 @@ const SPEEDS = SCROLL_SPEEDS;
 const isMouse = () => window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 const isStill = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const measure = (el: HTMLElement): Screen => ({ w: el.clientWidth, h: el.clientHeight, phone: (isMouse() ? el.clientWidth : Math.min(el.clientWidth, el.clientHeight)) < 600 });
+
+// Si en aquest tros del dibuix hi ha res més fosc que el paper.
+function hasInk(canvas: HTMLCanvasElement, r: Area): boolean {
+  const c = canvas.getBoundingClientRect(), kx = canvas.width / c.width, ky = canvas.height / c.height;
+  try {
+    const { data } = canvas.getContext("2d")!.getImageData(Math.floor((r.left - c.left) * kx), Math.floor((r.top - c.top) * ky), Math.max(1, Math.ceil((r.right - r.left) * kx)), Math.max(1, Math.ceil((r.bottom - r.top) * ky)));
+    let paper = 0, dark = 0;
+    for (let i = 1; i < data.length; i += 4) paper = Math.max(paper, data[i]);
+    for (let i = 1; i < data.length; i += 4) if (data[i] < paper * 0.65) dark++;
+    return dark > data.length / 4 / 400;
+  } catch { return true; }
+}
 
 // Una pàgina. Mentre es torna a dibuixar més gran, s'hi queda el dibuix d'abans estirat.
 function Sheet({ doc, box, near, covers }: { doc: ScoreDoc; box: Box; near: boolean; covers: Cover[] }) {
@@ -163,6 +178,22 @@ export default function ScoreViewer({ file, song, from, ahead, all, format, spee
     if (running.current && loud) tell(speedText(speed));
   }
 
+  // Hi ha notes en aquest tros de pantalla? Als marges i entre pentagrames, no.
+  function hides(r: Area): boolean {
+    const { score } = now.current;
+    return [...sheet.current!.querySelectorAll<HTMLElement>(".sv-page")].some((el) => {
+      const b = el.getBoundingClientRect(), lines = score.pages[Number(el.dataset.page) - 1]?.lines, canvas = el.querySelector("canvas");
+      const bands = lines?.length ? lines.map((l) => [b.top + l.a * b.height, b.top + l.b * b.height]) : [[b.top, b.bottom]];
+      const covers = [...el.querySelectorAll(".sv-cover")].map((c) => c.getBoundingClientRect());
+      return bands.some(([a, z]) => {
+        let top = Math.max(r.top, a), bottom = Math.min(r.bottom, z);
+        for (const c of covers) { if (c.top <= top + 1) top = Math.max(top, c.bottom); if (c.bottom >= bottom - 1) bottom = Math.min(bottom, c.top); }
+        const left = Math.max(r.left, b.left), right = Math.min(r.right, b.right);
+        return right - left > 1 && bottom - top > 1 && (!canvas || hasInk(canvas, { left, top, right, bottom }));
+      });
+    });
+  }
+
   // ---- Avançar i tornar enrere ----
   function edge(dir: 1 | -1, vertical = false) {
     entry.current = dir > 0 ? (vertical ? "down" : "next") : vertical ? "up" : "prev";
@@ -219,7 +250,7 @@ export default function ScoreViewer({ file, song, from, ahead, all, format, spee
     put({ moving: false, at: { ...now.current.at, clean: false, x: sc.scrollLeft, y: sc.scrollTop } });
   }
 
-  useImperativeHandle(ref, () => ({ step: go, toggleScroll: toggleAuto, speedText, zoomBy, setFormat }));
+  useImperativeHandle(ref, () => ({ step: go, toggleScroll: toggleAuto, speedText, zoomBy, setFormat, hides }));
 
   // ---- Obrir la partitura ----
   useEffect(() => {
@@ -310,7 +341,7 @@ export default function ScoreViewer({ file, song, from, ahead, all, format, spee
     onZoom(at.zoom); read.current = 0;
     show(running.current ? { ...at, clean: false } : at);
   }
-  const zoomBy = (k: number) => { const { score, at } = now.current; setZoom(zoomStep(score, at, k ? Math.min(MAX_ZOOM, at.zoom * k) : 1)); };
+  const zoomBy = (dir: 1 | -1 | 0) => { const { score, at } = now.current; setZoom(zoomStep(score, at, dir ? zoomNotch(at.zoom, dir) : 1)); };
   function setFormat(format: 1 | 2) {
     const v = now.current, score = { ...v.score, format };
     onZoom(1); read.current = 0;
@@ -326,7 +357,7 @@ export default function ScoreViewer({ file, song, from, ahead, all, format, spee
     let g: Gesture | null = null, pinched = 0, tapping = 0;
     const mid = (t: TouchList) => [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2], gap = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
     const inside = (x: number, y: number) => { const r = sc.getBoundingClientRect(); return [x - r.left, y - r.top]; };
-    const pageAtATime = () => { const { score, at } = now.current, k = lookOf(score, at); return score.screen.phone && at.zoom === 1 && k.kind !== "two" && (k.kind === "one" || k.boxes.every((b) => b.h <= score.screen.h + 2)); };
+    const pageAtATime = () => { const { score, at } = now.current, k = lookOf(score, at); return score.screen.phone && at.zoom <= 1 && k.kind !== "two" && (k.kind === "one" || k.boxes.every((b) => b.h <= score.screen.h + 2)); };
     const start = (e: TouchEvent) => {
       const t = e.touches;
       if (!now.current.doc) return;
@@ -343,8 +374,8 @@ export default function ScoreViewer({ file, song, from, ahead, all, format, spee
       if (g.kind === "pinch") {
         if (t.length < 2) return;
         if (e.cancelable) e.preventDefault();
-        const z = now.current.at.zoom;
-        [g.tx, g.ty] = mid(t); g.k = Math.max(0.85 / z, Math.min(MAX_ZOOM / z, gap(t) / g.d));
+        const { at: { zoom: z }, score } = now.current;
+        [g.tx, g.ty] = mid(t); g.k = Math.max((0.85 * minZoom(score)) / z, Math.min(MAX_ZOOM / z, gap(t) / g.d));
         el.style.transform = `translate(${g.tx - g.x}px, ${g.ty - g.y}px) scale(${g.k})`;
         return;
       }
@@ -380,7 +411,7 @@ export default function ScoreViewer({ file, song, from, ahead, all, format, spee
       if (Date.now() - pinched < 350 || props.current.dismiss()) return;
       const [x, y] = inside(e.clientX, e.clientY), part = x / sc.clientWidth, { score, at } = now.current;
       const act = () => { if (part < 0.3) acts.current.go(-1); else if (part > 0.7) acts.current.go(1); else props.current.onMiddle(); };
-      if (at.zoom === 1) return act();
+      if (at.zoom <= 1) return act();
       // Ampliada, dos tocs seguits tornen a la mida justa.
       if (tapping) { window.clearTimeout(tapping); tapping = 0; return acts.current.setZoom(zoomAt(score, { ...at, x: sc.scrollLeft, y: sc.scrollTop }, 1, x, y)); }
       tapping = window.setTimeout(() => { tapping = 0; act(); }, 250);
@@ -405,8 +436,8 @@ export default function ScoreViewer({ file, song, from, ahead, all, format, spee
   const { score, at } = view, look = lookOf(score, at), covers = doc && !auto && !view.moving ? coversAt(score, at) : [];
   const wide = look.width > score.screen.w + 2, high = look.height > score.screen.h + 2;
   const count = score.pages.length, two = look.kind === "two", pages = two ? look.boxes.map((b) => b.p + 1).join("-") : String(at.reading + 1);
-  const ready = !!doc, canTwo = ready && canChoose(score);
-  useEffect(() => { onLook({ ready, auto, end: ready && end, zoom: at.zoom, pages, count, two, canTwo }); }, [onLook, ready, auto, end, at.zoom, pages, count, two, canTwo]);
+  const ready = !!doc, canTwo = ready && canChoose(score), min = minZoom(score);
+  useEffect(() => { onLook({ ready, auto, end: ready && end, zoom: at.zoom, min, pages, count, two, canTwo }); }, [onLook, ready, auto, end, at.zoom, min, pages, count, two, canTwo]);
   const near = (b: Box) => Math.abs(b.p - at.reading) <= (b.h < score.screen.h * 0.7 ? 2 : 1);
 
   return (

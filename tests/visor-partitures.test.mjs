@@ -48,7 +48,7 @@ function walk(sc, zoom, dir) {
 }
 
 test("endavant i enrere, en totes les mides: ni tallats, ni saltats, ni encallats", () => {
-  for (const [name, pages] of Object.entries(SCORES)) for (const screen of Object.keys(SCREENS)) for (const format of [0, 1, 2]) for (const zoom of [1, 1.3, 1.8, 2.7]) for (const dir of [1, -1]) {
+  for (const [name, pages] of Object.entries(SCORES)) for (const screen of Object.keys(SCREENS)) for (const format of [0, 1, 2]) for (const zoom of [0.1, 0.7, 1, 1.3, 1.8, 2.7]) for (const dir of [1, -1]) {
     const sc = score(pages, screen, format), where = `${name}, ${screen}, format ${format}, ×${zoom}, ${dir > 0 ? "endavant" : "enrere"}`, all = new Set(), had = new Set();
     // Les línies que hi ha, tal com surten a aquesta mida (un sistema massa alt va per pentagrames).
     walk(sc, zoom, 1).forEach((at) => M.linesIn(sc, M.lookOf(sc, at).boxes).forEach((l) => { if (l.b - l.a <= sc.screen.h - 2) all.add(`${l.p}.${l.k}`); }));
@@ -100,6 +100,28 @@ test("ampliant amb els dits, el punt de sota els dits no es mou; amb els botons,
   assert.equal(M.zoomAt(sc, at, 9, 10, 10).zoom, M.MAX_ZOOM);
   const two = score(SCORES["tres pàgines"], "ordinador"), back = M.step(two, M.step(two, M.enter(two), 1), -1);
   assert.equal([1.25, 1.5, 1.9].reduce((s, z) => M.zoomStep(two, s, z), back).reading, 0);
+});
+
+test("es pot allunyar fins a veure la pàgina sencera, i en girar l'aparell continua sencera", () => {
+  const pages = SCORES["tres pàgines"], turned = score(pages, "mòbil girat"), whole = M.zoomAt(turned, M.enter(turned), 0.05, 400, 200);
+  const box = (sc, at) => M.lookOf(sc, at).boxes[0];
+  assert.equal(whole.zoom, M.minZoom(turned));
+  assert.ok(box(turned, whole).h <= 390 && box(turned, whole).h > 385);
+  assert.deepEqual(walk(turned, whole.zoom, 1).map((s) => s.reading), [0, 1, 2]); // cada pas, una pàgina
+  const upright = score(pages, "mòbil dret"), back = M.resettle(turned, whole, upright);
+  assert.equal(back.zoom, 1); // dret ja hi cap sencera
+  assert.equal(M.enter(upright, whole.zoom).zoom, 1);
+  assert.equal(M.zoomAt(turned, whole, 0.98, 400, 200).zoom, 1);
+});
+
+test("els botons d'ampliar van de 5 en 5, amunt i avall", () => {
+  const tens = (z, dir, n) => Array.from({ length: n }, () => Math.round((z = M.zoomNotch(z, dir)) * 100));
+  assert.deepEqual(tens(1, 1, 5), [105, 110, 115, 120, 125]);
+  assert.deepEqual(tens(1.25, -1, 5), [120, 115, 110, 105, 100]);
+  assert.deepEqual([M.zoomNotch(1.12, 1), M.zoomNotch(1.12, -1)], [1.15, 1.1]);
+  const sc = score(SCORES["tres pàgines"], "ordinador"), up = M.zoomStep(sc, M.enter(sc), 1.05);
+  assert.equal(up.zoom, 1.05);
+  assert.equal(M.zoomStep(sc, up, 1).zoom, 1);
 });
 
 test("sense saber on són els pentagrames, avança a trossos fins al final i no tapa res", () => {
