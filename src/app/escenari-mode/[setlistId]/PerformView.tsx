@@ -227,7 +227,10 @@ export default function PerformView({
   }, [orderedSongs]);
 
   const [idx, setIdx] = useState(() => Math.min(Math.max(0, initialIndex), Math.max(0, songs.length - 1)));
-  const [semitones, setSemitones] = useState(0);
+  // El transport és de cada cançó: no passa a la següent i, si hi tornes, hi és.
+  const [transposed, setTransposed] = useState<Record<number, number>>({});
+  const semitones = transposed[idx] || 0;
+  const transpose = (by: number) => setTransposed((prev) => ({ ...prev, [idx]: (prev[idx] || 0) + by }));
   const [autoScroll, setAutoScroll] = useState(false);
   const [speedIdx, setSpeedIdx] = useState(2);
   const [metronomeOn, setMetronomeOn] = useState(false);
@@ -839,9 +842,9 @@ export default function PerformView({
           {!!song?.lyrics.trim() && (
             <>
               <div className="perform-ctl perform-transpose">
-                <button type="button" onClick={() => setSemitones((s) => s - 1)}>−</button>
+                <button type="button" onClick={() => transpose(-1)}>−</button>
                 <span>{semitones > 0 ? "+" + semitones : semitones}</span>
-                <button type="button" onClick={() => setSemitones((s) => s + 1)}>+</button>
+                <button type="button" onClick={() => transpose(1)}>+</button>
               </div>
               <div className="perform-ctl perform-transpose">
                 <button type="button" onClick={() => setFontSize((f) => Math.max(14, f - 2))}>A−</button>
