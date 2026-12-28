@@ -64,16 +64,22 @@ export default function Sheet({ title, sub, step, tall, alone, onClose, children
   title: string; sub?: ReactNode; step?: ReactNode; tall?: boolean; alone?: boolean; onClose: () => void; children: ReactNode;
 }) {
   const drag = useDragToClose(onClose);
+  const scrim = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
     if (!alone) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopImmediatePropagation(); close.current(); } };
+    // Amb un panell obert des d'un altre, Esc tanca només el de sobre.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || [...document.querySelectorAll(".te-scrim.alone")].pop() !== scrim.current) return;
+      e.stopImmediatePropagation();
+      close.current();
+    };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [alone]);
   const panel = (
-    <div className={"te-scrim" + (alone ? " alone" : "")} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div ref={scrim} className={"te-scrim" + (alone ? " alone" : "")} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={drag} className={"te-sheet" + (tall ? " tall" : "")} role="dialog" aria-modal="true" aria-label={title}>
         <div className="te-grab" aria-hidden="true" />
         {step}

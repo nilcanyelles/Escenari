@@ -31,9 +31,12 @@ export default function InstrumentSheet({ title = "Afegeix un instrument", picke
   const many = !!picked, q = normalize(query.trim()), fresh = query.trim().replace(/\s+/g, " ");
   const isOn = (name: string) => many && picked.some((p) => normalize(p) === normalize(name));
 
+  // Els que ja hi eren i no són enlloc del catàleg (escrits a mà fa temps) també hi surten.
+  const [before] = useState(() => picked || []);
   const all = useMemo(() => {
-    const own = customInstrumentList();
-    return [...families(INSTRUMENT_CATEGORIES), ...(own.length ? [{ name: "Personalitzats", items: own.map((c) => c.name) }] : [])];
+    const own = customInstrumentList(), list = [...families(INSTRUMENT_CATEGORIES), ...(own.length ? [{ name: "Personalitzats", items: own.map((c) => c.name) }] : [])];
+    const known = new Set(list.flatMap((c) => c.items).map(normalize)), rest = before.filter((name) => !known.has(normalize(name)));
+    return rest.length ? [{ name: "Ja triats", items: rest }, ...list] : list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [added]);
   // La cerca mira sempre tot el catàleg, encara que hi hagi una formació triada.

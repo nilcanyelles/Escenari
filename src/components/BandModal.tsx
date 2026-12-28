@@ -7,9 +7,9 @@ import { bandPhotoDataUri, tagColors, bandColorHue, instrumentsFor, instrumentIc
 import { saveBandAction, searchCitiesAction, generateJoinCodeAction, revokeJoinCodeAction } from "@/app/(app)/grups/actions";
 import MemberProfileModal from "@/components/MemberProfileModal";
 import SaveChangesDialog from "@/components/SaveChangesDialog";
-import InstrumentPicker from "@/components/InstrumentPicker";
+import { InstrumentIcon, InstrumentsSheet } from "@/components/InstrumentPicker";
 import CrewRolePicker from "@/components/CrewRolePicker";
-import { InstrumentSvg } from "@/lib/instruments";
+import { InstrumentSvg, instrumentIconKey } from "@/lib/instruments";
 import { CrewRoleSvg, crewRoleIconKey } from "@/lib/crewRoles";
 import NumberField from "@/components/NumberField";
 
@@ -214,6 +214,12 @@ export default function BandModal({
     cancelAddPerson();
   }
 
+  const instrumentBadges = (list: string[]) => list.length > 0 && (
+    <span style={{ display: "inline-flex", gap: 4, flexWrap: "wrap", alignSelf: "flex-start" }}>
+      {list.map((name) => <span key={name} className="badge instrument-badge sm"><InstrumentIcon name={name} icon={instrumentIconKey(name)} size={14} />{name}</span>)}
+    </span>
+  );
+
   function addPersonForm(listName: "members" | "crew") {
     if (addingTo !== listName) return null;
     const isMusician = listName === "members";
@@ -234,6 +240,7 @@ export default function BandModal({
             <XIcon />
           </button>
         </div>
+        {isMusician && instrumentBadges(draftInstruments)}
         {!isMusician && draftRole && !draftPickerOpen && (
           <span style={{ display: "inline-flex", gap: 4, flexWrap: "wrap", alignSelf: "flex-start" }}>
             {splitInstruments(draftRole).map((fn, i) => (
@@ -246,7 +253,7 @@ export default function BandModal({
         )}
         {draftPickerOpen && (
           isMusician ? (
-            <InstrumentPicker value={draftInstruments} onChange={setDraftInstruments} />
+            <InstrumentsSheet title={draftName.trim() || "Instruments"} value={draftInstruments} onChange={setDraftInstruments} onClose={() => setDraftPickerOpen(false)} />
           ) : (
             <CrewRolePicker value={splitInstruments(draftRole)} onChange={(next) => setDraftRole(next.join(", "))} />
           )
@@ -272,6 +279,7 @@ export default function BandModal({
             <XIcon />
           </button>
         </div>
+        {isMusician && instrumentBadges(p.instruments || [])}
         {!isMusician && p.role && instrumentPickerRow !== rowKey && (
           <span style={{ display: "inline-flex", gap: 4, flexWrap: "wrap", alignSelf: "flex-start" }}>
             {splitInstruments(p.role).map((fn, fi) => (
@@ -284,7 +292,8 @@ export default function BandModal({
         )}
         {instrumentPickerRow === rowKey && (
           isMusician ? (
-            <InstrumentPicker
+            <InstrumentsSheet
+              title={p.name.trim() || "Instruments"} onClose={() => setInstrumentPickerRow(null)}
               value={p.instruments || []}
               onChange={(next) => setBf((prev) => { const list = [...prev[listName]]; list[i] = { ...list[i], instruments: next }; return { ...prev, [listName]: list }; })}
             />

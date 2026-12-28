@@ -5,7 +5,7 @@ import type { Band, Formation, FormationSlot } from "@/lib/types";
 import { instrumentsFor } from "@/lib/tags";
 import { instrumentIconKey } from "@/lib/instruments";
 import { arc, freeSize, guessRows, layRows, MAX_ROWS, moveTo, nearestRow, placeLabels, rowsOf, slotLabel, slotsFromRows, snapRows, SMALL_STAGE, START_BEND, type StageBox, type StageItem, type StageRow } from "@/lib/formation-layout";
-import InstrumentPicker, { InstrumentIcon } from "@/components/InstrumentPicker";
+import { InstrumentIcon, InstrumentsSheet } from "@/components/InstrumentPicker";
 import { saveFormationAction, deleteFormationAction } from "@/app/(app)/grup/formation-actions";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import SaveChangesDialog from "@/components/SaveChangesDialog";
@@ -315,12 +315,7 @@ export default function FormationEditor({ band, formation, onSave, onClose }: { 
             <button type="button" className="fm-add" onClick={() => setPicking(true)}><span className="fm-plus"><Icon name="plus" size={20} /></span><span>Altres</span></button>
           </div>
 
-          {picking && (
-            <div className="fm-more">
-              <header><h2>Altres instruments</h2><button type="button" className="fm-save" onClick={() => setPicking(false)}>Fet</button></header>
-              <div className="fm-more-in"><InstrumentPicker value={palette} onChange={setPalette} /></div>
-            </div>
-          )}
+          {picking && <InstrumentsSheet title="Altres instruments" value={palette} onChange={setPalette} onClose={() => setPicking(false)} />}
         </div>
       </div>
       {asking === "leave" && <SaveChangesDialog busy={saving} onSave={() => void save(own)} onDiscard={onClose} onStay={() => setAsking("")} />}

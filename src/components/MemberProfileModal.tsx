@@ -117,7 +117,6 @@ export default function MemberProfileModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [name]);
 
-  const [pickerOpen, setPickerOpen] = useState(false);
   const [roleEdits, setRoleEdits] = useState<Record<string, string>>({});
   // Per a cada pertinença (grup+llista), quins dels instruments propis toca
   // en aquell grup en concret — subconjunt lliure de triar a cada grup.
@@ -275,14 +274,8 @@ export default function MemberProfileModal({
             {isEditing && <div className="t-dim" style={{ fontSize: 11.5, marginTop: 2, marginBottom: 2 }}>Tot el que sap tocar — a cada grup (a sota) es tria quins hi toca.</div>}
             {isEditing ? (
               <div style={{ marginTop: 6 }}>
-                {(instruments.length > 0 || crewFunctions.length > 0) && (
+                {crewFunctions.length > 0 && (
                   <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
-                    {instruments.map((instr, i) => (
-                      <span key={i} className="badge instrument-badge">
-                        <InstrumentIcon name={instr} icon={instrumentIconKey(instr)} />
-                        {instr}
-                      </span>
-                    ))}
                     {crewFunctions.map((fn, i) => (
                       <span key={i} className="badge instrument-badge crew-badge">
                         <CrewRoleSvg icon={crewRoleIconKey(fn)} />
@@ -291,12 +284,7 @@ export default function MemberProfileModal({
                     ))}
                   </div>
                 )}
-                <button type="button" className="rs-add-btn" style={{ marginTop: 0 }} onClick={() => setPickerOpen((v) => !v)}>+ Instrument</button>
-                {pickerOpen && (
-                  <div style={{ marginTop: 8 }}>
-                    <InstrumentPicker value={instruments} onChange={setInstruments} />
-                  </div>
-                )}
+                <InstrumentPicker value={instruments} onChange={setInstruments} />
               </div>
             ) : (
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>
