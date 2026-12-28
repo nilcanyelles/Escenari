@@ -203,6 +203,22 @@ export default function FormationCallup({ head, formation, assignments, members,
 
   const placesOf = (name: string) => slots.filter((s) => assignments[s.id] && same(assignments[s.id], name)), placeOf = (name: string) => placesOf(name)[0];
   const chosen = music ? spots.find((s) => s.id === sel) : undefined, open = slots.filter((s) => !(assignments[s.id] || "").trim());
+  // La tecla d'esborrar treu qui hi ha a la plaça triada, com «Buida la plaça». Mai
+  // mentre s'escriu, ni amb una altra finestra a sobre.
+  const erase = useRef<(() => void) | null>(null);
+  erase.current = chosen?.person && !readOnly ? () => { empty(chosen.id); setSel(null); } : null;
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if ((e.key !== "Backspace" && e.key !== "Delete") || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !erase.current) return;
+      const at = e.target as HTMLElement, me = root.current;
+      if (at.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName)) return;
+      if (!me || [...document.querySelectorAll('.route-modal-overlay, .modal-overlay, [aria-modal="true"]')].some((d) => me.compareDocumentPosition(d) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
+      e.preventDefault();
+      erase.current();
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
   const RANK: Record<string, number> = { yes: 0, wait: 1, no: 3 };
   const subs = !!chosen && noOneLeft({ members }, chosen.what, slots, assignments, attendance);
   // El suplent que ja cobreix algú d'aquest bolo.
@@ -272,7 +288,7 @@ export default function FormationCallup({ head, formation, assignments, members,
                       <div className="fc-people">{candidates.map((p) => chip(p, s.id))}{!candidates.length && <p className="fc-none">{NOBODY}</p>}</div>
                       <div className="fc-pick-foot">
                         <OtherName backups={backups} suggest={subs} onCommit={(v) => put(s.id, v)} />
-                        {s.person && <button type="button" className="fm-pill" onClick={() => { empty(s.id); setSel(null); }}>Buida la plaça</button>}
+                        {s.person && <button type="button" className="fm-pill" title="També amb la tecla d'esborrar" onClick={() => { empty(s.id); setSel(null); }}>Buida la plaça</button>}
                       </div>
                       {s.person && cover?.(s.person)}
                     </div>
@@ -312,7 +328,7 @@ export default function FormationCallup({ head, formation, assignments, members,
             {aside && picture(aside, 26)}
             {full && <i className="fc-dot st-yes"><Icon name="check" size={10} /></i>}
             <h3>{title}</h3>
-            {aside?.person && <button type="button" className="fm-pill" onClick={() => { empty(aside.id); setSel(null); }}>Buida la plaça</button>}
+            {aside?.person && <button type="button" className="fm-pill" title="També amb la tecla d'esborrar" onClick={() => { empty(aside.id); setSel(null); }}>Buida la plaça</button>}
             {hand && <button type="button" className="fm-pill" onClick={() => setHand(null)}>Cancel·la</button>}
           </div>
           {note && <p className="fc-note" role="status">{note}</p>}
