@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import BackLink from "@/components/BackLink";
 import { LyricsView } from "@/components/SongsPanel";
 import { keyPitch } from "@/lib/chords";
+import { stageKey } from "@/lib/stage-keys";
 import { instrumentIconFor, sortInstrumentInstances, tagColors } from "@/lib/tags";
 import PdfViewer from "@/components/PdfViewer";
 import { setSetlistHighlightsAction } from "@/app/(app)/concerts/actions";
@@ -687,17 +688,20 @@ export default function PerformView({
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
   }
 
-  // Fletxes del teclat / pedal bluetooth (emula fletxes).
+  // Fletxes del teclat / pedal bluetooth (emula fletxes). La ref porta sempre la
+  // cançó i la veu d'ara: sense això, el pedal passava de cançó i perdia la veu.
+  const goRef = useRef(go);
+  goRef.current = go;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "ArrowRight" || e.key === "PageDown") go(1);
-      if (e.key === "ArrowLeft" || e.key === "PageUp") go(-1);
-      if (e.key === " ") { e.preventDefault(); setAutoScroll((v) => !v); }
+      const does = stageKey(e);
+      if (!does) return;
+      e.preventDefault();
+      if (does === "scroll") setAutoScroll((v) => !v); else goRef.current(does === "next" ? 1 : -1);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [songs.length]);
+  }, []);
 
   if (!songs.length) {
     return (
@@ -998,7 +1002,8 @@ export default function PerformView({
                 const effMuted = m.muted || (anySolo && !m.solo);
                 return (
                   <div key={t.id} className="perform-mixer-track">
-                    <input className="perform-mixer-name" value={m.name} onChange={(e) => updateMix(t.id, { name: e.target.value })} />
+                    <input className="perform-mixer-name" aria-label="Nom del canal" value={m.name} onChange={(e) => updateMix(t.id, { name: e.target.value })}
+                      onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
                     <div className="perform-mixer-row">
                       <button type="button" className={"perform-mixer-btn" + (effMuted ? " active" : "")} title="Mute"
                         onClick={() => updateMix(t.id, { muted: !m.muted })}>
