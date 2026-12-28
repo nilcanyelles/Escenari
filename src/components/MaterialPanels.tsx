@@ -191,11 +191,9 @@ export function SetlistsPanel({ band, setlists, canEdit, songs }: {
                   <b>{s.name}</b>
                   <small>{n} {n === 1 ? "cançó" : "cançons"}</small>
                 </div>
-                <div className="gs-mid">
+                <div className="gs-end">
                   <button type="button" className="gs-ghost" title="Obre el PDF" aria-label={`Obre el PDF de ${s.name}`} onClick={() => window.open(publicUrl(s.publicToken), "_blank")}><Icon name="file" /></button>
                   <button type="button" className="gs-ghost" title="Imprimeix les partitures" aria-label={`Imprimeix les partitures de ${s.name}`} onClick={() => setPrinting(s)}><Icon name="printer" /></button>
-                </div>
-                <div className="gs-end">
                   <GsBtn icon="play" label="Mode escenari: les lletres a pantalla completa" look="tint" data-help="setlist-escenari" onClick={() => openStage(s)} />
                   {canEdit && (
                     <div className="gs-acts">
