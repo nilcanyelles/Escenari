@@ -5656,30 +5656,6 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .calx-mini-day.today { background: var(--accent); color: white; font-weight: 700; }
 .calx-mini-day.selected:not(.today) { outline: 1.5px solid var(--accent); }
 
-/* Calendari mensual per assignar una setlist a un assaig/bolo */
-.assign-cal-modal { width: 380px; }
-.assign-cal-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-.assign-cal-title { font-size: 14px; font-weight: 700; }
-.assign-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
-.assign-cal-wd { font-size: 10px; color: var(--text-ghost); text-align: center; text-transform: uppercase; padding-bottom: 4px; }
-.assign-cal-day {
-  border: none; background: transparent; color: var(--text-muted);
-  font-size: 13px; font-family: inherit; border-radius: 8px;
-  aspect-ratio: 1; cursor: pointer; position: relative;
-  display: flex; align-items: center; justify-content: center;
-}
-.assign-cal-day:disabled { cursor: default; opacity: 0.35; }
-.assign-cal-day.has:not(:disabled) { background: oklch(1 0 0 / 0.06); font-weight: 600; color: var(--text); }
-.assign-cal-day.has:not(:disabled):hover { background: oklch(1 0 0 / 0.12); }
-.assign-cal-day.today { outline: 1.5px solid var(--accent); }
-.assign-cal-day.assigned { background: oklch(0.62 0.17 145); color: white; font-weight: 700; }
-.assign-cal-day.assigned:hover { background: oklch(0.66 0.17 145); }
-.assign-cal-daynum { line-height: 1; }
-.assign-cal-check {
-  position: absolute; bottom: 2px; right: 2px;
-  font-size: 8px; line-height: 1; font-weight: 900;
-}
-
 /* Graella principal */
 .calx-main { min-width: 0; }
 .calx-toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
@@ -6543,20 +6519,6 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
   display: inline-flex; align-items: center; justify-content: center; overflow: hidden; padding: 0;
 }
 .mp-agency-logo img { width: 100%; height: 100%; object-fit: cover; }
-
-/* Setlist → esdeveniment: llista de propers esdeveniments sota el calendari */
-.assign-list { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
-.assign-row {
-  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; font-family: inherit;
-  background: oklch(1 0 0 / 0.04); border: 1px solid var(--border-soft); border-radius: 10px;
-  padding: 8px 12px; color: var(--text-dim); font-size: 12.5px; cursor: pointer;
-}
-.assign-row:hover { border-color: var(--border-input); }
-.assign-row.on { background: oklch(0.72 0.15 155 / 0.12); border-color: oklch(0.72 0.15 155 / 0.45); }
-.assign-row-date { font-weight: 700; color: var(--accent-text); white-space: nowrap; }
-.assign-row-main { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.assign-row-state { font-size: 11.5px; font-weight: 700; white-space: nowrap; }
-.assign-row.on .assign-row-state { color: oklch(0.8 0.14 155); }
 
 /* ============ Alta: dues opcions grans (agència / artista) ============ */
 .onboarding-card.wide { width: 860px; padding: 44px 46px 40px; }
@@ -9473,6 +9435,13 @@ button.gs-tag { position: relative; pointer-events: auto; cursor: pointer; }
 .gs-doc > .gs-t { flex: 1 1 0; }
 .gs-doc > .gs-btn { width: 40px; height: 40px; }
 .gs-doc > .gs-btn svg { width: 18px; height: 18px; }
+.gs-setlist { flex-wrap: nowrap; }
+.gs-setlist .gs-t b { gap: 0; }
+.gs-setlist .gs-t b > span { margin-right: 6px; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+.gs-setlist .gs-ghost { position: relative; flex: none; pointer-events: auto; }
+.gs-setlist b .gs-ghost { width: 32px; height: 28px; }
+.gs-setlist .gs-ghost::after { content: ""; position: absolute; inset: -8px 0; } /* es toca també pel voltant */
+.gs-setlist .gs-acts { margin: 0 -6px 0 -4px; }
 .gs-tools { flex-basis: 100%; display: flex; gap: 8px; pointer-events: none; }
 .gs-tools > * { pointer-events: auto; }
 .gs-tools > .danger { margin-left: auto; }

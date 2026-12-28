@@ -5,17 +5,16 @@ import { showSoon } from "@/components/Soon";
 import { SOON } from "@/lib/soon";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { Band, Concert } from "@/lib/types";
+import type { Band } from "@/lib/types";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import type { Rider, Setlist } from "@/lib/material-types";
 import { songDurationSecs, formatTotalDuration, isFileRider } from "@/lib/material-types";
 import { emptyRiderContent } from "@/lib/material-types";
 import type { Song as LibrarySong } from "@/lib/songs";
-import { today, pad2, capitalize, formatDate, MONTH_FULL, WEEKDAY_SHORT } from "@/lib/format";
 import { saveRiderAction, deleteRiderAction, deleteSetlistAction } from "@/app/(app)/grup/material-actions";
-import { setConcertMaterialAction } from "@/app/(app)/grup/material-actions";
 import SetlistEditor from "@/components/SetlistEditor";
 import PrintScoresModal from "@/components/PrintScoresModal";
+import RowMenu from "@/components/RowMenu";
 import { GsBtn, GsEmpty, GsHead, GsLink } from "@/components/GroupParts";
 
 function publicUrl(token: string): string {
@@ -23,133 +22,19 @@ function publicUrl(token: string): string {
 }
 
 // Obrir-ne el PDF, copiar-ne l'enllaç i enviar-lo per WhatsApp.
-function ShareBtns({ token, what, bandName, hideLink = false }: { token: string; what: string; bandName: string; hideLink?: boolean }) {
+function ShareBtns({ token, what, bandName }: { token: string; what: string; bandName: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <>
       <GsBtn icon="file" label="Obre el PDF" onClick={() => window.open(publicUrl(token), "_blank")} />
-      {!hideLink && (
-        <GsBtn icon={copied ? "check" : "link"} label={copied ? "Enllaç copiat" : "Copia l'enllaç"}
-          onClick={async () => {
-            await navigator.clipboard.writeText(publicUrl(token));
-            setCopied(true);
-            window.setTimeout(() => setCopied(false), 1500);
-          }} />
-      )}
+      <GsBtn icon={copied ? "check" : "link"} label={copied ? "Enllaç copiat" : "Copia l'enllaç"}
+        onClick={async () => {
+          await navigator.clipboard.writeText(publicUrl(token));
+          setCopied(true);
+          window.setTimeout(() => setCopied(false), 1500);
+        }} />
       <GsBtn icon="whatsapp" label="Envia-ho per WhatsApp" look="wa" onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(`${what} de ${bandName}: ${publicUrl(token)}`)}`, "_blank")} />
     </>
-  );
-}
-
-const EVENT_KIND_LABELS: Record<string, string> = { bolo: "Bolo", assaig: "Assaig", reunio: "Reunió", altre: "Esdeveniment", premsa: "Premsa" };
-
-// Calendari mensual per assignar una setlist a qualsevol esdeveniment (bolo,
-// assaig, reunió…): cada dia amb un esdeveniment és clicable, i el que ja
-// té aquesta setlist assignada surt en verd amb un tick; a sota, la llista
-// dels propers esdeveniments per assignar-la sense buscar el dia.
-function initialMonthOffset(concerts: Concert[], todayStr: string): number {
-  if (!concerts.length) return 0;
-  const upcoming = concerts.filter((c) => c.date >= todayStr).sort((a, b) => a.date.localeCompare(b.date))[0];
-  const target = upcoming || concerts.slice().sort((a, b) => b.date.localeCompare(a.date))[0];
-  const now = new Date();
-  const t = new Date(parseInt(target.date.slice(0, 4), 10), parseInt(target.date.slice(5, 7), 10) - 1, 1);
-  return (t.getFullYear() - now.getFullYear()) * 12 + (t.getMonth() - now.getMonth());
-}
-
-function AssignSetlistModal({ setlist, concerts, onClose, onDone }: {
-  setlist: Setlist;
-  concerts: Concert[];
-  onClose: () => void;
-  onDone: (concertId: string, assign: boolean) => Promise<void>;
-}) {
-  const todayStr = today();
-  const [monthOffset, setMonthOffset] = useState(() => initialMonthOffset(concerts, todayStr));
-  const [busyId, setBusyId] = useState<string | null>(null);
-
-  const now = new Date();
-  const base = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1);
-  const y = base.getFullYear(), mIdx = base.getMonth();
-  const startOffset = (base.getDay() + 6) % 7;
-  const daysInMonth = new Date(y, mIdx + 1, 0).getDate();
-  const cells: (number | null)[] = [];
-  for (let i = 0; i < startOffset; i++) cells.push(null);
-  for (let d = 1; d <= daysInMonth; d++) cells.push(d);
-  while (cells.length % 7 !== 0) cells.push(null);
-
-  const eventsByDate: Record<string, Concert[]> = {};
-  concerts.forEach((c) => { (eventsByDate[c.date] = eventsByDate[c.date] || []).push(c); });
-  const upcoming = concerts
-    .filter((c) => c.date >= todayStr)
-    .sort((a, b) => a.date.localeCompare(b.date) || (a.time || "").localeCompare(b.time || ""))
-    .slice(0, 14);
-
-  return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal assign-cal-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-head">
-          <div className="rider-name-input" style={{ fontWeight: 700, fontSize: 16 }}>Assigna &ldquo;{setlist.name}&rdquo;</div>
-          <button className="cf-head-close" title="Tancar" aria-label="Tancar" onClick={onClose}>✕</button>
-        </div>
-        <div className="t-dim" style={{ fontSize: 12.5, margin: "2px 0 14px" }}>
-          Clica el dia d&apos;un esdeveniment (bolo, assaig, reunió…) o tria&apos;l de la llista de sota.
-        </div>
-        <div className="assign-cal-nav">
-          <button type="button" className="row-rs-btn" title="Mes anterior" onClick={() => setMonthOffset((v) => v - 1)}>‹</button>
-          <div className="assign-cal-title">{capitalize(MONTH_FULL[mIdx])} {y}</div>
-          <button type="button" className="row-rs-btn" title="Mes següent" onClick={() => setMonthOffset((v) => v + 1)}>›</button>
-        </div>
-        <div className="assign-cal-grid">
-          {WEEKDAY_SHORT.map((w) => <span key={w} className="assign-cal-wd">{w}</span>)}
-          {cells.map((d, i) => {
-            if (!d) return <span key={"e" + i}></span>;
-            const dateStr = `${y}-${pad2(mIdx + 1)}-${pad2(d)}`;
-            const evs = eventsByDate[dateStr] || [];
-            const ev = evs[0];
-            const assigned = !!ev && ev.setlistId === setlist.id;
-            return (
-              <button
-                key={dateStr}
-                type="button"
-                className={"assign-cal-day" + (dateStr === todayStr ? " today" : "") + (evs.length ? " has" : "") + (assigned ? " assigned" : "")}
-                disabled={!ev || busyId === ev.id}
-                title={ev ? `${EVENT_KIND_LABELS[ev.kind || "bolo"] || "Bolo"}${ev.venue ? " · " + ev.venue : ""}` : undefined}
-                onClick={async () => {
-                  if (!ev) return;
-                  setBusyId(ev.id);
-                  await onDone(ev.id, !assigned);
-                  setBusyId(null);
-                }}
-              >
-                <span className="assign-cal-daynum">{d}</span>
-                {assigned && <span className="assign-cal-check">✓</span>}
-              </button>
-            );
-          })}
-        </div>
-        {concerts.length === 0 && (
-          <div className="t-dim" style={{ fontSize: 12.5, marginTop: 10 }}>Aquest grup encara no té cap esdeveniment.</div>
-        )}
-        {upcoming.length > 0 && (
-          <div className="assign-list">
-            <div className="instr-cat-title">Propers esdeveniments</div>
-            {upcoming.map((ev) => {
-              const assigned = ev.setlistId === setlist.id;
-              return (
-                <button
-                  key={ev.id} type="button" className={"assign-row" + (assigned ? " on" : "")}
-                  disabled={busyId === ev.id}
-                  onClick={async () => { setBusyId(ev.id); await onDone(ev.id, !assigned); setBusyId(null); }}
-                >
-                  <span className="assign-row-date">{formatDate(ev.date)}{ev.time ? ` · ${ev.time}` : ""}</span>
-                  <span className="assign-row-main">{EVENT_KIND_LABELS[ev.kind || "bolo"] || "Bolo"}{ev.venue || ev.city ? ` · ${ev.venue || ev.city}` : ""}</span>
-                  <span className="assign-row-state">{busyId === ev.id ? "…" : assigned ? "✓ Assignada" : "Assigna"}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    </div>
   );
 }
 
@@ -273,21 +158,16 @@ export function RidersPanel({ band, riders, canEdit }: {
   );
 }
 
-export function SetlistsPanel({ band, setlists, canEdit, songs, concerts = [] }: {
+export function SetlistsPanel({ band, setlists, canEdit, songs }: {
   band: Band;
   setlists: Setlist[];
   canEdit: boolean;
   songs?: LibrarySong[];
-  concerts?: Concert[];
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState<{ setlist: Setlist | null } | null>(null);
-  const [assigning, setAssigning] = useState<Setlist | null>(null);
   const [printing, setPrinting] = useState<Setlist | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Setlist | null>(null);
-  // Qualsevol esdeveniment del grup (bolo, assaig, reunió…) pot portar la
-  // setlist — tret dels cancel·lats.
-  const assignableConcerts = concerts.filter((c) => c.status !== "cancel·lat");
 
   return (
     <section style={{ "--hue": 290 } as React.CSSProperties}>
@@ -302,21 +182,26 @@ export function SetlistsPanel({ band, setlists, canEdit, songs, concerts = [] }:
             const total = s.songs.reduce((acc, song) => acc + songDurationSecs(song.duration), 0);
             const n = s.songs.filter((x) => x.title.trim()).length;
             return (
-              <div key={s.id} className="gs-card gs-doc">
+              <div key={s.id} className="gs-card gs-doc gs-setlist">
                 <button type="button" className="gr-hit" aria-label={`Obre ${s.name} al mode escenari`} onClick={() => router.push(`/escenari-mode/${s.id}`)} />
                 {s.coverUrl ? <img className="gs-cover" src={s.coverUrl} alt="" /> : <span className="gr-ic"><Icon name="music" /></span>}
                 <div className="gs-t">
-                  <b><span>{s.name}</span></b>
+                  <b>
+                    <span>{s.name}</span>
+                    <button type="button" className="gs-ghost" title="Obre el PDF" aria-label={`Obre el PDF de ${s.name}`} onClick={() => window.open(publicUrl(s.publicToken), "_blank")}><Icon name="file" /></button>
+                    <button type="button" className="gs-ghost" title="Imprimeix les partitures" aria-label={`Imprimeix les partitures de ${s.name}`} onClick={() => setPrinting(s)}><Icon name="printer" /></button>
+                  </b>
                   <small>{n} {n === 1 ? "cançó" : "cançons"}{total ? ` · ${formatTotalDuration(total)}` : ""}</small>
                 </div>
                 <GsBtn icon="play" label="Mode escenari: les lletres a pantalla completa" look="tint" data-help="setlist-escenari" onClick={() => router.push(`/escenari-mode/${s.id}`)} />
-                <div className="gs-tools">
-                  <ShareBtns token={s.publicToken} what="Setlist" bandName={band.name} hideLink />
-                  <GsBtn icon="printer" label="Imprimeix les partitures" onClick={() => setPrinting(s)} />
-                  {canEdit && <GsBtn icon="calendar" label="Assigna-la a un esdeveniment" onClick={() => setAssigning(s)} />}
-                  {canEdit && <GsBtn icon="pencil" label="Edita la setlist" onClick={() => setEditing({ setlist: s })} />}
-                  {canEdit && <GsBtn icon="trash" label="Elimina la setlist" look="danger" onClick={() => setPendingDelete(s)} />}
-                </div>
+                {canEdit && (
+                  <div className="gs-acts">
+                    <RowMenu name={s.name} className="gs-ghost" items={[
+                      { icon: "pencil", label: "Edita la setlist", onClick: () => setEditing({ setlist: s }) },
+                      { icon: "trash", label: "Elimina la setlist", danger: true, onClick: () => setPendingDelete(s) },
+                    ]} />
+                  </div>
+                )}
               </div>
             );
           })}
@@ -337,17 +222,6 @@ export function SetlistsPanel({ band, setlists, canEdit, songs, concerts = [] }:
           songs={printing.songs}
           librarySongs={songs || []}
           onClose={() => setPrinting(null)}
-        />
-      )}
-      {assigning && (
-        <AssignSetlistModal
-          setlist={assigning}
-          concerts={assignableConcerts}
-          onClose={() => setAssigning(null)}
-          onDone={async (concertId, assign) => {
-            await setConcertMaterialAction(concertId, "setlist", assign ? assigning.id : null);
-            router.refresh();
-          }}
         />
       )}
     </section>

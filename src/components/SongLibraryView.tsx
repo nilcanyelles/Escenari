@@ -104,11 +104,10 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
   }
 
   function setlistMenu(it: SetlistItem): RowMenuItem[] {
-    const open: RowMenuItem = { icon: "play", label: "Obre al mode escenari", onClick: () => router.push(`/escenari-mode/${it.setlist.id}`) };
-    return it.canEdit ? [open,
+    return it.canEdit ? [
       { icon: "pencil", label: "Edita la setlist", onClick: () => editSetlist(it) },
       { icon: "trash", label: "Elimina la setlist", danger: true, onClick: () => setDeleteSetlistTarget(it) },
-    ] : [open];
+    ] : [];
   }
 
   async function commitTags(it: LibraryItem, nextTags: string[]) {
@@ -159,11 +158,10 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
     else router.push(`/escenari-mode/multi?ids=${selectedItems.map((x) => x.song.id).join(",")}`);
   }
   function songMenu(it: LibraryItem): RowMenuItem[] {
-    const open: RowMenuItem = { icon: "play", label: "Obre al mode escenari", onClick: () => router.push(`/escenari-mode/song/${it.song.id}`) };
-    return it.canEdit ? [open,
+    return it.canEdit ? [
       { icon: "pencil", label: "Edita la cançó", onClick: () => router.push(songHref(it.song.id)) },
       { icon: "trash", label: "Elimina la cançó", danger: true, onClick: () => setDeleteTarget(it) },
-    ] : [open];
+    ] : [];
   }
 
   async function bulkDelete() {
@@ -351,7 +349,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
                   <span className="lib-band" style={{ background: `${bandColor}26`, color: bandColor }}>{bandName}</span>
                 </span>
                 {touch ? !choosing && (
-                  <span className="lib-more" onClick={(e) => e.stopPropagation()}><RowMenu name={s.title} items={songMenu(it)} /></span>
+                  <span className="lib-more" onClick={(e) => e.stopPropagation()}>{songMenu(it).length > 0 && <RowMenu name={s.title} items={songMenu(it)} />}</span>
                 ) : <span className="sp-actions lib-actions-wide" onClick={(e) => e.stopPropagation()}>
                   <button
                     type="button" className="sp-play"
@@ -424,7 +422,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
                     <span className="lib-band" style={{ background: `${bandColor}26`, color: bandColor }}>{bandName}</span>
                   </span>
                   {touch ? (
-                    <span className="lib-more" onClick={(e) => e.stopPropagation()}><RowMenu name={sl.name} items={setlistMenu(it)} /></span>
+                    <span className="lib-more" onClick={(e) => e.stopPropagation()}>{setlistMenu(it).length > 0 && <RowMenu name={sl.name} items={setlistMenu(it)} />}</span>
                   ) : <span className="sp-actions lib-actions-wide" onClick={(e) => e.stopPropagation()}>
                     {canEdit && (
                       <>
