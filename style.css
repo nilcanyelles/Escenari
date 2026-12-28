@@ -5329,7 +5329,7 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .sp-title-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
 /* Amplada fixa (no s'ajusta a la llargada del títol) perquè les etiquetes
    de totes les files comencin sempre al mateix punt, alineades en columna. */
-.sp-title { flex: 0 1 200px; min-width: 100px; max-width: 200px; font-size: 14px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-title { flex: 0 1 200px; min-width: 100px; max-width: 200px; font-size: 14px; font-weight: 600; line-height: 1.3; color: var(--text); overflow-wrap: anywhere; }
 .sp-row.playing .sp-title { color: var(--accent-text); }
 .sp-artist { font-size: 11.5px; color: var(--text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sp-file-count { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; color: var(--text-ghost); }
@@ -6414,7 +6414,7 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .lib-filters { display: flex; flex-direction: column; gap: 10px; }
 .lib-chip { display: inline-flex; align-items: center; gap: 6px; }
 .lib-chip img { width: 16px; height: 16px; border-radius: 4px; object-fit: cover; }
-.lib-band { font-size: 10.5px; font-weight: 700; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.lib-band { font-size: 10.5px; font-weight: 700; line-height: 1.35; border-radius: 10px; padding: 2px 8px; overflow-wrap: anywhere; }
 /* Nom del grup com a columna pròpia, a la dreta del tot però abans
    d'editar/eliminar — no enganxat al títol. */
 .lib-band-col { display: flex; justify-content: flex-end; overflow: hidden; }
