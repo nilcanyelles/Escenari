@@ -5,27 +5,32 @@
 // On va cada pàgina i què toca després ho diu score-layout.ts; aquí hi ha els gestos,
 // el dibuix i el scroll que baixa sol.
 
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { useAuth } from "@clerk/nextjs";
 import Icon from "@/components/Icon";
-import { drawnPage, drawPage, openedScore, openScore, pixelsFor, type ScoreDoc, type ScoreFile } from "@/lib/score-docs";
+import { drawnPage, drawPage, fetchAhead, openedScore, openScore, pixelsFor, type ScoreDoc, type ScoreFile } from "@/lib/score-docs";
 import {
   canChoose, coversAt, enter, isEnd, lookOf, MAX_ZOOM, readingAt, readingTop, readOn, readShare, resettle, stackUp, START, step, swipe, zoomAt, zoomStep,
   type Box, type Cover, type Score, type Screen, type Spot,
 } from "@/lib/score-layout";
 
-export type ScoreViewerHandle = { step: (dir: 1 | -1) => void; toggleScroll: () => void; speed: (by: 1 | -1) => void };
+// El que la pantalla del mode escenari demana a la partitura o a la lletra, i el que en sap.
+export type StageViewer = {
+  step: (dir: 1 | -1) => void;
+  toggleScroll: (loud: boolean) => void;
+  speedText: (n: number) => string;
+  zoomBy?: (k: number) => void; // 0, la mida justa
+  setFormat?: (format: 1 | 2) => void;
+};
+export type StageLook = {
+  ready: boolean; auto: boolean; end: boolean;
+  zoom?: number; pages?: string; count?: number;
+  two?: boolean; canTwo?: boolean; // si es veu en dues pàgines, i si es pot triar
+};
 
 // Ritmes del scroll, en píxels per segon.
-const SPEEDS = [1.5, 3, 5, 8, 12, 17, 23, 30, 38, 48, 58, 70];
-const PREFS = "escenari.visor";
-type Prefs = { format: 0 | 1 | 2; speed: number; seen: boolean };
-function readPrefs(): Prefs {
-  try { return { format: 0, speed: 3, seen: false, ...JSON.parse(localStorage.getItem(PREFS) || "{}") }; } catch { return { format: 0, speed: 3, seen: false }; }
-}
-function keepPrefs(p: Partial<Prefs>) {
-  try { localStorage.setItem(PREFS, JSON.stringify({ ...readPrefs(), ...p })); } catch { /* sense memòria al navegador */ }
-}
+export const SCROLL_SPEEDS = [1.5, 3, 5, 8, 12, 17, 23, 30, 38, 48, 58, 70];
+const SPEEDS = SCROLL_SPEEDS;
 const isMouse = () => window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 const isStill = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const measure = (el: HTMLElement): Screen => ({ w: el.clientWidth, h: el.clientHeight, phone: (isMouse() ? el.clientWidth : Math.min(el.clientWidth, el.clientHeight)) < 600 });
@@ -55,39 +60,33 @@ function Sheet({ doc, box, near, covers }: { doc: ScoreDoc; box: Box; near: bool
 type View = { doc: ScoreDoc | null; score: Score; at: Spot; moving: boolean };
 const EMPTY: Score = { pages: [], screen: { w: 0, h: 0, phone: false }, format: 0 };
 
-export default function ScoreViewer({ file, song, from, ahead, dark, bars, onBars, onEdge, next, head, foot, ref }: {
+export default function ScoreViewer({ file, song, from, ahead, all, format, speed, zoom, onZoom, dismiss, onMiddle, onEdge, onLook, onSay, ref }: {
   file: ScoreFile;
   // La cançó que es veu: en canviar, es torna a començar (o s'hi entra pel final, si `from` és -1).
   song: number; from: 1 | -1;
-  // Les que venen, perquè ja estiguin a punt.
-  ahead: ScoreFile[];
-  dark: boolean;
-  bars: boolean; onBars: (on: boolean) => void;
+  // Les del costat, que ja han d'estar a punt, i les de tota la setlist, que es van baixant.
+  ahead: ScoreFile[]; all: ScoreFile[];
+  // Una pàgina o dues (0, com quedi millor), el ritme del scroll i la mida que tenia la cançó.
+  format: 0 | 1 | 2; speed: number; zoom: number; onZoom: (zoom: number) => void;
+  // Un toc a la partitura tanca el que hi hagi obert (i llavors no fa res més).
+  dismiss: () => boolean; onMiddle: () => void;
   onEdge: (dir: 1 | -1) => boolean;
-  next: string;
-  head: ReactNode; foot?: ReactNode;
-  ref?: Ref<ScoreViewerHandle>;
+  onLook: (look: StageLook) => void; onSay: (text: string) => void;
+  ref?: Ref<StageViewer>;
 }) {
   const { getToken } = useAuth();
   const scroller = useRef<HTMLDivElement>(null), sheet = useRef<HTMLDivElement>(null), progress = useRef<HTMLElement>(null);
-  const [view, setView] = useState<View>({ doc: null, score: EMPTY, at: START, moving: false });
+  const [view, setView] = useState<View>({ doc: null, score: { ...EMPTY, format }, at: START, moving: false });
   const [error, setError] = useState(false), [tries, setTries] = useState(0);
-  const [auto, setAuto] = useState(false), [speed, setSpeed] = useState(3);
-  const [end, setEnd] = useState(false);
-  const [say, setSay] = useState<string | null>(null);
-  const [hint, setHint] = useState(false);
-  const [mouse, setMouse] = useState(false);
+  const [auto, setAuto] = useState(false), [end, setEnd] = useState(false);
   // El que hi ha ara mateix, sense esperar que es torni a pintar: els gestos i el scroll en depenen.
   const now = useRef(view), place = useRef(false), entry = useRef<"" | "next" | "prev" | "down" | "up">("");
-  const zooms = useRef<Record<number, number>>({}), shown = useRef<{ song: number; view: View | null }>({ song: -1, view: null });
-  const arriving = useRef(0), saying = useRef(0), raf = useRef(0), running = useRef(false), read = useRef(0), pace = useRef(3), top = useRef(0), firm = useRef(0);
-  const props = useRef({ bars, onBars, onEdge, from, song });
-  props.current = { bars, onBars, onEdge, from, song };
+  const shown = useRef<{ song: number; view: View | null }>({ song: -1, view: null });
+  const arriving = useRef(0), raf = useRef(0), running = useRef(false), read = useRef(0), top = useRef(0), firm = useRef(0);
+  const props = useRef({ dismiss, onMiddle, onEdge, from, speed, zoom });
+  props.current = { dismiss, onMiddle, onEdge, from, speed, zoom };
+  const tell = onSay;
 
-  const tell = useCallback((text: string) => {
-    window.clearTimeout(saying.current); setSay(text);
-    saying.current = window.setTimeout(() => setSay(null), 1500);
-  }, []);
   const put = useCallback((v: Partial<View>) => { now.current = { ...now.current, ...v }; setView(now.current); }, []);
   // Es posa de cop en un altre lloc; `how`, per on entra.
   const show = useCallback((at: Spot, how: typeof entry.current = "", more: Partial<View> = {}) => {
@@ -132,7 +131,7 @@ export default function ScoreViewer({ file, song, from, ahead, dark, bars, onBar
     let before = performance.now(), pos = at.y;
     const frame = (t: number) => {
       if (!running.current) return;
-      const add = (SPEEDS[pace.current] * Math.min(100, t - before)) / 1000, { score: s, at: a } = now.current, k = lookOf(s, a);
+      const add = (SPEEDS[props.current.speed] * Math.min(100, t - before)) / 1000, { score: s, at: a } = now.current, k = lookOf(s, a);
       before = t;
       if (k.kind === "two") {
         // Es llegeix l'esquerra, després la dreta, i llavors passa sola.
@@ -161,12 +160,7 @@ export default function ScoreViewer({ file, song, from, ahead, dark, bars, onBar
   function toggleAuto(loud: boolean) {
     if (running.current) { stopAuto(); if (loud) tell("Scroll aturat"); return; }
     startAuto();
-    if (running.current && loud) tell(speedText(pace.current));
-  }
-  function changeSpeed(by: 1 | -1, loud: boolean) {
-    const n = Math.max(0, Math.min(SPEEDS.length - 1, pace.current + by));
-    pace.current = n; setSpeed(n); keepPrefs({ speed: n });
-    if (loud) tell(speedText(n));
+    if (running.current && loud) tell(speedText(speed));
   }
 
   // ---- Avançar i tornar enrere ----
@@ -225,14 +219,11 @@ export default function ScoreViewer({ file, song, from, ahead, dark, bars, onBar
     put({ moving: false, at: { ...now.current.at, clean: false, x: sc.scrollLeft, y: sc.scrollTop } });
   }
 
-  useImperativeHandle(ref, () => ({ step: go, toggleScroll: () => toggleAuto(true), speed: (by) => changeSpeed(by, true) }));
+  useImperativeHandle(ref, () => ({ step: go, toggleScroll: toggleAuto, speedText, zoomBy, setFormat }));
 
   // ---- Obrir la partitura ----
   useEffect(() => {
-    const p = readPrefs();
-    pace.current = p.speed; setSpeed(p.speed); setHint(!p.seen); setMouse(isMouse());
-    now.current = { ...now.current, score: { ...now.current.score, format: p.format } };
-    return () => { running.current = false; cancelAnimationFrame(raf.current); window.clearTimeout(arriving.current); window.clearTimeout(saying.current); };
+    return () => { running.current = false; cancelAnimationFrame(raf.current); window.clearTimeout(arriving.current); };
   }, []);
 
   const { url, photo } = file;
@@ -245,7 +236,7 @@ export default function ScoreViewer({ file, song, from, ahead, dark, bars, onBar
     const open = (doc: ScoreDoc) => {
       const score: Score = { ...now.current.score, pages: doc.pages, screen: measure(scroller.current!) };
       // Una altra veu de la mateixa cançó es queda al mateix lloc.
-      const at = old ? resettle(old.score, old.at, score) : enter(score, zooms.current[song] || 1, props.current.from);
+      const at = old ? resettle(old.score, old.at, score) : enter(score, props.current.zoom, props.current.from);
       if (!old) read.current = 0;
       show(running.current ? { ...at, clean: false } : at, old ? "" : entry.current, { doc, score });
       shown.current = { song, view: now.current };
@@ -293,6 +284,8 @@ export default function ScoreViewer({ file, song, from, ahead, dark, bars, onBar
         const b = lookOf({ ...score, pages: d.pages }, START).boxes[0];
         await drawPage(d, b.p, pixelsFor(b.w, b.h)).catch(() => null);
       }
+      // La resta de la setlist es va baixant d'una en una, sense obrir-la.
+      for (const f of all) { if (!on) return; await fetchAhead(f.url, getToken); }
     }, 350);
     return () => { on = false; window.clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -303,7 +296,6 @@ export default function ScoreViewer({ file, song, from, ahead, dark, bars, onBar
     const el = scroller.current!;
     const ro = new ResizeObserver(() => {
       const v = now.current, screen = measure(el);
-      setMouse(isMouse());
       if (screen.w === v.score.screen.w && screen.h === v.score.screen.h && screen.phone === v.score.screen.phone) return;
       const score = { ...v.score, screen };
       if (!v.doc) { put({ score }); return; }
@@ -315,13 +307,13 @@ export default function ScoreViewer({ file, song, from, ahead, dark, bars, onBar
 
   // ---- Mida i format ----
   function setZoom(at: Spot) {
-    zooms.current[props.current.song] = at.zoom; read.current = 0;
+    onZoom(at.zoom); read.current = 0;
     show(running.current ? { ...at, clean: false } : at);
   }
   const zoomBy = (k: number) => { const { score, at } = now.current; setZoom(zoomStep(score, at, k ? Math.min(MAX_ZOOM, at.zoom * k) : 1)); };
   function setFormat(format: 1 | 2) {
     const v = now.current, score = { ...v.score, format };
-    keepPrefs({ format }); zooms.current[props.current.song] = 1; read.current = 0;
+    onZoom(1); read.current = 0;
     show(resettle(v.score, { ...v.at, stacked: false }, score, 1), "", { score });
   }
 
@@ -385,9 +377,9 @@ export default function ScoreViewer({ file, song, from, ahead, dark, bars, onBar
       if (q.kind === "move" && Math.abs(q.dy) > 60 && (q.dy < 0 ? q.atEnd : q.atTop) && pageAtATime()) { const d = q.dy < 0 ? 1 : -1; acts.current.follow(swipe(score, at, d, true), d, true); }
     };
     const tap = (e: MouseEvent) => {
-      if (Date.now() - pinched < 350) return;
+      if (Date.now() - pinched < 350 || props.current.dismiss()) return;
       const [x, y] = inside(e.clientX, e.clientY), part = x / sc.clientWidth, { score, at } = now.current;
-      const act = () => { if (part < 0.3) acts.current.go(-1); else if (part > 0.7) acts.current.go(1); else props.current.onBars(!props.current.bars); };
+      const act = () => { if (part < 0.3) acts.current.go(-1); else if (part > 0.7) acts.current.go(1); else props.current.onMiddle(); };
       if (at.zoom === 1) return act();
       // Ampliada, dos tocs seguits tornen a la mida justa.
       if (tapping) { window.clearTimeout(tapping); tapping = 0; return acts.current.setZoom(zoomAt(score, { ...at, x: sc.scrollLeft, y: sc.scrollTop }, 1, x, y)); }
@@ -412,13 +404,13 @@ export default function ScoreViewer({ file, song, from, ahead, dark, bars, onBar
 
   const { score, at } = view, look = lookOf(score, at), covers = doc && !auto && !view.moving ? coversAt(score, at) : [];
   const wide = look.width > score.screen.w + 2, high = look.height > score.screen.h + 2;
-  const count = score.pages.length, two = look.kind === "two", pages = two ? look.boxes.map((b) => b.p + 1).join("-") : at.reading + 1;
-  const said = say || (end && doc ? next : ""), lastSaid = useRef("");
-  if (said) lastSaid.current = said; // el text no canvia mentre s'esvaeix
+  const count = score.pages.length, two = look.kind === "two", pages = two ? look.boxes.map((b) => b.p + 1).join("-") : String(at.reading + 1);
+  const ready = !!doc, canTwo = ready && canChoose(score);
+  useEffect(() => { onLook({ ready, auto, end: ready && end, zoom: at.zoom, pages, count, two, canTwo }); }, [onLook, ready, auto, end, at.zoom, pages, count, two, canTwo]);
   const near = (b: Box) => Math.abs(b.p - at.reading) <= (b.h < score.screen.h * 0.7 ? 2 : 1);
 
   return (
-    <div className={"sv" + (dark ? " dark" : "") + (bars ? " with-bars" : "")}>
+    <>
       {/* El navegador només mou allò que no hi cap; la resta de moviments són per passar pàgina. */}
       <div ref={scroller} className="sv-scroll" tabIndex={-1} style={{ touchAction: wide ? "pan-x pan-y" : high ? "pan-y" : "none" }}>
         <div ref={sheet} className="sv-sheet" style={doc ? { width: look.width, height: look.height } : undefined}>
@@ -433,40 +425,6 @@ export default function ScoreViewer({ file, song, from, ahead, dark, bars, onBar
         </div>
       )}
       <i ref={progress} className={"sv-progress" + (auto && two ? " on" : "")} />
-      {count > 1 && <span className="sv-count">Pàgina {pages} de {count}</span>}
-      <div className={"sv-pill" + (said ? " on" : "")} aria-live="polite">{lastSaid.current}</div>
-
-      <div className="sv-top" inert={!bars}>{head}</div>
-      <div className="sv-bottom" inert={!bars}>
-        <div className="sv-tools">
-          <div className={"sv-speed" + (auto ? " on" : "")}>
-            {auto && <button type="button" title="Més lent" aria-label="Scroll més lent" disabled={speed === 0} onClick={() => changeSpeed(-1, false)}><Icon name="minus" /></button>}
-            <button type="button" className="sv-tool" aria-pressed={auto} disabled={!doc} title="Espai: comença o atura. Amunt i avall: velocitat" onClick={() => toggleAuto(false)}>
-              <Icon name="autoscroll" /><span>{auto ? `Velocitat ${speed + 1}` : "Scroll"}</span>
-            </button>
-            {auto && <button type="button" title="Més ràpid" aria-label="Scroll més ràpid" disabled={speed === SPEEDS.length - 1} onClick={() => changeSpeed(1, false)}><Icon name="plus" /></button>}
-          </div>
-          {doc && !auto && canChoose(score) && (
-            <button type="button" className="sv-tool" onClick={() => setFormat(two ? 1 : 2)}>
-              <Icon name={two ? "one-page" : "two-pages"} /><span>{two ? "Una pàgina" : "Dues pàgines"}</span>
-            </button>
-          )}
-          {mouse && (
-            <div className="sv-zoom">
-              <button type="button" title="Redueix" aria-label="Redueix" disabled={!doc || at.zoom <= 1} onClick={() => zoomBy(0.8)}><Icon name="minus" /></button>
-              <button type="button" className="sv-zoom-now" title="Mida justa" aria-label={`Ampliació ${Math.round(at.zoom * 100)}%. Torna a la mida justa`} onClick={() => zoomBy(0)}>{Math.round(at.zoom * 100)}%</button>
-              <button type="button" title="Amplia" aria-label="Amplia" disabled={!doc || at.zoom >= MAX_ZOOM} onClick={() => zoomBy(1.25)}><Icon name="plus" /></button>
-            </div>
-          )}
-        </div>
-        {foot}
-      </div>
-
-      {hint && doc && (
-        <button type="button" className="sv-hint" aria-label="D'acord. Tocant a l'esquerra es torna enrere, al mig surten els controls i a la dreta s'avança" onClick={() => { setHint(false); keepPrefs({ seen: true }); onBars(true); }}>
-          <span><Icon name="prev" size={34} /><b>Enrere</b></span><span><Icon name="tap" size={34} /><b>Controls</b></span><span><Icon name="next" size={34} /><b>Avança</b></span>
-        </button>
-      )}
-    </div>
+    </>
   );
 }

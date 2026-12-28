@@ -1174,15 +1174,16 @@ const MUSIC: HelpTask[] = [
   },
   {
     id: "mode-escenari",
-    title: "Tocar amb les lletres a pantalla (mode escenari)",
-    words: ["mode escenari", "lletres", "pantalla completa", "teleprompter", "auto-scroll", "tablet", "atril", "stage mode"],
+    title: "Tocar amb les partitures i les lletres a pantalla (mode escenari)",
+    words: ["mode escenari", "partitures", "partituras", "veu", "metronom", "pedal", "lletres", "pantalla completa", "teleprompter", "auto-scroll", "tablet", "atril", "stage mode"],
     section: "material",
     who: "artist",
     route: "/artista/grup?tab=cancons",
-    summary: "El mode escenari passa les lletres d'una setlist a pantalla completa, amb desplaçament automàtic, per tenir-les a l'atril.",
+    summary: "El mode escenari passa les partitures i les lletres d'una setlist a pantalla completa, per tenir-les a l'atril. S'obre amb la veu que toques i es recorda si en tries una altra.",
     steps: [
       { text: "Prem «Cançons».", help: "grup-tab-cancons" },
       { text: "A la setlist, prem el ▶ («Mode escenari»).", help: "setlist-escenari" },
+      { text: "Toca a la dreta per avançar, a l'esquerra per tornar enrere i al mig per veure els controls: la veu, l'scroll automàtic, el metrònom, l'àudio i l'aspecte." },
     ],
   },
   {

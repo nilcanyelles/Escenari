@@ -2,24 +2,11 @@ import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { getProfile } from "@/lib/current-user";
 import { getSong, getSongs, getPersonalSongs, type Song } from "@/lib/songs";
-import PerformView, { type PerformSong } from "../../[setlistId]/PerformView";
+import { toPerformSong } from "@/lib/perform-song";
+import { stagePlays } from "@/lib/stage-plays";
+import PerformView from "../../[setlistId]/PerformView";
 
 export const dynamic = "force-dynamic";
-
-function toPerformSong(song: Song): PerformSong {
-  return {
-    title: song.title,
-    duration: song.duration || "",
-    key: song.songKey || "",
-    notes: song.notes || "",
-    tempo: song.tempo || 0,
-    lyrics: song.lyrics || "",
-    tracks: song.files.filter((f) => f.mime.startsWith("audio")).map((f) => ({ id: f.id, name: f.name || f.instrument })),
-    scores: song.files.filter((f) => !f.mime.startsWith("audio")).map((f) => ({ id: f.id, name: f.name, mime: f.mime, instrument: f.instrument || "Totes les veus" })),
-    instruments: song.instruments || [],
-    tags: song.tags || [],
-  };
-}
 
 // Mode escenari obert des d'una sola cançó (repertori o biblioteca), no
 // d'una setlist: hi entra directament a aquesta cançó, però amb la resta
@@ -54,14 +41,14 @@ export default async function PerformSongPage({ params }: { params: Promise<{ so
   if (!allowed) notFound();
   if (!allSongs.length) allSongs = [song];
 
-  const performSongs = allSongs.map(toPerformSong);
+  const performSongs = allSongs.map((s) => toPerformSong(s));
   const initialIndex = Math.max(0, allSongs.findIndex((s) => s.id === songId));
 
   const backHref = profile.role === "manager" ? "/grup?tab=cancons" : "/artista/biblioteca";
   return (
     <PerformView
       name={allSongs.length > 1 ? "Repertori" : song.title} bandName={bandName} songs={performSongs}
-      backHref={backHref} skipIntro initialIndex={initialIndex}
+      backHref={backHref} skipIntro initialIndex={initialIndex} {...(await stagePlays(profile, song.bandId))}
     />
   );
 }

@@ -2,24 +2,11 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { getProfile } from "@/lib/current-user";
 import { getSong, type Song } from "@/lib/songs";
-import PerformView, { type PerformSong } from "../[setlistId]/PerformView";
+import { toPerformSong } from "@/lib/perform-song";
+import { stagePlays } from "@/lib/stage-plays";
+import PerformView from "../[setlistId]/PerformView";
 
 export const dynamic = "force-dynamic";
-
-function toPerformSong(song: Song): PerformSong {
-  return {
-    title: song.title,
-    duration: song.duration || "",
-    key: song.songKey || "",
-    notes: song.notes || "",
-    tempo: song.tempo || 0,
-    lyrics: song.lyrics || "",
-    tracks: song.files.filter((f) => f.mime.startsWith("audio")).map((f) => ({ id: f.id, name: f.name || f.instrument })),
-    scores: song.files.filter((f) => !f.mime.startsWith("audio")).map((f) => ({ id: f.id, name: f.name, mime: f.mime, instrument: f.instrument || "Totes les veus" })),
-    instruments: song.instruments || [],
-    tags: song.tags || [],
-  };
-}
 
 // Mode escenari obert des d'una sel·lecció múltiple a la biblioteca de
 // cançons (poden ser de grups diferents): es tracta la sel·lecció com si
@@ -59,12 +46,12 @@ export default async function PerformMultiPage({ searchParams }: { searchParams:
   }
   if (allowedSongs.length === 0) redirect("/artista/biblioteca");
 
-  const performSongs = allowedSongs.map(toPerformSong);
+  const performSongs = allowedSongs.map((s) => toPerformSong(s));
   const backHref = profile.role === "manager" ? "/grup?tab=cancons" : "/artista/biblioteca";
   return (
     <PerformView
       name="Sel·lecció" bandName="" songs={performSongs}
-      backHref={backHref} initialIndex={0}
+      backHref={backHref} preload {...(await stagePlays(profile, allowedSongs.every((s) => s.bandId === allowedSongs[0].bandId) ? allowedSongs[0].bandId : null))}
     />
   );
 }

@@ -69,6 +69,32 @@ async function look(doc: ScoreDoc, p: number, photo: boolean) {
   doc.pages = doc.pages.map((q, i) => (i === p ? { ...q, lines } : q));
 }
 
+// Els fitxers baixats, sencers. Es guarden mentre dura la setlist: en passar de cançó, la
+// partitura ja hi és encara que s'hagi perdut la cobertura.
+const files = new Map<string, Promise<Blob>>();
+const ROOM = 160e6;
+let held = 0, full = false;
+export function fetchScore(url: string, getToken: GetToken): Promise<Blob> {
+  const had = files.get(url);
+  if (had) return had;
+  const wait = (async () => {
+    // Amb un permís fresc, no només amb la galeta: si la pestanya ha estat en segon pla una
+    // estona, pot haver caducat. I sencera d'un sol cop: el Safari s'encalla si es demana a trossos.
+    const token = await getToken().catch(() => null);
+    const res = await fetch(url, token ? { headers: { Authorization: `Bearer ${token}` } } : undefined);
+    if (!res.ok) throw new Error(`La partitura no s'ha pogut baixar (${res.status})`);
+    return res.blob();
+  })();
+  files.set(url, wait);
+  const drop = () => { if (files.get(url) === wait) files.delete(url); };
+  wait.then((b) => { if (files.get(url) !== wait) return; held += b.size; if (held > ROOM) { held -= b.size; drop(); full = true; } }, drop);
+  return wait;
+}
+// Baixar-ne una que encara no toca. Quan ja n'hi ha prou de guardades, no en baixa més.
+export async function fetchAhead(url: string, getToken: GetToken): Promise<void> {
+  if (!full) await fetchScore(url, getToken).catch(() => null);
+}
+
 // Obre una partitura. Si ja és oberta, la mateixa. Se sap on són els pentagrames de la
 // primera pàgina i de l'última abans de tornar-la; els altres arriben després.
 export function openScore({ url, photo }: ScoreFile, getToken: GetToken): Promise<ScoreDoc> {
@@ -76,12 +102,7 @@ export function openScore({ url, photo }: ScoreFile, getToken: GetToken): Promis
   if (had) { docs.delete(url); docs.set(url, had); return had.wait; }
   const entry = {} as Entry;
   const wait = entry.wait = (async () => {
-    // Amb un permís fresc, no només amb la galeta: si la pestanya ha estat en segon pla una
-    // estona, pot haver caducat. I sencera d'un sol cop: el Safari s'encalla si es demana a trossos.
-    const token = await getToken().catch(() => null);
-    const res = await fetch(url, token ? { headers: { Authorization: `Bearer ${token}` } } : undefined);
-    if (!res.ok) throw new Error(`La partitura no s'ha pogut baixar (${res.status})`);
-    const open = photo ? await openPhoto(await res.blob()) : await openPdf(new Uint8Array(await res.arrayBuffer()));
+    const file = await fetchScore(url, getToken), open = photo ? await openPhoto(file) : await openPdf(new Uint8Array(await file.arrayBuffer()));
     const doc: ScoreDoc = { ...open, url, listeners: new Set() };
     await look(doc, 0, photo);
     await look(doc, doc.pages.length - 1, photo);
@@ -105,7 +126,7 @@ export function openedScore(url: string): ScoreDoc | null {
 }
 function close(e: Entry) { e.closed = true; e.doc?.close(); }
 export function closeScores() {
-  docs.forEach(close); docs.clear();
+  docs.forEach(close); docs.clear(); files.clear(); held = 0; full = false;
   drawings.forEach((c) => { c.width = c.height = 0; }); drawings.clear();
 }
 
