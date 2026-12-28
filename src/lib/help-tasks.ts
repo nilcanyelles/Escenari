@@ -1169,7 +1169,7 @@ const MUSIC: HelpTask[] = [
     route: "/artista/biblioteca",
     summary: "Imprimeix les cançons que es veuen a la llista (o les que hagis seleccionat), amb les partitures del teu instrument.",
     steps: [
-      { text: "Cerca o tria les cançons que vols." },
+      { text: "Cerca les cançons que vols, o tria-les: al mòbil, amb «Selecciona»." },
       { text: "Prem la impressora.", help: "biblioteca-imprimeix" },
     ],
   },

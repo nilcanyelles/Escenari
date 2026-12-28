@@ -6458,6 +6458,41 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 }
 .lib-select-check.on { background: var(--accent); color: #fff; font-weight: 700; font-size: 12px; }
 .sp-row.lib-row-selected { background: oklch(0.68 0.19 290 / 0.1); }
+/* Amb el dit: tocar una cançó l'obre, i «Selecciona» hi posa caselles i una barra a baix. */
+.lib-find { display: flex; align-items: center; gap: 8px; }
+.lib-find .field-input { flex: 1; min-width: 0; max-width: 280px; }
+.lib-more { display: grid; place-items: center; }
+.lib-more .me-round { border-radius: 50%; cursor: pointer; }
+.sp-list.lib-touch .sp-row { grid-template-columns: 44px minmax(0, 1fr) auto 44px; min-height: 60px; }
+.sp-list.lib-touch .sp-head, .lib-touch .sp-idx { display: none; }
+.lib-touch.choosing .sp-idx { display: flex; }
+.sp-list.lib-touch.choosing .sp-row { grid-template-columns: 30px 44px minmax(0, 1fr) auto; }
+.lib-touch button.sp-title { padding: 0; border: 0; background: none; font-family: inherit; text-align: left; cursor: pointer; }
+.lib-touch .sp-title { flex: 0 1 auto; min-width: 0; max-width: 100%; font-size: 15px; font-weight: 600; line-height: 1.25; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+.lib-touch .sp-artist { white-space: normal; overflow: visible; font-size: 12.5px; }
+.lib-touch .lib-select-check { width: 24px; height: 24px; border-radius: 8px; box-shadow: inset 0 0 0 2px var(--text-ghost); }
+.lib-touch .lib-select-check.on { box-shadow: none; }
+.lib-touch :is(.sp-tag-add-btn, .lib-expand-btn, .sp-tag-done-btn) { position: relative; }
+.lib-touch :is(.sp-tag-add-btn, .lib-expand-btn, .sp-tag-done-btn)::after { content: ""; position: absolute; inset: -9px; }
+.lib-touch .sp-tag-inline-input { min-height: 38px; font-size: 16px; width: 150px; }
+.lib-touch.choosing { padding-bottom: 76px; }
+:root:has(.lib-bar) #lm-feedback-root { display: none; }
+.lib-bar { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--bg-modal); }
+.lib-bar b { flex: 0 1 170px; min-width: 0; padding-left: 6px; font-size: 14px; }
+.lib-bar button { flex: 0 1 96px; display: grid; justify-items: center; gap: 3px; min-height: 52px; padding: 5px 4px; border: 0; border-radius: 13px; background: none; color: var(--accent-text); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.lib-bar button.danger { color: var(--red); }
+.lib-bar button:disabled { opacity: 0.4; cursor: default; }
+.lib-bar button:enabled:active { background: var(--me-soft); }
+.me-float .me-note { position: fixed; z-index: 60; bottom: calc(84px + env(safe-area-inset-bottom)); }
+@media (max-width: 640px) {
+  .lib-find .field-input { max-width: none; min-height: 42px; font-size: 16px; }
+  .lib-find .access-chip { min-height: 42px; }
+  .sp-list.lib-touch .sp-row { grid-template-columns: 44px minmax(0, 1fr) 44px; padding-inline: 2px; }
+  .sp-list.lib-touch.choosing .sp-row { grid-template-columns: 26px 44px minmax(0, 1fr); }
+  .lib-touch .lib-band-col { grid-column: 2; grid-row: 2; justify-content: flex-start; margin-top: -8px; }
+  .lib-touch.choosing .lib-band-col { grid-column: 3; }
+  .lib-touch .lib-band-col.same { display: none; }
+}
 .lib-print-round {
   all: unset; box-sizing: border-box; cursor: pointer; flex: none;
   width: 38px; height: 38px; border-radius: 50%;
@@ -9391,9 +9426,18 @@ a.gr-card:hover { color: var(--text); }
 .gs-find:focus-within { border-color: oklch(0.68 0.19 290 / 0.6); }
 .gs-songs { display: flex; flex-direction: column; gap: 6px; }
 .gs-song { display: flex; align-items: center; gap: 11px; padding: 7px 8px; }
-.gs-song.dragging { opacity: 0.4; }
 .gs-song.tagging { z-index: 2; }
-.gs-grip { flex: none; display: grid; place-items: center; width: 14px; margin-right: -3px; color: var(--text-ghost); cursor: grab; pointer-events: auto; }
+.gs-song .gs-t b, .gs-song .gs-t b span { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+.gs-song > button.gs-grip { flex: none; align-self: stretch; width: 40px; display: grid; place-items: center; margin: -7px -8px -7px -8px; padding: 0; border: 0; border-radius: 13px; background: none; color: var(--text-faint); cursor: grab; pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.gs-song > button.gs-grip:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (hover: hover) { .gs-song > button.gs-grip:hover { color: var(--text); } }
+.gs-songs { position: relative; }
+.gs-songs.dragging { -webkit-user-select: none; user-select: none; }
+.gs-songs.dragging .gs-song { transition: transform 0.16s ease; }
+.gs-songs.dragging .gs-song.lifted { z-index: 2; transition: none; background: var(--bg-modal); box-shadow: 0 10px 26px oklch(0 0 0 / 0.35), 0 0 0 1px var(--accent); }
+.gs-songs.dragging button.gs-grip { cursor: grabbing; }
+.gs-slot { position: absolute; left: 0; right: 0; box-sizing: border-box; border: 1.5px dashed var(--accent); border-radius: 14px; background: var(--me-soft); transition: top 0.16s ease; }
+@media (prefers-reduced-motion: reduce) { .gs-songs.dragging .gs-song, .gs-slot { transition: none; } }
 .gs-cover { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; object-fit: cover; background: oklch(0.72 0.16 var(--hue) / 0.2); color: oklch(var(--tag-l) 0.14 var(--hue)); }
 .gs-cover svg { width: 18px; height: 18px; }
 .gs-t b em { flex: none; font-style: normal; color: oklch(var(--tag-l) 0.14 var(--hue)); }
@@ -9415,8 +9459,6 @@ button.gs-tag { position: relative; pointer-events: auto; cursor: pointer; }
 .gs-ghost:hover { background: oklch(0.68 0.19 290 / 0.16); color: var(--text); }
 .gs-ghost.out:hover { background: oklch(0.68 0.18 25 / 0.16); color: var(--red); }
 .gs-ghost:focus-visible, .gs-more:focus-visible, button.gs-tag:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.gr-hit ~ .gs-toast { position: absolute; inset: 0; z-index: 3; }
-.gs-toast { display: grid; place-items: center; padding: 0 12px; border-radius: inherit; background: var(--bg-card); color: var(--text); font-size: 13px; font-weight: 600; text-align: center; }
 .gs-more { display: block; width: 100%; height: 42px; margin-top: 8px; border: 0; border-radius: 12px; background: oklch(0.72 0.16 var(--hue) / 0.12); color: oklch(var(--tag-l) 0.14 var(--hue)); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
 .gs-more:hover { background: oklch(0.72 0.16 var(--hue) / 0.2); }
 
@@ -9437,8 +9479,8 @@ button.gs-tag { position: relative; pointer-events: auto; cursor: pointer; }
 @media (max-width: 640px) {
   .gs-find input { font-size: 16px; }
   .gs-find input::placeholder { font-size: 14px; }
-  .gs-grip { display: none; }
-  .gs-song { padding: 7px 4px 7px 8px; }
+  .gs-song { padding: 7px 2px 7px 8px; gap: 9px; }
+  .gs-song .gs-ghost { width: 44px; height: 44px; }
 }
 .gs-vehicles { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 10px; }
 .gs-vehicle { display: flex; flex-direction: column; gap: 6px; padding: 12px; }
