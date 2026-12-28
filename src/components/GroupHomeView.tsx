@@ -26,6 +26,7 @@ import { RidersPanel, SetlistsPanel } from "@/components/MaterialPanels";
 import SetlistEditor from "@/components/SetlistEditor";
 import { setConcertMaterialAction } from "@/app/(app)/grup/material-actions";
 import SongsPanel from "@/components/SongsPanel";
+import { markStage } from "@/lib/stage-return";
 import { normalize } from "@/lib/text";
 import { mostDone } from "@/lib/callup";
 import { addDays, today } from "@/lib/format";
@@ -96,7 +97,7 @@ export function SetlistButton({ c, band, setlists, songs, canEdit, iconBtnClass 
                   <button type="button" className="pv-stat-edit" title="Tria una altra setlist" onClick={() => setShowSwitch((v) => !v)}><PencilIcon /></button>
                 )}
               </div>
-              <button type="button" className="dia-share-menu-item" onClick={() => { setOpen(false); router.push(`/escenari-mode/${setlist.id}?concert=${c.id}`); }}><Icon name="play" /> {setlist.name}</button>
+              <button type="button" className="dia-share-menu-item" onClick={() => { setOpen(false); router.push(markStage(`/escenari-mode/${setlist.id}?concert=${c.id}`)); }}><Icon name="play" /> {setlist.name}</button>
               {showSwitch && setlists.filter((s) => s.id !== setlist.id).map((s) => (
                 <button key={s.id} type="button" className="dia-share-menu-item" disabled={assigning} onClick={() => assign(s.id)}>{s.name}</button>
               ))}

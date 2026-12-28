@@ -17,6 +17,7 @@ import RowMenu from "@/components/RowMenu";
 import { useNotice } from "@/components/Notice";
 import { moved, useReorder } from "@/components/useReorder";
 import usePhone from "@/components/usePhone";
+import { cameBack, markStage, useStageReturn } from "@/lib/stage-return";
 
 const PAGE_SIZE = 6;
 
@@ -29,6 +30,12 @@ export default function SongsPanel({ band, songs, canEdit }: { band: Band; songs
   const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  useEffect(() => { // es torna d'una cançó que només es veu amb la llista sencera
+    const id = cameBack()?.id;
+    if (id && songs.findIndex((s) => s.id === id) >= PAGE_SIZE) setShowAll(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useStageReturn();
   const phone = usePhone();
   const { say, notice } = useNotice();
   // Còpia local per poder reordenar a l'instant sense esperar el router.refresh():
@@ -119,9 +126,9 @@ export default function SongsPanel({ band, songs, canEdit }: { band: Band; songs
             const scores = s.files.filter((f) => !f.mime.startsWith("audio")).length, audios = s.files.length - scores, tagging = tagEditId === s.id;
             return (
               <div
-                key={s.id} className={"gs-card gs-song" + (order.lifted(i) ? " lifted" : "") + (tagging ? " tagging" : "")} style={order.style(i)}
+                key={s.id} data-stage={s.id} className={"gs-card gs-song" + (order.lifted(i) ? " lifted" : "") + (tagging ? " tagging" : "")} style={order.style(i)}
               >
-                <button type="button" className="gr-hit" aria-label={`Obre ${s.title} al mode escenari`} onClick={() => router.push(`/escenari-mode/song/${s.id}`)} />
+                <button type="button" className="gr-hit" aria-label={`Obre ${s.title} al mode escenari`} onClick={() => router.push(markStage(`/escenari-mode/song/${s.id}`, s.id))} />
                 {reorderable && (
                   <button type="button" className="gs-grip" {...order.grip(i, s.title)}><GripIcon /></button>
                 )}

@@ -11,6 +11,7 @@ import SetlistLibrary from "@/components/SetlistLibrary";
 import Sheet from "@/components/Sheet";
 import { useMedia } from "@/components/usePhone";
 import { moved, useReorder } from "@/components/useReorder";
+import { markStage } from "@/lib/stage-return";
 import type { Band } from "@/lib/types";
 import { songDurationSecs, formatTotalDuration, type Setlist, type Song } from "@/lib/material-types";
 import type { Song as LibrarySong } from "@/lib/songs";
@@ -117,7 +118,7 @@ export default function SetlistEditor({ band, setlist, librarySongs = [], onClos
     if (!id || pending.current) return say("No s'ha pogut desar. Torna-ho a provar.");
     const here = window.location, from = here.pathname.endsWith("/grup") ? here.pathname + "?tab=cancons" : here.pathname + here.search;
     const n = i < 0 ? "" : `&song=${songs.slice(0, i).filter((s) => s.title.trim()).length}`;
-    router.push(`/escenari-mode/${id}?back=${encodeURIComponent(from)}${n}`);
+    router.push(markStage(`/escenari-mode/${id}?back=${encodeURIComponent(from)}${n}`, id, { fresh: true }));
   }
 
   async function changeCover(e: React.ChangeEvent<HTMLInputElement>) {

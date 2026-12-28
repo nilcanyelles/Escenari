@@ -9,6 +9,7 @@ import PlaceDot from "@/components/PlaceDot";
 import type { EventCtx } from "@/components/event/EventScreen";
 import { clearShareLinkCodeAction, setShareLinkCodeAction } from "@/app/(app)/concerts/share-actions";
 import { setConcertMaterialAction } from "@/app/(app)/grup/material-actions";
+import { markStage, useStageReturn } from "@/lib/stage-return";
 import { eventInfo, gigPlace, nowAndNext, untilText, type EventPlace, type PhoneLinks } from "@/lib/event-screen";
 import { canEditPart, type FormPart } from "@/lib/event-preview";
 import { openMail } from "@/lib/leave-question";
@@ -215,6 +216,7 @@ function Songs({ ctx: { data, fail, saved }, title }: { ctx: EventCtx; title: st
   const router = useRouter(), { setlist, setlists, can, concert: c } = data;
   const [saving, start] = useTransition();
   const [open, setOpen] = useState(false);
+  useStageReturn();
   const songs = setlist?.songs || [], shown = open ? songs : songs.slice(0, 4);
   return (
     <Box icon="music" title={title} end={setlist ? `${songs.length} ${songs.length === 1 ? "cançó" : "cançons"}` : undefined}>
@@ -233,7 +235,7 @@ function Songs({ ctx: { data, fail, saved }, title }: { ctx: EventCtx; title: st
           {songs.length > 4 && <button type="button" className="es-tag" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Mostra'n menys" : `i ${songs.length - 4} més`}</button>}
         </div>
         {!saved && <div className="es-btns">
-          <Link className="es-btn lilac" href={`/escenari-mode/${setlist.id}?concert=${c.id}`}><Icon name="play" size={17} />Mode escenari</Link>
+          <Link className="es-btn lilac" data-stage={setlist.id} href={`/escenari-mode/${setlist.id}?concert=${c.id}`} onClick={() => markStage(`/escenari-mode/${setlist.id}?concert=${c.id}`, setlist.id)}><Icon name="play" size={17} />Mode escenari</Link>
           <a className="es-btn" href={`/m/${setlist.token}`} target="_blank" rel="noreferrer"><Icon name="file" size={17} />PDF</a>
         </div>}
       </>)}

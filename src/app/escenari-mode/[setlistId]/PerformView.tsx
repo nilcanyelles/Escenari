@@ -19,6 +19,7 @@ import type { PerformScore, PerformSong, PerformTrack } from "@/lib/perform-song
 import { closeScores, type ScoreFile } from "@/lib/score-docs";
 import { MAX_ZOOM } from "@/lib/score-layout";
 import { stageKey } from "@/lib/stage-keys";
+import { stageFrom, stageLeft } from "@/lib/stage-return";
 import { chosenVoice, keepPrefs, keepSong, keepVoice, readPrefs, START_PREFS, type StagePrefs } from "@/lib/stage-prefs";
 import { myVoice, opensWith, scoreFor, voicesOf, type StageMode } from "@/lib/stage-voices";
 import { sortInstrumentInstances } from "@/lib/tags";
@@ -98,8 +99,15 @@ export default function PerformView({
   }
   function leave() {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => { /* ja n'havia sortit */ });
-    if (onLeave) onLeave(); else router.push(backHref);
+    if (onLeave) return onLeave();
+    // Enrere, a la pantalla d'on s'ha obert, tal com estava. Si no n'hi ha cap (una pestanya
+    // nova), s'hi va; i si no se sap d'on ve, a la llista de sempre.
+    const back = stageFrom();
+    if (!back || back.fresh) return router.push(backHref);
+    router.back();
+    window.setTimeout(() => { if (window.location.pathname.startsWith("/escenari-mode")) router.push(back.from); }, 700);
   }
+  useEffect(() => (onLeave ? undefined : stageLeft), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Els avisos curts: la velocitat, que és l'última cançó, quina ve ara.
   const [note, setNote] = useState(""), noteEnds = useRef(0);
@@ -171,7 +179,7 @@ export default function PerformView({
       <div className="perform">
         <div className="perform-empty">
           <p>Aquesta setlist no té cançons amb títol.</p>
-          <BackLink href={backHref}>Torna</BackLink>
+          <BackLink onClick={leave}>Torna</BackLink>
         </div>
       </div>
     );
