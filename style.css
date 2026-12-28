@@ -4242,7 +4242,28 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .stg-player p { display: flex; justify-content: space-between; gap: 8px; margin: -1px 0 0; color: var(--text-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .stg-play { flex: none; width: 56px; height: 56px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--accent); color: #fff; }
 .stg-spin { width: 22px; height: 22px; border-radius: 50%; border: 3px solid oklch(1 0 0 / 0.35); border-top-color: #fff; animation: performAudioSpin 0.8s linear infinite; }
-.stg-tracks { display: grid; gap: 8px; }
+.stg-tracks { display: grid; gap: 6px; }
+/* L'àudio cap tot a la vista: els canals sota els controls o, amb la pantalla ampla o baixa,
+   al costat. Si n'hi ha molts, només llisquen els canals. */
+.stg-panel.is-audio { display: flex; flex-direction: column; max-height: calc(100% - 152px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); padding: 12px 14px; }
+.is-audio .stg-mix, .is-audio .stg-chans { display: flex; flex-direction: column; min-height: 0; }
+.is-audio .stg-chans { flex: 0 1 auto; }
+.is-audio .stg-knobs { flex: none; }
+.is-audio h2 { margin-bottom: 6px; }
+.is-audio .stg-row { min-height: 44px; margin-top: 2px; }
+.is-audio .stg-more { flex: none; min-height: 44px; }
+.is-audio .stg-tracks { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+@media (min-width: 700px), (max-height: 480px) {
+  .stg-panel.is-audio:has(.open) { --wide: min(760px, 100% - 20px); }
+  .is-audio .stg-mix.open { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 22px; }
+  .is-audio .open .stg-knobs { min-height: 0; padding-right: 4px; overflow: hidden auto; }
+}
+@media (max-height: 700px) {
+  .is-audio .stg-row, .is-audio .stg-more { min-height: 40px; }
+  .is-audio .stg-step button { height: 40px; }
+  .is-audio .stg-tracks { gap: 4px; }
+  .is-audio .stg-tracks :is(button, .stg-field) { height: 40px; min-height: 0; }
+}
 .stg-tracks > div { display: grid; grid-template-columns: minmax(0, 1fr) 42px 42px minmax(60px, 0.9fr); gap: 6px; align-items: center; }
 .stg-field { width: 100%; min-width: 0; min-height: 42px; padding: 6px 10px; border: 1px solid var(--border-input); border-radius: 11px; background: transparent; color: var(--text); font: inherit; font-size: 16px; }
 .stg-tracks .quiet .stg-field { color: var(--text-ghost); }
@@ -4328,6 +4349,8 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
   .stg-tools button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 46px; padding: 0 4px; font-size: 13px; }
   .stg-panel { bottom: calc(54px + env(safe-area-inset-bottom)); max-height: calc(100% - 62px); }
   .stg-panel.is-voice { top: 54px; max-height: calc(100% - 62px); }
+  .stg-panel.is-audio { max-height: calc(100% - 62px); padding-block: 8px; }
+  .is-audio .stg-play { width: 48px; height: 48px; }
 }
 @media (hover: hover) {
   .stg :is(.stg-round, .stg-title, .stg-voice, .stg-star, .stg-item, .stg-voices button, .stg-tools button, .stg-zoom button:enabled, .stg-step button:enabled, .stg-undo, .stg-song):hover { background-color: oklch(1 0 0 / 0.08); }

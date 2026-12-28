@@ -55,6 +55,7 @@ export default function PerformView({
   const [look, setLook] = useState<StageLook>(NOT_YET);
   const [metronome, setMetronome] = useState(false);
   const [starred, setStarred] = useState(initialHighlights);
+  const [channels, setChannels] = useState(true); // desplegats; si es pleguen, ho queden fins que se surt
   const [roomy, setRoomy] = useState(true), [mouse, setMouse] = useState(false);
   const viewer = useRef<StageViewer>(null), stage = useRef<HTMLDivElement>(null);
 
@@ -285,7 +286,7 @@ export default function PerformView({
           }} />}
           {panel.is === "scroll" && <ScrollPanel on={look.auto} speed={prefs.speed} onToggle={() => { viewer.current?.toggleScroll(false); if (!look.auto) setPanel(null); }} onSpeed={(by) => speedBy(by, false)} />}
           {panel.is === "metronome" && <MetronomePanel title={metronomeName} bpm={bpm} on={metronome} beat={beat} songKey={songKey} onToggle={() => setMetronome(!metronome)} onKey={() => audio.playKey(song.key, lyrics ? semitones : 0)} />}
-          {panel.is === "audio" && <AudioPanel tracks={song.tracks} tempo={song.tempo} audio={audio} />}
+          {panel.is === "audio" && <AudioPanel tracks={song.tracks} tempo={song.tempo} audio={audio} open={channels} onOpen={setChannels} />}
           {panel.is === "look" && <LookPanel dark={dark} onDark={(d) => setPrefs(keepPrefs({ dark: d }))} lyrics={lyrics} size={size} sizes={TEXT_SIZES} onSize={(n) => setPrefs(keepPrefs({ size: n }))} semitones={semitones} songKey={songKey} onTranspose={(by) => setPrefs(keepSong(id, { tr: semitones + by }))} />}
         </section>
       )}

@@ -78,49 +78,52 @@ export function MetronomePanel({ title, bpm, on, beat, songKey, onToggle, onKey 
   );
 }
 
-export function AudioPanel({ tracks, tempo, audio }: { tracks: PerformTrack[]; tempo: number; audio: StageAudio }) {
-  const [open, setOpen] = useState(false);
+export function AudioPanel({ tracks, tempo, audio, open, onOpen }: { tracks: PerformTrack[]; tempo: number; audio: StageAudio; open: boolean; onOpen: (open: boolean) => void }) {
   const { state, playing, rate, semis, cents, duration, time, volume } = audio, alone = tracks.some((t) => audio.mixOf(t).solo);
   const says = state === "loading" ? `Baixant ${Math.min(audio.done + 1, tracks.length)} de ${tracks.length}` : state === "ready" ? clock(duration) : state === "error" ? "No s'han pogut baixar" : "Es baixa en tocar el play";
   return (
-    <>
-      <h2>Àudio</h2>
-      <div className="stg-player">
-        <button type="button" className="stg-play" aria-label={state === "loading" ? "Baixant" : playing ? "Pausa" : "Reprodueix"} aria-busy={state === "loading"} onClick={audio.toggle}>
-          {state === "loading" ? <span className="stg-spin" /> : <Icon name={playing ? "pause" : "play"} size={22} />}
-        </button>
-        <div>
-          <input type="range" min={0} max={duration || 1} step={0.1} value={Math.min(time, duration || 1)} disabled={state !== "ready"} aria-label="Moment de la cançó" aria-valuetext={clock(time)} onChange={(e) => audio.seek(Number(e.target.value))} />
-          <p><span>{clock(time)}</span><span role="status">{says}</span></p>
+    <div className={"stg-mix" + (open ? " open" : "")}>
+      <div className="stg-knobs">
+        <h2>Àudio</h2>
+        <div className="stg-player">
+          <button type="button" className="stg-play" aria-label={state === "loading" ? "Baixant" : playing ? "Pausa" : "Reprodueix"} aria-busy={state === "loading"} onClick={audio.toggle}>
+            {state === "loading" ? <span className="stg-spin" /> : <Icon name={playing ? "pause" : "play"} size={22} />}
+          </button>
+          <div>
+            <input type="range" min={0} max={duration || 1} step={0.1} value={Math.min(time, duration || 1)} disabled={state !== "ready"} aria-label="Moment de la cançó" aria-valuetext={clock(time)} onChange={(e) => audio.seek(Number(e.target.value))} />
+            <p><span>{clock(time)}</span><span role="status">{says}</span></p>
+          </div>
         </div>
+        <Row icon="volume" name="Volum"><input type="range" min={0} max={1} step={0.01} value={volume} aria-label="Volum general" onChange={(e) => audio.setVolume(Number(e.target.value))} /><output>{Math.round(volume * 100)}%</output></Row>
+        <Row icon="metronome" name="Tempo">
+          <Stepper value={tempo ? Math.round(tempo * rate) : `${Math.round(rate * 100)}%`} unit={tempo ? "bpm" : undefined} less="Més lent" more="Més ràpid" min={rate <= 0.5} max={rate >= 1.5} onStep={(by) => audio.setRate(rate + by / (tempo || 100))} />
+          <Undo label="Tempo original" off={rate === 1} onClick={() => audio.setRate(1)} />
+        </Row>
+        <Row icon="tuning-fork" name="To">
+          <Stepper value={semis > 0 ? `+${semis}` : semis} unit="semitons" less="Més greu" more="Més agut" min={semis <= -12} max={semis >= 12} onStep={(by) => audio.setSemis(semis + by)} />
+          <Undo label="To original" off={!semis && !cents} onClick={() => { audio.setSemis(0); audio.setCents(0); }} />
+        </Row>
+        <Row name="Ajust fi"><input type="range" min={-50} max={50} step={1} value={cents} aria-label="Ajust fi, en centèssimes de semitò" onChange={(e) => audio.setCents(Number(e.target.value))} /><output>{cents > 0 ? `+${cents}` : cents}</output></Row>
       </div>
-      <Row icon="volume" name="Volum"><input type="range" min={0} max={1} step={0.01} value={volume} aria-label="Volum general" onChange={(e) => audio.setVolume(Number(e.target.value))} /><output>{Math.round(volume * 100)}%</output></Row>
-      <Row icon="metronome" name="Tempo">
-        <Stepper value={tempo ? Math.round(tempo * rate) : `${Math.round(rate * 100)}%`} unit={tempo ? "bpm" : undefined} less="Més lent" more="Més ràpid" min={rate <= 0.5} max={rate >= 1.5} onStep={(by) => audio.setRate(rate + by / (tempo || 100))} />
-        <Undo label="Tempo original" off={rate === 1} onClick={() => audio.setRate(1)} />
-      </Row>
-      <Row icon="tuning-fork" name="To">
-        <Stepper value={semis > 0 ? `+${semis}` : semis} unit="semitons" less="Més greu" more="Més agut" min={semis <= -12} max={semis >= 12} onStep={(by) => audio.setSemis(semis + by)} />
-        <Undo label="To original" off={!semis && !cents} onClick={() => { audio.setSemis(0); audio.setCents(0); }} />
-      </Row>
-      <Row name="Ajust fi"><input type="range" min={-50} max={50} step={1} value={cents} aria-label="Ajust fi, en centèssimes de semitò" onChange={(e) => audio.setCents(Number(e.target.value))} /><output>{cents > 0 ? `+${cents}` : cents}</output></Row>
-      <button type="button" className="stg-item stg-more" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="sliders" size={19} /><span>Canals</span><small>{tracks.length}</small><Icon name="next" size={18} /></button>
-      {open && (
-        <div className="stg-tracks">
-          {tracks.map((t) => {
-            const m = audio.mixOf(t), quiet = m.muted || (alone && !m.solo);
-            return (
-              <div key={t.id} className={quiet ? "quiet" : ""}>
-                <input className="stg-field" aria-label="Nom del canal" value={m.name} onChange={(e) => audio.setMix(t, { name: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
-                <button type="button" className="mute" aria-pressed={m.muted} aria-label={`Silencia ${m.name}`} title="Silencia" onClick={() => audio.setMix(t, { muted: !m.muted })}>M</button>
-                <button type="button" aria-pressed={m.solo} aria-label={`Només ${m.name}`} title="Només aquest" onClick={() => audio.setMix(t, { solo: !m.solo })}>S</button>
-                <input type="range" min={0} max={1} step={0.01} value={m.volume} aria-label={`Volum de ${m.name}`} onChange={(e) => audio.setMix(t, { volume: Number(e.target.value) })} />
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </>
+      <div className="stg-chans">
+        <button type="button" className="stg-item stg-more" aria-expanded={open} title={open ? "Plega els canals" : "Desplega els canals"} onClick={() => onOpen(!open)}><Icon name="sliders" size={19} /><span>Canals</span><small>{tracks.length}</small><Icon name="next" size={18} /></button>
+        {open && (
+          <div className="stg-tracks">
+            {tracks.map((t) => {
+              const m = audio.mixOf(t), quiet = m.muted || (alone && !m.solo);
+              return (
+                <div key={t.id} className={quiet ? "quiet" : ""}>
+                  <input className="stg-field" aria-label="Nom del canal" value={m.name} onChange={(e) => audio.setMix(t, { name: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+                  <button type="button" className="mute" aria-pressed={m.muted} aria-label={`Silencia ${m.name}`} title="Silencia" onClick={() => audio.setMix(t, { muted: !m.muted })}>M</button>
+                  <button type="button" aria-pressed={m.solo} aria-label={`Només ${m.name}`} title="Només aquest" onClick={() => audio.setMix(t, { solo: !m.solo })}>S</button>
+                  <input type="range" min={0} max={1} step={0.01} value={m.volume} aria-label={`Volum de ${m.name}`} onChange={(e) => audio.setMix(t, { volume: Number(e.target.value) })} />
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 
