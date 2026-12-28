@@ -4156,8 +4156,8 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .sv-ink, .sv-ink canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
 /* De nit, el paper és negre i la música, blanca; el full es distingeix per una ratlla fina. */
 .sv.dark .sv-page { filter: invert(1) hue-rotate(180deg); outline: 1px solid #dcdce4; }
-/* El pentagrama que no hi cap sencer es tapa: surt sencer al pas següent. */
-.sv-cover { position: absolute; left: 0; right: 0; background: #fff; pointer-events: none; animation: sv-fade 0.14s ease-out; }
+/* Els pentagrames que no hi surten sencers s'aclareixen: es llegeixen sencers al pas següent. */
+.sv-cover { position: absolute; left: 0; right: 0; background: rgb(255 255 255 / 0.7); pointer-events: none; animation: sv-fade 0.14s ease-out; }
 @keyframes sv-fade { from { opacity: 0; } }
 /* Quant falta perquè les dues pàgines passin soles. */
 .sv-progress { position: absolute; z-index: 2; left: 0; bottom: 0; width: 0; height: 3px; border-radius: 0 3px 3px 0; background: oklch(0.62 0.17 290 / 0.75); opacity: 0; pointer-events: none; transition: opacity 0.2s; }
