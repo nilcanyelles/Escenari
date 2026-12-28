@@ -170,7 +170,7 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
     const b = root.current?.getBoundingClientRect();
     const rects = (sel: string): Rect[] => [...(root.current?.querySelectorAll(sel) || [])].map((e) => e.getBoundingClientRect())
       .map((r) => ({ left: r.left - b!.left, top: r.top - b!.top, right: r.right - b!.left, bottom: r.bottom - b!.top }));
-    return { size: { width: box.current?.clientWidth || 0, height: box.current?.clientHeight || 0 }, panels: rects(".trip-map-places"), buttons: rects(".trip-map-toggle, .trip-map-legend-show, .maplibregl-ctrl-attrib-button") };
+    return { size: { width: box.current?.clientWidth || 0, height: box.current?.clientHeight || 0 }, panels: rects(".trip-map-places"), buttons: rects(".trip-map-toggle, .trip-map-keys, .trip-map-legend-show, .maplibregl-ctrl-attrib-button") };
   }
 
   // Com es veu un lloc de prop. Al mòbil, amb la llegenda desplegada, al mig de la
@@ -264,7 +264,8 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
         if (route && onPhone()) return fitAround({ pins, path, size, edge: { top: 24, bottom: 24, left: 28, right: 28 }, panels, buttons, maxZoom });
         // A l'ordinador, ampliat, més marge perquè els noms no quedin tallats a la vora.
         const insets = route ? { top: 34 + pad, bottom: 40 + pad, left: 46 + pad, right: 46 + pad } : evenInsets(pad);
-        return { camera: cameraFor([...pins, ...path], size, insets, maxZoom), insets };
+        // I cap punt a sota d'«Anada» i «Tornada» ni dels botons.
+        return fitAround({ pins, path, size, edge: insets, panels: [], buttons, maxZoom });
       };
       atHome.current = true;
       const light = document.documentElement.dataset.theme === "light";
@@ -289,9 +290,9 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
       // Tocar-lo atura el moviment que hi hagi i torna a començar l'espera.
       const touched = () => { if (m.isMoving()) aim.current = null; m.stop(); rest.current(); };
       for (const type of ["pointerdown", "touchstart", "wheel"] as const) m.getCanvasContainer().addEventListener(type, touched, { passive: true, capture: true });
-      m.on("move", (ev) => { if ((ev as { originalEvent?: Event }).originalEvent) { atHome.current = false; aim.current = null; away.current?.(); rest.current(); } });
+      m.on("move", (ev) => { if ((ev as { originalEvent?: Event }).originalEvent) { atHome.current = false; aim.current = null; setPicked(null); away.current?.(); rest.current(); } });
       // Sense botons de més i menys: el zoom es fa amb els dits o amb el ratolí.
-      m.addControl(new gl.AttributionControl({ compact: true, customAttribution: "Rutes: OSRM · FOSSGIS · CartoCiudad CC-BY 4.0 ign.es" }), "bottom-right");
+      m.addControl(new gl.AttributionControl({ compact: true, customAttribution: "Rutes: OSRM · FOSSGIS · CartoCiudad CC-BY 4.0 ign.es" }), big ? "top-right" : "bottom-left");
       m.on("load", () => {
         if (!alive) return;
         window.clearTimeout(timer);
@@ -382,7 +383,7 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
     .filter((f) => (f.properties as { stop?: boolean }).stop)
     .map((f) => ({ at: f.geometry.coordinates as [number, number], label: f.properties.label, kind: "stop" as const }));
   const placeList: Legend[] = [...(spot ? [spot] : []), ...extras, ...meets, ...stopsList];
-  // Què vol dir cada color de línia: la primera anada, lila; la primera tornada, groga.
+  // Què vol dir cada color de línia, a la cantonada: la primera anada, lila; la primera tornada, groga.
   const colors = new Set(geo.roads.features.map((f) => f.properties.color));
   const lineKeys = [{ color: OUT_COLOR, label: "Anada" }, { color: BACK_COLOR, label: "Tornada" }].filter((k) => colors.has(k.color));
   const navApp = typeof document === "undefined" ? "google" : readNavAppCookie();
@@ -397,37 +398,29 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
       {big
         ? <button type="button" className="trip-map-toggle" title="Tanca" aria-label="Tanca el mapa ampliat" onClick={onClose}><Icon name="x" /></button>
         : <button type="button" className="trip-map-toggle" title="Amplia el mapa" aria-label="Amplia el mapa" onClick={() => setEnlarged(true)}><Icon name="expand" /></button>}
-      {big && (placeList.length > 0 || lineKeys.length > 0) && !legendOpen && (
+      {lineKeys.length > 0 && (
+        <ul className="trip-map-keys" aria-label="Colors de la ruta">
+          {lineKeys.map((k) => <li key={k.label}><span className="trip-map-line-swatch" style={{ background: k.color }} aria-hidden="true" />{k.label}</li>)}
+        </ul>
+      )}
+      {big && placeList.length > 0 && !legendOpen && (
         <button type="button" className="trip-map-legend-show" aria-expanded={false} onClick={() => setLegendOpen(true)}>
           Llegenda <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6" /></svg>
         </button>
       )}
-      {big && (placeList.length > 0 || lineKeys.length > 0) && legendOpen && (
+      {big && placeList.length > 0 && legendOpen && (
         <ul className="trip-map-places" id="trip-map-legend" aria-label="Llegenda del mapa">
           <li className="trip-map-legend-head">
             <button type="button" className="trip-map-legend-hide" aria-expanded={true} aria-controls="trip-map-legend" aria-label="Amaga la llegenda" title="Amaga la llegenda" onClick={() => setLegendOpen(false)}>
               Llegenda <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
             </button>
           </li>
-          <li>
-            <button type="button" className="trip-map-place trip-map-overview" title="Torna a veure tota la ruta"
-              onClick={() => goHome(HOME_MS)}>
-              <span className="trip-map-overview-ic" aria-hidden="true"><Icon name="map" /></span>
-              <span className="trip-map-place-name">Tota la ruta</span>
-            </button>
-          </li>
-          {lineKeys.map((k) => (
-            <li key={k.label} className="trip-map-line-key">
-              <span className="trip-map-line-swatch" style={{ background: k.color }} aria-hidden="true" />
-              <span className="trip-map-place-name">{k.label}</span>
-            </li>
-          ))}
           {placeList.map((p, i) => {
             const on = picked === i;
             return (
               <li key={p.label + i}>
-                <button type="button" className={"trip-map-place" + (on ? " on" : "")} aria-pressed={on} title="Apropa el mapa a aquest lloc"
-                  onClick={() => goTo(i, p.at)}>
+                <button type="button" className={"trip-map-place" + (on ? " on" : "")} aria-pressed={on} title={on ? "Torna a veure tota la ruta" : "Apropa el mapa a aquest lloc"}
+                  onClick={() => (on ? goHome(HOME_MS) : goTo(i, p.at))}>
                   {p.kind === "stop" ? <span className="trip-map-place-dot small stop" aria-hidden="true"><span /></span> : <PlaceDot icon={p.kind === "meet" ? "meet" : p.icon} />}
                   <span className="trip-map-place-name">{p.label}</span>
                 </button>

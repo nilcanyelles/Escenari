@@ -8066,10 +8066,11 @@ button.te-place:hover b { color: var(--accent-text); }
   .ck-off :is(.cc-c-city, .cc-c-title, .cc-c-venue) { text-decoration: line-through; text-decoration-thickness: 1px; }
 }
 
-/* La llegenda del mapa ampliat: què vol dir cada color de línia. */
-.trip-map-places li.trip-map-line-key { flex-direction: row; align-items: center; gap: 9px; padding: 5px 8px 5px 5px; color: var(--text); font-size: 13px; }
-.trip-map-line-swatch { flex: none; width: 26px; height: 4px; border-radius: 4px; box-shadow: 0 0 0 2px #12101f; }
-.trip-map-line-key + li:not(.trip-map-line-key) { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 4px; }
+/* «Anada» i «Tornada», a la cantonada del mapa: què vol dir cada color de línia. */
+.trip-map-keys { position: absolute; right: 10px; bottom: 10px; z-index: 1; pointer-events: none; list-style: none; margin: 0; padding: 6px 10px; display: grid; gap: 4px; border-radius: 10px; background: oklch(0.18 0.02 260 / 0.82); color: var(--text); font-size: 12px; font-weight: 600; line-height: 1.3; }
+.trip-map-keys li { display: flex; align-items: center; gap: 8px; }
+.trip-map-line-swatch { flex: none; width: 18px; height: 4px; border-radius: 4px; box-shadow: 0 0 0 1.5px #12101f; }
+.trip-map-live.big:has(> .trip-map-keys) > .trip-map-places { max-width: min(260px, calc(100% - 128px)); }
 
 /* Amagar i tornar a mostrar la llegenda del mapa ampliat. */
 .trip-map-legend-hide, .trip-map-legend-show { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text-dim); }
@@ -8085,11 +8086,6 @@ button.te-place:hover b { color: var(--accent-text); }
 .te-chip.te-chip-all { padding-block: 4px; }
 .te-chip.te-chip-all i svg { width: 15px; height: 15px; }
 
-
-/* «Tota la ruta» a la llegenda: torna a enquadrar el recorregut sencer. */
-.trip-map-overview-ic { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--border-input); color: var(--text); }
-.trip-map-overview-ic svg { width: 15px; height: 15px; }
-.trip-map-overview { font-weight: 600; }
 
 /* ============ Esdeveniments: cercador + botó «Filtres» ============ */
 .ev-search-row { display: flex; align-items: center; gap: 8px; flex: 1 1 320px; min-width: 0; }
