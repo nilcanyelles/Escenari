@@ -19,27 +19,25 @@ import type { Propose } from "@/components/TripEditor";
 import { findConcert, isReturn, realDate, roomIn, type BandTrips, type Trip, type TripInput, type TripTransport } from "@/lib/trips";
 import type { MapSpot, TripLine } from "@/lib/trips-data";
 
-// Ubicacions: el mapa, amb els llocs enganxats a sota, i els trajectes, igual que a
-// la pestanya «Desplaçaments» del formulari. Qualsevol persona convocada hi pot
-// proposar un cotxe o agafar una plaça lliure; qui edita esdeveniments hi confirma
-// els cotxes i obre l'editor de viatges de sempre.
+// Ubicacions: el mapa, amb tots els llocs enganxats a sota (també on es menja i on es
+// dorm), i els trajectes, igual que a la pestanya «Desplaçaments» del formulari.
+// Qualsevol persona convocada hi pot proposar un cotxe o agafar una plaça lliure; qui
+// edita esdeveniments hi confirma els cotxes i obre l'editor de viatges de sempre.
 
 const same = (a: string, b: string) => normalize(a) === normalize(b);
 const list = (names: string[]) => names.join(", ").replace(/, ([^,]*)$/, " i $1");
 
 export default function EventPlaces({ ctx }: { ctx: EventCtx }) {
   const { data, places, attendance, called } = ctx, { concert: c, trips: all, me, can } = data;
-  const care = places.filter((p) => p.icon === "meal" || p.icon === "hotel"), spots = places.filter((p) => !care.includes(p));
-  const { box, row } = useMapOf(ctx, spots);
+  const box = useMapOf(ctx);
   const mine = called && attendance[me] !== "no";
   const showTrips = !!all && ((c.kind || "bolo") === "bolo" || all.trips.length > 0) && (mine || can.events || all.trips.length > 0);
-  const careBox = care.length > 0 && <Box icon="utensils" title="Hospitalitat" className="es-o3" pencil={<Pencil ctx={ctx} at="ruta/hospitalitat" what="l'hospitalitat" />}>{care.map(row)}</Box>;
   const none = !places.length && (can.form ? <Link {...ctx.edit("info/general")} className="es-fill es-o3"><Icon name="plus" size={17} />Afegeix el lloc</Link>
     : <p className="es-note es-o3">Encara no hi ha cap lloc posat.</p>);
-  if (!showTrips) return <div className={careBox ? "es-cols ubi" : "es-stack"}><div className="es-stack">{box}{none}</div>{careBox && <div className="es-stack">{careBox}</div>}</div>;
+  if (!showTrips) return <div className="es-stack">{box}{none}</div>;
   return (
     <div className="es-cols ubi">
-      <div className="es-stack">{box}{none}{careBox}</div>
+      <div className="es-stack">{box}{none}</div>
       <div className="es-stack"><Trajectes ctx={ctx} all={all!} mine={mine} /></div>
     </div>
   );
@@ -49,13 +47,13 @@ export default function EventPlaces({ ctx }: { ctx: EventCtx }) {
 
 type MapData = { lines: TripLine[]; spot: MapSpot | null; extras: MapSpot[]; points: Record<string, [number, number]> };
 // El mapa dels viatges de sempre (els camins dels vehicles i els llocs), que es torna a
-// demanar quan canvia algun vehicle. «box»: ell i els llocs, en una sola caixa; «row»:
-// la fila d'un lloc, que en tocar-la hi apropa el mapa.
-function useMapOf(ctx: EventCtx, spots: EventPlace[]): { box: ReactNode; row: (p: EventPlace) => ReactNode } {
-  const { saved, data: { concert: c, trips } } = ctx;
+// demanar quan canvia algun vehicle, i els llocs, en una sola caixa: en tocar-ne un, el
+// mapa s'hi apropa.
+function useMapOf(ctx: EventCtx): ReactNode {
+  const { saved, places: spots, data: { concert: c, trips } } = ctx;
   const [map, setMap] = useState<MapData | null>(null), [failed, setFailed] = useState(false);
   const [near, setNear] = useState(""), view = useRef<MapHandle>(null), frame = useRef<HTMLElement>(null);
-  const shape = JSON.stringify([(trips?.trips || []).map((t) => [t.id, t.from, t.to, t.transports.map((x) => [x.id, x.mode, x.from, x.to])]), ctx.places.map((p) => [p.id, p.href])]);
+  const shape = JSON.stringify([(trips?.trips || []).map((t) => [t.id, t.from, t.to, t.transports.map((x) => [x.id, x.mode, x.from, x.to])]), spots.map((p) => [p.id, p.href])]);
   useEffect(() => {
     if (saved) return;
     let alive = true;
@@ -73,17 +71,18 @@ function useMapOf(ctx: EventCtx, spots: EventPlace[]): { box: ReactNode; row: (p
     if (el && el.getBoundingClientRect().top < 40) el.scrollIntoView({ behavior: "smooth", block: "start" });
   };
   const row = (p: EventPlace) => <PlaceRow key={p.id} place={p} on={near === p.id} onShow={map?.points[p.id] && !saved ? () => show(p) : undefined} />;
+  const rows = <div className="es-map-places">{spots.map(row)}</div>;
   const pencil = <Pencil ctx={ctx} at="ruta/lloc" what={spots.length > 1 ? "els llocs" : "el lloc"} />;
   const empty = !!map && !map.lines.length && !map.spot && !map.extras.length;
-  if (saved || (failed && !map) || empty) return { row, box: spots.length > 0 && <Box icon="pin" title={spots.length > 1 ? "Llocs" : "Lloc"} className="es-o2" pencil={pencil}>{spots.map(row)}</Box> };
-  return { row, box: (
+  if (saved || (failed && !map) || empty) return spots.length > 0 && <Box icon="pin" title={spots.length > 1 ? "Llocs" : "Lloc"} className="es-o2" pencil={pencil}>{rows}</Box>;
+  return (
     <section ref={frame} className="es-map es-o2" aria-label="Mapa i llocs">
       {map ? <TripMap lines={map.lines} trips={trips?.trips || []} concerts={trips?.concerts || []} spot={map.spot} extras={map.extras} handle={view} onAway={() => setNear("")} />
         : <div className="trip-map-box trip-map-wait">Dibuixant el mapa…</div>}
       {spots.length > 0 && pencil}
-      {spots.length > 0 && <div className="es-map-places">{spots.map(row)}</div>}
+      {spots.length > 0 && rows}
     </section>
-  ) };
+  );
 }
 
 // ---- Els trajectes ----

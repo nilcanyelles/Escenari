@@ -10036,11 +10036,15 @@ button.es-who-b b::after { content: "›"; margin-left: 6px; color: var(--text-f
 .es-map > .trip-map-box { border: 0; border-radius: 17px; }
 .es-map:has(> .es-map-places) > .trip-map-box { border-radius: 17px 17px 0 0; }
 .es-map > .es-pencil { position: absolute; z-index: 3; top: 10px; right: 10px; width: 32px; height: 32px; border: 1px solid var(--border-input); background: oklch(0.22 0.02 260 / 0.92); color: var(--text); }
-.es-map-places { padding: 3px 0; }
-.es-map-places .es-row { padding-inline: 14px; }
-.es-map-places .es-row + .es-row { border-top: 0; box-shadow: inset 0 1px 0 var(--border); }
-.es-row.on { background: var(--es-lilac); }
-.es-box .es-row.on { margin-inline: -14px; padding-inline: 14px; }
+/* Els llocs: un per fila i, a l'ordinador, de dos en dos (l'últim, si no fa parella, a tota l'amplada). */
+.es-map-places { display: grid; gap: 1px; overflow: hidden; border-radius: 0 0 17px 17px; background: var(--border); }
+.es-map-places .es-row { padding-inline: 14px; border: 0; background: var(--bg-card); }
+.es-map-places .es-row.on { background: linear-gradient(var(--es-lilac), var(--es-lilac)), var(--bg-card); }
+.es-box .es-map-places { margin: 0 -14px -14px; }
+@media (min-width: 900px) {
+  .es-map-places { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .es-map-places .es-row:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
 .es-spot { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; min-height: 48px; margin: -4px 0; padding: 0; border: 0; background: none; text-align: left; }
 .es-rider .t .es-pill { margin-top: 4px; } .es-rider { gap: 7px; }
 /* Afegir un restaurant o l'allotjament des d'Informació. */
