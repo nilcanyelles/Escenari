@@ -119,6 +119,7 @@ export default function PdfViewer({ url, photo = false, dark, onEdge }: {
   const [pageB, setPageB] = useState<ScorePage | null>(null);
   const [scale, setScale] = useState<number | null>(null);
   const [minScale, setMinScale] = useState(0.1);
+  const fitRef = useRef(0);
   const [error, setError] = useState<string | null>(null);
   const [flash, setFlash] = useState<{ side: "left" | "right"; key: number } | null>(null);
   const flashTimer = useRef<number | null>(null);
@@ -186,8 +187,9 @@ export default function PdfViewer({ url, photo = false, dark, onEdge }: {
         const vp1 = p1.getViewport({ scale: 1 });
         setTwoPage(d.numPages > 1 && vp1.width < vp1.height);
       } catch (err) {
-        console.error("PdfViewer: no s'ha pogut carregar el PDF", err);
-        if (!cancelled) setError("No s'ha pogut carregar la partitura");
+        if (cancelled) return; // s'ha passat a una altra abans que acabés
+        console.error("PdfViewer: no s'ha pogut carregar la partitura", err);
+        setError("No s'ha pogut carregar la partitura");
       }
     })();
     return () => { cancelled = true; taskRef.current?.destroy(); };
@@ -251,8 +253,12 @@ export default function PdfViewer({ url, photo = false, dark, onEdge }: {
     const fitH = pagesRef.current.clientHeight / vp1.height;
     // Una foto s'ha de veure sencera, també si és apaïsada i el mòbil va dret.
     const fit = photo ? Math.min(fitH, pagesRef.current.clientWidth / vp1.width) : fitH;
+    // Si estava ajustada, ho continua estant quan canvia l'espai (la barra de
+    // zoom, que surt un moment després, o el mòbil que es gira).
+    const before = fitRef.current;
+    fitRef.current = fit;
     setMinScale(fit);
-    setScale((s) => (s === null ? fit : Math.max(s, fit)));
+    setScale((s) => (s === null || s <= before + 0.001 ? fit : Math.max(s, fit)));
   }
 
   useEffect(() => { recalcMinScale(); }, [pageA]); // eslint-disable-line react-hooks/exhaustive-deps
