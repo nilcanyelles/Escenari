@@ -4287,22 +4287,11 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .stg-tracks button[aria-pressed="true"] { background: oklch(0.68 0.19 290 / 0.3); color: var(--accent-text); }
 .stg-tracks .mute[aria-pressed="true"] { background: oklch(0.68 0.18 25 / 0.2); color: var(--red); }
 
-/* La llista de cançons: una targeta sota el títol al mòbil dret, un tauler al costat amb lloc. */
+/* La llista de cançons. */
 .stg-list { position: absolute; z-index: 6; inset: 0; overflow: hidden auto; overscroll-behavior: contain; padding-bottom: env(safe-area-inset-bottom); background: var(--bg-modal); animation: stg-slide 0.2s ease-out; }
 @keyframes stg-slide { from { transform: translateX(-100%); } }
-@media (min-width: 700px) { .stg-list { right: auto; width: 390px; box-shadow: 10px 0 40px oklch(0 0 0 / 0.4); } }
-@media (max-width: 699px) {
-  .stg-list { inset: calc(66px + env(safe-area-inset-top)) 10px auto; max-height: min(58%, 100% - 76px); padding-bottom: 0; border-radius: 18px; box-shadow: 0 10px 40px oklch(0 0 0 / 0.45), 0 0 0 1px var(--border); animation: sv-fade 0.14s ease-out; }
-  .stg-list header { padding: 6px 4px 6px 14px !important; }
-  .stg-list h2 { font-size: 15.5px !important; }
-  .stg-list header p { font-size: 12.5px !important; }
-  .stg-list .stg-songs { padding: 4px; }
-  .stg-list .stg-song { gap: 9px; min-height: 44px; padding: 5px 2px; }
-  .stg-list .stg-num { width: 22px; font-size: 13.5px; }
-  .stg-list .stg-name b { font-size: 14.5px; }
-  .stg-list .stg-name small, .stg-list .stg-dur { font-size: 12.5px; }
-  .stg-list .stg-star { width: 44px; height: 44px; }
-}
+/* Al mòbil, també girat, ocupa tota la pantalla; als aparells grans, una columna al costat. */
+@media (min-width: 700px) and (min-height: 500px) { .stg-list { right: auto; width: 390px; box-shadow: 10px 0 40px oklch(0 0 0 / 0.4); } }
 .stg-list header { position: sticky; z-index: 2; top: 0; display: flex; align-items: center; gap: 10px; padding: max(10px, env(safe-area-inset-top)) 8px 10px 18px; background: var(--bg-modal); box-shadow: 0 1px 0 var(--border); }
 .stg-list header div { flex: 1; min-width: 0; }
 .stg-list h2 { margin: 0; font-size: 18px; line-height: 1.2; overflow-wrap: anywhere; }
