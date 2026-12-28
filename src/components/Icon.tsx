@@ -94,6 +94,10 @@ const PATHS = {
   copy: <><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15H4V4h11v1" /></>,
   rotate: <><rect x="3" y="13" width="18" height="8" rx="2" /><path d="M7 9a6 6 0 0 1 10.500-2.500" /><path d="M18 2.500V7h-4.500" /></>,
   key: <><circle cx="7.500" cy="15.500" r="5.500" /><path d="M21 2l-9.600 9.600" /><path d="M15.500 7.500l3 3L22 7l-3-3" /></>,
+  autoscroll: <><path d="M12 3v14" /><path d="M6.500 12l5.500 5.500 5.500-5.500" /><path d="M5 21h14" /></>,
+  "one-page": <><rect x="6" y="3" width="12" height="18" rx="2" /><path d="M9.500 8h5" /><path d="M9.500 12h5" /><path d="M9.500 16h5" /></>,
+  "two-pages": <><rect x="2" y="4.500" width="9" height="15" rx="1.800" /><rect x="13" y="4.500" width="9" height="15" rx="1.800" /></>,
+  tap: <><path d="M9 11.5V5.8a1.8 1.8 0 0 1 3.6 0V11l5 1a2.5 2.5 0 0 1 2 2.9l-.8 4a3 3 0 0 1-3 2.4H12a4 4 0 0 1-3.2-1.6L5 14.5a1.7 1.7 0 0 1 2.5-2.2z" /></>,
 } as const;
 
 export type IconName = keyof typeof PATHS;

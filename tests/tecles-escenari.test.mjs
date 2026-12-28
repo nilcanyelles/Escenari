@@ -9,11 +9,15 @@ const KEYS = ["ArrowRight", "PageDown", "ArrowLeft", "PageUp", " "];
 const press = (target, more = {}) => KEYS.map((key) => stageKey({ key, altKey: false, ctrlKey: false, metaKey: false, target, ...more }));
 const ALL = ["next", "next", "prev", "prev", "scroll"], NONE = [null, null, null, null, null];
 
-test("fletxes, pàgines i espai, a la partitura i als botons", () => {
+test("fletxes, pàgines i espai, a la partitura", () => {
   assert.deepEqual(press({ tagName: "BODY" }), ALL);
-  assert.deepEqual(press({ tagName: "BUTTON" }), ALL);
   assert.deepEqual(press(null), ALL);
   assert.equal(stageKey({ key: "a", target: null }), null);
+  assert.deepEqual(["ArrowUp", "ArrowDown"].map((key) => stageKey({ key, target: { tagName: "BODY" } })), ["faster", "slower"]);
+});
+
+test("amb un botó triat amb el tabulador, l'espai el prem i les altres tecles avancen", () => {
+  for (const tagName of ["BUTTON", "A"]) assert.deepEqual(press({ tagName }), ["next", "next", "prev", "prev", null]);
 });
 
 test("escrivint el nom d'un canal, les tecles escriuen", () => {

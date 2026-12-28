@@ -9,7 +9,10 @@ import { LyricsView } from "@/components/SongsPanel";
 import { keyPitch } from "@/lib/chords";
 import { stageKey } from "@/lib/stage-keys";
 import { instrumentIconFor, sortInstrumentInstances, tagColors } from "@/lib/tags";
-import PdfViewer from "@/components/PdfViewer";
+import ScoreViewer, { type ScoreViewerHandle } from "@/components/ScoreViewer";
+import { useWakeLock } from "@/components/useWakeLock";
+import { closeScores, type ScoreFile } from "@/lib/score-docs";
+import { windowFor } from "@/lib/score-layout";
 import { setSetlistHighlightsAction } from "@/app/(app)/concerts/actions";
 // @ts-expect-error soundtouchjs no porta tipus TS
 import { PitchShifter } from "soundtouchjs";
@@ -150,7 +153,9 @@ export default function PerformView({
   // Pantalla completa (API nativa del navegador) — sobretot útil per llegir
   // la partitura o la lletra sense les barres del navegador ni del mòbil.
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [canFullscreen, setCanFullscreen] = useState(false); // a l'iPhone no n'hi ha
   useEffect(() => {
+    setCanFullscreen(!!document.fullscreenEnabled);
     const onChange = () => setIsFullscreen(!!document.fullscreenElement);
     document.addEventListener("fullscreenchange", onChange);
     return () => document.removeEventListener("fullscreenchange", onChange);
@@ -282,8 +287,8 @@ export default function PerformView({
   const [tracksOpen, setTracksOpen] = useState(false);
 
   // Sempre agrupades per instrument (Clarinet 1 i Clarinet 2 juntes), a la
-  // tria de veu, a les bombolles compactes del visor i a l'índex que fa
-  // servir resolveScoreForSong — totes tres lligen d'aquesta mateixa font.
+  // tria de veu, a les bombolles del visor i en triar-ne la que toca (pickScore):
+  // totes tres lligen d'aquesta mateixa font.
   function scoresFor(s: PerformSong | null): PerformScore[] {
     return sortInstrumentInstances(s?.scores || [], (sc) => sc.instrument);
   }
@@ -294,11 +299,11 @@ export default function PerformView({
   const [scoreIdx, setScoreIdx] = useState(0);
   const [scoreOpen, setScoreOpen] = useState(false);
   const [scoreDark, setScoreDark] = useState(false);
+  const [from, setFrom] = useState<1 | -1>(1); // per on s'entra a la partitura
+  const viewer = useRef<ScoreViewerHandle>(null);
   const curScore = scores[scoreIdx] || null;
-  // Quan es canvia de cançó arrossegant al límit de la partitura (no pel
-  // menú de cançons), es recorda l'instrument que s'estava veient perquè la
-  // cançó següent obri directament la mateixa veu, sense passar pel menú.
-  const pendingInstrumentRef = useRef<string | null>(null);
+  // La veu que s'ha triat a mà: val per a totes les cançons, encara que alguna no la tingui.
+  const voice = useRef<string | null>(null);
 
   // Troba la veu buscada dins les partitures d'una cançó: primer per nom
   // exacte (per no confondre "Clarinet 1" amb "Clarinet 2" quan una cançó
@@ -310,47 +315,54 @@ export default function PerformView({
     return sc.findIndex((x) => scoreIconName(x.instrument) === scoreIconName(wanted));
   }
 
-  // Tria quina partitura obrir per a una cançó donada: si es demana un
-  // instrument concret i hi és, l'obre directament; si no, obre de seguida
-  // "Totes les veus" (o, si la cançó no en té, la primera partitura que
-  // hi hagi) — només es torna al menú de tria si la cançó no té cap
-  // partitura.
-  function resolveScoreForSong(songIdx: number, wanted: string | null) {
-    const sc = scoresFor(songs[songIdx] || null);
-    if (wanted) {
-      const matchIdx = findScoreMatch(sc, wanted);
-      if (matchIdx >= 0) {
-        setScoreIdx(matchIdx);
-        setScoreOpen(true);
-        return;
-      }
-    }
-    const allIdx = sc.findIndex((x) => x.instrument === "Totes les veus");
-    setScoreIdx(allIdx >= 0 ? allIdx : 0);
-    setScoreOpen(sc.length > 0);
+  // Quina partitura s'obre d'una cançó: la de la veu demanada i, si no la té, "Totes les
+  // veus" (o la primera que hi hagi). -1 si no en té cap.
+  function pickScore(songIdx: number, wanted: string | null): number {
+    const sc = scoresFor(songs[songIdx] || null), match = wanted ? findScoreMatch(sc, wanted) : -1;
+    if (match >= 0) return match;
+    const all = sc.findIndex((x) => x.instrument === "Totes les veus");
+    return all >= 0 ? all : sc.length ? 0 : -1;
   }
-
-  // En canviar de cançó, obre de seguida la partitura per defecte (mai el
-  // menú de tria), tret que hi hagi un instrument pendent de continuar
-  // (arrossegant al límit, o triat al menú inicial) — llavors s'obre
-  // directament aquella veu si la cançó la té.
+  const wantedVoice = () => voice.current ?? (scoreOpen && curScore ? curScore.instrument : null);
+  // Entra en una cançó amb la mateixa veu; `dir` -1, pel final (tornant enrere amb el pedal).
+  function openSong(songIdx: number, dir: 1 | -1 = 1) {
+    const at = pickScore(songIdx, wantedVoice());
+    setIdx(songIdx); setScoreIdx(Math.max(0, at)); setScoreOpen(at >= 0); setFrom(dir); setAutoScroll(false);
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }
   useEffect(() => {
-    const wanted = pendingInstrumentRef.current;
-    pendingInstrumentRef.current = null;
-    resolveScoreForSong(idx, wanted);
+    if (!showIntro) openSong(idx);
+    return closeScores;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [idx]);
+  }, []);
 
-  // Des del visor de partitura: si ja ets a la primera/última pàgina i
-  // tornes a tirar cap a aquell costat, passa a la cançó anterior/següent
-  // mantenint el mateix instrument (si hi és).
-  function goSongFromScoreEdge(dir: -1 | 1) {
+  // Amb el pedal o un toc: ja no queda res en aquella direcció i es passa de cançó.
+  function goSongFromScoreEdge(dir: -1 | 1): boolean {
     const nextIdx = idx + dir;
-    if (nextIdx < 0 || nextIdx >= songs.length) return;
-    pendingInstrumentRef.current = curScore?.instrument || null;
-    setIdx(nextIdx);
-    setAutoScroll(false);
+    if (nextIdx < 0 || nextIdx >= songs.length) return false;
+    openSong(nextIdx, dir);
+    return true;
   }
+  const viewable = (sc: PerformScore) => sc.mime.startsWith("image") || sc.mime === "application/pdf";
+  const fileOf = (sc: PerformScore): ScoreFile => ({ url: `/api/file/${sc.id}`, photo: sc.mime.startsWith("image") });
+  // Les del costat es preparen mentre es toca aquesta.
+  const ahead = [idx + 1, idx - 1, idx + 2].flatMap((i) => {
+    const sc = scoresFor(songs[i] || null)[pickScore(i, wantedVoice())];
+    return sc && viewable(sc) ? [fileOf(sc)] : [];
+  });
+
+  // Els controls de la partitura surten amb un toc i se'n van sols, menys mentre s'hi fa res.
+  const [bars, setBars] = useState(true), [stir, setStir] = useState(0);
+  const holdBars = listOpen || mixerOpen;
+  useEffect(() => {
+    if (!bars || !scoreOpen || holdBars) return;
+    const t = window.setTimeout(() => {
+      if (document.querySelector(".sv-top :focus-visible, .sv-bottom :focus-visible") || (window.matchMedia("(hover: hover)").matches && document.querySelector(".sv-top:hover, .sv-bottom:hover"))) setStir((n) => n + 1);
+      else setBars(false);
+    }, 4200);
+    return () => window.clearTimeout(t);
+  }, [bars, scoreOpen, holdBars, stir, idx]);
+  useWakeLock(songs.length > 0);
   const duration = tracks.reduce((max, t) => Math.max(max, trackDurations[t.id] || 0), 0);
 
   function ctx(): AudioContext {
@@ -671,6 +683,7 @@ export default function PerformView({
       last = now;
       const total = el.scrollHeight - el.clientHeight;
       if (total <= 0) return;
+      if (Math.abs(el.scrollTop - pos) > 3) pos = el.scrollTop; // l'han mogut a mà o amb el pedal
       pos += SCROLL_SPEEDS[speedIdx] * dt;
       el.scrollTop = pos;
       if (pos >= total - 1) { setAutoScroll(false); return; }
@@ -682,26 +695,61 @@ export default function PerformView({
   }, [autoScroll, idx, speedIdx]);
 
   function go(delta: number) {
-    if (scoreOpen && curScore) pendingInstrumentRef.current = curScore.instrument;
-    setIdx((i) => Math.min(songs.length - 1, Math.max(0, i + delta)));
-    setAutoScroll(false);
-    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    const to = idx + delta;
+    if (to >= 0 && to < songs.length) openSong(to);
   }
 
-  // Fletxes del teclat / pedal bluetooth (emula fletxes). La ref porta sempre la
-  // cançó i la veu d'ara: sense això, el pedal passava de cançó i perdia la veu.
-  const goRef = useRef(go);
-  goRef.current = go;
+  // La lletra també passa per trossos, sense deixar cap línia a mitges. Fals si ja no en queda.
+  const lyricsTo = useRef({ y: 0, until: 0 });
+  function lyricLines(el: HTMLElement) {
+    const top = el.getBoundingClientRect().top - el.scrollTop;
+    return Array.from(el.querySelectorAll(".perform-song-head, .lyrics-view > *")).map((r) => r.getBoundingClientRect()).filter((r) => r.height > 0).map((r, i) => ({ a: i ? r.top - top : 0, b: r.bottom - top }));
+  }
+  // Tornant enrere amb el pedal, s'hi entra pel final.
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (el && from < 0 && !scoreOpen) el.scrollTop = windowFor(-1, lyricLines(el), el.scrollHeight, el.clientHeight) ?? 0;
+  }, [idx, from, scoreOpen]);
+  function stepLyrics(dir: 1 | -1): boolean {
+    const el = scrollRef.current;
+    if (!el) return false;
+    const y = performance.now() < lyricsTo.current.until ? lyricsTo.current.y : el.scrollTop, to = windowFor(dir, lyricLines(el), y, el.clientHeight);
+    if (to === null) return false;
+    const end = Math.max(0, Math.min(to, el.scrollHeight - el.clientHeight));
+    lyricsTo.current = { y: end, until: performance.now() + 700 };
+    el.scrollTo({ top: end, behavior: autoScroll || window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+    return true;
+  }
+
+  // El teclat i el pedal bluetooth (que fa de fletxes): primer el que queda de la pàgina,
+  // després la pàgina i, a l'última, la cançó següent.
+  function press(does: NonNullable<ReturnType<typeof stageKey>>) {
+    const dir = does === "next" || does === "faster" ? 1 : -1, v = scoreOpen ? viewer.current : null;
+    if (does === "next" || does === "prev") {
+      if (v) v.step(dir);
+      else if (scoreOpen || !stepLyrics(dir)) goSongFromScoreEdge(dir);
+    } else if (does === "scroll") { if (v) v.toggleScroll(); else setAutoScroll((on) => !on); }
+    else if (v) v.speed(dir); else setSpeedIdx((i) => Math.max(0, Math.min(SCROLL_SPEEDS.length - 1, i + dir)));
+  }
+  const pressRef = useRef(press);
+  pressRef.current = press;
   useEffect(() => {
+    if (showIntro) return;
     const onKey = (e: KeyboardEvent) => {
       const does = stageKey(e);
       if (!does) return;
       e.preventDefault();
-      if (does === "scroll") setAutoScroll((v) => !v); else goRef.current(does === "next" ? 1 : -1);
+      if (!e.repeat || does === "faster" || does === "slower") pressRef.current(does);
+    };
+    // Un botó o una barra tocats amb el dit o el ratolí no es queden les tecles; amb el tabulador, sí.
+    const release = (e: MouseEvent) => {
+      const at = document.activeElement;
+      if (e.detail && at instanceof HTMLElement && at.matches("button, input[type=range]")) at.blur();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+    window.addEventListener("click", release);
+    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("click", release); };
+  }, [showIntro]);
 
   if (!songs.length) {
     return (
@@ -733,11 +781,8 @@ export default function PerformView({
                   onToggleStar={toggleHighlight} rowRef={registerRow(s.title)} warn={noScoreWarnIdx === i}
                   onClick={() => {
                     if (blockIfNoScore(s, i)) return;
-                    // Si ja hi érem (la cançó per defecte, idx 0), canviar
-                    // l'índex al mateix valor no torna a disparar l'efecte
-                    // que obre la partitura per defecte — cal fer-ho ara mateix.
-                    if (i === idx) resolveScoreForSong(i, null);
-                    setIdx(i);
+                    openSong(i);
+                    setBars(true);
                     setShowIntro(false);
                   }}
                 />
@@ -805,7 +850,7 @@ export default function PerformView({
 
   // Fletxeta lateral per obrir/tancar el mesclador — flota per sobre de tot
   // (també del visor de partitura).
-  const mixerTab = tracks.length > 0 && (
+  const mixerTab = tracks.length > 0 && (!scoreOpen || bars) && (
     <button type="button" className={"perform-mixer-tab" + (mixerOpen ? " open" : "")} title="Mescla" onClick={() => setMixerOpen((v) => !v)}>
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line>
@@ -816,6 +861,44 @@ export default function PerformView({
     </button>
   );
 
+  // La franja de dalt de la partitura.
+  const scoreHead = (
+    <div className="perform-score-fs-bar">
+      <button type="button" className={"row-rs-btn" + (listOpen ? " active" : "")} title="Cançons de la setlist" aria-label="Cançons de la setlist" onClick={() => setListOpen((v) => !v)}>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="4" y1="6" x2="20" y2="6"></line><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="18" x2="14" y2="18"></line></svg>
+      </button>
+      <button type="button" className="row-rs-btn" title="Surt del mode escenari" aria-label="Surt del mode escenari" onClick={() => router.push(backHref)}>✕</button>
+      {canFullscreen && (
+        <button type="button" className="row-rs-btn" title={isFullscreen ? "Surt de pantalla completa" : "Pantalla completa"} aria-label={isFullscreen ? "Surt de pantalla completa" : "Pantalla completa"} onClick={toggleFullscreen}>
+          <FullscreenIcon active={isFullscreen} />
+        </button>
+      )}
+      <div className="perform-score-fs-spacer" />
+      {scores.length > 1 && (
+        <div className="perform-score-chips perform-score-chips-compact">
+          {scores.map((sc, i) => (
+            <button key={sc.id} type="button" className={"perform-score-chip" + (i === scoreIdx ? " active" : "")}
+              onClick={() => { voice.current = sc.instrument; setScoreIdx(i); }}>
+              <img src={instrumentIconFor(scoreIconName(sc.instrument))} alt="" />
+              {sc.instrument}{scores.filter((x) => x.instrument === sc.instrument).length > 1 ? ` — ${sc.name}` : ""}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="perform-score-fs-spacer" />
+      <button type="button" className={"perform-theme-switch" + (scoreDark ? " dark" : "")} title={scoreDark ? "Mode fosc — clica per mode clar" : "Mode clar — clica per mode fosc"} aria-label="Canvia entre mode clar i fosc" onClick={() => setScoreDark((v) => !v)}>
+        <span className="perform-theme-switch-icon">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+        </span>
+        <span className="perform-theme-switch-icon">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+        </span>
+        <span className="perform-theme-switch-knob" />
+      </button>
+    </div>
+  );
+  const nextSong = songs[idx + 1];
+
   return (
     <div className="perform">
       <div className="perform-topbar">
@@ -824,9 +907,11 @@ export default function PerformView({
           {name} · {idx + 1}/{songs.length} ▾
         </button>
         <div className="perform-controls">
-          <button type="button" className="perform-ctl" title={isFullscreen ? "Surt de pantalla completa" : "Pantalla completa"} onClick={toggleFullscreen}>
-            <FullscreenIcon active={isFullscreen} />
-          </button>
+          {canFullscreen && (
+            <button type="button" className="perform-ctl" title={isFullscreen ? "Surt de pantalla completa" : "Pantalla completa"} aria-label={isFullscreen ? "Surt de pantalla completa" : "Pantalla completa"} onClick={toggleFullscreen}>
+              <FullscreenIcon active={isFullscreen} />
+            </button>
+          )}
           {!!song?.lyrics.trim() && (
             <div className={"perform-ctl perform-transpose perform-scroll-ctl" + (autoScroll ? " active" : "")}>
               <button type="button" title={speedIdx === 0 ? "Atura l'autoscroll" : "Redueix el ritme"}
@@ -874,7 +959,7 @@ export default function PerformView({
             <div className="perform-score-menu-list">
               {scores.map((sc, i) => (
                 <button key={sc.id} type="button" className="perform-score-chip"
-                  onClick={() => { setScoreIdx(i); setScoreOpen(true); }}>
+                  onClick={() => { voice.current = sc.instrument; setScoreIdx(i); setScoreOpen(true); }}>
                   <img src={instrumentIconFor(scoreIconName(sc.instrument))} alt="" />
                   {sc.instrument}{scores.filter((x) => x.instrument === sc.instrument).length > 1 ? ` — ${sc.name}` : ""}
                 </button>
@@ -905,9 +990,7 @@ export default function PerformView({
                   onToggleStar={toggleHighlight} rowRef={registerRow(s.title)} warn={noScoreWarnIdx === i}
                   onClick={() => {
                     if (blockIfNoScore(s, i)) return;
-                    if (scoreOpen && curScore) pendingInstrumentRef.current = curScore.instrument;
-                    setIdx(i); setListOpen(false); setAutoScroll(false);
-                    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+                    openSong(i); setListOpen(false);
                   }}
                 />
               ))}
@@ -1023,47 +1106,20 @@ export default function PerformView({
       )}
 
       {scoreOpen && curScore && createPortal(
-        <div className={"perform-score-fs" + (scoreDark ? " dark" : " light")}>
-          <div className="perform-score-fs-bar">
-            <button type="button" className={"row-rs-btn" + (listOpen ? " active" : "")} title="Cançons de la setlist" aria-label="Cançons de la setlist" onClick={() => setListOpen((v) => !v)}>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="4" y1="6" x2="20" y2="6"></line><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="18" x2="14" y2="18"></line></svg>
-            </button>
-            <button type="button" className="row-rs-btn" title="Surt del mode escenari" aria-label="Surt del mode escenari" onClick={() => router.push(backHref)}>✕</button>
-            <button type="button" className="row-rs-btn" title={isFullscreen ? "Surt de pantalla completa" : "Pantalla completa"} aria-label={isFullscreen ? "Surt de pantalla completa" : "Pantalla completa"} onClick={toggleFullscreen}>
-              <FullscreenIcon active={isFullscreen} />
-            </button>
-            <div className="perform-score-fs-spacer" />
-            {scores.length > 1 && (
-              <div className="perform-score-chips perform-score-chips-compact">
-                {scores.map((sc, i) => (
-                  <button key={sc.id} type="button" className={"perform-score-chip" + (i === scoreIdx ? " active" : "")}
-                    onClick={() => setScoreIdx(i)}>
-                    <img src={instrumentIconFor(scoreIconName(sc.instrument))} alt="" />
-                    {sc.instrument}{scores.filter((x) => x.instrument === sc.instrument).length > 1 ? ` — ${sc.name}` : ""}
-                  </button>
-                ))}
+        <div className="perform-score-fs" onPointerDown={() => setStir((n) => n + 1)} onInput={() => setStir((n) => n + 1)}>
+          {viewable(curScore) ? (
+            <ScoreViewer ref={viewer} file={fileOf(curScore)} song={idx} from={from} ahead={ahead} dark={scoreDark}
+              bars={bars} onBars={setBars} onEdge={goSongFromScoreEdge}
+              next={nextSong ? `Següent: ${nextSong.title}` : songs.length > 1 ? "Última cançó" : ""}
+              head={scoreHead} foot={tracks.length > 0 ? audioBar : null} />
+          ) : (
+            <div className="sv dark with-bars">
+              <div className="perform-score-other">
+                <a className="perform-score-fallback" href={`/api/file/${curScore.id}`} target="_blank" rel="noopener noreferrer"><Icon name="file" />Obre &ldquo;{curScore.name}&rdquo;</a>
               </div>
-            )}
-            <div className="perform-score-fs-spacer" />
-            <button type="button" className={"perform-theme-switch" + (scoreDark ? " dark" : "")} title={scoreDark ? "Mode fosc — clica per mode clar" : "Mode clar — clica per mode fosc"} aria-label="Canvia entre mode clar i fosc" onClick={() => setScoreDark((v) => !v)}>
-              <span className="perform-theme-switch-icon">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
-              </span>
-              <span className="perform-theme-switch-icon">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
-              </span>
-              <span className="perform-theme-switch-knob" />
-            </button>
-          </div>
-          <div className="perform-score-fs-body">
-            {curScore.mime.startsWith("image") || curScore.mime === "application/pdf" ? (
-              <PdfViewer key={curScore.id} url={`/api/file/${curScore.id}`} photo={curScore.mime.startsWith("image")} dark={scoreDark} onEdge={goSongFromScoreEdge} />
-            ) : (
-              <a className="perform-score-fallback" href={`/api/file/${curScore.id}`} target="_blank" rel="noopener noreferrer">Obre &ldquo;{curScore.name}&rdquo;</a>
-            )}
-          </div>
-          {tracks.length > 0 && (
-            <div className="perform-score-fs-audio">{audioBar}</div>
+              <div className="sv-top">{scoreHead}</div>
+              <div className="sv-bottom">{audioBar}</div>
+            </div>
           )}
         </div>,
         document.body

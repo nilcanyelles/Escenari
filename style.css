@@ -3993,19 +3993,18 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .perform-score-chip.active { background: oklch(0.68 0.19 290 / 0.22); border-color: var(--accent); color: var(--accent-text); }
 .perform-score-chips-compact { flex-wrap: nowrap; overflow-x: auto; }
 .perform-score-chips-compact .perform-score-chip { font-size: 12px; padding: 6px 12px; white-space: nowrap; }
-.perform-score-fallback { align-self: center; color: var(--accent-text); font-size: 14px; text-decoration: underline; }
-/* Visor de partitura en pantalla completa, per sobre de tot (portal a
-   <body>), amb un mode clar (com el PDF natiu) i un mode fosc (fons fosc +
-   la partitura invertida perquè no enlluerni). */
-.perform-score-fs { position: fixed; inset: 0; z-index: 300; display: flex; flex-direction: column; }
-.perform-score-fs.light { background: #fff; }
-.perform-score-fs.dark { background: #0a0a0f; }
+/* Visor de partitura en pantalla completa, per sobre de tot (portal a <body>). La
+   partitura ocupa tota la pantalla i els controls hi passen per sobre, quan surten. */
+.perform-score-fs { position: fixed; inset: 0; z-index: 300; background: #000; }
 .perform-score-fs-bar {
-  flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 16px;
-  background: #08070e; border-bottom: 1px solid oklch(1 0 0 / 0.1);
+  display: flex; align-items: center; gap: 4px; min-height: 52px;
+  padding: max(4px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 4px max(10px, env(safe-area-inset-left));
 }
-.perform-score-fs-bar .row-rs-btn { color: var(--text-muted); }
+.perform-score-fs-bar .row-rs-btn { flex: none; width: 44px; height: 44px; color: var(--text-muted); }
 .perform-score-fs-bar .row-rs-btn.active { background: oklch(0.68 0.19 290 / 0.22); color: var(--accent-text); }
+.perform-score-fs-bar .perform-score-chips { min-width: 0; padding: 2px; scrollbar-width: none; }
+.perform-score-fs-bar .perform-score-chips::-webkit-scrollbar { display: none; }
+.perform-score-fs-bar .perform-score-chip { flex: none; min-height: 40px; }
 /* Un spacer flexible a cada banda del selector de veu: el ✕/menú es queda
    arran d'esquerra i el clar/fosc arran de dreta (tal com ja estaven),
    només el selector queda centrat entremig. */
@@ -4027,98 +4026,72 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
   background: var(--accent); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); transition: transform 0.2s ease;
 }
 .perform-theme-switch.dark .perform-theme-switch-knob { transform: translateX(26px); }
-.perform-score-fs-body { flex: 1; min-height: 0; display: flex; overflow: hidden; background: #fff; }
-/* Visor de PDF propi (pdf.js): zoom limitat a l'alçada com a mínim, i
-   clicar a banda i banda passa de pàgina. */
-.pdfv { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #fff; position: relative; }
-/* Control vertical d'arrossegar per fer zoom, penjat a la dreta. */
-.pdfv-zoom-slider { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); z-index: 5; }
-.pdfv-zoom-slider-track {
-  position: relative; width: 30px; height: 160px; border-radius: 999px;
-  background: oklch(0 0 0 / 0.08); border: 1px solid oklch(0 0 0 / 0.12);
-  touch-action: none; cursor: ns-resize;
+/* Un fitxer que no es pot veure aquí (un Word): es baixa. */
+.perform-score-other { position: absolute; inset: 0; display: grid; place-items: center; padding: 70px 20px; background: #0a0a0f; }
+.perform-score-fallback {
+  display: inline-flex; align-items: center; gap: 9px; min-height: 48px; padding: 0 20px; border-radius: 999px;
+  background: oklch(0.68 0.19 290 / 0.2); color: var(--accent-text); font-size: 15px; font-weight: 600; text-decoration: none; text-align: center;
 }
-.pdfv-zoom-slider-fill {
-  position: absolute; left: 3px; right: 3px; bottom: 3px;
-  border-radius: 999px; background: oklch(0.68 0.19 290 / 0.35); pointer-events: none;
+
+/* El visor (ScoreViewer): cada pàgina va on diu score-layout.ts. */
+.sv { position: absolute; inset: 0; overflow: hidden; background: var(--desk); --desk: #e4e3ea; }
+.sv.dark { --desk: #000; }
+.sv-scroll {
+  position: absolute; inset: 0; overflow: auto; overflow-anchor: none; overscroll-behavior: contain; outline: 0; cursor: pointer;
+  scrollbar-width: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
 }
-.pdfv-zoom-slider-thumb {
-  position: absolute; left: 50%; width: 22px; height: 22px; border-radius: 50%;
-  background: var(--accent); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
-  transform: translate(-50%, 50%); pointer-events: none;
+.sv-scroll::-webkit-scrollbar { display: none; }
+.sv-sheet { position: relative; }
+.sv-page { position: absolute; overflow: hidden; background: #fff; }
+.sv-ink, .sv-ink canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
+/* De nit, el paper és negre i la música, blanca; el full es distingeix per una ratlla fina. */
+.sv.dark .sv-page { filter: invert(1) hue-rotate(180deg); outline: 1px solid #dcdce4; }
+/* El pentagrama que no hi cap sencer es tapa: surt sencer al pas següent. */
+.sv-cover { position: absolute; left: 0; right: 0; background: #fff; pointer-events: none; animation: sv-fade 0.14s ease-out; }
+@keyframes sv-fade { from { opacity: 0; } }
+/* Quant falta perquè les dues pàgines passin soles. */
+.sv-progress { position: absolute; z-index: 2; left: 0; bottom: 0; width: 0; height: 3px; border-radius: 0 3px 3px 0; background: oklch(0.62 0.17 290 / 0.75); opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+.sv-progress.on { opacity: 1; }
+.sv-pill, .sv-count { position: absolute; z-index: 3; border-radius: 999px; background: oklch(0.25 0.04 285 / 0.86); color: #fff; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+.sv-pill { left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 40px); padding: 5px 14px; font-size: 13px; text-align: center; }
+.sv-pill.on { opacity: 1; }
+.sv.with-bars .sv-pill { bottom: auto; top: calc(62px + env(safe-area-inset-top)); }
+.sv-count { right: max(12px, env(safe-area-inset-right)); top: calc(62px + env(safe-area-inset-top)); padding: 4px 11px; font-size: 12.5px; }
+.sv.with-bars .sv-count { opacity: 1; }
+body:has(.perform-mixer-tab) .sv-count { right: calc(36px + env(safe-area-inset-right)); } /* no sota la pestanya de la mescla */
+@media (max-width: 560px) { .sv.with-bars .sv-count + .sv-pill { top: calc(95px + env(safe-area-inset-top)); } }
+.sv-wait, .sv-error { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; color: #55525f; font-size: 15px; pointer-events: none; }
+.sv.dark .sv-wait, .sv.dark .sv-error { color: #b9b6c6; }
+.sv-wait i { width: 30px; height: 30px; border-radius: 50%; border: 3px solid oklch(0.62 0.17 290 / 0.22); border-top-color: oklch(0.62 0.17 290); animation: performAudioSpin 0.8s linear infinite, sv-fade 0.3s 0.25s both; }
+.sv-error p { margin: 0; }
+.sv-again { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: oklch(0.62 0.17 290 / 0.18); color: inherit; font: inherit; font-weight: 600; cursor: pointer; pointer-events: auto; }
+
+/* Els controls surten i se'n van sols. */
+.sv-top, .sv-bottom { position: absolute; z-index: 4; left: 0; right: 0; background: oklch(0.13 0.02 285 / 0.9); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); visibility: hidden; transition: transform 0.2s ease-out, visibility 0.2s; }
+.sv-top { top: 0; transform: translateY(-101%); }
+.sv-bottom { bottom: 0; transform: translateY(101%); padding: 4px max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+.sv.with-bars .sv-top, .sv.with-bars .sv-bottom { transform: none; visibility: visible; }
+.sv-tools { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.sv-tools button { border: 0; background: none; color: var(--text-dim); font: inherit; cursor: pointer; border-radius: 12px; min-width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+.sv-tools button:disabled { opacity: 0.35; cursor: default; }
+.sv-tools .sv-tool { flex-direction: column; gap: 3px; min-width: 84px; height: 50px; padding: 0 8px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.sv-tool .ico { width: 22px; height: 22px; }
+.sv-speed { display: flex; align-items: center; border-radius: 14px; }
+.sv-speed.on { background: oklch(0.68 0.19 290 / 0.2); }
+.sv-speed.on button { color: var(--accent-text); }
+.sv-zoom { display: flex; align-items: center; margin-left: 8px; }
+.sv-tools .sv-zoom-now { min-width: 58px; font-size: 13px; font-variant-numeric: tabular-nums; }
+@media (hover: hover) { .sv-tools button:hover:not(:disabled) { background: oklch(1 0 0 / 0.08); color: #fff; } }
+@media (max-height: 480px) {
+  .perform-score-fs-bar { min-height: 46px; padding-top: 1px; padding-bottom: 1px; }
+  .sv.with-bars .sv-pill, .sv-count { top: 54px; }
+  .sv-tools .sv-tool { flex-direction: row; gap: 7px; height: 44px; font-size: 12.5px; }
 }
-.pdfv.dark .pdfv-zoom-slider-track { background: oklch(1 0 0 / 0.08); border-color: oklch(1 0 0 / 0.16); }
-/* Negre pur, no el negre blavós del tema de l'app: el filtre invert()
-   converteix el blanc de la pàgina en #000 exacte, així que els marges
-   (que no passen pel filtre, són el fons real d'aquest contenidor) han de
-   ser també #000 perquè no es notin. */
-.pdfv.dark { background: #000; }
-.pdfv-zoom-bar {
-  flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 14px;
-  background: #f0f0f0; border-bottom: 1px solid #ddd; font-size: 12px; color: #444;
-}
-.pdfv-zoom-bar .row-rs-btn { color: #444; }
-/* En mode nit tota la pantalla ha de quedar en tons foscos — la barra de
-   zoom queda per sobre de la partitura invertida, així que cal enfosquir-la
-   nosaltres (el filtre invert() només afecta l'àrea de la pàgina). */
-.pdfv.dark .pdfv-zoom-bar { background: #15151c; border-bottom-color: #2b2b35; color: #ccc; }
-.pdfv.dark .pdfv-zoom-bar .row-rs-btn { color: #ccc; }
-.pdfv.dark .pdfv-zoom-bar .row-rs-btn:hover { background: oklch(1 0 0 / 0.1); }
-.pdfv-zoom-val { min-width: 42px; text-align: center; font-variant-numeric: tabular-nums; }
-.pdfv-page-count { font-variant-numeric: tabular-nums; }
-/* Control d'autoscroll (−/⇣/+), igual patró que a la vista de lletra i
-   acords, empès a la dreta de la barra. */
-.pdfv-scroll-ctl {
-  margin-left: auto; display: flex; align-items: center; gap: 2px;
-  border: 1px solid #ddd; border-radius: 8px; padding: 2px;
-}
-.pdfv-scroll-ctl button {
-  border: none; background: transparent; color: #444; cursor: pointer;
-  font-family: inherit; font-size: 12px; padding: 4px 7px; border-radius: 6px;
-  display: flex; align-items: center;
-}
-.pdfv-scroll-ctl button:hover:not(:disabled) { background: oklch(0 0 0 / 0.06); }
-.pdfv-scroll-ctl button:disabled { opacity: 0.35; cursor: default; }
-.pdfv-scroll-ctl.active { border-color: oklch(0.68 0.19 290 / 0.5); background: oklch(0.68 0.19 290 / 0.12); }
-.pdfv-scroll-ctl.active button { color: oklch(0.68 0.19 290); }
-.pdfv.dark .pdfv-scroll-ctl { border-color: #2b2b35; }
-.pdfv.dark .pdfv-scroll-ctl button { color: #ccc; }
-.pdfv.dark .pdfv-scroll-ctl button:hover:not(:disabled) { background: oklch(1 0 0 / 0.1); }
-/* El centrat el fan els marges de dins: amb justify-content, el que sobresurt per
-   l'esquerra en ampliar quedaria fora de l'scroll. */
-.pdfv-pages {
-  flex: 1; min-height: 0; overflow: auto; position: relative; cursor: pointer;
-  display: flex; align-items: flex-start;
-}
-.pdfv.dark .pdfv-pages { filter: invert(1) hue-rotate(180deg); }
-.pdfv-canvas { display: block; margin: 0 auto; }
-.pdfv-photo { flex: none; max-width: none; }
-/* En mode 2 pàgines les dues ja van "enganxades" (les tela sense espai
-   entre elles), però el marge blanc imprès de cada full encara deixa un
-   buit visual entre el pentagrama d'una i l'altra — se solapen una mica
-   per compensar-ho i que quedin més juntes de veritat. */
-.pdfv-canvas + .pdfv-canvas { margin-left: -18px; }
-/* Fora del mode "llibre obert": les pàgines que segueixen la primera van
-   apilades a sota, separades per una línia fina, perquè en baixar amb
-   l'scroll (a mà o amb l'autoscroll) es vagin veient seguides. */
-.pdfv-stack { display: flex; flex-direction: column; align-items: center; margin: 0 auto; }
-.pdfv-stack-item { display: flex; flex-direction: column; align-items: center; width: 100%; }
-.pdfv-stack-sep { width: 100%; max-width: 100%; height: 1px; background: oklch(0 0 0 / 0.15); margin: 10px 0; }
-.pdfv-error { margin: auto; color: var(--text-muted); font-size: 14px; }
-.pdfv-flash {
-  position: absolute; top: 50%; transform: translateY(-50%);
-  width: 64px; height: 64px; border-radius: 999px;
-  display: flex; align-items: center; justify-content: center;
-  color: #fff; background: rgba(0, 0, 0, 0.55); pointer-events: none;
-  animation: pdfvFlash 0.45s ease-out forwards;
-}
-.pdfv-flash-left { left: 18px; }
-.pdfv-flash-right { right: 18px; }
-@keyframes pdfvFlash {
-  0% { opacity: 0; transform: translateY(-50%) scale(0.7); }
-  25% { opacity: 1; transform: translateY(-50%) scale(1.05); }
-  100% { opacity: 0; transform: translateY(-50%) scale(1); }
-}
+/* El primer cop, on s'ha de tocar. */
+.sv-hint { position: absolute; z-index: 8; inset: 0; display: grid; grid-template-columns: 3fr 4fr 3fr; width: 100%; padding: 0; border: 0; background: oklch(0.2 0.07 288 / 0.86); color: #fff; font: inherit; cursor: pointer; }
+.sv-hint span { display: grid; place-content: center; justify-items: center; gap: 10px; }
+.sv-hint span + span { border-left: 1.5px dashed oklch(1 0 0 / 0.35); }
+.sv-hint b { font-size: 15.5px; }
 .perform-bottom { position: sticky; bottom: 0; background: #08070e; z-index: 15; }
 .perform-nav {
   display: flex; justify-content: space-between; padding: 12px 20px;
@@ -4200,8 +4173,6 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .perform-mixer-tracks-toggle .perform-mixer-caret { font-size: 11px; transition: transform 0.15s; }
 .perform-mixer-tracks-toggle.open .perform-mixer-caret { transform: rotate(180deg); }
 
-/* Reproductor a sota del visor de partitura a pantalla completa. */
-.perform-score-fs-audio { flex: none; background: #08070e; }
 /* Targeta flotant, no un menú lateral ni un modal: es pot seguir
    interactuant amb la resta (play, la línia de l'àudio...) mentre està
    obert — per això no ocupa tota l'alçada ni hi ha cap overlay que
