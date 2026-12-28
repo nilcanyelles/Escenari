@@ -535,10 +535,10 @@ export default function SongStudio({ song, bandId, bandName, bandLogo, bandColor
             {strayInstruments(instruments, song.files, moved).map((ins) => {
               const icon = instrumentIconFor(instrumentBaseName(ins));
               return (
-                <div key={ins} className="ss-score-block">
+                <div key={ins} className="ss-score-block ss-stray">
                   <div className="ss-score-head">
-                    <span className="ss-score-ins">{icon && <img src={icon} alt="" />}{ins}<span className="ss-stray-tag">Fora de la llista</span></span>
-                    <button type="button" className="btn-outline" onClick={() => changeInstruments(restoreInstrument(instruments, ins))}>+ Afegeix a la llista</button>
+                    <span className="ss-score-ins">{icon && <img src={icon} alt="" />}<span>{ins}</span><span className="ss-stray-tag">Fora de la llista</span></span>
+                    <button type="button" className="btn-outline" title={`Torna a posar ${ins} a la cançó`} onClick={() => changeInstruments(restoreInstrument(instruments, ins))}>+ Afegeix</button>
                   </div>
                   {renderFileGroup(scoresByInstrument(ins))}
                 </div>
