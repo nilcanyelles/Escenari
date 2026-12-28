@@ -10,7 +10,7 @@ import { useAuth } from "@clerk/nextjs";
 import Icon from "@/components/Icon";
 import { drawnPage, drawPage, fetchAhead, openedScore, openScore, pixelsFor, type ScoreDoc, type ScoreFile } from "@/lib/score-docs";
 import {
-  canChoose, coversAt, enter, isEnd, lookOf, MAX_ZOOM, minZoom, readingAt, readingTop, readOn, readShare, resettle, stackUp, START, step, swipe, zoomAt, zoomNotch, zoomStep,
+  canChoose, coversAt, enter, isEnd, lookOf, MAX_ZOOM, minZoom, readingAt, readingTop, readOn, readShare, resettle, stackUp, START, step, swipe, zoomAt, zoomPress, forZoom,
   type Box, type Cover, type Score, type Screen, type Spot,
 } from "@/lib/score-layout";
 
@@ -75,14 +75,15 @@ function Sheet({ doc, box, near, covers }: { doc: ScoreDoc; box: Box; near: bool
 type View = { doc: ScoreDoc | null; score: Score; at: Spot; moving: boolean };
 const EMPTY: Score = { pages: [], screen: { w: 0, h: 0, phone: false }, format: 0 };
 
-export default function ScoreViewer({ file, song, from, ahead, all, format, speed, zoom, onZoom, dismiss, onMiddle, onEdge, onLook, onSay, ref }: {
+export default function ScoreViewer({ file, song, from, ahead, all, format, speed, zoom, onZoom, onFormat, dismiss, onMiddle, onEdge, onLook, onSay, ref }: {
   file: ScoreFile;
   // La cançó que es veu: en canviar, es torna a començar (o s'hi entra pel final, si `from` és -1).
   song: number; from: 1 | -1;
   // Les del costat, que ja han d'estar a punt, i les de tota la setlist, que es van baixant.
   ahead: ScoreFile[]; all: ScoreFile[];
-  // Una pàgina o dues (0, com quedi millor), el ritme del scroll i la mida que tenia la cançó.
-  format: 0 | 1 | 2; speed: number; zoom: number; onZoom: (zoom: number) => void;
+  // Una pàgina o dues (0, com quedi millor), el ritme del scroll i la mida, que és la mateixa
+  // per a totes les cançons (0, la pàgina sencera). Ampliar-ne dues en deixa una.
+  format: 0 | 1 | 2; speed: number; zoom: number; onZoom: (zoom: number) => void; onFormat: (format: 1 | 2) => void;
   // Un toc a la partitura tanca el que hi hagi obert (i llavors no fa res més).
   dismiss: () => boolean; onMiddle: () => void;
   onEdge: (dir: 1 | -1) => boolean;
@@ -312,7 +313,7 @@ export default function ScoreViewer({ file, song, from, ahead, all, format, spee
         if (!on) return;
         const d = await openScore(f, getToken).catch(() => null);
         if (!d || !on) continue;
-        const b = lookOf({ ...score, pages: d.pages }, START).boxes[0];
+        const other = { ...score, pages: d.pages }, b = lookOf(other, enter(other, props.current.zoom)).boxes[0];
         await drawPage(d, b.p, pixelsFor(b.w, b.h)).catch(() => null);
       }
       // La resta de la setlist es va baixant d'una en una, sense obrir-la.
@@ -337,24 +338,32 @@ export default function ScoreViewer({ file, song, from, ahead, all, format, spee
   }, [put, show]);
 
   // ---- Mida i format ----
-  function setZoom(at: Spot) {
-    onZoom(at.zoom); read.current = 0;
-    show(running.current ? { ...at, clean: false } : at);
+  function setZoom(at: Spot, score = now.current.score) {
+    // Ampliada, sempre és d'una pàgina: la cançó següent també, encara que en pogués ensenyar dues.
+    if (at.zoom !== 1 && score.format !== 1) score = { ...score, format: 1 };
+    if (score.format === 1 && now.current.score.format !== 1) onFormat(1);
+    onZoom(at.zoom < 1 && at.zoom < minZoom(score) * 1.01 ? 0 : at.zoom); read.current = 0;
+    show(running.current ? stackUp(score, at) : at, "", { score });
   }
-  const zoomBy = (dir: 1 | -1 | 0) => { const { score, at } = now.current; setZoom(zoomStep(score, at, dir ? zoomNotch(at.zoom, dir) : 1)); };
+  const zoomBy = (dir: 1 | -1 | 0) => { const { score, at } = now.current, to = zoomPress(score, at, dir); if (to.at !== at) setZoom(to.at, to.score); };
+  // Amb els dits o la roda: sota (x, y) hi continua havent el mateix punt.
+  function zoomTo(at: Spot, k: number, x: number, y: number, toX = x, toY = y) {
+    const { score } = now.current, to = zoomAt(score, at, at.zoom * k, x, y, toX, toY);
+    if (to === at) show(at); else setZoom(to, forZoom(score, at, at.zoom * k));
+  }
   function setFormat(format: 1 | 2) {
     const v = now.current, score = { ...v.score, format };
-    onZoom(1); read.current = 0;
+    onZoom(1); onFormat(format); read.current = 0;
     show(resettle(v.score, { ...v.at, stacked: false }, score, 1), "", { score });
   }
 
   // ---- Gestos: ampliar amb dos dits, moure's amb un, tocar els costats i lliscar ----
-  const acts = useRef({ go, follow, letGo, setZoom, zoomBy, scrolled });
-  acts.current = { go, follow, letGo, setZoom, zoomBy, scrolled };
+  const acts = useRef({ go, follow, letGo, zoomTo, scrolled });
+  acts.current = { go, follow, letGo, zoomTo, scrolled };
   useEffect(() => {
     const sc = scroller.current!, el = sheet.current!;
     type Gesture = { kind: "" | "pinch" | "swipe" | "move"; x: number; y: number; dx: number; dy: number; d: number; k: number; tx: number; ty: number; free: boolean; atTop: boolean; atEnd: boolean };
-    let g: Gesture | null = null, pinched = 0, tapping = 0;
+    let g: Gesture | null = null, pinched = 0, tapping = 0, turned = 1, wheeled = 0;
     const mid = (t: TouchList) => [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2], gap = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
     const inside = (x: number, y: number) => { const r = sc.getBoundingClientRect(); return [x - r.left, y - r.top]; };
     const pageAtATime = () => { const { score, at } = now.current, k = lookOf(score, at); return score.screen.phone && at.zoom <= 1 && k.kind !== "two" && (k.kind === "one" || k.boxes.every((b) => b.h <= score.screen.h + 2)); };
@@ -396,7 +405,7 @@ export default function ScoreViewer({ file, song, from, ahead, all, format, spee
         if (e.touches.length > 1) return;
         g = null; pinched = Date.now();
         const [x, y] = inside(q.x, q.y), [tx, ty] = inside(q.tx, q.ty);
-        acts.current.setZoom(zoomAt(score, { ...at, x: sc.scrollLeft, y: sc.scrollTop }, at.zoom * q.k, x, y, tx, ty));
+        acts.current.zoomTo({ ...at, x: sc.scrollLeft, y: sc.scrollTop }, q.k, x, y, tx, ty);
         return;
       }
       g = null;
@@ -409,18 +418,24 @@ export default function ScoreViewer({ file, song, from, ahead, all, format, spee
     };
     const tap = (e: MouseEvent) => {
       if (Date.now() - pinched < 350 || props.current.dismiss()) return;
-      const [x, y] = inside(e.clientX, e.clientY), part = x / sc.clientWidth, { score, at } = now.current;
+      const [x, y] = inside(e.clientX, e.clientY), part = x / sc.clientWidth, { at } = now.current;
       const act = () => { if (part < 0.3) acts.current.go(-1); else if (part > 0.7) acts.current.go(1); else props.current.onMiddle(); };
       if (at.zoom <= 1) return act();
       // Ampliada, dos tocs seguits tornen a la mida justa.
-      if (tapping) { window.clearTimeout(tapping); tapping = 0; return acts.current.setZoom(zoomAt(score, { ...at, x: sc.scrollLeft, y: sc.scrollTop }, 1, x, y)); }
+      if (tapping) { window.clearTimeout(tapping); tapping = 0; return acts.current.zoomTo({ ...at, x: sc.scrollLeft, y: sc.scrollTop }, 1 / at.zoom, x, y); }
       tapping = window.setTimeout(() => { tapping = 0; act(); }, 250);
     };
     const wheel = (e: WheelEvent) => {
       if (!e.ctrlKey && !e.metaKey) return acts.current.letGo();
       e.preventDefault();
-      const [x, y] = inside(e.clientX, e.clientY), { score, at, doc: d } = now.current;
-      if (d) acts.current.setZoom(zoomAt(score, at, at.zoom * Math.exp(-e.deltaY * 0.008), x, y));
+      const [x, y] = inside(e.clientX, e.clientY), { at, doc: d } = now.current, t = performance.now();
+      if (!d) return;
+      // Els passos petits es van sumant fins que es noten.
+      if (t - wheeled > 250) turned = 1;
+      wheeled = t; turned = Math.max(0.8, Math.min(1.25, turned * Math.exp(-e.deltaY * 0.008)));
+      const { score } = now.current, was = at.zoom;
+      acts.current.zoomTo(at, turned, x, y);
+      if (now.current.at.zoom !== was || now.current.score !== score) turned = 1;
     };
     const scroll = () => acts.current.scrolled();
     sc.addEventListener("touchstart", start, { passive: true }); sc.addEventListener("touchmove", move, { passive: false });

@@ -1,8 +1,9 @@
 // El que el mode escenari recorda en aquest aparell: com es veu, la veu de cadascú i, de
-// cada cançó, el transport i la mida de la partitura.
-export type SongPrefs = { tr?: number; zoom?: number };
+// cada cançó, el transport.
+export type SongPrefs = { tr?: number };
 export type StagePrefs = {
   format: 0 | 1 | 2; // 0: com quedi millor
+  zoom: number; // l'ampliació de les partitures, la mateixa per a totes; 0, la pàgina sencera
   speed: number;
   seen: boolean; // ja s'ha ensenyat on s'ha de tocar
   dark: boolean | null; // null: la partitura en clar i la lletra en fosc
@@ -13,7 +14,7 @@ export type StagePrefs = {
 };
 
 const KEY = "escenari.visor", MOST = 300;
-export const START_PREFS: StagePrefs = { format: 0, speed: 3, seen: false, dark: null, size: 0, voices: {}, songs: {} };
+export const START_PREFS: StagePrefs = { format: 0, zoom: 1, speed: 3, seen: false, dark: null, size: 0, voices: {}, songs: {} };
 
 export function readPrefs(): StagePrefs {
   try { return { ...START_PREFS, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { return START_PREFS; }
@@ -28,7 +29,7 @@ export function keepPrefs(p: Partial<StagePrefs>): StagePrefs {
 export function keepSong(id: string, p: SongPrefs): StagePrefs {
   const all = { ...readPrefs().songs }, own = { ...all[id], ...p };
   delete all[id];
-  if (own.tr || (own.zoom || 1) !== 1) all[id] = own;
+  if (own.tr) all[id] = own;
   return keepPrefs({ songs: last(all) });
 }
 export function keepVoice(plays: string[], voice: string): StagePrefs {

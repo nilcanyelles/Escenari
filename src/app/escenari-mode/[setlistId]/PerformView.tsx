@@ -224,14 +224,14 @@ export default function PerformView({
     ...(mode !== "none" && !(mode === "score" && score && !viewable(score)) ? [{ icon: "autoscroll" as const, label: "Scroll", panel: "scroll" as const, on: look.auto, title: "Espai: comença o atura. Amunt i avall: velocitat" }] : []),
     ...(song.tempo || song.key ? [{ icon: "metronome" as const, label: metronomeName, panel: "metronome" as const, on: metronome }] : []),
     ...(song.tracks.length ? [{ icon: "headphones" as const, label: "Àudio", panel: "audio" as const, on: audio.playing }] : []),
-    ...(mode === "score" && look.canTwo && !look.auto ? [{ icon: look.two ? "one-page" as const : "two-pages" as const, label: look.two ? "Una pàgina" : "Dues pàgines", act: () => { const f = look.two ? 1 : 2; setPrefs(keepPrefs({ format: f })); setPanel(null); viewer.current?.setFormat?.(f); } }] : []),
+    ...(mode === "score" && look.canTwo && !look.auto ? [{ icon: look.two ? "one-page" as const : "two-pages" as const, label: look.two ? "Una pàgina" : "Dues pàgines", act: () => { setPanel(null); viewer.current?.setFormat?.(look.two ? 1 : 2); } }] : []),
     { icon: "look", label: "Aspecte", panel: "look" },
   ];
 
   return (
     <div ref={stage} className={"sv stg" + (dark ? " dark" : "") + (bars ? " with-bars" : "")} onPointerDown={() => setStir((n) => n + 1)} onInput={() => setStir((n) => n + 1)}>
       {mode === "score" && score && viewable(score) ? (
-        <ScoreViewer {...shared} file={fileOf(score)} format={prefs.format} zoom={own.zoom || 1} onZoom={(zoom) => setPrefs(keepSong(id, { zoom }))}
+        <ScoreViewer {...shared} file={fileOf(score)} format={prefs.format} zoom={prefs.zoom} onZoom={(zoom) => setPrefs(keepPrefs({ zoom }))} onFormat={(format) => setPrefs(keepPrefs({ format }))}
           ahead={[idx + 1, idx - 1, idx + 2].flatMap(pick)}
           all={preload ? songs.flatMap((_, k) => pick((idx + 1 + k) % songs.length)) : []} />
       ) : lyrics ? (
@@ -279,8 +279,8 @@ export default function PerformView({
         </div>
         {mouse && mode === "score" && look.zoom !== undefined && (
           <div className="stg-zoom">
-            <button type="button" title="Redueix" aria-label="Redueix" disabled={!look.ready || look.zoom <= (look.min ?? 1)} onClick={() => viewer.current?.zoomBy?.(-1)}><Icon name="minus" size={18} /></button>
-            <button type="button" title="Mida justa" aria-label={`Ampliació ${Math.round(look.zoom * 100)}%. Torna a la mida justa`} onClick={() => viewer.current?.zoomBy?.(0)}>{Math.round(look.zoom * 100)}%</button>
+            <button type="button" title="Redueix" aria-label="Redueix" disabled={!look.ready || look.two || look.zoom <= (look.min ?? 1)} onClick={() => viewer.current?.zoomBy?.(-1)}><Icon name="minus" size={18} /></button>
+            <button type="button" title="Mida justa" aria-label={look.two ? "Dues pàgines senceres. Mostra'n una a la mida justa" : `Ampliació ${Math.round(look.zoom * 100)}%. Torna a la mida justa`} onClick={() => viewer.current?.zoomBy?.(0)}>{look.two ? "2 pàg." : `${Math.round(look.zoom * 100)}%`}</button>
             <button type="button" title="Amplia" aria-label="Amplia" disabled={!look.ready || look.zoom >= MAX_ZOOM} onClick={() => viewer.current?.zoomBy?.(1)}><Icon name="plus" size={18} /></button>
           </div>
         )}
