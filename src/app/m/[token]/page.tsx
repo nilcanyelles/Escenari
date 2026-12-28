@@ -1,7 +1,8 @@
 import Icon from "@/components/Icon";
 import { db } from "@/lib/db";
-import { normalizeRiderContent, isFileRider } from "@/lib/material-types";
+import { normalizeRiderContent, isFileRider, type Song } from "@/lib/material-types";
 import MaterialDoc from "@/components/MaterialDoc";
+import SetlistPdfView from "@/components/SetlistPdfView";
 
 export const dynamic = "force-dynamic";
 
@@ -43,33 +44,25 @@ export default async function PublicMaterialPage({ params }: { params: Promise<{
 
     return (
       <MaterialDoc
-        kind="rider"
         name={riderRow.name}
         band={{ name: riderRow.band_name, logo: riderRow.logo || "", color1: riderRow.color1 || "", city: riderRow.city || "", contact: riderRow.contact || "", phone: riderRow.phone || "", members: riderRow.members || [] }}
         agencyLogo={riderRow.agency_logo || ""}
         rider={riderContent}
-        songs={[]}
         token={token}
       />
     );
   }
 
   const setlistRow = (await pool.query(
-    `select s.*, b.name as band_name, b.logo, b.color1, b.city, b.contact, b.phone, b.members
+    `select s.name, s.songs, b.name as band_name, b.logo, b.color1
      from setlists s join bands b on b.id = s.band_id where s.public_token=$1`,
     [token]
   )).rows[0];
 
   if (setlistRow) {
-    return (
-      <MaterialDoc
-        kind="setlist"
-        name={setlistRow.name}
-        band={{ name: setlistRow.band_name, logo: setlistRow.logo || "", color1: setlistRow.color1 || "", city: setlistRow.city || "", contact: setlistRow.contact || "", phone: setlistRow.phone || "", members: setlistRow.members || [] }}
-        rider={null}
-        songs={setlistRow.songs || []}
-      />
-    );
+    // Només el que surt al PDF: l'enllaç és públic.
+    const songs = ((setlistRow.songs || []) as Song[]).map((s) => ({ title: s.title || "", duration: s.duration || "", notes: s.notes || "" }));
+    return <SetlistPdfView logo={setlistRow.logo || ""} data={{ name: setlistRow.name, bandName: setlistRow.band_name, color: setlistRow.color1 || "", songs }} />;
   }
 
   return (

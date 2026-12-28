@@ -325,7 +325,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
       {tab === "cancons" && (
         <div className="gs gs-cols">
           {can.songs && <SongsPanel band={band} songs={songs} canEdit />}
-          {can.setlists && <SetlistsPanel band={band} setlists={setlists} canEdit songs={songs} concerts={concerts} />}
+          {can.setlists && <SetlistsPanel band={band} setlists={setlists} canEdit songs={songs} />}
         </div>
       )}
 

@@ -29,7 +29,7 @@ function blank(w: number, h: number): HTMLCanvasElement {
 }
 
 let sharedWorker: PDFWorker | null = null;
-async function openPdf(data: Uint8Array): Promise<Omit<ScoreDoc, "url" | "listeners">> {
+export async function openPdf(data: Uint8Array): Promise<Omit<ScoreDoc, "url" | "listeners">> {
   // Compilació "legacy" (no la moderna, ESM pur): el worker modern s'arrenca com a mòdul ES
   // i en tauletes i Safaris més vells això falla en silenci. El fitxer del worker es serveix
   // tal qual des de /public: el bundler no sempre en resol bé l'adreça.

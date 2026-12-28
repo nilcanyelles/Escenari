@@ -165,7 +165,6 @@ export default function SongsPanel({ band, songs, canEdit }: { band: Band; songs
                 {canEdit && phone && (
                   <div className="gs-acts">
                     <RowMenu name={s.title} className="gs-ghost" items={[
-                      { icon: "play", label: "Obre al mode escenari", onClick: () => router.push(`/escenari-mode/song/${s.id}`) },
                       { icon: "pencil", label: "Edita la cançó", onClick: () => router.push(songHref(s.id)) },
                       { icon: "trash", label: "Elimina la cançó", danger: true, onClick: () => setDeleteTarget(s) },
                     ]} />
