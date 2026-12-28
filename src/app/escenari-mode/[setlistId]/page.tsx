@@ -13,10 +13,10 @@ export const dynamic = "force-dynamic";
 // auto-scroll, metrònom i to inicial. Per a gestors i membres del grup.
 export default async function PerformPage({ params, searchParams }: {
   params: Promise<{ setlistId: string }>;
-  searchParams: Promise<{ concert?: string }>;
+  searchParams: Promise<{ concert?: string; back?: string; song?: string }>;
 }) {
   const { setlistId } = await params;
-  const { concert: concertParam } = await searchParams;
+  const { concert: concertParam, back, song: at } = await searchParams;
   const profile = await getProfile();
   if (!profile) redirect("/onboarding");
 
@@ -63,11 +63,12 @@ export default async function PerformPage({ params, searchParams }: {
     if (c) { concertId = c.id; highlights = c.setlist_highlights || {}; }
   }
 
-  const backHref = !sl.band_id ? "/artista/biblioteca" : profile.role === "manager" ? "/grup"
+  const backHref = back?.startsWith("/") && !back.startsWith("//") ? back : !sl.band_id ? "/artista/biblioteca" : profile.role === "manager" ? (concertId ? "/grup" : "/grup?tab=cancons")
     : seesSetlists ? `/material/${sl.band_id}` : concertId ? `/artista/concerts/${concertId}` : "/artista/agenda";
   return (
     <PerformView
       name={sl.name} bandName={sl.band_name || "Les meves cançons"} songs={songs} backHref={backHref}
+      skipIntro={at !== undefined && songs.length > 0} initialIndex={parseInt(at || "", 10) || 0}
       preload {...(await stagePlays(profile, sl.band_id, concertId))}
       concertId={concertId} initialHighlights={highlights} canHighlight={profile.role === "manager"}
     />

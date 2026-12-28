@@ -465,7 +465,8 @@ const MATERIAL: HelpTask[] = [
     steps: [
       { text: "Prem «Cançons».", help: "grup-tab-cancons" },
       { text: "A «Setlists», prem el «+» («Nova setlist»).", help: "grup-setlist-nova" },
-      { text: "Posa-li nom, afegeix les cançons en ordre i desa." },
+      { text: "Posa-li nom i afegeix-hi cançons del repertori: al mòbil, amb «Afegeix cançons». Es desa sola." },
+      { text: "Arrossega les tres ratlles per canviar l'ordre; toca una cançó per posar-hi un comentari, i el menys la treu." },
     ],
   },
   {

@@ -3020,10 +3020,6 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 
 /* Editor de rider */
 .rider-editor { max-width: 880px; width: min(880px, 96vw); max-height: 92vh; display: flex; flex-direction: column; }
-/* Dues classes (com ".modal.wide") perquè li guanyi en especificitat —
-   si no, el "width: 440px" de ".modal.wide" li seguia guanyant encara
-   que aquesta regla vingui després al full d'estils. */
-.modal.setlist-editor { width: 75vw; height: 96vh; max-height: 96vh; overflow: hidden; display: flex; flex-direction: column; }
 .modal.print-scores-modal { width: auto; max-width: 92vw; height: 96vh; max-height: 96vh; overflow-y: auto; }
 /* Tot el bloc del menú d'imprimir partitures centrat dins el modal (títol,
    chips d'instruments i la llista de cançons) — però DINS de cada fila de
@@ -3064,7 +3060,7 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 }
 .print-scores-submit:hover { filter: brightness(1.08); }
 .print-scores-submit:disabled { opacity: 0.4; cursor: default; filter: none; }
-.rider-editor-body, .setlist-editor-body {
+.rider-editor-body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -3073,10 +3069,6 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
   gap: 22px;
   padding: 4px 2px 10px;
 }
-/* El modal aprofita tota l'amplada de la pantalla, però el contingut es
-   queda centrat a una amplada còmoda de llegir — més ample no vol dir
-   que cada fila s'hagi d'estirar fins a la vora. */
-.setlist-editor-content { max-width: 1240px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
 .rider-name-input {
   flex: 1;
   background: transparent;
@@ -3216,8 +3208,6 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
   pointer-events: none;
 }
 
-/* Setlist editor */
-.setlist-summary { display: flex; gap: 22px; font-size: 13px; color: var(--text-muted); }
 /* Mànec+número d'arrossegar, compartit amb les files reordenables del
    rider (RiderStudio). */
 .setlist-order { display: flex; align-items: center; gap: 4px; flex: none; }
@@ -3225,22 +3215,6 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .setlist-drag-handle { color: var(--text-ghost); font-size: 14px; cursor: grab; line-height: 1; user-select: none; touch-action: none; }
 .setlist-drag-handle:hover { color: var(--text); }
 .setlist-drag-handle:active { cursor: grabbing; }
-.setlist-title-input {
-  all: unset; box-sizing: border-box; min-width: 60px; flex: 0 1 auto;
-  font-size: 14px; font-weight: 600; color: var(--text); cursor: text;
-  border-bottom: 1px solid transparent; padding-bottom: 1px;
-}
-.setlist-title-input:hover { border-bottom-color: var(--border-input); }
-.setlist-title-input:focus { border-bottom-color: var(--accent); }
-.setlist-title-input::placeholder { color: var(--text-fainter); font-weight: 400; }
-.setlist-comment-input { width: 100%; }
-/* Bombolles d'etiqueta (per filtrar "Del repertori"): sempre amb el seu
-   color propi, com arreu — diferents de les bombolles de cançó (access-chip,
-   neutres) perquè no es confonguin. */
-.setlist-tag-filter-chip { border: none; cursor: pointer; font-family: inherit; transition: box-shadow 0.12s, filter 0.12s; }
-.setlist-tag-filter-chip:hover { filter: brightness(1.2); }
-.setlist-row-dragging { opacity: 0.4; }
-.setlist-row-dragover { opacity: 0.35; box-shadow: inset 0 2px 0 var(--accent); transition: opacity .1s; }
 
 /* Concert: secció rider/setlist */
 .cd-material-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
@@ -3900,6 +3874,126 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 }
 .ck-add { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
 .ck-templates { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; max-width: 420px; }
+
+/* ============ Editors de setlists i de cançons ============ */
+:root { --me-soft: oklch(0.68 0.19 290 / 0.14); --me-on: oklch(0.68 0.19 290 / 0.2); --me-fill: oklch(1 0 0 / 0.06); }
+:root[data-theme="light"] { --me-soft: oklch(0.55 0.21 290 / 0.09); --me-on: oklch(0.55 0.21 290 / 0.14); --me-fill: oklch(0.24 0.035 275 / 0.06); }
+.me { color: var(--text); font-size: 15px; line-height: 1.35; }
+.me button { font: inherit; color: inherit; cursor: pointer; }
+.me button:disabled { cursor: default; }
+.me :is(button, input, textarea):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.me p, .me h1, .me h2, .me h3, .me ol, .me ul { margin: 0; padding: 0; list-style: none; }
+.me-overlay { padding: 20px; }
+.me-top { flex: none; display: flex; align-items: center; gap: 10px; padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(8px, env(safe-area-inset-left)); border-bottom: 1px solid var(--border-soft); }
+.me-title { flex: 1; min-width: 0; }
+.me-title p { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; color: var(--text-muted); font-size: 13px; line-height: 19px; font-variant-numeric: tabular-nums; }
+.me-saved { display: inline-flex; align-items: center; gap: 4px; }
+.me .me-retry { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding: 0 10px; border: 0; border-radius: 99px; background: oklch(0.68 0.18 25 / 0.14); color: var(--red); font-size: 13px; font-weight: 600; }
+.me-name { display: block; width: calc(100% + 8px); margin: 0 -4px; padding: 1px 4px; border: 0; border-radius: 7px; background: none; color: var(--text); resize: none; overflow: hidden; font: 700 17px/21px "Space Grotesk", sans-serif; }
+.me-name::placeholder { color: var(--text-fainter); }
+.me-round { flex: none; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-dim); }
+.me-round.soft { background: var(--me-soft); color: var(--accent-text); }
+.me-photo { position: relative; flex: none; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 13px; background: var(--me-soft); color: var(--accent-text) !important; }
+.me-photo img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.me-photo i { position: absolute; right: -5px; bottom: -5px; width: 21px; height: 21px; display: grid; place-items: center; border-radius: 50%; background: var(--bg-card); color: var(--text-dim); box-shadow: 0 0 0 1px var(--border-input); }
+.me-spin { display: block; width: 1em; height: 1em; border-radius: 50%; border: 2px solid color-mix(in oklab, currentColor 28%, transparent); border-top-color: currentColor; animation: performAudioSpin 0.8s linear infinite; }
+.me-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 13px; font-weight: 600; text-align: center; }
+.me .me-btn.main { background: var(--accent); color: #fff; }
+.me .me-btn.soft { background: var(--me-soft); color: var(--accent-text); }
+.me .me-btn.quiet { background: var(--me-fill); color: var(--text-dim); }
+.me-btn:disabled { opacity: 0.45; }
+.me-btn.wide { width: 100%; }
+.me-find { display: flex; align-items: center; gap: 9px; height: 46px; padding: 0 13px; border-radius: 13px; background: var(--me-fill); color: var(--text-muted); cursor: text; }
+.me-find input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0 !important; background: none; color: var(--text); font: inherit; font-size: 16px; }
+.me-find:focus-within { box-shadow: 0 0 0 2px var(--accent); }
+.me-field { display: block; box-sizing: border-box; width: 100%; min-height: 46px; padding: 10px 13px; border: 1px solid var(--border-input); border-radius: 13px; background: var(--bg-card-2); color: var(--text); font: inherit; font-size: 16px; font-weight: 400; line-height: 1.35; }
+.me-find input::placeholder, .me-field::placeholder { color: var(--text-fainter); }
+.me label { display: grid; gap: 5px; color: var(--text-muted); font-size: 13.5px; font-weight: 600; }
+.me label.me-find { display: flex; gap: 9px; }
+.me-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.me-tag { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border: 0; border-radius: 7px; font-size: 12px; font-weight: 600; line-height: 19px; }
+.me .me-tag.big { min-height: 36px; padding: 0 12px; border-radius: 11px; font-size: 13.5px; font-weight: 600; }
+@media (pointer: coarse) { .me .me-tag.big, .me .me-note button { min-height: 42px; } }
+.me-tag.big[aria-pressed="true"] { box-shadow: inset 0 0 0 2px currentColor; }
+.me .me-empty { display: grid; justify-items: center; gap: 10px; padding: 34px 20px; color: var(--text-muted); text-align: center; text-wrap: balance; }
+.me-empty .ico { color: var(--accent-text); }
+.me-note { position: absolute; z-index: 5; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100% - 24px); min-height: 46px; padding: 5px 7px 5px 16px; border-radius: 15px; background: oklch(0.27 0.045 288); color: #fff; font-size: 14px; font-weight: 500; line-height: 1.3; box-shadow: 0 10px 30px oklch(0 0 0 / 0.35); opacity: 0; transform: translate(-50%, 12px); pointer-events: none; transition: opacity 0.16s, transform 0.16s; }
+.me-note.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.me-note span { overflow-wrap: anywhere; } .me-note span:last-child { padding-right: 9px; }
+.me .me-note button { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 13px; border: 0; border-radius: 11px; background: oklch(1 0 0 / 0.14); color: #fff; font-weight: 600; }
+
+/* La setlist, i al costat el repertori. */
+.sle { position: relative; display: flex; flex-direction: column; width: 100%; max-width: 1180px; height: 100%; overflow: hidden; border: 1px solid var(--border); border-radius: 20px; background: var(--bg); }
+.sle-body { position: relative; flex: 1; min-height: 0; }
+.sle-list { box-sizing: border-box; height: 100%; max-width: 760px; margin: 0 auto; overflow-y: auto; overscroll-behavior: contain; padding: 12px 12px calc(100px + env(safe-area-inset-bottom)); }
+.sle-body.two { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+.two > .sle-list, .sle-side { box-sizing: border-box; max-width: none; margin: 0; height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 16px 20px 60px; }
+.sle-side { border-left: 1px solid var(--border-soft); background: var(--bg-card-2); }
+.sle-side h2 { margin-bottom: 12px; font: 700 18px/1.2 "Space Grotesk", sans-serif; }
+.sle-rows { position: relative; display: grid; gap: 6px; }
+.sle .sle-rows { margin-bottom: 12px; }
+.sle-row { display: flex; flex-wrap: wrap; align-items: stretch; border-radius: 14px; background: var(--bg-card); }
+.sle-row.on { background: var(--me-soft); }
+.me .sle-grip { flex: none; width: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 14px 0 0 14px; background: none; color: var(--text-faint); cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.sle-song, .sle-add { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 6px 8px 0; border: 0; border-radius: 14px; background: none; text-align: left; }
+.sle-n { flex: none; min-width: 22px; color: var(--text-muted); font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.sle-t { flex: 1; min-width: 0; line-height: 1.28; }
+.sle-t b { display: block; font-size: 15.5px; font-weight: 600; overflow-wrap: anywhere; }
+.sle-t small { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 2px; color: var(--text-muted); font-size: 13.5px; overflow-wrap: anywhere; }
+.sle-t small:empty { display: none; }
+.sle-d { flex: none; color: var(--text-muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.sle-out { flex: none; width: 50px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 14px; background: none; }
+.sle-out i { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: oklch(0.68 0.18 25 / 0.14); color: var(--red); }
+.sle-edit { flex: 1 0 100%; display: grid; gap: 11px; padding: 2px 14px 14px; }
+.sle-two { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 10px; }
+.sle-rows.dragging { -webkit-user-select: none; user-select: none; }
+.dragging .sle-row { transition: transform 0.16s ease; }
+.dragging .sle-row.lifted { position: relative; z-index: 2; transition: none; background: var(--bg-modal); box-shadow: 0 10px 26px oklch(0 0 0 / 0.35), 0 0 0 1px var(--accent); }
+.me .dragging .sle-grip { cursor: grabbing; }
+.sle-slot { position: absolute; left: 0; right: 0; box-sizing: border-box; border: 1.5px dashed var(--accent); border-radius: 14px; background: var(--me-soft); transition: top 0.16s ease; }
+.me .sle-fab { position: absolute; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); min-height: 54px; padding: 0 24px; border-radius: 99px; box-shadow: 0 8px 26px oklch(0 0 0 / 0.35); font-size: 16px; white-space: nowrap; }
+.sle:has(.sle-fab) .me-note { bottom: calc(max(18px, env(safe-area-inset-bottom)) + 64px); }
+.sle-find { display: grid; gap: 10px; margin-bottom: 12px; }
+.sle-lib { display: grid; gap: 5px; }
+.me .sle-lib { margin-bottom: 12px; }
+.sle-lib li { border-radius: 14px; background: var(--bg-card); }
+.sle-lib li > .me-btn { margin: 0 10px 10px 50px; }
+.sle-add { width: 100%; padding: 8px 14px 8px 10px; }
+.sle-mark { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--me-soft); color: var(--accent-text); }
+.there .sle-mark { background: var(--me-fill); color: var(--text-muted); }
+.there b { color: var(--text-muted); }
+.sle-lib em { font-style: normal; font-weight: 600; } .sle-lib em.twice { color: var(--accent-text); }
+.sle-add[aria-pressed="false"] .sle-mark { background: none; box-shadow: inset 0 0 0 2px var(--border-input); }
+.sle-lib .on { background: var(--me-soft); } .sle-lib .on b { color: var(--text); }
+.sle-lib .on .sle-mark { background: var(--accent); color: #fff; }
+.me .sle-there { margin: 18px 0 8px; color: var(--text-muted); font-size: 13.5px; font-weight: 600; }
+.sle-pick .me-btn.wide { margin-bottom: 12px; }
+.sle-foot { position: sticky; z-index: 2; bottom: -16px; margin: 0 -16px -16px; padding: 10px 16px max(14px, env(safe-area-inset-bottom)); box-shadow: 0 -1px 0 var(--border-soft); }
+.sle-pick, .sle-foot { background: inherit; }
+.sle-pick .sle-foot .me-btn { min-height: 50px; margin: 0; }
+@media (min-width: 900px) and (min-height: 501px) {
+  .sle .me-top { padding: 14px 16px 14px 20px; }
+  .sle .me-back { order: 9; }
+}
+@media (max-width: 899px), (max-height: 500px) {
+  .me-overlay { padding: 0; }
+  .sle { max-width: none; border: 0; border-radius: 0; }
+  :root:has(.me-overlay) #lm-feedback-root { display: none; }
+}
+@media (max-width: 560px) {
+  .me .sle-stage { width: 44px; padding: 0; border-radius: 50%; } .sle-stage span { display: none; }
+}
+@media (max-height: 500px) {
+  .me-top { padding-block: 4px; }
+  .two > .sle-list { padding: 10px 10px 28px max(14px, env(safe-area-inset-left)); } .two > .sle-side { padding: 10px max(14px, env(safe-area-inset-right)) 28px 12px; } .sle-side h2 { display: none; }
+}
+@media (hover: hover) {
+  .me-btn:enabled:hover, .me-photo:hover, .me-tag.big:hover { filter: brightness(1.1); }
+  :root[data-theme="light"] :is(.me-btn:enabled, .me-photo, .me-tag.big):hover { filter: brightness(0.95); }
+  .me-round:hover, .sle-song:hover, .sle-add:hover, .sle-grip:hover { background-color: var(--me-fill); }
+  .sle-out:hover i { background: var(--red); color: var(--bg); }
+}
+@media (prefers-reduced-motion: reduce) { .me-note, .dragging .sle-row, .sle-slot { transition: none; } }
 
 /* Mode escenari (performance) */
 .perform { height: 100vh; background: #08070e; color: #f2f0fa; display: flex; flex-direction: column; overflow: hidden; }
@@ -5099,7 +5193,6 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 /* Setlist editor: mateixa estètica de fila que el Repertori, però amb un
    comentari editable en lloc de la columna To·BPM — calen les dues
    classes perquè guanyi en especificitat a la regla ":has()" d'aquí dalt. */
-.sp-row.setlist-sp-row { grid-template-columns: 34px 44px minmax(0, 1fr) minmax(160px, 280px) 34px; }
 .sp-row:not(.sp-head):hover { background: oklch(1 0 0 / 0.06); }
 .sp-row.playing { background: oklch(0.68 0.19 290 / 0.12); }
 .sp-row.clickable { cursor: pointer; }
@@ -5907,35 +6000,6 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
   background: var(--bg-card);
   border: 1px solid var(--border-input);
   font-size: 13px;
-  display: inline-flex; align-items: center; justify-content: center;
-}
-
-/* Foto de portada d'una setlist, a l'esquerra del títol a l'editor. */
-.setlist-cover-btn {
-  position: relative;
-  width: 44px; height: 44px;
-  border-radius: 10px;
-  border: 2px solid var(--border-input);
-  background: oklch(0.68 0.19 290 / 0.14);
-  color: var(--text-dim);
-  display: inline-flex; align-items: center; justify-content: center;
-  cursor: pointer;
-  padding: 0;
-  flex-shrink: 0;
-  margin-right: 12px;
-  transition: border-color 0.15s;
-}
-.setlist-cover-btn:hover { border-color: var(--accent); }
-.setlist-cover-img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; }
-.setlist-cover-placeholder { font-size: 17px; }
-.setlist-cover-edit {
-  position: absolute;
-  right: -6px; bottom: -6px;
-  width: 20px; height: 20px;
-  border-radius: 50%;
-  background: var(--bg-card);
-  border: 1px solid var(--border-input);
-  font-size: 10px;
   display: inline-flex; align-items: center; justify-content: center;
 }
 

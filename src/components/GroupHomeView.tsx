@@ -2,7 +2,6 @@
 
 import Icon from "@/components/Icon";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { Band, Concert } from "@/lib/types";
 import type { LinkedMember, BackupRequest } from "@/lib/group-data";
@@ -125,13 +124,11 @@ export function SetlistButton({ c, band, setlists, songs, canEdit, iconBtnClass 
           )}
         </div>
       )}
-      {editorOpen && createPortal(
-        // Amunt del tot amb un portal, perquè cap targeta de fora no el retalli.
+      {editorOpen && (
         <SetlistEditor
           band={band} setlist={null} librarySongs={songs}
           onClose={() => { setEditorOpen(false); router.refresh(); setOpen(true); }}
-        />,
-        document.body
+        />
       )}
     </div>
   );
