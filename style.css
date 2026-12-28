@@ -3218,7 +3218,27 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 }
 .artist-band-material-link:hover { background: oklch(0.68 0.19 290 / 0.12); }
 
-/* ============ Document públic (rider/setlist → PDF) ============ */
+/* ============ La setlist en PDF: els fulls A4 tal com sortiran ============ */
+.a4-screen { min-height: 100dvh; background: var(--bg-deep); }
+:root[data-theme="light"] .a4-screen { background: oklch(0.9 0.008 280); }
+.a4-top { position: sticky; z-index: 2; top: 0; display: flex; align-items: center; gap: 8px; padding: max(10px, env(safe-area-inset-top)) 16px 10px; border-bottom: 1px solid var(--border-soft); background: var(--bg); }
+.a4-top div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.a4-top h1 { font: 700 17px/21px "Space Grotesk", sans-serif; }
+.a4-top p { color: var(--text-muted); font-size: 13px; }
+.me.a4-screen .me-btn { flex: none; font-size: 14.5px; font-weight: 600; text-decoration: none; }
+.a4-sheets { display: grid; justify-items: center; gap: 18px; padding: 20px 16px max(90px, env(safe-area-inset-bottom)); }
+.a4-sheets img, .a4-blank { display: block; width: min(100%, 210mm); height: auto; aspect-ratio: 210 / 297; background: white; box-shadow: 0 6px 26px oklch(0 0 0 / 0.28); }
+.a4-blank { display: grid; place-items: center; color: #6a55d8; font-size: 30px; }
+@media (max-width: 560px) { .a4-top .me-btn { width: 44px; padding: 0; border-radius: 50%; } .a4-top .me-btn span { display: none; } .a4-sheets { padding: 12px 10px 90px; } }
+@media print {
+  .a4-screen, :root[data-theme="light"] .a4-screen { min-height: 0; background: white; }
+  .a4-sheets { display: block; padding: 0; }
+  .a4-sheets img { width: 210mm; height: 296.8mm; box-shadow: none; break-after: page; }
+  .a4-sheets img:last-of-type { break-after: auto; }
+  #lm-feedback-root { display: none !important; }
+}
+
+/* ============ Document públic (rider → PDF) ============ */
 .md-screen { min-height: 100vh; background: var(--bg-deep); padding-bottom: 60px; }
 
 /* Visor d'un rider-document (PDF penjat tal qual): barra fina + el fitxer
@@ -3337,7 +3357,6 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .md-table td { padding: 6px 8px; border-bottom: 1px solid #f0eff5; vertical-align: top; }
 .md-table tr:nth-child(even) td { background: #faf9fc; }
 .md-song { font-weight: 600; }
-.md-setlist-summary { font-size: 13px; color: #6f6b80; margin-bottom: 10px; }
 .md-text { white-space: pre-wrap; margin: 0; color: #3c394d; }
 .md-stage {
   position: relative;
@@ -3402,7 +3421,7 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
      subdivideix (per files, repetint la capçalera) una taula que tota
      sola ja no cabria en una pàgina. */
   .md-section,
-  .md-table, .md-members, .md-stage, .md-intro, .md-text, .md-setlist-summary, .md-footer {
+  .md-table, .md-members, .md-stage, .md-intro, .md-text, .md-footer {
     break-inside: avoid;
   }
   .md-section h2, .md-head { break-after: avoid-page; }
