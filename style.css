@@ -5342,8 +5342,12 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
   border: 1px dashed var(--border-input);
 }
 .sp-tag-add-btn:hover { color: var(--accent-text); border-color: var(--accent-text); }
-.sp-tag-inline-input { width: 120px; padding: 2px 8px; font-size: 12px; }
-.sp-tag-suggest-wrap { position: relative; display: inline-flex; }
+/* La casella per escriure una etiqueta fa la mida d'una etiqueta. La lletra és de 16 px
+   reduïda: amb menys, l'iPhone amplia tota la pantalla en tocar-la. */
+.tag-write { position: relative; flex: none; display: inline-block; box-sizing: border-box; width: 92px; height: 20px; border-radius: 999px; background: var(--bg-card-2); box-shadow: inset 0 0 0 1px var(--border-input); pointer-events: auto; }
+.tag-write:focus-within { box-shadow: inset 0 0 0 1px var(--accent); }
+.tag-write input { position: absolute; left: 0; top: 0; box-sizing: border-box; width: calc(100% / 0.72); height: calc(100% / 0.72); min-height: 0; margin: 0; padding: 0 11px; border: 0; outline: 0 !important; background: none; color: var(--text); font-family: inherit; font-size: 16px; font-weight: 500; line-height: 1.2; transform: scale(0.72); transform-origin: 0 0; }
+.sp-tag-suggest-wrap { position: relative; display: inline-flex; align-items: center; gap: 5px; }
 .sp-tag-suggest-menu {
   position: absolute; top: calc(100% + 6px); left: 0; z-index: 41; min-width: 160px;
   background: var(--bg-card); border: 1px solid var(--border-input); border-radius: 10px;
@@ -6455,7 +6459,6 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .lib-touch .lib-select-check.on { box-shadow: none; }
 .lib-touch :is(.sp-tag-add-btn, .lib-expand-btn, .sp-tag-done-btn) { position: relative; }
 .lib-touch :is(.sp-tag-add-btn, .lib-expand-btn, .sp-tag-done-btn)::after { content: ""; position: absolute; inset: -9px; }
-.lib-touch .sp-tag-inline-input { min-height: 38px; font-size: 16px; width: 150px; }
 .lib-touch.choosing { padding-bottom: 76px; }
 :root:has(.lib-bar, .ins-pick) #lm-feedback-root { display: none; }
 .lib-bar { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--bg-modal); }
@@ -9417,9 +9420,11 @@ button.gs-tag { position: relative; pointer-events: auto; cursor: pointer; }
 .gs-tag.add { width: 20px; padding: 0; border: 1px dashed oklch(0.72 0.16 var(--hue) / 0.45); background: none; color: var(--text-muted); }
 .gs-tag.add::after { content: ""; position: absolute; inset: -9px; }
 .gs-tag.add svg { width: 11px; height: 11px; }
-.gs-tagging { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0; pointer-events: auto; }
-.gs-tagging .field-input { flex: 1 1 130px; max-width: 220px; height: 36px; padding: 0 12px; border-radius: 999px; }
-.gs-tagging .gs-tag, .gs-song.tagging .gs-song-sub > .gs-tag { height: 28px; padding: 0 11px; font-size: 12.5px; }
+.gs-tagging { display: contents; }
+.gs-song.tagging .gs-song-sub { row-gap: 9px; }
+.gs-song.tagging button.gs-tag::after { content: ""; position: absolute; inset: -5px -3px; } /* es toca també pel voltant */
+.gs-tagging .gs-btn { width: 20px; height: 20px; pointer-events: auto; }
+.gs-tagging .gs-btn svg { width: 12px; height: 12px; }
 .gs-song .gs-acts { gap: 2px; }
 .gs-ghost { display: grid; place-items: center; width: 34px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--text-faint); cursor: pointer; transition: background 0.15s, color 0.15s; }
 .gs-ghost svg { width: 15px; height: 15px; }

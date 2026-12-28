@@ -145,14 +145,14 @@ export default function SongsPanel({ band, songs, canEdit }: { band: Band; songs
                     )}
                     {tagging && (
                       <span className="gs-tagging">
-                        <input
-                          className="field-input" autoFocus placeholder="Etiqueta…" aria-label="Etiqueta nova" value={tagInput}
+                        <span className="tag-write"><input
+                          autoFocus placeholder="Etiqueta…" aria-label="Etiqueta nova" value={tagInput}
                           onChange={(e) => setTagInput(e.target.value)}
                           onKeyDown={(e) => {
                             if (e.key === "Enter") { e.preventDefault(); addTagTo(s); }
                             if (e.key === "Escape") { e.preventDefault(); setTagEditId(null); }
                           }}
-                        />
+                        /></span>
                         <GsBtn icon="check" label="Fet" look="tint" onClick={() => { addTagTo(s); setTagEditId(null); }} />
                         {suggestionsFor(s).map((t) => {
                           const tc = tagColors(t);
