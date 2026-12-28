@@ -12,7 +12,8 @@ export type Spot = { turn: number; zoom: number; stacked: boolean; reading: numb
 
 export type Box = { p: number; x: number; y: number; w: number; h: number };
 export type Look = { kind: "one" | "two" | "strip"; boxes: Box[]; width: number; height: number };
-export type Line = { p: number; k: number; a: number; b: number; blind: boolean };
+// `a` és on comença, amb el títol si és el primer de la pàgina; `s`, on comença el pentagrama.
+export type Line = { p: number; k: number; a: number; s: number; b: number; blind: boolean };
 export type Cover = { p: number; top: number; height: number };
 
 const READABLE = 500; // l'amplada perquè una pàgina es llegeixi bé
@@ -108,7 +109,7 @@ export function linesIn(score: Score, boxes: Box[]): Line[] {
     const parts = blind ? [[0, 0.34], [0.34, 0.67], [0.67, 1]].map(([a, b], k) => ({ a, b, k }))
       : found.flatMap((l, k) => ((l.b - l.a) * g.h > H - 2 && l.staves ? l.staves.map(([a, b], i) => ({ a, b, k: k + i / 100 })) : [{ a: l.a, b: l.b, k }]));
     // El primer va amb el títol. Si tot junt no hi cap, mana el pentagrama.
-    parts.forEach(({ a, b, k }, i) => out.push({ p: g.p, k, blind, b: g.y + b * g.h, a: i ? g.y + a * g.h : Math.min(Math.max(g.y, g.y + b * g.h + AIR - H), g.y + a * g.h) }));
+    parts.forEach(({ a, b, k }, i) => out.push({ p: g.p, k, blind, b: g.y + b * g.h, s: g.y + a * g.h, a: i ? g.y + a * g.h : Math.min(Math.max(g.y, g.y + b * g.h + AIR - H), g.y + a * g.h) }));
   }
   return out;
 }
@@ -128,9 +129,12 @@ export function windowFor(dir: 1 | -1, lines: Pick<Line, "a" | "b">[], y: number
   return !c ? q.a : c === lines[0] ? c.a : c.a - AIR;
 }
 
+// Pujant, n'hi ha prou d'arribar al pentagrama: anar fins al títol en tallaria un de baix.
+const going = (dir: 1 | -1, lines: Line[]) => (dir > 0 ? lines : lines.map((l) => ({ ...l, a: l.s })));
 // En passar, els sistemes que es veuen queden centrats, i si n'hi cap un altre de sencer també
 // hi surt: al final de la pàgina, el de dalt no s'ha d'amagar per un marge de no res.
-function balance(dir: 1 | -1, lines: Line[], from: number, y: number, H: number): number {
+function balance(dir: 1 | -1, all: Line[], from: number, y: number, H: number): number {
+  const lines = going(dir, all);
   let i = lines.findIndex((l) => l.a >= y - 1 && l.b <= y + H + 1), j = i;
   if (i < 0 || lines[i].blind) return y;
   while (j + 1 < lines.length && lines[j + 1].b <= y + H + 1) j++;
@@ -139,7 +143,9 @@ function balance(dir: 1 | -1, lines: Line[], from: number, y: number, H: number)
   if (dir > 0) { down(); up(); } else { up(); down(); }
   // Ha de sortir alguna cosa que abans no es veia sencera.
   if (dir > 0 ? lines[j].b <= from + H + 1 : lines[i].a >= from - 1) return y;
-  return (lines[i].a + lines[j].b - H) / 2;
+  // El títol també hi surt, si hi cap sense treure'n cap.
+  const top = lines[j].b - all[i].a <= H - 2 ? all[i].a : lines[i].a;
+  return (top + lines[j].b - H) / 2;
 }
 
 const limit = (look: Look, s: Screen, at: Spot): Spot => ({ ...at, x: clamp(at.x, 0, look.width - s.w), y: clamp(at.y, 0, look.height - s.h) });
@@ -148,7 +154,7 @@ const across = (b: Box, s: Screen, keep: number) => (b.w <= s.w + 2 ? b.x - (s.w
 function edgeOf(score: Score, look: Look, b: Box, dir: 1 | -1): number {
   if (fits(b, score.screen)) return middleOf(b, score.screen);
   if (dir > 0) return linesIn(score, [b])[0].a;
-  const lines = linesIn(score, inColumn(look.boxes) ? look.boxes.filter((q) => q.p <= b.p) : [b]), end = b.y + b.h, H = score.screen.h, y = windowFor(-1, lines, end, H);
+  const lines = linesIn(score, inColumn(look.boxes) ? look.boxes.filter((q) => q.p <= b.p) : [b]), end = b.y + b.h, H = score.screen.h, y = windowFor(-1, going(-1, lines), end, H);
   return y === null ? b.y : balance(-1, lines, end, Math.min(y, Math.max(0, look.height - H)), H);
 }
 
@@ -168,7 +174,7 @@ export function step(score: Score, at: Spot, dir: 1 | -1): Spot | null {
   if (!boxes.length) return null;
   if (look.kind === "strip" && boxes.every((b) => fits(b, s))) return wholePage(score, at, dir);
   // Amb dues pàgines de costat i ampliades, primer tota l'esquerra i després la dreta.
-  const column = inColumn(boxes), g = boxAt(look, at.reading), lines = linesIn(score, column ? boxes : [g]), aim = windowFor(dir, lines, at.y, s.h);
+  const column = inColumn(boxes), g = boxAt(look, at.reading), lines = linesIn(score, column ? boxes : [g]), aim = windowFor(dir, going(dir, lines), at.y, s.h);
   if (aim !== null) {
     const y = balance(dir, lines, at.y, clamp(aim, 0, look.height - s.h), s.h);
     const to = limit(look, s, { ...at, clean: true, y, x: column ? at.x : across(g, s, at.x - g.x) });
@@ -222,7 +228,7 @@ export function readingAt(score: Score, at: Spot, byHand: boolean): number {
 export function coversAt(score: Score, at: Spot): Cover[] {
   if (!at.clean) return [];
   const { h: H } = score.screen, look = lookOf(score, at), lines = linesIn(score, look.boxes);
-  const whole = (l: Line) => l.a >= at.y - 1 && l.b <= at.y + H + 1;
+  const whole = (l: Line) => l.s >= at.y - 1 && l.b <= at.y + H + 1;
   if (!firstWhole(score, at)) return [];
   return look.boxes.flatMap((g) => {
     const own = lines.filter((l) => l.p === g.p), seen = own.filter(whole);
@@ -231,7 +237,7 @@ export function coversAt(score: Score, at: Spot): Cover[] {
     // D'un sistema a qui només li queda tallat un pentagrama, s'amaga aquell i prou.
     const parts = (l?: Line) => (l && Number.isInteger(l.k) && score.pages[g.p].lines?.[l.k].staves?.map(([a, b]) => [a * g.h, b * g.h])) || [];
     const n = own.indexOf(seen[0]), before = parts(own[n - 1]), after = parts(own[n + seen.length]);
-    const start = before.length > 1 && before[1][0] >= at.y - g.y - 1 ? before[1][0] : seen[0].a - g.y;
+    const start = before.length > 1 && before[1][0] >= at.y - g.y - 1 ? before[1][0] : (seen[0].a >= at.y - 1 ? seen[0].a : seen[0].s) - g.y;
     const end = after.length > 1 && after[after.length - 2][1] <= at.y + H - g.y + 1 ? after[after.length - 2][1] : seen[seen.length - 1].b - g.y;
     const out: Cover[] = [];
     if (g.y < at.y - 1) out.push({ p: g.p, top: 0, height: start });
@@ -242,7 +248,7 @@ export function coversAt(score: Score, at: Spot): Cover[] {
 // El primer pentagrama sencer que es veu. Si la pàgina que es llegeix hi cap tota, el seu.
 function firstWhole(score: Score, at: Spot): Line | undefined {
   const { h: H } = score.screen, look = lookOf(score, at), column = inColumn(look.boxes);
-  const whole = linesIn(score, look.boxes).filter((l) => l.a >= at.y - 1 && l.b <= at.y + H + 1), p = readingAt(score, at, false);
+  const whole = linesIn(score, look.boxes).filter((l) => l.s >= at.y - 1 && l.b <= at.y + H + 1), p = readingAt(score, at, false);
   const own = whole.find((l) => l.p === p);
   return column && !(own && fits(boxAt(look, p), score.screen)) ? whole[0] : own;
 }
