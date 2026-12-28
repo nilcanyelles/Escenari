@@ -88,12 +88,28 @@ const PATHS = {
   // Editor de formacions.
   rows: <><path d="M3 9q9-7 18 0" /><path d="M4.500 15q7.500-6 15 0" /><path d="M7 20q5-4 10 0" /></>,
   dots: <g strokeWidth="3.400"><path d="M6 7h.01" /><path d="M14 5h.01" /><path d="M19 11h.01" /><path d="M9 13h.01" /><path d="M15 18h.01" /><path d="M5 19h.01" /></g>,
+  more: <g strokeWidth="3.200"><path d="M12 5h.01" /><path d="M12 12h.01" /><path d="M12 19h.01" /></g>,
   list: <><path d="M8 6h13" /><path d="M8 12h13" /><path d="M8 18h13" /><path d="M3 6h.01" /><path d="M3 12h.01" /><path d="M3 18h.01" /></>,
   flat: <path d="M3 12h18" />,
   arc: <path d="M3 17q9-13 18 0" />,
   copy: <><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15H4V4h11v1" /></>,
   rotate: <><rect x="3" y="13" width="18" height="8" rx="2" /><path d="M7 9a6 6 0 0 1 10.500-2.500" /><path d="M18 2.500V7h-4.500" /></>,
   key: <><circle cx="7.500" cy="15.500" r="5.500" /><path d="M21 2l-9.600 9.600" /><path d="M15.500 7.500l3 3L22 7l-3-3" /></>,
+  autoscroll: <><path d="M12 3v14" /><path d="M6.500 12l5.500 5.500 5.500-5.500" /><path d="M5 21h14" /></>,
+  "one-page": <><rect x="6" y="3" width="12" height="18" rx="2" /><path d="M9.500 8h5" /><path d="M9.500 12h5" /><path d="M9.500 16h5" /></>,
+  "two-pages": <><rect x="2" y="4.500" width="9" height="15" rx="1.800" /><rect x="13" y="4.500" width="9" height="15" rx="1.800" /></>,
+  tap: <><path d="M9 11.5V5.8a1.8 1.8 0 0 1 3.6 0V11l5 1a2.5 2.5 0 0 1 2 2.9l-.8 4a3 3 0 0 1-3 2.4H12a4 4 0 0 1-3.2-1.6L5 14.5a1.7 1.7 0 0 1 2.5-2.2z" /></>,
+  lyrics: <><path d="M4 6h16" /><path d="M4 12h11" /><path d="M4 18h14" /></>,
+  score: <><path d="M14 2.5H6.500a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8z" /><path d="M14 2.500V8h5.500" /><path d="M10.500 17v-5l4-1v5" /><circle cx="9.200" cy="17" r="1.300" /><circle cx="13.200" cy="16" r="1.300" /></>,
+  // Un full amb una negra: totes les veus.
+  "sheet-note": <><path d="M15.500 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6.500z" /><path d="M12.900 16.300V9.200" /><ellipse cx="10.700" cy="16.700" rx="2.300" ry="1.750" transform="rotate(-20 10.700 16.700)" fill="currentColor" strokeWidth="0.800" /></>,
+  metronome: <><path d="M9 3h6l3.500 15.500a2 2 0 0 1-2 2.500h-9a2 2 0 0 1-2-2.500z" /><path d="M7.500 15.500h9" /><path d="M12 15.500l5-9" /></>,
+  "tuning-fork": <><path d="M8 3v7a4 4 0 0 0 8 0V3" /><path d="M12 14v7" /><path d="M9 21h6" /></>,
+  volume: <><path d="M11 5 6.500 9H3v6h3.500L11 19z" /><path d="M15 9.500a4 4 0 0 1 0 5" /><path d="M17.800 7a7.500 7.500 0 0 1 0 10" /></>,
+  look: <><path d="M4 7h8.800" /><path d="M17.200 7H20" /><path d="M4 17h2.800" /><path d="M11.200 17H20" /><circle cx="15" cy="7" r="2.200" /><circle cx="9" cy="17" r="2.200" /></>,
+  fullscreen: <><path d="M8.500 3.500h-3a2 2 0 0 0-2 2v3" /><path d="M20.500 8.500v-3a2 2 0 0 0-2-2h-3" /><path d="M3.500 15.500v3a2 2 0 0 0 2 2h3" /><path d="M15.500 20.500h3a2 2 0 0 0 2-2v-3" /></>,
+  "letter-size": <><path d="M2.500 19 8 5l5.500 14" /><path d="M4.500 14.500h7" /><circle cx="18" cy="15.500" r="3.500" /><path d="M21.500 12v7" /></>,
+  undo: <><path d="M8.500 5 4 9.500 8.500 14" /><path d="M4 9.500h10a5.500 5.500 0 0 1 0 11H9" /></>,
 } as const;
 
 export type IconName = keyof typeof PATHS;

@@ -5,8 +5,8 @@ import { getFileBlob } from "@/lib/blob-storage";
 
 export const dynamic = "force-dynamic";
 
-// Serveix un fitxer del magatzem: el gestor del workspace o un membre del
-// grup. Excepció pública: les fotos de perfil de músic (les referencia un
+// Serveix un fitxer del magatzem: el gestor del workspace, un membre del grup o,
+// si és d'una cançó pròpia (sense grup), només qui la té. Excepció pública: les fotos de perfil de músic (les referencia un
 // person_profiles, que és una pàgina compartible).
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -16,7 +16,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   // MB) — abans es feia amb un "select *" i una petició no autoritzada
   // igualment baixava el blob sencer de la base de dades.
   const meta = (await db().query(
-    "select workspace_id, band_id, name, mime, size, blob_url from files where id=$1", [id]
+    `select f.workspace_id, f.band_id, f.song_id, f.uploaded_by, f.name, f.mime, f.size, f.blob_url,
+            case when s.band_id is null then s.owner_clerk_user_id end as song_owner
+     from files f left join songs s on s.id=f.song_id where f.id=$1`, [id]
   )).rows[0];
   if (!meta) return new NextResponse("No trobat", { status: 404 });
 
@@ -38,7 +40,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (!isPublicImage) {
     const profile = await getProfile();
     if (!profile) return new NextResponse("No autoritzat", { status: 401 });
-    let allowed = profile.role === "manager" && profile.workspaceId === meta.workspace_id;
+    let allowed = profile.role === "manager" && !!meta.workspace_id && profile.workspaceId === meta.workspace_id;
+    if (!allowed) allowed = !!meta.song_owner && meta.song_owner === profile.clerkUserId;
+    // Una portada d'una cançó o setlist pròpia: no és de cap grup ni de cap cançó, i només la veu qui l'ha pujat.
+    if (!allowed && !meta.workspace_id && !meta.band_id && !meta.song_id) allowed = meta.uploaded_by === profile.clerkUserId;
     if (!allowed && meta.band_id) {
       const member = (await db().query(
         "select 1 from band_members where band_id=$1 and clerk_user_id=$2", [meta.band_id, profile.clerkUserId]

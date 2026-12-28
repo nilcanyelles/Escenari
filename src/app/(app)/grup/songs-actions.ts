@@ -80,6 +80,9 @@ export type SaveSongInput = {
   coverUrl?: string;
   instruments?: string[];
   tags?: string[];
+  // Fitxers de la cançó (per id) que canvien de nom d'instrument, com quan
+  // «Clarinet» passa a dir-se «Clarinet 1».
+  fileInstruments?: Record<string, string>;
 };
 
 export async function saveSongAction(input: SaveSongInput): Promise<{ id: string }> {
@@ -97,6 +100,14 @@ export async function saveSongAction(input: SaveSongInput): Promise<{ id: string
        where id=$11 and ($12::text is null or band_id=$12::text)`,
       [...values, input.id, bandId]
     );
+    const renamed = Object.entries(input.fileInstruments || {}).filter(([, name]) => typeof name === "string" && name.trim());
+    if (renamed.length) {
+      await pool.query(
+        `update files f set instrument=v.name from unnest($1::text[], $2::text[]) as v(id, name), songs s
+         where f.id=v.id and f.song_id=s.id and s.id=$3 and ($4::text is null or s.band_id=$4::text)`,
+        [renamed.map(([id]) => id), renamed.map(([, name]) => name.trim()), input.id, bandId]
+      );
+    }
     revalidateSongs(bandId);
     return { id: input.id };
   }
@@ -260,6 +271,26 @@ export async function uploadFileAction(formData: FormData): Promise<{ ok: boolea
   );
   revalidateSongs(bandId);
   return { ok: true };
+}
+
+// La portada d'una cançó: puja la foto i en torna l'adreça. Queda posada quan es desa la cançó.
+export async function uploadSongCoverAction(formData: FormData): Promise<{ ok: boolean; url?: string; error?: string }> {
+  const bandId = String(formData.get("bandId") || "") || null;
+  const songId = String(formData.get("songId") || "");
+  const file = formData.get("file") as File | null;
+  if (!songId || !file) return { ok: false, error: "Falta el fitxer" };
+  if (!file.type.startsWith("image/")) return { ok: false, error: "Ha de ser una imatge" };
+  if (file.size > 8 * 1024 * 1024) return { ok: false, error: "Màxim 8 MB" };
+  const { workspaceId, ownerId } = await requireSongAccess(bandId, songId);
+  const id = "fl" + Date.now() + Math.floor(Math.random() * 1000);
+  const blobUrl = await uploadFileBlob("files/" + id, Buffer.from(await file.arrayBuffer()), file.type);
+  // Sense song_id: si en tingués, sortiria entre les partitures.
+  await db().query(
+    `insert into files (id, workspace_id, band_id, song_id, name, mime, size, data, uploaded_by, instrument, blob_url)
+     values ($1,$2,$3,null,$4,$5,$6,null,$7,'',$8)`,
+    [id, workspaceId, bandId, file.name || "portada", file.type, file.size, ownerId, blobUrl]
+  );
+  return { ok: true, url: `/api/file/${id}` };
 }
 
 export async function deleteFileAction(bandId: string | null, fileId: string) {

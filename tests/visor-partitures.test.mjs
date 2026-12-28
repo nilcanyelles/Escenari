@@ -1,0 +1,119 @@
+// Com avança una partitura (src/lib/score-layout.ts): en cap mida de pantalla no se
+// salta res, no queda cap pentagrama tallat i en girar l'aparell no es perd el lloc.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { load } from "./support/app.mjs";
+
+const M = await load("lib/score-layout.ts");
+
+// Pàgines inventades: `n` línies ben repartides, cada una amb `staves` pentagrames units.
+const page = (n, { w = 595, h = 842, staves = 0, end = 0.95 } = {}) => {
+  const from = 0.12, tall = (end - from) / n;
+  return { w, h, lines: Array.from({ length: n }, (_, i) => {
+    const a = from + i * tall, b = a + tall * 0.94, part = (b - a) / (staves || 1);
+    return { a, b, ...(staves && { staves: Array.from({ length: staves }, (_, k) => [a + k * part, a + (k + 1) * part]) }) };
+  }) };
+};
+const wide = { w: 842, h: 595 };
+const SCORES = {
+  "una pàgina": [page(10)],
+  "tres pàgines": [page(9), page(11), page(3, { end: 0.4 })],
+  "banda": [page(3, { staves: 5 }), page(3, { staves: 5 }), page(1, { staves: 5, end: 0.36 })],
+  "apaïsada": [page(5, wide)],
+  "dues d'apaïsades": [page(2, { ...wide, staves: 3 }), page(2, { ...wide, staves: 3 })],
+};
+const SCREENS = {
+  "mòbil dret": [390, 844, true], "mòbil petit": [360, 640, true], "mòbil girat": [844, 390, true],
+  "tauleta dreta": [820, 1180, false], "tauleta girada": [1180, 820, false], ordinador: [1440, 800, false],
+};
+const score = (pages, screen, format = 0) => { const [w, h, phone] = SCREENS[screen]; return { pages, screen: { w, h, phone }, format }; };
+
+// El que es veu: les línies senceres i les que quedarien a mitges sense tapar.
+function seen(sc, at) {
+  const H = sc.screen.h, look = M.lookOf(sc, at), covers = M.coversAt(sc, at), whole = [], cut = [];
+  for (const l of M.linesIn(sc, look.boxes)) {
+    const g = look.boxes.find((b) => b.p === l.p), music = l.k ? l.a : g.y + sc.pages[l.p].lines[0].a * g.h; // el títol es pot tallar
+    const a = Math.max(music, at.y), b = Math.min(l.b, at.y + H);
+    if (b - a <= 1.5 || Math.min(g.x + g.w, at.x + sc.screen.w) - Math.max(g.x, at.x) < Math.min(g.w, sc.screen.w) * 0.9) continue;
+    const hidden = covers.filter((c) => c.p === l.p).reduce((n, c) => n + Math.max(0, Math.min(b, g.y + c.top + c.height) - Math.max(a, g.y + c.top)), 0);
+    if (hidden > b - a - 3) continue;
+    (music >= at.y - 2 && l.b <= at.y + H + 2 && hidden < 2 ? whole : cut).push(`${l.p}.${l.k}`);
+  }
+  return { whole, cut };
+}
+function walk(sc, zoom, dir) {
+  const spots = [];
+  for (let at = M.enter(sc, zoom, dir); at; at = M.step(sc, at, dir)) { spots.push(at); assert.ok(spots.length < 150, "no s'acaba mai"); }
+  return spots;
+}
+
+test("endavant i enrere, en totes les mides: ni tallats, ni saltats, ni encallats", () => {
+  for (const [name, pages] of Object.entries(SCORES)) for (const screen of Object.keys(SCREENS)) for (const format of [0, 1, 2]) for (const zoom of [1, 1.3, 1.8, 2.7]) for (const dir of [1, -1]) {
+    const sc = score(pages, screen, format), where = `${name}, ${screen}, format ${format}, ×${zoom}, ${dir > 0 ? "endavant" : "enrere"}`, all = new Set(), had = new Set();
+    // Les línies que hi ha, tal com surten a aquesta mida (un sistema massa alt va per pentagrames).
+    walk(sc, zoom, 1).forEach((at) => M.linesIn(sc, M.lookOf(sc, at).boxes).forEach((l) => { if (l.b - l.a <= sc.screen.h - 2) all.add(`${l.p}.${l.k}`); }));
+    walk(sc, zoom, dir).forEach((at, i) => {
+      const { whole, cut } = seen(sc, at);
+      assert.deepEqual(cut, [], `${where}, pas ${i}: tallat`);
+      assert.ok(whole.length, `${where}, pas ${i}: no s'hi veu res`);
+      whole.forEach((x) => had.add(x));
+    });
+    assert.deepEqual([...all].filter((x) => !had.has(x)), [], `${where}: saltat`);
+  }
+});
+
+test("al mòbil dret, les pàgines van una sota l'altra i cada pas en porta una de centrada", () => {
+  const sc = score(SCORES["tres pàgines"], "mòbil dret"), spots = walk(sc, 1, 1), look = M.lookOf(sc, spots[0]);
+  assert.equal(look.kind, "strip");
+  assert.deepEqual(spots.map((s) => s.reading), [0, 1, 2]);
+  spots.forEach((s, i) => assert.ok(Math.abs(s.y + 844 / 2 - (look.boxes[i].y + look.boxes[i].h / 2)) < 1));
+});
+
+test("de dues en dues quan hi caben, i triar-ho canvia només el que es pot canviar", () => {
+  const at = (n, screen, format) => M.lookOf(score(SCORES[n], screen, format), M.START).kind;
+  assert.equal(at("tres pàgines", "ordinador", 0), "two");
+  assert.equal(at("tres pàgines", "ordinador", 1), "strip");
+  assert.deepEqual(walk(score(SCORES["tres pàgines"], "tauleta girada"), 1, 1).map((s) => s.turn), [0, 2]);
+  assert.equal(at("dues d'apaïsades", "tauleta dreta", 2), "two"); // una a sobre de l'altra
+  for (const s of ["mòbil dret", "mòbil girat"]) assert.equal(M.canChoose(score(SCORES["tres pàgines"], s)), false);
+  assert.equal(M.canChoose(score(SCORES["una pàgina"], "tauleta girada")), true); // sencera o ampla
+  assert.equal(M.canChoose(score(SCORES["apaïsada"], "ordinador")), false);
+});
+
+test("en girar l'aparell, el pentagrama que es llegia continua a la vista", () => {
+  for (const [name, pages] of Object.entries(SCORES)) for (const from of Object.keys(SCREENS)) for (const to of Object.keys(SCREENS)) for (const steps of [0, 1, 3]) {
+    const a = score(pages, from), b = score(pages, to); let at = M.enter(a);
+    for (let i = 0; i < steps; i++) at = M.step(a, at, 1) || at;
+    const page = (l) => l.split(".")[0], line = (l) => Math.floor(l.split(".").slice(1).join(".")), next = M.resettle(a, at, b), look = M.lookOf(b, next);
+    const first = seen(a, at).whole.find((l) => +page(l) === at.reading), now = seen(b, next);
+    assert.ok(now.whole.some((l) => page(l) === page(first) && line(l) === line(first)), `${name}, ${from} → ${to}, pas ${steps}: ${first} no és a ${now.whole}`);
+    assert.deepEqual(now.cut, []);
+    assert.ok(next.y >= 0 && next.y <= look.height - b.screen.h + 1 && next.x >= 0 && next.x <= look.width - b.screen.w + 1);
+  }
+});
+
+test("ampliant amb els dits, el punt de sota els dits no es mou; amb els botons, es queda a la pàgina", () => {
+  const sc = score(SCORES["tres pàgines"], "mòbil dret"), at = M.step(sc, M.enter(sc), 1), under = (s) => { const g = M.lookOf(sc, s).boxes[1]; return [(195 + s.x - g.x) / g.w, (300 + s.y - g.y) / g.h]; };
+  const big = M.zoomAt(sc, at, 2.2, 195, 300);
+  under(at).forEach((v, i) => assert.ok(Math.abs(v - under(big)[i]) < 0.005));
+  assert.deepEqual(M.coversAt(sc, big), []); // a mà no es tapa res
+  assert.equal(M.zoomAt(sc, at, 9, 10, 10).zoom, M.MAX_ZOOM);
+  const two = score(SCORES["tres pàgines"], "ordinador"), back = M.step(two, M.step(two, M.enter(two), 1), -1);
+  assert.equal([1.25, 1.5, 1.9].reduce((s, z) => M.zoomStep(two, s, z), back).reading, 0);
+});
+
+test("sense saber on són els pentagrames, avança a trossos fins al final i no tapa res", () => {
+  const pages = SCORES["tres pàgines"].map((p) => ({ ...p, lines: null }));
+  for (const screen of Object.keys(SCREENS)) {
+    const sc = score(pages, screen), spots = walk(sc, 1, 1);
+    spots.forEach((s) => assert.deepEqual(M.coversAt(sc, s), []));
+    assert.ok(M.isEnd(sc, spots[spots.length - 1]));
+  }
+});
+
+test("el scroll, amb dues pàgines, llegeix una, l'altra, passa de full i s'atura al final", () => {
+  const sc = score(SCORES["tres pàgines"], "ordinador"), read = []; let at = M.enter(sc);
+  while (at) { read.push([at.turn, at.reading]); at = M.readOn(sc, at); }
+  assert.deepEqual(read, [[0, 0], [0, 1], [2, 2]]);
+  assert.equal(M.readShare(sc, M.enter(sc), 0), 0);
+});

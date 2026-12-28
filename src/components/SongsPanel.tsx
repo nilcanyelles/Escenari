@@ -1,40 +1,22 @@
 "use client";
 
-import { Fragment, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import BandLogo from "@/components/BandLogo";
 import { useRouter, usePathname } from "next/navigation";
 import type { Band } from "@/lib/types";
 import type { Song } from "@/lib/songs";
-import { transposeChord, parseChordLine, hasChords } from "@/lib/songs";
 import { normalize } from "@/lib/text";
+import { hasChords } from "@/lib/chords";
 import { tagColors, uniqueTags } from "@/lib/tags";
 import { saveSongAction, deleteSongAction, reorderSongsAction } from "@/app/(app)/grup/songs-actions";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import Icon from "@/components/Icon";
 import { GsBtn, GsEmpty, GsHead } from "@/components/GroupParts";
-
-// Lletra amb acords [Am] pintats damunt del text, amb transposició.
-export function LyricsView({ lyrics, semitones }: { lyrics: string; semitones: number }) {
-  return (
-    <div className="lyrics-view">
-      {lyrics.split("\n").map((line, i) => {
-        const chunks = parseChordLine(line);
-        const anyChord = chunks.some((c) => c.chord);
-        if (!anyChord) return <div key={i} className="lyrics-line">{line || " "}</div>;
-        return (
-          <div key={i} className="lyrics-line lyrics-line-chords">
-            {chunks.map((c, j) => (
-              <span key={j} className="lyrics-chunk">
-                <span className="lyrics-chord">{c.chord ? transposeChord(c.chord, semitones) : " "}</span>
-                <span>{c.text || (c.chord ? " " : "")}</span>
-              </span>
-            ))}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
+import { GripIcon } from "@/components/ParamList";
+import RowMenu from "@/components/RowMenu";
+import { useNotice } from "@/components/Notice";
+import { moved, useReorder } from "@/components/useReorder";
+import usePhone from "@/components/usePhone";
 
 const PAGE_SIZE = 6;
 
@@ -47,27 +29,16 @@ export default function SongsPanel({ band, songs, canEdit }: { band: Band; songs
   const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);
   const [showAll, setShowAll] = useState(false);
-  // Còpia local per poder reordenar a l'instant (arrossega i deixa anar)
-  // sense esperar el router.refresh() — es torna a sincronitzar si la prop
-  // canvia (p. ex. algú altre ha editat el repertori).
+  const phone = usePhone();
+  const { say, notice } = useNotice();
+  // Còpia local per poder reordenar a l'instant sense esperar el router.refresh():
+  // es torna a sincronitzar si la prop canvia (p. ex. algú altre ha editat el repertori).
   const [ordered, setOrdered] = useState(songs);
   useEffect(() => { setOrdered(songs); }, [songs]);
-  const [dragId, setDragId] = useState<string | null>(null);
   const [tagEditId, setTagEditId] = useState<string | null>(null);
   const [tagInput, setTagInput] = useState("");
-  // Avís quan es clica una cançó sense cap partitura ni àudio: no té sentit
-  // entrar al mode escenari amb la pantalla buida.
-  const [emptyWarnId, setEmptyWarnId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Song | null>(null);
   const [deleting, setDeleting] = useState(false);
-  function openSong(s: Song) {
-    if (s.files.length === 0) {
-      setEmptyWarnId(s.id);
-      window.setTimeout(() => setEmptyWarnId((id) => (id === s.id ? null : id)), 2200);
-      return;
-    }
-    router.push(`/escenari-mode/song/${s.id}`);
-  }
 
   const q = normalize(search.trim());
   const list = q
@@ -81,26 +52,13 @@ export default function SongsPanel({ band, songs, canEdit }: { band: Band; songs
   // recomanar-les en comptes d'haver-les de reescriure cada cop.
   const allTags = uniqueTags(ordered);
 
-  // Arrossegar i deixar anar amb reflux en directe: cada cop que el
-  // fantasma passa per sobre d'una altra fila, la resta ja es mou a la
-  // posició que li tocaria si es deixés anar aquí mateix — el "drop" només
-  // desa l'ordre que ja es veu.
-  function dragOverRow(targetId: string) {
-    if (!dragId || dragId === targetId) return;
-    setOrdered((prev) => {
-      const from = prev.findIndex((s) => s.id === dragId);
-      const to = prev.findIndex((s) => s.id === targetId);
-      if (from === -1 || to === -1 || from === to) return prev;
-      const next = prev.slice();
-      const [moved] = next.splice(from, 1);
-      next.splice(to, 0, moved);
-      return next;
-    });
-  }
-  function finalizeDrag() {
-    if (dragId) reorderSongsAction(band.id, ordered.map((s) => s.id));
-    setDragId(null);
-  }
+  // Les files que es veuen són sempre les primeres de la llista sencera: les posicions hi coincideixen.
+  const order = useReorder<HTMLDivElement>(".gs-song", async (from, to) => {
+    const before = ordered, next = moved(ordered, from, to);
+    setOrdered(next);
+    try { await reorderSongsAction(band.id, next.map((s) => s.id)); }
+    catch { setOrdered(before); say("No s'ha pogut desar l'ordre"); }
+  });
 
   async function commitTags(s: Song, nextTags: string[]) {
     setOrdered((prev) => prev.map((x) => (x.id === s.id ? { ...x, tags: nextTags } : x)));
@@ -155,35 +113,17 @@ export default function SongsPanel({ band, songs, canEdit }: { band: Band; songs
       {list.length === 0 ? (
         <GsEmpty icon="music">{songs.length ? "Cap cançó coincideix amb la cerca" : "Encara no hi ha cap cançó"}</GsEmpty>
       ) : (
-        <div className="gs-songs">
-          {visible.map((s) => {
+        <div className={"gs-songs" + (order.dragging ? " dragging" : "")} ref={order.list}>
+          {order.slot && <div className="gs-slot" style={order.slot} />}
+          {visible.map((s, i) => {
             const scores = s.files.filter((f) => !f.mime.startsWith("audio")).length, audios = s.files.length - scores, tagging = tagEditId === s.id;
             return (
               <div
-                key={s.id} className={"gs-card gs-song" + (dragId === s.id ? " dragging" : "") + (tagging ? " tagging" : "")}
-                draggable={reorderable && !tagging}
-                onDragStart={reorderable ? (e) => {
-                  setDragId(s.id);
-                  e.dataTransfer.effectAllowed = "move";
-                  // Sense la imatge nativa que el navegador arrossega
-                  // enganxada al cursor — l'únic fantasma ha de ser la
-                  // fila mateixa, mig transparent, movent-se en directe.
-                  const blank = new Image();
-                  blank.src = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
-                  e.dataTransfer.setDragImage(blank, 0, 0);
-                } : undefined}
-                onDragEnter={reorderable ? () => dragOverRow(s.id) : undefined}
-                onDragOver={reorderable ? (e) => e.preventDefault() : undefined}
-                onDrop={reorderable ? (e) => e.preventDefault() : undefined}
-                onDragEnd={reorderable ? () => finalizeDrag() : undefined}
+                key={s.id} className={"gs-card gs-song" + (order.lifted(i) ? " lifted" : "") + (tagging ? " tagging" : "")} style={order.style(i)}
               >
-                <button type="button" className="gr-hit" aria-label={`Obre ${s.title} al mode escenari`} onClick={() => openSong(s)} />
+                <button type="button" className="gr-hit" aria-label={`Obre ${s.title} al mode escenari`} onClick={() => router.push(`/escenari-mode/song/${s.id}`)} />
                 {reorderable && (
-                  <span className="gs-grip" title="Arrossega per reordenar" aria-hidden="true">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
-                      {[6, 12, 18].map((y) => <Fragment key={y}><circle cx="8" cy={y} r="1.6" /><circle cx="16" cy={y} r="1.6" /></Fragment>)}
-                    </svg>
-                  </span>
+                  <button type="button" className="gs-grip" {...order.grip(i, s.title)}><GripIcon /></button>
                 )}
                 {s.coverUrl || band.logo
                   ? <BandLogo className="gs-cover" cover={s.coverUrl} src={band.logo} alt="" loading="lazy" draggable={false} />
@@ -222,13 +162,21 @@ export default function SongsPanel({ band, songs, canEdit }: { band: Band; songs
                     )}
                   </div>
                 </div>
-                {canEdit && (
+                {canEdit && phone && (
+                  <div className="gs-acts">
+                    <RowMenu name={s.title} className="gs-ghost" items={[
+                      { icon: "play", label: "Obre al mode escenari", onClick: () => router.push(`/escenari-mode/song/${s.id}`) },
+                      { icon: "pencil", label: "Edita la cançó", onClick: () => router.push(songHref(s.id)) },
+                      { icon: "trash", label: "Elimina la cançó", danger: true, onClick: () => setDeleteTarget(s) },
+                    ]} />
+                  </div>
+                )}
+                {canEdit && !phone && (
                   <div className="gs-acts">
                     <button type="button" className="gs-ghost" title="Edita la cançó" aria-label={`Edita ${s.title}`} onClick={() => router.push(songHref(s.id))}><Icon name="pencil" /></button>
                     <button type="button" className="gs-ghost out" title="Elimina la cançó" aria-label={`Elimina ${s.title}`} onClick={() => setDeleteTarget(s)}><Icon name="trash" /></button>
                   </div>
                 )}
-                {emptyWarnId === s.id && <div className="gs-toast" role="status">{canEdit ? "Afegeix-hi partitures per obrir-la al mode escenari" : "Encara no té partitures"}</div>}
               </div>
             );
           })}
@@ -238,6 +186,7 @@ export default function SongsPanel({ band, songs, canEdit }: { band: Band; songs
         <button type="button" className="gs-more" onClick={() => setShowAll((v) => !v)}>{showAll ? "Mostra'n menys" : `Mostra-les totes (${list.length})`}</button>
       )}
 
+      <div className="me me-float">{notice}</div>
       {deleteTarget && (
         <ConfirmDialog
           title="Eliminar la cançó?"

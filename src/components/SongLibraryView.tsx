@@ -13,6 +13,8 @@ import { deleteSetlistAction } from "@/app/(app)/grup/material-actions";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import PrintScoresModal from "@/components/PrintScoresModal";
 import SetlistEditor from "@/components/SetlistEditor";
+import RowMenu, { type RowMenuItem } from "@/components/RowMenu";
+import { useMedia } from "@/components/usePhone";
 
 export type LibraryItem = { song: Song; bandId: string | null; bandName: string; bandColor: string; bandLogo: string; canEdit: boolean };
 export type SetlistItem = { setlist: Setlist; bandId: string | null; bandName: string; bandColor: string; bandLogo: string; canEdit: boolean };
@@ -53,6 +55,11 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
   const [view, setView] = useState<"songs" | "setlists">("songs");
   const [expandedSetlistId, setExpandedSetlistId] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  // Amb el dit (mòbil i tauleta), tocar una cançó l'obre, i triar-ne diverses és un mode a part
+  // que comença amb «Selecciona». Amb el ratolí, un clic la selecciona, com sempre.
+  const touch = useMedia("(max-width: 640px), (pointer: coarse)");
+  const [picking, setPicking] = useState(false);
+  const choosing = touch && picking;
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [bulkDeleteConfirm, setBulkDeleteConfirm] = useState(false);
   const [bulkPrinting, setBulkPrinting] = useState(false);
@@ -96,6 +103,14 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
     });
   }
 
+  function setlistMenu(it: SetlistItem): RowMenuItem[] {
+    const open: RowMenuItem = { icon: "play", label: "Obre al mode escenari", onClick: () => router.push(`/escenari-mode/${it.setlist.id}`) };
+    return it.canEdit ? [open,
+      { icon: "pencil", label: "Edita la setlist", onClick: () => editSetlist(it) },
+      { icon: "trash", label: "Elimina la setlist", danger: true, onClick: () => setDeleteSetlistTarget(it) },
+    ] : [open];
+  }
+
   async function commitTags(it: LibraryItem, nextTags: string[]) {
     const s = it.song;
     await saveSongAction({
@@ -131,14 +146,29 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
     .map((id) => items.find((it) => it.song.id === id))
     .filter((it): it is LibraryItem => !!it);
 
+  const deletable = selectedItems.filter((it) => it.canEdit);
+
   function clearSelection() {
     setSelected(new Set());
+  }
+  function toggle(id: string) {
+    setSelected((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  }
+  function openSelection() {
+    if (selectedItems.length === 1) router.push(`/escenari-mode/song/${selectedItems[0].song.id}`);
+    else router.push(`/escenari-mode/multi?ids=${selectedItems.map((x) => x.song.id).join(",")}`);
+  }
+  function songMenu(it: LibraryItem): RowMenuItem[] {
+    const open: RowMenuItem = { icon: "play", label: "Obre al mode escenari", onClick: () => router.push(`/escenari-mode/song/${it.song.id}`) };
+    return it.canEdit ? [open,
+      { icon: "pencil", label: "Edita la cançó", onClick: () => router.push(songHref(it.song.id)) },
+      { icon: "trash", label: "Elimina la cançó", danger: true, onClick: () => setDeleteTarget(it) },
+    ] : [open];
   }
 
   async function bulkDelete() {
     setBulkDeleting(true);
-    for (const it of selectedItems) {
-      if (!it.canEdit) continue;
+    for (const it of deletable) {
       await deleteSongAction(it.bandId, it.song.id);
     }
     setBulkDeleting(false);
@@ -199,7 +229,12 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
       </div>
 
       <div className="lib-filters">
-        <input className="field-input compact-field" style={{ maxWidth: 280 }} placeholder={view === "songs" ? "Cerca per títol, artista, grup o etiqueta…" : "Cerca per nom o grup…"} value={search} onChange={(e) => setSearch(e.target.value)} />
+        <div className="lib-find">
+        <input className="field-input compact-field" aria-label={view === "songs" ? "Cerca una cançó" : "Cerca una setlist"} placeholder={view === "songs" ? "Cerca per títol, artista, grup o etiqueta…" : "Cerca per nom o grup…"} value={search} onChange={(e) => setSearch(e.target.value)} />
+        {touch && view === "songs" && items.length > 0 && (
+          <button type="button" className={"access-chip" + (picking ? " active" : "")} aria-pressed={picking} onClick={() => { clearSelection(); setPicking(!picking); }}>{picking ? "Fet" : "Selecciona"}</button>
+        )}
+        </div>
         <div className="access-box-list">
           <button type="button" className={"access-chip" + (filter === "" ? " active" : "")} onClick={() => setFilter("")}>
             Totes ({view === "songs" ? items.length : setlistItems.length})
@@ -214,7 +249,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
           </button>
           <button
             type="button" className="access-chip" style={{ marginLeft: "auto" }}
-            onClick={() => setView((v) => (v === "songs" ? "setlists" : "songs"))}
+            onClick={() => { if (touch) { clearSelection(); setPicking(false); } setView((v) => (v === "songs" ? "setlists" : "songs")); }}
           >{view === "songs" ? "Setlists" : "Cançons"}</button>
         </div>
       </div>
@@ -224,7 +259,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
           {items.length === 0 ? "Encara no hi ha cap cançó: els teus grups no tenen repertori penjat i no en tens cap de pròpia." : "Cap cançó coincideix amb el filtre."}
         </div>
       ) : (
-        <div className="sp-list">
+        <div className={"sp-list" + (touch ? " lib-touch" : "") + (choosing ? " choosing" : "")}>
           <div className="sp-row sp-head">
             <span className="sp-idx">
               {selectedItems.length > 0 && (
@@ -248,10 +283,10 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
             return (
               <div
                 key={s.id} className={"sp-row clickable" + (isSelected ? " lib-row-selected" : "")}
-                onClick={() => setSelected((prev) => { const next = new Set(prev); if (next.has(s.id)) next.delete(s.id); else next.add(s.id); return next; })}
+                onClick={() => (touch && !choosing ? router.push(`/escenari-mode/song/${s.id}`) : toggle(s.id))}
               >
                 <span className="sp-idx">
-                  <span className={"lib-select-check" + (isSelected ? " on" : "")}>{isSelected ? "✓" : i + 1}</span>
+                  <span className={"lib-select-check" + (isSelected ? " on" : "")}>{isSelected ? "✓" : choosing ? "" : i + 1}</span>
                 </span>
                 {s.coverUrl || bandLogo ? (
                   <BandLogo className="sp-cover sp-cover-img" cover={s.coverUrl} src={bandLogo} alt="" loading="lazy" />
@@ -260,7 +295,9 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
                 )}
                 <span className="sp-title-wrap">
                   <span className="sp-title-row">
-                    <span className="sp-title">{s.title}</span>
+                    {touch
+                      ? <button type="button" className="sp-title" aria-pressed={choosing ? isSelected : undefined} title={choosing ? undefined : "Obre al mode escenari"}>{s.title}</button>
+                      : <span className="sp-title">{s.title}</span>}
                     {s.tags.map((t) => {
                       const tc = tagColors(t);
                       return tagEditId === s.id ? (
@@ -272,7 +309,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
                         <span key={t} className="badge sm" style={{ background: tc.bg, color: tc.color }}>{t}</span>
                       );
                     })}
-                    {canEdit && (
+                    {canEdit && !choosing && (
                       tagEditId === s.id ? (
                         <span className="sp-tag-suggest-wrap" onClick={(e) => e.stopPropagation()}>
                           <input
@@ -311,20 +348,16 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
                     {audioCount > 0 && <span className="sp-file-count" title="Àudios"><WaveformIcon />{audioCount}</span>}
                   </span>
                 </span>
-                <span className="lib-band-col">
+                <span className={"lib-band-col" + (s.artist ? "" : " same")}>
                   <span className="lib-band" style={{ background: `${bandColor}26`, color: bandColor }}>{bandName}</span>
                 </span>
-                <span className="sp-actions lib-actions-wide" onClick={(e) => e.stopPropagation()}>
+                {touch ? !choosing && (
+                  <span className="lib-more" onClick={(e) => e.stopPropagation()}><RowMenu name={s.title} items={songMenu(it)} /></span>
+                ) : <span className="sp-actions lib-actions-wide" onClick={(e) => e.stopPropagation()}>
                   <button
                     type="button" className="sp-play"
                     title={isSelected && selectedItems.length > 1 ? "Obre el mode escenari de la sel·lecció" : "Obre el mode escenari"}
-                    onClick={() => {
-                      if (isSelected && selectedItems.length > 1) {
-                        router.push(`/escenari-mode/multi?ids=${selectedItems.map((x) => x.song.id).join(",")}`);
-                      } else {
-                        router.push(`/escenari-mode/song/${s.id}`);
-                      }
-                    }}
+                    onClick={() => (isSelected && selectedItems.length > 1 ? openSelection() : router.push(`/escenari-mode/song/${s.id}`))}
                   >
                     <Icon name="play" />
                   </button>
@@ -342,7 +375,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
                       </button>
                     </>
                   )}
-                </span>
+                </span>}
               </div>
             );
           })}
@@ -354,7 +387,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
           {setlistItems.length === 0 ? "Els teus grups encara no tenen cap setlist." : "Cap setlist coincideix amb el filtre."}
         </div>
       ) : (
-        <div className="sp-list">
+        <div className={"sp-list" + (touch ? " lib-touch" : "")}>
           <div className="sp-row sp-head">
             <span className="sp-idx"></span>
             <span></span>
@@ -377,10 +410,10 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
                   )}
                   <span className="sp-title-wrap">
                     <span className="sp-title-row">
-                      <span className="sp-title">{sl.name}</span>
+                      {touch ? <button type="button" className="sp-title" title="Obre al mode escenari">{sl.name}</button> : <span className="sp-title">{sl.name}</span>}
                       <button
                         type="button" className={"lib-expand-btn" + (expanded ? " open" : "")}
-                        title={expanded ? "Amaga les cançons" : "Mostra les cançons"}
+                        title={expanded ? "Amaga les cançons" : "Mostra les cançons"} aria-label={`${expanded ? "Amaga" : "Mostra"} les cançons de ${sl.name}`} aria-expanded={expanded}
                         onClick={(e) => { e.stopPropagation(); setExpandedSetlistId(expanded ? null : sl.id); }}
                       >
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
@@ -391,7 +424,9 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
                   <span className="lib-band-col">
                     <span className="lib-band" style={{ background: `${bandColor}26`, color: bandColor }}>{bandName}</span>
                   </span>
-                  <span className="sp-actions lib-actions-wide" onClick={(e) => e.stopPropagation()}>
+                  {touch ? (
+                    <span className="lib-more" onClick={(e) => e.stopPropagation()}><RowMenu name={sl.name} items={setlistMenu(it)} /></span>
+                  ) : <span className="sp-actions lib-actions-wide" onClick={(e) => e.stopPropagation()}>
                     {canEdit && (
                       <>
                         <button type="button" className="row-edit-btn" title="Edita la setlist" onClick={() => editSetlist(it)}>
@@ -402,7 +437,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
                         </button>
                       </>
                     )}
-                  </span>
+                  </span>}
                 </div>
                 {expanded && (
                   <div className="lib-setlist-songs">
@@ -420,6 +455,15 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
           })}
         </div>
       ))}
+
+      {choosing && view === "songs" && (
+        <div className="lib-bar" role="toolbar" aria-label="Cançons triades">
+          <b role="status">{selectedItems.length === 0 ? "Toca les cançons" : selectedItems.length === 1 ? "1 triada" : `${selectedItems.length} triades`}</b>
+          <button type="button" disabled={!selectedItems.length} onClick={openSelection}><Icon name="play" size={20} />Escenari</button>
+          <button type="button" disabled={!selectedItems.length} onClick={() => setBulkPrinting(true)}><Icon name="printer" size={20} />Imprimeix</button>
+          <button type="button" className="danger" disabled={!deletable.length} onClick={() => setBulkDeleteConfirm(true)}><Icon name="trash" size={20} />Elimina</button>
+        </div>
+      )}
 
       {pickingBand && (
         <div className="modal-overlay" onClick={() => setPickingBand(false)}>
@@ -514,9 +558,11 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
 
       {bulkDeleteConfirm && (
         <ConfirmDialog
-          title="Eliminar les cançons?"
-          message={<>Segur que vols eliminar les <strong>{selectedItems.length}</strong> cançons sel·leccionades?</>}
-          confirmLabel="Eliminar les cançons" busy={bulkDeleting}
+          title={deletable.length === 1 ? "Eliminar la cançó?" : "Eliminar les cançons?"}
+          message={deletable.length < selectedItems.length
+            ? <>De les {selectedItems.length} triades, en pots eliminar <strong>{deletable.length}</strong>. La resta es queden.</>
+            : <>{deletable.length === 1 ? <strong>{deletable[0].song.title}</strong> : <>S&apos;eliminaran <strong>{deletable.length}</strong> cançons amb les seves partitures.</>}</>}
+          confirmLabel={deletable.length === 1 ? "Eliminar la cançó" : "Eliminar les cançons"} busy={bulkDeleting}
           onCancel={() => setBulkDeleteConfirm(false)}
           onConfirm={bulkDelete}
         />

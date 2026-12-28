@@ -6,13 +6,14 @@ import { createPortal } from "react-dom";
 // Diàleg de confirmació propi (mai el confirm() del navegador), amb el
 // mateix aspecte que els de ConcertModal (.cf-confirm-*). "danger" pinta
 // el botó de confirmar en vermell (eliminar, treure...).
-export default function ConfirmDialog({ title, message, confirmLabel = "Elimina", cancelLabel = "Cancel·la", danger = true, busy = false, onConfirm, onCancel }: {
+export default function ConfirmDialog({ title, message, confirmLabel = "Elimina", cancelLabel = "Cancel·la", danger = true, busy = false, also, onConfirm, onCancel }: {
   title?: string;
   message: React.ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
   danger?: boolean;
   busy?: boolean;
+  also?: { label: string; onClick: () => void }; // una altra manera de fer-ho
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -33,8 +34,9 @@ export default function ConfirmDialog({ title, message, confirmLabel = "Elimina"
       <div className="modal cf-confirm-modal" role="alertdialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         {title && <div className="cf-confirm-title">{title}</div>}
         <div className="cf-confirm-message">{message}</div>
-        <div className="modal-actions cf-confirm-actions">
+        <div className={"modal-actions cf-confirm-actions" + (also ? " three" : "")}>
           <button type="button" className="btn-outline" disabled={busy} onClick={onCancel}>{cancelLabel}</button>
+          {also && <button type="button" className="btn-outline" disabled={busy} onClick={also.onClick}>{also.label}</button>}
           {/* Sense autofocus al botó de confirmar: un Enter distret no ha
               d'eliminar res. */}
           <button type="button" className={danger ? "btn-danger-outline" : "btn-save"} disabled={busy} onClick={onConfirm} data-help="dialeg-confirma">

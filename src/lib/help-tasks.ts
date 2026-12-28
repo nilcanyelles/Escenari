@@ -451,7 +451,7 @@ const MATERIAL: HelpTask[] = [
     steps: [
       { text: "Prem «Cançons».", help: "grup-tab-cancons" },
       { text: "A «Repertori», prem «+ Cançó».", help: "grup-canco-nova" },
-      { text: "A l'editor, posa el títol, la lletra i puja les partitures o els àudios." },
+      { text: "Posa-hi les dades i, a les pestanyes de dalt, les partitures de cada instrument, la lletra i els àudios. Per acabar, «Desa»." },
     ],
   },
   {
@@ -465,7 +465,8 @@ const MATERIAL: HelpTask[] = [
     steps: [
       { text: "Prem «Cançons».", help: "grup-tab-cancons" },
       { text: "A «Setlists», prem el «+» («Nova setlist»).", help: "grup-setlist-nova" },
-      { text: "Posa-li nom, afegeix les cançons en ordre i desa." },
+      { text: "Posa-li nom i afegeix-hi cançons del repertori: al mòbil, amb «Afegeix cançons». Es desa sola." },
+      { text: "Arrossega les tres ratlles per canviar l'ordre; toca una cançó per posar-hi un comentari, i el menys la treu." },
     ],
   },
   {
@@ -1156,7 +1157,7 @@ const MUSIC: HelpTask[] = [
     summary: "La biblioteca junta les cançons de tots els teus grups i les teves. Si el grup et deixa, també en pots crear al seu repertori.",
     steps: [
       { text: "Prem «+ Nova cançó».", help: "biblioteca-canco-nova" },
-      { text: "Tria el grup (o només per a tu) i omple-la a l'editor." },
+      { text: "Tria el grup (o només per a tu) i omple-la: dades, partitures, lletra i àudios. Per acabar, «Desa»." },
     ],
   },
   {
@@ -1168,21 +1169,22 @@ const MUSIC: HelpTask[] = [
     route: "/artista/biblioteca",
     summary: "Imprimeix les cançons que es veuen a la llista (o les que hagis seleccionat), amb les partitures del teu instrument.",
     steps: [
-      { text: "Cerca o tria les cançons que vols." },
+      { text: "Cerca les cançons que vols, o tria-les: al mòbil, amb «Selecciona»." },
       { text: "Prem la impressora.", help: "biblioteca-imprimeix" },
     ],
   },
   {
     id: "mode-escenari",
-    title: "Tocar amb les lletres a pantalla (mode escenari)",
-    words: ["mode escenari", "lletres", "pantalla completa", "teleprompter", "auto-scroll", "tablet", "atril", "stage mode"],
+    title: "Tocar amb les partitures i les lletres a pantalla (mode escenari)",
+    words: ["mode escenari", "partitures", "partituras", "veu", "metronom", "pedal", "lletres", "pantalla completa", "teleprompter", "auto-scroll", "tablet", "atril", "stage mode"],
     section: "material",
     who: "artist",
     route: "/artista/grup?tab=cancons",
-    summary: "El mode escenari passa les lletres d'una setlist a pantalla completa, amb desplaçament automàtic, per tenir-les a l'atril.",
+    summary: "El mode escenari passa les partitures i les lletres d'una setlist a pantalla completa, per tenir-les a l'atril. S'obre amb la veu que toques i es recorda si en tries una altra.",
     steps: [
       { text: "Prem «Cançons».", help: "grup-tab-cancons" },
       { text: "A la setlist, prem el ▶ («Mode escenari»).", help: "setlist-escenari" },
+      { text: "Toca a la dreta per avançar, a l'esquerra per tornar enrere i al mig per veure els controls: la veu, l'scroll automàtic, el metrònom, l'àudio i l'aspecte." },
     ],
   },
   {

@@ -3,7 +3,9 @@ import { db } from "@/lib/db";
 import { permsByBand } from "@/lib/band-access";
 import { getProfile } from "@/lib/current-user";
 import { getSongs, getPersonalSongs } from "@/lib/songs";
-import PerformView, { type PerformSong } from "./PerformView";
+import { toPerformSong } from "@/lib/perform-song";
+import { stagePlays } from "@/lib/stage-plays";
+import PerformView from "./PerformView";
 
 export const dynamic = "force-dynamic";
 
@@ -11,10 +13,10 @@ export const dynamic = "force-dynamic";
 // auto-scroll, metrònom i to inicial. Per a gestors i membres del grup.
 export default async function PerformPage({ params, searchParams }: {
   params: Promise<{ setlistId: string }>;
-  searchParams: Promise<{ concert?: string }>;
+  searchParams: Promise<{ concert?: string; back?: string; song?: string }>;
 }) {
   const { setlistId } = await params;
-  const { concert: concertParam } = await searchParams;
+  const { concert: concertParam, back, song: at } = await searchParams;
   const profile = await getProfile();
   if (!profile) redirect("/onboarding");
 
@@ -43,30 +45,9 @@ export default async function PerformPage({ params, searchParams }: {
   const byTitle: Record<string, typeof lib[number]> = {};
   lib.forEach((s) => { byId[s.id] = s; byTitle[s.title.toLowerCase()] = s; });
 
-  const songs: PerformSong[] = (sl.songs || [])
-    .filter((s: { title: string }) => (s.title || "").trim())
-    .map((s: { title: string; duration: string; key: string; notes: string; songId?: string }) => {
-      const match = (s.songId && byId[s.songId]) || byTitle[(s.title || "").toLowerCase()];
-      const tracks = (match?.files || [])
-        .filter((f) => f.mime.startsWith("audio"))
-        .map((f) => ({ id: f.id, name: f.name || f.instrument }));
-      // Partitures (PDF/imatge/document) penjades a la cançó, per veu.
-      const scores = (match?.files || [])
-        .filter((f) => !f.mime.startsWith("audio"))
-        .map((f) => ({ id: f.id, name: f.name, mime: f.mime, instrument: f.instrument || "Totes les veus" }));
-      return {
-        title: s.title,
-        duration: s.duration || match?.duration || "",
-        key: s.key || match?.songKey || "",
-        notes: s.notes || "",
-        tempo: match?.tempo || 0,
-        lyrics: match?.lyrics || "",
-        tracks,
-        scores,
-        instruments: match?.instruments || [],
-        tags: match?.tags || [],
-      };
-    });
+  const songs = ((sl.songs || []) as { title: string; duration: string; key: string; notes: string; songId?: string }[])
+    .filter((s) => (s.title || "").trim())
+    .map((s) => toPerformSong((s.songId && byId[s.songId]) || byTitle[s.title.toLowerCase()], s));
 
   // Cançons destacades: només si arribem des d'un assaig/concert concret
   // (Concert.setlistHighlights) — la mateixa setlist es pot obrir sense
@@ -82,11 +63,13 @@ export default async function PerformPage({ params, searchParams }: {
     if (c) { concertId = c.id; highlights = c.setlist_highlights || {}; }
   }
 
-  const backHref = !sl.band_id ? "/artista/biblioteca" : profile.role === "manager" ? "/grup"
+  const backHref = back?.startsWith("/") && !back.startsWith("//") ? back : !sl.band_id ? "/artista/biblioteca" : profile.role === "manager" ? (concertId ? "/grup" : "/grup?tab=cancons")
     : seesSetlists ? `/material/${sl.band_id}` : concertId ? `/artista/concerts/${concertId}` : "/artista/agenda";
   return (
     <PerformView
       name={sl.name} bandName={sl.band_name || "Les meves cançons"} songs={songs} backHref={backHref}
+      skipIntro={at !== undefined && songs.length > 0} initialIndex={parseInt(at || "", 10) || 0}
+      preload {...(await stagePlays(profile, sl.band_id, concertId))}
       concertId={concertId} initialHighlights={highlights} canHighlight={profile.role === "manager"}
     />
   );

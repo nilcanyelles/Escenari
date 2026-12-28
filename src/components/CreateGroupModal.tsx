@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import BandLogo from "@/components/BandLogo";
 import { useRouter } from "next/navigation";
-import InstrumentPicker from "@/components/InstrumentPicker";
+import { InstrumentsSheet } from "@/components/InstrumentPicker";
 import { instrumentIconFor } from "@/lib/tags";
 import type { CreateGroupPerson, CreateGroupResult } from "@/lib/group-create";
 import { createGroupAction } from "@/app/(app)/agencia/actions";
@@ -62,7 +62,7 @@ export default function CreateGroupModal({ onClose, mode = "agency", selfName = 
   const [tags, setTags] = useState("");
   const [addSelf, setAddSelf] = useState(mode === "musician");
   const [selfIns, setSelfIns] = useState<string[]>(selfInstruments);
-  const [selfOpen, setSelfOpen] = useState(mode === "musician" && selfInstruments.length === 0);
+  const [selfOpen, setSelfOpen] = useState(false);
   const [people, setPeople] = useState<PersonDraft[]>([{ name: "", kind: "musician", instruments: [], role: "", email: "", open: false }]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -197,10 +197,7 @@ export default function CreateGroupModal({ onClose, mode = "agency", selfName = 
                 </label>
               )}
               {(mode === "musician" || addSelf) && selfOpen && (
-                <div className="cg-person-ins">
-                  <InstrumentPicker value={selfIns} onChange={setSelfIns} />
-                  <button type="button" className="btn-ghost-sm" onClick={() => setSelfOpen(false)}>Fet</button>
-                </div>
+                <InstrumentsSheet title="Què hi toques?" value={selfIns} onChange={setSelfIns} onClose={() => setSelfOpen(false)} />
               )}
             </div>
 
@@ -229,10 +226,7 @@ export default function CreateGroupModal({ onClose, mode = "agency", selfName = 
                       <button type="button" className="row-delete-btn" title="Treu" onClick={() => setPeople((prev) => prev.filter((_, j) => j !== i))}>✕</button>
                     </div>
                     {p.kind === "musician" && p.open && (
-                      <div className="cg-person-ins">
-                        <InstrumentPicker value={p.instruments} onChange={(next) => update(i, { instruments: next })} />
-                        <button type="button" className="btn-ghost-sm" onClick={() => update(i, { open: false })}>Fet</button>
-                      </div>
+                      <InstrumentsSheet title={p.name.trim() || "Instruments"} value={p.instruments} onChange={(next) => update(i, { instruments: next })} onClose={() => update(i, { open: false })} />
                     )}
                   </div>
                 ))}
