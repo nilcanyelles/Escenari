@@ -1051,10 +1051,8 @@ export default function PerformView({
             </button>
           </div>
           <div className="perform-score-fs-body">
-            {curScore.mime.startsWith("image") ? (
-              <img className={"perform-score-fs-frame" + (scoreDark ? " inverted" : "")} src={`/api/file/${curScore.id}`} alt={curScore.name} />
-            ) : curScore.mime === "application/pdf" ? (
-              <PdfViewer key={curScore.id} url={`/api/file/${curScore.id}`} dark={scoreDark} onEdge={goSongFromScoreEdge} />
+            {curScore.mime.startsWith("image") || curScore.mime === "application/pdf" ? (
+              <PdfViewer key={curScore.id} url={`/api/file/${curScore.id}`} photo={curScore.mime.startsWith("image")} dark={scoreDark} onEdge={goSongFromScoreEdge} />
             ) : (
               <a className="perform-score-fallback" href={`/api/file/${curScore.id}`} target="_blank" rel="noopener noreferrer">Obre &ldquo;{curScore.name}&rdquo;</a>
             )}

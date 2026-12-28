@@ -5,7 +5,8 @@
 // de zoom-out a l'alçada del PDF, cosa que un <iframe> no permet perquè el
 // visor natiu és un component intern del navegador), el canvi de pàgina
 // clicant a banda i banda, i el mode "llibre obert" (2 pàgines) automàtic
-// quan la partitura és vertical i té més d'una pàgina.
+// quan la partitura és vertical i té més d'una pàgina. Una partitura que és una
+// foto hi surt com un full més: mateixes proporcions, zoom i tocs als costats.
 
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
@@ -14,6 +15,27 @@ import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist/legacy/build/pdf
 const ZOOM_STEP = 1.15;
 // Ritmes d'autoscroll, en píxels per segon.
 const SCROLL_SPEEDS = [1.5, 3, 5, 8, 12, 17, 23, 30, 38, 48, 58, 70];
+
+// Una foto fa de document d'una sola pàgina, de la mida d'un full.
+type PhotoPage = { photo: string; getViewport: (o: { scale: number }) => { width: number; height: number } };
+type ScorePage = PDFPageProxy | PhotoPage;
+type ScoreDoc = PDFDocumentProxy | { numPages: number; getPage: (n: number) => Promise<PhotoPage> };
+const A4_LONG = 842;
+
+async function openPhoto(url: string): Promise<ScoreDoc> {
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  const fit = A4_LONG / Math.max(img.naturalWidth, img.naturalHeight);
+  const page: PhotoPage = { photo: url, getViewport: ({ scale }) => ({ width: img.naturalWidth * fit * scale, height: img.naturalHeight * fit * scale }) };
+  return { numPages: 1, getPage: async () => page };
+}
+
+function Page({ page, scale }: { page: ScorePage; scale: number }) {
+  if (!("photo" in page)) return <PdfPage page={page} scale={scale} />;
+  const { width, height } = page.getViewport({ scale });
+  return <img src={page.photo} alt="" draggable={false} className="pdfv-canvas pdfv-photo" style={{ width, height }} />;
+}
 
 function PdfPage({ page, scale }: { page: PDFPageProxy; scale: number }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -82,24 +104,25 @@ function ZoomSlider({ scale, minScale, maxScale, onChange }: {
   );
 }
 
-export default function PdfViewer({ url, dark, onEdge }: {
+export default function PdfViewer({ url, photo = false, dark, onEdge }: {
   url: string;
+  photo?: boolean;
   dark?: boolean;
   onEdge?: (dir: -1 | 1) => void;
 }) {
   const { getToken } = useAuth();
   const pagesRef = useRef<HTMLDivElement>(null);
-  const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
+  const [doc, setDoc] = useState<ScoreDoc | null>(null);
   const [twoPage, setTwoPage] = useState(false);
   const [pageIdx, setPageIdx] = useState(0);
-  const [pageA, setPageA] = useState<PDFPageProxy | null>(null);
-  const [pageB, setPageB] = useState<PDFPageProxy | null>(null);
+  const [pageA, setPageA] = useState<ScorePage | null>(null);
+  const [pageB, setPageB] = useState<ScorePage | null>(null);
   const [scale, setScale] = useState<number | null>(null);
   const [minScale, setMinScale] = useState(0.1);
   const [error, setError] = useState<string | null>(null);
   const [flash, setFlash] = useState<{ side: "left" | "right"; key: number } | null>(null);
   const flashTimer = useRef<number | null>(null);
-  const [extraPages, setExtraPages] = useState<PDFPageProxy[]>([]);
+  const [extraPages, setExtraPages] = useState<ScorePage[]>([]);
   const [autoScroll, setAutoScroll] = useState(false);
   const [speedIdx, setSpeedIdx] = useState(0);
   const scrollRafRef = useRef<number>(0);
@@ -125,6 +148,11 @@ export default function PdfViewer({ url, dark, onEdge }: {
     const taskRef: { current: { destroy: () => Promise<void> } | null } = { current: null };
     (async () => {
       try {
+        if (photo) {
+          const d = await openPhoto(url);
+          if (!cancelled) setDoc(d);
+          return;
+        }
         // Compilació "legacy" (no la moderna, ESM pur): el worker modern
         // s'arrenca com a mòdul ES i en tauletes/Safaris més vells això
         // falla en silenci — la partitura es queda sense carregar mai.
@@ -163,7 +191,7 @@ export default function PdfViewer({ url, dark, onEdge }: {
       }
     })();
     return () => { cancelled = true; taskRef.current?.destroy(); };
-  }, [url]);
+  }, [url, photo]);
 
   // Carrega la pàgina (o les dues) del punt actual.
   useEffect(() => {
@@ -185,7 +213,7 @@ export default function PdfViewer({ url, dark, onEdge }: {
   useEffect(() => {
     if (!doc || showTwoPage) { setExtraPages([]); return; }
     let cancelled = false;
-    const rest: Promise<PDFPageProxy>[] = [];
+    const rest: Promise<ScorePage>[] = [];
     for (let n = pageIdx + 2; n <= doc.numPages; n++) rest.push(doc.getPage(n));
     Promise.all(rest).then((list) => { if (!cancelled) setExtraPages(list); });
     return () => { cancelled = true; };
@@ -221,8 +249,10 @@ export default function PdfViewer({ url, dark, onEdge }: {
     if (!pageA || !pagesRef.current) return;
     const vp1 = pageA.getViewport({ scale: 1 });
     const fitH = pagesRef.current.clientHeight / vp1.height;
-    setMinScale(fitH);
-    setScale((s) => (s === null ? fitH : Math.max(s, fitH)));
+    // Una foto s'ha de veure sencera, també si és apaïsada i el mòbil va dret.
+    const fit = photo ? Math.min(fitH, pagesRef.current.clientWidth / vp1.width) : fitH;
+    setMinScale(fit);
+    setScale((s) => (s === null ? fit : Math.max(s, fit)));
   }
 
   useEffect(() => { recalcMinScale(); }, [pageA]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -370,19 +400,19 @@ export default function PdfViewer({ url, dark, onEdge }: {
       <div className="pdfv-pages" ref={pagesRef} onClick={onAreaClick}>
         {showTwoPage ? (
           <>
-            {pageA && scale !== null && <PdfPage page={pageA} scale={scale} />}
-            {pageB && <PdfPage page={pageB} scale={scale as number} />}
+            {pageA && scale !== null && <Page page={pageA} scale={scale} />}
+            {pageB && <Page page={pageB} scale={scale as number} />}
           </>
         ) : (
           pageA && scale !== null && (
             <div className="pdfv-stack">
               <div ref={(el) => { stackPageRefs.current[0] = el; }}>
-                <PdfPage page={pageA} scale={scale} />
+                <Page page={pageA} scale={scale} />
               </div>
               {extraPages.map((p, i) => (
                 <div key={i} className="pdfv-stack-item" ref={(el) => { stackPageRefs.current[i + 1] = el; }}>
                   <div className="pdfv-stack-sep" />
-                  <PdfPage page={p} scale={scale as number} />
+                  <Page page={p} scale={scale as number} />
                 </div>
               ))}
             </div>
