@@ -280,6 +280,7 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
     if (fold) return (<Fragment key={x.id}>
       <details className={"trip-transport trip-fold" + (mine === x.id ? " mine" : "")}>
         <summary className={"trip-fold-head" + (editBtn ? " has-edit" : "")}>
+          {mine === x.id && <span className="trip-mine-tag"><Icon name="user" />El teu trajecte</span>}
           <span className="trip-transport-icon" aria-hidden="true"><Icon name={m.icon} /></span>
           <span className="trip-transport-name">{x.name || m.label}{seatsShort && <span className="trip-seat-count" title={seatsNote}> {seatsShort}</span>}</span>
           <span className={"trip-time" + (time ? "" : " none")} title={time ? (back ? "Hora de sortida cap a casa" : undefined) : "Hora per decidir"}><span className="sr-only">{timeLabel}</span>{time || "--:--"}</span>
