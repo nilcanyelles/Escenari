@@ -5470,6 +5470,7 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .ss-score-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .ss-score-ins { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; }
 .ss-score-ins img { width: 17px; height: 17px; object-fit: contain; }
+.ss-stray-tag { padding: 2px 8px; border-radius: 999px; background: oklch(0.78 0.14 75 / 0.14); color: var(--text-muted); font-size: 11px; font-weight: 500; white-space: nowrap; }
 .ss-file-subgroup { display: flex; flex-direction: column; gap: 6px; }
 .ss-file-subgroup-label { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-ghost); }
 .ss-audios-toggle {

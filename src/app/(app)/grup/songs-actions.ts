@@ -80,6 +80,9 @@ export type SaveSongInput = {
   coverUrl?: string;
   instruments?: string[];
   tags?: string[];
+  // Fitxers de la cançó (per id) que canvien de nom d'instrument, com quan
+  // «Clarinet» passa a dir-se «Clarinet 1».
+  fileInstruments?: Record<string, string>;
 };
 
 export async function saveSongAction(input: SaveSongInput): Promise<{ id: string }> {
@@ -97,6 +100,14 @@ export async function saveSongAction(input: SaveSongInput): Promise<{ id: string
        where id=$11 and ($12::text is null or band_id=$12::text)`,
       [...values, input.id, bandId]
     );
+    const renamed = Object.entries(input.fileInstruments || {}).filter(([, name]) => typeof name === "string" && name.trim());
+    if (renamed.length) {
+      await pool.query(
+        `update files f set instrument=v.name from unnest($1::text[], $2::text[]) as v(id, name), songs s
+         where f.id=v.id and f.song_id=s.id and s.id=$3 and ($4::text is null or s.band_id=$4::text)`,
+        [renamed.map(([id]) => id), renamed.map(([, name]) => name.trim()), input.id, bandId]
+      );
+    }
     revalidateSongs(bandId);
     return { id: input.id };
   }

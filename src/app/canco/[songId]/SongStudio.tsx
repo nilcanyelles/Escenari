@@ -8,6 +8,7 @@ import BackLink from "@/components/BackLink";
 import type { Song, SongFile } from "@/lib/songs";
 import { convertChordLyrics } from "@/lib/chords-detect";
 import { instrumentIconFor, tagColors, instrumentBaseName, sortInstrumentInstances } from "@/lib/tags";
+import { ALL_VOICES as ALL_VOICES_INS, BACKING_TRACK as BACKING_TRACK_INS, addInstrument, filesByInstrument, filesToRename, moveFiles, removeInstrument, restoreInstrument, strayInstruments, type InstrumentChange } from "@/lib/song-instruments";
 import { INSTRUMENT_CATEGORIES } from "@/lib/instruments";
 import { InstrumentIcon } from "@/components/InstrumentPicker";
 import { normalize } from "@/lib/text";
@@ -42,15 +43,9 @@ function UploadRing({ percent, size = 20 }: { percent: number; size?: number }) 
   );
 }
 
-// Etiqueta reservada per a les partitures/àudios que no són d'un instrument
-// concret, sinó de totes les veus alhora.
-const ALL_VOICES_INS = "Totes les veus";
-
-// Etiqueta reservada per a la resta de pistes que no sonen en directe
-// (efectes, claqueta, instruments gravats…) — la llista varia a cada cançó,
-// per això no hi ha una categoria fixa: simplement s'hi pengen tants àudios
-// com calgui.
-const BACKING_TRACK_INS = "Backing track";
+// La resta de pistes que no sonen en directe (efectes, claqueta, instruments
+// gravats…) — la llista varia a cada cançó, per això no hi ha una categoria
+// fixa: simplement s'hi pengen tants àudios com calgui.
 const BACKING_TRACK_LABEL = "Àudios";
 
 export default function SongStudio({ song, bandId, bandName, bandLogo, bandColor, bandInstruments, existingTags, backHref, backLabel }: {
@@ -101,6 +96,8 @@ export default function SongStudio({ song, bandId, bandName, bandLogo, bandColor
   const [instruments, setInstruments] = useState<string[]>(
     sortInstrumentInstances(song.instruments && song.instruments.length ? song.instruments : bandInstruments, (x) => x)
   );
+  // Fitxers (per id) que han canviat d'instrument i encara no s'han desat.
+  const [moved, setMoved] = useState<Record<string, string>>({});
   // La caixa de lletra i acords només té sentit si algú hi canta.
   const hasVoice = instruments.some((x) => {
     const base = instrumentBaseName(x).toLowerCase();
@@ -140,6 +137,7 @@ export default function SongStudio({ song, bandId, bandName, bandLogo, bandColor
       id: song.id, bandId, title: form.title, artist: form.artist,
       tempo: parseInt(form.tempo, 10) || 0, songKey: form.songKey, duration: form.duration,
       notes: form.notes, lyrics: form.lyrics, coverUrl: form.coverUrl, instruments, tags,
+      fileInstruments: filesToRename(instruments, song.files, moved),
     });
     setSaving(false);
     setDirty(false);
@@ -251,53 +249,15 @@ export default function SongStudio({ song, bandId, bandName, bandLogo, bandColor
     router.refresh();
   }
 
-  // Afegeix una instància d'un instrument. Si ja n'hi ha un igual, numera
-  // totes dues instàncies ("Saxofon tenor 1", "Saxofon tenor 2"…) perquè es
-  // puguin afegir diversos músics del mateix instrument.
-  function addInstrumentInstance(name: string) {
-    const base = name.trim();
-    if (!base) return;
-    setInstruments((prev) => {
-      const matches = prev.filter((x) => instrumentBaseName(x).toLowerCase() === base.toLowerCase());
-      let next: string[];
-      if (matches.length === 0) {
-        next = prev.concat([base]);
-      } else if (matches.length === 1 && matches[0].toLowerCase() === base.toLowerCase()) {
-        const idx = prev.indexOf(matches[0]);
-        next = prev.slice();
-        next[idx] = base + " 1";
-        next.push(base + " 2");
-      } else {
-        let maxN = 0;
-        matches.forEach((m) => {
-          const mm = /\s+(\d+)$/.exec(m);
-          if (mm) maxN = Math.max(maxN, parseInt(mm[1], 10));
-        });
-        next = prev.concat([base + " " + (maxN + 1)]);
-      }
-      // Torna a agrupar sempre: afegir una instància nova no ha de separar
-      // les que ja hi eren d'aquell mateix instrument.
-      return sortInstrumentInstances(next, (x) => x);
-    });
+  // Els fitxers segueixen el seu instrument quan canvia de nom («Clarinet» passa a
+  // «Clarinet 1» en afegir-n'hi un altre). Queda escrit en desar la cançó.
+  function changeInstruments(change: InstrumentChange) {
+    setMoved(moveFiles(instruments, song.files, moved, change.rename));
+    setInstruments(change.list);
   }
 
-  // Elimina una instància concreta. Si en queda només una del mateix
-  // instrument, li treu el número (torna a ser "Saxofon tenor" sol).
-  function removeInstrumentInstance(exact: string) {
-    setInstruments((prev) => {
-      const idx = prev.indexOf(exact);
-      if (idx === -1) return prev;
-      const next = prev.slice(0, idx).concat(prev.slice(idx + 1));
-      const base = instrumentBaseName(exact);
-      const remaining = next.filter((x) => instrumentBaseName(x).toLowerCase() === base.toLowerCase());
-      if (remaining.length === 1 && /\s+\d+$/.test(remaining[0])) {
-        next[next.indexOf(remaining[0])] = base;
-      }
-      return sortInstrumentInstances(next, (x) => x);
-    });
-  }
-
-  const scoresByInstrument = (ins: string) => song.files.filter((f) => f.instrument.toLowerCase() === ins.toLowerCase());
+  const fileInstrument = filesByInstrument(instruments, song.files, moved);
+  const scoresByInstrument = (ins: string) => song.files.filter((f) => fileInstrument[f.id] === ins);
   const backingFiles = scoresByInstrument(BACKING_TRACK_INS);
 
   function fileRow(f: SongFile) {
@@ -437,7 +397,7 @@ export default function SongStudio({ song, bandId, bandName, bandLogo, bandColor
               {instruments.map((ins) => {
                 const icon = instrumentIconFor(instrumentBaseName(ins));
                 return (
-                  <button key={ins} type="button" className="access-chip active" onClick={() => removeInstrumentInstance(ins)} title="Elimina">
+                  <button key={ins} type="button" className="access-chip active" onClick={() => changeInstruments(removeInstrument(instruments, ins, scoresByInstrument(ins).length > 0))} title="Elimina">
                     {icon && <img src={icon} alt="" style={{ width: 14, height: 14, objectFit: "contain", marginRight: 5, verticalAlign: "-2px" }} />}
                     {ins} ✕
                   </button>
@@ -461,12 +421,12 @@ export default function SongStudio({ song, bandId, bandName, bandLogo, bandColor
                     if (e.key !== "Enter") return;
                     e.preventDefault();
                     if (filteredInsCategories.length === 0) {
-                      if (customIns.trim()) { addInstrumentInstance(customIns.trim()); setCustomIns(""); }
+                      if (customIns.trim()) { changeInstruments(addInstrument(instruments, customIns)); setCustomIns(""); }
                       return;
                     }
                     const flat = filteredInsCategories.flatMap((c) => c.items);
                     const pick = flat.find((i) => normalize(i.name) === insQuery) || (flat.length === 1 ? flat[0] : null);
-                    if (pick) { addInstrumentInstance(pick.name); setCustomIns(""); }
+                    if (pick) { changeInstruments(addInstrument(instruments, pick.name)); setCustomIns(""); }
                   }}
                 />
                 {filteredInsCategories.map((c) => (
@@ -477,7 +437,7 @@ export default function SongStudio({ song, bandId, bandName, bandLogo, bandColor
                         const active = instruments.some((x) => instrumentBaseName(x).toLowerCase() === i.name.toLowerCase());
                         return (
                           <button key={i.name} type="button" className={"instr-pill" + (active ? " active" : "")}
-                            onClick={() => addInstrumentInstance(i.name)} title={active ? `Afegeix un altre ${i.name}` : `Afegeix ${i.name}`}>
+                            onClick={() => changeInstruments(addInstrument(instruments, i.name))} title={active ? `Afegeix un altre ${i.name}` : `Afegeix ${i.name}`}>
                             <InstrumentIcon name={i.name} icon={i.icon} />
                             {i.name}
                           </button>
@@ -487,7 +447,7 @@ export default function SongStudio({ song, bandId, bandName, bandLogo, bandColor
                   </div>
                 ))}
                 {filteredInsCategories.length === 0 && customIns.trim() && (
-                  <button type="button" className="btn-ghost-sm" onClick={() => { addInstrumentInstance(customIns.trim()); setCustomIns(""); }}>
+                  <button type="button" className="btn-ghost-sm" onClick={() => { changeInstruments(addInstrument(instruments, customIns)); setCustomIns(""); }}>
                     + Afegeix «{customIns.trim()}»
                   </button>
                 )}
@@ -568,6 +528,20 @@ export default function SongStudio({ song, bandId, bandName, bandLogo, bandColor
                 );
               })
             )}
+
+            {/* Fitxers d'un instrument que ja no és a la cançó: s'han de veure igualment. */}
+            {strayInstruments(instruments, song.files, moved).map((ins) => {
+              const icon = instrumentIconFor(instrumentBaseName(ins));
+              return (
+                <div key={ins} className="ss-score-block">
+                  <div className="ss-score-head">
+                    <span className="ss-score-ins">{icon && <img src={icon} alt="" />}{ins}<span className="ss-stray-tag">Fora de la llista</span></span>
+                    <button type="button" className="btn-outline" onClick={() => changeInstruments(restoreInstrument(instruments, ins))}>+ Afegeix a la llista</button>
+                  </div>
+                  {renderFileGroup(scoresByInstrument(ins))}
+                </div>
+              );
+            })}
 
             <div className="ss-score-block ss-backing-block">
               <div className="ss-score-head">
