@@ -352,21 +352,23 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
 
         {isAdminLike && (
           <section style={{ ...hue("join"), order: 5 }} ref={join.ref}>
-            <GsHead title="Convida gent" />
+            <GsHead title="Invitacions">
+              {join.code
+                ? <GsBtn icon={join.copied ? "check" : "userplus"} label="Copia la invitació per enviar-la a qui vulguis" text={join.copied ? "Invitació copiada" : "Convida algú"} look="main" data-help="grup-codi" onClick={join.copy} />
+                : <GsBtn icon="userplus" label="Crea el codi per convidar gent" text={join.busy ? "Un moment…" : "Convida algú"} look="main" data-help="grup-codi-genera" disabled={join.busy} onClick={join.generate} />}
+            </GsHead>
             {join.code ? (
-              <div className="gs-card gs-join" data-help="grup-codi">
+              <div className="gs-card gs-join">
                 <div className="gs-t">
                   <strong>{join.code}</strong>
                   <small>Qui obri l&apos;enllaç s&apos;uneix al grup</small>
                 </div>
                 <GsBtn icon="refresh" label="Genera un codi nou" disabled={join.busy} onClick={() => setNewCode(true)} />
-                <GsBtn icon={join.copied ? "check" : "link"} label={join.copied ? "Invitació copiada" : "Copia la invitació"} look="tint" onClick={join.copy} />
                 <GsBtn icon="whatsapp" label="Envia-la per WhatsApp" look="wa" onClick={join.whatsapp} />
               </div>
             ) : (
               <div className="gs-card gs-join">
-                <div className="gs-t"><small>Amb un codi, la gent s&apos;uneix sola al grup</small></div>
-                <GsBtn icon="link" label="Genera el codi del grup" data-help="grup-codi-genera" text={join.busy ? "Generant…" : "Genera el codi"} look="tint" disabled={join.busy} onClick={join.generate} />
+                <div className="gs-t"><small>Qui obri la invitació s&apos;unirà al grup</small></div>
               </div>
             )}
           </section>

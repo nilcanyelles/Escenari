@@ -29,9 +29,7 @@ export default async function JoinByLinkPage({ params }: { params: Promise<{ cod
     "select id, name, logo, color1 from bands where upper(join_code)=$1 and join_code_active",
     [cleaned]
   )).rows[0];
-  if (!band) {
-    return <Screen><h1 className="onboarding-title">Aquest enllaç no és vàlid</h1><p className="onboarding-sub">Demana al gestor del grup que te&apos;n generi un de nou.</p></Screen>;
-  }
+  if (!band) redirect("/"); // un codi que ja no val
   const logo = band.logo || bandPhotoDataUri({ id: band.id, name: band.name });
   const back = `/u/${cleaned}`;
 

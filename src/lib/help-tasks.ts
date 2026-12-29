@@ -360,8 +360,8 @@ const GRUP: HelpTask[] = [
     summary: "Amb el codi del grup, cada músic o tècnic entra a Escenari i queda vinculat al grup: veu els seus bolos i hi confirma l'assistència des del mòbil.",
     steps: [
       { text: "Prem «Equip».", help: "grup-tab-equip" },
-      { text: "A «Convida gent», prem «Genera el codi» si encara no n'hi ha.", help: "grup-codi-genera" },
-      { text: "Prem l'enllaç («Copia la invitació») o WhatsApp i envia-la al grup.", help: "grup-codi" },
+      { text: "A «Invitacions», prem «Convida algú»: el primer cop crea el codi del grup.", help: "grup-codi-genera" },
+      { text: "Torna a prémer «Convida algú» per copiar la invitació, o envia-la per WhatsApp.", help: "grup-codi" },
     ],
   },
   {
