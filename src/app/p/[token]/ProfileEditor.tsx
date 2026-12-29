@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import BandLogo from "@/components/BandLogo";
+import CrewField from "@/components/CrewField";
 import Icon from "@/components/Icon";
 import ImageCropModal from "@/components/ImageCropModal";
 import InstrumentPicker from "@/components/InstrumentPicker";
@@ -28,7 +29,7 @@ const Field = ({ label, children }: { label: string; children: ReactNode }) => <
 export default function ProfileEditor({ card, onSaved, onClose }: { card: PersonCardData; onSaved: () => void; onClose: () => void }) {
   const router = useRouter();
   const d = card.full!, mine = card.mine, solo = !d.token;
-  const start = { name: d.name, username: card.accountUsername || "", phone: d.phone, email: d.email, ig: d.igHandle, bio: d.bio, instruments: d.instruments, hidden: d.hiddenBands, nav: card.navApp || ("google" as NavApp), role: card.managerRole || "" };
+  const start = { name: d.name, username: card.accountUsername || "", phone: d.phone, email: d.email, ig: d.igHandle, bio: d.bio, instruments: d.instruments, crew: d.crew, hidden: d.hiddenBands, nav: card.navApp || ("google" as NavApp), role: card.managerRole || "" };
   const [was, setWas] = useState(start), [f, setF] = useState(start);
   const set = (patch: Partial<typeof start>) => setF((x) => ({ ...x, ...patch }));
   const [userOk, setUserOk] = useState(true);
@@ -39,7 +40,7 @@ export default function ProfileEditor({ card, onSaved, onClose }: { card: Person
   useEffect(() => { if (error) oops.current?.scrollIntoView({ block: "nearest" }); }, [error]);
 
   const changed = {
-    person: f.name.trim() !== was.name || f.phone !== was.phone || f.email !== was.email || !same(f.instruments, was.instruments),
+    person: f.name.trim() !== was.name || f.phone !== was.phone || f.email !== was.email || !same(f.instruments, was.instruments) || !same(f.crew, was.crew),
     info: f.bio !== was.bio || f.ig !== was.ig || !same(f.hidden, was.hidden),
     username: mine && f.username !== was.username, nav: f.nav !== was.nav, role: card.managerRole !== undefined && (f.role.trim() || "Mànager") !== was.role,
   };
@@ -55,7 +56,7 @@ export default function ProfileEditor({ card, onSaved, onClose }: { card: Person
     const steps: [boolean, () => Promise<Res | void>, Partial<typeof start>][] = solo ? [
       [changed.person || changed.info, () => saveSoloProfileAction({ name: f.name, bio: f.bio, igHandle: f.ig, phone: f.phone, instruments: f.instruments }), { name: f.name.trim(), bio: f.bio, ig: f.ig, phone: f.phone, instruments: f.instruments }],
     ] : [
-      [changed.person, () => updatePersonAction(d.token, { name: f.name, instruments: f.instruments, instrumentsWas: was.instruments, phone: f.phone, email: f.email }), { name: f.name.trim(), instruments: f.instruments, phone: f.phone, email: f.email }],
+      [changed.person, () => updatePersonAction(d.token, { name: f.name, instruments: f.instruments, instrumentsWas: was.instruments, crew: f.crew, phone: f.phone, email: f.email }), { name: f.name.trim(), instruments: f.instruments, crew: f.crew, phone: f.phone, email: f.email }],
       [changed.info, () => updateProfileInfoAction(d.token, { bio: f.bio, igHandle: f.ig, hiddenBands: f.hidden }), { bio: f.bio, ig: f.ig, hidden: f.hidden }],
     ];
     steps.push(
@@ -110,6 +111,7 @@ export default function ProfileEditor({ card, onSaved, onClose }: { card: Person
         </div>
         {!solo && <Field label="Correu"><input className="field-input" type="email" value={f.email} onChange={(e) => set({ email: e.target.value })} /></Field>}
         <div className="ped-f"><span>Instruments</span><InstrumentPicker value={f.instruments} onChange={(instruments) => set({ instruments })} /></div>
+        {!solo && <div className="ped-f"><span>Funcions de crew</span><CrewField value={f.crew} onChange={(crew) => set({ crew })} /></div>}
         <Field label="Bio"><textarea className="field-input" rows={3} placeholder="Presenta't en dues frases" value={f.bio} onChange={(e) => set({ bio: e.target.value })} /></Field>
         {mine && (
           <div className="ped-f" role="group" aria-label="Per anar als bolos, obre"><span>Per anar als bolos, obre</span>

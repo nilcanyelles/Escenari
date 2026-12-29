@@ -257,17 +257,6 @@ export async function listLinkedMemberNamesAction(bandId: string): Promise<strin
   return rows.map((r) => r.member_name as string);
 }
 
-// Té compte vinculat aquesta persona en algun grup de l'agència? (fitxa de
-// persona del gestor, que no sap de quin grup ve).
-export async function isPersonLinkedAction(name: string): Promise<boolean> {
-  const { workspaceId } = await requireManagerAction();
-  const { rows } = await db().query(
-    "select 1 from band_members bm join bands b on b.id = bm.band_id where b.workspace_id=$1 and lower(bm.member_name)=lower($2) limit 1",
-    [workspaceId, (name || "").trim()]
-  );
-  return rows.length > 0;
-}
-
 // ---------- Permisos per membre (el gestor decideix què pot fer) ----------
 
 // La persona pot ser tant un músic com de l'equip tècnic — es busca a

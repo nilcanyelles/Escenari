@@ -1,13 +1,15 @@
 "use client";
 
 import { chooseBand } from "@/lib/band-cookie";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Icon, { type IconName } from "@/components/Icon";
 import { showSoon } from "@/components/Soon";
 import { SOON } from "@/lib/soon";
 import { flat, searchTasks, taskVisible, type HelpAccess, type HelpTask } from "@/lib/help";
 import { loadTasks, startGuide } from "@/components/Help";
+import { usePersonLayer } from "@/components/PersonLayer";
+import { openCardAction, openPersonCardAction } from "@/app/p/profile-actions";
 import type { Found, FoundKind } from "@/lib/search";
 import { canLeave } from "@/lib/leave-guard";
 import { goTo } from "@/lib/use-url-param";
@@ -96,6 +98,13 @@ export function SearchButton() {
       <kbd className="head-search-kbd" aria-hidden="true">Ctrl K</kbd>
     </button>
   );
+}
+
+// La fitxa de qui s'ha trobat, a sobre de la pantalla on ets.
+function FoundPerson({ api }: { api: { open: (name: string, bandId: string) => void } }) {
+  const card = usePersonLayer("", (who) => ("token" in who ? openCardAction(who.token) : Promise.reject(new Error("No s'ha pogut obrir"))), "persona");
+  api.open = (name, bandId) => card.open({ name }, () => openPersonCardAction(bandId, { name }));
+  return card.layer;
 }
 
 /** La finestra del cercador, una sola per pantalla: l'obren les lupes, Ctrl+K i «/» fora d'un camp. */
@@ -192,6 +201,7 @@ export function SearchDialog({ access }: { access: HelpAccess }) {
     list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
   }, [sel]);
 
+  const person = useRef<{ open: (name: string, bandId: string) => void }>({ open: () => {} }).current;
   const close = () => {
     setOpen(false);
     setText("");
@@ -201,6 +211,7 @@ export function SearchDialog({ access }: { access: HelpAccess }) {
     close();
     if (r.soon) showSoon(r.title);
     else if (!canLeave()) return; // el formulari obert té canvis sense desar: ho pregunta ell
+    else if (r.kind === "persona" && r.bandId) person.open(r.title, r.bandId);
     else if (r.task) startGuide(r.task, router, r.task.steps.some((p) => p.help));
     else if (r.bandId) {
       // La pàgina del grup (i la de la cançó) mostra el grup de la cookie escenari_band, com selectBand a AppShell.
@@ -212,6 +223,7 @@ export function SearchDialog({ access }: { access: HelpAccess }) {
 
   return (
     <>
+      <Suspense><FoundPerson api={person} /></Suspense>
       <dialog ref={dialog} className="cmdk" onClose={close} onClick={(e) => { if (e.target === dialog.current) close(); }} aria-label="Cerca">
         {open && (
           <div className="cmdk-body">

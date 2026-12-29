@@ -8,7 +8,8 @@ import { deleteContactAction } from "@/app/(app)/contactes/actions";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { personPhotoDataUri, splitInstruments } from "@/lib/tags";
 import ContactModal from "@/components/ContactModal";
-import MemberProfileModal from "@/components/MemberProfileModal";
+import { usePersonLayer } from "@/components/PersonLayer";
+import { openContactCardAction } from "@/app/p/profile-actions";
 import ContactFollowups from "@/components/ContactFollowups";
 import type { ContactInteraction } from "@/lib/contacts-data";
 import { normalize } from "@/lib/text";
@@ -30,8 +31,7 @@ const FILTERS: { kind: "tots" | ContactKind; label: string }[] = [
 ];
 
 // Membre trobat als grups amb aquest nom: instruments (músic) o funcions
-// (crew), combinats de tots els grups on toca — mateixa lògica que la fitxa
-// de perfil, perquè les bombolles concordin amb el que es veu allà. Els
+// (crew), combinats de tots els grups on toca — perquè les bombolles concordin amb la seva fitxa. Els
 // grups que la persona ha amagat del seu propi perfil ("hiddenBandIds") no
 // hi compten, perquè Contactes mostri el mateix que el seu perfil públic.
 function bandBadgesFor(name: string, allBands: Band[], hiddenBandIds: string[] = []) {
@@ -67,9 +67,8 @@ function bandBadgesFor(name: string, allBands: Band[], hiddenBandIds: string[] =
 }
 
 // Telèfon/correu "del perfil": el primer que no sigui buit entre totes les
-// seves pertinences a grups (músic o crew) — la mateixa font que fa servir
-// MemberProfileModal, perquè sigui consistent amb el que s'hi veu i s'hi
-// edita. Es fa servir només com a valor per defecte a la fila/edició de
+// seves pertinences a grups (músic o crew) — com a la
+// seva fitxa. Es fa servir només com a valor per defecte a la fila/edició de
 // Contactes — mai es desa de tornada aquí, només al contacte mateix.
 function profileContactFor(name: string, allBands: Band[]): { phone: string; email: string } {
   let phone = "";
@@ -85,16 +84,25 @@ function profileContactFor(name: string, allBands: Band[]): { phone: string; ema
 
 // "embedded": dins d'una altra pàgina (pestanya Contactes de l'Agència) —
 // sense el fons "glow" propi, que ja el posa la pàgina que la conté.
+// "bandId": només els d'aquest grup.
 // "canEdit": la llista és de tota l'agència i només l'edita el gestor; un
 // músic amb el permís la consulta, truca i escriu.
-export default function ContactesView({ contacts, allBands, concertCountByPerson, interactions = [], hiddenBandsByName = {}, embedded = false, canEdit = true }: { contacts: Contact[]; allBands: Band[]; concertCountByPerson: Record<string, number>; interactions?: ContactInteraction[]; hiddenBandsByName?: Record<string, string[]>; embedded?: boolean; canEdit?: boolean }) {
+export default function ContactesView({ contacts, allBands, photosByName = {}, bandId, interactions = [], hiddenBandsByName = {}, embedded = false, canEdit = true }: { contacts: Contact[]; allBands: Band[]; photosByName?: Record<string, string>; bandId?: string; interactions?: ContactInteraction[]; hiddenBandsByName?: Record<string, string[]>; embedded?: boolean; canEdit?: boolean }) {
   const [search, setSearch] = useState("");
   const [kindFilter, setKindFilter] = useState<"tots" | ContactKind>("tots");
   const [openId, setOpenId] = useState<string | null>(null);
   // ?contacte=<id> (el cercador de la capçalera) obre directament aquell
   // contacte; a qui només els pot consultar, el deixa sol a la llista.
-  useUrlParam("contacte", (id) => (canEdit ? setOpenId(id) : setSearch(contacts.find((c) => c.id === id)?.name || "")));
-  const [profileName, setProfileName] = useState<string | null>(null);
+  // La fitxa d'algú dels grups pren el seu lloc a l'adreça: enrere no el torna a obrir.
+  useUrlParam("contacte", (id) => {
+    const c = contacts.find((x) => x.id === id), q = new URLSearchParams(window.location.search);
+    if (!c || !inBands(c)) return canEdit ? setOpenId(id) : setSearch(c?.name || "");
+    if (!q.has("contacte")) return;
+    q.delete("contacte");
+    window.history.replaceState(null, "", window.location.pathname + (q.size ? "?" + q : ""));
+    openCard(c);
+  });
+  const person = usePersonLayer(bandId, (who) => openContactCardAction(who, bandId));
   const [creating, setCreating] = useState(false);
   const router = useRouter();
   const [removing, setRemoving] = useState<Contact | null>(null);
@@ -135,8 +143,17 @@ export default function ContactesView({ contacts, allBands, concertCountByPerson
 
   const openContact = openId ? contacts.find((c) => c.id === openId) || null : null;
 
-  // En tocar algú del grup surt el seu perfil; els altres, la fitxa per editar.
-  const opens = (c: Contact) => (c.kinds.includes("grup") && badgesByName[c.name]?.inBands ? () => setProfileName(c.name) : canEdit ? () => setOpenId(c.id) : undefined);
+  // En tocar algú del grup surt la seva fitxa; els altres, la del contacte per editar.
+  const photoOf = (c: Contact) => (c.kinds.includes("grup") && photosByName[normalize(c.name)]) || "";
+  function inBands(c: Contact) { return c.kinds.includes("grup") && !!badgesByName[c.name]?.inBands; }
+  function openCard(c: Contact) {
+    const info = badgesByName[c.name], known = profileContactFor(c.name, allBands);
+    person.open({
+      name: c.name, photo: photoOf(c), phone: known.phone || c.phone, email: known.email || c.email,
+      does: [...info.instruments.map((name) => ({ name, crew: false })), ...info.functions.map((name) => ({ name, crew: true }))],
+    });
+  }
+  const opens = (c: Contact) => (inBands(c) ? () => openCard(c) : canEdit ? () => setOpenId(c.id) : undefined);
 
   const followups = <ContactFollowups contacts={contacts} interactions={interactions} canEdit={canEdit} />;
   const filters = FILTERS.map((f) => ({ ...f, n: f.kind === "tots" ? contacts.length : contacts.filter((c) => c.kinds.includes(f.kind as ContactKind)).length })).filter((f) => f.n > 0);
@@ -179,7 +196,7 @@ export default function ContactesView({ contacts, allBands, concertCountByPerson
                 const place = person ? info?.bandNames.join(", ") : c.company, open = opens(c);
                 return (
                   <div key={c.id} className={"t-row contactes-cols" + (open ? " clickable" : "")} style={{ "--hue": kinds[0]?.hue ?? 258 } as React.CSSProperties} onClick={open}>
-                    <div className="ct-name"><img src={personPhotoDataUri(c.name)} alt="" loading="lazy" />{open ? <button type="button">{c.name}</button> : <b>{c.name}</b>}</div>
+                    <div className="ct-name"><img src={photoOf(c) ? `/api/file/${photoOf(c)}` : personPhotoDataUri(c.name)} alt="" loading="lazy" />{open ? <button type="button">{c.name}</button> : <b>{c.name}</b>}</div>
                     <div className="ct-sub">
                       <div className="ct-kinds">{kinds.map((k) => <span key={k.label} className="gr-pill" style={{ "--hue": k.hue } as React.CSSProperties}>{k.label}</span>)}</div>
                       <div className="ct-does" title={[...(info?.instruments || []), ...(info?.functions || [])].join(" · ") || undefined}>
@@ -224,16 +241,7 @@ export default function ContactesView({ contacts, allBands, concertCountByPerson
           }}
         />
       )}
-      {profileName && (
-        <MemberProfileModal
-          key={profileName}
-          name={profileName}
-          allBands={allBands}
-          concertCountByPerson={concertCountByPerson}
-          onClose={() => setProfileName(null)}
-          onRenamed={(newName) => setProfileName(newName)}
-        />
-      )}
+      {person.layer}
       {openContact && (
         <ContactModal
           key={openContact.id} contact={openContact} onClose={() => setOpenId(null)}

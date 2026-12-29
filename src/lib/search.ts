@@ -175,8 +175,8 @@ ${people("vb")}
  order by 3 limit ${LIMIT.bolo})
 union all ${groupsBranch("vb")}
 union all
-(select 'persona', fp.key, fp.n, fp.name, fp.what, fp.band_id, fp.band_names, null, null, null, null, pr.id
- from found_people fp left join person_profiles pr on pr.workspace_id = $5 and lower(pr.person_name) = fp.key)
+(select 'persona', fp.key, fp.n, fp.name, fp.what, fp.band_id, fp.band_names, null, null, null, null, null
+ from found_people fp)
 union all ${contactsBranch("$5")}
 union all ${songsBranch("vb")}
 union all
@@ -291,11 +291,8 @@ function toFound(r: Row, view: SearchWho["view"]): Found {
       };
     }
     case "persona":
-      // El gestor obre el perfil de la persona, si ja en té (com des de
-      // l'equip del grup); si no, i per al músic, l'equip del seu grup.
-      return r.ref && mgr
-        ? { kind: "persona", id, title: r.title || "", detail: join([r.sub, r.band_name]), href: `/p/${encodeURIComponent(r.ref)}` }
-        : { kind: "persona", id, title: r.title || "", detail: join([r.sub, r.band_name]), href: `${base}/grup?tab=equip`, bandId: r.band_id || undefined };
+      // El cercador n'obre la fitxa a sobre de la pantalla on ets, des d'aquest grup.
+      return { kind: "persona", id, title: r.title || "", detail: join([r.sub, r.band_name]), href: `${base}/grup?tab=equip`, bandId: r.band_id || undefined };
     case "contacte":
       return {
         kind: "contacte",

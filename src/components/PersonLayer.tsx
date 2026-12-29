@@ -8,14 +8,9 @@ import { openPersonCardAction } from "@/app/p/profile-actions";
 import type { PersonCardData } from "@/lib/person-card";
 
 // La fitxa d'una persona a sobre de la llista des d'on s'obre, dins de l'app. Té la seva
-// adreça (?perfil=…): enrere la tanca i la llista es queda al mateix punt.
+// adreça (?perfil=…, o ?persona=… des del cercador): enrere la tanca i la llista es queda al mateix punt.
 
 const OPENING = "obrint"; // mentre encara no se sap el codi del perfil
-const address = (token: string) => {
-  const q = new URLSearchParams(window.location.search);
-  if (token) q.set("perfil", token); else q.delete("perfil");
-  return window.location.pathname + (q.size ? "?" + q : "");
-};
 const message = (err: unknown) => String(err instanceof Error ? err.message : err);
 
 /** El que ja se'n sap de la llista: es veu a l'instant, mentre n'arriba la resta. */
@@ -25,13 +20,20 @@ const hinted = (h: CardHint): PersonCardData => ({
   groups: [], mine: false, edits: false, editsGroups: false, share: null, full: null, ...h,
 });
 
-export function usePersonLayer(bandId: string) {
-  const at = useSearchParams().get("perfil") || "";
+type Opens = (who: { name: string } | { token: string }) => Promise<PersonCardData>;
+/** «bandId»: el grup des d'on s'obre, si n'hi ha. «opens»: com es demana la fitxa. «param»: a l'adreça, si a la mateixa pantalla n'hi pot haver dues. */
+export function usePersonLayer(bandId = "", opens: Opens = (who) => openPersonCardAction(bandId, who), param = "perfil") {
+  const address = (token: string) => {
+    const q = new URLSearchParams(window.location.search);
+    if (token) q.set(param, token); else q.delete(param);
+    return window.location.pathname + (q.size ? "?" + q : "");
+  };
+  const at = useSearchParams().get(param) || "";
   const [shown, setShown] = useState<{ card: PersonCardData; loading: boolean } | null>(null);
   const turn = useRef(0), now = useRef(""), opener = useRef<HTMLElement | null>(null);
 
   function close() {
-    if (window.history.state?.perfil) window.history.back();
+    if (window.history.state?.[param]) window.history.back();
     else window.history.replaceState(null, "", address(""));
     hide();
   }
@@ -49,18 +51,18 @@ export function usePersonLayer(bandId: string) {
       if (turn.current !== mine) return;
       now.current = card.token;
       setShown({ card, loading: false });
-      if (new URLSearchParams(window.location.search).get("perfil") !== card.token) window.history.replaceState({ perfil: window.history.state?.perfil }, "", address(card.token));
+      if (new URLSearchParams(window.location.search).get(param) !== card.token) window.history.replaceState({ [param]: window.history.state?.[param] }, "", address(card.token));
     } catch (err) {
       if (turn.current !== mine) return;
       if (!quiet) close();
       alert(message(err));
     }
   }
-  function open(hint: CardHint, work: () => Promise<PersonCardData> = () => openPersonCardAction(bandId, { name: hint.name })) {
+  function open(hint: CardHint, work: () => Promise<PersonCardData> = () => opens({ name: hint.name })) {
     opener.current = document.activeElement as HTMLElement | null;
     now.current = OPENING;
     setShown({ card: hinted(hint), loading: true });
-    window.history.pushState({ perfil: true }, "", address(OPENING));
+    window.history.pushState({ [param]: true }, "", address(OPENING));
     load(work);
   }
 
@@ -70,14 +72,14 @@ export function usePersonLayer(bandId: string) {
     if (at === now.current || (at === OPENING && now.current)) return;
     if (!at) { if (now.current) hide(); return; }
     if (at === OPENING) return void window.history.replaceState(null, "", address(""));
-    load(() => openPersonCardAction(bandId, { token: at }));
+    load(() => opens({ token: at }));
   };
   useEffect(() => { follow.current(); }, [at]);
 
   const layer = shown && createPortal(
     <Veil onClose={close}>
-      <PersonCard card={shown.card} loading={shown.loading} here={bandId} onClose={close}
-        onChanged={() => { const token = shown.card.token; if (token) load(() => openPersonCardAction(bandId, { token }), true); }} />
+      <PersonCard card={shown.card} loading={shown.loading} here={bandId || undefined} onClose={close}
+        onChanged={() => { const token = shown.card.token; if (token) load(() => opens({ token }), true); }} />
     </Veil>,
     document.body
   );

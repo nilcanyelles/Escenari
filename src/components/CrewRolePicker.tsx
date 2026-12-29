@@ -80,7 +80,7 @@ export default function CrewRolePicker({
             );
           })}
         </div>
-        {roles.length === 0 && (
+        {q && !exactMatch && !selectedLower.has(query.trim().toLowerCase()) && (
           <button type="button" className="btn-ghost-sm" onClick={addCustom}>
             + Afegeix «{query.trim()}»
           </button>

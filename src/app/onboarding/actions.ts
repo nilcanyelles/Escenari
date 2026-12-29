@@ -49,8 +49,8 @@ export type UsernameCheckResult = {
 // UsernameField a OnboardingFlow. Amb el camp buit, torna suggeriments a
 // partir del nom i cognoms; si el triat ja existeix, en torna variants amb
 // un sufix numèric.
-// "excludeUsername": en editar un nom d'usuari ja desat (vegeu
-// UsernameSettingRow), el mateix que ja tens no s'ha de marcar com a
+// "excludeUsername": en editar un nom d'usuari ja desat (al
+// perfil), el mateix que ja tens no s'ha de marcar com a
 // "ocupat" només perquè ja és teu.
 export async function checkUsernameAction(raw: string, fullName: string, excludeUsername?: string): Promise<UsernameCheckResult> {
   const normalized = slugifyUsername(raw);

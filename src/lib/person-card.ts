@@ -15,6 +15,7 @@ export type CardGroup = {
   done: number; rehearsals: number; upcoming: number;
   hidden: boolean;      // amagat als altres
   plays: boolean;       // hi és com a músic: se li pot canviar què hi toca
+  runsCrew: boolean;    // hi és de crew i qui mira porta el grup: li pot canviar què hi fa
   open: string | null;  // on s'obre, si qui mira hi té accés
 };
 export type ShareCard = Pick<PersonCardData, "does" | "done" | "rehearsals" | "since"> & { groups: Pick<CardGroup, "id" | "name" | "logo" | "color1" | "color2" | "done">[] };
@@ -38,7 +39,7 @@ function groupsOf(d: Pick<PersonProfileData, "bands" | "crewRoles" | "counts">, 
   const at = (id: string, x: { logo: string; color1: string; color2: string }, name: string) => {
     if (!by.has(id)) by.set(id, {
       id, name, logo: x.logo, color1: x.color1, color2: x.color2, instruments: [], crew: [],
-      done: d.counts[id]?.done || 0, rehearsals: d.counts[id]?.rehearsals || 0, upcoming: d.counts[id]?.upcoming || 0, hidden, plays: false, open: null,
+      done: d.counts[id]?.done || 0, rehearsals: d.counts[id]?.rehearsals || 0, upcoming: d.counts[id]?.upcoming || 0, hidden, plays: false, runsCrew: false, open: null,
     });
     return by.get(id)!;
   };
@@ -48,7 +49,7 @@ function groupsOf(d: Pick<PersonProfileData, "bands" | "crewRoles" | "counts">, 
 }
 
 // Què fa: cada cosa pesa pels bolos del grup on la fa, i més com més endavant la hi té.
-function whatDoes(groups: CardGroup[], also: string[], spare?: BackupPerson) {
+function whatDoes(groups: CardGroup[], also: string[], crew: string[], spare?: BackupPerson) {
   const does = new Map<string, { name: string; crew: boolean; n: number }>();
   const add = (name: string, crew: boolean, n: number) => {
     const key = (crew ? "c" : "i") + normalize(name), was = does.get(key);
@@ -61,6 +62,7 @@ function whatDoes(groups: CardGroup[], also: string[], spare?: BackupPerson) {
   (spare?.instruments || []).forEach((x) => add(x, false, 0.5));
   splitInstruments(spare?.role || "").forEach((x) => add(x, true, 0.5));
   also.forEach((x) => add(x, false, 0));
+  crew.forEach((x) => add(x, true, 0));
   return [...does.values()].sort((a, b) => b.n - a.n).map(({ name, crew }) => ({ name, crew }));
 }
 const rehearsed = (counts: PersonProfileData["counts"]) => Object.values(counts).reduce((n, c) => n + c.rehearsals, 0);
@@ -68,7 +70,7 @@ const rehearsed = (counts: PersonProfileData["counts"]) => Object.values(counts)
 function shareOf(d: PersonProfileData): ShareCard {
   const out = { ...d, ...d.share }, groups = groupsOf(out, false).sort((a, b) => b.done - a.done);
   return {
-    does: whatDoes(groups, out.instruments), done: out.totalConcerts, rehearsals: rehearsed(out.counts), since: out.since,
+    does: whatDoes(groups, out.instruments, out.crew), done: out.totalConcerts, rehearsals: rehearsed(out.counts), since: out.since,
     groups: groups.map(({ id, name, logo, color1, color2, done }) => ({ id, name, logo, color1, color2, done })),
   };
 }
@@ -88,6 +90,7 @@ export async function personCard(token: string, me: Viewer | null, fromBand?: st
     groups.forEach((g) => {
       const b = rows.find((r) => r.id === g.id);
       const runs = me.role === "manager" && !!me.workspaceId && me.workspaceId === b?.workspace_id && (me.viewAllGroups !== false || !!me.assignedBandIds?.includes(g.id));
+      g.runsCrew = runs && g.crew.length > 0;
       g.open = runs ? "/grup" : b?.inside ? "/artista/grup" : null;
     });
   }
@@ -102,7 +105,7 @@ export async function personCard(token: string, me: Viewer | null, fromBand?: st
   return {
     token: d.token, name: d.name, username: d.username, linked: !!d.clerkUserId, photo: d.photoFileId || "",
     bio: d.bio, ig: d.igHandle, phone: d.phone || spare?.phone || "", email: d.email || spare?.email || "",
-    does: whatDoes(groups, d.instruments, spare),
+    does: whatDoes(groups, d.instruments, d.crew, spare),
     done: d.totalConcerts, rehearsals: rehearsed(d.counts), since: d.since,
     groups: groups.sort((a, b) => Number(b.id === fromBand) - Number(a.id === fromBand) || b.done - a.done),
     mine: isOwner, edits: isOwner || (isManager && !d.clerkUserId), editsGroups: all,

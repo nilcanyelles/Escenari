@@ -71,8 +71,8 @@ function Does({ list }: { list: { name: string; icon: ReactNode }[] }) {
 
 // Targeta d'una persona: la cara, el nom, què toca i, a sota, com contactar-hi.
 // Tota la targeta es clica; els botons, a part.
-function PersonCard({ name, photo, linked, instruments, role, reach, onOpen, openLabel, children }: {
-  name: string; photo: string; linked?: boolean; instruments: string[]; role?: string; reach?: { phone?: string; whatsapp?: string; instagram?: string };
+function PersonCard({ name, face, linked, instruments, role, reach, onOpen, openLabel, children }: {
+  name: string; face: ReactNode; linked?: boolean; instruments: string[]; role?: string; reach?: { phone?: string; whatsapp?: string; instagram?: string };
   onOpen: () => void; openLabel: string; children?: ReactNode;
 }) {
   const does = [
@@ -84,7 +84,7 @@ function PersonCard({ name, photo, linked, instruments, role, reach, onOpen, ope
   return (
     <div className="gs-person">
       <button type="button" className="gr-hit" aria-label={`${openLabel} (${all})`} title={all} onClick={onOpen} />
-      <img className="gs-face" src={photo} alt="" />
+      {face}
       <b><span>{name}</span>{linked && <VerifiedTick size={12} />}</b>
       {does.length > 0 && <Does list={does} />}
       {(reach?.phone || wa || ig) && (
@@ -123,9 +123,11 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
   const linked = new Set(linkedMembers.map((m) => m.memberName));
   const c1 = band.color1 || bandColor(band.id).color;
   const c2 = band.color2 || bandColor(band.id + "x").color;
-  const photo = (name: string, own = true) => {
+  // La cara de cadascú: la foto; si no en té, l'instrument que hi fa més (com a la seva fitxa), i si no en toca cap, les inicials.
+  const face = (name: string, instrument: string | undefined, own = true) => {
     const id = photosByName[normalize(name)];
-    return id ? `/api/file/${id}` : own ? personPhotoDataUriColored(name, c1, c2) : personPhotoDataUri(name);
+    if (!id && instrument) return <span className="gs-face inst" style={{ "--c1": c1, "--c2": c2 } as React.CSSProperties}><img src={instrumentIconFor(instrument)} alt="" /></span>;
+    return <img className="gs-face" src={id ? `/api/file/${id}` : own ? personPhotoDataUriColored(name, c1, c2) : personPhotoDataUri(name)} alt="" />;
   };
 
   const [backups, setBackups] = useState(() => cleanBackups(band.backups));
@@ -233,7 +235,7 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
     const edit = editing && canEditKind(k), isLinked = k !== "backup" && linked.has(p.name);
     return (
       <PersonCard
-        key={k + p.name + i} name={p.name} photo={photo(p.name, k !== "backup")} linked={isLinked} instruments={mostDone(p.name, instruments)} role={role && mostDone(p.name, splitInstruments(role)).join(", ")}
+        key={k + p.name + i} name={p.name} face={face(p.name, mostDone(p.name, instruments)[0], k !== "backup")} linked={isLinked} instruments={mostDone(p.name, instruments)} role={role && mostDone(p.name, splitInstruments(role)).join(", ")}
         reach={edit ? undefined : { phone: p.phone, whatsapp: p.whatsapp, instagram: igByName[normalize(p.name)] }} openLabel={edit ? `Edita ${p.name}` : `Obre el perfil de ${p.name}`}
         onOpen={() => (edit ? setTarget({ name: p.name, kind: k, i, remove: k === "backup" }) : person.open(hint(p.name, mostDone(p.name, instruments), role ? mostDone(p.name, splitInstruments(role)) : [], isLinked)))}
       >
@@ -272,7 +274,7 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
                   {r.applications.map((a) => (
                     <div key={a.clerkUserId} className="gs-app">
                       <button type="button" className="gr-hit" aria-label={`Obre el perfil de ${a.name}`} onClick={() => person.open(hint(a.name, a.instruments, [], true), () => openApplicantCardAction(r.id, a.clerkUserId))} />
-                      <img src={photo(a.name, false)} alt="" />
+                      {face(a.name, a.instruments[0], false)}
                       <div className="gs-t">
                         <b><span>{a.name}</span><VerifiedTick size={12} /></b>
                         <small>{[a.instruments.join(" · "), a.message && `«${a.message}»`].filter(Boolean).join(" — ")}</small>
