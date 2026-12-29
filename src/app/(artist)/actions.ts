@@ -6,6 +6,7 @@ import { requireArtistAction, getProfile, type Profile } from "@/lib/current-use
 import { createBandWithPeople, type CreateGroupInput, type CreateGroupResult } from "@/lib/group-create";
 import type { Person } from "@/lib/types";
 import { normalize } from "@/lib/text";
+import { getOrCreatePersonProfile } from "@/lib/person-profile";
 import { createUnavailabilityEvent, deleteUnavailabilityEvent } from "@/lib/unavailability";
 
 function revalidateArtist() {
@@ -159,6 +160,46 @@ export async function createGroupAsMusicianAction(input: CreateGroupInput, myIns
   revalidateArtist();
   revalidatePath("/artista/grup");
   return { bandId: res.bandId, invites: res.invites };
+}
+
+// Qui ja té compte crea la seva agència: passa a portar-la sense perdre res del
+// que ja té (els grups on és, la biblioteca, les suplències…). Només una per compte.
+export async function createAgencyAction(input: { name: string; role?: string; logo?: string }): Promise<{ ok: true } | { ok: false; error: string }> {
+  const profile = await requireArtistAction();
+  const name = (input.name || "").trim(), role = (input.role || "").trim() || "Mànager";
+  if (!name) return { ok: false, error: "Escriu el nom de l'agència." };
+  const logo = input.logo && input.logo.startsWith("data:image/") && input.logo.length < 400_000 ? input.logo : "";
+  const wsId = "ws" + Date.now();
+  const client = await db().connect();
+  try {
+    await client.query("begin");
+    await client.query("insert into workspaces (id, name, logo, trial_ends_at) values ($1, $2, $3, now() + interval '14 days')", [wsId, name, logo]);
+    await client.query("insert into company_info (workspace_id) values ($1) on conflict do nothing", [wsId]);
+    const { rowCount } = await client.query(
+      `update profiles set role='manager', workspace_id=$2, agency_role=$3, agency_owner=true, can_create_groups=true, view_all_groups=true
+       where clerk_user_id=$1 and role='artist' and workspace_id is null`,
+      [profile.clerkUserId, wsId, role]
+    );
+    if (!rowCount) {
+      await client.query("rollback");
+      return { ok: false, error: "Ja tens una agència." };
+    }
+    await client.query("commit");
+  } catch (err) {
+    await client.query("rollback");
+    throw err;
+  } finally {
+    client.release();
+  }
+  const token = await getOrCreatePersonProfile(wsId, profile.name);
+  await db().query(
+    `update person_profiles set clerk_user_id=$1, role_label=$2,
+       photo_file_id=coalesce($4, (select photo_file_id from person_profiles where clerk_user_id=$1 and photo_file_id is not null limit 1))
+     where id=$3`,
+    [profile.clerkUserId, role, token, profile.photoFileId]
+  );
+  revalidateArtist();
+  return { ok: true };
 }
 
 // Reclama un perfil de grup des de l'enllaç d'invitació (/i/token): queda

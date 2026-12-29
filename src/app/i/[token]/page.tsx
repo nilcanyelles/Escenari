@@ -61,15 +61,6 @@ export default async function ClaimBandPage({ params }: { params: Promise<{ toke
   const profile = await getProfile();
   // Sense perfil: primer l'alta com a artista, i torna aquí.
   if (!profile) redirect(`/onboarding?next=${encodeURIComponent(back)}`);
-  if (profile.role !== "artist") {
-    return (
-      <Screen>
-        <h1 className="onboarding-title">Aquest enllaç és per a músics</h1>
-        <p className="onboarding-sub">El teu compte és de gestor. Per reclamar un perfil de músic, entra amb un altre compte.</p>
-        <Link className="btn-outline" style={{ textDecoration: "none" }} href="/resum">Torna a l&apos;app</Link>
-      </Screen>
-    );
-  }
 
   return (
     <Screen>
