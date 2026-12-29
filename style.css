@@ -8961,9 +8961,10 @@ html:has(.gr-photo) { overflow-anchor: none; }
 /* El primer de l'Inici: els esdeveniments que venen o el bolo en curs (GroupEvents). */
 .gr-title { position: relative; width: 100%; }
 .gr-title.geared { padding-inline: 54px; }
-.gr-gear { position: absolute; right: 0; bottom: 0; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--es-lilac); color: var(--accent-text); cursor: pointer; }
-@media (hover: hover) { .gr-gear:hover { background: var(--es-lilac-2); } }
-.gr-gear:focus-visible, .gr-day:focus-visible, .gr-ev-list:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.gr-gear { position: absolute; right: 0; bottom: 0; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; /* sempre-fosc: es llegeix damunt de qualsevol foto */ background: oklch(0.54 0.21 290); color: #fff; box-shadow: 0 0 0 2px oklch(1 0 0 / 0.85), 0 6px 18px -4px oklch(0 0 0 / 0.6); cursor: pointer; transition: background 0.15s; }
+@media (hover: hover) { .gr-gear:hover { background: oklch(0.47 0.21 290); } }
+.gr-gear:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+.gr-day:focus-visible, .gr-ev-list:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .gr-ev { position: relative; grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 18px 40px; min-width: 0; padding: 22px 26px; border: 1px solid oklch(0.68 0.19 290 / 0.4); border-radius: 22px; background: linear-gradient(100deg, var(--es-lilac-2), var(--es-lilac)); }
 .gr-photo-on + .gr-home .gr-ev { background-image: linear-gradient(100deg, var(--es-lilac-2), var(--es-lilac)), linear-gradient(color-mix(in oklab, var(--bg) 70%, transparent) 0 0); }
 @media (hover: hover) { .gr-ev:has(> .gr-hit:hover) { border-color: var(--accent); } }
