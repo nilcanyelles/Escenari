@@ -75,12 +75,13 @@ test("en passar, els sistemes queden centrats i cap que hi cabria sencer no qued
   for (const [name, pages] of Object.entries(SCORES)) for (const screen of Object.keys(SCREENS)) for (const format of [0, 1]) for (const zoom of [1, 1.3, 1.8]) for (const dir of [1, -1]) {
     const sc = score(pages, screen, format), H = sc.screen.h;
     walk(sc, zoom, dir).slice(1).forEach((at, i) => {
-      const look = M.lookOf(sc, at), lines = M.linesIn(sc, look.boxes), { whole } = seen(sc, at);
+      // Pujant, el primer de la pàgina compta des del pentagrama, sense el títol.
+      const look = M.lookOf(sc, at), raw = M.linesIn(sc, look.boxes), lines = raw.map((l) => (dir > 0 ? l : { ...l, a: l.s })), { whole } = seen(sc, at);
       if (look.boxes.length > 1 && look.boxes[1].y < look.boxes[0].y + look.boxes[0].h || look.boxes.some((b) => b.h <= H + 2)) return;
       const first = lines.findIndex((l) => `${l.p}.${l.k}` === whole[0]), last = first + whole.length - 1, where = `${name}, ${screen}, format ${format}, ×${zoom}, ${dir}, pas ${i + 1}`;
       if (first > 0) assert.ok(lines[last].b - lines[first - 1].a > H - 3, `${where}: el de dalt hi cabia`);
       if (last < lines.length - 1) assert.ok(lines[last + 1].b - lines[first].a > H - 3, `${where}: el de baix hi cabia`);
-      const y = (lines[first].a + lines[last].b - H) / 2;
+      const y = ((lines[last].b - raw[first].a <= H - 2 ? raw : lines)[first].a + lines[last].b - H) / 2;
       assert.ok(Math.abs(at.y - Math.max(0, Math.min(y, look.height - H))) < 6, `${where}: descentrat`);
       steps++;
     });
@@ -92,6 +93,11 @@ test("en passar, els sistemes queden centrats i cap que hi cabria sencer no qued
   assert.deepEqual(seen(five, one).whole, ["0.0", "0.1", "0.2"]);
   assert.deepEqual(seen(five, two).whole, ["0.2", "0.3", "0.4"]);
   assert.equal(more, undefined);
+  // Tirant enrere no puja fins al títol si això en tallaria un de baix; i el pas següent ja és una altra pàgina.
+  const ten = score([page(10), page(10)], "ordinador", 1), back = walk(ten, 1, -1);
+  assert.deepEqual(back.map((at) => seen(ten, at).whole.length), [6, 6, 6, 6]);
+  assert.ok(back[3].y > 0);
+  assert.equal(M.step(ten, back[3], -1), null);
 });
 
 test("al mòbil dret, les pàgines van una sota l'altra i cada pas en porta una de centrada", () => {
