@@ -95,6 +95,16 @@ const GENERAL: HelpTask[] = [
     steps: profileSteps,
   },
   {
+    id: "perfil-rol",
+    title: "Canviar el meu rol a l'equip dels grups",
+    words: ["rol", "carrec", "manager", "com surto a l'equip", "gestio", "el meu rol"],
+    section: "perfil",
+    who: "manager",
+    route: "/perfil",
+    summary: "És el que surt al costat del teu nom a l'equip dels grups de l'agència. On ja hi tens un altre càrrec, no canvia.",
+    steps: [{ text: "Escriu el teu rol: es desa en sortir de la casella.", help: "perfil-rol" }],
+  },
+  {
     id: "perfil-compartir",
     title: "Compartir el meu perfil de músic",
     words: SHARE_PROFILE_WORDS,

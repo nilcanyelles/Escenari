@@ -8,6 +8,7 @@ const { leaveBandAction } = await load("app/(artist)/actions.ts");
 const { removeBandPersonAction, moveMemberToBackupsAction, saveDefaultRouteSheetSectionAction, setMemberPermAction } = await load("app/(app)/grup/actions.ts");
 const { bandContentsAction, saveBandAboutAction, saveBandPctAction, saveBandRateAction } = await load("app/(app)/grup/settings-actions.ts");
 const { repeatConcertAction, saveConcertAction } = await load("app/(app)/concerts/actions.ts");
+const { saveManagerRoleAction } = await load("app/(app)/manager-profile-actions.ts");
 const { ensureManagerCrew } = await load("lib/person-profile.ts");
 const { normalizeRouteSheet } = await load("lib/route-sheet.ts");
 const { getArtistBandsFull } = await load("lib/artist-data.ts");
@@ -179,4 +180,17 @@ test("abans d'eliminar el grup es diu què es perdrà", async () => {
   assert.deepEqual(lossOf({ events: 2, invoices: 0, songs: 1, setlists: 0, riders: 3 }), ["2 esdeveniments", "1 cançó", "3 riders"]);
   actAs("ajudant");
   assert.equal(await bandContentsAction("ag"), null);
+});
+
+test("el rol de qui gestiona canvia on surt per defecte, però no on ja té un altre càrrec", async () => {
+  await setTeam("ag", [], [{ name: "Gemma Prova", role: "Mànager", phone: "600" }, { name: "Biel Prova", role: "Mànager" }]);
+  await db.query("insert into bands (id, name, workspace_id, join_code, members, crew) values ('ag2', 'Gamma', 'ws', 'C', '[]', $1)", [JSON.stringify([{ name: "Gemma Prova", role: "So" }])]);
+  await setTeam("propi", [], [{ name: "Gemma Prova", role: "Mànager" }]);
+  actAs("gestora");
+  assert.deepEqual(await saveManagerRoleAction(" Booking "), { ok: true });
+  assert.deepEqual((await band("ag")).crew, [{ name: "Gemma Prova", role: "Booking", phone: "600" }, { name: "Biel Prova", role: "Mànager" }]);
+  assert.equal((await band("ag2")).crew[0].role, "So");
+  assert.equal((await band("propi")).crew[0].role, "Mànager"); // d'una altra agència
+  actAs("ana");
+  await assert.rejects(() => saveManagerRoleAction("Directora"));
 });

@@ -10061,6 +10061,7 @@ a.lib-print-round { text-decoration: none; }
 .gc-row .gs-t small, .gc-wrap.gc-wrap { white-space: normal; overflow: visible; }
 .gc-go { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--text-muted); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .gc-field { cursor: text; }
+.gc-role { width: 44%; max-width: 220px; min-height: 44px; }
 .gc-field .gs-t > * { display: block; }
 .gc-num { flex: none; display: flex; align-items: center; gap: 7px; }
 .gc-num .field-input { width: 92px; height: 44px; text-align: right; font-size: 16px; }

@@ -5,6 +5,7 @@ import { getSelectedBandId } from "@/lib/band-scope";
 import { today } from "@/lib/format";
 import ProfileView from "@/app/p/[token]/ProfileView";
 import StandaloneProfile from "@/app/(artist)/artista/perfil/StandaloneProfile";
+import ManagerRole from "@/components/ManagerRole";
 import ProfileViewSwitch from "@/components/ProfileViewSwitch";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +15,7 @@ export const dynamic = "force-dynamic";
 // perfil del músic (ProfileView); si no, el perfil "autònom" (StandaloneProfile).
 export default async function ManagerProfilePage() {
   const profile = await requireManager();
-  const [memberships, selectedBandId] = await Promise.all([
+  const [memberships, selectedBandId, role] = await Promise.all([
     db().query(
       `select b.id as band_id, b.workspace_id, bm.member_name from band_members bm
        join bands b on b.id = bm.band_id
@@ -22,6 +23,8 @@ export default async function ManagerProfilePage() {
       [profile.clerkUserId, profile.workspaceId]
     ).then((r) => r.rows),
     getSelectedBandId(),
+    db().query("select role_label from person_profiles where workspace_id=$1 and lower(person_name)=lower($2)", [profile.workspaceId, profile.name])
+      .then((r) => (r.rows[0]?.role_label as string) || "Mànager"),
   ]);
   const membership = memberships.find((m) => m.band_id === selectedBandId) || memberships[0];
 
@@ -36,6 +39,7 @@ export default async function ManagerProfilePage() {
             phone: profile.phone, whatsapp: profile.whatsapp, instruments: profile.instruments, navApp: profile.navApp,
           }}
         />
+        <ManagerRole role={role} />
         <ProfileViewSwitch />
       </div>
     );
@@ -49,6 +53,7 @@ export default async function ManagerProfilePage() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       <ProfileView data={data} isOwner={true} isManager={false} today={today()} navApp={profile.navApp} accountUsername={profile.username} />
+      <ManagerRole role={role} />
       <ProfileViewSwitch />
     </div>
   );

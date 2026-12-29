@@ -7,6 +7,8 @@ import { getOrCreatePersonProfile } from "@/lib/person-profile";
 import { normalize } from "@/lib/text";
 import { uploadFileBlob } from "@/lib/blob-storage";
 
+const DEFAULT_ROLE = "Mànager";
+
 // Desa el perfil del gestor des del menú de compte: foto, WhatsApp, telèfon,
 // correu de contacte i rol. Sincronitza les entrades d'equip tècnic (crew)
 // que porten el seu nom a tots els grups del workspace.
@@ -19,7 +21,7 @@ export async function saveManagerProfileAction(formData: FormData): Promise<{ ok
   const phone = String(formData.get("phone") || "").trim();
   const whatsapp = String(formData.get("whatsapp") || "").trim();
   const email = String(formData.get("email") || "").trim();
-  const roleLabel = String(formData.get("role") || "").trim() || "Mànager";
+  const roleLabel = String(formData.get("role") || "").trim() || DEFAULT_ROLE;
 
   const token = await getOrCreatePersonProfile(profile.workspaceId, name);
   await pool.query("update person_profiles set clerk_user_id=$1 where id=$2 and clerk_user_id is null", [profile.clerkUserId, token]);
@@ -66,5 +68,27 @@ export async function saveManagerProfileAction(formData: FormData): Promise<{ ok
 
   revalidatePath("/grup");
   revalidatePath("/agenda");
+  return { ok: true };
+}
+
+// Només el rol amb què surt a l'equip tècnic dels grups de l'agència. Als grups on
+// ja hi té posat un altre càrrec (p. ex. «So»), es queda com estava.
+export async function saveManagerRoleAction(role: string): Promise<{ ok: boolean; error?: string }> {
+  const profile = await requireManagerAction();
+  const name = (profile.name || "").trim();
+  if (!name) return { ok: false, error: "El teu compte no té nom" };
+  const next = (role || "").trim().slice(0, 60) || DEFAULT_ROLE;
+  const pool = db();
+  const token = await getOrCreatePersonProfile(profile.workspaceId, name);
+  const before = (await pool.query("select role_label from person_profiles where id=$1", [token])).rows[0]?.role_label || DEFAULT_ROLE;
+  if (next === before) return { ok: true };
+  await pool.query("update person_profiles set role_label=$1 where id=$2", [next, token]);
+  const mine = (m: { name: string; role?: string }) => normalize(m.name) === normalize(name) && (!m.role || m.role === before);
+  const bands = (await pool.query("select id, crew from bands where workspace_id=$1", [profile.workspaceId])).rows
+    .filter((b) => (b.crew || []).some(mine));
+  await Promise.all(bands.map((b) => pool.query("update bands set crew=$1 where id=$2 and workspace_id=$3",
+    [JSON.stringify(b.crew.map((m: { name: string; role?: string }) => (mine(m) ? { ...m, role: next } : m))), b.id, profile.workspaceId])));
+  revalidatePath("/grup");
+  revalidatePath("/perfil");
   return { ok: true };
 }
