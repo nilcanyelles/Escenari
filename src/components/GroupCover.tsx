@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
-import { coverFade, coverFocus, coverMotion, coverRoom, coverY, rimOf, vividOver, type CoverStep } from "@/lib/cover";
+import { coverFocus, coverMotion, coverRoom, coverY, type CoverStep } from "@/lib/cover";
 
 // La foto de portada de l'Inici del grup. Es veu retallada, com l'han enquadrat,
 // i si es puja encara més amunt es va descobrint fins que la fitxa d'Equip comença a
@@ -12,14 +12,6 @@ import { coverFade, coverFocus, coverMotion, coverRoom, coverY, rimOf, vividOver
 // la foto continua, cada cop més fluixa, fins al final de la fitxa d'Equip (--tail).
 
 const ratios = new Map<string, number>(); // la forma de cada foto ja vista
-const minis = new Map<string, ImageData>(); // i una còpia petita, per saber de quin color és cada tros
-const pixelsOf = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) => {
-  const c = document.createElement("canvas");
-  c.width = w; c.height = h;
-  const g = c.getContext("2d", { willReadFrequently: true })!;
-  draw(g);
-  return g.getImageData(0, 0, w, h);
-};
 
 /** L'alçada de la capçalera de l'app. */
 export const headHeight = () => document.querySelector<HTMLElement>(".app-head")?.offsetHeight || 0;
@@ -53,26 +45,6 @@ export default function GroupCover({ src, pos }: { src: string; pos?: string }) 
       if (open) first.current = false;
       if (!stay) window.scrollTo(0, y < was ? (y / was) * open : y + open - was);
     };
-    // L'engranatge, del color viu que més es distingeix del que té al darrere.
-    const paintGear = () => {
-      const gear = hero.querySelector(".gr-gear"), mini = minis.get(src);
-      if (!gear || !mini || !alive) return;
-      const [br, bg, bb] = pixelsOf(1, 1, (g) => { g.fillStyle = getComputedStyle(document.body).backgroundColor; g.fillRect(0, 0, 1, 1); }).data;
-      const g = gear.getBoundingClientRect(), b = box.getBoundingClientRect(), W = img.offsetWidth, H = img.offsetHeight, k = Math.max(W / mini.width, H / mini.height);
-      const shift = steps.length ? coverY(steps, opened.current) : 0, left = (W - mini.width * k) / 2, top = (H - mini.height * k) * coverFocus(pos);
-      const tail = parseFloat(box.style.getPropertyValue("--tail")) || 0, len = 0.58 * (b.height - opened.current) + tail, points: [number, number, number][] = [];
-      // Una mica més amunt i tot: en baixar la pàgina, hi passa per sobre.
-      for (let y = g.top - b.top - 30; y < g.bottom - b.top; y += 5) for (let x = g.left - b.left; x < g.right - b.left; x += 5) {
-        let down = y - shift;
-        if (down > H) down = 2 * H - down; // el reflex
-        const mx = Math.min(mini.width - 1, Math.max(0, Math.floor((x - left) / k))), my = Math.min(mini.height - 1, Math.max(0, Math.floor((down - top) / k)));
-        const i = (my * mini.width + mx) * 4, a = coverFade((b.height + tail - y) / len);
-        points.push([mini.data[i] * a + br * (1 - a), mini.data[i + 1] * a + bg * (1 - a), mini.data[i + 2] * a + bb * (1 - a)]);
-      }
-      const color = vividOver(points);
-      hero.style.setProperty("--gear", color);
-      hero.style.setProperty("--rim", rimOf(color));
-    };
     const follow = () => { if (steps.length && !anim) img.style.transform = `translateY(${coverY(steps, window.scrollY)}px)`; };
     const measure = () => {
       const width = box.clientWidth, ratio = ratios.get(src) || 0;
@@ -90,7 +62,6 @@ export default function GroupCover({ src, pos }: { src: string; pos?: string }) 
       img.style.transform = "";
       setOpen(m?.open || 0);
       setTail();
-      paintGear();
       if (!m) return;
       // On es pot, la mou el mateix navegador amb el desplaçament (sense tremolors).
       const Timeline = (window as unknown as { ScrollTimeline?: new (o: { source: Element }) => AnimationTimeline }).ScrollTimeline;
@@ -121,17 +92,10 @@ export default function GroupCover({ src, pos }: { src: string; pos?: string }) 
     });
     if (!ratios.has(src)) {
       const im = new Image();
-      im.onload = () => { if (im.naturalWidth) {
-          ratios.set(src, im.naturalHeight / im.naturalWidth);
-          const w = 160, h = Math.max(1, Math.round(w * ratios.get(src)!));
-          try { minis.set(src, pixelsOf(w, h, (g) => g.drawImage(im, 0, 0, w, h))); } catch { /* el navegador no la deixa mirar: el color de l'app */ }
-        }
-        if (alive) whenStill(); };
+      im.onload = () => { if (im.naturalWidth) ratios.set(src, im.naturalHeight / im.naturalWidth); if (alive) whenStill(); };
       im.src = src;
     }
-    const ro = new ResizeObserver(() => { measure(); setTail(); paintGear(); });
-    const theme = new MutationObserver(paintGear);
-    theme.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+    const ro = new ResizeObserver(() => { measure(); setTail(); });
     ro.observe(box);
     ro.observe(hero);
     const card = page.querySelector(".gr-card");
@@ -145,7 +109,6 @@ export default function GroupCover({ src, pos }: { src: string; pos?: string }) 
       window.clearTimeout(timer);
       anim?.cancel();
       ro.disconnect();
-      theme.disconnect();
       window.removeEventListener("resize", measure);
       window.removeEventListener("scroll", onMove);
       window.removeEventListener("touchmove", onMove);
@@ -166,7 +129,6 @@ export default function GroupCover({ src, pos }: { src: string; pos?: string }) 
       queueMicrotask(() => {
         if (here.current || !hero.isConnected) return;
         hero.style.removeProperty("--open");
-        hero.style.removeProperty("--gear");
         if (open) window.scrollTo(0, Math.max(0, y - open));
       });
     };

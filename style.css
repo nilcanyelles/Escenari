@@ -8961,10 +8961,10 @@ html:has(.gr-photo) { overflow-anchor: none; }
 /* El primer de l'Inici: els esdeveniments que venen o el bolo en curs (GroupEvents). */
 .gr-title { position: relative; width: 100%; }
 .gr-title.geared { padding-inline: 54px; }
-/* Només la forma, d'un color viu: sobre una foto, el que més se'n distingeix (--gear, de GroupCover). */
-.gr-gear { position: absolute; right: 0; bottom: 0; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 14px; background: none; color: var(--gear, oklch(0.62 0.25 290)); cursor: pointer; }
+/* Només la forma, del color del nom del grup i, sobre una foto, amb la mateixa ombra. */
+.gr-gear { position: absolute; right: 0; bottom: 0; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 14px; background: none; color: var(--text); cursor: pointer; }
 .gr-gear svg { stroke-width: 1.7; transition: transform 0.25s ease; }
-.gr-photo-on .gr-gear svg { overflow: visible; filter: drop-shadow(0 0 0.7px var(--rim, #fff)) drop-shadow(0 0 2px var(--rim, #fff)); }
+.gr-photo-on .gr-gear svg { /* sempre-fosc */ --h: color-mix(in oklab, var(--bg) 92%, transparent); overflow: visible; filter: drop-shadow(0 0 0.7px var(--h)) drop-shadow(0 0 2px var(--h)); }
 @media (hover: hover) { .gr-gear:hover svg { transform: rotate(45deg); } }
 .gr-gear:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
 .gr-day:focus-visible, .gr-ev-list:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
