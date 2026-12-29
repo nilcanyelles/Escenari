@@ -8905,6 +8905,11 @@ html:has(.gr-photo) { overflow-anchor: none; }
   position: absolute; right: 4%; top: 50%; width: 460px; height: 460px; transform: translateY(-50%) rotate(-8deg); background: #fff; opacity: 0.13;
   -webkit-mask-position: center; mask-position: center; -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
 }
+/* Sense foto, el logo del fons també es mou més a poc a poc que la pàgina (GroupCover fa el mateix amb la foto). */
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) { .gr-cover.plain i { animation: gr-far linear both; animation-timeline: scroll(root); animation-range: 0px 400px; } }
+}
+@keyframes gr-far { to { translate: 0 280px; } }
 .gr-id { position: relative; margin-top: -132px; padding: 0 var(--side); display: flex; flex-direction: column; align-items: center; text-align: center; }
 .gr-name { margin: 18px 0 0; max-width: 100%; font-family: "Space Grotesk", sans-serif; font-size: 44px; font-weight: 700; line-height: 1.05; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; }
 /* Sobre la foto, el nom, les etiquetes i la fitxa d'Equip tenen una mica del color de la pàgina al darrere. */

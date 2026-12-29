@@ -3,23 +3,29 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { load } from "./support/app.mjs";
 
-const { coverFocus, coverMotion, coverRoom, coverY } = await load("lib/cover.ts");
+const { FAR, coverFocus, coverMotion, coverRoom, coverY } = await load("lib/cover.ts");
 const phone = { width: 390, closed: 176, room: 657 }, tallPhoto = 1920 / 1080;
 /** El tros de foto que es veu amb la pàgina a `at`: [de dalt, de baix], en píxels de la foto. */
 const seen = (m, closed, at) => { const y = coverY(m.steps, at); return [at - y, closed + m.open - y]; };
 const centre = ([a, b]) => (a + b) / 2;
 
 test("tancada, es veu exactament el mateix retall de sempre", () => {
-  for (const focus of [0, 0.34, 0.5, 0.78, 1]) {
+  for (const focus of [0.2, 0.34, 0.5, 0.62]) {
     const m = coverMotion({ ...phone, ratio: tallPhoto, focus }), [top, bottom] = seen(m, 176, m.open);
     assert.ok(Math.abs(top - (m.tall - 176) * focus) < 1e-6);
     assert.ok(Math.abs(bottom - top - 176) < 1e-6);
   }
 });
 
-test("es descobreix des del centre del tros triat fins que toca una vora", () => {
-  const m = coverMotion({ ...phone, ratio: tallPhoto, focus: 0.34 }), mid = centre(seen(m, 176, m.open));
-  for (let at = m.open; at >= m.steps.at(-2).at; at -= 10) assert.ok(Math.abs(centre(seen(m, 176, at)) - mid) < 1e-6);
+test("en lliscar, la foto es mou més a poc a poc que la pàgina, obrint-la i baixant", () => {
+  const m = coverMotion({ ...phone, ratio: tallPhoto, focus: 0.5, past: 800 }), screen = (at) => coverY(m.steps, at) - at;
+  for (const at of [m.open, m.open + 400]) assert.ok(Math.abs(screen(at) - screen(at + 10) - 10 * FAR) < 1e-6, String(at));
+  for (let at = m.open; at < m.open + 800; at += 5) assert.ok(coverY(m.steps, at) <= at, "per dalt sempre hi ha foto");
+  for (const focus of [0, 0.3, 0.5, 1]) for (const room of [286, 657]) {
+    const o = coverMotion({ ...phone, room, ratio: tallPhoto, focus }), pace = (coverY(o.steps, 0) - coverY(o.steps, o.open) + o.open) / o.open;
+    assert.ok(pace > 0.19 && pace < 0.61, `obrint-la: ${focus} ${room} ${pace}`);
+  }
+  assert.equal(coverMotion({ ...phone, ratio: tallPhoto, focus: 0.5 }).steps.at(-1).at, m.open, "sense perspectiva, va amb la pàgina");
 });
 
 test("mai no es veu més enllà de la foto, i pujant sempre se'n veu més", () => {

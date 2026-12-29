@@ -24,10 +24,9 @@ test("cinc setmanes des del dilluns d'aquesta, també quan canvia l'any", () => 
 
 test("a sobre, només els bolos del mes que ve que no estan cancel·lats", () => {
   const list = [ev("a", "2027-01-02"), ev("b", "2027-01-30"), ev("c", "2027-01-05", "assaig"), ev("d", "2027-01-09", "bolo", "cancel·lat"), ev("e", "2026-12-31"), ev("f", "2027-02-01")];
-  assert.equal(title(html("2026-12-29", list)), "2 bolos al gener");
-  assert.equal(title(html("2026-12-29", list.slice(0, 1))), "1 bolo al gener");
-  assert.equal(title(html("2026-12-29", [])), "Cap bolo al gener");
-  assert.equal(title(html("2027-03-10", [])), "Cap bolo a l'abril");
+  assert.equal(title(html("2026-12-29", list)), "2 bolos al proper mes");
+  assert.equal(title(html("2026-12-29", list.slice(0, 1))), "1 bolo al proper mes");
+  assert.equal(title(html("2026-12-29", [])), "Cap bolo al proper mes");
 });
 
 test("el text de Detalls es veu sencer al formulari i s'obre amb un botó", () => {

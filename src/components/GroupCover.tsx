@@ -6,7 +6,8 @@ import { coverFocus, coverMotion, coverRoom, coverY, type CoverStep } from "@/li
 
 // La foto de portada de l'Inici del grup. Es veu retallada, com l'han enquadrat,
 // i si es puja encara més amunt es va descobrint fins que la fitxa d'Equip comença a
-// l'últim terç de la pantalla (coverRoom). És desplaçament normal de la pàgina: la portada és
+// l'últim terç de la pantalla (coverRoom). En lliscar, la foto es mou més a poc a poc que el
+// que té al davant, com si fos lluny (FAR). És desplaçament normal de la pàgina: la portada és
 // més llarga (--open) i la pàgina s'obre ja baixada aquest tros. Per sota del nom
 // la foto continua, cada cop més fluixa, fins al final de la fitxa d'Equip (--tail).
 
@@ -22,7 +23,7 @@ export default function GroupCover({ src, pos }: { src: string; pos?: string }) 
 
   useIsomorphicLayoutEffect(() => {
     const box = cover.current!, img = photo.current!, hero = box.parentElement!, page = hero.parentElement!, root = document.documentElement;
-    const mouse = window.matchMedia("(hover: hover)");
+    const mouse = window.matchMedia("(hover: hover)"), calm = window.matchMedia("(prefers-reduced-motion: reduce)");
     let alive = true, back = false, key = "", moved = 0, again = -Infinity, timer = 0, steps: CoverStep[] = [], anim: Animation | undefined;
 
     // Allargar la portada empeny tot el de sota: la pàgina baixa el mateix tros i
@@ -51,9 +52,9 @@ export default function GroupCover({ src, pos }: { src: string; pos?: string }) 
       const now = [width, ratio, mouse.matches ? window.innerHeight : 0].join();
       if (!alive || !width || now === key) return;
       key = now;
-      const end = box.getBoundingClientRect().bottom, card = page.querySelector(".gr-card");
-      const room = coverRoom({ screen: window.innerHeight, head: headHeight(), name: hero.getBoundingClientRect().bottom - end, card: card ? card.getBoundingClientRect().top - end : undefined });
-      const m = ratio ? coverMotion({ width, ratio, closed: box.offsetHeight - opened.current, room, focus: coverFocus(pos) }) : null;
+      const foot = box.getBoundingClientRect().bottom, card = page.querySelector(".gr-card");
+      const room = coverRoom({ screen: window.innerHeight, head: headHeight(), name: hero.getBoundingClientRect().bottom - foot, card: card ? card.getBoundingClientRect().top - foot : undefined });
+      const m = ratio ? coverMotion({ width, ratio, closed: box.offsetHeight - opened.current, room, focus: coverFocus(pos), past: calm.matches ? 0 : box.offsetHeight - opened.current + window.innerHeight }) : null;
       anim?.cancel();
       anim = undefined;
       steps = m?.steps || [];
@@ -64,8 +65,9 @@ export default function GroupCover({ src, pos }: { src: string; pos?: string }) 
       if (!m) return;
       // On es pot, la mou el mateix navegador amb el desplaçament (sense tremolors).
       const Timeline = (window as unknown as { ScrollTimeline?: new (o: { source: Element }) => AnimationTimeline }).ScrollTimeline;
-      if (m.open && Timeline && "rangeEnd" in Animation.prototype) {
-        anim = img.animate(steps.map((s) => ({ offset: s.at / m.open, transform: `translateY(${s.y}px)` })), { fill: "both", timeline: new Timeline({ source: root }), rangeStart: "0px", rangeEnd: m.open + "px" } as KeyframeAnimationOptions);
+      const end = steps[steps.length - 1].at;
+      if (end && Timeline && "rangeEnd" in Animation.prototype) {
+        anim = img.animate(steps.map((s) => ({ offset: s.at / end, transform: `translateY(${s.y}px)` })), { fill: "both", timeline: new Timeline({ source: root }), rangeStart: "0px", rangeEnd: end + "px" } as KeyframeAnimationOptions);
       } else follow();
     };
     // La foto arriba al cap d'una estona: si s'està lliscant, espera que s'aturi.

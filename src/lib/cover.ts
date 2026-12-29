@@ -20,20 +20,21 @@ export const coverFocus = (pos?: string) => {
   return Number.isFinite(y) ? Math.min(1, Math.max(0, y / 100)) : 0.5;
 };
 
-// La finestra per on es veu la foto creix sempre des del centre del tros triat;
-// quan arriba a una vora de la foto, continua només cap a l'altra banda. Amb la
-// pàgina a `open` queda exactament el retall de sempre. `ratio` és alt/ample.
+/** Quant es mou la foto a la pantalla per cada píxel que es mou la pàgina: és lluny, i va més a poc a poc. */
+export const FAR = 0.3;
+
+// Amb la pàgina a `open` es veu el retall de sempre. En pujar i en baixar, la foto es mou al
+// ritme FAR, sense deixar veure mai més enllà d'ella: si no hi ha prou foto per dalt o per
+// baix, obrint-la va entre 0,2 i 0,6. Per això, un retall enganxat a una vora se n'aparta una
+// mica (si no, la foto es quedaria clavada a la pantalla o aniria igual que la pàgina). `ratio` és
+// alt/ample; `past`, quant es continua baixant fins que ja no es veu (0: sense perspectiva).
 // Una foto més baixa que el retall (panoràmica) no té res per moure: null.
-export function coverMotion({ width, ratio, closed, room, focus }: { width: number; ratio: number; closed: number; room: number; focus: number }): CoverMotion | null {
+export function coverMotion({ width, ratio, closed, room, focus, past = 0 }: { width: number; ratio: number; closed: number; room: number; focus: number; past?: number }): CoverMotion | null {
   const tall = width * ratio, more = Math.floor(Math.min(tall, room) - closed), open = more >= MIN_OPEN ? more : 0;
   if (!(tall >= closed)) return null;
-  const mid = (tall - closed) * focus + closed / 2;
-  const y = (at: number) => {
-    const h = closed + open - at;
-    return at - Math.min(tall - h, Math.max(0, mid - h / 2));
-  };
-  const edge = closed + open - 2 * Math.min(mid, tall - mid); // on toca una vora
-  return { open, tall, steps: [...new Set([0, ...(edge > 0 && edge < open ? [edge] : []), open])].map((at) => ({ at, y: y(at) })) };
+  const cut = Math.max(0.2 * open, Math.min(tall - closed - 0.4 * open, (tall - closed) * focus));
+  const shut = open - cut, top = Math.min(0, Math.max(closed + open - tall, shut - (1 - FAR) * open));
+  return { open, tall, steps: [...(open ? [{ at: 0, y: top }] : []), { at: open, y: shut }, ...(past > 0 ? [{ at: open + past, y: shut + (1 - FAR) * past }] : [])] };
 }
 
 /** La posició de la foto a mig camí, per als navegadors que no ho saben fer sols. */
