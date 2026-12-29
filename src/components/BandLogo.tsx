@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore, type ImgHTMLAttributes } from "react";
-import { inkToWhite, logoIsInk } from "@/lib/logo";
+import { adaptLogo } from "@/lib/logo";
 
-// Un logo negre i sense fons no es veuria sobre el fons fosc: en mode fosc
-// surt en blanc i en mode clar, tal com és. Només canvia el que es veu, mai el
-// fitxer. Els altres logos (de color, blancs o amb fons propi) no es toquen.
+// El negre d'un logo sense fons (tot ell, un marge o unes lletres) no es veuria en mode fosc, i
+// el blanc no es veuria en mode clar: surten a l'inrevés. Només canvia el que es veu, mai el
+// fitxer. Els colors i els logos amb fons propi no es toquen (vegeu adaptLogo).
 
 const onTheme = (changed: () => void) => {
   const o = new MutationObserver(changed);
@@ -14,50 +14,51 @@ const onTheme = (changed: () => void) => {
 };
 export const useDark = () => useSyncExternalStore(onTheme, () => document.documentElement.dataset.theme !== "light", () => false);
 
-/** La versió en blanc del que hi ha dibuixat, o "" si no és un dibuix negre sense fons. */
-export function whiteOf(c: HTMLCanvasElement, g: CanvasRenderingContext2D): string {
+/** El que hi ha dibuixat, a punt per a un fons fosc o clar; "" si ja s'hi llegeix. */
+export function fitOf(c: HTMLCanvasElement, g: CanvasRenderingContext2D, dark: boolean): string {
   const px = g.getImageData(0, 0, c.width, c.height);
-  if (!logoIsInk(px.data)) return "";
-  inkToWhite(px.data);
+  if (!adaptLogo(px.data, c.width, c.height, dark)) return "";
   const out = document.createElement("canvas");
   out.width = c.width; out.height = c.height;
   out.getContext("2d")!.putImageData(px, 0, 0);
   return out.toDataURL("image/png");
 }
 
-const seen = new Map<string, Promise<string>>(), ready = new Map<string, string>(); // cada logo es mira un sol cop
-/** El logo en blanc, per posar-lo sobre un fons fosc; "" si no cal o no es pot mirar. */
-export function whiteLogo(src: string): Promise<string> {
+const seen = new Map<string, Promise<string>>(), ready = new Map<string, string>(); // cada logo es mira un sol cop per mode
+const keyOf = (src: string, dark: boolean) => (dark ? "fosc " : "clar ") + src;
+/** El logo a punt per al fons d'ara; "" si no cal o no es pot mirar. */
+function fitLogo(src: string, dark: boolean): Promise<string> {
   if (!src || src.startsWith("data:image/svg")) return Promise.resolve(""); // els dibuixos de l'app ja porten fons
-  let p = seen.get(src);
+  const key = keyOf(src, dark);
+  let p = seen.get(key);
   if (!p) {
     p = new Promise<string>((done) => {
       const img = new Image();
       img.onload = () => {
         try {
-          const k = Math.min(1, 700 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+          const k = Math.min(1, 400 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
           c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
           const g = c.getContext("2d", { willReadFrequently: true })!;
           g.drawImage(img, 0, 0, c.width, c.height);
-          done(whiteOf(c, g));
+          done(fitOf(c, g, dark));
         } catch { done(""); } // el navegador no el deixa mirar: tal com és
       };
       img.onerror = () => done("");
       img.src = src;
-    }).then((w) => { ready.set(src, w); return w; });
-    seen.set(src, p);
+    }).then((w) => { ready.set(key, w); return w; });
+    seen.set(key, p);
   }
   return p;
 }
 
 // «cover»: una imatge que passa davant del logo (la portada d'una cançó).
 export default function BandLogo({ src = "", cover, alt = "", ...rest }: Omit<ImgHTMLAttributes<HTMLImageElement>, "src"> & { src?: string; cover?: string }) {
-  const dark = useDark(), [, redraw] = useState(0), look = dark && !cover;
+  const dark = useDark(), [, redraw] = useState(0), key = keyOf(src, dark), look = !cover;
   useEffect(() => {
-    if (!look || !src || ready.has(src)) return;
+    if (!look || !src || ready.has(key)) return;
     let here = true;
-    whiteLogo(src).then((w) => { if (here && w) redraw((x) => x + 1); });
+    fitLogo(src, dark).then((w) => { if (here && w) redraw((x) => x + 1); });
     return () => { here = false; };
-  }, [look, src]);
-  return <img {...rest} src={cover || (look && ready.get(src)) || src || undefined} alt={alt} />;
+  }, [look, src, dark, key]);
+  return <img {...rest} src={cover || (look && ready.get(key)) || src || undefined} alt={alt} />;
 }

@@ -10,7 +10,6 @@ import { formatDate, statusColors, isConcertOver, formatCurrency } from "@/lib/f
 import { KIND_META, KIND_ORDER } from "@/components/CalendariView";
 import { bareEvent, deleteEventText, theEvent } from "@/lib/event-kind";
 
-const listNames = (names: string[]) => new Intl.ListFormat("ca").format(names);
 
 // Plural de cada tipus, per al desglossament "Bolos X, Assajos Y..." de les
 // capçaleres de secció (propers / realitzats).
@@ -417,16 +416,6 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
     const b = bands.find((x) => x.id === id);
     return b?.logo || bandPhotoDataUri(b || { id, name });
   };
-  // A «Tots els grups»: els altres grups que tenen un esdeveniment aquell mateix dia.
-  const sameDay = useMemo(() => {
-    const days = new Map<string, Map<string, string>>();
-    if (!inBand) for (const c of concerts) {
-      if (c.status === "cancel·lat" || !c.bandId) continue;
-      if (!days.has(c.date)) days.set(c.date, new Map());
-      days.get(c.date)!.set(c.bandId, c.bandName);
-    }
-    return days;
-  }, [concerts, inBand]);
 
   // «?dia=» (el calendari petit de l'Inici): la llista, posada en aquella data.
   const [day] = useState(useSearchParams().get("dia"));
@@ -475,7 +464,6 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
     const kind = c.kind && KIND_META[c.kind] ? c.kind : "bolo";
     const rowBand = bands.find((b) => b.id === c.bandId);
     const can = rightsIn(c.bandId), isMgr = can.area === "manager";
-    const others = displayStatus === "cancel·lat" || isConcertOver(c.date, c.time) ? [] : [...(sameDay.get(c.date) || [])].filter(([id]) => id !== c.bandId).map(([id, name]) => ({ id, name, logo: logoOf(id, name) }));
     const attPeople = rowBand ? bandRoster(rowBand) : [];
     // Amb una formació, només qui hi té plaça (i el crew): vegeu lib/callup.
     const slots = c.formationId ? formations.find((f) => f.id === c.formationId)?.slots : null;
@@ -568,11 +556,6 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
         {!inBand && (
           <div className="t-strong cc-c-band">
             <span className="cc-band"><BandLogo src={logoOf(c.bandId, c.bandName)} alt="" />{c.bandName}</span>
-            {others.length > 0 && (
-              <span className="cc-same" title={`Mateix dia que ${listNames(others.map((o) => o.name))}`}>
-                <Icon name="calendar" size={12} />Mateix dia{others.map((o) => <BandLogo key={o.id} src={o.logo} alt={o.name} />)}
-              </span>
-            )}
           </div>
         )}
         <div className="cc-bold cc-c-city">{c.city ? c.city.split(",")[0] : "—"}</div>

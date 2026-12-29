@@ -80,3 +80,89 @@ export function inkToWhite(px: Uint8ClampedArray | number[]): void {
     px[i] = px[i + 1] = px[i + 2] = Math.round(255 * Math.pow(Math.max(0, 1 - l), 0.6));
   }
 }
+
+// El mateix per als logos amb més colors: el negre que toca el buit del voltant (un marge, unes
+// lletres) es perd sobre un fons fosc i passa a blanc. Les peces de color no es toquen, ni el
+// negre que hi ha a dins d'una, que ja es llegeix. Per al mode clar és igual a l'inrevés: el
+// blanc passa a negre. Canvia els píxels i diu si ha calgut tocar res.
+const LUM = (px: ArrayLike<number>, i: number) => (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]) / 255;
+const flip = (px: Uint8ClampedArray | number[]) => { for (let i = 0; i < px.length; i++) if (i % 4 < 3) px[i] = 255 - px[i]; };
+export function adaptLogo(px: Uint8ClampedArray, width: number, height: number, dark: boolean): boolean {
+  if (!dark) flip(px);
+  const done = logoIsInk(px) ? (inkToWhite(px), true) : whitenEdges(px, width, height);
+  if (!dark) flip(px);
+  return done;
+}
+
+function whitenEdges(px: Uint8ClampedArray, W: number, H: number): boolean {
+  const N = W * H, part = new Int32Array(N), stack = new Int32Array(N), turn: boolean[] = [false];
+  let solid = 0, minX = W, maxX = 0, minY = H, maxY = 0;
+  const grey = (p: number) => { const i = p * 4; return px[i + 3] >= 40 && Math.max(px[i], px[i + 1], px[i + 2]) - Math.min(px[i], px[i + 1], px[i + 2]) <= 60; };
+  for (let p = 0; p < N; p++) if (px[p * 4 + 3] >= 40) { const x = p % W, y = (p - x) / W; solid++; minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
+  const whole = (maxX - minX + 1) * (maxY - minY + 1);
+  if (!solid || solid >= N * 0.97) return false; // buida, o amb el seu propi fons
+  // El buit de debò: els foradets que deixa retallar el fons d'una foto no compten.
+  const gap = new Uint8Array(N); // 1: buit, 2: foradet
+  for (let s = 0; s < N; s++) {
+    if (gap[s] || px[s * 4 + 3] >= 40) continue;
+    let end = 0;
+    stack[end++] = s; gap[s] = 1;
+    for (let at = 0; at < end; at++) {
+      const p = stack[at], x = p % W;
+      for (const q of [x ? p - 1 : -1, x < W - 1 ? p + 1 : -1, p - W, p + W]) if (q >= 0 && q < N && !gap[q] && px[q * 4 + 3] < 40) { gap[q] = 1; stack[end++] = q; }
+    }
+    if (end < N * 0.002) for (let k = 0; k < end; k++) gap[stack[k]] = 2;
+  }
+  // Un negre a tocar, comptant que la vora pot tenir un fil clar de quan se li va treure el fons.
+  const blackBy = (x: number, y: number) => {
+    for (let b = Math.max(0, y - 2); b <= Math.min(H - 1, y + 2); b++) for (let a = Math.max(0, x - 2); a <= Math.min(W - 1, x + 2); a++) {
+      const q = b * W + a;
+      if (grey(q) && LUM(px, q * 4) < 0.3) return true;
+    }
+    return false;
+  };
+  // Cada taca sense color (negre, gris o blanc que es toquen) es mira sencera.
+  for (let s = 0; s < N; s++) {
+    if (part[s] || !grey(s)) continue;
+    const id = turn.length;
+    let top = 0, size = 0, black = 0, deep = 0, pale = 0, edge = 0, lost = 0, l0 = W, r0 = 0, t0 = H, b0 = 0;
+    stack[top++] = s; part[s] = id;
+    while (top) {
+      const p = stack[--top], x = p % W, y = (p - x) / W, l = LUM(px, p * 4);
+      let open = false;
+      size++; l0 = Math.min(l0, x); r0 = Math.max(r0, x); t0 = Math.min(t0, y); b0 = Math.max(b0, y);
+      if (l < 0.15) deep++;
+      if (l < 0.3) black++; else if (l > 0.6) pale++;
+      for (const q of [x ? p - 1 : -1, x < W - 1 ? p + 1 : -1, p - W, p + W]) {
+        if (q < 0 || q >= N) continue;
+        if (gap[q] === 1) open = true;
+        else if (!part[q] && grey(q)) { part[q] = id; stack[top++] = q; }
+      }
+      if (open) { edge++; if (blackBy(x, y)) lost++; }
+    }
+    // Es gira si el que toca el buit és negre, tret que ja es llegeixi: amb prou blanc a dins,
+    // o una placa negra que fa de fons a la resta del logo. I si és ple de mitjos tons, és
+    // una foto i no un dibuix: tal com és.
+    const box = (r0 - l0 + 1) * (b0 - t0 + 1), plate = box > whole * 0.6 && black > box * 0.5 && solid - size > whole * 0.04;
+    turn.push(edge > 0 && lost > edge * 0.6 && pale < size * 0.35 && deep > size * 0.4 && !plate);
+  }
+  if (!turn.includes(true)) return false;
+  const was = px.slice();
+  for (let p = 0; p < N; p++) {
+    const i = p * 4;
+    if (turn[part[p]]) { const v = Math.round(255 * Math.pow(Math.max(0, 1 - LUM(was, i)), 0.6)); px[i] = px[i + 1] = px[i + 2] = v; continue; }
+    if (part[p] || px[i + 3] < 40) continue;
+    // La vora suau entre el negre i un color: la part de negre que hi ha barrejada, també en blanc.
+    let near = false, most = 0;
+    const x = p % W, y = (p - x) / W;
+    for (let b = Math.max(0, y - 2); b <= Math.min(H - 1, y + 2); b++) for (let a = Math.max(0, x - 2); a <= Math.min(W - 1, x + 2); a++) {
+      const q = b * W + a;
+      if (turn[part[q]]) near = true;
+      else if (was[q * 4 + 3] >= 40) most = Math.max(most, was[q * 4], was[q * 4 + 1], was[q * 4 + 2]);
+    }
+    if (!near || !most) continue;
+    const k = 255 * (1 - Math.max(was[i], was[i + 1], was[i + 2]) / most);
+    for (let n = 0; n < 3; n++) px[i + n] = was[i + n] + k;
+  }
+  return true;
+}
