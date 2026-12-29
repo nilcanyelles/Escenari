@@ -1,0 +1,160 @@
+"use client";
+
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import Icon, { type IconName } from "@/components/Icon";
+import BandLogo from "@/components/BandLogo";
+import Sheet, { useDragToClose } from "@/components/Sheet";
+import VerifiedTick from "@/components/VerifiedTick";
+import { InstrumentsSheet } from "@/components/InstrumentPicker";
+import ProfileEditor from "@/app/p/[token]/ProfileEditor";
+import ProfileShareModal from "@/app/p/[token]/ProfileShareModal";
+import { updateBandInstrumentsAction } from "@/app/p/profile-actions";
+import { chooseBand } from "@/lib/band-cookie";
+import { CrewRoleSvg, crewRoleIconKey } from "@/lib/crewRoles";
+import type { CardGroup, PersonCardData } from "@/lib/person-card";
+import { waNumber } from "@/lib/phone";
+import { socialLink } from "@/lib/social-links";
+import { bandColor, instrumentIconFor } from "@/lib/tags";
+
+// La fitxa d'una persona, com un cartell: la foto, el nom, què fa, com contactar-hi, les
+// xifres i els grups, tot d'un cop d'ull. La mateixa al teu perfil, des d'Equip i als enllaços /p/….
+
+const one = (n: number, un: string, molts: string) => (n === 1 ? un : molts);
+const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+const colors = (g: { id: string; color1: string; color2: string }) =>
+  ({ "--c1": g.color1 || bandColor(g.id).color, "--c2": g.color2 || bandColor(g.id + "x").color }) as CSSProperties;
+
+function Chip({ name, crew }: { name: string; crew?: boolean }) {
+  return <span className="per-chip">{crew ? <CrewRoleSvg icon={crewRoleIconKey(name)} size={17} /> : <img src={instrumentIconFor(name)} alt="" />}{name}</span>;
+}
+const Face = ({ g }: { g: CardGroup }) => g.logo ? <BandLogo className="per-logo" src={g.logo} alt="" /> : <span className="per-logo none" style={colors(g)} aria-hidden="true">{initials(g.name)}</span>;
+
+function Figures({ list }: { list: [number | string | null, string, boolean?][] }) {
+  const some = list.filter(([n]) => n);
+  return some.length ? <div className="per-nums">{some.map(([n, label, big]) => <div key={label} className={big ? "big" : undefined}><b>{n}</b>{label}</div>)}</div> : null;
+}
+
+/** «here»: el grup des d'on s'obre, que surt ressaltat. «onClose»: si es pot tancar. «loading»: encara n'arriba la resta. */
+export default function PersonCard({ card: c, here, loading, onClose, onChanged }: { card: PersonCardData; here?: string; loading?: boolean; onClose?: () => void; onChanged: () => void }) {
+  const router = useRouter();
+  const [groupId, setGroupId] = useState(""), [sheet, setSheet] = useState<"" | "bio" | "edit" | "share">("");
+  const group = c.groups.find((g) => g.id === groupId);
+  const [plays, setPlays] = useState<{ g: CardGroup; list: string[] } | null>(null);
+  const root = useDragToClose(onClose), detail = useRef<HTMLDivElement>(null), bio = useRef<HTMLSpanElement>(null);
+
+  const keys = useRef<() => boolean>(() => false);
+  keys.current = () => {
+    if (sheet || plays || document.querySelector(".te-scrim, .modal-overlay")) return false;
+    if (group) setGroupId(""); else if (onClose) onClose(); else return false;
+    return true;
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && keys.current()) e.stopPropagation(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  useEffect(() => { if (groupId) detail.current?.scrollIntoView({ block: "nearest" }); }, [groupId]);
+
+  // La bio només es pot obrir si no hi cap sencera.
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    const el = bio.current;
+    if (!el) return;
+    const look = () => setLong(el.scrollHeight > el.clientHeight + 1);
+    look();
+    const ro = new ResizeObserver(look);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [c.bio, groupId]);
+
+  async function savePlays() {
+    const p = plays!;
+    setPlays(null);
+    if (!p.list.length || p.list.join("\n") === p.g.instruments.join("\n")) return;
+    const res = await updateBandInstrumentsAction(c.token, p.g.id, p.list).catch(() => ({ ok: false, error: "No s'ha pogut desar. Torna-ho a provar." }));
+    if (!res.ok) alert(res.error);
+    onChanged();
+  }
+  function openGroup(g: CardGroup) {
+    chooseBand(g.id);
+    router.push(g.open!);
+    router.refresh();
+  }
+
+  const wa = waNumber(c.phone), ig = c.ig && socialLink("instagram", c.ig);
+  const reach = ([
+    c.phone && ["phone", "Truca", c.phone, `tel:${c.phone.replace(/\s/g, "")}`],
+    wa && ["whatsapp", "WhatsApp", c.phone, `https://wa.me/${wa}`],
+    c.email && ["mail", "Correu", c.email, `mailto:${c.email}`],
+    ig && ["instagram", "Instagram", "@" + c.ig.replace(/^@/, ""), ig],
+  ].filter(Boolean)) as [IconName, string, string, string][];
+  const look = c.groups[0] ? colors(c.groups[0]) : colors({ id: c.token || c.name, color1: "", color2: "" });
+  const first = c.does.find((d) => !d.crew), k = c.groups.length, long_name = c.name.length > 24;
+  const photo = c.photo && `/api/file/${c.photo}`;
+
+  return (
+    <section ref={root} className={"per" + (group ? " open" : "")} style={look} role={onClose ? "dialog" : undefined} aria-label={`Perfil de ${c.name}`} tabIndex={-1}>
+      <div className="per-photo"><div className="per-sq">
+        {photo ? <img src={photo} alt="" /> : <div className="per-none">{first ? <img src={instrumentIconFor(first.name)} alt="" /> : <b>{initials(c.name)}</b>}</div>}
+      </div></div>
+      <div className="per-top">
+        {onClose && <button type="button" className="per-round close" aria-label="Tanca" title="Tanca" onClick={onClose}><Icon name="x" /></button>}
+        <span />
+        {c.share && <button type="button" className="per-round" aria-label="Comparteix" title="Comparteix" data-help="perfil-comparteix" onClick={() => setSheet("share")}><Icon name="share" /></button>}
+        {c.full && c.edits && <button type="button" className="per-round" aria-label="Edita el perfil" title="Edita el perfil" data-help="perfil-editar" onClick={() => setSheet("edit")}><Icon name="pencil" /></button>}
+      </div>
+
+      <div className="per-info">
+        <div className={"per-name" + (long_name ? " long" : "")}>
+          <h1>{c.name}{c.mine && " (tu)"}{c.linked && <VerifiedTick />}</h1>
+          {c.username && <p>@{c.username}</p>}
+        </div>
+        {c.does.length > 0 && <div className="per-row">{c.does.map((d) => <Chip key={d.name + d.crew} {...d} />)}</div>}
+        {reach.length > 0 && (
+          <div className="per-row">
+            {reach.map(([icon, label, what, href]) => <a key={icon} className="per-reach" href={href} title={`${label}: ${what}`} aria-label={`${label}: ${what}`} {...(href.startsWith("http") ? { target: "_blank", rel: "noreferrer" } : {})}><Icon name={icon} /></a>)}
+          </div>
+        )}
+        {c.done || c.rehearsals ? (
+          <Figures list={[[c.done, one(c.done, "bolo fet", "bolos fets"), true], [c.rehearsals, one(c.rehearsals, "assaig fet", "assajos fets")], [c.since, "primer bolo"]]} />
+        ) : k > 0 && !loading && <p className="per-yet">Encara no {c.mine ? "has" : "ha"} fet cap bolo.</p>}
+
+        {c.mine && !k && !loading && <Link className="per-join" href="/els-meus-grups"><Icon name="users" /><b>Uneix-te a un grup o crea&apos;n un</b><Icon name="next" /></Link>}
+        {k > 0 && (
+          <div className={"per-groups" + (group ? " mini" : k === 1 ? " one" : k > 3 ? " many" : "")} style={{ "--k": k === 1 ? 1 : k > 3 ? 4 : 3, "--kd": k > 4 ? 4 : k } as CSSProperties}>
+            {c.groups.map((g) => (
+              <button key={g.id} type="button" className={"per-group" + (g.id === here ? " here" : "") + (g === group ? " on" : "")} aria-expanded={g === group}
+                aria-label={`${g.name}: ${g.done ? `${g.done} ${one(g.done, "bolo fet", "bolos fets")}` : "cap bolo encara"}${g.hidden ? " (amagat als altres)" : ""}`} title={g.name} onClick={() => setGroupId(g === group ? "" : g.id)}>
+                <Face g={g} /><b>{g.name}</b><small>{g.done ? `${g.done} ${one(g.done, "bolo", "bolos")}` : "Cap bolo encara"}</small>
+                {g.hidden && <Icon name="lock" className="per-lock" />}
+              </button>
+            ))}
+          </div>
+        )}
+        {group && (
+          <div className="per-detail" ref={detail}>
+            <div className="per-detail-head">
+              <h2>{group.name}</h2>
+              {c.editsGroups && group.plays && <button type="button" className="per-small" aria-label={`Canvia què hi ${c.mine ? "toques" : "toca"}`} title={`Canvia què hi ${c.mine ? "toques" : "toca"}`} onClick={() => setPlays({ g: group, list: group.instruments })}><Icon name="pencil" /></button>}
+              <button type="button" className="per-small" aria-label="Tanca el grup" title="Tanca el grup" onClick={() => setGroupId("")}><Icon name="x" /></button>
+            </div>
+            {group.instruments.length + group.crew.length > 0 && <div className="per-row">{group.instruments.map((x) => <Chip key={x} name={x} />)}{group.crew.map((x) => <Chip key={"c" + x} name={x} crew />)}</div>}
+            {group.done || group.rehearsals || group.upcoming
+              ? <Figures list={[[group.done, one(group.done, "bolo fet", "bolos fets")], [group.rehearsals, one(group.rehearsals, "assaig fet", "assajos fets")], [group.upcoming, one(group.upcoming, "bolo a la vista", "bolos a la vista")]]} />
+              : <p className="per-yet">Encara no hi {c.mine ? "has" : "ha"} fet cap bolo.</p>}
+            {group.hidden && <p className="per-note"><Icon name="lock" /><span>Amagat: només el {c.mine ? "veus tu" : "veu la persona"} i qui porta l&apos;agència</span></p>}
+            {group.open && <div className="per-row"><button type="button" className="per-btn" onClick={() => openGroup(group)}>Obre el grup<Icon name="next" /></button></div>}
+          </div>
+        )}
+        {c.bio && !group && <button type="button" className="per-bio" disabled={!long} aria-label={long ? "Llegeix la bio sencera" : undefined} onClick={() => setSheet("bio")}><span ref={bio}>{c.bio}</span></button>}
+      </div>
+
+      {sheet === "bio" && <Sheet alone title={c.name} onClose={() => setSheet("")}><p className="per-bio-all">{c.bio}</p></Sheet>}
+      {plays && <InstrumentsSheet title={`Què ${c.mine ? "toques" : "toca"} a ${plays.g.name}`} value={plays.list} onChange={(list) => setPlays({ ...plays, list })} onClose={savePlays} />}
+      {sheet === "edit" && c.full && <ProfileEditor card={c} onSaved={onChanged} onClose={() => setSheet("")} />}
+      {sheet === "share" && c.share && <ProfileShareModal card={c} onClose={() => setSheet("")} />}
+    </section>
+  );
+}

@@ -131,7 +131,7 @@ export async function createGroupAction(input: CreateGroupInput, self?: { instru
     workspaceId: p.workspaceId,
     creatorName: p.name,
     input,
-    self: self ? { clerkUserId: p.clerkUserId, name: p.name, email: p.email, instruments: (self.instruments || []).filter(Boolean) } : null,
+    self: self ? { clerkUserId: p.clerkUserId, name: p.name, email: p.email, phone: p.phone, instruments: (self.instruments || []).filter(Boolean) } : null,
   });
   // Qui només veu els grups assignats ha de veure el que acaba de crear.
   if (!p.viewAllGroups) {

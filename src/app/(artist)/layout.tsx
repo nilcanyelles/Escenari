@@ -17,7 +17,7 @@ export default async function ArtistGroupLayout({ children, modal }: { children:
   const current = currentGroup(groups, chosen);
   return (
     <AppShell
-      user={{ name: profile.name, roleLabel: profile.role === "manager" ? "Músic · Gestió" : "Músic", photoUrl: photo ? `/api/file/${photo}` : "" }}
+      user={{ name: profile.name, roleLabel: profile.role === "manager" ? "Músic · Gestió" : "Músic", photoUrl: photo || profile.photoFileId ? `/api/file/${photo || profile.photoFileId}` : "" }}
       groups={groups} current={current} all={allArea(profile)} area="artist"
       access={{ view: "artist", owner: false, createGroups: false }}
     >

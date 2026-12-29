@@ -1,228 +1,78 @@
 "use client";
 
-import Icon from "@/components/Icon";
 import { useEffect, useRef, useState } from "react";
-import type { PersonProfileData } from "@/lib/person-profile";
+import { fitLogo } from "@/components/BandLogo";
+import Icon from "@/components/Icon";
+import Sheet from "@/components/Sheet";
+import { CrewRoleSvg, crewRoleIconKey } from "@/lib/crewRoles";
+import type { PersonCardData } from "@/lib/person-card";
+import { drawShareCard, SHARE_H, SHARE_W } from "@/lib/share-card";
+import { bandColor, instrumentIconFor } from "@/lib/tags";
 
-// Targeta compartible del músic (1080×1920, optimitzada per a story
-// d'Instagram): foto, nom, @, instruments, grups i concerts + escenari.app.
-// Sense calendari: només la identitat.
+const image = (src: string) => new Promise<HTMLImageElement | undefined>((done) => {
+  if (!src) return done(undefined);
+  const i = new Image();
+  i.onload = () => done(i); i.onerror = () => done(undefined);
+  i.src = src;
+});
+const colors = (g: { id: string; color1: string; color2: string }): [string, string] => [g.color1 || bandColor(g.id).color, g.color2 || bandColor(g.id + "x").color];
 
-const W = 1080;
-const H = 1920;
-
-function roundRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
-
-export default function ProfileShareModal({ data, photoUrl, onClose }: {
-  data: PersonProfileData;
-  photoUrl: string;
-  onClose: () => void;
-}) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState(false);
+// La imatge del perfil, amb la mateixa composició que la fitxa, i l'enllaç. Només amb el que
+// també veu algú de fora.
+export default function ProfileShareModal({ card, onClose }: { card: PersonCardData; onClose: () => void }) {
+  const canvas = useRef<HTMLCanvasElement>(null), icons = useRef<HTMLDivElement>(null);
+  const [file, setFile] = useState<File | null>(null), [failed, setFailed] = useState(false), [said, setSaid] = useState("");
+  const shared = card.share!;
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    let here = true;
+    (async () => {
+      const crew = [...icons.current!.querySelectorAll("svg")].map((s) => "data:image/svg+xml," + encodeURIComponent(new XMLSerializer().serializeToString(s).replaceAll("currentColor", "#fff")));
+      let n = 0;
+      const first = shared.does.find((d) => !d.crew);
+      const [photo, art, does, logos, mark] = await Promise.all([
+        image(card.photo && `/api/file/${card.photo}`), image(first ? instrumentIconFor(first.name) : ""),
+        Promise.all(shared.does.map((d) => image(d.crew ? crew[n++] : instrumentIconFor(d.name)))),
+        Promise.all(shared.groups.map(async (g) => image((await fitLogo(g.logo, true)) || g.logo))), image("/logo-mark.png"),
+        document.fonts.load('700 40px "Space Grotesk"'), document.fonts.load("600 40px Inter"), document.fonts.load("500 40px Inter"),
+      ]);
+      const el = canvas.current, c = el?.getContext("2d");
+      if (!here || !el || !c) return;
+      const list = shared.groups.map(colors), [color1, color2] = list[0] || colors({ id: card.token, color1: "", color2: "" });
+      drawShareCard(c, { name: card.name, username: card.username, card: shared, color1, color2, groupColors: list }, { photo, art, does, logos, mark });
+      const slug = card.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+      el.toBlob((b) => { if (here) { if (b) setFile(new File([b], `escenari-${slug}.png`, { type: "image/png" })); else setFailed(true); } }, "image/png");
+    })().catch(() => here && setFailed(true));
+    return () => { here = false; };
+    // La imatge es fa un sol cop, en obrir la finestra.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-    const accent = data.bands[0]?.color1 || data.crewRoles[0]?.color1 || "#8b7bff";
-
-    // Grups on hi ets músic i grups on hi ets crew, junts (sense repetir-ne
-    // cap si en resulta que ets totes dues coses del mateix grup).
-    const groupsById = new Map<string, { id: string; name: string; color1: string }>();
-    data.bands.forEach((b) => groupsById.set(b.id, { id: b.id, name: b.name, color1: b.color1 }));
-    data.crewRoles.forEach((c) => {
-      if (!groupsById.has(c.bandId)) groupsById.set(c.bandId, { id: c.bandId, name: c.bandName, color1: c.color1 });
-    });
-    const allGroups = Array.from(groupsById.values());
-
-    const draw = (photo: HTMLImageElement | null) => {
-      // Fons
-      const bg = ctx.createLinearGradient(0, 0, W, H);
-      bg.addColorStop(0, "#0c0a15");
-      bg.addColorStop(1, "#120f20");
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, W, H);
-      const halo = ctx.createRadialGradient(W / 2, 460, 80, W / 2, 460, 900);
-      halo.addColorStop(0, accent + "55");
-      halo.addColorStop(1, "transparent");
-      ctx.fillStyle = halo;
-      ctx.fillRect(0, 0, W, H);
-
-      // Marca
-      ctx.fillStyle = "rgba(255,255,255,0.9)";
-      ctx.font = "700 40px 'Space Grotesk', sans-serif";
-      ctx.textAlign = "center";
-      ctx.letterSpacing = "14px";
-      ctx.fillText("ESCENARI", W / 2, 120);
-      ctx.letterSpacing = "0px";
-
-      // Foto (quadrada arrodonida)
-      const ps = 560;
-      const px = (W - ps) / 2;
-      const py = 190;
-      ctx.save();
-      roundRectPath(ctx, px, py, ps, ps, 44);
-      ctx.clip();
-      if (photo) {
-        const side = Math.min(photo.width, photo.height);
-        ctx.drawImage(photo, (photo.width - side) / 2, (photo.height - side) / 2, side, side, px, py, ps, ps);
-      } else {
-        ctx.fillStyle = accent;
-        ctx.fillRect(px, py, ps, ps);
-      }
-      ctx.restore();
-      ctx.save();
-      roundRectPath(ctx, px, py, ps, ps, 44);
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 6;
-      ctx.stroke();
-      ctx.restore();
-
-      // Nom i @
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "700 76px 'Space Grotesk', sans-serif";
-      ctx.fillText(data.name, W / 2, py + ps + 110);
-      if (data.igHandle) {
-        ctx.fillStyle = accent;
-        ctx.font = "600 40px Inter, sans-serif";
-        ctx.fillText("@" + data.igHandle, W / 2, py + ps + 168);
-      }
-
-      // Instruments
-      let y = py + ps + (data.igHandle ? 250 : 200);
-      if (data.instruments.length) {
-        ctx.fillStyle = "rgba(255,255,255,0.45)";
-        ctx.font = "600 26px Inter, sans-serif";
-        ctx.letterSpacing = "6px";
-        ctx.fillText("INSTRUMENTS", W / 2, y);
-        ctx.letterSpacing = "0px";
-        ctx.fillStyle = "rgba(255,255,255,0.9)";
-        ctx.font = "500 40px Inter, sans-serif";
-        ctx.fillText(data.instruments.slice(0, 4).join("  ·  "), W / 2, y + 58);
-        y += 150;
-      }
-
-      // Grups (músic i/o crew)
-      if (allGroups.length) {
-        ctx.fillStyle = "rgba(255,255,255,0.45)";
-        ctx.font = "600 26px Inter, sans-serif";
-        ctx.letterSpacing = "6px";
-        ctx.fillText("GRUPS", W / 2, y);
-        ctx.letterSpacing = "0px";
-        allGroups.slice(0, 4).forEach((b, i) => {
-          const by = y + 60 + i * 62;
-          ctx.fillStyle = b.color1 || accent;
-          ctx.beginPath();
-          ctx.arc(W / 2 - ctx.measureText(b.name).width / 2 - 120, by - 12, 10, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = "rgba(255,255,255,0.92)";
-          ctx.font = "600 42px Inter, sans-serif";
-          ctx.fillText(b.name, W / 2, by);
-        });
-        y += 60 + Math.min(allGroups.length, 4) * 62 + 60;
-      }
-
-      // Concerts
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "700 120px 'Space Grotesk', sans-serif";
-      ctx.fillText(String(data.totalConcerts), W / 2, y + 90);
-      ctx.fillStyle = "rgba(255,255,255,0.55)";
-      ctx.font = "500 36px Inter, sans-serif";
-      ctx.fillText("concerts en directe", W / 2, y + 145);
-
-      // Peu
-      ctx.fillStyle = accent;
-      ctx.font = "700 40px Inter, sans-serif";
-      ctx.fillText("escenari.app", W / 2, H - 90);
-      ctx.fillStyle = "rgba(255,255,255,0.35)";
-      ctx.font = "400 26px Inter, sans-serif";
-      ctx.fillText("el perfil complet, al meu enllaç", W / 2, H - 48);
-    };
-
-    const img = new Image();
-    img.onload = () => draw(img);
-    img.onerror = () => draw(null);
-    img.src = photoUrl;
-  }, [data, photoUrl]);
-
-  async function toBlob(): Promise<Blob | null> {
-    return new Promise((resolve) => {
-      const c = canvasRef.current;
-      if (!c) return resolve(null);
-      c.toBlob((b) => resolve(b), "image/png");
-    });
+  function tell(what: string) { setSaid(what); window.setTimeout(() => setSaid((s) => (s === what ? "" : s)), 2000); }
+  function save() {
+    const url = URL.createObjectURL(file!), a = document.createElement("a");
+    a.href = url; a.download = file!.name; a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+    tell("Imatge desada");
   }
-
-  async function handleDownload() {
-    setBusy(true);
-    const blob = await toBlob();
-    if (blob) {
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `escenari-${data.name.toLowerCase().replace(/\s+/g, "-")}.png`;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-    setBusy(false);
+  async function copy() {
+    try { await navigator.clipboard.writeText(`${window.location.origin}/p/${card.token}`); tell("Enllaç copiat"); }
+    catch { tell("No s'ha pogut copiar"); }
   }
-
-  async function handleShare() {
-    setBusy(true);
-    const blob = await toBlob();
-    if (blob) {
-      const file = new File([blob], "escenari-perfil.png", { type: "image/png" });
-      if (navigator.share && navigator.canShare?.({ files: [file] })) {
-        try { await navigator.share({ files: [file] }); } catch { /* cancel·lat */ }
-      } else {
-        await handleDownload();
-      }
-    }
-    setBusy(false);
-  }
+  const canShare = !!file && !!navigator.canShare?.({ files: [file] });
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal share-month-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-head">
-          <div className="modal-title">Comparteix el perfil</div>
-          <button className="cf-head-close" onClick={onClose}>✕</button>
+    <Sheet alone title="Comparteix" onClose={onClose}>
+      <div className="psh">
+        <canvas ref={canvas} width={SHARE_W} height={SHARE_H} role="img" aria-label={`Imatge del perfil de ${card.name}`} />
+        <div className="per-row">
+          {canShare && <button type="button" className="per-reach" aria-label="Comparteix la imatge" title="Comparteix la imatge" onClick={() => navigator.share({ files: [file!] }).catch(() => {})}><Icon name="share" /></button>}
+          <button type="button" className="per-reach" disabled={!file} aria-label="Desa la imatge" title="Desa la imatge" onClick={save}><Icon name="download" /></button>
+          <button type="button" className="per-reach" aria-label="Copia l'enllaç" title="Copia l'enllaç" onClick={copy}><Icon name={said === "Enllaç copiat" ? "check" : "link"} /></button>
         </div>
-        <div className="share-month-body">
-          <div className="share-month-preview-wrap">
-            <canvas ref={canvasRef} width={W} height={H} className="share-month-canvas" />
-          </div>
-          <div className="share-month-controls">
-            <div className="t-dim" style={{ fontSize: 13 }}>
-              1080×1920 — a punt per a la story d&apos;Instagram: foto, @, instruments, grups i concerts, amb l&apos;enllaç d&apos;escenari.app.
-            </div>
-            <div className="share-month-actions">
-              <button type="button" className="btn-outline" disabled={busy} onClick={handleDownload}>Descarrega PNG</button>
-              <button type="button" className="btn-save" disabled={busy} onClick={handleShare}>Comparteix</button>
-            </div>
-            <button
-              type="button" className="link-btn" style={{ alignSelf: "flex-start", fontSize: 12.5 }}
-              onClick={async () => {
-                await navigator.clipboard.writeText(window.location.href);
-                setCopied(true);
-                window.setTimeout(() => setCopied(false), 1600);
-              }}
-            ><Icon name="link" /> {copied ? "Enllaç copiat ✓" : "Copia també l'enllaç de la pàgina"}</button>
-          </div>
-        </div>
+        <p role="status">{said || (failed ? "No s'ha pogut fer la imatge, però pots copiar l'enllaç." : <><Icon name="eye" />Només el que veu algú de fora</>)}</p>
+        <div ref={icons} hidden>{shared.does.filter((d) => d.crew).map((d) => <span key={d.name}><CrewRoleSvg icon={crewRoleIconKey(d.name)} size={80} /></span>)}</div>
       </div>
-    </div>
+    </Sheet>
   );
 }

@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { db } from "./db";
 import { bandInviteUrl } from "./agency";
 import { sendEmail, emailConfigured } from "./email";
-import { getOrCreatePersonProfile } from "./person-profile";
+import { linkPersonProfile } from "./person-profile";
 import type { Person } from "./types";
 
 // Alta d'un grup amb el seu equip, compartida entre l'agència (Configuració)
@@ -33,7 +33,7 @@ export type CreateGroupResult = {
   invites: { name: string; email: string; url: string; asCrew: boolean }[];
 };
 
-export type SelfMember = { clerkUserId: string; name: string; email: string; instruments: string[] };
+export type SelfMember = { clerkUserId: string; name: string; email: string; phone?: string; instruments: string[] };
 
 // Sense caràcters ambigus (0/O, 1/I/L).
 const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -66,7 +66,7 @@ export async function createBandWithPeople(opts: {
   const members: Person[] = [];
   if (self) {
     // Qui crea el grup hi mana: admin del grup des del primer moment.
-    members.push({ name: self.name.trim(), role: self.instruments.join(", "), instruments: self.instruments, email: self.email || undefined, perms: { admin: true } });
+    members.push({ name: self.name.trim(), role: self.instruments.join(", "), instruments: self.instruments, email: self.email || undefined, phone: self.phone || undefined, perms: { admin: true } });
   }
   people.filter((x) => x.kind === "musician").forEach((x) => {
     members.push({ name: x.name, role: x.instruments.join(", "), instruments: x.instruments, email: x.email || undefined });
@@ -96,8 +96,7 @@ export async function createBandWithPeople(opts: {
        on conflict (band_id, clerk_user_id) do update set member_name = excluded.member_name`,
       [bandId, self.clerkUserId, self.name.trim()]
     );
-    const token = await getOrCreatePersonProfile(workspaceId, self.name.trim());
-    await pool.query("update person_profiles set clerk_user_id=$1 where id=$2 and clerk_user_id is null", [self.clerkUserId, token]);
+    await linkPersonProfile(workspaceId, self.name.trim(), self.clerkUserId);
   }
 
   const invites: CreateGroupResult["invites"] = [];

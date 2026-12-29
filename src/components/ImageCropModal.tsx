@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 // ampliar amb el control lliscant) dins d'un marc amb la proporció triada
 // — el que es veu dins el marc és exactament el que es desarà. S'exporta
 // en PNG per conservar la transparència dels logos.
-export default function ImageCropModal({ file, aspect, circular = false, title = "Retalla la imatge", onCancel, onDone }: {
+export default function ImageCropModal({ file, aspect, circular = false, photo = false, title = "Retalla la imatge", onCancel, onDone }: {
   file: File;
   aspect: number; // amplada / alçada
   // Marc rodó (foto de perfil) en comptes de rectangular (logo, portada…) —
@@ -14,6 +14,8 @@ export default function ImageCropModal({ file, aspect, circular = false, title =
   // surt és igualment un quadrat/rectangle (com sempre s'ha mostrat una
   // foto de perfil: arrodonida per CSS allà on es fa servir).
   circular?: boolean;
+  // Una foto de perfil: surt en JPEG i més petita, i qui l'obre la desa després.
+  photo?: boolean;
   title?: string;
   onCancel: () => void;
   onDone: (blob: Blob) => void;
@@ -22,9 +24,9 @@ export default function ImageCropModal({ file, aspect, circular = false, title =
   const [nat, setNat] = useState<{ w: number; h: number } | null>(null);
   const [zoom, setZoom] = useState(1);
   const [off, setOff] = useState({ x: 0, y: 0 });
-  const [busy, setBusy] = useState(false);
-  // Amplada del marc: el que hi càpiga a la pantalla, fins a 460px.
-  const [W] = useState(() => (typeof window !== "undefined" ? Math.min(460, window.innerWidth - 90) : 460));
+  const [busy, setBusy] = useState(false), [bad, setBad] = useState(false);
+  // Amplada del marc: el que hi càpiga a la pantalla (també d'alt), fins a 460px.
+  const [W] = useState(() => (typeof window !== "undefined" ? Math.round(Math.min(460, window.innerWidth - 90, Math.max(180, window.innerHeight - 320) * aspect)) : 460));
   const H = Math.round(W / aspect);
   const imgRef = useRef<HTMLImageElement | null>(null);
   const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
@@ -75,15 +77,16 @@ export default function ImageCropModal({ file, aspect, circular = false, title =
     if (!img || !nat) return;
     setBusy(true);
     const sx = -off.x / s, sy = -off.y / s, sw = W / s, sh = H / s;
-    const outW = Math.max(1, Math.min(1400, Math.round(sw)));
+    const outW = Math.max(1, Math.min(photo ? 900 : 1400, Math.round(sw)));
     const outH = Math.max(1, Math.round(outW / aspect));
     const canvas = document.createElement("canvas");
     canvas.width = outW;
     canvas.height = outH;
     const ctx = canvas.getContext("2d");
     if (!ctx) { setBusy(false); return; }
+    if (photo) { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, outW, outH); }
     ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
-    canvas.toBlob((b) => { setBusy(false); if (b) onDone(b); }, "image/png");
+    canvas.toBlob((b) => { setBusy(false); if (b) onDone(b); }, photo ? "image/jpeg" : "image/png", 0.9);
   }
 
   return (
@@ -94,14 +97,14 @@ export default function ImageCropModal({ file, aspect, circular = false, title =
           <button className="cf-head-close" title="Tancar" aria-label="Tancar" onClick={onCancel}>✕</button>
         </div>
         <div className="modal-form">
-          <div className="t-dim" style={{ fontSize: 12.5 }}>Arrossega la imatge per triar què es veu; amplia-la amb el control de sota.</div>
+          <div className="t-dim" style={{ fontSize: 12.5 }}>{bad ? "Aquesta imatge no es pot obrir. Prova-ho amb una altra." : "Arrossega la imatge per triar què es veu; amplia-la amb el control de sota."}</div>
           <div
-            className={"crop-frame" + (circular ? " crop-frame-circle" : "")} style={{ width: W, height: H }}
+            className={"crop-frame" + (circular ? " crop-frame-circle" : photo ? " crop-frame-photo" : "")} style={{ width: W, height: H }}
             onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
           >
             {url && (
               <img
-                ref={imgRef} src={url} alt="" draggable={false} onLoad={onLoaded}
+                ref={imgRef} src={url} alt="" draggable={false} onLoad={onLoaded} onError={() => setBad(true)}
                 style={{ position: "absolute", left: off.x, top: off.y, width: dw, height: dh, maxWidth: "none" }}
               />
             )}
@@ -112,7 +115,7 @@ export default function ImageCropModal({ file, aspect, circular = false, title =
           </label>
           <div className="modal-actions" style={{ justifyContent: "flex-end" }}>
             <button type="button" className="btn-outline" disabled={busy} onClick={onCancel}>Cancel·la</button>
-            <button type="button" className="btn-save" disabled={busy || !nat} onClick={done}>{busy ? "Retallant…" : "Retalla i puja"}</button>
+            <button type="button" className="btn-save" disabled={busy || !nat} onClick={done}>{busy ? "Retallant…" : photo ? "Fes-la servir" : "Retalla i puja"}</button>
           </div>
         </div>
       </div>

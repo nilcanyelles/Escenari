@@ -191,7 +191,8 @@ export default function MemberProfileModal({
     if (!newName) { setEditName(name); return false; }
     if (!phoneValid || !emailValid) { setShowErrors(true); return false; }
     setSaving(true);
-    await updatePersonContactAction({ name, newName, phone, email });
+    const res = await updatePersonContactAction({ name, newName, phone, email });
+    if (!res.ok) { alert(res.error); setSaving(false); return false; }
     await updatePersonInstrumentsAction(newName, instruments);
     const roleUpdates = memberships.filter((m) => (roleEdits[membershipKey(m)] ?? m.role) !== m.role);
     const instrumentUpdates = memberships.filter((m) => {

@@ -1,7 +1,12 @@
 import { randomBytes } from "node:crypto";
 import { db } from "./db";
 import { normalize } from "./text";
-import { isConcertOver } from "./format";
+import { answerOf, gigStats, isDone, type GigEvent } from "./gig-stats";
+import { permsIn } from "./perms";
+import type { Person } from "./types";
+import { instrumentsFor, splitInstruments } from "./tags";
+import { mostDone } from "./callup";
+import { addDays, today } from "./format";
 
 export type ProfileBand = {
   id: string;
@@ -11,7 +16,6 @@ export type ProfileBand = {
   color2: string;
   instruments: string[];
   role: string;
-  perms?: Partial<import("./types").MemberPerms>;
 };
 
 // Càrrec dins l'equip tècnic d'un grup — una persona pot ser-hi músic,
@@ -23,7 +27,6 @@ export type ProfileCrewRole = {
   color1: string;
   color2: string;
   role: string;
-  perms?: Partial<import("./types").MemberPerms>;
 };
 
 export type ProfileConcert = {
@@ -56,16 +59,6 @@ export type ProfileSong = {
   hidden: boolean;
 };
 
-// Permisos de la persona a cada grup on és (músic o crew), per al gestor.
-export type ProfileBandPerms = {
-  bandId: string;
-  bandName: string;
-  logo: string;
-  color1: string;
-  roleText: string;
-  perms: Partial<import("./types").MemberPerms>;
-};
-
 // Bolos i assajos d'un grup. «A la vista» només per a la persona mateixa i qui porta l'agència.
 export type ProfileCounts = { done: number; rehearsals: number; upcoming?: number; rehearsalsUpcoming?: number };
 
@@ -86,13 +79,18 @@ export type PersonProfileData = {
   bands: ProfileBand[];        // només les visibles
   crewRoles: ProfileCrewRole[]; // càrrecs a l'equip tècnic (només els visibles)
   allBandIds: { id: string; name: string }[]; // totes (per a l'editor de visibilitat)
-  bandPerms: ProfileBandPerms[]; // tots els grups (per al gestor)
   instruments: string[];
   concerts: ProfileConcert[];  // dels grups visibles
   songs: ProfileSong[];        // totes les dels grups visibles (amb "hidden")
   counts: Record<string, ProfileCounts>; // per grup visible
   totalConcerts: number;
-  since: string | null;
+  since: string | null; // l'any del primer bolo que ha fet
+  // Al teu perfil hi ha els grups de totes les agències; el que es comparteix (la imatge i
+  // l'enllaç) és només el d'aquesta. Sense valor: tot és d'una sola agència.
+  share?: Pick<PersonProfileData, "bands" | "crewRoles" | "instruments" | "counts" | "totalConcerts" | "since">;
+  // Els grups amagats, amb les seves xifres a part: no se sumen als totals. Només per a la
+  // persona mateixa i qui porta l'agència.
+  hiddenGroups?: Pick<PersonProfileData, "bands" | "crewRoles" | "counts">;
   // Disponibilitat per a suplències: dies marcats pel músic i dies ocupats
   // per bolos (dia -> motiu; la pàgina el buida per a qui no l'ha de veure).
   availability: Record<string, boolean>;
@@ -187,6 +185,28 @@ export async function getOrCreatePersonProfile(workspaceId: string, personName: 
   return winner.id;
 }
 
+// La fitxa d'una persona amb compte en una agència, vinculada al compte. El primer cop, el que
+// hi falta (foto, bio, Instagram) hi arriba del que ja tenia: la fitxa d'una altra agència o el
+// que havia omplert abans de ser a cap grup. Null si aquell nom ja és d'un altre compte.
+export async function linkPersonProfile(workspaceId: string, name: string, clerkUserId: string): Promise<string | null> {
+  const pool = db();
+  const own = (await pool.query("select id from person_profiles where workspace_id=$1 and clerk_user_id=$2 order by (lower(person_name)=lower($3)) desc, created_at limit 1", [workspaceId, clerkUserId, name])).rows[0];
+  if (own) return own.id;
+  const token = await getOrCreatePersonProfile(workspaceId, name);
+  const { rowCount } = await pool.query("update person_profiles set clerk_user_id=$1 where id=$2 and clerk_user_id is null", [clerkUserId, token]);
+  if (!rowCount) return null;
+  await pool.query(
+    `update person_profiles t set
+       photo_file_id = coalesce(t.photo_file_id, s.photo_file_id),
+       bio = coalesce(nullif(t.bio, ''), s.bio, ''),
+       ig_handle = coalesce(nullif(t.ig_handle, ''), s.ig_handle, '')
+     from (select photo_file_id, bio, ig_handle, 0 as last, created_at from person_profiles where clerk_user_id=$1 and id<>$2 and (photo_file_id is not null or bio<>'' or ig_handle<>'')
+           union all select photo_file_id, bio, ig_handle, 1, null from profiles where clerk_user_id=$1
+           order by last, created_at limit 1) s
+     where t.id=$2`, [clerkUserId, token]);
+  return token;
+}
+
 // El gestor apareix automàticament com a "Mànager" a l'equip tècnic de tots
 // els grups del seu workspace (tret que ja hi sigui com a membre o crew, o
 // que algú l'hagi tret expressament — vegeu "manager_hidden" a
@@ -216,180 +236,155 @@ export async function ensureManagerCrew(workspaceId: string, manager: { clerkUse
   }
 }
 
-export async function getPersonProfileData(token: string): Promise<PersonProfileData | null> {
+type BandRow = { id: string; workspace_id: string; name: string; logo?: string; color1?: string; color2?: string; members?: Person[]; crew?: Person[]; backups?: Person[] };
+type LinkRow = { band_id: string; clerk_user_id: string; member_name: string };
+const named = (list: Person[] | undefined, name: string) => (list || []).find((m) => normalize(m.name) === normalize(name));
+
+// A quins grups és una persona i com s'hi diu. Amb compte, els que hi té vinculats; dins de
+// l'agència, també els que en porten el nom, si allà aquell nom no és d'un altre compte.
+export function bandsOf<B extends BandRow>(person: { name: string; clerkUserId: string | null }, bands: B[], links: LinkRow[]): { band: B; name: string }[] {
+  return bands.flatMap((band) => {
+    const here = links.filter((l) => l.band_id === band.id), mine = person.clerkUserId && here.find((l) => l.clerk_user_id === person.clerkUserId);
+    const taken = !mine && !!person.clerkUserId && here.some((l) => normalize(l.member_name) === normalize(person.name));
+    const name = mine ? mine.member_name : person.name;
+    return !taken && (named(band.members, name) || named(band.crew, name)) ? [{ band, name }] : [];
+  });
+}
+
+const EVENT = "id, date, time, city, venue, band_id, band_name, status, kind, attendance, convocatoria_excluded, invited";
+const asEvent = (c: { band_id: string; date: Date | string; time: string; kind: string; status: string; attendance: GigEvent["attendance"]; convocatoria_excluded?: GigEvent["excluded"]; invited?: string[] }): GigEvent => ({
+  bandId: c.band_id, date: toDateStr(c.date), time: c.time || "", kind: c.kind || "bolo", status: c.status,
+  attendance: c.attendance, excluded: c.convocatoria_excluded, invited: c.invited,
+});
+
+// Els bolos fets de tota la gent de l'agència, pel nom que tenen als grups. El mateix total
+// que surt al seu perfil: sense els grups que la persona ha amagat.
+export async function getGigsDone(workspaceId: string): Promise<Record<string, number>> {
+  const pool = db();
+  const [bands, links, profiles, gigs] = await Promise.all([
+    pool.query("select id, workspace_id, name, members, crew from bands where workspace_id=$1", [workspaceId]).then((r) => r.rows as BandRow[]),
+    pool.query("select bm.band_id, bm.clerk_user_id, bm.member_name from band_members bm join bands b on b.id = bm.band_id where b.workspace_id=$1", [workspaceId]).then((r) => r.rows as LinkRow[]),
+    pool.query("select person_name, clerk_user_id, hidden_bands from person_profiles where workspace_id=$1", [workspaceId]).then((r) => r.rows),
+    pool.query("select band_id, date, time, status, kind, attendance from concerts where workspace_id=$1 and kind='bolo' and status<>'cancel·lat' and date<=current_date + 1", [workspaceId]).then((r) => r.rows.map(asEvent)),
+  ]);
+  const done: Record<string, Record<string, number>> = {};
+  gigs.forEach((g) => new Set(Object.keys(g.attendance || {}).map(normalize)).forEach((k) => {
+    if (isDone(g, k)) (done[g.bandId] ||= {})[k] = (done[g.bandId][k] || 0) + 1;
+  }));
+  const out: Record<string, number> = {};
+  bands.forEach((b) => [...(b.members || []), ...(b.crew || [])].forEach((p) => {
+    if (out[p.name] !== undefined) return;
+    const row = profiles.find((r) => r.person_name.toLowerCase() === p.name.toLowerCase());
+    const clerkUserId = row?.clerk_user_id || links.find((l) => l.band_id === b.id && normalize(l.member_name) === normalize(p.name))?.clerk_user_id || null;
+    const hidden: string[] = (row || profiles.find((r) => clerkUserId && r.clerk_user_id === clerkUserId))?.hidden_bands || [];
+    out[p.name] = bandsOf({ name: p.name, clerkUserId }, bands, links).filter((x) => !hidden.includes(x.band.id))
+      .reduce((n, x) => n + (done[x.band.id]?.[normalize(x.name)] || 0), 0);
+  }));
+  return out;
+}
+
+// «viewerId»: el compte de qui mira. Si és la persona mateixa, hi entren els grups de totes
+// les agències on és, units pel compte; per a la resta, només els d'aquesta agència.
+export async function getPersonProfileData(token: string, viewerId?: string | null): Promise<PersonProfileData | null> {
   const pool = db();
   const row = (await pool.query("select * from person_profiles where id=$1", [token])).rows[0];
   if (!row) return null;
-
-  const nameKey = normalize(row.person_name);
-  const hiddenBands: string[] = row.hidden_bands || [];
+  const account: string | null = row.clerk_user_id, own = !!account && account === viewerId;
   const hiddenSongs: string[] = row.hidden_songs || [];
 
-  // Una persona pot ser músic, de l'equip tècnic, o totes dues coses (a
-  // vegades en grups diferents) — es busca a totes dues llistes per separat.
-  const bandsRows = (await pool.query("select * from bands where workspace_id=$1", [row.workspace_id])).rows;
-  const memberBands = bandsRows.filter((b) =>
-    (b.members || []).some((m: { name: string }) => normalize(m.name) === nameKey)
-  );
-  const crewBands = bandsRows.filter((b) =>
-    (b.crew || []).some((m: { name: string }) => normalize(m.name) === nameKey)
-  );
-  const allBandsInvolved = Array.from(new Map([...memberBands, ...crewBands].map((b) => [b.id, b])).values());
-  const allBandIds = allBandsInvolved.map((b) => ({ id: b.id, name: b.name }));
-  // Permisos a tots els grups (també els amagats del perfil públic): el
-  // gestor els edita des d'aquí mateix.
-  const bandPerms: ProfileBandPerms[] = allBandsInvolved.map((b) => {
-    const asMember = (b.members || []).find((m: { name: string }) => normalize(m.name) === nameKey);
-    const asCrew = (b.crew || []).find((m: { name: string }) => normalize(m.name) === nameKey);
-    const me = asMember || asCrew;
-    const parts = [
-      asMember ? (asMember.instruments?.length ? asMember.instruments.join(", ") : asMember.role) : "",
-      asCrew ? (asCrew.role || "Crew") : "",
-    ].filter(Boolean);
-    return {
-      bandId: b.id, bandName: b.name, logo: b.logo || "", color1: b.color1 || "",
-      roleText: parts.join(" · "), perms: me?.perms || {},
-    };
-  });
-  const visible = memberBands.filter((b) => !hiddenBands.includes(b.id));
-  const crewVisible = crewBands.filter((b) => !hiddenBands.includes(b.id));
+  const bandsRows = (await pool.query(
+    `select * from bands where workspace_id=$1 or ($2::text is not null and id in (select band_id from band_members where clerk_user_id=$2))
+     order by (workspace_id=$1) desc, created_at, id`, [row.workspace_id, own ? account : null])).rows as BandRow[];
+  const links = (await pool.query("select band_id, clerk_user_id, member_name from band_members where band_id = any($1)", [bandsRows.map((b) => b.id)])).rows as LinkRow[];
+  const mine = bandsOf({ name: row.person_name, clerkUserId: account }, bandsRows, links)
+    .map(({ band, name }) => ({ band, name, asMember: named(band.members, name), asCrew: named(band.crew, name) }));
+  // Què s'amaga d'un grup ho diu la fitxa de l'agència d'aquell grup.
+  const hiddenBands: string[] = own
+    ? [...new Set((await pool.query("select hidden_bands from person_profiles where clerk_user_id=$1 or id=$2", [account, token])).rows.flatMap((r) => (r.hidden_bands || []) as string[]))]
+    : row.hidden_bands || [];
+  const allBandIds = mine.map(({ band }) => ({ id: band.id, name: band.name }));
+  const visible = mine.filter(({ band }) => !hiddenBands.includes(band.id)), secret = mine.filter((x) => !visible.includes(x));
+  const visibleIds = visible.map(({ band }) => band.id), allIds = mine.map(({ band }) => band.id);
 
-  // Telèfon i correu: primera dada no buida entre tots els grups (com a
-  // músic o com a crew).
-  let phone = "";
-  let email = "";
-  allBandsInvolved.forEach((b) => {
-    const me = (b.members || []).find((m: { name: string }) => normalize(m.name) === nameKey) ||
-      (b.crew || []).find((m: { name: string }) => normalize(m.name) === nameKey);
-    if (me?.phone && !phone) phone = me.phone;
-    if (me?.email && !email) email = me.email;
-  });
+  // Telèfon i correu: la primera dada no buida d'entre tots els grups.
+  const contact = (key: "phone" | "email") => mine.map((x) => (x.asMember || x.asCrew)?.[key]).find(Boolean) || "";
 
-  const instruments: string[] = [];
-  const seenIns: Record<string, boolean> = {};
-  const bands: ProfileBand[] = visible.map((b) => {
-    const me = (b.members || []).find((m: { name: string }) => normalize(m.name) === nameKey);
-    const ins: string[] = me?.instruments?.length ? me.instruments : String(me?.role || "").split(/[,/]| i /i).map((s: string) => s.trim()).filter(Boolean);
-    ins.forEach((i) => { const k = i.toLowerCase(); if (!seenIns[k]) { seenIns[k] = true; instruments.push(i); } });
-    return {
-      id: b.id, name: b.name, logo: b.logo || "", color1: b.color1 || "", color2: b.color2 || "",
-      instruments: ins, role: me?.role || "",
-      perms: me?.perms || {},
-    };
-  });
-
-  const crewRoles: ProfileCrewRole[] = crewVisible.map((b) => {
-    const me = (b.crew || []).find((m: { name: string }) => normalize(m.name) === nameKey);
-    return {
-      bandId: b.id, bandName: b.name, logo: b.logo || "", color1: b.color1 || "", color2: b.color2 || "",
-      role: me?.role || "", perms: me?.perms || {},
-    };
-  });
-
-  const visibleIds = visible.map((b) => b.id);
-  let concerts: ProfileConcert[] = [];
-  let songs: ProfileSong[] = [];
-  if (visibleIds.length) {
-    const cRows = (await pool.query(
-      `select id, date, time, city, venue, band_id, band_name, status, kind, attendance from concerts
-       where workspace_id=$1 and band_id = any($2) and status <> 'cancel·lat'
-       order by date`,
-      [row.workspace_id, visibleIds]
-    )).rows;
-    concerts = cRows.map((c) => {
-      const att = Object.entries(c.attendance || {}).find(([n]) => normalize(n) === nameKey)?.[1];
-      const band = visible.find((b) => b.id === c.band_id);
-      return {
-        id: c.id,
-        date: toDateStr(c.date),
-        time: c.time || "",
-        city: c.city,
-        venue: c.venue,
-        bandId: c.band_id,
-        bandName: c.band_name,
-        bandColor: band?.color1 || "#8b7bff",
-        status: c.status,
-        kind: c.kind || "bolo",
-        answer: att === "yes" ? "yes" : att === "no" ? "no" : "pending",
-      };
-    });
-
-    const sRows = (await pool.query(
+  const songRows = visible.filter((x) => x.asMember).map((x) => x.band.id);
+  const [allRows, formations, sRows] = await Promise.all([
+    allIds.length ? pool.query(`select ${EVENT}, substitutes, person_roles, formation_id, formation_assignments from concerts where band_id = any($1) and status <> 'cancel·lat' order by date`, [allIds]).then((r) => r.rows) : [],
+    allIds.length ? pool.query("select id, slots from formations where band_id = any($1)", [allIds]).then((r) => r.rows) : [],
+    songRows.length ? pool.query(
       `select s.id, s.title, s.artist, s.duration, s.song_key, s.band_id, s.cover_url,
               (select f.id from files f where f.song_id = s.id and f.mime like 'audio%' order by f.created_at limit 1) as audio_id
-       from songs s where s.band_id = any($1) order by lower(s.title)`,
-      [visibleIds]
-    )).rows;
-    songs = sRows.map((s) => {
-      const band = visible.find((b) => b.id === s.band_id);
-      return {
-        id: s.id, title: s.title, artist: s.artist, duration: s.duration, songKey: s.song_key,
-        bandId: s.band_id, bandName: band?.name || "", bandColor: band?.color1 || "#8b7bff",
-        bandLogo: band?.logo || "",
-        coverUrl: s.cover_url || "",
-        audioFileId: s.audio_id || null,
-        hidden: hiddenSongs.includes(s.id),
-      };
-    });
-  }
-
-  // "Concerts fets": només bolos de debò (no assajos ni reunions), que
-  // realment ja han passat (isConcertOver, mateix criteri que la pestanya
-  // Esdeveniments) i on aquesta persona en concret hi va confirmar
-  // assistència — si no, un grup gran on només hi participen alguns membres
-  // a cada bolo comptaria bolos d'altres companys com a propis.
-  const past = concerts.filter((c) => c.kind === "bolo" && c.answer === "yes" && isConcertOver(c.date, c.time));
-
-  const counts: Record<string, ProfileCounts> = {};
-  visibleIds.forEach((id) => {
-    const count = (kind: string, over: boolean) => concerts.filter((c) =>
-      c.bandId === id && c.kind === kind && isConcertOver(c.date, c.time) === over && (!over || c.answer === "yes")).length;
-    counts[id] = { done: count("bolo", true), rehearsals: count("assaig", true), upcoming: count("bolo", false), rehearsalsUpcoming: count("assaig", false) };
+       from songs s where s.band_id = any($1) order by lower(s.title)`, [songRows]).then((r) => r.rows) : [],
+  ]);
+  const cRows = allRows.filter((c) => visibleIds.includes(c.band_id));
+  const bandOf = (id: string) => mine.find((x) => x.band.id === id)!;
+  const concerts: ProfileConcert[] = cRows.map((c) => ({
+    id: c.id, date: toDateStr(c.date), time: c.time || "", city: c.city, venue: c.venue,
+    bandId: c.band_id, bandName: c.band_name, bandColor: bandOf(c.band_id).band.color1 || "#8b7bff",
+    status: c.status, kind: c.kind || "bolo", answer: answerOf(c.attendance, bandOf(c.band_id).name),
+  }));
+  const songs: ProfileSong[] = sRows.map((s) => {
+    const { band } = bandOf(s.band_id);
+    return {
+      id: s.id, title: s.title, artist: s.artist, duration: s.duration, songKey: s.song_key,
+      bandId: s.band_id, bandName: band.name, bandColor: band.color1 || "#8b7bff", bandLogo: band.logo || "",
+      coverUrl: s.cover_url || "", audioFileId: s.audio_id || null, hidden: hiddenSongs.includes(s.id),
+    };
   });
+
+  // El que canvia segons els grups que hi entren: tots els visibles o només els d'aquesta agència.
+  const events = allRows.map(asEvent), nameIn = (id: string) => bandOf(id).name;
+  // El que hi fa cadascú, amb el que fa més al davant: el mateix ordre que a Equip.
+  const recent = addDays(today(), -365);
+  const firsts = new Map(mine.map(({ band, name }) => {
+    const order = mostDone(band, allRows.filter((c) => c.band_id === band.id && toDateStr(c.date) >= recent).map((c) => ({
+      status: c.status, attendance: c.attendance || {}, substitutes: c.substitutes || {}, convocatoriaExcluded: c.convocatoria_excluded || {},
+      formationId: c.formation_id, formationAssignments: c.formation_assignments || {}, personRoles: c.person_roles || undefined,
+    })), formations);
+    return [band.id, (does: string[]) => order(name, does)];
+  }));
+  const sheet = (list: typeof visible) => {
+    const ids = list.map((x) => x.band.id), here = events.filter((e) => ids.includes(e.bandId)), total = gigStats(here, nameIn);
+    const look = ({ band }: { band: BandRow }) => ({ logo: band.logo || "", color1: band.color1 || "", color2: band.color2 || "" });
+    const seen = new Set<string>();
+    return {
+      bands: list.filter((x) => x.asMember).map((x): ProfileBand => ({ id: x.band.id, name: x.band.name, ...look(x), instruments: firsts.get(x.band.id)!(instrumentsFor(x.asMember!)), role: x.asMember!.role || "" })),
+      crewRoles: list.filter((x) => x.asCrew).map((x): ProfileCrewRole => ({ bandId: x.band.id, bandName: x.band.name, ...look(x), role: firsts.get(x.band.id)!(splitInstruments(x.asCrew!.role || "")).join(", ") })),
+      // El que toca als grups i, al final, el que ha dit que també sap tocar.
+      instruments: [...list.flatMap((x) => (x.asMember ? firsts.get(x.band.id)!(instrumentsFor(x.asMember)) : [])), ...((row.instruments || []) as string[])]
+        .filter((i) => !seen.has(i.toLowerCase()) && seen.add(i.toLowerCase())),
+      counts: Object.fromEntries(ids.map((id): [string, ProfileCounts] => {
+        const { since: _, ...n } = gigStats(here.filter((e) => e.bandId === id), nameIn);
+        return [id, n];
+      })),
+      totalConcerts: total.done, since: total.since,
+    };
+  };
+  const { bands: hBands, crewRoles: hCrew, counts: hCounts } = sheet(secret);
+  const elsewhere = visible.some((x) => x.band.workspace_id !== row.workspace_id);
 
   // Disponibilitat (només si té compte) i dies ocupats per bolos.
   const availability: Record<string, boolean> = {};
   let username = "";
-  if (row.clerk_user_id) {
-    const aRows = (await pool.query(
-      "select to_char(day, 'YYYY-MM-DD') as day, available from subs_availability where clerk_user_id=$1",
-      [row.clerk_user_id]
-    )).rows;
+  if (account) {
+    const aRows = (await pool.query("select to_char(day, 'YYYY-MM-DD') as day, available from subs_availability where clerk_user_id=$1", [account])).rows;
     aRows.forEach((a) => { availability[a.day] = !!a.available; });
-    const prof = (await pool.query("select username from profiles where clerk_user_id=$1", [row.clerk_user_id])).rows[0];
-    username = prof?.username || "";
+    username = (await pool.query("select username from profiles where clerk_user_id=$1", [account])).rows[0]?.username || "";
   }
   const busyDays: Record<string, string> = {};
   concerts.forEach((c) => {
-    if (c.answer === "no" || c.status === "cancel·lat") return;
-    if (!busyDays[c.date]) busyDays[c.date] = `${c.bandName} · ${c.city || c.venue || "bolo"}`;
+    if (c.answer !== "no" && !busyDays[c.date]) busyDays[c.date] = `${c.bandName} · ${c.city || c.venue || "bolo"}`;
   });
 
   return {
-    token: row.id,
-    workspaceId: row.workspace_id,
-    name: row.person_name,
-    clerkUserId: row.clerk_user_id,
-    username,
-    photoFileId: row.photo_file_id,
-    bio: row.bio || "",
-    igHandle: row.ig_handle || "",
-    phone,
-    email,
-    hiddenBands,
-    hiddenSongs,
-    bands,
-    crewRoles,
-    allBandIds,
-    bandPerms,
-    instruments,
-    concerts,
-    songs,
-    counts,
-    totalConcerts: past.length,
-    since: concerts.length ? concerts[0].date.slice(0, 4) : null,
-    availability,
-    busyDays,
+    token: row.id, workspaceId: row.workspace_id, name: row.person_name, clerkUserId: account, username,
+    photoFileId: row.photo_file_id, bio: row.bio || "", igHandle: row.ig_handle || "", phone: contact("phone"), email: contact("email"),
+    hiddenBands, hiddenSongs, allBandIds, concerts, songs, availability, busyDays,
+    ...sheet(visible),
+    ...(secret.length ? { hiddenGroups: { bands: hBands, crewRoles: hCrew, counts: hCounts } } : {}),
+    ...(elsewhere ? { share: sheet(visible.filter((x) => x.band.workspace_id === row.workspace_id)) } : {}),
   };
 }
 
@@ -400,11 +395,39 @@ export function publicProfile(d: PersonProfileData): PersonProfileData {
   return {
     token: d.token, workspaceId: "", name: d.name, clerkUserId: d.clerkUserId ? "compte" : null, // només per a la marca de verificat
     username: d.username, photoFileId: d.photoFileId, bio: d.bio, igHandle: d.igHandle, phone: "", email: "",
-    hiddenBands: [], hiddenSongs: [], allBandIds: [], bandPerms: [], concerts: [], songs: [], availability: {}, busyDays: {},
+    hiddenBands: [], hiddenSongs: [], allBandIds: [], concerts: [], songs: [], availability: {}, busyDays: {},
     bands: d.bands.map(({ id, name, logo, color1, color2, instruments, role }) => ({ id, name, logo, color1, color2, instruments, role })),
     crewRoles: d.crewRoles.map(({ bandId, bandName, logo, color1, color2, role }) => ({ bandId, bandName, logo, color1, color2, role })),
     instruments: d.instruments,
     counts: Object.fromEntries(Object.entries(d.counts).map(([id, { done, rehearsals }]) => [id, { done, rehearsals }])),
     totalConcerts: d.totalConcerts, since: d.since,
   };
+}
+
+// El perfil tal com li toca a qui el mira. La persona mateixa i qui porta l'agència ho reben
+// tot; un company de grup, a més del que és públic, el contacte que ja veu a Equip i quants
+// bolos hi ha a la vista als grups on són tots dos (sense dates ni llocs); la resta, el públic.
+export async function profileFor(token: string, me: { clerkUserId: string; role: string; workspaceId: string | null } | null): Promise<{ data: PersonProfileData; isOwner: boolean; isManager: boolean } | null> {
+  const data = await getPersonProfileData(token, me?.clerkUserId);
+  if (!data) return null;
+  const isOwner = !!me && !!data.clerkUserId && me.clerkUserId === data.clerkUserId;
+  const isManager = !!me && me.role === "manager" && me.workspaceId === data.workspaceId;
+  if (isOwner || isManager) return { data, isOwner, isManager };
+  const out = publicProfile(data);
+  if (!me) return { data: out, isOwner, isManager };
+
+  const shared = (await db().query(
+    "select b.id, b.workspace_id, b.name, b.members, b.crew, b.backups, bm.member_name as me from band_members bm join bands b on b.id = bm.band_id where bm.clerk_user_id=$1 and b.workspace_id=$2",
+    [me.clerkUserId, data.workspaceId]
+  )).rows as (BandRow & { me: string })[];
+  const links = (await db().query("select band_id, clerk_user_id, member_name from band_members where band_id = any($1)", [shared.map((b) => b.id)])).rows as LinkRow[];
+  const together = bandsOf({ name: data.name, clerkUserId: data.clerkUserId }, shared, links);
+  const entries = [...together.map((x) => named(x.band.members, x.name) || named(x.band.crew, x.name)), ...shared.map((b) => named(b.backups, data.name))];
+  out.phone = entries.find((p) => p?.phone)?.phone || "";
+  out.email = entries.find((p) => p?.email)?.email || "";
+  together.forEach(({ band }) => {
+    const n = data.counts[band.id];
+    if (n && permsIn(band, (band as BandRow & { me: string }).me).seeAllEvents) out.counts[band.id] = { ...n };
+  });
+  return { data: out, isOwner, isManager };
 }

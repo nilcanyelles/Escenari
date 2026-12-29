@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 // Com una persiana: arrossegant-la cap avall (des de dalt de tot del seu
 // contingut) es tanca. Si no s'arrossega prou, torna al seu lloc. Les rodes,
 // els camps i els botons de més i menys no l'arrosseguen.
-function useDragToClose(onClose: () => void) {
+export function useDragToClose(onClose?: () => void) {
   const ref = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
@@ -21,6 +21,7 @@ function useDragToClose(onClose: () => void) {
     };
     const start = (e: TouchEvent) => {
       const target = e.target as HTMLElement;
+      if (!close.current) return;
       if (e.touches.length !== 1 || el.scrollTop > 0 || target.closest("input, textarea, select, .te-roll-col, .te-stepper")) { y0 = -1; return; }
       y0 = e.touches[0].clientY; t0 = Date.now(); dy = 0;
       el.style.transition = "";
@@ -40,7 +41,7 @@ function useDragToClose(onClose: () => void) {
         el.style.transition = "transform 0.16s ease-in";
         el.style.transform = `translateY(${el.offsetHeight}px)`;
         // Si en lloc de tancar-se pregunta alguna cosa, torna al seu lloc.
-        window.setTimeout(() => { close.current(); window.setTimeout(() => { if (el.isConnected) reset(true); }, 60); }, 150);
+        window.setTimeout(() => { close.current?.(); window.setTimeout(() => { if (el.isConnected) reset(true); }, 60); }, 150);
         y0 = -1;
       } else reset(true);
     };

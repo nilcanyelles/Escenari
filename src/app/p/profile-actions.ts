@@ -3,7 +3,12 @@
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { getProfile } from "@/lib/current-user";
-import { getOrCreatePersonProfile } from "@/lib/person-profile";
+import { requireBandAccess } from "@/lib/band-access";
+import { bandsOf, getOrCreatePersonProfile } from "@/lib/person-profile";
+import { personCard, type PersonCardData } from "@/lib/person-card";
+import { inTransaction, renameInBand, renameProfile } from "@/lib/rename-person";
+import { instrumentsFor } from "@/lib/tags";
+import type { Person } from "@/lib/types";
 import { normalize } from "@/lib/text";
 import { uploadFileBlob } from "@/lib/blob-storage";
 import { slugifyUsername, isValidUsername } from "@/lib/username";
@@ -30,21 +35,6 @@ export async function updateUsernameAction(username: string): Promise<{ ok: bool
   return { ok: true };
 }
 
-// person_profiles té un índex únic (workspace_id, lower(person_name)): si
-// ja hi ha una altra fila amb aquest nom al mateix workspace (típic quan el
-// gestor n'havia creat una a mà amb el mateix nom abans que es reclamés),
-// renombrar-hi feia petar tot el desat amb un error de clau duplicada. Amb
-// aquesta comprovació, si hi ha xoc es deixa aquesta fila concreta amb el
-// nom vell — la resta (bands, band_members, profiles) es desa igualment.
-async function renamePersonProfileSafely(pool: ReturnType<typeof db>, id: string, workspaceId: string, newName: string) {
-  const clash = (await pool.query(
-    "select 1 from person_profiles where workspace_id=$1 and lower(person_name)=lower($2) and id<>$3",
-    [workspaceId, newName, id]
-  )).rows[0];
-  if (clash) return;
-  await pool.query("update person_profiles set person_name=$1 where id=$2", [newName, id]);
-}
-
 // Qui pot editar un perfil: el músic vinculat (tot el seu) o el gestor del
 // workspace (nom, instruments i foto quan el músic no té compte).
 async function accessFor(token: string): Promise<{ row: Record<string, unknown>; isOwner: boolean; isManager: boolean }> {
@@ -57,12 +47,40 @@ async function accessFor(token: string): Promise<{ row: Record<string, unknown>;
   return { row, isOwner, isManager };
 }
 
-// El gestor obre (o crea) el perfil d'una persona des de la pàgina del grup.
-export async function openPersonProfileAction(personName: string): Promise<{ token: string }> {
-  const me = await getProfile();
-  if (!me || me.role !== "manager" || !me.workspaceId) throw new Error("Sessió de gestor no vàlida");
-  const token = await getOrCreatePersonProfile(me.workspaceId, personName);
-  return { token };
+// Obre (o crea) el perfil d'algú de l'equip d'un grup: músics, crew o suplents. Ho pot fer
+// qualsevol del grup, i sempre és el perfil de l'agència d'aquell grup.
+export async function openPersonProfileAction(bandId: string, personName: string): Promise<{ token: string }> {
+  const { workspaceId } = await requireBandAccess(bandId);
+  const pool = db(), is = (name: string) => normalize(name) === normalize(personName);
+  const band = (await pool.query("select members, crew, backups from bands where id=$1", [bandId])).rows[0];
+  const person = [...(band?.members || []), ...(band?.crew || []), ...(band?.backups || [])].find((p: { name: string }) => is(p.name));
+  if (!person) throw new Error("Aquesta persona no és del grup");
+  const link = (await pool.query("select clerk_user_id, member_name from band_members where band_id=$1", [bandId])).rows.find((r) => is(r.member_name));
+  const linked = link && (await pool.query("select id from person_profiles where workspace_id=$1 and clerk_user_id=$2 order by created_at limit 1", [workspaceId, link.clerk_user_id])).rows[0];
+  return { token: linked?.id || await getOrCreatePersonProfile(workspaceId, person.name) };
+}
+
+/** La fitxa d'algú, oberta des d'un grup: pel nom que hi té o, si ja se sap, pel seu codi. */
+export async function openPersonCardAction(bandId: string, who: { name: string } | { token: string }): Promise<PersonCardData> {
+  const { profile } = await requireBandAccess(bandId);
+  const token = "token" in who ? who.token : (await openPersonProfileAction(bandId, who.name)).token;
+  const card = await personCard(token, profile, bandId);
+  if (!card) throw new Error("Aquest perfil ja no existeix");
+  return card;
+}
+
+/** La fitxa de qui s'ha apuntat a una cerca de suplent: la que té a Escenari o, si no en té cap, una de nova. */
+export async function openApplicantCardAction(requestId: string, clerkUserId: string): Promise<PersonCardData> {
+  const pool = db();
+  const row = (await pool.query(
+    "select r.band_id, p.name from backup_requests r join backup_applications a on a.request_id = r.id join profiles p on p.clerk_user_id = a.clerk_user_id where r.id=$1 and a.clerk_user_id=$2",
+    [requestId, clerkUserId])).rows[0];
+  if (!row) throw new Error("Aquesta persona ja no hi és apuntada");
+  const { profile, workspaceId } = await requireBandAccess(row.band_id, "admin");
+  const own = (await pool.query("select id from person_profiles where clerk_user_id=$1 order by (workspace_id=$2) desc, photo_file_id nulls last, created_at limit 1", [clerkUserId, workspaceId])).rows[0];
+  const card = await personCard(own?.id || await getOrCreatePersonProfile(workspaceId, row.name), profile, row.band_id);
+  if (!card) throw new Error("Aquest perfil ja no existeix");
+  return card;
 }
 
 // Canvia els instruments que la persona toca EN AQUEST GRUP en concret
@@ -70,11 +88,13 @@ export async function openPersonProfileAction(personName: string): Promise<{ tok
 // d'instruments (profiles.instruments, "tots els que toca") — vegeu el
 // desplegable d'edició d'un grup a "Qui ve"/el perfil.
 export async function updateBandInstrumentsAction(token: string, bandId: string, instruments: string[]): Promise<{ ok: boolean; error?: string }> {
-  const { row } = await accessFor(token);
+  const { row, isOwner } = await accessFor(token);
   const pool = db();
-  const band = (await pool.query("select members from bands where id=$1 and workspace_id=$2", [bandId, row.workspace_id])).rows[0];
-  if (!band) return { ok: false, error: "Grup no trobat" };
-  const nameKey = normalize(String(row.person_name));
+  const band = (await pool.query("select workspace_id, members from bands where id=$1", [bandId])).rows[0];
+  // Al teu perfil també hi ha els grups d'altres agències: allà, només on tens el compte vinculat.
+  const link = row.clerk_user_id && (await pool.query("select member_name from band_members where band_id=$1 and clerk_user_id=$2", [bandId, row.clerk_user_id])).rows[0];
+  if (!band || (band.workspace_id !== row.workspace_id && !(isOwner && link))) return { ok: false, error: "Grup no trobat" };
+  const nameKey = normalize(link ? link.member_name : String(row.person_name));
   const clean = instruments.map((i) => i.trim()).filter(Boolean);
   let changed = false;
   const members = (band.members || []).map((m: { name: string; role: string; instruments?: string[] }) => {
@@ -112,6 +132,28 @@ export async function openMyProfileAction(): Promise<{ token: string | null }> {
 export async function updateProfileInfoAction(token: string, patch: { bio?: string; igHandle?: string; hiddenBands?: string[]; hiddenSongs?: string[] }) {
   const { row, isOwner, isManager } = await accessFor(token);
   if (!isOwner && !(isManager && !row.clerk_user_id)) throw new Error("Només el músic pot editar això");
+  let hidden = patch.hiddenBands;
+  if (hidden && isOwner) {
+    // Els grups d'una altra agència s'amaguen a la fitxa que hi tens allà, que és la que veuen.
+    const { rows } = await db().query(
+      "select b.id, b.workspace_id, m.member_name from band_members m join bands b on b.id = m.band_id where m.clerk_user_id=$1 and b.workspace_id<>$2",
+      [row.clerk_user_id, row.workspace_id]);
+    for (const ws of new Set(rows.map((r) => r.workspace_id as string))) {
+      const there = rows.filter((r) => r.workspace_id === ws), off = there.filter((r) => hidden!.includes(r.id)).map((r) => r.id as string);
+      const find = async () => (await db().query("select id, hidden_bands from person_profiles where workspace_id=$1 and clerk_user_id=$2", [ws, row.clerk_user_id])).rows;
+      let mine = await find();
+      if (!mine.length && off.length) {
+        await db().query("update person_profiles set clerk_user_id=$1 where id=$2 and clerk_user_id is null", [row.clerk_user_id, await getOrCreatePersonProfile(ws, there[0].member_name)]);
+        mine = await find();
+        if (!mine.length) throw new Error("No s'ha pogut amagar el grup");
+      }
+      for (const r of mine) {
+        const keep = ((r.hidden_bands || []) as string[]).filter((id) => !there.some((x) => x.id === id));
+        await db().query("update person_profiles set hidden_bands=$1 where id=$2", [JSON.stringify([...keep, ...off]), r.id]);
+      }
+    }
+    hidden = hidden.filter((id) => !rows.some((r) => r.id === id));
+  }
   await db().query(
     `update person_profiles set
        bio = coalesce($1, bio),
@@ -120,7 +162,7 @@ export async function updateProfileInfoAction(token: string, patch: { bio?: stri
        hidden_songs = coalesce($4, hidden_songs)
      where id=$5`,
     [patch.bio ?? null, patch.igHandle?.replace(/^@/, "") ?? null,
-      patch.hiddenBands ? JSON.stringify(patch.hiddenBands) : null,
+      hidden ? JSON.stringify(hidden) : null,
       patch.hiddenSongs ? JSON.stringify(patch.hiddenSongs) : null, token]
   );
   revalidatePath(`/p/${token}`);
@@ -146,108 +188,67 @@ export async function uploadProfilePhotoAction(formData: FormData): Promise<{ ok
   return { ok: true };
 }
 
-// Nom, instruments i contacte (telèfon/correu): el gestor (quan el músic no
-// té compte) o el mateix músic.
+// Nom, instruments i contacte: el mateix músic o, si no té compte, el gestor.
 //
-// Compte vinculat (isOwner): la font de veritat de "com et diuen a cada
-// grup" és band_members (una fila per grup+compte) — mai person_name de
-// person_profiles, que és només l'etiqueta d'UN workspace i es podia haver
-// desincronitzat per una edició feta per un altre camí (p. ex. "Edita
-// membres" del gestor). Buscar l'entrada a renombrar pel nom vell de
-// person_profiles feia que, si ja hi havia hagut cap desincronia, el
-// following no trobés res a canviar i semblés que "no es desava" — per
-// això ara es fa per band_members.member_name, sempre. El nom es corregeix
-// a TOTS els grups on siguis (fins i tot d'altres agències); instruments,
-// telèfon i correu només al grup d'aquest perfil (són propis de cada grup).
-//
-// Sense compte (el gestor gestiona un perfil sense músic vinculat): només
-// aquest workspace, i el matching és pel nom perquè no hi ha band_members
-// ni res més fiable a què agafar-se.
-export async function updatePersonAction(token: string, input: { name: string; instruments: string[]; phone?: string; email?: string }) {
-  const { row, isOwner, isManager } = await accessFor(token);
-  if (!isOwner && !isManager) throw new Error("Sense permís");
-  if (row.clerk_user_id && !isOwner) throw new Error("Aquest músic gestiona el seu propi perfil");
+// El nom es canvia als grups on la persona hi és pel compte (de totes les agències) o,
+// sense compte, als d'aquesta agència on surt amb el mateix nom; i amb el nom hi va tot
+// el que en penja (vegeu rename-person). El contacte, només als grups d'aquesta agència.
+// Els instruments només es toquen si s'han canviat: «instrumentsWas» és el que hi havia
+// en obrir l'edició, i als grups hi arriba la diferència, no la llista sencera.
+export async function updatePersonAction(token: string, input: { name: string; instruments: string[]; instrumentsWas: string[]; phone?: string; email?: string }): Promise<{ ok: boolean; error?: string }> {
+  const { row, isOwner } = await accessFor(token);
+  if (row.clerk_user_id && !isOwner) return { ok: false, error: "Aquest músic gestiona el seu propi perfil" };
+  const workspaceId = row.workspace_id as string, account = row.clerk_user_id as string | null;
+  const newName = (input.name || "").trim() || String(row.person_name);
 
-  const pool = db();
-  const newName = (input.name || String(row.person_name)).trim();
-  const clerkUserId = row.clerk_user_id as string | null;
+  const key = (i: string) => i.trim().toLowerCase(), now = input.instruments.map((i) => i.trim()).filter(Boolean);
+  const gone = input.instrumentsWas.filter((i) => !now.some((x) => key(x) === key(i))).map(key), added = now.filter((i) => !input.instrumentsWas.some((x) => key(x) === key(i)));
 
-  if (clerkUserId) {
-    const memberships = (await pool.query(
-      `select bm.band_id, bm.member_name, b.workspace_id from band_members bm
-       join bands b on b.id = bm.band_id
-       where bm.clerk_user_id=$1`,
-      [clerkUserId]
-    )).rows;
-    for (const ms of memberships) {
-      const b = (await pool.query("select members, crew from bands where id=$1", [ms.band_id])).rows[0];
-      if (!b) continue;
-      const key = normalize(ms.member_name);
-      const sameWorkspace = ms.workspace_id === row.workspace_id;
-      let changed = false;
-      const members = (b.members || []).map((m: { name: string; role: string; instruments?: string[]; phone?: string; email?: string }) => {
-        if (normalize(m.name) !== key) return m;
-        changed = true;
-        return {
-          ...m,
-          name: newName,
-          instruments: sameWorkspace ? input.instruments : m.instruments,
-          role: sameWorkspace ? (input.instruments.join(", ") || m.role) : m.role,
-          phone: sameWorkspace && input.phone !== undefined ? input.phone : m.phone,
-          email: sameWorkspace && input.email !== undefined ? input.email : m.email,
-        };
+  const res = await inTransaction(() => db().connect(), async (q) => {
+    // Qui porta l'agència surt sol a l'equip dels seus grups, sense vincle: també hi és pel compte.
+    const manages = !!account && (await q("select 1 from profiles where clerk_user_id=$1 and role='manager' and workspace_id=$2", [account, workspaceId])).rows.length > 0;
+    const bands = (await q("select * from bands where workspace_id=$1 or id in (select band_id from band_members where clerk_user_id=$2) order by id for update", [workspaceId, account])).rows;
+    const links = (await q("select band_id, clerk_user_id, member_name from band_members where band_id = any($1)", [bands.map((b) => b.id)])).rows;
+    const mine = bandsOf({ name: String(row.person_name), clerkUserId: account }, bands, links)
+      .filter(({ band }) => !account || manages || links.some((l) => l.band_id === band.id && l.clerk_user_id === account));
+    const here = mine.filter(({ band }) => band.workspace_id === workspaceId), playsIn = here.filter(({ band, name }) => (band.members || []).some((m: Person) => normalize(m.name) === normalize(name)));
+
+    for (const { band, name } of here) {
+      const is = (m: Person) => normalize(m.name) === normalize(name);
+      const contact = (m: Person): Person => ({ ...m, ...(input.phone !== undefined ? { phone: input.phone } : {}), ...(input.email !== undefined ? { email: input.email } : {}) });
+      const members = (band.members || []).map((m: Person) => {
+        if (!is(m)) return m;
+        if (!gone.length && !added.length) return contact(m);
+        const had = instrumentsFor(m), kept = had.filter((i) => !gone.includes(key(i)));
+        // El que s'afegeix va al grup si només n'hi ha un, o si s'hi ha quedat sense res.
+        const next = playsIn.length === 1 ? [...kept, ...added.filter((i) => !kept.some((x) => key(x) === key(i)))] : kept.length ? kept : added.length ? added : had;
+        return contact({ ...m, instruments: next, role: next.join(", ") || m.role });
       });
-      const crew = (b.crew || []).map((m: { name: string; role: string; phone?: string; email?: string }) => {
-        if (normalize(m.name) !== key) return m;
-        changed = true;
-        return {
-          ...m,
-          name: newName,
-          phone: sameWorkspace && input.phone !== undefined ? input.phone : m.phone,
-          email: sameWorkspace && input.email !== undefined ? input.email : m.email,
-        };
-      });
-      if (changed) await pool.query("update bands set members=$1, crew=$2 where id=$3", [JSON.stringify(members), JSON.stringify(crew), ms.band_id]);
+      await q("update bands set members=$1, crew=$2 where id=$3", [JSON.stringify(members), JSON.stringify((band.crew || []).map((m: Person) => (is(m) ? contact(m) : m))), band.id]);
     }
-    // band_members.member_name és la clau amb què concerts.attendance sap
-    // qui ets — es corregeix a tots els grups, no només el d'aquest perfil.
-    await pool.query("update band_members set member_name=$1 where clerk_user_id=$2", [newName, clerkUserId]);
-    // person_profiles: un per workspace on ja en tingui — es renombren tots
-    // (saltant, sense petar, el/s que xoquin amb una altra fila ja existent).
-    const myProfiles = (await pool.query("select id, workspace_id from person_profiles where clerk_user_id=$1", [clerkUserId])).rows;
-    for (const pp of myProfiles) await renamePersonProfileSafely(pool, pp.id, pp.workspace_id, newName);
-    // profiles.name és el nom del compte, independent de qualsevol grup: el
-    // fa servir la barra lateral, "El meu perfil" i el perfil sense grup.
-    await pool.query("update profiles set name=$1 where clerk_user_id=$2", [newName, clerkUserId]);
-  } else {
-    const oldKey = normalize(String(row.person_name));
-    const patchPerson = (m: { name: string; role: string; instruments?: string[]; phone?: string; email?: string }, isMemberEntry: boolean) => ({
-      ...m,
-      name: newName,
-      instruments: isMemberEntry ? input.instruments : m.instruments,
-      role: isMemberEntry ? (input.instruments.join(", ") || m.role) : m.role,
-      phone: input.phone !== undefined ? input.phone : m.phone,
-      email: input.email !== undefined ? input.email : m.email,
-    });
-    const bands = (await pool.query("select id, members, crew from bands where workspace_id=$1", [row.workspace_id])).rows;
-    for (const b of bands) {
-      let changed = false;
-      const members = (b.members || []).map((m: { name: string; role: string }) => {
-        if (normalize(m.name) !== oldKey) return m;
-        changed = true;
-        return patchPerson(m, true);
+    // Sense compte, també els grups d'aquesta agència on només és suplent de confiança.
+    const spare = account ? [] : bands.filter((b) => b.workspace_id === workspaceId && !here.some((x) => x.band.id === b.id) && (b.backups || []).some((m: Person) => normalize(m.name) === normalize(String(row.person_name))));
+    for (const b of spare) {
+      const backups = b.backups.map((m: Person) => {
+        if (normalize(m.name) !== normalize(String(row.person_name))) return m;
+        const kept = (m.instruments || []).filter((i) => !gone.includes(key(i)));
+        return { ...m, instruments: [...kept, ...added.filter((i) => !kept.some((x) => key(x) === key(i)))], ...(input.phone !== undefined ? { phone: input.phone } : {}), ...(input.email !== undefined ? { email: input.email } : {}) };
       });
-      const crew = (b.crew || []).map((m: { name: string; role: string }) => {
-        if (normalize(m.name) !== oldKey) return m;
-        changed = true;
-        return patchPerson(m, false);
-      });
-      if (changed) await pool.query("update bands set members=$1, crew=$2 where id=$3", [JSON.stringify(members), JSON.stringify(crew), b.id]);
+      await q("update bands set backups=$1 where id=$2", [JSON.stringify(backups), b.id]);
+      await renameInBand(q, b.id, String(row.person_name), newName);
     }
-    await renamePersonProfileSafely(pool, token, row.workspace_id as string, newName);
-  }
+    if (gone.length || added.length) await q("update person_profiles set instruments=$1 where id=$2", [JSON.stringify(now), token]);
+
+    for (const { band, name } of mine) await renameInBand(q, band.id, name, newName);
+    const profiles = account ? (await q("select id, workspace_id from person_profiles where clerk_user_id=$1", [account])).rows : [{ id: token, workspace_id: workspaceId }];
+    for (const p of profiles) await renameProfile(q, p.id, p.workspace_id, newName);
+    // El nom del compte: el fan servir la barra lateral i el perfil sense grup.
+    if (account) await q("update profiles set name=$1 where clerk_user_id=$2", [newName, account]);
+  });
+  if (!res.ok) return res;
 
   revalidatePath(`/p/${token}`);
   revalidatePath("/grup");
   revalidatePath("/artista");
+  return { ok: true };
 }

@@ -7,6 +7,7 @@ import { requireManagerAction } from "@/lib/current-user";
 import { requireBandAccess } from "@/lib/band-access";
 import { syncBandPeopleToContacts } from "@/app/(app)/contactes/actions";
 import { getOrCreatePersonProfile } from "@/lib/person-profile";
+import { inTransaction, renameInBand, renameProfile } from "@/lib/rename-person";
 
 // Els músics/crew viuen dins dels grups (sense identitat pròpia): la mateixa
 // persona pot aparèixer a diversos grups com a entrades independents amb el
@@ -15,34 +16,34 @@ import { getOrCreatePersonProfile } from "@/lib/person-profile";
 // Els instruments ja NO es toquen aquí: són propis de la persona
 // (updatePersonInstrumentsAction) i, dins de cada grup, un subconjunt propi
 // (updateMembershipInstrumentsAction) — vegeu els comentaris de sota.
-export async function updatePersonContactAction(data: { name: string; newName?: string; phone: string; email: string }) {
+// En canviar el nom, tot el que en penja (assistència, places, viatges...) hi va darrere.
+export async function updatePersonContactAction(data: { name: string; newName?: string; phone: string; email: string }): Promise<{ ok: boolean; error?: string }> {
   const { workspaceId } = await requireManagerAction();
-  const pool = db();
   const name = (data.name || "").trim();
-  if (!name) return;
+  if (!name) return { ok: true };
   const newName = (data.newName || "").trim() || name;
   const phone = (data.phone || "").trim();
   const email = (data.email || "").trim();
 
-  const { rows } = await pool.query("select id, members, crew from bands where workspace_id=$1", [workspaceId]);
-  for (const row of rows) {
-    let changed = false;
-    const patch = (list: Person[]) => list.map((p) => {
-      if (p.name !== name) return p;
-      changed = true;
-      return { ...p, name: newName, phone, email };
-    });
-    const members = patch(row.members || []);
-    const crew = patch(row.crew || []);
-    if (changed) {
-      await pool.query("update bands set members=$1, crew=$2 where id=$3", [JSON.stringify(members), JSON.stringify(crew), row.id]);
+  const res = await inTransaction(() => db().connect(), async (q) => {
+    const { rows } = await q("select id, members, crew from bands where workspace_id=$1 order by id for update", [workspaceId]);
+    for (const row of rows) {
+      const patch = (list: Person[]) => list.map((p) => (p.name === name ? { ...p, phone, email } : p));
+      const members: Person[] = row.members || [], crew: Person[] = row.crew || [];
+      if (![...members, ...crew].some((p) => p.name === name)) continue;
+      await q("update bands set members=$1, crew=$2 where id=$3", [JSON.stringify(patch(members)), JSON.stringify(patch(crew)), row.id]);
+      await renameInBand(q, row.id, name, newName);
     }
-  }
+    const profile = (await q("select id from person_profiles where workspace_id=$1 and lower(person_name)=lower($2)", [workspaceId, name])).rows[0];
+    if (profile) await renameProfile(q, profile.id, workspaceId, newName);
+  });
+  if (!res.ok) return res;
 
   await syncBandPeopleToContacts(workspaceId, [{ name: newName, role: "", phone, email }]);
 
   revalidatePath("/grups");
   revalidatePath("/contactes");
+  return { ok: true };
 }
 
 // Instrument/funció d'una persona dins d'UN grup concret (a diferència del

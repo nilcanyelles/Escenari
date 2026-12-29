@@ -27,7 +27,7 @@ export function fitOf(c: HTMLCanvasElement, g: CanvasRenderingContext2D, dark: b
 const seen = new Map<string, Promise<string>>(), ready = new Map<string, string>(); // cada logo es mira un sol cop per mode
 const keyOf = (src: string, dark: boolean) => (dark ? "fosc " : "clar ") + src;
 /** El logo a punt per al fons d'ara; "" si no cal o no es pot mirar. */
-function fitLogo(src: string, dark: boolean): Promise<string> {
+export function fitLogo(src: string, dark: boolean): Promise<string> {
   if (!src || src.startsWith("data:image/svg")) return Promise.resolve(""); // els dibuixos de l'app ja porten fons
   const key = keyOf(src, dark);
   let p = seen.get(key);
