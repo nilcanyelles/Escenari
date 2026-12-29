@@ -653,7 +653,7 @@ const CONCERTS: HelpTask[] = [
     summary: "A «Hospitalitat», dins del bolo, hi apuntes on es menja i on es dorm: el lloc, l'hora i qui ho porta. Surt al full de ruta i al mapa.",
     steps: [
       OPEN_GIG,
-      { text: "A «Hospitalitat», prem «Afegir restaurant»…", help: "hospitalitat-restaurant" },
+      { text: "Si encara no hi ha res, prem «Afegeix hospitalitat». Si ja hi ha alguna cosa, prem «Afegir restaurant»…", help: "hospitalitat-restaurant" },
       { text: "…o «Afegir allotjament». Omple-ho i prem «Desa».", help: "hospitalitat-allotjament" },
     ],
   },

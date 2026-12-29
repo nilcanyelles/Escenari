@@ -20,8 +20,8 @@ import type AddCare from "@/components/event/AddCare";
 
 // Informació: els horaris, els contactes, l'hospitalitat i la resta del que se sap de
 // l'esdeveniment, en aquest ordre i cada apartat només si té contingut. A qui el pot
-// omplir, els que són buits hi surten com un accés discret al formulari; els
-// restaurants i l'allotjament s'afegeixen des d'aquí mateix. Cada apartat porta el seu
+// omplir, els que són buits hi surten com un accés discret al formulari; quan ja hi ha
+// alguna cosa, els restaurants i l'allotjament s'afegeixen des d'aquí mateix. Cada apartat porta el seu
 // llapis, que obre el formulari just on es canvia.
 
 const isLink = (v: string) => /^https?:\/\/\S+$/i.test(v);
@@ -88,7 +88,8 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
   const eats = info.meals.length > 0, sleeps = !!info.hotel, tech = !!info.counter || info.tech.length > 0;
   const gig = kind === "reunio" ? gigPlace(c, data.navApp) : null;
 
-  const canAdd = !saved && canEditPart(can, "ruta/hospitalitat") && (bolo || eats || sleeps);
+  // Buida, una sola bombolla com les altres; els botons per afegir-hi més surten quan ja hi ha alguna cosa.
+  const canAdd = !saved && canEditPart(can, "ruta/hospitalitat");
 
   // Els primers, sempre al mateix lloc, encara que siguin per omplir.
   const first = [
@@ -100,7 +101,7 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
       </Box>
     ) : fill("Afegeix contactes", "ruta/contactes"),
 
-    (eats || sleeps || info.care.length > 0 || canAdd) && (
+    eats || sleeps || info.care.length > 0 ? (
       <Box key="menjar" icon="utensils" title="Hospitalitat" pencil={pencil("ruta/hospitalitat", "l'hospitalitat")}>
         {info.meals.map((m) => (
           <div key={m.id} className="es-row"><PlaceDot icon="meal" /><div className="t"><b>{m.name}{m.time && `, ${m.time}`}</b>{m.value && !isLink(m.value) && <small>{m.value}</small>}</div>
@@ -118,7 +119,7 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
           {!sleeps && <button type="button" className="rs-meal-add" aria-busy={opening === "hotel"} data-help="hospitalitat-allotjament" onClick={() => add("hotel")}><span aria-hidden="true">+</span> Afegir allotjament</button>}
         </div>}
       </Box>
-    ),
+    ) : bolo && fill("Afegeix hospitalitat", "ruta/hospitalitat"),
   ].filter(Boolean);
   const blocks = [
     info.announce || info.ticket ? (
