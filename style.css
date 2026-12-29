@@ -8754,7 +8754,8 @@ html:has(.gr-photo) { overflow-anchor: none; }
 .gr-ev-main { flex: 1; min-width: 0; }
 .gr-ev-counts { display: flex; flex-wrap: wrap; gap: 4px 26px; font-size: 17px; font-weight: 600; }
 .gr-ev-counts strong { font: 700 30px/1 "Space Grotesk", sans-serif; letter-spacing: -0.02em; }
-/* Els que venen: tres de costat, i al mòbil només el primer. */
+/* Els que venen: tres de costat, i al mòbil, un sobre l'altre, plegats fins que es toca la fletxeta, i sense el calendari. */
+.gr-ev-more-btn { display: none; }
 .gr-ev-row { display: flex; gap: 12px; margin-top: 18px; pointer-events: auto; }
 .gr-ev-next { flex: 1 1 0; min-width: 0; padding: 14px 16px; border-radius: 16px; background: oklch(0.66 0.15 240 / 0.12); text-decoration: none; }
 @media (hover: hover) { .gr-ev-next:hover { background: oklch(0.66 0.15 240 / 0.22); } }
@@ -8818,7 +8819,7 @@ a.gr-card:hover { color: var(--text); }
 .gr-pill.phone { display: none; }
 .gr-people { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 .gr-person { flex: 1 1 76px; max-width: 124px; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; }
-.gr-person img, .gr-person i { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
+.gr-person > :is(.gs-face, i) { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
 .gr-person i { display: grid; place-items: center; font-style: normal; font-size: 13px; font-weight: 700; background: oklch(0.72 0.16 var(--hue) / 0.2); color: oklch(var(--tag-l) 0.14 var(--hue)); }
 .gr-person b, .gr-person small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gr-person b { margin-top: 6px; font-size: 13px; font-weight: 600; }
@@ -8867,15 +8868,18 @@ a.gr-card:hover { color: var(--text); }
   .gr-ev-main { padding: 0 4px; }
   .gr-ev-counts { gap: 2px 18px; font-size: 15px; }
   .gr-ev-counts strong { font-size: 26px; }
-  .gr-ev-row { margin: 14px -4px 4px; }
+  .gr-ev-more-btn { pointer-events: auto; display: grid; place-items: center; width: 100%; height: 44px; margin: 2px 0 -8px; padding: 0; border: 0; border-radius: 14px; background: none; color: var(--text-dim); cursor: pointer; }
+  .gr-ev-more-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .gr-ev-more-btn svg { transform: rotate(90deg); transition: transform 0.25s ease; }
+  .gr-ev-more-btn[aria-expanded="true"] svg { transform: rotate(-90deg); }
+  .gr-ev-fold { display: grid; grid-template-rows: 0fr; margin: 0 -4px; visibility: hidden; transition: grid-template-rows 0.25s ease, visibility 0.25s; }
+  .gr-ev-fold.open { grid-template-rows: 1fr; visibility: visible; }
+  .gr-ev-row { flex-direction: column; gap: 8px; min-height: 0; margin: 0; overflow: hidden; }
+  .gr-ev-row::before { content: ""; height: 2px; } /* l'aire de sobre, també plegat */
   .gr-ev-next { padding: 12px 14px; }
-  .gr-ev-next + .gr-ev-next { display: none; }
   .gr-ev-title { gap: 10px; margin-bottom: 12px; } .gr-ev-title .gr-ic { width: 36px; height: 36px; border-radius: 12px; } .gr-ev-title svg { width: 20px; height: 20px; }
   .gr-ev h2 { font-size: clamp(20px, 6.4vw, 27px); }
-  .gr-weeks { width: auto; padding-top: 12px; border-top: 1px solid var(--es-line); }
-  .gr-weeks-days > :nth-child(n + 29) { display: none; } /* els noms dels dies i tres setmanes */
-  .gr-day { height: 44px; border-radius: 13px; }
-  .gr-day b { font-size: 15.5px; }
+  .gr-weeks { display: none; }
   .gr-main, .gr-tiles { gap: 10px; }
   .gr-card, .gr-tiles .gr-card { padding: 12px; border-radius: 14px; }
   .gr-card-head { flex-wrap: nowrap; gap: 10px; }
@@ -8887,8 +8891,8 @@ a.gr-card:hover { color: var(--text); }
   .gr-pill.phone { display: inline-flex; margin-left: auto; }
   .gr-people { align-items: center; gap: 6px 0; margin-top: 10px; }
   .gr-person { flex: none; }
-  .gr-person + .gr-person { margin-left: -7px; }
-  .gr-person img, .gr-person i { width: 32px; height: 32px; font-size: 11px; }
+  .gr-person + .gr-person { margin-left: -3px; }
+  .gr-person > :is(.gs-face, i) { width: 32px; height: 32px; font-size: 11px; }
   .gr-net-list { gap: 8px; }
   .gr-net { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; align-content: center; gap: 1px 10px; padding: 10px 11px; }
   .gr-net .bento-social-icon { grid-row: 1 / span 2; }

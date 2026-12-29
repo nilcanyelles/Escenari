@@ -10,7 +10,7 @@ import { normalize } from "@/lib/text";
 import { shorterInstrument } from "@/lib/names";
 import { waNumber } from "@/lib/phone";
 import { socialLink } from "@/lib/social-links";
-import { bandColor, instrumentIconFor, instrumentsFor, personPhotoDataUri, personPhotoDataUriColored, splitInstruments } from "@/lib/tags";
+import { bandColor, instrumentIconFor, instrumentsFor, splitInstruments } from "@/lib/tags";
 import { CREW_ROLES, CrewRoleSvg, crewRoleIconKey } from "@/lib/crewRoles";
 import { instrumentIconKey } from "@/lib/instruments";
 import { saveBandBackupsAction, setBackupRequestStatusAction, respondBackupApplicationAction, addBandPersonAction, removeBandPersonAction, moveMemberToBackupsAction, invitePersonAction } from "@/app/(app)/grup/actions";
@@ -19,6 +19,7 @@ import { usePersonLayer } from "@/components/PersonLayer";
 import Icon from "@/components/Icon";
 import Sheet from "@/components/Sheet";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import PersonFace from "@/components/PersonFace";
 import VerifiedTick from "@/components/VerifiedTick";
 import InstrumentPicker, { InstrumentIcon } from "@/components/InstrumentPicker";
 import FormationEditor, { formationSummary } from "@/components/FormationEditor";
@@ -123,12 +124,7 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
   const linked = new Set(linkedMembers.map((m) => m.memberName));
   const c1 = band.color1 || bandColor(band.id).color;
   const c2 = band.color2 || bandColor(band.id + "x").color;
-  // La cara de cadascú: la foto; si no en té, l'instrument que hi fa més (com a la seva fitxa), i si no en toca cap, les inicials.
-  const face = (name: string, instrument: string | undefined, own = true) => {
-    const id = photosByName[normalize(name)];
-    if (!id && instrument) return <span className="gs-face inst" style={{ "--c1": c1, "--c2": c2 } as React.CSSProperties}><img src={instrumentIconFor(instrument)} alt="" /></span>;
-    return <img className="gs-face" src={id ? `/api/file/${id}` : own ? personPhotoDataUriColored(name, c1, c2) : personPhotoDataUri(name)} alt="" />;
-  };
+  const face = (name: string, instrument: string | undefined, own = true) => <PersonFace name={name} photo={photosByName[normalize(name)]} instrument={instrument} c1={c1} c2={c2} own={own} />;
 
   const [backups, setBackups] = useState(() => cleanBackups(band.backups));
   const [saving, setSaving] = useState(false);
