@@ -3,7 +3,8 @@ import { redirect } from "next/navigation";
 import { db } from "./db";
 import { getProfile, visibleBandIds, type Profile } from "./current-user";
 import { ALL_PERMS, permsIn } from "./perms";
-import { baseOf, partIn, sectionsFor, type GroupArea, type MyGroup } from "./my-groups";
+import { getSelectedBandId } from "./band-scope";
+import { baseOf, currentGroup, partIn, sectionsFor, type GroupArea, type MyGroup } from "./my-groups";
 
 // Tots els grups de qui ha entrat: els de la seva agència que pot veure i els
 // altres on toca o és crew. Ni un de més: són els mateixos que ja ensenyen
@@ -42,6 +43,15 @@ export async function toGroupArea(profile: Profile, chosen: string, here: { id: 
   if (!chosen || here.some((b) => b.id === chosen)) return;
   const group = (await getMyGroups(profile)).find((g) => g.id === chosen);
   if (group && group.area !== from) redirect(baseOf(group.area) + page);
+}
+
+/** Quin grup hi ha triat en una pantalla que també val per a tots («bandId» buit). Si
+ * la seva és la de l'altra àrea, s'hi va: «Tots els grups» n'és una de sola. */
+export async function scopeHere(profile: Profile, from: GroupArea, page: string): Promise<{ groups: MyGroup[]; bandId: string }> {
+  const [groups, chosen] = await Promise.all([getMyGroups(profile), getSelectedBandId()]);
+  const bandId = currentGroup(groups, chosen), area = groups.find((g) => g.id === bandId)?.area || allArea(profile);
+  if (area !== from) redirect(baseOf(area) + page);
+  return { groups, bandId };
 }
 
 /** El grup, si és un dels seus; si no, "". */

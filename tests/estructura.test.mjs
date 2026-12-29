@@ -149,3 +149,53 @@ test("la facturació del mes: les factures fetes i, dels altres bolos, l'import 
   assert.equal(monthBilling(concerts, [{ concertId: "f", amount: 550 }, { concertId: "d", amount: 800 }, { concertId: "esborrat", amount: 99 }], "2027-01"), 1210 + 242 + 550);
   assert.equal(monthBilling([], [], "2027-01"), 0);
 });
+
+// ---- «Tots els grups» (bloc 4) ----
+
+const { default: ConcertsPage } = await load("app/(app)/concerts/page.tsx");
+const { default: ArtistConcertsPage } = await load("app/(artist)/artista/concerts/page.tsx");
+const open = async (Page) => (await Page({ searchParams: Promise.resolve({ full: "1" }) })).props;
+const ids = (list) => list.map((x) => x.id).sort();
+
+test("«Tots els grups» d'un gestor porta també els de fora, amb el que hi pot veure i fer com a músic", async () => {
+  await db.query("update concerts set amount=900");
+  await db.query(`insert into concerts (id, workspace_id, band_id, band_name, date, kind, invited) values ('b4', 'ws2', 'fora', 'Delta', '2027-01-02', 'assaig', '["Un altre"]')`);
+  actAs("gemma");
+  const p = await open(ConcertsPage);
+  assert.equal(p.selectedBandId, "");
+  assert.deepEqual(ids(p.bands), ["agencia", "fora", "tecnica", "toca"]);
+  assert.deepEqual(ids(p.concerts), ["b1", "b2"]); // ni els d'altri (b3) ni on no està convocada (b4)
+  assert.equal(p.concerts.find((c) => c.id === "b1").amount, 900);
+  assert.ok(!p.concerts.find((c) => c.id === "b2").amount);
+  assert.deepEqual(p.rights.toca, { area: "manager", events: true, admin: true });
+  assert.deepEqual(p.rights.fora, { area: "artist", events: false, admin: false });
+  assert.equal(p.rights.alie, undefined);
+  assert.equal(p.myNames.fora, "Gemma");
+});
+
+test("«Tots els grups» és una sola pantalla: la que toca a cadascú", async () => {
+  actAs("gemma");
+  assert.equal(await went(() => open(ArtistConcertsPage)), "/concerts");
+  actAs("nomes"); // un sol grup, de l'agència
+  assert.equal((await open(ConcertsPage)).selectedBandId, "agencia");
+  actAs("music");
+  const p = await open(ArtistConcertsPage);
+  assert.deepEqual([p.selectedBandId, ids(p.concerts)], ["alie", ["b3"]]);
+  // Un gestor d'agència amb un sol grup, i de fora: hi entra com a músic.
+  await db.query("delete from bands where workspace_id='ws'");
+  actAs("gemma");
+  assert.equal(await went(() => open(ConcertsPage)), "/artista/concerts");
+  assert.equal((await open(ArtistConcertsPage)).selectedBandId, "fora");
+});
+
+test("a cada grup, els permisos que hi té: crear, i els bolos només si n'és admin", async () => {
+  const perms = (p) => JSON.stringify([{ name: "Algú", role: "Veu", perms: p }]);
+  await db.query("update bands set members=$1 where id='alie'", [perms({ events: true })]);
+  await db.query("update bands set members=$1 where id='fora'", [perms({ admin: true })]);
+  await db.query("insert into band_members (band_id, clerk_user_id, member_name) values ('fora', 'music', 'Algú')");
+  actAs("music");
+  const { rights, bands, selectedBandId } = await open(ArtistConcertsPage);
+  assert.equal(selectedBandId, "");
+  assert.deepEqual(ids(bands), ["alie", "fora"]);
+  assert.deepEqual([rights.alie.events, rights.alie.admin, rights.fora.events, rights.fora.admin], [true, false, true, true]);
+});

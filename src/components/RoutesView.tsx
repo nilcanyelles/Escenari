@@ -161,7 +161,10 @@ type Pending = { kind: "ruta" | "gira"; id: string; name: string; trips: number 
 // Pàgina "Rutes i gires": gires (amb les seves rutes), rutes soltes i viatges
 // solts de cada grup. La mateixa per al gestor i per als músics; el servidor
 // ja ha filtrat què pot veure cadascú.
-export default function RoutesView({ bands, today, base = "", navApp }: { bands: BandTrips[]; today: string; base?: string; navApp?: string }) {
+export default function RoutesView({ bands, today, base = "", outside = [], navApp }: {
+  bands: BandTrips[]; today: string; base?: string; navApp?: string;
+  outside?: string[]; // els grups que s'obren amb les pantalles de músic
+}) {
   const router = useRouter();
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<{ data: BandTrips; trip: TripInput } | null>(null);
@@ -195,8 +198,8 @@ export default function RoutesView({ bands, today, base = "", navApp }: { bands:
     const gigs = concertsOfTrips(trips, data.concerts);
     return gigs.length > 0 && (
       <div className="route-stops">
-        {gigs.map((c) => <Link key={c.id} href={`${base}/concerts/${c.id}`} className="route-stop"
-          onClick={previewOnClick(`${base}/concerts/${c.id}`, { ...c, bandName: data.bandName, festaEntitat: c.title })}><span className="t-dim">{formatDateShort(c.date)}</span> {concertShortName(c)}</Link>)}
+        {gigs.map((c) => <Link key={c.id} href={`${outside.includes(data.bandId) ? "/artista" : base}/concerts/${c.id}`} className="route-stop"
+          onClick={previewOnClick(`${outside.includes(data.bandId) ? "/artista" : base}/concerts/${c.id}`, { ...c, bandName: data.bandName, festaEntitat: c.title })}><span className="t-dim">{formatDateShort(c.date)}</span> {concertShortName(c)}</Link>)}
       </div>
     );
   }

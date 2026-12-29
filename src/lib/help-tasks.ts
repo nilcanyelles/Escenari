@@ -497,8 +497,8 @@ const CONCERTS: HelpTask[] = [
     summary: "Un bolo és una actuació del grup amb data, lloc i caixet. En crear-lo s'obre la seva fitxa: hi poses les dades i, després, la convocatòria i el full de ruta.",
     steps: [
       { text: "Prem «+ Nou» («Nou esdeveniment»).", help: "esdeveniment-nou" },
+      { text: "Si mires tots els grups, tria de quin és.", help: "esdeveniment-grup" },
       { text: "Prem «Bolo».", help: "esdeveniment-tipus-bolo" },
-      { text: "Si portes més d'un grup, tria'n un i prem «Crea».", help: "esdeveniment-crea-bolo" },
       { text: "A la fitxa nova, escriu el «Títol» (festa major, ajuntament…).", help: "bolo-titol" },
       { text: "Tria la «Data».", help: "bolo-data" },
       { text: "Escriu l'«Import (sense IVA)»: el caixet.", help: "bolo-import" },
@@ -518,8 +518,8 @@ const CONCERTS: HelpTask[] = [
     summary: "Els assajos, les reunions i la premsa es creen en un sol pas: data, hora, lloc i qui hi convides. Es poden repetir cada setmana o cada mes.",
     steps: [
       { text: "Prem «+ Nou» («Nou esdeveniment»).", help: "esdeveniment-nou" },
+      { text: "Si mires tots els grups, tria de quin és.", help: "esdeveniment-grup" },
       { text: "Prem «Assaig» (o «Reunió», «Premsa», «Altre»: el formulari és el mateix).", help: "esdeveniment-tipus-assaig" },
-      { text: "Si portes més d'un grup, tria'n un.", help: "esdeveniment-grup" },
       { text: "Si vols, posa-hi un «Títol».", help: "esdeveniment-titol" },
       { text: "Tria la «Data» i l'hora.", help: "esdeveniment-data" },
       { text: "A «Qui hi convides», treu els que no hi han d'anar.", help: "esdeveniment-convidats" },

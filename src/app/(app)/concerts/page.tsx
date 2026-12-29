@@ -1,10 +1,11 @@
 import ConcertsView from "@/components/ConcertsView";
 import { getBands, getConcerts, getContacts } from "@/lib/data";
+import { MANAGES, memberEvents } from "@/lib/events-list";
 import { getFormationsByWorkspace } from "@/lib/formation-data";
-import { toGroupArea } from "@/lib/my-groups-data";
+import { scopeHere } from "@/lib/my-groups-data";
 import { today } from "@/lib/format";
 import { requireManager } from "@/lib/current-user";
-import { getSelectedBandId, resolveBandScope, scopeConcerts } from "@/lib/band-scope";
+import { scopeConcerts } from "@/lib/band-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -12,22 +13,26 @@ export const dynamic = "force-dynamic";
 // tots els futurs, siguin quan siguin) — evita transmetre anys d'historial
 // cada cop que s'obre la pestanya. "?full=1" (botó "Carrega tot
 // l'historial" a ConcertsView) en demana la llista sencera.
+// A «Tots els grups», també els dels grups de fora de l'agència on es toca,
+// amb el que s'hi pot veure i fer com a membre.
 export default async function ConcertsPage({ searchParams }: { searchParams: Promise<{ full?: string }> }) {
-  const { full } = await searchParams;
+  const { full } = await searchParams, monthsBack = full ? undefined : 12;
   const profile = await requireManager(), { workspaceId } = profile;
-  const [bands, concerts, contacts, formations, selectedRaw] = await Promise.all([
-    getBands(workspaceId), getConcerts(workspaceId, full ? undefined : { monthsBack: 12 }), getContacts(workspaceId),
-    getFormationsByWorkspace(workspaceId), getSelectedBandId(),
+  const { groups, bandId } = await scopeHere(profile, "manager", "/concerts");
+  const only = bandId ? [] : groups.filter((g) => g.area === "artist").map((g) => g.id);
+  const [bands, concerts, contacts, formations, outside] = await Promise.all([
+    getBands(workspaceId), getConcerts(workspaceId, monthsBack ? { monthsBack } : undefined), getContacts(workspaceId),
+    getFormationsByWorkspace(workspaceId), only.length ? memberEvents(profile, { monthsBack, only }) : null,
   ]);
-  await toGroupArea(profile, selectedRaw, bands, "manager", "/concerts");
-  const bandId = resolveBandScope(bands, selectedRaw);
-  const scoped = scopeConcerts(concerts, bandId);
   return (
     <ConcertsView
-      bands={bands}
-      concerts={scoped}
+      area="manager"
+      bands={outside ? [...bands, ...outside.bands] : bands}
+      concerts={outside ? [...concerts, ...outside.concerts] : scopeConcerts(concerts, bandId)}
+      rights={{ ...Object.fromEntries(bands.map((b) => [b.id, MANAGES])), ...outside?.rights }}
       contacts={contacts}
-      formations={formations}
+      formations={outside ? [...formations, ...outside.formations] : formations}
+      myNames={outside?.myNames}
       selectedBandId={bandId}
       today={today()}
       fullHistoryLoaded={!!full}
