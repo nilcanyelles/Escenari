@@ -2,7 +2,6 @@ import { cache } from "react";
 import { auth, clerkClient, currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import { db } from "./db";
-import { getViewMode } from "./view-mode";
 import { actingUserId } from "./acting-user";
 
 export type Profile = {
@@ -91,32 +90,24 @@ export const hasBandMembership = cache(async (clerkUserId: string): Promise<bool
 });
 
 // Per a pàgines de gestor: redirigeix qui no toca (sense perfil → alta;
-// artista → la seva àrea). Un gestor que també toca en algun grup, i que ha
-// triat veure l'àrea de músic des del seu perfil (escenari_view), hi va en
-// comptes de quedar-se aquí — és el mateix compte, ho fa amb un botó.
+// artista → la seva àrea). Gestor i músic són un sol perfil: qui gestiona uns
+// grups i toca en uns altres passa d'una àrea a l'altra segons el grup que obre
+// (vegeu lib/my-groups.ts), sense triar cap vista.
 export async function requireManager(): Promise<Profile & { workspaceId: string }> {
   const profile = await getProfile();
   if (!profile) redirect("/onboarding");
   if (!profile.username) redirect("/escull-usuari");
   if (profile.role !== "manager" || !profile.workspaceId) redirect("/artista");
-  if ((await getViewMode()) === "artist" && (await hasBandMembership(profile.clerkUserId))) redirect("/artista");
   return profile as Profile & { workspaceId: string };
 }
 
-// Per a pàgines d'artista. Un gestor (encara que també toqui en algun grup)
-// fa servir sempre l'àrea de gestió per defecte — només hi entra si ha
-// triat explícitament la vista de músic des del seu perfil.
+// Per a pàgines d'artista: hi entra tothom, també un gestor. Només ensenyen el
+// que és del seu compte (els grups on és, la seva biblioteca, les suplències…).
 export async function requireArtist(): Promise<Profile> {
   const profile = await getProfile();
   if (!profile) redirect("/onboarding");
   if (!profile.username) redirect("/escull-usuari");
-  if (profile.role === "manager" && profile.workspaceId) {
-    // Qualsevol gestor pot tenir també el seu compte de músic, encara que
-    // encara no toqui en cap grup (p. ex. just entrant per un enllaç
-    // d'invitació) — només cal que hagi triat la vista de músic.
-    if ((await getViewMode()) !== "artist") redirect("/resum");
-    return profile;
-  }
+  if (profile.role === "manager" && profile.workspaceId) return profile;
   if (profile.role !== "artist" && !(await hasBandMembership(profile.clerkUserId))) redirect("/resum");
   return profile;
 }

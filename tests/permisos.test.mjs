@@ -115,7 +115,7 @@ test("el servidor només deixa entrar a cada secció qui en té el permís", asy
 });
 
 // El que rep la pàgina de Grup de cadascú: del que no veu, no n'hi ha d'arribar res.
-async function grup(who) { actAs(who); return (await GrupPage()).props.children.props; }
+async function grup(who) { actAs(who); return (await GrupPage()).props.children.find((c) => c.props.caps).props; }
 test("a la pàgina de Grup no hi arriba res de les seccions que no es poden veure", async () => {
   for (const [id, [, tabs]] of Object.entries(ALL)) {
     const p = await grup(id), has = (t) => tabs.split(" ").includes(t);

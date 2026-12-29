@@ -5,7 +5,6 @@ import { auth } from "@clerk/nextjs/server";
 import { db } from "@/lib/db";
 import { getProfile } from "@/lib/current-user";
 import { bandPhotoDataUri } from "@/lib/tags";
-import SwitchToArtistBridge from "./SwitchToArtistBridge";
 
 export const dynamic = "force-dynamic";
 
@@ -57,18 +56,7 @@ export default async function JoinByLinkPage({ params }: { params: Promise<{ cod
   // Sense perfil encara: primer l'alta com a artista, i torna aquí.
   if (!profile) redirect(`/onboarding?next=${encodeURIComponent(back)}`);
   const target = `/els-meus-grups?code=${encodeURIComponent(cleaned)}`;
-  if (profile.role !== "artist") {
-    // Tot gestor pot tenir també el seu compte de músic (botó "Vista de
-    // músic" del perfil) — entrant per un enllaç d'invitació hi canvia
-    // automàticament, sense cap pantalla de bloqueig pel mig.
-    return (
-      <Screen>
-        <SwitchToArtistBridge next={`${target}&switched=artist`} />
-      </Screen>
-    );
-  }
-
-  // Compte d'artista ja fet: mateixa pàgina que si hagués escrit el codi a
+  // Compte ja fet, de músic o de gestor: mateixa pàgina que si hagués escrit el codi a
   // mà a "Els meus grups", amb el codi ja introduït.
   redirect(target);
 }

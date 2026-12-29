@@ -1,5 +1,6 @@
 "use client";
 
+import { chooseBand } from "@/lib/band-cookie";
 import { SOON } from "@/lib/soon";
 import Icon from "@/components/Icon";
 import BandLogo from "@/components/BandLogo";
@@ -330,7 +331,7 @@ function MemberRow({ m, bands, canEdit, isMe }: { m: AgencyMember; bands: BandOp
 function AgencyGroupCard({ b }: { b: BandOpt }) {
   const router = useRouter();
   function open() {
-    document.cookie = `escenari_band=${encodeURIComponent(b.id)}; path=/; max-age=31536000; samesite=lax`;
+    chooseBand(b.id);
     router.push("/grup");
     router.refresh();
   }

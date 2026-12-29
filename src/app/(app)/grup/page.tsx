@@ -7,6 +7,8 @@ import { getLinkedMembers, getBackupRequests } from "@/lib/group-data";
 import { getRiders, getSetlists } from "@/lib/material-data";
 import { getFormations } from "@/lib/formation-data";
 import { getSongs } from "@/lib/songs";
+import OpenGroup from "@/components/shell/OpenGroup";
+import { toGroupArea } from "@/lib/my-groups-data";
 import { today } from "@/lib/format";
 import { requireManager } from "@/lib/current-user";
 import { getSelectedBandId, resolveBandScope } from "@/lib/band-scope";
@@ -27,6 +29,7 @@ export default async function GrupPage() {
   const [bands, concerts, selectedRaw] = await Promise.all([
     getBands(workspaceId), getConcerts(workspaceId, { monthsBack: 12 }), getSelectedBandId(),
   ]);
+  await toGroupArea(profile, selectedRaw, bands, "manager", "/grup");
   const bandId = resolveBandScope(bands, selectedRaw);
 
   const historyByBand: Record<string, number> = {};
@@ -39,9 +42,8 @@ export default async function GrupPage() {
     });
   });
 
-  // Sense grup seleccionat no hi ha pàgina de grup: l'agenda és la vista de
-  // "tots els grups".
-  if (!bandId) redirect("/agenda");
+  // "Tots els grups" no té Inici: s'obre a Esdeveniments.
+  if (!bandId) redirect("/concerts");
 
   const band = bands.find((b) => b.id === bandId)!;
   const [linkedMembers, backupRequests, riders, setlists, songs, socialPrev, formations, contacts, contactInteractions] = await Promise.all([
@@ -68,7 +70,9 @@ export default async function GrupPage() {
 
   return (
     <Suspense fallback={null}>
+      <OpenGroup id={band.id} />
       <GroupHomeView
+        key={band.id}
         band={band}
         allBands={bands}
         concerts={concerts.filter((c) => c.bandId === bandId)}

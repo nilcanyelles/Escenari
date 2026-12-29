@@ -1,5 +1,6 @@
 "use client";
 
+import { chooseBand } from "@/lib/band-cookie";
 import Icon from "@/components/Icon";
 import BandLogo from "@/components/BandLogo";
 import { useMemo, useRef, useState } from "react";
@@ -407,7 +408,7 @@ export default function ProfileView({ data, isOwner, isManager, today, navApp = 
                 if (!g) return null;
                 const canEditIns = g.instruments !== null;
                 function openBand() {
-                  document.cookie = `escenari_band=${encodeURIComponent(bandMenuAt!.bandId)}; path=/; max-age=31536000; samesite=lax`;
+                  chooseBand(bandMenuAt!.bandId);
                   router.push(isManager ? "/grup" : "/artista/grup");
                   router.refresh();
                 }

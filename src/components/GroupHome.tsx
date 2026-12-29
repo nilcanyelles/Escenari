@@ -16,8 +16,7 @@ import type { GroupTab } from "@/lib/perms";
 import type { Band, SocialPlatform, SocialStats } from "@/lib/types";
 
 // La primera pantalla de la pestanya Grup: la capçalera de cartell (portada de
-// banda a banda i el logo gran al mig), una fitxa per secció i les xarxes. En
-// obrir una secció, la capçalera es queda en una línia amb les icones de totes.
+// banda a banda i el logo gran al mig), una fitxa per secció i les xarxes.
 
 export const GROUP_TABS: Record<GroupTab, { label: string; icon: IconName; hue: number }> = {
   inici: { label: "Inici", icon: "home", hue: 330 },
@@ -85,7 +84,7 @@ function useStick(ref: RefObject<HTMLElement | null>) {
     const el = ref.current;
     if (!el) return;
     const ro = new ResizeObserver(() => el.style.setProperty("--stick", headHeight() + "px"));
-    document.querySelectorAll(".mobile-head, .page-header").forEach((h) => ro.observe(h));
+    document.querySelectorAll(".app-head").forEach((h) => ro.observe(h));
     return () => ro.disconnect();
   }, [ref]);
 }
@@ -127,16 +126,17 @@ export function GroupHero({ band, ...buttons }: HeadProps) {
   );
 }
 
-// Dins d'una secció: les icones de totes les seccions, enganxades a dalt al
-// mòbil. El logo i el nom del grup ja surten a la capçalera de l'app.
-export function GroupBar({ band, tabs, tab, onOpen, ...buttons }: HeadProps & { tabs: GroupTab[]; tab: GroupTab; onOpen: (t: GroupTab) => void }) {
+// Dins de «Recursos»: les seves parts, enganxades a dalt al mòbil. Les altres
+// pestanyes en tenen una de sola, i no cal cap barra.
+export function GroupBar({ name, tabs, tab, onOpen }: { name: string; tabs: GroupTab[]; tab: GroupTab; onOpen: (t: GroupTab) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useStick(ref);
+  const title = <h1 className="sr-only">{GROUP_TABS[tab].label} · {name}</h1>;
+  if (tabs.length < 2) return title;
   return (
     <div className="gr-bar" ref={ref}>
-      <h1 className="sr-only">{band.name}</h1>
-      <HeadButtons {...buttons} />
-      <nav className="gr-nav" aria-label="Seccions del grup">
+      {title}
+      <nav className="gr-nav" aria-label="Recursos">
         {tabs.map((t) => (
           <button key={t} type="button" className={t === tab ? "on" : undefined} style={hue(GROUP_TABS[t].hue)} aria-current={t === tab ? "page" : undefined} data-help={helpMark[t]} onClick={() => onOpen(t)}>
             <Icon name={GROUP_TABS[t].icon} size={18} /><span>{GROUP_TABS[t].label}</span>

@@ -160,15 +160,15 @@ const GENERAL: HelpTask[] = [
   },
   {
     id: "vista-canviar",
-    title: "Canviar entre la vista de gestor i la de músic",
-    words: ["vista", "canviar de vista", "vista de music", "vista de gestor", "toco al grup", "soc musico", "modo musico", "switch view", "area de music"],
+    title: "Canviar de grup",
+    words: ["canviar de grup", "un altre grup", "tots els grups", "cambiar de grupo", "vista", "canviar de vista", "vista de music", "vista de gestor", "toco al grup", "soc musico", "modo musico", "switch view", "area de music"],
     section: "perfil",
     who: "all",
     route: HOME,
-    summary: "Si portes grups i també hi toques, tens dues vistes amb el mateix compte: la de gestor (tots els grups i els bolos) i la de músic (els teus bolos, l'assistència i les suplències). Només ho veu qui té totes dues.",
+    summary: "Ja no hi ha una vista de gestor i una de músic: en obrir cada grup hi veus el que hi pots fer. La llista separa els grups on toques o ets crew dels que només són de la teva agència. També la pots obrir mantenint clicat el logo del grup, a dalt a l'esquerra. Només surt si tens més d'un grup.",
     steps: [
       MENU,
-      { text: "Prem «Vista de músic» (o «Vista de gestor» per tornar).", help: "perfil-menu-vista" },
+      { text: "Prem «Canvia de grup» i tria'l a la llista.", help: "perfil-menu-vista" },
     ],
   },
   {

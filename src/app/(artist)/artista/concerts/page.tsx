@@ -3,6 +3,7 @@ import { requireArtist } from "@/lib/current-user";
 import { getArtistBandsFull, getArtistConcertsFull } from "@/lib/artist-data";
 import { getFormations } from "@/lib/formation-data";
 import { getSelectedBandId } from "@/lib/band-scope";
+import { toGroupArea } from "@/lib/my-groups-data";
 import { today } from "@/lib/format";
 import { normalize } from "@/lib/text";
 import { memberPerms } from "@/lib/perms";
@@ -22,6 +23,7 @@ export default async function ArtistConcertsPage({ searchParams }: { searchParam
     getArtistConcertsFull(profile.clerkUserId, full ? undefined : { monthsBack: 12 }),
     getSelectedBandId(),
   ]);
+  await toGroupArea(profile, selectedRaw, bands, "artist", "/concerts");
   const bandId = bands.length === 1 ? bands[0].id : bands.some((b) => b.id === selectedRaw) ? selectedRaw : "";
   const scoped = bandId ? concerts.filter((c) => c.bandId === bandId) : concerts;
   // Per al total de la columna Assistència quan un concert té una formació

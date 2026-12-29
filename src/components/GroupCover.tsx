@@ -12,8 +12,8 @@ import { coverFocus, coverMotion, coverRoom, coverY, type CoverStep } from "@/li
 
 const ratios = new Map<string, number>(); // la forma de cada foto ja vista
 
-/** L'alçada de la capçalera de l'app que es vegi (la del mòbil o la de l'escriptori). */
-export const headHeight = () => Math.max(0, ...[...document.querySelectorAll<HTMLElement>(".mobile-head, .page-header")].map((h) => h.offsetHeight));
+/** L'alçada de la capçalera de l'app. */
+export const headHeight = () => document.querySelector<HTMLElement>(".app-head")?.offsetHeight || 0;
 
 export default function GroupCover({ src, pos }: { src: string; pos?: string }) {
   const cover = useRef<HTMLDivElement>(null), photo = useRef<HTMLDivElement>(null), opened = useRef(0), first = useRef(true);

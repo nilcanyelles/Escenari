@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { SignOutButton } from "@clerk/nextjs";
 import Icon, { type IconName } from "@/components/Icon";
 import ThemeSwitch from "@/components/ThemeSwitch";
@@ -12,23 +12,19 @@ import { openHere } from "@/lib/use-url-param";
 
 // El menú del teu compte, a dalt a la dreta: la teva foto o inicials obren el
 // perfil, els usuaris i l'agència (gestors), la connexió amb la IA, la
-// contrasenya, l'aparença, el canvi de vista (qui és gestor i músic) i tancar
-// la sessió. Cada entrada obre la seva pàgina (docs/ux-ui-comun.md, regla 18).
+// contrasenya, l'aparença, canviar de grup (qui en té més d'un) i tancar la
+// sessió. Cada entrada obre la seva pàgina (docs/ux-ui-comun.md, regla 18).
 
 export type ProfileMenuUser = {
   name: string;
   roleLabel: string;
   photoUrl?: string;
-  // Gestor que també toca: alterna entre la vista de gestió i la de músic.
-  switchView?: { href: string; label: string; mode: "manager" | "artist" };
 };
 
 type Entry = { href: string; label: string; icon: IconName; help: string };
 
-export default function ProfileMenu({ user, view }: { user: ProfileMenuUser; view: "manager" | "artist" }) {
+export default function ProfileMenu({ user, view, onSwitchGroup }: { user: ProfileMenuUser; view: "manager" | "artist"; onSwitchGroup?: () => void }) {
   const path = usePathname();
-  const router = useRouter();
-  const [, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -70,14 +66,6 @@ export default function ProfileMenu({ user, view }: { user: ProfileMenuUser; vie
     { href: "/compte/security", label: "Canvia la contrasenya", icon: "key", help: "perfil-menu-contrasenya" },
   ];
 
-  function switchView() {
-    const s = user.switchView;
-    if (!s) return;
-    document.cookie = `escenari_view=${s.mode}; path=/; max-age=31536000; samesite=lax`;
-    setOpen(false);
-    startTransition(() => { router.push(s.href); router.refresh(); });
-  }
-
   return (
     <div className="pmenu" ref={box}>
       <button ref={button} type="button" className="profile-btn" aria-haspopup="true" aria-expanded={open} aria-controls="perfil-menu"
@@ -103,9 +91,9 @@ export default function ProfileMenu({ user, view }: { user: ProfileMenuUser; vie
                 <Icon name={e.icon} /> {e.label}
               </Link>
             ))}
-            {user.switchView && (
-              <button type="button" className="pmenu-item" onClick={switchView} data-help="perfil-menu-vista">
-                <Icon name="swap" /> {user.switchView.label}
+            {onSwitchGroup && (
+              <button type="button" className="pmenu-item" onClick={() => { setOpen(false); onSwitchGroup(); }} data-help="perfil-menu-vista">
+                <Icon name="swap" /> Canvia de grup
               </button>
             )}
           </nav>

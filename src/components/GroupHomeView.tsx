@@ -16,6 +16,7 @@ import type { MemberPerms, Vehicle, SocialStats, Formation, Contact } from "@/li
 import type { ContactInteraction } from "@/lib/contacts-data";
 import ContactesView from "@/components/ContactesView";
 import { normalizeRouteSheet, type RouteSheet } from "@/lib/route-sheet";
+import { TAB_SECTIONS } from "@/lib/my-groups";
 import { GroupBar, GroupCards, GroupHero, type SectionCard } from "@/components/GroupHome";
 import { songDurationSecs, formatTotalDuration, isFileRider } from "@/lib/material-types";
 import GroupAppearanceModal from "@/components/GroupAppearanceModal";
@@ -244,12 +245,10 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   // que qui mira no pot veure es queda a l'Inici.
   const tabs = groupTabs(can);
   const tab: GroupTab = tabs.find((t) => t === searchParams.get("tab")) || "inici";
-  const fromHome = useRef(false); // s'hi ha entrat des de l'Inici: tancar-la és tirar enrere
   function openTab(t: GroupTab) {
     if (t === tab) return;
-    if (t === "inici" && fromHome.current) { fromHome.current = false; window.history.back(); return; }
     const url = window.location.pathname + (t === "inici" ? "" : "?tab=" + t);
-    if (tab === "inici") { fromHome.current = true; window.history.pushState(null, "", url); }
+    if (tab === "inici") window.history.pushState(null, "", url);
     else window.history.replaceState(null, "", url);
     window.scrollTo(0, 0);
   }
@@ -321,7 +320,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
             socialPrev={socialPrev} socialsHref={isMgr ? "/grup/xarxes" : undefined} editsSocials={isAdminLike}
           />
         </>
-      ) : <GroupBar {...head} tabs={tabs} tab={tab} onOpen={openTab} />}
+      ) : <GroupBar name={band.name} tabs={Object.values(TAB_SECTIONS).find((s) => s.includes(tab))?.filter((s) => tabs.includes(s)) || []} tab={tab} onOpen={openTab} />}
 
       {tab === "cancons" && (
         <div className="gs gs-cols">

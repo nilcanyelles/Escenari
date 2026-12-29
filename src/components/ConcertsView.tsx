@@ -57,12 +57,7 @@ function NewEventTrigger({ slotRef, line, open }: { slotRef: React.RefObject<HTM
     if (!rail || !root || !slot) return;
     const r = slot.getBoundingClientRect(), box = root.getBoundingClientRect();
     if (!r.width) return;
-    let header = 0;
-    for (const sel of [".page-header", ".mobile-head"]) {
-      const h = document.querySelector<HTMLElement>(sel);
-      if (h && getComputedStyle(h).display !== "none") header = Math.max(header, h.getBoundingClientRect().bottom);
-    }
-    const corner = header + 12, left = r.top - corner; // el que li falta per arribar a la cantonada
+    const corner = (document.querySelector(".app-head")?.getBoundingClientRect().bottom || 0) + 12, left = r.top - corner; // el que li falta per arribar a la cantonada
     const set = (k: string, v: string) => { if (rail.style.getPropertyValue(k) !== v) rail.style.setProperty(k, v); };
     set("top", Math.round((r.top - box.top) * 2) / 2 + "px");
     set("right", Math.round((box.right - r.right) * 2) / 2 + "px");

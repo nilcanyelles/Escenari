@@ -26,9 +26,6 @@ export default async function ArtistProfilePage() {
     getSelectedBandId(),
   ]);
   const membership = memberships.find((m) => m.band_id === selectedBandId) || memberships[0];
-  // Al peu: canviar a la vista de gestor (si també ho és) i tancar la sessió,
-  // que abans eren al desplegable de la foto de dalt a la dreta.
-  const switchView = profile.role === "manager" ? { href: "/resum", label: "Vista de gestor", mode: "manager" as const } : undefined;
 
   if (!membership) {
     return (
@@ -41,7 +38,7 @@ export default async function ArtistProfilePage() {
             phone: profile.phone, whatsapp: profile.whatsapp, instruments: profile.instruments, navApp: profile.navApp,
           }}
         />
-        <ProfileViewSwitch switchView={switchView} />
+        <ProfileViewSwitch />
       </div>
     );
   }
@@ -54,7 +51,7 @@ export default async function ArtistProfilePage() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       <ProfileView data={data} isOwner={true} isManager={false} today={today()} navApp={profile.navApp} accountUsername={profile.username} />
-      <ProfileViewSwitch switchView={switchView} />
+      <ProfileViewSwitch />
     </div>
   );
 }

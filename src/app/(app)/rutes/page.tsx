@@ -5,6 +5,7 @@ import { requireBandAccess } from "@/lib/band-access";
 import { getSelectedBandId, resolveBandScope } from "@/lib/band-scope";
 import { getBandTrips } from "@/lib/trips-data";
 import { mapLimit } from "@/lib/geocode";
+import { toGroupArea } from "@/lib/my-groups-data";
 import { today } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +15,7 @@ export const dynamic = "force-dynamic";
 export default async function RutesPage() {
   const profile = await requireManager();
   const [bands, selectedRaw] = await Promise.all([getBands(profile.workspaceId), getSelectedBandId()]);
+  await toGroupArea(profile, selectedRaw, bands, "manager", "/rutes");
   const bandId = resolveBandScope(bands, selectedRaw);
   const scoped = bandId ? bands.filter((b) => b.id === bandId) : bands;
   // Un gestor amb visibilitat restringida no té accés a tots els grups.

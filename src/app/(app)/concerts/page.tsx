@@ -1,6 +1,7 @@
 import ConcertsView from "@/components/ConcertsView";
 import { getBands, getConcerts, getContacts } from "@/lib/data";
 import { getFormationsByWorkspace } from "@/lib/formation-data";
+import { toGroupArea } from "@/lib/my-groups-data";
 import { today } from "@/lib/format";
 import { requireManager } from "@/lib/current-user";
 import { getSelectedBandId, resolveBandScope, scopeConcerts } from "@/lib/band-scope";
@@ -13,11 +14,12 @@ export const dynamic = "force-dynamic";
 // l'historial" a ConcertsView) en demana la llista sencera.
 export default async function ConcertsPage({ searchParams }: { searchParams: Promise<{ full?: string }> }) {
   const { full } = await searchParams;
-  const { workspaceId } = await requireManager();
+  const profile = await requireManager(), { workspaceId } = profile;
   const [bands, concerts, contacts, formations, selectedRaw] = await Promise.all([
     getBands(workspaceId), getConcerts(workspaceId, full ? undefined : { monthsBack: 12 }), getContacts(workspaceId),
     getFormationsByWorkspace(workspaceId), getSelectedBandId(),
   ]);
+  await toGroupArea(profile, selectedRaw, bands, "manager", "/concerts");
   const bandId = resolveBandScope(bands, selectedRaw);
   const scoped = scopeConcerts(concerts, bandId);
   return (

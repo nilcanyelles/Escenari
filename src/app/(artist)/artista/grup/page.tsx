@@ -12,6 +12,8 @@ import { getSongs } from "@/lib/songs";
 import { getSelectedBandId } from "@/lib/band-scope";
 import { getTeamPhotosAndIg, getHiddenBandsByName } from "@/lib/person-profile";
 import { permsIn } from "@/lib/perms";
+import OpenGroup from "@/components/shell/OpenGroup";
+import { toGroupArea } from "@/lib/my-groups-data";
 import { today } from "@/lib/format";
 import { db } from "@/lib/db";
 import { getSocialPrevMonth } from "@/lib/social-sync";
@@ -27,8 +29,9 @@ export default async function ArtistGrupPage() {
     getArtistConcertsFull(profile.clerkUserId),
     getSelectedBandId(),
   ]);
+  await toGroupArea(profile, selectedRaw, bands, "artist", "/grup");
   const bandId = bands.length === 1 ? bands[0].id : bands.some((b) => b.id === selectedRaw) ? selectedRaw : "";
-  if (!bandId) redirect("/artista/agenda");
+  if (!bandId) redirect("/artista/concerts");
 
   const band = bands.find((b) => b.id === bandId)!;
   const workspaceId = (await db().query("select workspace_id from bands where id=$1", [bandId])).rows[0]?.workspace_id;
@@ -70,7 +73,9 @@ export default async function ArtistGrupPage() {
 
   return (
     <Suspense fallback={null}>
+      <OpenGroup id={band.id} />
       <GroupHomeView
+        key={band.id}
         band={band}
         allBands={bands}
         concerts={concerts.filter((c) => c.bandId === bandId)}

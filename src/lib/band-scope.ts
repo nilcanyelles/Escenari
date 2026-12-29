@@ -1,7 +1,6 @@
 import { cookies } from "next/headers";
+import { BAND_COOKIE } from "./band-cookie";
 import type { Band, Concert, Invoice } from "./types";
-
-export const BAND_COOKIE = "escenari_band";
 
 // Grup seleccionat a la barra lateral ("" = tots els grups). Es guarda en una
 // cookie perquè totes les pàgines de gestor comparteixin la mateixa selecció.

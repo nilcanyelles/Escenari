@@ -1,5 +1,6 @@
 "use client";
 
+import { OPEN_PICKER } from "@/components/shell/GroupPicker";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
@@ -372,13 +373,9 @@ export function HelpGuide() {
   // Si el que falta és una opció del menú del compte, és que el menú és tancat.
   const headerMark = !!p.help && (p.help.startsWith("perfil-menu") || p.help === "cerca-obrir" || p.help === "ajuda-boto");
   const headerHere = lost && headerMark && [...document.querySelectorAll('[data-help="perfil-menu"]')].some((el) => el.getClientRects().length > 0);
-  // Qui porta més d'un grup i té «Tots els grups» triat no té pàgina de grup (/grup porta a
-  // l'agenda): «Vés-hi» hi tornaria. Primer ha de triar el grup a la barra, i la guia segueix sola.
-  const groups = lost && !headerMark && target.endsWith("/grup") && path !== target
-    ? document.querySelectorAll(".band-rail-item:not(.band-rail-all):not(.band-rail-link)") : null;
-  const pickGroup = !!groups && groups.length > 1 && ![...groups].some((g) => g.classList.contains("active"));
-  const phoneMenu = pickGroup ? document.querySelector<HTMLElement>(".mobile-menu-btn") : null;
-  const onPhone = !!phoneMenu && phoneMenu.getClientRects().length > 0;
+  // Qui té «Tots els grups» triat no té pàgina de grup (/grup porta als esdeveniments):
+  // «Vés-hi» hi tornaria. Primer ha de triar el grup a dalt, i la guia segueix sola.
+  const pickGroup = lost && !headerMark && target.endsWith("/grup") && path !== target && !!document.querySelector(".gpick[data-all]");
   const elsewhere = lost && !pickGroup && (headerMark ? !headerHere : path !== target);
   const menuClosed = lost && headerHere && !!p.help?.startsWith("perfil-menu-");
 
@@ -396,13 +393,13 @@ export function HelpGuide() {
         <p className="guide-panel-text" aria-live="polite">{p.text}</p>
         {lost && (
           <p className="guide-panel-lost">
-            {pickGroup ? (onPhone ? "Primer tria el grup al menú de grups: la guia seguirà sola." : "Primer tria el grup a la columna de l'esquerra: la guia seguirà sola.")
+            {pickGroup ? "Primer tria el grup amb la fletxa de dalt a l'esquerra: la guia seguirà sola."
               : elsewhere ? "Això és en una altra pantalla." : menuClosed ? "El menú del teu compte s'ha tancat." : "No ho veig a la pantalla: potser és en una altra pestanya, més avall, o el teu usuari no ho té."}
           </p>
         )}
         <div className="guide-panel-actions">
           {elsewhere && <button type="button" className="btn-outline" onClick={() => router.push(target)}>Vés-hi</button>}
-          {onPhone && <button type="button" className="btn-outline" onClick={() => phoneMenu?.click()}>Obre els grups</button>}
+          {pickGroup && <button type="button" className="btn-outline" onClick={() => window.dispatchEvent(new Event(OPEN_PICKER))}>Tria el grup</button>}
           {menuClosed && <button type="button" className="btn-outline" onClick={() => window.dispatchEvent(new Event(OPEN_PROFILE_MENU))}>Obre el menú</button>}
           <span style={{ marginLeft: "auto" }} />
           {step > 0 && (
