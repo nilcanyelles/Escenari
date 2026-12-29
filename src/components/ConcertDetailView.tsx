@@ -315,8 +315,11 @@ export default function ConcertDetailView({
   useEffect(() => {
     const root = rootRef.current;
     if (!only || !root) return;
-    const own = root.querySelectorAll(`[data-part="${CSS.escape(window.location.hash.slice(1))}"]`);
-    return showPart(own.length ? [...own] : [root.querySelector('.cd-fold-btn[aria-expanded="true"]')?.closest(".cd-fsec")]);
+    const at = CSS.escape(window.location.hash.slice(1));
+    return showPart(() => {
+      const own = root.querySelectorAll(`[data-part="${at}"]`);
+      return own.length ? [...own] : [root.querySelector('.cd-fold-btn[aria-expanded="true"]')?.closest(".cd-fsec")];
+    });
   }, [only]);
   // Res no es desa sol: cada canvi només queda apuntat, aquí (informació,
   // convocatòria, suplents) o a «touched» (la resta), fins que en sortir es diu que

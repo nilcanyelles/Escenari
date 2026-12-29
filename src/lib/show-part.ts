@@ -1,12 +1,12 @@
 // Porta la pantalla fins a una part (una o més peces seguides) i la ressalta un
 // moment. Queda al mig; si no hi cap sencera, a dalt, amb el títol a la vista. No
 // posa el focus enlloc, perquè al mòbil no s'obri el teclat.
-export function showPart(found: (Element | null | undefined)[]): (() => void) | void {
-  const parts = found.filter((x): x is Element => !!x);
-  if (!parts.length) return;
+export function showPart(find: () => (Element | null | undefined)[]): () => void {
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  // Un instant després, quan la pantalla ja té la mida de debò i s'ha acabat de col·locar.
+  // Un instant després, quan els altres apartats ja s'han plegat i tot és al seu lloc.
   const wait = window.setTimeout(() => {
+    const parts = find().filter((x): x is Element => !!x);
+    if (!parts.length) return;
     const boxes = parts.map((p) => p.getBoundingClientRect()), top = Math.min(...boxes.map((b) => b.top)), height = Math.max(...boxes.map((b) => b.bottom)) - top;
     const page = parts[0].closest(".route-modal-overlay"), tall = window.innerHeight;
     const by = top - (height + 40 < tall ? (tall - height) / 2 : 24);
