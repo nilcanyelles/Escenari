@@ -71,7 +71,7 @@ export default function GroupEvents({ concerts, trips, me, navApp, today, base, 
     <section className="gr-ev" aria-label="Propers esdeveniments">
       <Link href={list} className="gr-hit" aria-label={next ? "Obre Esdeveniments" : "No hi ha esdeveniments propers. Obre Esdeveniments"} data-help="grup-esdeveniments" />
       <div className="gr-ev-main">
-        <h2>Propers esdeveniments</h2>
+        <div className="gr-ev-title"><span className="gr-ic"><Icon name="calendar" size={24} /></span><h2>Propers esdeveniments</h2></div>
         {next ? (<>
           <p className="gr-ev-counts">{counts.map(([k, n]) => <span key={k} style={{ color: KINDS[k].color }}><strong>{n}</strong> {COUNT[k][n === 1 ? 0 : 1]}</span>)}</p>
           <NextUp event={next} today={today} />
