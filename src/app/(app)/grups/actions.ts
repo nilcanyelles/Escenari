@@ -8,53 +8,6 @@ import { requireBandAccess } from "@/lib/band-access";
 import { syncBandPeopleToContacts } from "@/app/(app)/contactes/actions";
 import { getOrCreatePersonProfile } from "@/lib/person-profile";
 
-export type SaveBandInput = {
-  id: string;
-  name: string;
-  tags: string[];
-  city: string;
-  rate: string;
-  contact: string;
-  phone: string;
-  members: Person[];
-  crew: Person[];
-};
-
-export async function saveBandAction(data: SaveBandInput) {
-  const { workspaceId } = await requireManagerAction();
-  const pool = db();
-  const newName = (data.name || "").trim();
-  const tags = data.tags.filter((t) => t && t.trim());
-  const members = data.members.filter((p) => p.name && p.name.trim());
-  const crew = data.crew.filter((p) => p.name && p.name.trim());
-  const city = (data.city || "").trim();
-  const rate = parseInt(data.rate, 10) || 0;
-  const contact = (data.contact || "").trim();
-  const phone = (data.phone || "").trim();
-
-  const existing = (await pool.query("select name from bands where id=$1 and workspace_id=$2", [data.id, workspaceId])).rows[0];
-  if (!existing) return;
-
-  await pool.query(
-    `update bands set name=$1, tags=$2, city=$3, rate=$4, contact=$5, phone=$6, members=$7, crew=$8 where id=$9 and workspace_id=$10`,
-    [newName || existing.name, JSON.stringify(tags), city, rate, contact, phone, JSON.stringify(members), JSON.stringify(crew), data.id, workspaceId]
-  );
-
-  await pool.query(
-    "update concerts set band_name=$1, tags=$2 where band_id=$3 and workspace_id=$4",
-    [newName || existing.name, JSON.stringify(tags), data.id, workspaceId]
-  );
-
-  await syncBandPeopleToContacts(workspaceId, members.concat(crew));
-
-  revalidatePath("/grups");
-  revalidatePath("/concerts");
-  revalidatePath("/resum");
-  revalidatePath("/calendari");
-  revalidatePath("/base-de-dades");
-  revalidatePath("/contactes");
-}
-
 // Els músics/crew viuen dins dels grups (sense identitat pròpia): la mateixa
 // persona pot aparèixer a diversos grups com a entrades independents amb el
 // mateix nom. Editar el seu contacte actualitza totes les entrades que
@@ -205,49 +158,3 @@ export async function generateJoinCodeAction(bandId: string): Promise<string | n
   revalidatePath("/artista/grup");
   return joinCode;
 }
-
-export async function revokeJoinCodeAction(bandId: string) {
-  const { workspaceId } = await requireBandAccess(bandId, "admin");
-  const pool = db();
-  await pool.query("update bands set join_code_active=false where id=$1 and workspace_id=$2", [bandId, workspaceId]);
-  revalidatePath("/grups");
-  revalidatePath("/grup");
-  revalidatePath("/artista/grup");
-}
-
-// Autocompletat de ciutat real via Photon (photon.komoot.io), la mateixa
-// API gratuïta i sense clau que ja fa servir la resta de l'app (concerts,
-// full de ruta...) — abans feia servir Google Places, que necessitava
-// GOOGLE_MAPS_API_KEY i sense la clau no tornava mai cap resultat.
-export async function searchCitiesAction(query: string): Promise<{ description: string; placeId: string }[]> {
-  await requireManagerAction();
-  const q = (query || "").trim();
-  if (!q || q.length < 2) return [];
-  const url = new URL("https://photon.komoot.io/api/");
-  url.searchParams.set("q", q);
-  url.searchParams.set("limit", "8");
-  url.searchParams.set("lang", "en");
-  try {
-    const res = await fetch(url.toString());
-    if (!res.ok) return [];
-    const data = await res.json();
-    const features: { properties: Record<string, unknown> }[] = data.features || [];
-    const seen = new Set<string>();
-    const out: { description: string; placeId: string }[] = [];
-    for (const f of features) {
-      const p = f.properties || {};
-      if (p.type !== "city") continue;
-      const name = String(p.name || "").trim();
-      if (!name) continue;
-      const description = [name, p.state, p.country].filter(Boolean).join(", ");
-      const key = description.toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push({ description, placeId: `${p.osm_type || "n"}${p.osm_id ?? out.length}` });
-    }
-    return out;
-  } catch {
-    return [];
-  }
-}
-
