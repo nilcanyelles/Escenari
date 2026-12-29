@@ -99,7 +99,16 @@ test("els apartats buits van tots junts al final, i en omplir-se tornen al seu o
   const order = (html) => [...html.matchAll(/<h2>.*?<\/svg>([^<]+)|class="es-fill[^>]*>.*?<\/svg>([^<]+)|aria-label="(Setlist)"/g)].map((m) => m[1] || m[2] && "+" + m[2] || m[3]);
   const sheet = (more) => ({ routeSheet: { ...DEFAULTS, ...more } }), contacts = [{ role: "So", name: "Persona inventada", phone: "" }];
   const some = order(draw(ALL, { ...sheet({ llocNotes: "Nota" }), canAnnounce: "no" }, { setlist: SET }));
-  assert.deepEqual(some, ["Anunci i entrada", "Setlist", "Detalls", "+Afegeix els horaris", "+Afegeix contactes", "+Afegeix hospitalitat", "+Tria el rider", "+Afegeix els detalls tècnics"]);
+  assert.deepEqual(some, ["Setlist", "Detalls", "+Afegeix els horaris", "+Afegeix contactes", "+Afegeix hospitalitat", "+Tria el rider", "+Afegeix els detalls tècnics"]);
   const more = order(draw(ALL, { ...sheet({ llocNotes: "Nota", contacts }), canAnnounce: "no" }, { setlist: SET }));
-  assert.deepEqual(more.slice(0, 4), ["Contactes", "Anunci i entrada", "Setlist", "Detalls"]);
+  assert.deepEqual(more.slice(0, 3), ["Contactes", "Setlist", "Detalls"]);
+});
+
+test("a Detalls, primer si es pot anunciar i l'entrada, i després el text", () => {
+  const both = draw(ALL, { canAnnounce: "no", ticketType: "gratuit", routeSheet: { ...DEFAULTS, llocNotes: "Nota inventada" } });
+  assert.match(both, /Detalls<[^]*No es pot anunciar[^]*Entrada gratuïta[^]*Nota inventada/);
+  assert.match(both, /href="#info\/anunci"[^]*href="#ruta\/detalls"/);
+  assert.doesNotMatch(both, /Afegeix detalls|Afegeix si es pot/);
+  const one = draw(ALL, { ticketType: "gratuit" });
+  assert.match(one, /Detalls<[^]*Entrada gratuïta[^]*Afegeix detalls/);
 });

@@ -61,7 +61,7 @@ export default function AppShell({ user, groups, current, all, area, access, chi
             <div className="app-head-side">
               <GroupPicker groups={groups} group={group} all={all} onChoose={choose} />
             </div>
-            <span className="app-head-logo"><img src="/logo-mark.png" alt="Escenari" draggable={false} /></span>
+            <span className="app-head-logo"><img src="/logo-mark.png" alt="" draggable={false} /><b>ESCENARI</b></span>
             <div className="head-tools">
               <SearchButton />
               <HelpButton />

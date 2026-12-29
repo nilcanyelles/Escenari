@@ -175,7 +175,7 @@ const GENERAL: HelpTask[] = [
     section: "perfil",
     who: "all",
     route: HOME,
-    summary: "Ja no hi ha una vista de gestor i una de músic: en obrir cada grup hi veus el que hi pots fer. La llista separa els grups on toques o ets crew dels que només són de la teva agència. També la pots obrir mantenint clicat el logo del grup, a dalt a l'esquerra. Només surt si tens més d'un grup.",
+    summary: "Ja no hi ha una vista de gestor i una de músic: en obrir cada grup hi veus el que hi pots fer. La llista separa els grups on toques o ets crew dels que només són de la teva agència. També la pots obrir mantenint apretat un segon el logo del grup, a dalt a l'esquerra. Només surt si tens més d'un grup.",
     steps: [
       MENU,
       { text: "Prem «Canvia de grup» i tria'l a la llista.", help: "perfil-menu-vista" },
