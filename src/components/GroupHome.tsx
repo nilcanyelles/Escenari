@@ -5,12 +5,13 @@ import Link from "next/link";
 import BackLink from "@/components/BackLink";
 import Icon, { type IconName } from "@/components/Icon";
 import SocialConnect from "@/components/SocialConnect";
+import PersonFace from "@/components/PersonFace";
 import GroupCover from "@/components/GroupCover";
 import { InfoButton, type InfoRow } from "@/components/ShareBits";
 import { fitOf, useDark } from "@/components/BandLogo";
 import { NET_ICON } from "@/components/SocialIcons";
 import { logoBounds, logoPlate, logoRatio, type LogoPlate } from "@/lib/logo";
-import { bandColor, bandPhotoDataUri, instrumentsFor, personPhotoDataUriColored } from "@/lib/tags";
+import { bandColor, bandPhotoDataUri, instrumentsFor } from "@/lib/tags";
 import { FOLLOWERS_KEY, PLATFORM_META, SOCIAL_PLATFORMS, formatCompact, formatHeroNumber, formatNumber, isTracked } from "@/lib/social-history";
 import { normalize } from "@/lib/text";
 import type { GroupTab } from "@/lib/perms";
@@ -213,11 +214,11 @@ export function GroupCards({ first, band, photosByName, mostDone, backups, pendi
           {(people.length > 0 || pending > 0) && (
             <div className="gr-people">
               {people.map((p) => {
-                const photo = photosByName[normalize(p.name)];
+                const plays = mostDone(p.name, instrumentsFor(p))[0];
                 return (
                   <span key={p.name} className="gr-person">
-                    <img src={photo ? `/api/file/${photo}` : personPhotoDataUriColored(p.name, c1, c2)} alt="" />
-                    <b>{p.name}</b><small>{mostDone(p.name, instrumentsFor(p))[0] || "Músic"}</small>
+                    <PersonFace name={p.name} photo={photosByName[normalize(p.name)]} instrument={plays} c1={c1} c2={c2} />
+                    <b>{p.name}</b><small>{plays || "Músic"}</small>
                   </span>
                 );
               })}

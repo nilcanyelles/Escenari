@@ -49,3 +49,9 @@ test("de costat, els tres primers que venen, per ordre i sense cancel·lats ni p
   assert.deepEqual(opens(list.slice(0, 1)), ["/concerts/e"]);
   assert.deepEqual(opens([]), []);
 });
+
+test("al mòbil, els que venen surten plegats sota el recompte, amb una fletxeta per desplegar-los", () => {
+  const h = html("2026-12-29", [ev("a", "2027-01-02"), ev("b", "2027-01-05", "assaig")]);
+  assert.match(h, /gr-ev-counts.*aria-expanded="false" aria-controls="gr-ev-next" aria-label="Mostra els propers esdeveniments".*id="gr-ev-next" class="gr-ev-fold"/);
+  assert.doesNotMatch(html("2026-12-29", []), /aria-expanded/);
+});

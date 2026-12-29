@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Icon from "@/components/Icon";
@@ -33,6 +33,7 @@ type Props = {
 export default function GroupEvents({ concerts, trips, me, navApp, today, base, clock }: Props) {
   const router = useRouter(), now = useNow(clock), list = `${base}/concerts`;
   const gigs = useMemo(() => concerts.filter((c) => trips[c.id]).map((c) => ({ c, live: liveGig(c, trips[c.id], me) })), [concerts, trips, me]);
+  const [unfolded, setUnfolded] = useState(false); // al mòbil, els tres que venen surten en tocar la fletxeta
   const on = now === null ? null : pickLive(gigs, now);
 
   // Mentre hi ha un bolo a prop, es torna a mirar si han canviat els horaris o el vehicle.
@@ -75,7 +76,8 @@ export default function GroupEvents({ concerts, trips, me, navApp, today, base, 
         <div className="gr-ev-title"><span className="gr-ic"><Icon name="calendar" size={24} /></span><h2>Propers esdeveniments</h2></div>
         {next.length ? (<>
           <p className="gr-ev-counts">{counts.map(([k, n]) => <span key={k} style={{ color: KINDS[k].color }}><strong>{n}</strong> {COUNT[k][n === 1 ? 0 : 1]}</span>)}</p>
-          <div className="gr-ev-row">{next.map((c) => <NextUp key={c.id} event={c} today={today} href={`${list}/${c.id}`} />)}</div>
+          <button type="button" className="gr-ev-more-btn" aria-expanded={unfolded} aria-controls="gr-ev-next" aria-label={unfolded ? "Amaga els propers esdeveniments" : "Mostra els propers esdeveniments"} onClick={() => setUnfolded(!unfolded)}><Icon name="next" size={20} /></button>
+          <div id="gr-ev-next" className={"gr-ev-fold" + (unfolded ? " open" : "")}><div className="gr-ev-row">{next.map((c) => <NextUp key={c.id} event={c} today={today} href={`${list}/${c.id}`} />)}</div></div>
         </>) : <p className="gr-ev-none">Encara no n'hi ha cap</p>}
       </div>
       <FiveWeeks today={today} days={days} href={list} />
@@ -85,7 +87,7 @@ export default function GroupEvents({ concerts, trips, me, navApp, today, base, 
 
 const nextWord = (date: string, today: string) => { const n = daysBetween(today, date); return n <= 0 ? "Avui" : n === 1 ? "Demà" : `D'aquí a ${n} dies`; };
 
-// Un dels que venen (tres a l'ordinador, un al mòbil): la data curta i, en gran, com es diu i a quina població. Obre l'esdeveniment.
+// Un dels que venen (tres de costat a l'ordinador i un sobre l'altre al mòbil): la data curta i, en gran, com es diu i a quina població. Obre l'esdeveniment.
 function NextUp({ event: c, today, href }: { event: Concert; today: string; href: string }) {
   const router = useRouter(), lines = useRef<HTMLDivElement>(null);
   // El nom i la població, sencers i en una sola línia cadascun: si són llargs, amb la lletra més petita.
@@ -130,7 +132,7 @@ function Day({ date, today, events = [], href, label }: { date: string; today: s
 
 type CalProps = { today: string; days: Record<string, Concert[]>; href: string };
 
-// Cinc setmanes senceres, de dilluns a diumenge, començant per la d'ara (al mòbil, només les tres primeres); a sobre, quants
+// Només a l'ordinador. Cinc setmanes senceres, de dilluns a diumenge, començant per la d'ara; a sobre, quants
 // bolos hi ha el mes que ve.
 function FiveWeeks({ today, days, href }: CalProps) {
   const start = addDays(today, -weekday(today)), [y, m] = today.split("-").map(Number), next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
