@@ -7,7 +7,7 @@ import Icon from "@/components/Icon";
 import NowCard, { useNow } from "@/components/event/NowCard";
 import { openEvent } from "@/lib/event-preview";
 import { KINDS, eventHead, eventPlaces, eventTitle, kindOfEvent } from "@/lib/event-screen";
-import { MONTH_ABBR, MONTH_FULL, WEEKDAY_FULL, addDays, capitalize, daysBetween, formatConcertTimePhrase, formatDateHead, isConcertOver } from "@/lib/format";
+import { MONTH_ABBR, MONTH_FULL, WEEKDAY_FULL, addDays, daysBetween, formatConcertTimePhrase, formatDateHead, isConcertOver } from "@/lib/format";
 import { liveGig, pickLive, type LiveTrips } from "@/lib/now-playing";
 import type { Concert } from "@/lib/types";
 
@@ -67,9 +67,10 @@ export default function GroupEvents({ concerts, trips, me, navApp, today, base, 
   const next = coming[0], days: Record<string, Concert[]> = {};
   active.forEach((c) => (days[c.date] ||= []).push(c));
   return (
-    <section className="gr-ev" aria-label="Esdeveniments">
+    <section className="gr-ev" aria-label="Propers esdeveniments">
       <Link href={list} className="gr-hit" aria-label={next ? "Obre Esdeveniments" : "No hi ha esdeveniments propers. Obre Esdeveniments"} data-help="grup-esdeveniments" />
       <div className="gr-ev-main">
+        <h2>Propers esdeveniments</h2>
         {next ? (<>
           <p className="gr-ev-counts">{counts.map(([k, n]) => <span key={k} style={{ color: KINDS[k].color }}><strong>{n}</strong> {COUNT[k][n === 1 ? 0 : 1]}</span>)}</p>
           <div className="gr-ev-next">
@@ -77,10 +78,9 @@ export default function GroupEvents({ concerts, trips, me, navApp, today, base, 
             <b>{nameOf(next)}</b>
             <span>{[formatDateHead(next.date).replace(` de ${today.slice(0, 4)}`, ""), next.exactTime ? next.exactTime.slice(0, 5) : formatConcertTimePhrase(next.time)].filter(Boolean).join(", ")}</span>
           </div>
-        </>) : <p className="gr-ev-none">No hi ha esdeveniments propers</p>}
+        </>) : <p className="gr-ev-none">Encara no n'hi ha cap</p>}
       </div>
-      <MiniMonth today={today} days={days} href={list} />
-      <TwoWeeks today={today} days={days} href={list} />
+      <FiveWeeks today={today} days={days} href={list} />
     </section>
   );
 }
@@ -100,29 +100,21 @@ function Day({ date, today, events = [], href, label }: { date: string; today: s
 
 type CalProps = { today: string; days: Record<string, Concert[]>; href: string };
 
-// A l'ordinador, el mes d'ara.
-function MiniMonth({ today, days, href }: CalProps) {
-  const [y, m] = today.split("-").map(Number), first = today.slice(0, 8) + "01", size = new Date(y, m, 0).getDate();
+// Cinc setmanes senceres, de dilluns a diumenge, començant per la d'ara; a sobre, quants
+// bolos hi ha el mes que ve.
+function FiveWeeks({ today, days, href }: CalProps) {
+  const start = addDays(today, -weekday(today)), [y, m] = today.split("-").map(Number), next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
+  const gigs = Object.entries(days).reduce((n, [d, list]) => n + (d.startsWith(next) ? list.filter((c) => kindOfEvent(c) === "bolo").length : 0), 0), name = MONTH_FULL[m % 12];
   return (
-    <div className="gr-month" role="group" aria-label={`Calendari de ${MONTH_FULL[m - 1]}`}>
-      <h3>{capitalize(MONTH_FULL[m - 1])}</h3>
-      <div className="gr-month-days">
+    <div className="gr-weeks" role="group" aria-label="Les properes cinc setmanes">
+      <h3><strong>{gigs || "Cap"}</strong> {gigs > 1 ? "bolos" : "bolo"} {/^[aeiou]/.test(name) ? `a l'${name}` : `al ${name}`}</h3>
+      <div className="gr-weeks-days">
         {DAYS.map((d) => <small key={d} aria-hidden="true">{d}</small>)}
-        {Array.from({ length: weekday(first) }, (_, i) => <span key={"b" + i} />)}
-        {Array.from({ length: size }, (_, i) => { const date = addDays(first, i); return <Day key={date} date={date} today={today} events={days[date]} href={href} />; })}
+        {Array.from({ length: 35 }, (_, i) => {
+          const date = addDays(start, i);
+          return <Day key={date} date={date} today={today} events={days[date]} href={href} label={date.endsWith("-01") ? MONTH_ABBR[Number(date.slice(5, 7)) - 1] : undefined} />;
+        })}
       </div>
-    </div>
-  );
-}
-
-// Al mòbil, els catorze dies que venen: dues setmanes senceres, sense haver de desplaçar res.
-function TwoWeeks({ today, days, href }: CalProps) {
-  return (
-    <div className="gr-weeks" role="group" aria-label="Els propers 14 dies">
-      {Array.from({ length: 14 }, (_, i) => {
-        const date = addDays(today, i), n = Number(date.slice(8)), label = i < 7 ? DAYS[weekday(date)] : n === 1 ? MONTH_ABBR[Number(date.slice(5, 7)) - 1] : undefined;
-        return <Day key={date} date={date} today={today} events={days[date]} href={href} label={label} />;
-      })}
     </div>
   );
 }
