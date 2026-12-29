@@ -3,13 +3,11 @@
 import { useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import Dropdown from "@/components/Dropdown";
 import Icon, { type IconName } from "@/components/Icon";
 import PlaceDot from "@/components/PlaceDot";
 import type { EventCtx } from "@/components/event/EventScreen";
+import { useEventSetlist } from "@/components/event/EventSetlist";
 import { clearShareLinkCodeAction, setShareLinkCodeAction } from "@/app/(app)/concerts/share-actions";
-import { setConcertMaterialAction } from "@/app/(app)/grup/material-actions";
-import { markStage, useStageReturn } from "@/lib/stage-return";
 import { eventInfo, gigPlace, nowAndNext, untilText, type EventPlace, type PhoneLinks } from "@/lib/event-screen";
 import { canEditPart, type FormPart } from "@/lib/event-preview";
 import { openMail } from "@/lib/leave-question";
@@ -86,6 +84,7 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
     setOpening("");
   };
   const eats = info.meals.length > 0, sleeps = !!info.hotel, tech = !!info.counter || info.tech.length > 0;
+  const songs = useEventSetlist(ctx, kind === "assaig" ? "Què s'assaja" : "Setlist");
   const gig = kind === "reunio" ? gigPlace(c, data.navApp) : null;
 
   // Buida, una sola bombolla com les altres; els botons per afegir-hi més surten quan ja hi ha alguna cosa.
@@ -152,7 +151,7 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
       </Box>
     ) : bolo && fill("Afegeix els detalls tècnics", "ruta/tecnic"),
 
-    (data.setlist || can.setlists) && (bolo || kind === "assaig" || data.setlist) && <Songs key="setlist" ctx={ctx} title={kind === "assaig" ? "Què s'assaja" : "Setlist"} />,
+    songs.card || ((bolo || kind === "assaig") && songs.empty),
 
     info.notes ? <Box key="detalls" icon="list" title={kind === "reunio" ? "Ordre del dia" : "Detalls"} pencil={pencil("ruta/detalls", kind === "reunio" ? "l'ordre del dia" : "els detalls")}><Words text={info.notes} /></Box> : fill("Afegeix detalls", "ruta/detalls"),
 
@@ -160,7 +159,7 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
   ].filter(Boolean);
 
   // De la resta, els que tenen contingut, primer; els accessos per omplir els buits, tots plegats al final.
-  const isFill = (b: ReactNode) => (b as { props?: { className?: string } }).props?.className === "es-fill";
+  const isFill = (b: ReactNode) => (b as { props?: { className?: string } }).props?.className?.startsWith("es-fill");
   const full = blocks.filter((b) => !isFill(b)), empty = blocks.filter(isFill);
   const hours = moments.length ? <Hours ctx={ctx} /> : fill("Afegeix els horaris", "ruta/horaris");
   if (!hours && !blocks.length && !first.length) return <p className="es-note">Encara no hi ha cap informació.</p>;
@@ -170,6 +169,7 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
       <div className="es-masonry">{first}{full}{empty.length > 0 && <div className="es-stack">{empty}</div>}</div>
     </div>
     {adding && <adding.View ctx={ctx} what={adding.what} onClose={() => setAdding(null)} />}
+    {songs.editor}
   </>);
 }
 
@@ -213,37 +213,6 @@ function Facts({ rows }: { rows: { label: string; value: string }[] }) {
 function Words({ text }: { text: string }) {
   return <p className="es-text">{text.split(/(https?:\/\/\S+)/i).map((t, i) => i % 2
     ? <a key={i} className="es-tag" href={t} target="_blank" rel="noreferrer" title={t}><Icon name="external" size={14} />{t.replace(/^https?:\/\/(www\.)?/i, "").split("/")[0]}</a> : t)}</p>;
-}
-
-function Songs({ ctx: { data, fail, saved }, title }: { ctx: EventCtx; title: string }) {
-  const router = useRouter(), { setlist, setlists, can, concert: c } = data;
-  const [saving, start] = useTransition();
-  const [open, setOpen] = useState(false);
-  useStageReturn();
-  const songs = setlist?.songs || [], shown = open ? songs : songs.slice(0, 4);
-  return (
-    <Box icon="music" title={title} end={setlist ? `${songs.length} ${songs.length === 1 ? "cançó" : "cançons"}` : undefined}>
-      {can.setlists && (setlists.length > 0 ? (
-        <Dropdown className="es-input es-pick" title="Quina setlist es toca" disabled={saving} value={setlist?.id || ""} onChange={(e) => start(async () => {
-          try { await setConcertMaterialAction(c.id, "setlist", e.target.value || null); router.refresh(); } catch { fail("No s'ha pogut canviar la setlist. Torna-ho a provar."); }
-        })}>
-          <option value="">Cap setlist triada</option>
-          {setlists.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </Dropdown>
-      ) : <p className="es-text">El grup encara no té cap setlist.</p>)}
-      {setlist && (<>
-        {!can.setlists && <p className="es-text">{setlist.name}</p>}
-        <div className="es-songs">
-          {shown.map((s, i) => <span key={i} className="es-tag"><i>{i + 1}</i>{s}</span>)}
-          {songs.length > 4 && <button type="button" className="es-tag" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Mostra'n menys" : `i ${songs.length - 4} més`}</button>}
-        </div>
-        {!saved && <div className="es-btns">
-          <Link className="es-btn lilac" data-stage={setlist.id} href={`/escenari-mode/${setlist.id}?concert=${c.id}`} onClick={() => markStage(`/escenari-mode/${setlist.id}?concert=${c.id}`, setlist.id)}><Icon name="play" size={17} />Mode escenari</Link>
-          <a className="es-btn" href={`/m/${setlist.token}`} target="_blank" rel="noreferrer"><Icon name="file" size={17} />PDF</a>
-        </div>}
-      </>)}
-    </Box>
-  );
 }
 
 // L'enllaç perquè l'ajuntament, el promotor o la sala hi posin el que falta:

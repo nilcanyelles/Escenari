@@ -15,7 +15,7 @@ import { markStage } from "@/lib/stage-return";
 import type { Band } from "@/lib/types";
 import { songDurationSecs, formatTotalDuration, type Setlist, type Song } from "@/lib/material-types";
 import type { Song as LibrarySong } from "@/lib/songs";
-import { saveSetlistAction, uploadSetlistCoverAction } from "@/app/(app)/grup/material-actions";
+import { deleteSetlistAction, saveSetlistAction, uploadSetlistCoverAction } from "@/app/(app)/grup/material-actions";
 
 type EditorBand = Pick<Band, "id" | "name" | "color1" | "logo">;
 type Saved = "saved" | "saving" | "error" | "";
@@ -26,7 +26,7 @@ const plural = (n: number) => `${n} ${n === 1 ? "cançó" : "cançons"}`;
 
 // L'editor de setlists. Amb lloc, la setlist i el repertori de costat (també al mòbil girat);
 // al mòbil dret, la setlist sola i el repertori en un panell. Es desa sola.
-export default function SetlistEditor({ band, setlist, librarySongs = [], onClose }: { band: EditorBand | null; setlist: Setlist | null; librarySongs?: LibrarySong[]; onClose: () => void }) {
+export default function SetlistEditor({ band, setlist, librarySongs = [], onClose, onStage }: { band: EditorBand | null; setlist: Setlist | null; librarySongs?: LibrarySong[]; onClose: (id: string | null) => void; onStage?: (id: string) => Promise<unknown> }) {
   const router = useRouter();
   const two = useMedia("(min-width: 900px), (orientation: landscape) and (max-height: 500px) and (min-width: 600px)");
   const roomy = useMedia("(min-width: 900px) and (min-height: 501px)"); // una finestra; si no, tota la pantalla
@@ -78,9 +78,21 @@ export default function SetlistEditor({ band, setlist, librarySongs = [], onClos
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, []);
+  const closing = useRef(false);
   async function close() {
-    await flush();
-    if (pending.current) setLeaving(true); else onClose();
+    if (closing.current) return;
+    closing.current = true;
+    // Una de nova que s'ha deixat sense res no es queda enlloc, encara que ja s'hagués començat a desar.
+    if (!setlist && !cover && !uploading && !latest.current.name.trim() && !latest.current.songs.some((s) => s.songId || [s.title, s.duration, s.key, s.notes].some((v) => v.trim()))) {
+      window.clearTimeout(timer.current);
+      pending.current = false;
+      const made = await job.current;
+      if (made) await deleteSetlistAction(band?.id || null, made).catch(() => {});
+      return onClose(null);
+    }
+    const id = await flush();
+    closing.current = false;
+    if (pending.current) setLeaving(true); else onClose(id);
   }
 
   // ---- La llista
@@ -116,6 +128,7 @@ export default function SetlistEditor({ band, setlist, librarySongs = [], onClos
   async function stage(i = -1) {
     const id = await flush();
     if (!id || pending.current) return say("No s'ha pogut desar. Torna-ho a provar.");
+    if (onStage && !(await onStage(id).then(() => true, () => false))) return say("No s'ha pogut desar. Torna-ho a provar.");
     const here = window.location, from = here.pathname.endsWith("/grup") ? here.pathname + "?tab=cancons" : here.pathname + here.search;
     const n = i < 0 ? "" : `&song=${songs.slice(0, i).filter((s) => s.title.trim()).length}`;
     router.push(markStage(`/escenari-mode/${id}?back=${encodeURIComponent(from)}${n}`, id, { fresh: true }));
@@ -236,7 +249,7 @@ export default function SetlistEditor({ band, setlist, librarySongs = [], onClos
       )}
       {leaving && (
         <ConfirmDialog title="Els últims canvis no s'han desat" message="Comprova la connexió i torna-ho a provar." confirmLabel="Surt sense desar" cancelLabel="Continua editant"
-          onCancel={() => setLeaving(false)} onConfirm={() => { pending.current = false; onClose(); }} />
+          onCancel={() => setLeaving(false)} onConfirm={() => { pending.current = false; void job.current.then(onClose); }} />
       )}
     </div>,
     document.body

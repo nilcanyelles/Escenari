@@ -3710,7 +3710,7 @@ button.ev-switch-item { border: 0; background: none; font-family: inherit; curso
 .me button:disabled { cursor: default; }
 .me :is(button, input, textarea):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .me p, .me h1, .me h2, .me h3, .me ol, .me ul { margin: 0; padding: 0; list-style: none; }
-.me-overlay { padding: 20px; }
+.me-overlay { z-index: 50; padding: 20px; } /* també sobre un esdeveniment obert (.route-modal-overlay) */
 .me-top { flex: none; display: flex; align-items: center; gap: 10px; padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(8px, env(safe-area-inset-left)); border-bottom: 1px solid var(--border-soft); }
 .me-title { flex: 1; min-width: 0; }
 .me-title p { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; color: var(--text-muted); font-size: 13px; line-height: 19px; font-variant-numeric: tabular-nums; }
@@ -9666,6 +9666,8 @@ button.pm-who { width: 100%; padding: 8px 10px; border: 0; border-radius: inheri
 .es-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .es-btns > * { flex: 1 1 auto; }
 .es-toast { position: fixed; z-index: 210; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 9px; width: max-content; max-width: calc(100vw - 28px); padding: 12px 16px; border-radius: 16px; background: var(--text); color: var(--bg); font-size: 14px; font-weight: 500; line-height: 1.35; }
+.es-toast:has(button) { padding: 6px 7px 6px 16px; }
+.es-toast button { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-left: 4px; padding: 0 14px; border: 0; border-radius: 12px; background: color-mix(in oklab, var(--bg) 18%, transparent); color: inherit; font: 600 14px 'Inter', sans-serif; cursor: pointer; }
 .es-missing { min-height: 90dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; }
 .es-missing > .ico { color: var(--accent-text); }
 .es-missing h1 { font-size: 21px; margin-bottom: 8px; }
@@ -9813,12 +9815,31 @@ button.pm-who { width: 100%; padding: 8px 10px; border: 0; border-radius: inheri
 .es-facts b { display: block; font-size: 15px; color: var(--text); }
 .es-list li { display: flex; gap: 9px; padding: 4px 0; font-size: 14px; color: var(--text-dim); }
 .es-list li::before { content: ""; flex: none; width: 5px; height: 5px; margin-top: 8px; border-radius: 50%; background: var(--accent); }
-.es-songs { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 12px; }
+/* La setlist: el nom és el desplegable, que surt a sota de tota la bombolla. */
+.es-setlist .gs-setlist { border-radius: 18px; padding: 12px 14px; }
+.es-setlist .gs-setlist > .gr-ic { align-self: center; }
+.es-setlist .cd-dropdown, .es-fill-pick .cd-dropdown { position: static; display: block; }
+.es-fill-pick { position: relative; }
+.es-setpick { position: relative; display: inline-flex; width: auto; max-width: 100%; min-height: 26px; justify-content: flex-start; gap: 5px; margin: 0 0 0 -8px; padding: 2px 8px; border: 0; border-radius: 9px; background: none; color: var(--text); font: 650 14.5px/1.3 'Inter', sans-serif; transition: background .15s; }
+.es-setpick > span { overflow-wrap: anywhere; }
+.es-setpick svg { width: 15px; height: 15px; color: oklch(var(--tag-l) 0.14 var(--hue)); }
+.es-setpick::after { content: ""; position: absolute; inset: -13px 0 -2px; }
+.es-count { position: relative; display: block; margin: 1px 0 0 -8px; padding: 1px 8px; border: 0; border-radius: 9px; background: none; color: var(--text-muted); font: 500 12.5px/1.45 'Inter', sans-serif; cursor: pointer; transition: background .15s; }
+.es-count::after { content: ""; position: absolute; inset: -2px 0 -14px; }
+.es-count[aria-expanded="true"] { background: oklch(0.72 0.16 var(--hue) / 0.16); color: var(--text); }
+@media (hover: hover) { .es-setpick:hover, .es-count:hover { background: oklch(0.72 0.16 var(--hue) / 0.16); } }
+.es-setsongs { flex-basis: 100%; margin: 2px 0 0; padding: 8px 0 0; border-top: 1px solid oklch(0.72 0.16 var(--hue) / 0.2); list-style: none; }
+.es-setsongs li { display: flex; gap: 10px; padding: 5px 0; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.es-setsongs i { flex: none; width: 22px; font-style: normal; font-variant-numeric: tabular-nums; text-align: right; color: oklch(var(--tag-l) 0.14 var(--hue)); }
+:is(.es-setlist, .es-fill-pick) .cd-dropdown-menu { max-height: 300px; scroll-margin: 70px 0 90px; }
+:is(.es-setlist, .es-fill-pick) .cd-dropdown-item { padding-block: 11px; }
+:is(.es-setlist, .es-fill-pick) .cd-dropdown-item.active { background: oklch(0.7 0.14 290 / 0.14); }
+.cd-dropdown-item.new:first-child { margin-top: 0; border-top: 0; }
+.cd-dropdown-item.quiet { display: flex; align-items: center; gap: 7px; color: var(--text-muted); }
+.es-fill-pick .es-fill > span { display: flex; align-items: center; gap: 8px; }
 .es-text { white-space: pre-line; overflow-wrap: anywhere; font-size: 14.5px; line-height: 1.55; color: var(--text-dim); }
 
 .es-tag > i { font-style: normal; color: var(--accent-text); }
-.es-pick { margin-bottom: 10px; }
-.es-pick + .es-text { margin-top: 0; }
 
 /* ---- Convocatòria ---- */
 .es-legend .st-yes { --st: var(--es-ok); } .es-legend .st-wait { --st: var(--es-wait); } .es-legend .st-no { --st: var(--es-no); }
@@ -9936,6 +9957,8 @@ button.es-who-b b::after { content: "›"; margin-left: 6px; color: var(--text-f
   .es-stay { position: sticky; top: 124px; }
   .es-map .trip-map-live { height: 400px; }
   .es-masonry { columns: 2; column-gap: 16px; } .es-masonry > * { break-inside: avoid; margin-bottom: 16px; }
+  /* D'una peça: si no, el desplegable de la setlist saltaria a l'altra columna. */
+  .es-masonry > :is(.es-setlist, .es-stack) { display: inline-grid; width: 100%; vertical-align: top; }
   .es-sums { grid-template-columns: 1fr 1fr; }
   .es-fab { position: static; transform: none; box-shadow: none; width: 100%; min-height: 48px; border-radius: 14px; }
   .es-narrow { max-width: 620px; margin: 0 auto; width: 100%; }

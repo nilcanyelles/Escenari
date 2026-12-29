@@ -35,7 +35,7 @@ export type EventData = {
   unavail: Record<string, string>; // dies marcats com a no disponibles: només per a qui en porta el formulari
   requests: BackupRequest[];
   riders: { id: string; name: string; token: string }[]; riderAnswer: RiderApproval["status"] | "";
-  setlist: { id: string; name: string; songs: string[]; token: string } | null; setlists: { id: string; name: string }[];
+  setlist: { id: string; name: string; cover?: string; songs: string[]; token: string } | null; setlists: { id: string; name: string }[];
   shareLink: { id: string; code: string } | null;
   trips: BandTrips | null; // els viatges que pot veure, amb qui hi està convocat
   starts: TripPlace[]; // punts de sortida per triar: llocs d'assaig i els seus; mai la casa de ningú més

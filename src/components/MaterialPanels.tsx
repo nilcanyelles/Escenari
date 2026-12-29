@@ -12,6 +12,7 @@ import { isFileRider } from "@/lib/material-types";
 import { emptyRiderContent } from "@/lib/material-types";
 import type { Song as LibrarySong } from "@/lib/songs";
 import { saveRiderAction, deleteRiderAction, deleteSetlistAction } from "@/app/(app)/grup/material-actions";
+import SetlistCard, { songCount } from "@/components/SetlistCard";
 import SetlistEditor from "@/components/SetlistEditor";
 import { markStage, useStageReturn } from "@/lib/stage-return";
 import PrintScoresModal from "@/components/PrintScoresModal";
@@ -184,27 +185,17 @@ export function SetlistsPanel({ band, setlists, canEdit, songs }: {
           {setlists.map((s) => {
             const n = s.songs.filter((x) => x.title.trim()).length;
             return (
-              <div key={s.id} data-stage={s.id} className="gs-card gs-doc gs-setlist">
-                <button type="button" className="gr-hit" aria-label={`Obre ${s.name} al mode escenari`} onClick={() => openStage(s)} />
-                {s.coverUrl ? <img className="gs-cover" src={s.coverUrl} alt="" /> : <span className="gr-ic"><Icon name="music" /></span>}
-                <div className="gs-t">
-                  <b>{s.name}</b>
-                  <small>{n} {n === 1 ? "cançó" : "cançons"}</small>
-                </div>
-                <div className="gs-end">
-                  <button type="button" className="gs-ghost" title="Obre el PDF" aria-label={`Obre el PDF de ${s.name}`} onClick={() => window.open(publicUrl(s.publicToken), "_blank")}><Icon name="file" /></button>
-                  <button type="button" className="gs-ghost" title="Imprimeix les partitures" aria-label={`Imprimeix les partitures de ${s.name}`} onClick={() => setPrinting(s)}><Icon name="printer" /></button>
-                  <GsBtn icon="play" label="Mode escenari: les lletres a pantalla completa" look="tint" data-help="setlist-escenari" onClick={() => openStage(s)} />
-                  {canEdit && (
-                    <div className="gs-acts">
-                      <RowMenu name={s.name} className="gs-ghost" items={[
-                        { icon: "pencil", label: "Edita la setlist", onClick: () => setEditing({ setlist: s }) },
-                        { icon: "trash", label: "Elimina la setlist", danger: true, onClick: () => setPendingDelete(s) },
-                      ]} />
-                    </div>
-                  )}
-                </div>
-              </div>
+              <SetlistCard key={s.id} id={s.id} name={s.name} cover={s.coverUrl || undefined} token={s.publicToken} count={<small>{songCount(n)}</small>} onStage={() => openStage(s)}
+                hit={<button type="button" className="gr-hit" aria-label={`Obre ${s.name} al mode escenari`} onClick={() => openStage(s)} />}
+                print={<button type="button" className="gs-ghost" title="Imprimeix les partitures" aria-label={`Imprimeix les partitures de ${s.name}`} onClick={() => setPrinting(s)}><Icon name="printer" /></button>}
+                more={canEdit && (
+                  <div className="gs-acts">
+                    <RowMenu name={s.name} className="gs-ghost" items={[
+                      { icon: "pencil", label: "Edita la setlist", onClick: () => setEditing({ setlist: s }) },
+                      { icon: "trash", label: "Elimina la setlist", danger: true, onClick: () => setPendingDelete(s) },
+                    ]} />
+                  </div>
+                )} />
             );
           })}
         </div>

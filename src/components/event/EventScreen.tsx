@@ -31,7 +31,7 @@ export type EventCtx = {
   attendance: Record<string, string>; answer: (name: string, value: Answer) => void; busy: string;
   called: boolean; // si qui mira està convocat
   saved: boolean; // la còpia desada en aquest aparell: només per mirar
-  fail: (text: string) => void; done: (text: string) => void; // avisos que marxen sols
+  fail: (text: string) => void; done: (text: string, undo?: () => void) => void; // avisos que marxen sols; amb «undo», es pot desfer
   edit: (at: FormPart) => { href: string; onClick: MouseEventHandler }; // l'enllaç al formulari, amb només aquell apartat desplegat
 };
 
@@ -111,11 +111,11 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
   const [attendance, setAttendance] = useState<Record<string, string>>(c.attendance || {});
   useEffect(() => setAttendance(c.attendance || {}), [c.attendance]);
   const [busy, setBusy] = useState("");
-  const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null);
-  const fail = useCallback((text: string) => setNote({ text, bad: true }), []), done = useCallback((text: string) => setNote({ text, bad: false }), []);
+  const [note, setNote] = useState<{ text: string; bad: boolean; undo?: () => void } | null>(null);
+  const fail = useCallback((text: string) => setNote({ text, bad: true }), []), done = useCallback((text: string, undo?: () => void) => setNote({ text, bad: false, undo }), []);
   useEffect(() => {
     if (!note) return;
-    const t = window.setTimeout(() => setNote(null), note.bad ? 5000 : 3500);
+    const t = window.setTimeout(() => setNote(null), note.undo ? 7000 : note.bad ? 5000 : 3500);
     return () => window.clearTimeout(t);
   }, [note]);
   const answer = async (name: string, value: Answer) => {
@@ -173,7 +173,7 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
         {tab === "convocatoria" && <EventCallup ctx={ctx} />}
         {tab === "balanc" && <EventMoney ctx={ctx} />}
       </div>
-      {note && <div className="es-toast" role={note.bad ? "alert" : "status"}><Icon name={note.bad ? "alert" : "check"} size={18} />{note.text}</div>}
+      {note && <div className="es-toast" role={note.bad ? "alert" : "status"}><Icon name={note.bad ? "alert" : "check"} size={18} /><span>{note.text}</span>{note.undo && <button type="button" onClick={() => { setNote(null); note.undo!(); }}><Icon name="undo" size={16} />Desfés</button>}</div>}
     </div>
   );
 }
