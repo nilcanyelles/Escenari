@@ -207,19 +207,6 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
 .app-head-logo { display: flex; pointer-events: none; user-select: none; -webkit-user-select: none; }
 .app-head-logo img { display: block; width: auto; height: 28px; }
 .app-head .head-tools { justify-self: end; }
-.side-btn, .side-close { display: grid; place-items: center; flex: none; width: 40px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--text-muted); cursor: pointer; }
-.side-btn { margin-left: -10px; }
-.side-btn:hover, .side-close:hover { color: var(--text); background: var(--bg-hover); }
-.side-scrim { position: fixed; inset: 0; z-index: 900; height: 100dvh; background: oklch(0.08 0.02 260 / 0.55); animation: side-fade 0.18s ease-out; }
-.side-menu { display: flex; flex-direction: column; gap: 2px; width: min(290px, 82vw); height: 100%; padding: calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom)); overflow-y: auto; background: var(--bg-deep); box-shadow: 12px 0 40px oklch(0 0 0 / 0.35); animation: side-in 0.22s cubic-bezier(0.16, 1, 0.3, 1); }
-.side-close { align-self: flex-end; width: 44px; }
-.side-menu a { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border-radius: 12px; color: var(--text-dim); font-size: 14px; font-weight: 500; text-decoration: none; }
-.side-menu a svg { flex: none; color: var(--text-faint); }
-.side-menu a:hover { background: var(--bg-hover); color: var(--text); }
-.side-menu a[aria-current] { background: oklch(0.68 0.19 290 / 0.14); color: var(--accent-text); }
-.side-menu a[aria-current] svg { color: inherit; }
-@keyframes side-in { from { transform: translateX(-100%); } }
-@keyframes side-fade { from { opacity: 0; } }
 
 /* El logo del grup: un toc, l'Inici; mantenir-lo clicat, la llista de grups. */
 .gpick { position: relative; min-width: 0; }
@@ -235,7 +222,7 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
 .gface img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .gface.none { /* sempre-fosc */ background: oklch(0.5 0.12 290); color: #fff; font-size: 13px; font-weight: 700; text-shadow: 0 1px 2px oklch(0 0 0 / 0.35); }
 .gface.all { background: oklch(0.68 0.19 290 / 0.14); color: var(--accent-text); }
-:is(.side-btn, .side-close, .side-menu a, .gpick-logo, .gpick-arrow, .gpick-panel button, .tabbar > *):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+:is(.gpick-logo, .gpick-arrow, .gpick-panel button, .tabbar > *):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .gpick-hint, .gpick-panel { position: absolute; left: 0; top: calc(100% + 8px); z-index: 5; border: 1px solid var(--border-input); background: var(--bg-modal); box-shadow: 0 20px 48px -12px oklch(0 0 0 / 0.5); }
 .gpick-hint { width: max-content; padding: 11px 15px; border-radius: 13px; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; animation: gpick-in 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
 .gpick-hint::before { content: ""; position: absolute; left: 17px; top: -6px; width: 10px; height: 10px; transform: rotate(45deg); border: solid var(--border-input); border-width: 1px 0 0 1px; background: inherit; }
@@ -267,8 +254,6 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
   .app-head { padding-top: env(safe-area-inset-top); }
   .app-head-row { height: 56px; padding: 0 8px 0 12px; }
   .app-head-side { gap: 0; }
-  .side-btn { width: 36px; }
-  .side-btn + .gpick .gpick-panel { left: -26px; transform-origin: 48px 0; } /* amb el menú al costat, alineada amb la pantalla */
   .app-head .head-tools { gap: 0; }
   .tabbar { position: fixed; left: 0; right: 0; bottom: 0; height: var(--bar); gap: 0; padding: 0 max(6px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(6px, env(safe-area-inset-left)); border-top: 1px solid var(--border-soft); background: color-mix(in oklab, var(--bg-deep) 96%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
   .tabbar > * { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 4px; min-width: 44px; max-width: 120px; height: 50px; margin: 4px 0; padding: 0 2px; font-size: 11px; line-height: 1; }
@@ -281,7 +266,7 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
 @media (max-width: 379px) { .app-head .head-icon-btn, .app-head .head-search-btn { width: 40px; } }
 /* Amb un esdeveniment, un formulari o una partitura per sobre, no hi ha barra. */
 :root:has(.route-modal-overlay) { --bar: 0px; }
-@media (prefers-reduced-motion: reduce) { .gpick-panel, .gpick-hint, .side-menu, .side-scrim { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .gpick-panel, .gpick-hint { animation: none; } }
 
 .content { flex: 1; padding: 32px 36px; padding-bottom: 32px; position: relative; }
 
@@ -382,7 +367,8 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
 .pmenu-who-text { display: flex; flex-direction: column; min-width: 0; }
 .pmenu-name { font-size: 14px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pmenu-role { font-size: 12px; color: var(--text-faint); }
-.pmenu-list { display: flex; flex-direction: column; gap: 2px; }
+.pmenu-list, .pmenu-part { display: flex; flex-direction: column; gap: 2px; }
+.pmenu-part + .pmenu-part { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--border-soft); }
 .pmenu-item {
   all: unset; box-sizing: border-box; cursor: pointer; width: 100%;
   display: flex; align-items: center; gap: 11px; min-height: 40px; padding: 0 10px; border-radius: 9px;
@@ -8961,8 +8947,8 @@ input[type="date"].field-input, input[type="time"].field-input { box-sizing: bor
 
 /* ============ Pestanya Grup: capçalera de cartell i fitxes de secció ============ */
 /* De banda a banda: es menja els marges de la pàgina (.content i .glow). */
-.gr-hero, .gr-bar, .gr-top { --side: 36px; --up: 36px; }
-.gr-hero, .gr-bar { margin: calc(-1 * var(--up)) calc(-1 * var(--side)) 0; }
+.gr-hero, .gr-top { --side: 36px; --up: 36px; }
+.gr-hero { margin: calc(-1 * var(--up)) calc(-1 * var(--side)) 0; }
 /* --shut: la portada retallada; --open: el tros que s'hi afegeix quan es puja a
    dalt de tot per veure la foto sencera (vegeu GroupCover). */
 .gr-hero { --shut: 290px; position: relative; }
@@ -9034,21 +9020,7 @@ html:has(.gr-photo) { overflow-anchor: none; }
 .gr-top .gr-btn:hover { /* sempre-fosc */ background: oklch(0.3 0.09 290 / 0.8); }
 .gr-btn:disabled { opacity: 0.6; cursor: default; }
 .gr-btn::after { content: ""; position: absolute; inset: -4px; border-radius: inherit; }
-.gr-btn:focus-visible, .gr-hit:focus-visible, .gr-nav button:focus-visible, a.gr-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-/* Dins d'una secció: les icones de totes i els botons, en una línia. */
-.gr-bar { display: flex; align-items: center; gap: 14px; padding: 12px var(--side); border-bottom: 1px solid var(--border-soft); }
-.gr-nav { flex: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
-.gr-nav button {
-  display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border: 0; border-radius: 12px; background: none;
-  color: var(--text-muted); font-size: 13.5px; font-weight: 600; cursor: pointer; transition: background 0.15s, color 0.15s;
-}
-.gr-nav button:hover { background: oklch(1 0 0 / 0.06); color: var(--text); }
-.gr-nav button.on { background: oklch(0.72 0.16 var(--hue) / 0.2); color: oklch(var(--tag-l) 0.14 var(--hue)); }
-@media (max-width: 1099px) {
-  .gr-nav { justify-content: flex-start; margin-left: -8px; }
-  .gr-nav button { gap: 6px; padding: 0 9px; font-size: 13px; }
-}
+.gr-btn:focus-visible, .gr-hit:focus-visible, a.gr-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* Una fitxa per secció, amb la capa suau del seu color. Es clica sencera
    (.gr-hit, a sota de tot) i els botons de dins funcionen a part. */
@@ -9148,7 +9120,7 @@ a.gr-card:hover { color: var(--text); }
   .gr-home { grid-template-columns: minmax(0, 1fr) 320px; }
   .gr-net-list { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 899px) { .gr-hero, .gr-bar, .gr-top { --side: 18px; --up: 22px; } }
+@media (max-width: 899px) { .gr-hero, .gr-top { --side: 18px; --up: 22px; } }
 @media (max-width: 640px) {
   .gr-hero { --shut: 176px; }
   .gr-cover.plain i { width: 250px; height: 250px; right: -4%; }
@@ -9161,9 +9133,6 @@ a.gr-card:hover { color: var(--text); }
   .gr-btn, .gr-card .gr-btn { width: 40px; height: 40px; padding: 0; }
   .gr-btn span { display: none; }
   /* Enganxada a sota de la capçalera de l'app (--stick, vegeu GroupBar). */
-  .gr-bar { display: block; position: sticky; top: var(--stick, 0px); z-index: 15; padding: 8px 12px; background: color-mix(in oklab, var(--bg) 95%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
-  .gr-nav { flex-wrap: nowrap; gap: 2px; margin: 0; }
-  .gr-nav button { flex: 1 1 0; min-width: 0; height: 52px; padding: 0; flex-direction: column; justify-content: center; gap: 5px; font-size: 10.5px; line-height: 1; }
   .gr-home { margin-inline: -6px; gap: 18px; }
   .gr-title.geared { padding-inline: 48px; }
   .gr-ev { flex-direction: column; align-items: stretch; gap: 12px; padding: 16px 12px 12px; border-radius: 18px; }
@@ -9202,7 +9171,7 @@ a.gr-card:hover { color: var(--text); }
   .gr-net-t { grid-area: 2 / 2; }
   .gr-net-t small { font-size: 11.5px; }
 }
-@media (max-width: 379px) { .gr-nav button { font-size: 9.5px; } .gr-tiles .gr-card { padding-inline: 10px; } .gr-tiles .gr-card-head { gap: 8px; } }
+@media (max-width: 379px) { .gr-tiles .gr-card { padding-inline: 10px; } .gr-tiles .gr-card-head { gap: 8px; } }
 
 /* ============ Seccions del grup: peces comunes ============ */
 /* Mateix aire que Esdeveniments: títols roses sense caixa al voltant, targetes
@@ -10080,3 +10049,43 @@ button.es-who-b b::after { content: "›"; margin-left: 6px; color: var(--text-f
 @media (hover: hover) { .es-btn:hover, .es-round:hover, .es-act:hover, .es-cand:hover, .es-opt:hover { filter: brightness(1.1); } :root[data-theme="light"] :is(.es-btn, .es-round, .es-act, .es-cand, .es-opt):hover { filter: brightness(0.96); } }
 @media (prefers-reduced-motion: reduce) { :is(.es, .es-in) * { animation: none !important; transition: none !important; } }
 /* fi de la pantalla d'un esdeveniment */
+
+/* La meva disponibilitat, la benvinguda, crear una agència i els apartats de l'agència. */
+.av { display: flex; flex-direction: column; gap: 26px; max-width: 720px; }
+.av-list { display: flex; flex-direction: column; gap: 8px; }
+.av-list.gone { margin-top: 10px; opacity: 0.7; }
+.av-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
+.av-day { flex: none; display: grid; justify-items: center; width: 40px; line-height: 1.1; color: oklch(var(--tag-l) 0.14 var(--hue)); }
+.av-day b { font-size: 19px; }
+.av-day small { font-size: 11px; text-transform: uppercase; }
+.av-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.av-t b { overflow-wrap: anywhere; }
+.av-t small, .av-google small { font-size: 12.5px; color: var(--text-muted); }
+.av-past { margin-top: 10px; min-height: 36px; }
+.av-google { display: grid; gap: 12px; padding: 14px; }
+.av-google > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.av-google .gcal-btn { min-height: 44px; }
+
+.st-title { margin-bottom: 16px; }
+.st { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 12px; }
+.st-card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; gap: 12px; padding: 16px; }
+.st-t h2 { margin: 0 0 4px; font-family: "Space Grotesk", sans-serif; font-size: 17px; font-weight: 700; line-height: 1.2; }
+.st-t p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-muted); }
+.st-do { grid-column: 1 / -1; align-self: end; }
+.st-do > .glow-cta { display: inline-flex; align-items: center; min-height: 44px; box-sizing: border-box; text-decoration: none; }
+
+.ca { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; max-width: 520px; }
+.ca > .ob-row-logo, .ca > .field-group { width: 100%; }
+.ca-gets { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; font-size: 13.5px; color: var(--text-dim); }
+.ca-gets li { display: flex; align-items: center; gap: 10px; }
+.ca-gets svg { flex: none; color: var(--accent-text); }
+
+.ag-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
+.ag-link { display: flex; align-items: center; gap: 12px; padding: 14px; color: var(--text); text-decoration: none; }
+.ag-link:hover { color: var(--text); background: oklch(0.72 0.16 var(--hue) / 0.16); }
+.ag-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ag-link > span:last-child { display: grid; gap: 2px; min-width: 0; }
+.ag-link small { font-size: 12.5px; color: var(--text-muted); }
+
+.gr-back { display: flex; align-items: center; gap: 12px; }
+a.lib-print-round { text-decoration: none; }

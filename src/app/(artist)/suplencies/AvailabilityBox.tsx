@@ -103,7 +103,7 @@ export default function AvailabilityBox({ open, visible, prefs: initialPrefs, pr
           <button type="button" className="btn-save" disabled={savingPrefs} onClick={savePrefs} data-help="suplencies-desa">{savingPrefs ? "Desant…" : "Desa les preferències"}</button>
           {savedPrefs && <span className="t-dim" style={{ fontSize: 12.5 }}>Desat ✓</span>}
           <span className="t-dim" style={{ fontSize: 12.5 }}>
-            La disponibilitat dia a dia es marca al teu <Link href="/artista/agenda" className="quick-link">Calendari</Link>.
+            <Link href="/disponibilitat" className="access-chip">La meva disponibilitat</Link>
           </span>
         </div>
       </div>

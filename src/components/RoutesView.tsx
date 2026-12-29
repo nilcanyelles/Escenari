@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import EventsSwitch from "@/components/EventsSwitch";
+import BackLink from "@/components/BackLink";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import Dropdown from "@/components/Dropdown";
 import TripEditor, { newTripInput } from "@/components/TripEditor";
@@ -290,8 +290,8 @@ export default function RoutesView({ bands, today, base = "", navApp }: { bands:
     <div className="glow routes-view">
       <div className="glow-blooms" aria-hidden="true"></div>
       <div className="routes-top">
-        <EventsSwitch base={base} active="rutes" />
-        <h1 className="routes-title sr-only">Rutes i gires</h1>
+        <BackLink href={`${base}/concerts`} className="icon-only"><span className="sr-only">Torna a Esdeveniments</span></BackLink>
+        <h1 className="routes-title">Rutes i gires</h1>
         <span className="spacer"></span>
         {anyPast && <button type="button" className={"btn-outline" + (showPast ? " active" : "")} onClick={() => setShowPast((v) => !v)}>{showPast ? "Amaga les passades" : "Mostra les passades"}</button>}
         {editable.length === 1 && editable[0].routes.length > 0 && <button type="button" className="btn-outline" disabled={busy} onClick={() => run(() => createTourAction(editable[0].bandId, ""))}>+ Gira buida</button>}

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import AttTooltipBox, { type AttTooltipState } from "@/components/AttTooltipBox";
 import EventFilters, { type PaidFilter, STATUS_OPTS } from "@/components/EventFilters";
 import { createPortal } from "react-dom";
-import { useRouter, usePathname } from "next/navigation";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import type { Band, Concert, Contact, Formation } from "@/lib/types";
 import { formatDate, statusColors, isConcertOver, formatCurrency } from "@/lib/format";
 import { KIND_META, KIND_ORDER } from "@/components/CalendariView";
@@ -188,6 +188,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import { rsIsComplete } from "@/lib/route-sheet";
 import { deleteConcertAction, saveConcertAction, setConcertStatusAction, setConcertPaidAction } from "@/app/(app)/concerts/actions";
 import { setMyAttendanceAction } from "@/app/(artist)/actions";
+import EventsSwitch from "@/components/EventsSwitch";
 import ConcertModal from "@/components/ConcertModal";
 import RouteSheetModal from "@/components/RouteSheetModal";
 import RouteSheetPreview from "@/components/RouteSheetPreview";
@@ -391,6 +392,24 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
   const pastKindCounts = kindCounts(pastList);
 
   const tagOpts = uniqueTags(concerts);
+
+  // «?dia=» (el calendari petit de l'Inici): la llista, posada en aquella data.
+  const [day] = useState(useSearchParams().get("dia"));
+  const dayRef = useRef(false);
+  useEffect(() => {
+    if (!day || dayRef.current) return;
+    const at = (l: Concert[]) => l.findIndex((c) => c.date === day), up = at(upcomingList), past = at(pastList), c = upcomingList[up] || pastList[past];
+    if (!c) return;
+    // Si és més avall del que s'ensenya d'entrada, primer s'allarga la llista.
+    if (up >= upcomingVisible) return setUpcomingVisible(up + PAGE_SIZE);
+    if (up < 0 && past >= pastVisible) return setPastVisible(past + PAGE_SIZE);
+    const el = rowRefs.current[c.id];
+    if (!el) return;
+    dayRef.current = true;
+    el.scrollIntoView({ block: "center" });
+    [...upcomingList, ...pastList].filter((x) => x.date === day).forEach((x) => rowRefs.current[x.id]?.classList.add("at-day"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [day, upcomingVisible, pastVisible]);
 
   function ConcertRow({ c }: { c: Concert }) {
     // Estat local de la fila (no al component pare): clicar assistència,
@@ -678,6 +697,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
   return (
     <div className="glow" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <div className="glow-blooms" aria-hidden="true"></div>
+      <EventsSwitch base={isMgr ? "" : "/artista"} bands={selectedBandId ? bands.filter((b) => b.id === selectedBandId) : bands} concerts={concerts} today={today} />
       <div className="filter-bar concerts-filterbar">
         <div className="ev-search-row">
           <input className="input search" type="search" placeholder="Cerca població, sala, contacte, músic…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Cerca als esdeveniments" data-help="esdeveniments-cerca" />
