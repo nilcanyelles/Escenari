@@ -62,13 +62,13 @@ export default function AppShell({ user, groups, current, all, area, access, chi
               <GroupPicker groups={groups} group={group} all={all} onChoose={choose} />
             </div>
             <span className="app-head-logo"><img src="/logo-mark.png" alt="" draggable={false} /><b>ESCENARI</b></span>
+            {groups.length > 0 && <Suspense><TabBar group={group} all={all} /></Suspense>}
             <div className="head-tools">
               <SearchButton />
               <HelpButton />
               <ProfileMenu user={user} agency={all === "manager"} onSwitchGroup={groups.length > 1 ? () => window.dispatchEvent(new Event(OPEN_PICKER)) : undefined} />
             </div>
           </div>
-          {groups.length > 0 && <Suspense><TabBar group={group} all={all} /></Suspense>}
         </header>
 
         <main className="content">
