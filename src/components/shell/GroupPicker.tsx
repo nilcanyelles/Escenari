@@ -8,8 +8,8 @@ import { initialsOf } from "@/lib/nav";
 import { hrefIn, type GroupArea, type MyGroup } from "@/lib/my-groups";
 
 // El logo del grup, a dalt a l'esquerra: un toc porta a l'Inici del grup i, si se'n
-// té més d'un, mantenir-lo apretat un segon obre la llista (amb el teclat, la
-// fletxa avall).
+// té més d'un, mantenir-lo apretat un segon obre la llista (o el botó dret del
+// ratolí, o la fletxa avall del teclat).
 
 export const OPEN_PICKER = "escenari:tria-grup";
 const HOLD = 1000, SLACK = 12; // ms, i els px que es pot moure el dit sense que deixi de comptar
@@ -83,7 +83,11 @@ export default function GroupPicker({ groups, group, all, onChoose }: { groups: 
     onPointerLeave: () => window.clearTimeout(press.current.timer),
   } : { onPointerDown: (e: RPointerEvent) => { press.current.touch = e.pointerType !== "mouse"; } };
   // El menú del sistema (desa la imatge, obre l'enllaç…) no hi ha de sortir mai per sobre.
-  const context = (e: MouseEvent) => { if (many || press.current.touch) e.preventDefault(); };
+  // Amb el ratolí, el botó dret obre la llista de seguida.
+  const context = (e: MouseEvent) => {
+    if (many || press.current.touch) e.preventDefault();
+    if (many && !open && !press.current.touch) show();
+  };
   // En aixecar el dit després de mantenir-lo, no s'ha d'anar enlloc.
   const click = (e: MouseEvent) => { if (press.current.held) { e.preventDefault(); e.stopPropagation(); press.current.held = false; } };
 

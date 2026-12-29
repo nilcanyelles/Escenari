@@ -108,7 +108,7 @@ export function GroupHero({ band, onEdit }: { band: Band; onEdit?: () => void })
         <GroupLogo logo={logo} />
         <div className={"gr-title" + (onEdit ? " geared" : "")}>
           <h1 className="gr-name">{band.name}</h1>
-          {onEdit && <button type="button" className="gr-gear" data-help="grup-edita" onClick={onEdit} aria-label="Configuració del grup" title="Configuració del grup"><Icon name="settings" size={21} /></button>}
+          {onEdit && <button type="button" className="gr-gear" data-help="grup-edita" onClick={onEdit} aria-label="Configuració del grup" title="Configuració del grup"><Icon name="gear" size={30} /></button>}
         </div>
         {(band.tags || []).length > 0 && <div className="gr-tags">{band.tags.map((t) => <span key={t} className="gr-tag">{t}</span>)}</div>}
       </div>

@@ -2,15 +2,24 @@
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
-import { coverFocus, coverMotion, coverRoom, coverY, type CoverStep } from "@/lib/cover";
+import { coverFade, coverFocus, coverMotion, coverRoom, coverY, rimOf, vividOver, type CoverStep } from "@/lib/cover";
 
 // La foto de portada de l'Inici del grup. Es veu retallada, com l'han enquadrat,
 // i si es puja encara més amunt es va descobrint fins que la fitxa d'Equip comença a
-// l'últim terç de la pantalla (coverRoom). És desplaçament normal de la pàgina: la portada és
+// l'últim terç de la pantalla (coverRoom). En lliscar, la foto es mou més a poc a poc que el
+// que té al davant, com si fos lluny (FAR). És desplaçament normal de la pàgina: la portada és
 // més llarga (--open) i la pàgina s'obre ja baixada aquest tros. Per sota del nom
 // la foto continua, cada cop més fluixa, fins al final de la fitxa d'Equip (--tail).
 
 const ratios = new Map<string, number>(); // la forma de cada foto ja vista
+const minis = new Map<string, ImageData>(); // i una còpia petita, per saber de quin color és cada tros
+const pixelsOf = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) => {
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  const g = c.getContext("2d", { willReadFrequently: true })!;
+  draw(g);
+  return g.getImageData(0, 0, w, h);
+};
 
 /** L'alçada de la capçalera de l'app. */
 export const headHeight = () => document.querySelector<HTMLElement>(".app-head")?.offsetHeight || 0;
@@ -22,7 +31,7 @@ export default function GroupCover({ src, pos }: { src: string; pos?: string }) 
 
   useIsomorphicLayoutEffect(() => {
     const box = cover.current!, img = photo.current!, hero = box.parentElement!, page = hero.parentElement!, root = document.documentElement;
-    const mouse = window.matchMedia("(hover: hover)");
+    const mouse = window.matchMedia("(hover: hover)"), calm = window.matchMedia("(prefers-reduced-motion: reduce)");
     let alive = true, back = false, key = "", moved = 0, again = -Infinity, timer = 0, steps: CoverStep[] = [], anim: Animation | undefined;
 
     // Allargar la portada empeny tot el de sota: la pàgina baixa el mateix tros i
@@ -44,6 +53,26 @@ export default function GroupCover({ src, pos }: { src: string; pos?: string }) 
       if (open) first.current = false;
       if (!stay) window.scrollTo(0, y < was ? (y / was) * open : y + open - was);
     };
+    // L'engranatge, del color viu que més es distingeix del que té al darrere.
+    const paintGear = () => {
+      const gear = hero.querySelector(".gr-gear"), mini = minis.get(src);
+      if (!gear || !mini || !alive) return;
+      const [br, bg, bb] = pixelsOf(1, 1, (g) => { g.fillStyle = getComputedStyle(document.body).backgroundColor; g.fillRect(0, 0, 1, 1); }).data;
+      const g = gear.getBoundingClientRect(), b = box.getBoundingClientRect(), W = img.offsetWidth, H = img.offsetHeight, k = Math.max(W / mini.width, H / mini.height);
+      const shift = steps.length ? coverY(steps, opened.current) : 0, left = (W - mini.width * k) / 2, top = (H - mini.height * k) * coverFocus(pos);
+      const tail = parseFloat(box.style.getPropertyValue("--tail")) || 0, len = 0.58 * (b.height - opened.current) + tail, points: [number, number, number][] = [];
+      // Una mica més amunt i tot: en baixar la pàgina, hi passa per sobre.
+      for (let y = g.top - b.top - 30; y < g.bottom - b.top; y += 5) for (let x = g.left - b.left; x < g.right - b.left; x += 5) {
+        let down = y - shift;
+        if (down > H) down = 2 * H - down; // el reflex
+        const mx = Math.min(mini.width - 1, Math.max(0, Math.floor((x - left) / k))), my = Math.min(mini.height - 1, Math.max(0, Math.floor((down - top) / k)));
+        const i = (my * mini.width + mx) * 4, a = coverFade((b.height + tail - y) / len);
+        points.push([mini.data[i] * a + br * (1 - a), mini.data[i + 1] * a + bg * (1 - a), mini.data[i + 2] * a + bb * (1 - a)]);
+      }
+      const color = vividOver(points);
+      hero.style.setProperty("--gear", color);
+      hero.style.setProperty("--rim", rimOf(color));
+    };
     const follow = () => { if (steps.length && !anim) img.style.transform = `translateY(${coverY(steps, window.scrollY)}px)`; };
     const measure = () => {
       const width = box.clientWidth, ratio = ratios.get(src) || 0;
@@ -51,9 +80,9 @@ export default function GroupCover({ src, pos }: { src: string; pos?: string }) 
       const now = [width, ratio, mouse.matches ? window.innerHeight : 0].join();
       if (!alive || !width || now === key) return;
       key = now;
-      const end = box.getBoundingClientRect().bottom, card = page.querySelector(".gr-card");
-      const room = coverRoom({ screen: window.innerHeight, head: headHeight(), name: hero.getBoundingClientRect().bottom - end, card: card ? card.getBoundingClientRect().top - end : undefined });
-      const m = ratio ? coverMotion({ width, ratio, closed: box.offsetHeight - opened.current, room, focus: coverFocus(pos) }) : null;
+      const foot = box.getBoundingClientRect().bottom, card = page.querySelector(".gr-card");
+      const room = coverRoom({ screen: window.innerHeight, head: headHeight(), name: hero.getBoundingClientRect().bottom - foot, card: card ? card.getBoundingClientRect().top - foot : undefined });
+      const m = ratio ? coverMotion({ width, ratio, closed: box.offsetHeight - opened.current, room, focus: coverFocus(pos), past: calm.matches ? 0 : box.offsetHeight - opened.current + window.innerHeight }) : null;
       anim?.cancel();
       anim = undefined;
       steps = m?.steps || [];
@@ -61,11 +90,13 @@ export default function GroupCover({ src, pos }: { src: string; pos?: string }) 
       img.style.transform = "";
       setOpen(m?.open || 0);
       setTail();
+      paintGear();
       if (!m) return;
       // On es pot, la mou el mateix navegador amb el desplaçament (sense tremolors).
       const Timeline = (window as unknown as { ScrollTimeline?: new (o: { source: Element }) => AnimationTimeline }).ScrollTimeline;
-      if (m.open && Timeline && "rangeEnd" in Animation.prototype) {
-        anim = img.animate(steps.map((s) => ({ offset: s.at / m.open, transform: `translateY(${s.y}px)` })), { fill: "both", timeline: new Timeline({ source: root }), rangeStart: "0px", rangeEnd: m.open + "px" } as KeyframeAnimationOptions);
+      const end = steps[steps.length - 1].at;
+      if (end && Timeline && "rangeEnd" in Animation.prototype) {
+        anim = img.animate(steps.map((s) => ({ offset: s.at / end, transform: `translateY(${s.y}px)` })), { fill: "both", timeline: new Timeline({ source: root }), rangeStart: "0px", rangeEnd: end + "px" } as KeyframeAnimationOptions);
       } else follow();
     };
     // La foto arriba al cap d'una estona: si s'està lliscant, espera que s'aturi.
@@ -90,10 +121,17 @@ export default function GroupCover({ src, pos }: { src: string; pos?: string }) 
     });
     if (!ratios.has(src)) {
       const im = new Image();
-      im.onload = () => { if (im.naturalWidth) ratios.set(src, im.naturalHeight / im.naturalWidth); if (alive) whenStill(); };
+      im.onload = () => { if (im.naturalWidth) {
+          ratios.set(src, im.naturalHeight / im.naturalWidth);
+          const w = 160, h = Math.max(1, Math.round(w * ratios.get(src)!));
+          try { minis.set(src, pixelsOf(w, h, (g) => g.drawImage(im, 0, 0, w, h))); } catch { /* el navegador no la deixa mirar: el color de l'app */ }
+        }
+        if (alive) whenStill(); };
       im.src = src;
     }
-    const ro = new ResizeObserver(() => { measure(); setTail(); });
+    const ro = new ResizeObserver(() => { measure(); setTail(); paintGear(); });
+    const theme = new MutationObserver(paintGear);
+    theme.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
     ro.observe(box);
     ro.observe(hero);
     const card = page.querySelector(".gr-card");
@@ -107,6 +145,7 @@ export default function GroupCover({ src, pos }: { src: string; pos?: string }) 
       window.clearTimeout(timer);
       anim?.cancel();
       ro.disconnect();
+      theme.disconnect();
       window.removeEventListener("resize", measure);
       window.removeEventListener("scroll", onMove);
       window.removeEventListener("touchmove", onMove);
@@ -127,6 +166,7 @@ export default function GroupCover({ src, pos }: { src: string; pos?: string }) 
       queueMicrotask(() => {
         if (here.current || !hero.isConnected) return;
         hero.style.removeProperty("--open");
+        hero.style.removeProperty("--gear");
         if (open) window.scrollTo(0, Math.max(0, y - open));
       });
     };
