@@ -1,6 +1,11 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Les pàgines públiques dels grups (/g/…) ja no hi són: els enllaços que es
+  // van enviar porten a l'inici, sense mirar de quin grup eren.
+  async redirects() {
+    return [{ source: "/g/:path*", destination: "/", permanent: false }];
+  },
   experimental: {
     serverActions: {
       // Pujada de fitxers (gravacions, PDFs, backing tracks…) via server actions.

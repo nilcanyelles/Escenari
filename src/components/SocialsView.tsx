@@ -228,7 +228,7 @@ export default function SocialsView({ band, snapshots: initialSnapshots, today, 
                 <span className="sx-name">{meta.label}</span>
                 <button
                   type="button" className={"sx-track" + (on ? " on" : "")}
-                  title="Amb seguiment, surt a Inici, a la pàgina pública i als gràfics"
+                  title="Amb seguiment, surt a Inici i als gràfics"
                   onClick={() => setTracking((t) => ({ ...t, [p]: !on }))}
                 >{on ? "✓ Seguiment actiu" : "Sense seguiment"}</button>
               </div>

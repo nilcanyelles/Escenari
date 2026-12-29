@@ -5125,7 +5125,6 @@ button.ev-switch-item { border: 0; background: none; font-family: inherit; curso
   background: oklch(0.68 0.19 290 / 0.14); color: var(--accent-text); flex: none;
 }
 .pv-stat-edit:hover { background: oklch(0.68 0.19 290 / 0.24); }
-.pv-stat-input { width: 76px; font-size: 17px; padding: 3px 8px; }
 .pv-section-title { font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-ghost); font-weight: 700; margin-top: 6px; }
 .pv-chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .pv-chip {
@@ -6193,31 +6192,6 @@ button.ev-switch-item { border: 0; background: none; font-family: inherit; curso
 .trip-map-label.end { font-size: 15px; font-weight: 700; }
 /* La targeta és la meitat d'ampla que la fitxa del concert (d'on ve
    .cd-poster-title) — mida més petita només aquí, sense tocar l'original. */
-
-/* ============ Pàgina pública del grup (/g/token) ============ */
-.gp-logo { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 20px; display: block; background: var(--bg-card-2); }
-.gp-tags { display: flex; gap: 6px; flex-wrap: wrap; }
-.gp-socials { display: flex; gap: 8px; flex-wrap: wrap; }
-.gp-social { width: 36px; height: 36px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; color: #fff; text-decoration: none; }
-.gp-bio { margin: 0; color: var(--text-dim); font-size: 14.5px; line-height: 1.6; white-space: pre-wrap; }
-.gp-bio.empty { color: var(--text-faint); font-style: italic; }
-.gp-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
-.gp-panel-head .pv-panel-title { margin-bottom: 0; }
-/* Músics/crew a la pàgina pública: llista compacta (una fila per
-   persona), no targetes — el desdoblament en dos grups viu al panell (dos
-   .pv-panel, "Músics" i "Crew"), no en aquest estil de fila. */
-.pv-member-list { display: flex; flex-direction: column; gap: 8px; }
-.pv-member-row { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: oklch(1 0 0 / 0.04); border: 1px solid var(--border-soft); border-radius: 12px; }
-.pv-member-row-photo { width: 40px; height: 40px; border-radius: 999px; object-fit: cover; border: 2px solid var(--gp-accent, var(--accent)); flex: none; }
-.pv-member-row-main { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
-.pv-member-row-name { font-size: 13.5px; font-weight: 600; }
-.pv-member-row-sub { font-size: 11.5px; color: var(--text-faint); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-.pv-member-row-sub span { display: inline-flex; align-items: center; gap: 3px; }
-.pv-member-row-sub img { width: 13px; height: 13px; object-fit: contain; }
-.gp-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-.gp-stat { background: oklch(1 0 0 / 0.04); border: 1px solid var(--border-soft); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 4px; }
-.gp-stat-n { font-family: "Space Grotesk", sans-serif; font-size: 22px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
-.gp-stat-l { font-size: 11px; color: var(--text-faint); }
 
 /* ============ Targetes d'equip: text sempre llegible ============ */
 /* El nom i l'instrument/càrrec van sobre un panell fosc translúcid (amb
@@ -8922,7 +8896,7 @@ input[type="date"].field-input, input[type="time"].field-input { box-sizing: bor
 
 /* ============ Pestanya Grup: capçalera de cartell i fitxes de secció ============ */
 /* De banda a banda: es menja els marges de la pàgina (.content i .glow). */
-.gr-hero, .gr-top { --side: 36px; --up: 36px; }
+.gr-hero { --side: 36px; --up: 36px; }
 .gr-hero { margin: calc(-1 * var(--up)) calc(-1 * var(--side)) 0; }
 /* --shut: la portada retallada; --open: el tros que s'hi afegeix quan es puja a
    dalt de tot per veure la foto sencera (vegeu GroupCover). */
@@ -8982,17 +8956,12 @@ html:has(.gr-photo) { overflow-anchor: none; }
 .gr-logo.plena { width: calc(var(--h) * var(--r)); padding: 0; overflow: hidden; background: none; }
 .gr-logo.plena img { object-fit: cover; }
 
-.gr-btns { display: flex; gap: 8px; flex: none; }
 /* Clavats a la cantonada mentre la pàgina es desplaça: la capsa fa tota l'alçada de l'Inici. */
-.gr-top { --top: 18px; position: absolute; top: calc(4px - var(--up)); bottom: 0; right: 0; z-index: 5; padding-top: var(--top); pointer-events: none; }
-.gr-top .gr-btns { pointer-events: auto; } /* no segueix la pantalla: taparia l'engranatge */
 .gr-btn {
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 999px;
   border: 1px solid var(--border); background: oklch(1 0 0 / 0.06); color: var(--text); font-size: 13.5px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background 0.15s;
 }
 .gr-btn:hover { background: oklch(0.68 0.19 290 / 0.22); }
-.gr-top .gr-btn { /* sempre-fosc */ -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); background: oklch(0.15 0.03 280 / 0.62); border-color: oklch(1 0 0 / 0.16); color: #fff; }
-.gr-top .gr-btn:hover { /* sempre-fosc */ background: oklch(0.3 0.09 290 / 0.8); }
 .gr-btn:disabled { opacity: 0.6; cursor: default; }
 .gr-btn::after { content: ""; position: absolute; inset: -4px; border-radius: inherit; }
 .gr-btn:focus-visible, .gr-hit:focus-visible, a.gr-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -9095,7 +9064,7 @@ a.gr-card:hover { color: var(--text); }
   .gr-home { grid-template-columns: minmax(0, 1fr) 320px; }
   .gr-net-list { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 899px) { .gr-hero, .gr-top { --side: 18px; --up: 22px; } }
+@media (max-width: 899px) { .gr-hero { --side: 18px; --up: 22px; } }
 @media (max-width: 640px) {
   .gr-hero { --shut: 176px; }
   .gr-cover.plain i { width: 250px; height: 250px; right: -4%; }
@@ -9104,7 +9073,6 @@ a.gr-card:hover { color: var(--text); }
   .gr-id .gr-logo.wide { --h: 84px; --p: 12px; margin-top: 16px; }
   .gr-id .gr-name { margin-top: 12px; font-size: 30px; }
   .gr-tags { margin-top: 8px; }
-  .gr-top { --top: 12px; right: -6px; }
   .gr-btn, .gr-card .gr-btn { width: 40px; height: 40px; padding: 0; }
   .gr-btn span { display: none; }
   .gr-home { margin-inline: -6px; gap: 18px; }

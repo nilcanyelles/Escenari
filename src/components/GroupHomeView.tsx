@@ -7,7 +7,6 @@ import type { Band, Concert } from "@/lib/types";
 import type { LinkedMember, BackupRequest } from "@/lib/group-data";
 import type { Rider, Setlist } from "@/lib/material-types";
 import type { Song } from "@/lib/songs";
-import { openBandPublicPageAction } from "@/app/g/actions";
 import { generateJoinCodeAction } from "@/app/(app)/grups/actions";
 import { memberPerms, groupTabs, DEFAULT_PERMS, ALL_PERMS, type GroupTab } from "@/lib/perms";
 import type { MemberPerms, Vehicle, SocialStats, Formation, Contact } from "@/lib/types";
@@ -272,13 +271,6 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
     else window.history.replaceState(null, "", url);
     window.scrollTo(0, 0);
   }
-  // Pàgina pública del grup (es crea l'enllaç el primer cop que s'obre).
-  const [shareBusy, setShareBusy] = useState(false);
-  async function sharePublicPage() {
-    setShareBusy(true);
-    const { token } = await openBandPublicPageAction(band.id);
-    router.push(`/g/${token}`);
-  }
   const [joinCopied, setJoinCopied] = useState(false);
   const [codeBusy, setCodeBusy] = useState(false);
   // El codi acabat de generar es mostra a l'instant amb el que retorna
@@ -322,7 +314,6 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
     joinPanel.current?.scrollIntoView({ block: "center" });
   }, [tab]);
 
-  const head = { band, onShare: sharePublicPage, sharing: shareBusy, onEdit: isAdminLike ? () => openTab("config") : undefined };
   const cards = tab === "inici" || tab === "recursos" ? sectionCards({ band, can, songs, setlists, riders, vehicles: band.vehicles || [], contacts: bandContacts }) : null;
 
   return (
@@ -331,7 +322,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
 
       {tab === "inici" ? (
         <>
-          <GroupHero {...head} />
+          <GroupHero band={band} onEdit={isAdminLike ? () => openTab("config") : undefined} />
           <GroupCards
             first={<GroupEvents concerts={concerts} trips={liveTrips} me={myName} navApp={navApp} today={day} base={base} />}
             band={band} photosByName={photosByName} backups={band.backups?.length || 0} mostDone={byMost} onOpen={openTab} cards={cards!.home}

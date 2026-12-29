@@ -91,42 +91,27 @@ function GroupLogo({ logo }: { logo?: Logo }) {
 }
 
 // ---------- Capçalera ----------
-type HeadProps = { band: Band; onShare: () => void; sharing: boolean; onEdit?: () => void };
-
-function HeadButtons({ onShare, sharing }: Pick<HeadProps, "onShare" | "sharing">) {
-  return (
-    <div className="gr-btns">
-      <button type="button" className="gr-btn" data-help="grup-comparteix" disabled={sharing} onClick={onShare} aria-label="Comparteix la pàgina pública del grup" title="Pàgina pública del grup, per compartir amb qui vulguis">
-        <Icon name="share" size={17} /><span>{sharing ? "Obrint…" : "Comparteix"}</span>
-      </button>
-    </div>
-  );
-}
-
-export function GroupHero({ band, onEdit, ...buttons }: HeadProps) {
+export function GroupHero({ band, onEdit }: { band: Band; onEdit?: () => void }) {
   const c1 = band.color1 || "#8b7bff", c2 = band.color2 || "#3b3358", logo = useLogo(band);
   return (
-    <>
-      <div className="gr-top"><HeadButtons {...buttons} /></div>
-      <header className={"gr-hero" + (band.coverUrl ? " gr-photo-on" : "")}>
-        {band.coverUrl
-          ? <GroupCover src={band.coverUrl} pos={band.coverPos} />
-          : (
-            // Sense foto: els colors del grup, apagats, i el logo gran al fons.
-            <div className="gr-cover plain" style={{ "--c1": c1, "--c2": c2 } as CSSProperties}>
-              {logo && logo.plate !== "plena" && <i style={{ WebkitMaskImage: `url(${logo.src})`, maskImage: `url(${logo.src})` }} />}
-            </div>
-          )}
-        <div className="gr-id">
-          <GroupLogo logo={logo} />
-          <div className={"gr-title" + (onEdit ? " geared" : "")}>
-            <h1 className="gr-name">{band.name}</h1>
-            {onEdit && <button type="button" className="gr-gear" data-help="grup-edita" onClick={onEdit} aria-label="Configuració del grup" title="Configuració del grup"><Icon name="settings" size={21} /></button>}
+    <header className={"gr-hero" + (band.coverUrl ? " gr-photo-on" : "")}>
+      {band.coverUrl
+        ? <GroupCover src={band.coverUrl} pos={band.coverPos} />
+        : (
+          // Sense foto: els colors del grup, apagats, i el logo gran al fons.
+          <div className="gr-cover plain" style={{ "--c1": c1, "--c2": c2 } as CSSProperties}>
+            {logo && logo.plate !== "plena" && <i style={{ WebkitMaskImage: `url(${logo.src})`, maskImage: `url(${logo.src})` }} />}
           </div>
-          {(band.tags || []).length > 0 && <div className="gr-tags">{band.tags.map((t) => <span key={t} className="gr-tag">{t}</span>)}</div>}
+        )}
+      <div className="gr-id">
+        <GroupLogo logo={logo} />
+        <div className={"gr-title" + (onEdit ? " geared" : "")}>
+          <h1 className="gr-name">{band.name}</h1>
+          {onEdit && <button type="button" className="gr-gear" data-help="grup-edita" onClick={onEdit} aria-label="Configuració del grup" title="Configuració del grup"><Icon name="settings" size={21} /></button>}
         </div>
-      </header>
-    </>
+        {(band.tags || []).length > 0 && <div className="gr-tags">{band.tags.map((t) => <span key={t} className="gr-tag">{t}</span>)}</div>}
+      </div>
+    </header>
   );
 }
 

@@ -386,26 +386,13 @@ const GRUP: HelpTask[] = [
     section: "grup",
     who: "manager",
     route: "/grup",
-    summary: "L'aparença del grup (nom, logo, portada, colors i etiquetes) surt a la seva pàgina, a la pàgina pública i a les imatges per compartir.",
+    summary: "L'aparença del grup (nom, logo, portada, colors i etiquetes) surt a la seva pàgina i a les imatges per compartir.",
     steps: [
       { text: "Prem l'engranatge, al costat del nom del grup.", help: "grup-edita" },
       { text: "Prem «Dades del grup».", help: "grup-config-dades" },
       { text: "Prem «Puja una portada» (o «Canvia la portada»). Per treure la foto de fons, prem la paperera de la cantonada.", help: "grup-portada" },
       { text: "Prem el logo per pujar-ne un de nou.", help: "grup-logo" },
       { text: "Canvia el nom, els colors o les etiquetes i prem «Desa».", help: "grup-aparenca-desa" },
-    ],
-  },
-  {
-    id: "grup-compartir",
-    title: "Compartir la pàgina pública del grup",
-    words: ["pagina publica", "compartir grup", "enllaç del grup", "web del grup", "promocio", "share", "dossier"],
-    section: "grup",
-    who: "manager",
-    route: "/grup",
-    summary: "Cada grup té una pàgina pública (logo, bio, propers bolos) per passar a promotors o a qui vulguis.",
-    steps: [
-      { text: "Prem «Comparteix».", help: "grup-comparteix" },
-      { text: "Copia l'enllaç o envia'l per WhatsApp." },
     ],
   },
   {

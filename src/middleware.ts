@@ -1,7 +1,7 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 
 // /f = formularis de concert, /m = riders i setlists (PDF), /a = aprovació de
-// riders, /p = perfils de músic, /g = pàgines públiques de grup, /u = enllaç
+// riders, /p = perfils de músic, /u = enllaç
 // d'invitació per codi (WhatsApp). Els feeds iCal/públics i el cron van per
 // token propi. /api/mcp (connector de ChatGPT / Claude) verifica el seu
 // token OAuth ell mateix i respon 401 sense: una redirecció a l'inici de
@@ -9,7 +9,7 @@ import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 // i /ia la guia per connectar-s'hi. /sw.js i /sense-cobertura, el que surt sense
 // connexió: no porten cap dada.
 const isPublic = createRouteMatcher([
-  "/", "/onboarding(.*)", "/sign-in(.*)", "/sign-up(.*)", "/f/(.*)", "/m/(.*)", "/a/(.*)", "/p/(.*)", "/g/(.*)", "/j/(.*)", "/i/(.*)", "/u/(.*)", "/ct/(.*)", "/conf/(.*)", "/s/(.*)",
+  "/", "/onboarding(.*)", "/sign-in(.*)", "/sign-up(.*)", "/f/(.*)", "/m/(.*)", "/a/(.*)", "/p/(.*)", "/j/(.*)", "/i/(.*)", "/u/(.*)", "/ct/(.*)", "/conf/(.*)", "/s/(.*)",
   "/api/ics/(.*)", "/api/public-events/(.*)", "/api/cron/(.*)", "/api/file/(.*)", "/api/rider-pdf/(.*)", "/api/stripe/(.*)",
   "/api/mcp", "/api/mcp/(.*)", "/.well-known/(.*)", "/ia", "/sw.js", "/sense-cobertura",
 ]);
