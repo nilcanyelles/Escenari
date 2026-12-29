@@ -184,10 +184,12 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
     }
     setBusy(false);
   }
+  // L'únic admin del grup no es pot treure: el servidor diu per què.
+  const orStop = <T extends { error?: string }>(r: T): T => { if (r.error) throw new Error(r.error); return r; };
   const removeTarget = (t: { name: string; kind: Kind; i: number }) =>
     run(async () => {
       if (t.kind === "backup") await persistBackups(backups.filter((_, j) => j !== t.i));
-      else await removeBandPersonAction(band.id, t.kind, t.name);
+      else orStop(await removeBandPersonAction(band.id, t.kind, t.name));
     });
 
   // Convidar algú (per correu) a reclamar un perfil creat a mà.
@@ -372,7 +374,7 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
       </div>
 
       {onLeave && (
-        <div className="gs-leave"><GsBtn icon="exit" label="Abandona el grup" text="Abandona el grup" look="danger" onClick={onLeave} /></div>
+        <div className="gs-leave"><GsBtn icon="exit" label="Surt del grup" text="Surt del grup" look="danger" data-help="grup-surt" onClick={onLeave} /></div>
       )}
 
       {adding && (
@@ -406,7 +408,7 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
       {target && !target.remove && (
         <Sheet alone title={target.name} onClose={() => { if (!busy) setTarget(null); }}>
           <div className="gs-choices">
-            <button type="button" style={hue("backup")} disabled={busy} onClick={() => run(async () => { setBackups(cleanBackups((await moveMemberToBackupsAction(band.id, target.name)).backups)); })}>
+            <button type="button" style={hue("backup")} disabled={busy} onClick={() => run(async () => { setBackups(cleanBackups(orStop(await moveMemberToBackupsAction(band.id, target.name)).backups)); })}>
               <span className="gr-ic"><Icon name="users" /></span>{busy ? "Un moment…" : "Passa a suplent de confiança"}
             </button>
             <button type="button" style={hue("request")} disabled={busy} onClick={() => setTarget({ ...target, remove: true })}>

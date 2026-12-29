@@ -9,6 +9,7 @@ import { PERM_LABELS } from "@/lib/perms";
 import type { MemberPerms, Vehicle, SocialLinks, Person } from "@/lib/types";
 import { deleteFileBlob, uploadFileBlob } from "@/lib/blob-storage";
 import { instrumentsFor } from "@/lib/tags";
+import { isLastAdmin, LAST_ADMIN } from "@/lib/group-admins";
 
 export type BackupPerson = { name: string; instruments: string[]; phone: string; email: string; role?: string };
 
@@ -191,11 +192,12 @@ export async function addBandPersonAction(bandId: string, kind: "member" | "crew
 // Treu una persona del grup (músic o crew) — gestor, o membre amb el permís
 // "Treure gent". També se'n desfà el vincle de compte (band_members) i
 // qualsevol invitació pendent per reclamar el perfil.
-export async function removeBandPersonAction(bandId: string, kind: "member" | "crew", name: string) {
+export async function removeBandPersonAction(bandId: string, kind: "member" | "crew", name: string): Promise<{ error?: string }> {
   const access = await requireBandAccess(bandId, "removeMembers");
   const pool = db();
-  const band = (await pool.query("select members, crew from bands where id=$1", [bandId])).rows[0];
+  const band = (await pool.query("select id, workspace_id, members, crew from bands where id=$1", [bandId])).rows[0];
   if (!band) throw new Error("Grup no trobat");
+  if (await isLastAdmin(pool, band, name)) return { error: LAST_ADMIN };
   const col = kind === "member" ? "members" : "crew";
   const list = ((kind === "member" ? band.members : band.crew) || []).filter(
     (p: { name: string }) => normalize(p.name) !== normalize(name)
@@ -210,16 +212,18 @@ export async function removeBandPersonAction(bandId: string, kind: "member" | "c
     await pool.query("update bands set manager_hidden=true where id=$1", [bandId]);
   }
   revalidateGroup();
+  return {};
 }
 
 // Passa un músic del grup a la llista de suplents de confiança (mai la
 // crew): surt de la formació (i del vincle de compte, si en tenia) i entra
 // als suplents amb els seus instruments i contacte, si no hi era ja.
-export async function moveMemberToBackupsAction(bandId: string, name: string): Promise<{ backups: BackupPerson[] }> {
+export async function moveMemberToBackupsAction(bandId: string, name: string): Promise<{ backups: BackupPerson[]; error?: string }> {
   await requireBandAccess(bandId, "removeMembers");
   const pool = db();
-  const band = (await pool.query("select members, crew, backups from bands where id=$1", [bandId])).rows[0];
+  const band = (await pool.query("select id, workspace_id, members, crew, backups from bands where id=$1", [bandId])).rows[0];
   if (!band) throw new Error("Grup no trobat");
+  if (await isLastAdmin(pool, band, name)) return { backups: band.backups || [], error: LAST_ADMIN };
   const members: Person[] = band.members || [];
   const crew: Person[] = band.crew || [];
   const inMembers = members.find((p) => normalize(p.name) === normalize(name));
