@@ -8,6 +8,11 @@ const { getMyGroups, ownGroup, toEventArea, toGroupArea } = await load("lib/my-g
 const { currentGroup, entryGroup, hrefIn, mainTabs, partIn, tabAt } = await load("lib/my-groups.ts");
 const { getProfile } = await load("lib/current-user.ts");
 const { getBands } = await load("lib/data.ts");
+const { monthBilling } = await load("lib/month-billing.ts");
+const { createAgencyAction } = await load("app/(artist)/actions.ts");
+const { default: MaterialPage } = await load("app/(artist)/material/[bandId]/page.tsx");
+const { default: Agenda } = await load("app/(app)/agenda/page.tsx");
+const { default: AgendaMusic } = await load("app/(artist)/artista/agenda/page.tsx");
 const { getArtistBands } = await load("lib/artist-data.ts");
 
 let db;
@@ -76,7 +81,7 @@ test("en canviar de grup es queda a la mateixa pestanya, o va a l'Inici si no hi
 test("quina pestanya hi ha oberta", () => {
   const at = { "/grup": "inici", "/artista/concerts": "esdeveniments", "/artista/rutes": "esdeveniments", "/concerts/x": "esdeveniments", "/grup/xarxes": "inici", "/agencia": null, "/grups": null, "/artista/biblioteca": null };
   for (const [path, tab] of Object.entries(at)) assert.equal(tabAt(path, null), tab, path);
-  assert.equal(tabAt("/artista/grup", "contactes"), "recursos");
+  for (const tab of ["recursos", "documents", "cotxes", "contactes"]) assert.equal(tabAt("/artista/grup", tab), "recursos", tab);
   assert.equal(tabAt("/grup", "permisos"), "inici");
 });
 
@@ -104,4 +109,43 @@ test("un enllaç o un grup de l'altra àrea porta a la pantalla que toca, i mai 
   assert.equal(await ownGroup("fora"), "fora");
   actAs("music");
   assert.equal(await went(() => toEventArea("b1", "artist")), "");
+});
+
+test("un músic crea la seva agència sense perdre cap grup, i només una", async () => {
+  await db.query("insert into files (id, name, mime, size) values ('foto', 'foto', 'image/png', 1) on conflict do nothing");
+  await db.query("update profiles set photo_file_id='foto' where clerk_user_id='music'");
+  assert.deepEqual((await mine("music")).map((g) => [g.id, g.area]), [["alie", "artist"]]);
+  assert.equal((await createAgencyAction({ name: "  " })).ok, false);
+  assert.deepEqual(await createAgencyAction({ name: "Agència nova", role: "Booking", logo: "javascript:x" }), { ok: true });
+  const p = (await db.query("select role, workspace_id, agency_owner, agency_role from profiles where clerk_user_id='music'")).rows[0];
+  assert.deepEqual([p.role, p.agency_owner, p.agency_role], ["manager", true, "Booking"]);
+  assert.ok(!["ws", "ws2", "ws_legacy"].includes(p.workspace_id));
+  const ws = (await db.query("select name, logo from workspaces where id=$1", [p.workspace_id])).rows[0];
+  assert.deepEqual(ws, { name: "Agència nova", logo: "" });
+  assert.equal((await db.query("select photo_file_id from person_profiles where workspace_id=$1 and clerk_user_id='music'", [p.workspace_id])).rows[0].photo_file_id, "foto");
+  assert.equal((await db.query("select count(*)::int as n from band_members where clerk_user_id='music'")).rows[0].n, 1);
+  // Ni la segona vegada ni qui ja en té una: no es crea res.
+  const before = (await db.query("select count(*)::int as n from workspaces")).rows[0].n;
+  assert.equal((await createAgencyAction({ name: "Una altra" })).ok, false);
+  actAs("nomes");
+  assert.equal((await createAgencyAction({ name: "Una altra" })).ok, false);
+  assert.equal((await db.query("select workspace_id, agency_owner from profiles where clerk_user_id='nomes'")).rows[0].agency_owner, false);
+  assert.equal((await db.query("select count(*)::int as n from workspaces")).rows[0].n, before);
+});
+
+test("els enllaços antics porten a les pestanyes, i mai a un grup d'altri", async () => {
+  const material = (id) => went(() => MaterialPage({ params: Promise.resolve({ bandId: id }) }));
+  actAs("gemma");
+  assert.equal(await material("toca"), "/grup?grup=toca&tab=cancons");
+  assert.equal(await material("fora"), "/artista/grup?grup=fora");
+  assert.equal(await material("alie"), "notFound");
+  assert.equal(await went(() => Agenda()), "/concerts");
+  assert.equal(await went(() => AgendaMusic()), "/artista/concerts");
+});
+
+test("la facturació del mes: les factures fetes i, dels altres bolos, l'import amb IVA", () => {
+  const c = (id, date, status, amount) => ({ id, date, status, amount });
+  const concerts = [c("a", "2027-01-05", "confirmat", 1000), c("b", "2027-01-20", "reservat", 200), c("x", "2027-01-21", "cancel·lat", 900), c("f", "2027-01-22", "confirmat", 500), c("d", "2027-02-01", "confirmat", 700)];
+  assert.equal(monthBilling(concerts, [{ concertId: "f", amount: 550 }, { concertId: "d", amount: 800 }, { concertId: "esborrat", amount: 99 }], "2027-01"), 1210 + 242 + 550);
+  assert.equal(monthBilling([], [], "2027-01"), 0);
 });

@@ -55,8 +55,8 @@ export default async function SongStudioPage({ params, searchParams }: {
     // Cançó pròpia: només el seu propietari; els instruments proposats són
     // els seus.
     allowed = song.ownerClerkUserId === profile.clerkUserId;
-    backHref = profile.role === "manager" ? "/grup" : "/artista/biblioteca";
-    backLabel = profile.role === "manager" ? "Grup" : "Biblioteca de cançons";
+    backHref = "/artista/biblioteca";
+    backLabel = "Biblioteca de cançons";
     bandInstruments.push(...profile.instruments);
   }
   if (!allowed) notFound();

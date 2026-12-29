@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { PracticeGoal, PracticeEntry } from "@/lib/practice";
 import { addDays, formatDate } from "@/lib/format";
 import { addPracticeGoalAction, deletePracticeGoalAction, logPracticeAction, deletePracticeEntryAction } from "../practice-actions";
+import BackLink from "@/components/BackLink";
 import Dropdown from "@/components/Dropdown";
 import { DateField } from "@/components/WheelPicker";
 
@@ -43,7 +44,8 @@ export default function PracticeView({ goals, entries, today }: { goals: Practic
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-      <div className="artist-section-title">La meva pràctica</div>
+      <BackLink href="/artista/biblioteca">Biblioteca de cançons</BackLink>
+      <div className="artist-section-title" style={{ marginTop: 0 }}>La meva pràctica</div>
 
       <div className="kpi-grid" style={{ gridTemplateColumns: "repeat(2, minmax(0,1fr))" }}>
         <div className="card card-centered"><div className="card-title">Aquesta setmana</div><div className="card-value">{fmtMin(weekMin)}</div></div>

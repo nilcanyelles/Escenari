@@ -11,18 +11,16 @@ import { HelpButton, HelpDialog, HelpGuide } from "@/components/Help";
 import { SearchButton, SearchDialog } from "@/components/SearchDialog";
 import { SoonToast } from "@/components/Soon";
 import GroupPicker, { OPEN_PICKER } from "@/components/shell/GroupPicker";
-import SideMenu, { type MenuLink } from "@/components/shell/SideMenu";
 import TabBar from "@/components/shell/TabBar";
 
 // L'esquelet de l'app, igual per a tothom: a dalt, el logo del grup triat, el
 // d'Escenari i la cerca, l'ajuda i el compte; les pestanyes del grup, a sota de
 // tot al mòbil i sota la capçalera a l'escriptori.
-export default function AppShell({ user, groups, current, all, menu, area, access, children }: {
+export default function AppShell({ user, groups, current, all, area, access, children }: {
   user: ProfileMenuUser;
   groups: MyGroup[];  // tots els seus, a l'agència i a fora
   current: string;    // el triat; "" = tots
   all: GroupArea;     // amb quines pantalles veu «Tots els grups»
-  menu: MenuLink[];
   area: GroupArea;    // l'àrea de la pantalla que hi ha oberta
   // Què pot fer qui ha entrat (vista i permisos d'agència): l'ajuda «?» i el
   // cercador només n'ensenyen el que li toca. Es calcula al servidor (layout).
@@ -61,14 +59,13 @@ export default function AppShell({ user, groups, current, all, menu, area, acces
         <header className="app-head">
           <div className="app-head-row">
             <div className="app-head-side">
-              {menu.length > 0 && <SideMenu links={menu} />}
               <GroupPicker groups={groups} group={group} all={all} onChoose={choose} />
             </div>
             <span className="app-head-logo"><img src="/logo-mark.png" alt="Escenari" draggable={false} /></span>
             <div className="head-tools">
               <SearchButton />
               <HelpButton />
-              <ProfileMenu user={user} view={access.view} onSwitchGroup={groups.length > 1 ? () => window.dispatchEvent(new Event(OPEN_PICKER)) : undefined} />
+              <ProfileMenu user={user} agency={all === "manager"} onSwitchGroup={groups.length > 1 ? () => window.dispatchEvent(new Event(OPEN_PICKER)) : undefined} />
             </div>
           </div>
           {groups.length > 0 && <Suspense><TabBar group={group} all={all} /></Suspense>}

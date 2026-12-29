@@ -2,6 +2,7 @@
 
 import Icon from "@/components/Icon";
 import BandLogo from "@/components/BandLogo";
+import Link from "next/link";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import type { Song } from "@/lib/songs";
@@ -57,7 +58,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
   const [bulkDeleteConfirm, setBulkDeleteConfirm] = useState(false);
   const [bulkPrinting, setBulkPrinting] = useState(false);
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<string>(""); // "" = totes, id de grup, o MINE (només per a cançons)
+  const [filter, setFilter] = useState<string>(MINE); // s'obre amb les pròpies; "" = totes, id de grup, o MINE (només per a cançons)
   const [pickingBand, setPickingBand] = useState(false);
   const [creating, setCreating] = useState(false);
   const [printing, setPrinting] = useState(false);
@@ -75,7 +76,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
   useEffect(() => {
     const r = cameBack(), k = r?.keep;
     if (k?.view === "setlists" || setlistItems.some((it) => it.setlist.id === r?.id)) setView("setlists");
-    if (k) { setSearch(k.search || ""); setFilter(k.filter || ""); }
+    if (k) { setSearch(k.search || ""); setFilter(k.filter ?? MINE); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useStageReturn();
@@ -204,6 +205,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
         </div>
         {view === "songs" && (
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <Link href="/practica" className="lib-print-round" aria-label="La meva pràctica" title="La meva pràctica" data-help="biblioteca-practica"><Icon name="metronome" size={16} /></Link>
             <button
               type="button" className="lib-print-round" disabled={list.length === 0 && selectedItems.length === 0} data-help="biblioteca-imprimeix"
               title={selectedItems.length > 0 ? "Imprimeix les cançons sel·leccionades" : "Imprimeix les cançons que es veuen ara a la llista"}
@@ -237,6 +239,9 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
         )}
         </div>
         <div className="access-box-list">
+          <button type="button" className={"access-chip" + (filter === MINE ? " active" : "")} onClick={() => setFilter(MINE)}>
+            Les meves ({view === "songs" ? mineCount : mineSetlistCount})
+          </button>
           <button type="button" className={"access-chip" + (filter === "" ? " active" : "")} onClick={() => setFilter("")}>
             Totes ({view === "songs" ? items.length : setlistItems.length})
           </button>
@@ -245,9 +250,6 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
               <BandLogo src={b.logo || bandPhotoDataUri({ id: b.id, name: b.name })} alt="" />{b.name} ({(view === "songs" ? items : setlistItems).filter((it) => it.bandId === b.id).length})
             </button>
           ))}
-          <button type="button" className={"access-chip" + (filter === MINE ? " active" : "")} onClick={() => setFilter(MINE)}>
-            Les meves ({view === "songs" ? mineCount : mineSetlistCount})
-          </button>
           <button
             type="button" className="access-chip" style={{ marginLeft: "auto" }}
             onClick={() => { if (touch) { clearSelection(); setPicking(false); } setView((v) => (v === "songs" ? "setlists" : "songs")); }}
@@ -257,7 +259,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
 
       {view === "songs" && (list.length === 0 ? (
         <div className="artist-empty">
-          {items.length === 0 ? "Encara no hi ha cap cançó: els teus grups no tenen repertori penjat i no en tens cap de pròpia." : "Cap cançó coincideix amb el filtre."}
+          {items.length === 0 ? "Encara no hi ha cap cançó: els teus grups no tenen repertori penjat i no en tens cap de pròpia." : filter === MINE && !q ? "Encara no tens cap cançó pròpia. Tria un grup per veure'n les cançons." : "Cap cançó coincideix amb el filtre."}
         </div>
       ) : (
         <div className={"sp-list" + (touch ? " lib-touch" : "") + (choosing ? " choosing" : "")}>

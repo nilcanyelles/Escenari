@@ -101,7 +101,7 @@ export type JoinCode = { code: string; copied: boolean; busy: boolean; copy: () 
 
 // Pestanya Equip: músics, crew, suplents i formacions, el codi per convidar
 // gent i, a dalt de tot, les cerques de suplent que esperen resposta.
-export default function GroupTeam({ band, photosByName, igByName, linkedMembers, formations: allFormations, openRequests, concerts, mostDone, can, isAdminLike, join, onLeave }: {
+export default function GroupTeam({ band, photosByName, igByName, linkedMembers, formations: allFormations, openRequests, concerts, mostDone, can, isAdminLike, join, findSubs, onLeave }: {
   band: Band;
   photosByName: Record<string, string>;
   igByName: Record<string, string>;
@@ -113,6 +113,7 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
   can: MemberPerms;
   isAdminLike: boolean;
   join: JoinCode;
+  findSubs?: string; // la borsa de suplents d'Escenari, només per a qui porta l'agència
   onLeave?: () => void;
 }) {
   const router = useRouter();
@@ -337,6 +338,7 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
 
         <section style={{ ...hue("backup"), order: 3 }}>
           <GsHead title="Suplents de confiança" n={backups.length} busy={saving}>
+            {findSubs && <GsLink icon="search" label="Busca suplents a Escenari" text="Busca suplents" look="tint" href={findSubs} data-help="grup-suplents-busca" />}
             {editBtn("backup", backups.length)}
             {isAdminLike && <GsBtn icon="plus" label="Afegeix un suplent" look="tint" data-help="grup-suplent-afegeix" onClick={() => setAdding("backup")} />}
           </GsHead>

@@ -11,8 +11,8 @@ import { OPEN_PROFILE_MENU } from "@/lib/help";
 import { openHere } from "@/lib/use-url-param";
 
 // El menú del teu compte, a dalt a la dreta: la teva foto o inicials obren el
-// perfil, els usuaris i l'agència (gestors), la connexió amb la IA, la
-// contrasenya, l'aparença, canviar de grup (qui en té més d'un) i tancar la
+// perfil, la biblioteca, la disponibilitat, les suplències, els grups, l'agència
+// (o crear-ne una), la connexió amb la IA, la contrasenya, l'aparença i tancar la
 // sessió. Cada entrada obre la seva pàgina (docs/ux-ui-comun.md, regla 18).
 
 export type ProfileMenuUser = {
@@ -23,7 +23,7 @@ export type ProfileMenuUser = {
 
 type Entry = { href: string; label: string; icon: IconName; help: string };
 
-export default function ProfileMenu({ user, view, onSwitchGroup }: { user: ProfileMenuUser; view: "manager" | "artist"; onSwitchGroup?: () => void }) {
+export default function ProfileMenu({ user, agency, onSwitchGroup }: { user: ProfileMenuUser; agency: boolean; onSwitchGroup?: () => void }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -54,16 +54,25 @@ export default function ProfileMenu({ user, view, onSwitchGroup }: { user: Profi
     };
   }, [open]);
 
-  const entries: Entry[] = [
-    { href: view === "manager" ? "/perfil" : "/artista/perfil", label: "Perfil personal", icon: "user", help: "perfil-menu-perfil" },
-    ...(view === "manager"
+  // Per parts: el que és seu, els grups, l'agència i el compte.
+  const parts: Entry[][] = [
+    [
+      { href: agency ? "/perfil" : "/artista/perfil", label: "Perfil personal", icon: "user", help: "perfil-menu-perfil" },
+      { href: "/artista/biblioteca", label: "Biblioteca de cançons", icon: "music", help: "perfil-menu-biblioteca" },
+      { href: "/disponibilitat", label: "La meva disponibilitat", icon: "calendar", help: "perfil-menu-disponibilitat" },
+      { href: "/suplencies", label: "Suplències", icon: "swap", help: "perfil-menu-suplencies" },
+    ],
+    [{ href: "/els-meus-grups", label: "Uneix-te a un grup o crea'n un", icon: "plus", help: "perfil-menu-grups" }],
+    agency
       ? [
-          { href: "/agencia?tab=membres", label: "Usuaris i permisos", icon: "users", help: "perfil-menu-usuaris" } as Entry,
-          { href: "/agencia", label: "Agència i pla", icon: "building", help: "perfil-menu-agencia" } as Entry,
+          { href: "/agencia", label: "La meva agència", icon: "building", help: "perfil-menu-agencia" },
+          { href: "/agencia?tab=membres", label: "Usuaris i permisos", icon: "users", help: "perfil-menu-usuaris" },
         ]
-      : []),
-    { href: "/ia", label: "Connecta la IA", icon: "sparkles", help: "perfil-menu-ia" },
-    { href: "/compte/security", label: "Canvia la contrasenya", icon: "key", help: "perfil-menu-contrasenya" },
+      : [{ href: "/crea-agencia", label: "Crea una agència", icon: "building", help: "perfil-menu-agencia-nova" }],
+    [
+      { href: "/ia", label: "Connecta la IA", icon: "sparkles", help: "perfil-menu-ia" },
+      { href: "/compte/security", label: "Canvia la contrasenya", icon: "key", help: "perfil-menu-contrasenya" },
+    ],
   ];
 
   return (
@@ -85,17 +94,19 @@ export default function ProfileMenu({ user, view, onSwitchGroup }: { user: Profi
             </span>
           </div>
           <nav className="pmenu-list" aria-label="El teu compte">
-            {entries.map((e) => (
-              <Link key={e.href} href={e.href} prefetch={false} className="pmenu-item" data-help={e.help} onClick={(ev) => { setOpen(false); if (openHere(e.href)) ev.preventDefault(); }}
-                aria-current={path === e.href.split("?")[0] && !e.href.includes("?") ? "page" : undefined}>
-                <Icon name={e.icon} /> {e.label}
-              </Link>
+            {parts.map((part, i) => (
+              <div key={i} className="pmenu-part">
+                {i === 1 && onSwitchGroup && (
+                  <button type="button" className="pmenu-item" onClick={() => { setOpen(false); onSwitchGroup(); }} data-help="perfil-menu-vista"><Icon name="users" /> Canvia de grup</button>
+                )}
+                {part.map((e) => (
+                  <Link key={e.href} href={e.href} prefetch={false} className="pmenu-item" data-help={e.help} onClick={(ev) => { setOpen(false); if (openHere(e.href)) ev.preventDefault(); }}
+                    aria-current={path === e.href.split("?")[0] && !e.href.includes("?") ? "page" : undefined}>
+                    <Icon name={e.icon} /> {e.label}
+                  </Link>
+                ))}
+              </div>
             ))}
-            {onSwitchGroup && (
-              <button type="button" className="pmenu-item" onClick={() => { setOpen(false); onSwitchGroup(); }} data-help="perfil-menu-vista">
-                <Icon name="swap" /> Canvia de grup
-              </button>
-            )}
           </nav>
           <div className="pmenu-theme" data-help="perfil-menu-tema"><ThemeSwitch /></div>
           <SignOutButton redirectUrl="/">
