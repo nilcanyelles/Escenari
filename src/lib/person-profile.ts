@@ -66,6 +66,9 @@ export type ProfileBandPerms = {
   perms: Partial<import("./types").MemberPerms>;
 };
 
+// Bolos i assajos d'un grup. «A la vista» només per a la persona mateixa i qui porta l'agència.
+export type ProfileCounts = { done: number; rehearsals: number; upcoming?: number; rehearsalsUpcoming?: number };
+
 export type PersonProfileData = {
   token: string;
   workspaceId: string;
@@ -87,6 +90,7 @@ export type PersonProfileData = {
   instruments: string[];
   concerts: ProfileConcert[];  // dels grups visibles
   songs: ProfileSong[];        // totes les dels grups visibles (amb "hidden")
+  counts: Record<string, ProfileCounts>; // per grup visible
   totalConcerts: number;
   since: string | null;
   // Disponibilitat per a suplències: dies marcats pel músic i dies ocupats
@@ -336,6 +340,13 @@ export async function getPersonProfileData(token: string): Promise<PersonProfile
   // a cada bolo comptaria bolos d'altres companys com a propis.
   const past = concerts.filter((c) => c.kind === "bolo" && c.answer === "yes" && isConcertOver(c.date, c.time));
 
+  const counts: Record<string, ProfileCounts> = {};
+  visibleIds.forEach((id) => {
+    const count = (kind: string, over: boolean) => concerts.filter((c) =>
+      c.bandId === id && c.kind === kind && isConcertOver(c.date, c.time) === over && (!over || c.answer === "yes")).length;
+    counts[id] = { done: count("bolo", true), rehearsals: count("assaig", true), upcoming: count("bolo", false), rehearsalsUpcoming: count("assaig", false) };
+  });
+
   // Disponibilitat (només si té compte) i dies ocupats per bolos.
   const availability: Record<string, boolean> = {};
   let username = "";
@@ -374,9 +385,26 @@ export async function getPersonProfileData(token: string): Promise<PersonProfile
     instruments,
     concerts,
     songs,
+    counts,
     totalConcerts: past.length,
     since: concerts.length ? concerts[0].date.slice(0, 4) : null,
     availability,
     busyDays,
+  };
+}
+
+// El que rep qui obre l'enllaç i no és la persona ni qui porta l'agència. Es tria camp
+// per camp: el que no és en aquesta llista no surt del servidor (telèfon, correu,
+// permisos, grups amagats, bolos, cançons, dies ocupats ni l'identificador del compte).
+export function publicProfile(d: PersonProfileData): PersonProfileData {
+  return {
+    token: d.token, workspaceId: "", name: d.name, clerkUserId: d.clerkUserId ? "compte" : null, // només per a la marca de verificat
+    username: d.username, photoFileId: d.photoFileId, bio: d.bio, igHandle: d.igHandle, phone: "", email: "",
+    hiddenBands: [], hiddenSongs: [], allBandIds: [], bandPerms: [], concerts: [], songs: [], availability: {}, busyDays: {},
+    bands: d.bands.map(({ id, name, logo, color1, color2, instruments, role }) => ({ id, name, logo, color1, color2, instruments, role })),
+    crewRoles: d.crewRoles.map(({ bandId, bandName, logo, color1, color2, role }) => ({ bandId, bandName, logo, color1, color2, role })),
+    instruments: d.instruments,
+    counts: Object.fromEntries(Object.entries(d.counts).map(([id, { done, rehearsals }]) => [id, { done, rehearsals }])),
+    totalConcerts: d.totalConcerts, since: d.since,
   };
 }
