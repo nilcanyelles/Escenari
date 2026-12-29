@@ -8,11 +8,12 @@ import { initialsOf } from "@/lib/nav";
 import { hrefIn, type GroupArea, type MyGroup } from "@/lib/my-groups";
 
 // El logo del grup, a dalt a l'esquerra: un toc porta a l'Inici del grup i, si se'n
-// té més d'un, mantenir-lo clicat (o la fletxa, o el botó dret) obre la llista.
+// té més d'un, mantenir-lo apretat un segon obre la llista (amb el teclat, la
+// fletxa avall).
 
 export const OPEN_PICKER = "escenari:tria-grup";
-const HOLD = 400, SLACK = 12; // ms, i els px que es pot moure el dit sense que deixi de comptar
-const SEEN = "escenari_avis_grup";
+const HOLD = 1000, SLACK = 12; // ms, i els px que es pot moure el dit sense que deixi de comptar
+const SEEN = "escenari_avis_grup_2";
 
 export function GroupFace({ group }: { group: MyGroup | null }) {
   if (!group) return (
@@ -30,7 +31,7 @@ export function GroupFace({ group }: { group: MyGroup | null }) {
 export default function GroupPicker({ groups, group, all, onChoose }: { groups: MyGroup[]; group: MyGroup | null; all: GroupArea; onChoose: (id: string) => void }) {
   const many = groups.length > 1;
   const [open, setOpen] = useState(false), [hint, setHint] = useState(false);
-  const box = useRef<HTMLDivElement>(null), arrow = useRef<HTMLButtonElement>(null), panel = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null), logo = useRef<HTMLAnchorElement>(null), panel = useRef<HTMLDivElement>(null);
   const press = useRef({ timer: 0, x: 0, y: 0, held: false, touch: false });
 
   function show(byHold = false) {
@@ -82,16 +83,13 @@ export default function GroupPicker({ groups, group, all, onChoose }: { groups: 
     onPointerLeave: () => window.clearTimeout(press.current.timer),
   } : { onPointerDown: (e: RPointerEvent) => { press.current.touch = e.pointerType !== "mouse"; } };
   // El menú del sistema (desa la imatge, obre l'enllaç…) no hi ha de sortir mai per sobre.
-  const context = (e: MouseEvent) => {
-    if (many || press.current.touch) e.preventDefault();
-    if (many && !open) show(press.current.touch);
-  };
+  const context = (e: MouseEvent) => { if (many || press.current.touch) e.preventDefault(); };
   // En aixecar el dit després de mantenir-lo, no s'ha d'anar enlloc.
   const click = (e: MouseEvent) => { if (press.current.held) { e.preventDefault(); e.stopPropagation(); press.current.held = false; } };
 
   function keys(e: KeyboardEvent) {
     if (!open) { if (e.key === "ArrowDown" && many) { e.preventDefault(); show(); } return; }
-    if (e.key === "Escape") { e.preventDefault(); setOpen(false); arrow.current?.focus(); return; }
+    if (e.key === "Escape") { e.preventDefault(); setOpen(false); logo.current?.focus(); return; }
     if (e.key === "Tab") { setOpen(false); return; }
     const opts = [...panel.current!.querySelectorAll("button")], i = opts.indexOf(document.activeElement as HTMLButtonElement);
     const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: opts.length - 1 }[e.key];
@@ -116,17 +114,13 @@ export default function GroupPicker({ groups, group, all, onChoose }: { groups: 
   return (
     <div className="gpick" ref={box} onKeyDown={keys} data-all={many && !group ? "" : undefined}>
       <div className="gpick-hit" {...hold} onContextMenu={context} onClickCapture={click}>
-        <Link href={groups.length ? hrefIn(group, all, "inici") : "/resum"} prefetch={false} className="gpick-logo" draggable={false} title={name} aria-label={group ? `${name}: ves a l'Inici` : name}>
+        <Link ref={logo} href={groups.length ? hrefIn(group, all, "inici") : "/resum"} prefetch={false} className="gpick-logo" draggable={false} title={many ? `${name}. Mantén apretat un segon per canviar de grup` : name} aria-label={group ? `${name}: ves a l'Inici` : name}
+          aria-expanded={many ? open : undefined} aria-description={many ? "Mantén apretat un segon, o prem la fletxa avall, per canviar de grup" : undefined}>
           {groups.length ? <GroupFace group={group} /> : <span className="gface all"><Icon name="home" size={18} /></span>}
         </Link>
-        {many && (
-          <button ref={arrow} type="button" className="gpick-arrow" aria-haspopup="true" aria-expanded={open} aria-label="Canvia de grup" title="Canvia de grup" data-help="grup-selector" onClick={() => (open ? setOpen(false) : show())}>
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 9 7 7 7-7" /></svg>
-          </button>
-        )}
       </div>
-      {hint && !open && <button type="button" className="gpick-hint" onClick={() => setHint(false)}>Mantén clicat per canviar de grup</button>}
-      <span className="sr-only" role="status">{hint ? "Mantén clicat el logo per canviar de grup" : ""}</span>
+      {hint && !open && <button type="button" className="gpick-hint" onClick={() => setHint(false)}>Mantén apretat un segon per canviar de grup</button>}
+      <span className="sr-only" role="status">{hint ? "Mantén apretat el logo un segon per canviar de grup" : ""}</span>
       {open && (
         <div className="gpick-panel" ref={panel} role="group" aria-label="Canvia de grup">
           {option(null)}

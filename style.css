@@ -215,17 +215,13 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
 .gpick-hit * { -webkit-touch-callout: none; -webkit-user-drag: none; }
 .gpick-logo { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; -webkit-tap-highlight-color: transparent; transition: transform 0.18s ease; }
 .gpick-hit:active .gpick-logo { transform: scale(0.94); }
-.gpick-arrow { display: grid; place-items: center; width: 26px; height: 44px; margin-left: -1px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--text-muted); cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.gpick-arrow:hover { color: var(--text); }
-.gpick-arrow svg { transition: transform 0.18s ease; }
-.gpick-arrow[aria-expanded="true"] svg { transform: rotate(180deg); }
 .gface { display: grid; place-items: center; flex: none; width: 36px; height: 36px; overflow: hidden; border-radius: 10px; }
 .gface img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .gface.none { /* sempre-fosc */ background: oklch(0.5 0.12 290); color: #fff; font-size: 13px; font-weight: 700; text-shadow: 0 1px 2px oklch(0 0 0 / 0.35); }
 .gface.all { background: oklch(0.68 0.19 290 / 0.14); color: var(--accent-text); }
-:is(.gpick-logo, .gpick-arrow, .gpick-panel button, .tabbar > *):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+:is(.gpick-logo, .gpick-panel button, .tabbar > *):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .gpick-hint, .gpick-panel { position: absolute; left: 0; top: calc(100% + 8px); z-index: 5; border: 1px solid var(--border-input); background: var(--bg-modal); box-shadow: 0 20px 48px -12px oklch(0 0 0 / 0.5); }
-.gpick-hint { width: max-content; padding: 11px 15px; border-radius: 13px; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; animation: gpick-in 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
+.gpick-hint { width: max-content; max-width: calc(100vw - 24px); text-align: left; padding: 11px 15px; border-radius: 13px; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; animation: gpick-in 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
 .gpick-hint::before { content: ""; position: absolute; left: 17px; top: -6px; width: 10px; height: 10px; transform: rotate(45deg); border: solid var(--border-input); border-width: 1px 0 0 1px; background: inherit; }
 .gpick-panel { width: min(320px, calc(100vw - 24px)); max-height: calc(100dvh - var(--head) - var(--bar) - 24px); padding: 6px; overflow-y: auto; border-radius: 18px; transform-origin: 22px 0; animation: gpick-in 0.2s cubic-bezier(0.16, 1, 0.3, 1); }
 @keyframes gpick-in { from { opacity: 0; transform: translateY(-6px) scale(0.97); } }

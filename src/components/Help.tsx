@@ -393,7 +393,7 @@ export function HelpGuide() {
         <p className="guide-panel-text" aria-live="polite">{p.text}</p>
         {lost && (
           <p className="guide-panel-lost">
-            {pickGroup ? "Primer tria el grup amb la fletxa de dalt a l'esquerra: la guia seguirà sola."
+            {pickGroup ? "Primer tria el grup: mantén apretat un segon el logo de dalt a l'esquerra. La guia seguirà sola."
               : elsewhere ? "Això és en una altra pantalla." : menuClosed ? "El menú del teu compte s'ha tancat." : "No ho veig a la pantalla: potser és en una altra pestanya, més avall, o el teu usuari no ho té."}
           </p>
         )}
