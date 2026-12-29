@@ -7,6 +7,7 @@ import { actAs, freshDb, load } from "./support/app.mjs";
 
 const { getEventData } = await load("lib/event-data.ts");
 const { comingLine, comingUp, eventHead, eventMoments, eventPlaces, eventTabs, eventTitle, nowAndNext, outOfCallup, placeForPhase } = await load("lib/event-screen.ts");
+const { liveGig } = await load("lib/now-playing.ts");
 const { default: EventPage } = await load("components/event/EventPage.tsx");
 const { default: ArtistForm } = await load("app/(artist)/artista/concerts/[id]/ArtistConcertDetailContent.tsx");
 const { CONCERT_TABS, FORM_PARTS, FORM_TAB, canEditPart, cancelEventPreview, formPlace, formTabs, getEventPreview, showEventPreview, takeCancelledEvent } = await load("lib/event-preview.ts");
@@ -194,7 +195,7 @@ test("el que passa després de mitjanit va al final del dia", () => {
   const c = concert({ exactTime: "23:30", routeSheet: { schedule: [{ phase: "Prova de so", start: "19:00" }, { phase: "Actuació", start: "23:30" }, { phase: "Final", start: "01:30" }, { phase: "Arribada", start: "17:00" }] } });
   const list = eventMoments(c), names = list.map((m) => m.name);
   assert.deepEqual(names.filter((n) => ["Arribada", "Prova de so", "Actuació", "Final"].includes(n)), ["Arribada", "Prova de so", "Actuació", "Final"]);
-  const at = (d) => { const r = nowAndNext(list, c.date, new Date(d).getTime()); return [list[r.cur]?.name, list[r.next]?.name, r.live]; };
+  const at = (d) => { const r = nowAndNext(liveGig(c, null, ""), new Date(d).getTime()); return [list[r.cur]?.name, list[r.next]?.name, r.live]; };
   assert.deepEqual(at("2031-05-10T19:20:00"), ["Prova de so", "Actuació", true]);
   assert.equal(at("2031-05-11T00:30:00")[0], "Actuació");
   assert.deepEqual(at("2031-05-09T19:20:00"), [undefined, undefined, false], "el dia abans, res");
@@ -208,15 +209,15 @@ test("el motiu de qui té el dia marcat com a no disponible", async () => {
 });
 
 test("a dalt, la fase que s'està fent i quant falta per a la següent o, a l'última, per acabar", () => {
-  const day = (end = "") => eventMoments(concert({ exactTime: "23:30", routeSheet: { schedule: [{ phase: "Prova de so", start: "19:00", end: "20:00" }, { phase: "Concert", start: "23:30" }, { phase: "Recollida", start: "01:30", end }] } }));
-  const say = (d, list = day("02:00")) => { const c = comingUp(list, "2031-05-10", new Date(d).getTime()); return c && [c.now, comingLine(c)]; };
+  const day = (end = "") => liveGig(concert({ exactTime: "23:30", routeSheet: { schedule: [{ phase: "Prova de so", start: "19:00", end: "20:00" }, { phase: "Concert", start: "23:30" }, { phase: "Recollida", start: "01:30", end }] } }), null, "");
+  const say = (d, list = day("02:00")) => { const c = comingUp(list, new Date(d).getTime()); return c && [c.now, comingLine(c)]; };
   assert.deepEqual(say("2031-05-10T18:30:00"), ["", "D'aquí a 30 min, a les 19:00"], "abans de començar, la primera");
   assert.deepEqual(say("2031-05-10T19:15:00"), ["Prova de so", "D'aquí a 4 h 15 min, concert"]);
   assert.deepEqual(say("2031-05-10T21:00:00"), ["", "D'aquí a 2 h 30 min, a les 23:30"], "entre dues fases, la que ve");
   assert.deepEqual(say("2031-05-11T00:44:00"), ["Concert", "D'aquí a 46 min, recollida"]);
   assert.deepEqual(say("2031-05-11T01:45:00"), ["Recollida", "D'aquí a 15 min, fi de l'esdeveniment"]);
   assert.equal(say("2031-05-11T02:10:00"), null, "ja s'ha acabat");
-  assert.deepEqual(say("2031-05-10T23:45:00", day().slice(0, 2)), ["Concert", ""], "si no se sap quan s'acaba, no s'inventa");
+  assert.deepEqual(say("2031-05-11T01:45:00", day()), ["Recollida", ""], "si no se sap quan s'acaba, no s'inventa");
   assert.equal(say("2031-05-09T12:00:00"), null);
   assert.equal(comingLine({ now: "Concert", next: "DJ Prova", time: "02:00", left: 600000 }), "D'aquí a 10 min, DJ Prova");
 });

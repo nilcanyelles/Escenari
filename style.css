@@ -1663,6 +1663,20 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .ev-switch { display: inline-flex; align-self: flex-start; gap: 2px; padding: 4px; border-radius: 13px; background: var(--bg-panel); border: 1px solid var(--border); }
 .ev-switch-item { padding: 7px 14px; border-radius: 9px; font-size: 13.5px; font-weight: 600; color: var(--text-muted); text-decoration: none; white-space: nowrap; }
 .ev-switch-item:hover { color: var(--text); }
+button.ev-switch-item { border: 0; background: none; font-family: inherit; cursor: pointer; }
+.ev-top { display: flex; align-items: center; gap: 8px; }
+.ev-top .ev-switch { align-self: auto; margin-right: auto; }
+.ev-top .ev-switch-item { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; box-sizing: border-box; }
+.ev-switch-item.soon { opacity: 0.6; }
+.ev-lock { position: relative; display: inline-flex; }
+.ev-lock i { position: absolute; right: -6px; bottom: -5px; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--bg-panel); }
+.ev-top-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; height: 44px; padding: 0 16px; border: 1px solid var(--border); border-radius: 999px; background: var(--es-soft); color: var(--text); font: 600 13.5px/1 inherit; font-family: inherit; text-decoration: none; cursor: pointer; }
+.ev-top-btn:hover { background: var(--es-lilac); color: var(--text); }
+.ev-top-btn:focus-visible, .ev-switch-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 760px) { .ev-top-btn { width: 44px; padding: 0; } .ev-top-btn span { display: none; } }
+@media (max-width: 379px) { .ev-top .ev-switch-item { padding-inline: 11px; font-size: 13px; } }
+.t-row.at-day { animation: at-day 2.6s ease-out; }
+@keyframes at-day { 0%, 45% { box-shadow: 0 0 0 2px var(--accent); } 100% { box-shadow: 0 0 0 2px transparent; } }
 .ev-switch-item.on { color: oklch(0.99 0.01 330); background: linear-gradient(135deg, oklch(0.66 0.25 330), oklch(0.58 0.23 295)); }
 /* «Importa Excel» al menú del «+»: com les altres fitxes, però vora puntejada. */
 .te-mode.ne-import { border-style: dashed; color: var(--text-dim); }
@@ -9040,6 +9054,50 @@ html:has(.gr-photo) { overflow-anchor: none; }
    (.gr-hit, a sota de tot) i els botons de dins funcionen a part. */
 .gr-home { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px 18px; align-items: start; }
 .gr-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+/* El primer de l'Inici: els esdeveniments que venen o el bolo en curs (GroupEvents). */
+.gr-title { position: relative; width: 100%; }
+.gr-title.geared { padding-inline: 54px; }
+.gr-gear { position: absolute; right: 0; bottom: 0; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--es-lilac); color: var(--accent-text); cursor: pointer; }
+@media (hover: hover) { .gr-gear:hover { background: var(--es-lilac-2); } }
+.gr-gear:focus-visible, .gr-day:focus-visible, .gr-ev-list:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.gr-ev { position: relative; grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 18px 40px; min-width: 0; padding: 22px 26px; border: 1px solid oklch(0.68 0.19 290 / 0.4); border-radius: 22px; background: linear-gradient(100deg, var(--es-lilac-2), var(--es-lilac)); }
+.gr-photo-on + .gr-home .gr-ev { background-image: linear-gradient(100deg, var(--es-lilac-2), var(--es-lilac)), linear-gradient(color-mix(in oklab, var(--bg) 70%, transparent) 0 0); }
+@media (hover: hover) { .gr-ev:has(> .gr-hit:hover) { border-color: var(--accent); } }
+.gr-ev p { margin: 0; }
+.gr-ev-main { flex: 1; min-width: 0; }
+.gr-ev-counts { display: flex; flex-wrap: wrap; gap: 4px 26px; font-size: 17px; font-weight: 600; }
+.gr-ev-counts strong { font: 700 46px/1 "Space Grotesk", sans-serif; letter-spacing: -0.02em; }
+.gr-ev-next { margin-top: 16px; font-size: 15px; line-height: 1.4; color: var(--text-dim); }
+.gr-ev-next small { display: block; font-size: 13px; font-weight: 600; color: var(--accent-text); }
+.gr-ev-next b { display: block; font-size: 17px; color: var(--text); }
+.gr-ev-none { font: 700 20px/1.3 "Space Grotesk", sans-serif; }
+.gr-month { flex: none; width: 294px; }
+.gr-month h3 { margin: 0 0 4px 8px; font: 700 15px/1.3 "Space Grotesk", sans-serif; }
+.gr-month-days, .gr-weeks { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.gr-month-days > small { padding: 3px 0; text-align: center; font-size: 11.5px; color: var(--text-dim); }
+.gr-weeks { display: none; }
+.gr-day { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 34px; border-radius: 11px; color: var(--text-dim); text-decoration: none; }
+.gr-day b { font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.gr-day.past:not(.on) { opacity: 0.55; }
+.gr-day.on { pointer-events: auto; background: color-mix(in oklab, currentColor 24%, transparent); }
+.gr-day.on b, .gr-day.now b { font-weight: 700; }
+.gr-day.now { box-shadow: inset 0 0 0 2px var(--accent); }
+.gr-day.now:not(.on) { color: var(--text); }
+@media (hover: hover) { .gr-day.on:hover { filter: brightness(1.25); } }
+.gr-day i { position: absolute; bottom: 4px; display: flex; gap: 3px; }
+.gr-day i u { width: 5px; height: 5px; border-radius: 50%; }
+.gr-ev-live { flex-direction: column; align-items: stretch; gap: 14px; padding: 0; border: 0; background: none !important; }
+.gr-ev-now { position: relative; padding: 14px; border: 1px solid oklch(0.68 0.19 290 / 0.45); border-radius: 24px; background: color-mix(in oklab, var(--bg) 70%, transparent); }
+@media (hover: hover) { .gr-ev-now:has(> .gr-hit:hover) { border-color: var(--accent); } }
+.gr-ev-gig { display: flex; align-items: center; gap: 10px; padding: 0 4px; font-size: 14.5px; color: var(--text-dim); }
+.gr-ev-gig b { flex: none; font: 700 18px/1.2 "Space Grotesk", sans-serif; color: var(--text); }
+.gr-ev-gig span { flex: 1; min-width: 0; }
+.gr-ev-gig svg { flex: none; }
+.gr-ev-now .es-now-t { min-width: 0; }
+.gr-ev-now .es-go { pointer-events: auto; }
+.gr-ev-all { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; min-height: 44px; }
+.gr-ev-more { padding-left: 6px; font-size: 13.5px; color: var(--text-dim); }
+.gr-ev-list { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-left: auto; padding: 0 18px; border-radius: 999px; background: var(--es-soft-2); color: var(--text); font-size: 14px; font-weight: 600; text-decoration: none; }
 .gr-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .gr-tiles > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 .gr-card {
@@ -9107,6 +9165,21 @@ a.gr-card:hover { color: var(--text); }
   .gr-nav { flex-wrap: nowrap; gap: 2px; margin: 0; }
   .gr-nav button { flex: 1 1 0; min-width: 0; height: 52px; padding: 0; flex-direction: column; justify-content: center; gap: 5px; font-size: 10.5px; line-height: 1; }
   .gr-home { margin-inline: -6px; gap: 18px; }
+  .gr-title.geared { padding-inline: 48px; }
+  .gr-ev { flex-direction: column; align-items: stretch; gap: 12px; padding: 16px 12px 12px; border-radius: 18px; }
+  .gr-ev-live { gap: 18px; padding: 0; }
+  .gr-ev-now { padding: 12px 10px 10px; border-radius: 22px; }
+  .gr-ev-main { padding: 0 4px; }
+  .gr-ev-counts { gap: 2px 18px; font-size: 15px; }
+  .gr-ev-counts strong { font-size: 36px; }
+  .gr-ev-next { margin-top: 10px; font-size: 14px; }
+  .gr-ev-next b { font-size: 16px; }
+  .gr-month { display: none; }
+  .gr-weeks { display: grid; padding-top: 8px; border-top: 1px solid var(--es-line); }
+  .gr-day { height: 44px; border-radius: 13px; }
+  .gr-weeks .gr-day:nth-child(-n + 7), .gr-day:has(> small) { height: 52px; }
+  .gr-day small { margin-bottom: 1px; font-size: 11px; line-height: 1.1; color: var(--text-dim); }
+  .gr-day b { font-size: 15.5px; }
   .gr-main, .gr-tiles { gap: 10px; }
   .gr-card, .gr-tiles .gr-card { padding: 12px; border-radius: 14px; }
   .gr-card-head { flex-wrap: nowrap; gap: 10px; }
@@ -9795,6 +9868,7 @@ button.pm-who { width: 100%; padding: 8px 10px; border: 0; border-radius: inheri
 @media (prefers-reduced-motion: reduce) { .es-live { animation: none; } }
 .es-now-t b { display: block; margin-top: 3px; font: 700 19px/1.2 'Space Grotesk', sans-serif; }
 .es-now-t span.in { color: var(--accent-text); font-weight: 600; font-size: 14px; }
+.es-now-t .es-now-from { display: block; margin-top: 2px; font-size: 13.5px; color: var(--text-dim); }
 .es-go { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--accent); color: var(--es-on-accent); }
 
 /* La capçalera petita, quan la gran ja ha marxat per dalt. */

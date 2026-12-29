@@ -174,19 +174,21 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
 
 // Els horaris, com una línia del dia: el que ja ha passat, el que hi ha ara i quant en queda.
 function Hours({ ctx }: { ctx: EventCtx }) {
-  const { data, moments, now } = ctx;
-  const { cur, live } = now === null ? { cur: -1, live: false } : nowAndNext(moments, data.concert.date, now);
+  const { moments, now } = ctx, all = ctx.live?.phases || [];
+  const { cur: on, live } = now === null ? { cur: -1, live: false } : nowAndNext(ctx.live, now);
+  // Els viatges no surten aquí: mentre se'n fa un, cap fase és la d'ara i les d'abans ja han passat.
+  const cur = live ? moments.indexOf(all[on]) : -1, passed = !live || now === null ? 0 : cur >= 0 ? cur : moments.filter((p) => p.at <= now).length;
   const at = now === null ? null : new Date(now);
   return (
     <Box icon="clock" title="Horaris" className="es-stay" end={live && at && `Són les ${pad(at.getHours())}:${pad(at.getMinutes())}`} pencil={<Pencil ctx={ctx} at="ruta/horaris" what="els horaris" />}>
       <ol className="es-line">
         {moments.map((p, i) => {
           const next = moments[i + 1], here = live && i === cur, stop = p.until || next?.at || 0;
-          const done = i < cur ? 100 : here && next && now !== null ? Math.min(100, Math.round(((now - p.at) / Math.max(1, next.at - p.at)) * 100)) : 0;
+          const done = i < passed ? 100 : here && next && now !== null ? Math.min(100, Math.round(((now - p.at) / Math.max(1, next.at - p.at)) * 100)) : 0;
           const more = here ? (stop && now !== null && stop > now ? `Ara. Queden ${untilText(stop - now)}` : "Ara")
-            : live && i === 0 && cur < 0 && now !== null ? `D'aquí a ${untilText(p.at - now)}` : [p.end && `Fins a les ${p.end}`, p.notes].filter(Boolean).join(". ");
+            : live && i === 0 && cur < 0 && !passed && now !== null ? `D'aquí a ${untilText(p.at - now)}` : [p.end && `Fins a les ${p.end}`, p.notes].filter(Boolean).join(". ");
           return (
-            <li key={i} className={"es-ph" + (live && i < cur ? " past" : "") + (here ? " cur" : "") + (p.hl ? " hl" : "")} style={{ ["--done" as string]: `${live ? done : 0}%` }} aria-current={here ? "step" : undefined}>
+            <li key={i} className={"es-ph" + (i < passed ? " past" : "") + (here ? " cur" : "") + (p.hl ? " hl" : "")} style={{ ["--done" as string]: `${live ? done : 0}%` }} aria-current={here ? "step" : undefined}>
               <time>{p.time}</time><span className="es-bul" /><div className="es-what"><b>{p.name}</b>{more && <small>{more}</small>}</div>
             </li>
           );

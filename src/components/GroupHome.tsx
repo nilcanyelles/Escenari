@@ -90,18 +90,17 @@ function useStick(ref: RefObject<HTMLElement | null>) {
 }
 type HeadProps = { band: Band; onShare: () => void; sharing: boolean; onEdit?: () => void };
 
-function HeadButtons({ onShare, sharing, onEdit }: Omit<HeadProps, "band">) {
+function HeadButtons({ onShare, sharing }: Pick<HeadProps, "onShare" | "sharing">) {
   return (
     <div className="gr-btns">
       <button type="button" className="gr-btn" data-help="grup-comparteix" disabled={sharing} onClick={onShare} aria-label="Comparteix la pàgina pública del grup" title="Pàgina pública del grup, per compartir amb qui vulguis">
         <Icon name="share" size={17} /><span>{sharing ? "Obrint…" : "Comparteix"}</span>
       </button>
-      {onEdit && <button type="button" className="gr-btn" data-help="grup-edita" onClick={onEdit} aria-label="Edita el grup" title="Edita el nom, el logo i la portada"><Icon name="pencil" size={16} /><span>Edita el grup</span></button>}
     </div>
   );
 }
 
-export function GroupHero({ band, ...buttons }: HeadProps) {
+export function GroupHero({ band, onEdit, ...buttons }: HeadProps) {
   const c1 = band.color1 || "#8b7bff", c2 = band.color2 || "#3b3358", logo = useLogo(band), ref = useRef<HTMLDivElement>(null);
   useStick(ref);
   return (
@@ -118,7 +117,10 @@ export function GroupHero({ band, ...buttons }: HeadProps) {
           )}
         <div className="gr-id">
           <GroupLogo logo={logo} />
-          <h1 className="gr-name">{band.name}</h1>
+          <div className={"gr-title" + (onEdit ? " geared" : "")}>
+            <h1 className="gr-name">{band.name}</h1>
+            {onEdit && <button type="button" className="gr-gear" data-help="grup-edita" onClick={onEdit} aria-label="Configuració del grup" title="Configuració del grup"><Icon name="settings" size={21} /></button>}
+          </div>
           {(band.tags || []).length > 0 && <div className="gr-tags">{band.tags.map((t) => <span key={t} className="gr-tag">{t}</span>)}</div>}
         </div>
       </header>
@@ -173,7 +175,8 @@ const NET_HUE: Record<SocialPlatform, number> = { instagram: 0, tiktok: 200, spo
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const signed = (n: number) => (n > 0 ? "+" : "−") + formatNumber(Math.abs(n));
 
-export function GroupCards({ band, photosByName, mostDone, backups, pending, cards, onOpen, invite, socialPrev, socialsHref, editsSocials }: {
+export function GroupCards({ first, band, photosByName, mostDone, backups, pending, cards, onOpen, invite, socialPrev, socialsHref, editsSocials }: {
+  first?: ReactNode; // els esdeveniments, per sobre de tot
   band: Band;
   photosByName: Record<string, string>;
   mostDone: (name: string, does: string[]) => string[]; // el que toca més, al davant
@@ -199,6 +202,7 @@ export function GroupCards({ band, photosByName, mostDone, backups, pending, car
 
   return (
     <div className="gr-home">
+      {first}
       <div className="gr-main">
         <section className="gr-card" style={hue(GROUP_TABS.equip.hue)}>
           <button type="button" className="gr-hit" aria-label="Obre Equip" data-help={helpMark.equip} onClick={() => onOpen("equip")} />

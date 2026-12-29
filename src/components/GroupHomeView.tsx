@@ -17,6 +17,8 @@ import type { ContactInteraction } from "@/lib/contacts-data";
 import ContactesView from "@/components/ContactesView";
 import { normalizeRouteSheet, type RouteSheet } from "@/lib/route-sheet";
 import { TAB_SECTIONS } from "@/lib/my-groups";
+import GroupEvents from "@/components/GroupEvents";
+import type { LiveTrips } from "@/lib/now-playing";
 import { GroupBar, GroupCards, GroupHero, type SectionCard } from "@/components/GroupHome";
 import { songDurationSecs, formatTotalDuration, isFileRider } from "@/lib/material-types";
 import GroupAppearanceModal from "@/components/GroupAppearanceModal";
@@ -183,7 +185,7 @@ function sectionCards({ band, can, songs, setlists, riders, vehicles, contacts }
   return groupTabs(can).flatMap((tab) => (all[tab] ? [{ tab, ...all[tab]! }] : []));
 }
 
-export default function GroupHomeView({ band, allBands, concerts, linkedMembers, backupRequests, concertCountByPerson, riders, setlists, songs, formations = [], contacts = [], contactInteractions = [], hiddenBandsByName = {}, photosByName = {}, igByName = {}, viewer = "manager", caps, editsContacts = viewer === "manager", myName = "", socialPrev = {}, agencyOwner = false }: {
+export default function GroupHomeView({ band, allBands, concerts, linkedMembers, backupRequests, concertCountByPerson, riders, setlists, songs, formations = [], contacts = [], contactInteractions = [], hiddenBandsByName = {}, photosByName = {}, igByName = {}, viewer = "manager", caps, editsContacts = viewer === "manager", myName = "", socialPrev = {}, agencyOwner = false, liveTrips = {}, navApp, day }: {
   band: Band;
   allBands: Band[];
   concerts: Concert[];
@@ -210,6 +212,10 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   socialPrev?: Partial<SocialStats>;
   // Admin de l'agència: pot eliminar el grup sencer des d'"Edita el grup".
   agencyOwner?: boolean;
+  // Els viatges dels bolos d'aquests dies, per a «Ara toca».
+  liveTrips?: Record<string, LiveTrips>;
+  navApp?: string;
+  day: string; // avui
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -314,6 +320,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
         <>
           <GroupHero {...head} />
           <GroupCards
+            first={<GroupEvents concerts={concerts} trips={liveTrips} me={myName} navApp={navApp} today={day} base={base} />}
             band={band} photosByName={photosByName} backups={band.backups?.length || 0} mostDone={byMost} onOpen={openTab} cards={cards}
             pending={isAdminLike ? openRequests.reduce((n, r) => n + r.applications.filter((a) => a.status === "pendent").length, 0) : 0}
             invite={isAdminLike ? { copied: joinCopied, run: invite } : undefined}

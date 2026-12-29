@@ -13,6 +13,7 @@ import { today } from "@/lib/format";
 import { requireManager } from "@/lib/current-user";
 import { getSelectedBandId, resolveBandScope } from "@/lib/band-scope";
 import { ensureManagerCrew, getTeamPhotosAndIg, getHiddenBandsByName } from "@/lib/person-profile";
+import { getLiveTrips } from "@/lib/now-playing-data";
 import { getSocialPrevMonth } from "@/lib/social-sync";
 
 export const dynamic = "force-dynamic";
@@ -63,9 +64,11 @@ export default async function GrupPage() {
   // usin, mai les d'algú que només coincideix de nom en un altre grup — vegeu
   // getTeamPhotosAndIg), i els grups que cadascú ha amagat del seu perfil
   // (per filtrar-los igual a la pestanya Contactes).
-  const [{ photosByName, igByName }, hiddenBandsByName] = await Promise.all([
+  const me = linkedMembers.find((m) => m.clerkUserId === profile.clerkUserId)?.memberName || "";
+  const [{ photosByName, igByName }, hiddenBandsByName, liveTrips] = await Promise.all([
     getTeamPhotosAndIg(workspaceId, [bandId]),
     getHiddenBandsByName(workspaceId),
+    getLiveTrips(bandId, concerts, me),
   ]);
 
   return (
@@ -90,6 +93,10 @@ export default async function GrupPage() {
         igByName={igByName}
         socialPrev={socialPrev}
         agencyOwner={profile.agencyOwner}
+        myName={me}
+        liveTrips={liveTrips}
+        navApp={profile.navApp}
+        day={today()}
       />
     </Suspense>
   );

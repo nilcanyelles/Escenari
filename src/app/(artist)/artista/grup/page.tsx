@@ -16,6 +16,7 @@ import OpenGroup from "@/components/shell/OpenGroup";
 import { toGroupArea } from "@/lib/my-groups-data";
 import { today } from "@/lib/format";
 import { db } from "@/lib/db";
+import { getLiveTrips } from "@/lib/now-playing-data";
 import { getSocialPrevMonth } from "@/lib/social-sync";
 
 export const dynamic = "force-dynamic";
@@ -66,9 +67,10 @@ export default async function ArtistGrupPage() {
     caps.contacts && workspaceId ? getContactInteractions(workspaceId) : [],
   ]);
 
-  const [{ photosByName, igByName }, hiddenBandsByName] = await Promise.all([
+  const [{ photosByName, igByName }, hiddenBandsByName, liveTrips] = await Promise.all([
     getTeamPhotosAndIg(workspaceId, [bandId]),
     getHiddenBandsByName(workspaceId),
+    getLiveTrips(bandId, concerts, link?.member_name || ""),
   ]);
 
   return (
@@ -96,6 +98,9 @@ export default async function ArtistGrupPage() {
         editsContacts={agency}
         myName={myName}
         socialPrev={socialPrev}
+        liveTrips={liveTrips}
+        navApp={profile.navApp}
+        day={today()}
       />
     </Suspense>
   );
