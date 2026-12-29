@@ -100,13 +100,13 @@ function Day({ date, today, events = [], href, label }: { date: string; today: s
 
 type CalProps = { today: string; days: Record<string, Concert[]>; href: string };
 
-// Cinc setmanes senceres, de dilluns a diumenge, començant per la d'ara; a sobre, quants
+// Cinc setmanes senceres, de dilluns a diumenge, començant per la d'ara (al mòbil, només les tres primeres); a sobre, quants
 // bolos hi ha el mes que ve.
 function FiveWeeks({ today, days, href }: CalProps) {
   const start = addDays(today, -weekday(today)), [y, m] = today.split("-").map(Number), next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
   const gigs = Object.entries(days).reduce((n, [d, list]) => n + (d.startsWith(next) ? list.filter((c) => kindOfEvent(c) === "bolo").length : 0), 0), name = MONTH_FULL[m % 12];
   return (
-    <div className="gr-weeks" role="group" aria-label="Les properes cinc setmanes">
+    <div className="gr-weeks" role="group" aria-label="Les properes setmanes">
       <h3><strong>{gigs || "Cap"}</strong> {gigs > 1 ? "bolos" : "bolo"} {/^[aeiou]/.test(name) ? `a l'${name}` : `al ${name}`}</h3>
       <div className="gr-weeks-days">
         {DAYS.map((d) => <small key={d} aria-hidden="true">{d}</small>)}

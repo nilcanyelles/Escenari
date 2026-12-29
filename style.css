@@ -9069,6 +9069,7 @@ a.gr-card:hover { color: var(--text); }
   .gr-ev-next b { font-size: 16px; }
   .gr-ev h2 { margin-bottom: 10px; font-size: 27px; }
   .gr-weeks { width: auto; padding-top: 12px; border-top: 1px solid var(--es-line); }
+  .gr-weeks-days > :nth-child(n + 29) { display: none; } /* els noms dels dies i tres setmanes */
   .gr-day { height: 44px; border-radius: 13px; }
   .gr-day b { font-size: 15.5px; }
   .gr-main, .gr-tiles { gap: 10px; }
