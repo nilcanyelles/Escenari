@@ -7,18 +7,19 @@ import type { Band, Concert } from "@/lib/types";
 import type { LinkedMember, BackupRequest } from "@/lib/group-data";
 import type { Rider, Setlist } from "@/lib/material-types";
 import type { Song } from "@/lib/songs";
-import { openBandPublicPageAction } from "@/app/g/actions";
 import { generateJoinCodeAction } from "@/app/(app)/grups/actions";
-import { leaveBandAction } from "@/app/(artist)/actions";
-import ConfirmDialog from "@/components/ConfirmDialog";
 import { memberPerms, groupTabs, DEFAULT_PERMS, ALL_PERMS, type GroupTab } from "@/lib/perms";
 import type { MemberPerms, Vehicle, SocialStats, Formation, Contact } from "@/lib/types";
 import type { ContactInteraction } from "@/lib/contacts-data";
 import ContactesView from "@/components/ContactesView";
 import { normalizeRouteSheet, type RouteSheet } from "@/lib/route-sheet";
-import { GroupBar, GroupCards, GroupHero, type SectionCard } from "@/components/GroupHome";
+import GroupEvents from "@/components/GroupEvents";
+import type { LiveTrips } from "@/lib/now-playing";
+import { GroupBar, GroupCards, GroupHero, type SectionCard, GROUP_TABS, SectionCards, type HomeTab } from "@/components/GroupHome";
 import { songDurationSecs, formatTotalDuration, isFileRider } from "@/lib/material-types";
-import GroupAppearanceModal from "@/components/GroupAppearanceModal";
+import GroupDetails from "@/components/GroupDetails";
+import GroupDefaults from "@/components/GroupDefaults";
+import { GroupDanger, GroupMoney, LeaveDialog, SETTINGS, SettingsList } from "@/components/GroupSettings";
 import GroupPerms from "@/components/GroupPerms";
 import GroupTeam from "@/components/GroupTeam";
 import GroupVehicles from "@/components/GroupVehicles";
@@ -138,14 +139,12 @@ export function SetlistButton({ c, band, setlists, songs, canEdit, iconBtnClass 
 // primer els de fora del grup: la gent del grup ja és a Equip.
 function sectionCards({ band, can, songs, setlists, riders, vehicles, contacts }: {
   band: Band; can: MemberPerms; songs: Song[]; setlists: Setlist[]; riders: Rider[]; vehicles: Vehicle[]; contacts: Contact[];
-}): SectionCard[] {
+}) {
   const n = (x: number, one: string, many: string) => `${x} ${x === 1 ? one : many}`;
   const some = (...list: [number, string, string][]) => list.filter(([x]) => x > 0).map((a) => n(...a)); // els zeros no compten
   const people = [...new Map([...band.members, ...band.crew].map((p) => [normalize(p.name), p])).values()];
   const team = new Set(people.map((p) => normalize(p.name)));
-  const allowed = (k: keyof MemberPerms) => n(people.filter((p) => memberPerms(p)[k]).length, "persona", "persones");
-  const admins = people.filter((p) => memberPerms(p).admin).length;
-  const all: Partial<Record<GroupTab, Omit<SectionCard, "tab">>> = {
+  const all: Partial<Record<HomeTab, Omit<SectionCard, "tab">>> = {
     cancons: {
       short: (can.songs && songs.length ? [setlists.length ? String(songs.length) : n(songs.length, "cançó", "cançons")] : [])
         .concat(setlists.length ? [n(setlists.length, "setlist", "setlists")] : []).join(" · ") || "Cap encara",
@@ -159,13 +158,16 @@ function sectionCards({ band, can, songs, setlists, riders, vehicles, contacts }
       empty: can.songs ? "Encara no hi ha cap cançó." : "Encara no hi ha cap setlist.",
     },
     documents: {
-      short: "Riders i vehicles",
-      pills: some([riders.length, "rider", "riders"], [vehicles.length, "vehicle", "vehicles"]),
-      rows: [
-        ...riders.slice(0, vehicles.length ? 1 : 2).map((r) => ({ t: r.name, s: isFileRider(r.content) ? "PDF" : "Rider" })),
-        ...vehicles.slice(0, riders.length ? 1 : 2).map((v) => ({ t: [v.type, v.brand].filter(Boolean).join(" · ") || "Vehicle", s: v.plate })),
-      ],
-      empty: "Encara no hi ha cap rider ni cap vehicle.",
+      short: riders.length ? n(riders.length, "rider", "riders") : "Cap encara",
+      pills: some([riders.length, "rider", "riders"]),
+      rows: riders.slice(0, 2).map((r) => ({ t: r.name, s: isFileRider(r.content) ? "PDF" : "Rider" })),
+      empty: "Encara no hi ha cap rider.",
+    },
+    cotxes: {
+      short: vehicles.length ? n(vehicles.length, "cotxe", "cotxes") : "Cap encara",
+      pills: some([vehicles.length, "cotxe", "cotxes"]),
+      rows: vehicles.slice(0, 2).map((v) => ({ t: [v.type, v.brand].filter(Boolean).join(" · ") || "Vehicle", s: v.plate })),
+      empty: "Encara no hi ha cap cotxe.",
     },
     contactes: {
       short: contacts.length ? n(contacts.length, "persona", "persones") : "Cap encara",
@@ -173,16 +175,20 @@ function sectionCards({ band, can, songs, setlists, riders, vehicles, contacts }
       rows: [...contacts].sort((a, b) => +team.has(normalize(a.name)) - +team.has(normalize(b.name))).slice(0, 2).map((c) => ({ t: c.name, s: c.company || c.role })),
       empty: "Encara no hi ha cap contacte.",
     },
-    permisos: {
-      short: admins ? n(admins, "admin", "admins") : "Cap admin",
-      pills: some([admins, "admin", "admins"]),
-      rows: [{ t: "Editar esdeveniments", s: allowed("events") }, { t: "Afegir gent", s: allowed("members") }],
-    },
   };
-  return groupTabs(can).flatMap((tab) => (all[tab] ? [{ tab, ...all[tab]! }] : []));
+  // Riders, cotxes i contactes, amb una fitxa cadascun, són dins de «Recursos»; a l'Inici hi van en una de sola.
+  const sections = groupTabs(can), pick = (tabs: HomeTab[]) => tabs.flatMap((tab) => (all[tab] ? [{ tab, ...all[tab]! }] : []));
+  const resources = pick([...(sections.includes("documents") ? ["documents", "cotxes"] as const : []), ...(sections.includes("contactes") ? ["contactes"] as const : [])]);
+  if (resources.length) all.recursos = {
+    short: resources.map((r) => GROUP_TABS[r.tab].label).join(", ").replace(/, ([^,]*)$/, " i $1"),
+    pills: resources.flatMap((r) => r.pills),
+    rows: resources.flatMap((r) => r.rows.slice(0, 1)),
+    empty: "Riders, cotxes i contactes del grup.",
+  };
+  return { home: pick([...sections.filter((t) => t !== "documents" && t !== "contactes" && t !== "permisos"), "recursos"]), resources };
 }
 
-export default function GroupHomeView({ band, allBands, concerts, linkedMembers, backupRequests, concertCountByPerson, riders, setlists, songs, formations = [], contacts = [], contactInteractions = [], hiddenBandsByName = {}, photosByName = {}, igByName = {}, viewer = "manager", caps, editsContacts = viewer === "manager", myName = "", socialPrev = {}, agencyOwner = false }: {
+export default function GroupHomeView({ band, allBands, concerts, linkedMembers, backupRequests, concertCountByPerson, riders, setlists, songs, formations = [], contacts = [], contactInteractions = [], hiddenBandsByName = {}, photosByName = {}, igByName = {}, viewer = "manager", caps, editsContacts = viewer === "manager", myName = "", myFullName = "", socialPrev = {}, agencyOwner = false, liveTrips = {}, navApp, day }: {
   band: Band;
   allBands: Band[];
   concerts: Concert[];
@@ -205,17 +211,21 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   caps?: MemberPerms;
   editsContacts?: boolean; // la llista de contactes és de tota l'agència: només la toca el gestor
   myName?: string;
+  myFullName?: string; // el nom del compte de qui mira
   // Xifres de xarxes del mes passat (per als "+123 aquest mes" d'Inici).
   socialPrev?: Partial<SocialStats>;
-  // Admin de l'agència: pot eliminar el grup sencer des d'"Edita el grup".
+  // Admin de l'agència: pot eliminar el grup sencer (Zona de perill).
   agencyOwner?: boolean;
+  // Els viatges dels bolos d'aquests dies, per a «Ara toca».
+  liveTrips?: Record<string, LiveTrips>;
+  navApp?: string;
+  day: string; // avui
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isMgr = viewer === "manager";
   const base = isMgr ? "" : "/artista"; // rutes de l'àrea d'artista
   const [leaveOpen, setLeaveOpen] = useState(false);
-  const [leaveBusy, setLeaveBusy] = useState(false);
   const can: MemberPerms = isMgr ? { ...ALL_PERMS } : (caps || { ...DEFAULT_PERMS });
   // Què fa més cadascú, segons les convocatòries de l'últim any i les que vindran.
   const byMost = useMemo(() => mostDone(band, concerts.filter((c) => c.date >= addDays(today(), -365)), formations), [band, concerts, formations]);
@@ -239,28 +249,28 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   // ja accepten un membre "admin" del grup, no només el gestor (vegeu
   // requireBandAccess(bandId, "admin") a grup/actions.ts i grups/actions.ts).
   const isAdminLike = isMgr || can.admin;
+  // Un gestor pot ser a l'equip sense tenir-hi el compte vinculat (s'hi posa sol, de mànager).
+  const teamName = myName || myFullName;
+  const inTeam = !!teamName && [...band.members, ...band.crew].some((p) => normalize(p.name) === normalize(teamName));
   // La secció oberta viu a l'adreça (?tab=cancons): així el botó d'enrere del
   // mòbil torna a l'Inici i s'hi arriba des de l'editor d'una cançó. Una secció
   // que qui mira no pot veure es queda a l'Inici.
   const tabs = groupTabs(can);
-  const tab: GroupTab = tabs.find((t) => t === searchParams.get("tab")) || "inici";
-  const fromHome = useRef(false); // s'hi ha entrat des de l'Inici: tancar-la és tirar enrere
-  function openTab(t: GroupTab) {
+  const asked = searchParams.get("tab");
+  const inConfig = asked === "config" || (SETTINGS as readonly (string | null)[]).includes(asked); // l'engranatge
+  const tab: HomeTab = inConfig ? (isAdminLike ? asked as HomeTab : "inici")
+    : tabs.find((t) => t === asked) || (asked === "cotxes" && tabs.includes("documents") ? asked : asked === "recursos" && tabs.some((t) => t === "documents" || t === "contactes") ? asked : "inici");
+  // On es torna des d'una pantalla de dins d'una altra.
+  const parent: HomeTab | undefined = tab === "config" ? "inici" : inConfig && tab !== "inici" ? "config" : tab === "documents" || tab === "cotxes" || tab === "contactes" ? "recursos" : undefined;
+  function openTab(t: HomeTab) {
     if (t === tab) return;
-    if (t === "inici" && fromHome.current) { fromHome.current = false; window.history.back(); return; }
     const url = window.location.pathname + (t === "inici" ? "" : "?tab=" + t);
-    if (tab === "inici") { fromHome.current = true; window.history.pushState(null, "", url); }
+    // «from»: d'on s'ha obert, per tornar enrere amb l'historial i no apilar-hi pantalles repetides.
+    if (window.history.state?.from === t) return void window.history.back();
+    if (tab === "inici" || tab === "recursos" || tab === "config") window.history.pushState({ from: tab }, "", url);
     else window.history.replaceState(null, "", url);
     window.scrollTo(0, 0);
   }
-  // Pàgina pública del grup (es crea l'enllaç el primer cop que s'obre).
-  const [shareBusy, setShareBusy] = useState(false);
-  async function sharePublicPage() {
-    setShareBusy(true);
-    const { token } = await openBandPublicPageAction(band.id);
-    router.push(`/g/${token}`);
-  }
-  const [editOpen, setEditOpen] = useState(false);
   const [joinCopied, setJoinCopied] = useState(false);
   const [codeBusy, setCodeBusy] = useState(false);
   // El codi acabat de generar es mostra a l'instant amb el que retorna
@@ -304,8 +314,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
     joinPanel.current?.scrollIntoView({ block: "center" });
   }, [tab]);
 
-  const head = { band, onShare: sharePublicPage, sharing: shareBusy, onEdit: isAdminLike ? () => setEditOpen(true) : undefined };
-  const cards = tab === "inici" ? sectionCards({ band, can, songs, setlists, riders, vehicles: band.vehicles || [], contacts: bandContacts }) : [];
+  const cards = tab === "inici" || tab === "recursos" ? sectionCards({ band, can, songs, setlists, riders, vehicles: band.vehicles || [], contacts: bandContacts }) : null;
 
   return (
     <div className="glow" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
@@ -313,15 +322,18 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
 
       {tab === "inici" ? (
         <>
-          <GroupHero {...head} />
+          <GroupHero band={band} onEdit={isAdminLike ? () => openTab("config") : undefined} />
           <GroupCards
-            band={band} photosByName={photosByName} backups={band.backups?.length || 0} mostDone={byMost} onOpen={openTab} cards={cards}
+            first={<GroupEvents concerts={concerts} trips={liveTrips} me={myName} navApp={navApp} today={day} base={base} />}
+            band={band} photosByName={photosByName} backups={band.backups?.length || 0} mostDone={byMost} onOpen={openTab} cards={cards!.home}
             pending={isAdminLike ? openRequests.reduce((n, r) => n + r.applications.filter((a) => a.status === "pendent").length, 0) : 0}
             invite={isAdminLike ? { copied: joinCopied, run: invite } : undefined}
             socialPrev={socialPrev} socialsHref={isMgr ? "/grup/xarxes" : undefined} editsSocials={isAdminLike}
           />
         </>
-      ) : <GroupBar {...head} tabs={tabs} tab={tab} onOpen={openTab} />}
+      ) : <GroupBar name={band.name} tab={tab} back={parent} onBack={parent && (() => openTab(parent))} />}
+
+      {tab === "recursos" && <div className="gr-home"><SectionCards cards={cards!.resources} onOpen={openTab} /></div>}
 
       {tab === "cancons" && (
         <div className="gs gs-cols">
@@ -331,12 +343,18 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
       )}
 
       {tab === "documents" && (
-        <div className="gs gs-cols">
-          <RidersPanel band={band} riders={riders} canEdit />
-          <GroupVehicles band={band} canEdit={isAdminLike} />
-        </div>
+        <div className="gs"><RidersPanel band={band} riders={riders} canEdit /></div>
       )}
 
+      {tab === "cotxes" && (
+        <div className="gs"><GroupVehicles band={band} canEdit={isAdminLike} /></div>
+      )}
+
+      {tab === "config" && <SettingsList band={band} canDelete={isMgr && agencyOwner} onOpen={openTab} />}
+      {tab === "dades" && <GroupDetails band={band} about={isMgr} />}
+      {tab === "valors" && <GroupDefaults band={band} />}
+      {tab === "diners" && <GroupMoney band={band} isManager={isMgr} />}
+      {tab === "perill" && <GroupDanger band={band} inTeam={inTeam} manages={isMgr} canDelete={isMgr && agencyOwner} onPerms={() => openTab("permisos")} />}
       {tab === "permisos" && (
         <GroupPerms band={band} photosByName={photosByName} linkedNames={linkedNameSet} isManager={isMgr} myName={myName} />
       )}
@@ -348,7 +366,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
       {tab === "equip" && (
         <GroupTeam
           band={band} photosByName={photosByName} igByName={igByName} linkedMembers={linkedMembers} formations={formations} openRequests={openRequests} concerts={concerts} mostDone={byMost}
-          can={can} isAdminLike={isAdminLike} onLeave={isMgr ? undefined : () => setLeaveOpen(true)}
+          can={can} isAdminLike={isAdminLike} findSubs={isMgr ? "/suplents" : undefined} onLeave={isAdminLike ? undefined : () => setLeaveOpen(true)}
           join={{
             code: (effectiveJoinActive && effectiveJoinCode) || "", copied: joinCopied, busy: codeBusy, copy: copyJoin, generate: handleGenerateCode, ref: joinPanel,
             whatsapp: () => window.open(`https://wa.me/?text=${encodeURIComponent(joinMsg())}`, "_blank"),
@@ -356,25 +374,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
         />
       )}
 
-      {leaveOpen && (
-        <ConfirmDialog
-          title="Abandonar el grup?"
-          message={<>Deixaràs de ser membre de <strong>{band.name}</strong>. Només hi tornaràs a entrar si et conviden de nou.</>}
-          confirmLabel="Abandona" busy={leaveBusy}
-          onCancel={() => setLeaveOpen(false)}
-          onConfirm={async () => {
-            setLeaveBusy(true);
-            await leaveBandAction(band.id);
-            setLeaveBusy(false);
-            setLeaveOpen(false);
-            router.push("/els-meus-grups");
-          }}
-        />
-      )}
-
-      {editOpen && (
-        <GroupAppearanceModal key={band.id} band={band} canDelete={isMgr && agencyOwner} onClose={() => setEditOpen(false)} />
-      )}
+      {leaveOpen && <LeaveDialog band={band} manages={false} onClose={() => setLeaveOpen(false)} />}
 
     </div>
   );

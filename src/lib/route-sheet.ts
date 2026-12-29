@@ -230,6 +230,8 @@ export function normalizeRouteSheet(rs: RouteSheet | null | undefined, c: { venu
     ...it, ...(i === dietes ? { dietes: true } : normalize(it.label || "").trim() === "dietes" ? { dietes: false } : {}),
     ...(i === dietes && Array.isArray(meals) ? { meals: cleanMeals(meals) } : {}),
   }));
+  // Si el grup els ha tret dels seus camps predeterminats, no hi tornen.
+  const named = <T extends { label: string }>(list: T[], label: string) => list.filter((it) => (it.label || "").trim().toLowerCase() === label).slice(0, 1);
   let seenAllotjament = false;
   out.hospitalitat = out.hospitalitat.filter((it) => {
     const isAllotjament = it.label && it.label.trim().toLowerCase() === "allotjament";
@@ -238,7 +240,7 @@ export function normalizeRouteSheet(rs: RouteSheet | null | undefined, c: { venu
     seenAllotjament = true;
     return true;
   });
-  if (!seenAllotjament && !wasCleared.hospitalitat && !isRemoved("hospitalitat", "allotjament")) out.hospitalitat = out.hospitalitat.concat([def.hospitalitat[def.hospitalitat.length - 1]]);
+  if (!seenAllotjament && !wasCleared.hospitalitat && !isRemoved("hospitalitat", "allotjament")) out.hospitalitat = out.hospitalitat.concat(named(def.hospitalitat, "allotjament"));
 
   let seenPantallaLed = false;
   out.tecnic = out.tecnic.filter((it) => {
@@ -248,7 +250,7 @@ export function normalizeRouteSheet(rs: RouteSheet | null | undefined, c: { venu
     seenPantallaLed = true;
     return true;
   });
-  if (!seenPantallaLed && !wasCleared.tecnic && !isRemoved("tecnic", "pantalla led")) out.tecnic = out.tecnic.concat([def.tecnic[def.tecnic.length - 1]]);
+  if (!seenPantallaLed && !wasCleared.tecnic && !isRemoved("tecnic", "pantalla led")) out.tecnic = out.tecnic.concat(named(def.tecnic, "pantalla led"));
 
   // Camps nous que un full de ruta ja desat abans de la seva existència no
   // té: s'afegeixen (un cop) al final, mai duplicats — tret que l'usuari ja

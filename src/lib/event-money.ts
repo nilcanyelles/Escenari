@@ -23,3 +23,15 @@ export async function getClaims(concertId: string, clerkUserId: string, all: boo
     status: r.status === "acceptada" && !r.transaction_id ? "treta" : r.status,
   }));
 }
+
+// La comissió de l'agència predeterminada de cada grup (migració 0081). Mentre no
+// hi és, tot continua amb el 20 % de sempre.
+export async function groupPctReady(): Promise<boolean> {
+  const { rows } = await db().query("select 1 from information_schema.columns where table_schema=current_schema() and table_name='bands' and column_name='agency_pct'");
+  return rows.length > 0;
+}
+/** Posa als esdeveniments acabats de crear la comissió predeterminada del seu grup, si en té. */
+export async function applyGroupPct(ids: string[]) {
+  if (!ids.length || !(await groupPctReady())) return;
+  await db().query("update concerts c set agency_pct=b.agency_pct from bands b where b.id=c.band_id and b.agency_pct is not null and c.id = any($1::text[])", [ids]);
+}

@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
+import BackLink from "@/components/BackLink";
 import Icon, { type IconName } from "@/components/Icon";
 import SocialConnect from "@/components/SocialConnect";
-import GroupCover, { headHeight } from "@/components/GroupCover";
+import GroupCover from "@/components/GroupCover";
 import { InfoButton, type InfoRow } from "@/components/ShareBits";
 import { useDark, whiteOf } from "@/components/BandLogo";
 import { NET_ICON } from "@/components/SocialIcons";
@@ -13,22 +14,33 @@ import { bandColor, bandPhotoDataUri, instrumentsFor, personPhotoDataUriColored 
 import { FOLLOWERS_KEY, PLATFORM_META, SOCIAL_PLATFORMS, formatCompact, formatHeroNumber, formatNumber, isTracked } from "@/lib/social-history";
 import { normalize } from "@/lib/text";
 import type { GroupTab } from "@/lib/perms";
+import type { ResourceTab } from "@/lib/my-groups";
 import type { Band, SocialPlatform, SocialStats } from "@/lib/types";
 
 // La primera pantalla de la pestanya Grup: la capçalera de cartell (portada de
-// banda a banda i el logo gran al mig), una fitxa per secció i les xarxes. En
-// obrir una secció, la capçalera es queda en una línia amb les icones de totes.
+// banda a banda i el logo gran al mig), una fitxa per secció i les xarxes.
 
-export const GROUP_TABS: Record<GroupTab, { label: string; icon: IconName; hue: number }> = {
+/** Les pantalles de la configuració (GroupSettings); els permisos també en són una. */
+export type SettingsTab = "config" | "dades" | "valors" | "diners" | "perill";
+/** El que es pot obrir dins del grup: les seccions i les parts de «Recursos». */
+export type HomeTab = GroupTab | ResourceTab | SettingsTab;
+export const GROUP_TABS: Record<HomeTab, { label: string; icon: IconName; hue: number }> = {
   inici: { label: "Inici", icon: "home", hue: 330 },
   equip: { label: "Equip", icon: "users", hue: 290 },
   cancons: { label: "Cançons", icon: "music", hue: 155 },
-  documents: { label: "Documents", icon: "file", hue: 75 },
+  recursos: { label: "Recursos", icon: "file", hue: 75 },
+  documents: { label: "Riders", icon: "file", hue: 75 },
+  cotxes: { label: "Cotxes", icon: "van", hue: 155 },
   contactes: { label: "Contactes", icon: "phone", hue: 230 },
-  permisos: { label: "Permisos", icon: "lock", hue: 10 },
+  config: { label: "Configuració del grup", icon: "settings", hue: 290 },
+  dades: { label: "Dades del grup", icon: "image", hue: 330 },
+  permisos: { label: "Membres i permisos", icon: "lock", hue: 290 },
+  valors: { label: "Valors per defecte", icon: "file", hue: 230 },
+  diners: { label: "Caixet i comissió", icon: "euro", hue: 155 },
+  perill: { label: "Zona de perill", icon: "alert", hue: 25 },
 };
 /** La marca de l'ajuda «?» (src/lib/help-tasks.ts) de cada secció: a la seva targeta d'Inici i a la barra. */
-const helpMark: Record<GroupTab, string> = { inici: "grup-tab-inici", equip: "grup-tab-equip", cancons: "grup-tab-cancons", documents: "grup-tab-documents", contactes: "grup-tab-contactes", permisos: "grup-tab-permisos" };
+export const helpMark: Record<HomeTab, string> = { config: "grup-config", dades: "grup-config-dades", valors: "grup-config-valors", diners: "grup-config-diners", perill: "grup-config-perill", recursos: "grup-tab-recursos", cotxes: "grup-tab-cotxes", inici: "grup-tab-inici", equip: "grup-tab-equip", cancons: "grup-tab-cancons", documents: "grup-tab-documents", contactes: "grup-tab-contactes", permisos: "grup-tab-permisos" };
 const hue = (h: number) => ({ "--hue": h }) as CSSProperties;
 
 // ---------- Logo ----------
@@ -50,7 +62,7 @@ function readLogo(src: string, img: HTMLImageElement, aspect: number): Logo {
   };
   const { c, g } = draw(W * k, H * k, 0, 0, W, H), px = g.getImageData(0, 0, c.width, c.height).data;
   const plate = logoPlate(px), b = logoBounds(px, c.width, c.height), w = b.w * W, h = b.h * H;
-  if (plate === "plena") return { src, plate, ratio: aspect }; // amb fons propi, la forma triada a «Edita el grup»
+  if (plate === "plena") return { src, plate, ratio: aspect }; // amb fons propi, la forma triada a «Dades del grup»
   const out = Math.min(1, 900 / Math.max(w, h)), cut = draw(w * out, h * out, b.x * W, b.y * H, w, h);
   const whole = b.w > 0.96 && b.h > 0.96;
   return { src: whole ? src : cut.c.toDataURL("image/png"), white: whiteOf(cut.c, cut.g), plate, ratio: within(whole ? W / H : w / h) };
@@ -79,70 +91,37 @@ function GroupLogo({ logo }: { logo?: Logo }) {
 }
 
 // ---------- Capçalera ----------
-/** On acaba la capçalera de l'app (--stick), per enganxar-hi el que va just a sota. */
-function useStick(ref: RefObject<HTMLElement | null>) {
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => el.style.setProperty("--stick", headHeight() + "px"));
-    document.querySelectorAll(".mobile-head, .page-header").forEach((h) => ro.observe(h));
-    return () => ro.disconnect();
-  }, [ref]);
-}
-type HeadProps = { band: Band; onShare: () => void; sharing: boolean; onEdit?: () => void };
-
-function HeadButtons({ onShare, sharing, onEdit }: Omit<HeadProps, "band">) {
+export function GroupHero({ band, onEdit }: { band: Band; onEdit?: () => void }) {
+  const c1 = band.color1 || "#8b7bff", c2 = band.color2 || "#3b3358", logo = useLogo(band);
   return (
-    <div className="gr-btns">
-      <button type="button" className="gr-btn" data-help="grup-comparteix" disabled={sharing} onClick={onShare} aria-label="Comparteix la pàgina pública del grup" title="Pàgina pública del grup, per compartir amb qui vulguis">
-        <Icon name="share" size={17} /><span>{sharing ? "Obrint…" : "Comparteix"}</span>
-      </button>
-      {onEdit && <button type="button" className="gr-btn" data-help="grup-edita" onClick={onEdit} aria-label="Edita el grup" title="Edita el nom, el logo i la portada"><Icon name="pencil" size={16} /><span>Edita el grup</span></button>}
-    </div>
-  );
-}
-
-export function GroupHero({ band, ...buttons }: HeadProps) {
-  const c1 = band.color1 || "#8b7bff", c2 = band.color2 || "#3b3358", logo = useLogo(band), ref = useRef<HTMLDivElement>(null);
-  useStick(ref);
-  return (
-    <>
-      <div className="gr-top" ref={ref}><HeadButtons {...buttons} /></div>
-      <header className={"gr-hero" + (band.coverUrl ? " gr-photo-on" : "")}>
-        {band.coverUrl
-          ? <GroupCover src={band.coverUrl} pos={band.coverPos} />
-          : (
-            // Sense foto: els colors del grup, apagats, i el logo gran al fons.
-            <div className="gr-cover plain" style={{ "--c1": c1, "--c2": c2 } as CSSProperties}>
-              {logo && logo.plate !== "plena" && <i style={{ WebkitMaskImage: `url(${logo.src})`, maskImage: `url(${logo.src})` }} />}
-            </div>
-          )}
-        <div className="gr-id">
-          <GroupLogo logo={logo} />
+    <header className={"gr-hero" + (band.coverUrl ? " gr-photo-on" : "")}>
+      {band.coverUrl
+        ? <GroupCover src={band.coverUrl} pos={band.coverPos} />
+        : (
+          // Sense foto: els colors del grup, apagats, i el logo gran al fons.
+          <div className="gr-cover plain" style={{ "--c1": c1, "--c2": c2 } as CSSProperties}>
+            {logo && logo.plate !== "plena" && <i style={{ WebkitMaskImage: `url(${logo.src})`, maskImage: `url(${logo.src})` }} />}
+          </div>
+        )}
+      <div className="gr-id">
+        <GroupLogo logo={logo} />
+        <div className={"gr-title" + (onEdit ? " geared" : "")}>
           <h1 className="gr-name">{band.name}</h1>
-          {(band.tags || []).length > 0 && <div className="gr-tags">{band.tags.map((t) => <span key={t} className="gr-tag">{t}</span>)}</div>}
+          {onEdit && <button type="button" className="gr-gear" data-help="grup-edita" onClick={onEdit} aria-label="Configuració del grup" title="Configuració del grup"><Icon name="settings" size={21} /></button>}
         </div>
-      </header>
-    </>
+        {(band.tags || []).length > 0 && <div className="gr-tags">{band.tags.map((t) => <span key={t} className="gr-tag">{t}</span>)}</div>}
+      </div>
+    </header>
   );
 }
 
-// Dins d'una secció: les icones de totes les seccions, enganxades a dalt al
-// mòbil. El logo i el nom del grup ja surten a la capçalera de l'app.
-export function GroupBar({ band, tabs, tab, onOpen, ...buttons }: HeadProps & { tabs: GroupTab[]; tab: GroupTab; onOpen: (t: GroupTab) => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useStick(ref);
+// El títol d'una secció. Les parts de «Recursos» i les de la configuració el porten a la vista, amb el botó per tornar-hi.
+export function GroupBar({ name, tab, back, onBack }: { name: string; tab: HomeTab; back?: HomeTab; onBack?: () => void }) {
+  if (!onBack) return <h1 className="sr-only">{GROUP_TABS[tab].label} · {name}</h1>;
   return (
-    <div className="gr-bar" ref={ref}>
-      <h1 className="sr-only">{band.name}</h1>
-      <HeadButtons {...buttons} />
-      <nav className="gr-nav" aria-label="Seccions del grup">
-        {tabs.map((t) => (
-          <button key={t} type="button" className={t === tab ? "on" : undefined} style={hue(GROUP_TABS[t].hue)} aria-current={t === tab ? "page" : undefined} data-help={helpMark[t]} onClick={() => onOpen(t)}>
-            <Icon name={GROUP_TABS[t].icon} size={18} /><span>{GROUP_TABS[t].label}</span>
-          </button>
-        ))}
-      </nav>
+    <div className="gr-back">
+      <BackLink onClick={onBack} className="icon-only"><span className="sr-only">Torna a {GROUP_TABS[back || "inici"].label}</span></BackLink>
+      <h1 className="routes-title">{GROUP_TABS[tab].label}<span className="sr-only"> · {name}</span></h1>
     </div>
   );
 }
@@ -150,9 +129,9 @@ export function GroupBar({ band, tabs, tab, onOpen, ...buttons }: HeadProps & { 
 // ---------- Fitxes ----------
 // Una secció, amb el seu resum: el text curt surt al mòbil i les pastilles i
 // les línies, a l'escriptori.
-export type SectionCard = { tab: GroupTab; short: string; pills: string[]; rows: { t: string; s?: string }[]; empty?: string };
+export type SectionCard = { tab: HomeTab; short: string; pills: string[]; rows: { t: string; s?: string }[]; empty?: string };
 
-function CardHead({ tab, short, pills, children }: { tab: GroupTab; short: string; pills: string[]; children?: ReactNode }) {
+function CardHead({ tab, short, pills, children }: { tab: HomeTab; short: string; pills: string[]; children?: ReactNode }) {
   const m = GROUP_TABS[tab];
   return (
     <div className="gr-card-head">
@@ -160,6 +139,23 @@ function CardHead({ tab, short, pills, children }: { tab: GroupTab; short: strin
       <span className="gr-card-t"><h2>{m.label}</h2><small>{short}</small></span>
       {pills.map((p) => <span key={p} className="gr-pill desk">{p}</span>)}
       {children}
+    </div>
+  );
+}
+
+export function SectionCards({ cards, onOpen }: { cards: SectionCard[]; onOpen: (t: HomeTab) => void }) {
+  return (
+    <div className="gr-tiles">
+      {cards.map((c) => (
+        <section key={c.tab} className="gr-card" style={hue(GROUP_TABS[c.tab].hue)}>
+          <button type="button" className="gr-hit" aria-label={"Obre " + GROUP_TABS[c.tab].label} data-help={helpMark[c.tab]} onClick={() => onOpen(c.tab)} />
+          <CardHead tab={c.tab} short={c.short} pills={c.pills} />
+          <div className="gr-rows">
+            {c.rows.map((r, i) => <div key={i}><b>{r.t}</b>{r.s && <span>{r.s}</span>}</div>)}
+            {c.rows.length === 0 && c.empty && <div><span>{c.empty}</span></div>}
+          </div>
+        </section>
+      ))}
     </div>
   );
 }
@@ -173,14 +169,15 @@ const NET_HUE: Record<SocialPlatform, number> = { instagram: 0, tiktok: 200, spo
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const signed = (n: number) => (n > 0 ? "+" : "−") + formatNumber(Math.abs(n));
 
-export function GroupCards({ band, photosByName, mostDone, backups, pending, cards, onOpen, invite, socialPrev, socialsHref, editsSocials }: {
+export function GroupCards({ first, band, photosByName, mostDone, backups, pending, cards, onOpen, invite, socialPrev, socialsHref, editsSocials }: {
+  first?: ReactNode; // els esdeveniments, per sobre de tot
   band: Band;
   photosByName: Record<string, string>;
   mostDone: (name: string, does: string[]) => string[]; // el que toca més, al davant
   backups: number;
   pending: number; // candidatures de suplent per respondre
   cards: SectionCard[];
-  onOpen: (t: GroupTab) => void;
+  onOpen: (t: HomeTab) => void;
   invite?: { copied: boolean; run: () => void };
   socialPrev: Partial<SocialStats>;
   socialsHref?: string; // la pàgina amb l'evolució de cada xarxa, només per al gestor
@@ -199,6 +196,7 @@ export function GroupCards({ band, photosByName, mostDone, backups, pending, car
 
   return (
     <div className="gr-home">
+      {first}
       <div className="gr-main">
         <section className="gr-card" style={hue(GROUP_TABS.equip.hue)}>
           <button type="button" className="gr-hit" aria-label="Obre Equip" data-help={helpMark.equip} onClick={() => onOpen("equip")} />
@@ -228,18 +226,7 @@ export function GroupCards({ band, photosByName, mostDone, backups, pending, car
           )}
         </section>
 
-        <div className="gr-tiles">
-          {cards.map((c) => (
-            <section key={c.tab} className="gr-card" style={hue(GROUP_TABS[c.tab].hue)}>
-              <button type="button" className="gr-hit" aria-label={"Obre " + GROUP_TABS[c.tab].label} data-help={helpMark[c.tab]} onClick={() => onOpen(c.tab)} />
-              <CardHead tab={c.tab} short={c.short} pills={c.pills} />
-              <div className="gr-rows">
-                {c.rows.map((r, i) => <div key={i}><b>{r.t}</b>{r.s && <span>{r.s}</span>}</div>)}
-                {c.rows.length === 0 && c.empty && <div><span>{c.empty}</span></div>}
-              </div>
-            </section>
-          ))}
-        </div>
+        <SectionCards cards={cards} onOpen={onOpen} />
       </div>
 
       <section className="gr-nets">

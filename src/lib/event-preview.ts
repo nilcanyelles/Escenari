@@ -14,9 +14,10 @@ export const formTabs = (admin: boolean) => CONCERT_TABS.filter(([k]) => admin |
 
 // Els apartats del formulari on porta cada llapis de la pantalla de l'esdeveniment:
 // «…/editar#ruta/horaris» obre el Full de ruta amb només «Horaris» desplegat. El
-// nom és el títol de l'apartat, tal com surt al formulari (components/FoldTitle.tsx).
+// nom és el títol de l'apartat, tal com surt al formulari (components/FoldTitle.tsx). Si
+// només se'n vol una part, les caselles porten data-part="info/anunci".
 export const FORM_PARTS = {
-  "info/general": "Informació general", "info/riders": "Riders",
+  "info/lloc": "Informació general", "info/anunci": "Informació general", "info/riders": "Riders",
   "ruta/lloc": "Lloc", "ruta/horaris": "Horaris", "ruta/hospitalitat": "Hospitalitat", "ruta/tecnic": "Detalls tècnics", "ruta/contactes": "Contactes", "ruta/detalls": "Detalls",
 } as const;
 export type FormPart = keyof typeof FORM_PARTS;

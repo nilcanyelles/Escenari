@@ -35,7 +35,7 @@ export type EventData = {
   unavail: Record<string, string>; // dies marcats com a no disponibles: només per a qui en porta el formulari
   requests: BackupRequest[];
   riders: { id: string; name: string; token: string }[]; riderAnswer: RiderApproval["status"] | "";
-  setlist: { id: string; name: string; songs: string[]; token: string } | null; setlists: { id: string; name: string }[];
+  setlist: { id: string; name: string; cover?: string; songs: string[]; token: string } | null; setlists: { id: string; name: string }[];
   shareLink: { id: string; code: string } | null;
   trips: BandTrips | null; // els viatges que pot veure, amb qui hi està convocat
   starts: TripPlace[]; // punts de sortida per triar: llocs d'assaig i els seus; mai la casa de ningú més
@@ -64,6 +64,7 @@ const kindOf = (label: string, chroma: number, hue: number) => ({ label, color: 
 export const KINDS: Record<string, { label: string; color: string; soft: string }> = {
   bolo: kindOf("Bolo", 0.16, 290), assaig: kindOf("Assaig", 0.15, 155), reunio: kindOf("Reunió", 0.14, 70), altre: kindOf("Altre", 0.12, 230), premsa: kindOf("Premsa", 0.16, 10),
 };
+export const kindOfEvent = (c: { kind?: string }) => (c.kind && KINDS[c.kind] ? c.kind : "bolo");
 const kindLabel = (kind = "bolo") => KINDS[kind]?.label || "";
 
 // El títol i el que va a sota. Sense títol, la població.
@@ -100,7 +101,7 @@ export function momentAt(date: string, time: string): number {
   return new Date(y, m - 1, d + (h < 6 ? 1 : 0), h, min || 0).getTime();
 }
 
-export type Moment = { name: string; time: string; end: string; hl: boolean; notes: string; at: number; until: number; go?: string; trip?: boolean };
+export type Moment = { name: string; time: string; end: string; hl: boolean; notes: string; at: number; until: number; from?: TripPlace }; // from: d'on surt, si és un viatge
 
 export function eventMoments(c: Concert): Moment[] {
   const kind = c.kind || "bolo", rs = kind === "bolo" || c.routeSheet ? sheetOf(c).schedule : [];
@@ -118,11 +119,10 @@ export function eventMoments(c: Concert): Moment[] {
   }).sort((a, b) => a.at - b.at);
 }
 
-// La fase que hi ha ara i la que ve, només el dia de l'esdeveniment.
-export function nowAndNext(list: Moment[], date: string, now: number): { cur: number; next: number; live: boolean } {
-  const [y, m, d] = date.split("-").map(Number), start = new Date(y, m - 1, d).getTime();
-  const last = list[list.length - 1], stop = Math.max(last ? last.until || last.at : 0, start + 86400000);
-  if (now < start || now > stop) return { cur: -1, next: -1, live: false };
+// La fase que hi ha ara i la que ve, mentre l'esdeveniment és en curs (now-playing.ts).
+export function nowAndNext(gig: { phases: Moment[]; from: number; to: number } | null, now: number): { cur: number; next: number; live: boolean } {
+  if (!gig || now < gig.from || now >= gig.to) return { cur: -1, next: -1, live: false };
+  const list = gig.phases;
   let cur = -1;
   list.forEach((p, i) => { if (p.at <= now) cur = i; });
   // L'última fase s'acaba a la seva hora de fi, si en té.
@@ -133,17 +133,18 @@ export function nowAndNext(list: Moment[], date: string, now: number): { cur: nu
 // El que s'ensenya a dalt: la fase que s'està fent («now») i, a sota, quant falta per a
 // la següent o, a l'última, perquè s'acabi tot. Entre dues fases, o abans de la primera,
 // «now» és buit i s'ensenya la que ve. «left» és 0 si no se sap quan s'acaba.
-export type Coming = { now: string; next: string; time: string; left: number };
-export function comingUp(list: Moment[], date: string, now: number): Coming | null {
-  const { cur, next, live } = nowAndNext(list, date, now), n = list[next];
+// «from»: d'on surt el viatge, si el que s'ensenya n'és un.
+export type Coming = { now: string; next: string; time: string; left: number; from?: TripPlace };
+export function comingUp(gig: { phases: Moment[]; from: number; to: number } | null, now: number): Coming | null {
+  const { cur, next, live } = nowAndNext(gig, now), list = gig?.phases || [], n = list[next];
   if (!live) return null;
   const at = list[cur]?.until && list[cur].until <= now ? undefined : list[cur];
   if (!at && !n) return null;
-  return { now: at?.name || "", next: n?.name || "", time: n?.time || at?.end || "", left: Math.max(0, (n?.at || at?.until || 0) - now) };
+  return { now: at?.name || "", next: n?.name || "", time: n?.time || at?.end || "", left: Math.max(0, (n?.at || at?.until || 0) - now), from: (at || n)?.from };
 }
 // «Proves de so» → «proves de so», però «DJ» es queda com és.
 const lowerFirst = (s: string) => (/^\p{Lu}\p{Lu}/u.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));
-export const comingLine = (c: Coming) => !c.left ? "" : `D'aquí a ${untilText(c.left)}, ${c.now ? (c.next ? lowerFirst(c.next) : "fi de l'esdeveniment") : `a les ${c.time}`}`;
+export const comingLine = (c: Coming) => !c.left ? "" : `D'aquí a ${untilText(c.left)}, ${c.now ? (c.next ? lowerFirst(c.next) : c.from ? "arribada" : "fi de l'esdeveniment") : `a les ${c.time}`}`;
 
 export function untilText(ms: number): string {
   const min = Math.max(1, Math.round(ms / 60000)), h = Math.floor(min / 60), rest = min % 60;

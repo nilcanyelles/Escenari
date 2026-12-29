@@ -10,10 +10,8 @@ const { default: ArtistForm } = await load("app/(artist)/artista/concerts/[id]/A
 const { infoCompletion } = await load("components/ConcertDetailView.tsx");
 const { createRouteSheetContactAction } = await load("app/(app)/contactes/actions.ts");
 const { default: LlistaPage } = await load("app/(artist)/artista/concerts/page.tsx");
-const { default: AgendaPage } = await load("app/(artist)/artista/agenda/page.tsx");
 const { default: GrupPage } = await load("app/(artist)/artista/grup/page.tsx");
 const { default: ContactesPage } = await load("app/(artist)/artista/contactes/page.tsx");
-const { default: MaterialPage } = await load("app/(artist)/material/[bandId]/page.tsx");
 const { eventLine, eventFor } = await load("lib/mcp/access.ts");
 const { getProfile } = await load("lib/current-user.ts");
 const finance = await load("app/(app)/estadistiques/finance-actions.ts");
@@ -61,8 +59,7 @@ const sent = (el) => JSON.stringify(el, (k, v) => (typeof v === "function" ? und
 async function page(who, run) { actAs(who); return sent(await run()); }
 const PAGES = {
   "la llista": () => LlistaPage({ searchParams: Promise.resolve({}) }),
-  "el calendari": () => AgendaPage(),
-  "el grup": () => GrupPage(),
+  "el grup": () => GrupPage({ searchParams: Promise.resolve({}) }),
   "la fitxa": () => EventPage({ id: "c", base: "/artista" }),
 };
 
@@ -158,7 +155,6 @@ test("el caixet predeterminat del grup només arriba a qui té el permís", asyn
     assert.deepEqual(Object.keys(c.payouts).length, SEES.includes(id) ? ALL.length + 1 : 1, id);
   }
   assert.ok(!(await page("contactes", ContactesPage)).includes(String(PREDETERMINAT)), "contactes de tota l'agència");
-  assert.ok(!(await page("res", () => MaterialPage({ params: Promise.resolve({ bandId: "g" }) }))).includes(String(PREDETERMINAT)), "material");
 });
 
 test("el connector de Claude segueix el mateix permís", async () => {

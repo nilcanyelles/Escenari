@@ -1,5 +1,6 @@
 "use client";
 
+import { chooseBand } from "@/lib/band-cookie";
 import Icon from "@/components/Icon";
 import BandLogo from "@/components/BandLogo";
 import { useMemo, useRef, useState } from "react";
@@ -9,8 +10,8 @@ import type { PersonProfileData } from "@/lib/person-profile";
 import { MONTH_FULL, WEEKDAY_SHORT, pad2, capitalize, formatDate, isConcertOver } from "@/lib/format";
 import { personPhotoDataUri, bandPhotoDataUri, instrumentIconFor } from "@/lib/tags";
 import { updateProfileInfoAction, uploadProfilePhotoAction, updatePersonAction, updateBandInstrumentsAction } from "../profile-actions";
-import { setMemberPermAction } from "@/app/(app)/grup/actions";
-import { DEFAULT_PERMS, PERM_LABELS } from "@/lib/perms";
+import Link from "next/link";
+import { memberPerms, PERM_LABELS } from "@/lib/perms";
 import type { MemberPerms } from "@/lib/types";
 import VerifiedTick from "@/components/VerifiedTick";
 import BackLink from "@/components/BackLink";
@@ -21,25 +22,14 @@ import { NAV_APP_OPTIONS, type NavApp } from "@/lib/nav-app";
 import { updateStandaloneProfileAction } from "@/app/(artist)/artista/perfil/standalone-actions";
 import UsernameSettingRow from "@/components/UsernameSettingRow";
 
-// Permisos del membre en un grup, editables pel gestor des del perfil.
-function BandPermsRow({ bandId, memberName, initial }: { bandId: string; memberName: string; initial: Partial<MemberPerms> }) {
-  const router = useRouter();
-  const [perms, setPerms] = useState<MemberPerms>({ ...DEFAULT_PERMS, ...initial });
+// El rol del membre en un grup. Els permisos es canvien en un sol lloc: a la
+// configuració del grup, on porta el botó.
+function BandRole({ bandId, perms }: { bandId: string; perms: Partial<MemberPerms> }) {
+  const mine = memberPerms({ name: "", role: "", perms }), n = PERM_LABELS.filter((l) => l.key !== "admin" && mine[l.key]).length;
   return (
-    <div className="perm-row" style={{ marginTop: 6 }}>
-      {PERM_LABELS.map(({ key, label }) => (
-        <button
-          key={key} type="button"
-          className={"perm-chip" + (perms[key] ? " on" : "")}
-          title={`${label}: ${perms[key] ? "permès (clic per treure)" : "no permès (clic per donar)"}`}
-          onClick={async () => {
-            const v = !perms[key];
-            setPerms((p) => ({ ...p, [key]: v }));
-            await setMemberPermAction(bandId, memberName, key, v);
-            router.refresh();
-          }}
-        >{label}</button>
-      ))}
+    <div className="pv-role">
+      <span className="gr-pill">{mine.admin ? "Admin" : `Membre · ${n}`}</span>
+      <Link href={`/grup?grup=${encodeURIComponent(bandId)}&tab=permisos`} className="gs-btn with-text"><Icon name="lock" /><span>Permisos</span></Link>
     </div>
   );
 }
@@ -407,7 +397,7 @@ export default function ProfileView({ data, isOwner, isManager, today, navApp = 
                 if (!g) return null;
                 const canEditIns = g.instruments !== null;
                 function openBand() {
-                  document.cookie = `escenari_band=${encodeURIComponent(bandMenuAt!.bandId)}; path=/; max-age=31536000; samesite=lax`;
+                  chooseBand(bandMenuAt!.bandId);
                   router.push(isManager ? "/grup" : "/artista/grup");
                   router.refresh();
                 }
@@ -455,7 +445,7 @@ export default function ProfileView({ data, isOwner, isManager, today, navApp = 
                       <div className="pv-band-name">{b.bandName}</div>
                       {b.roleText && <div className="pv-band-role">{b.roleText}</div>}
                     </div>
-                    <BandPermsRow bandId={b.bandId} memberName={data.name} initial={b.perms} />
+                    <BandRole bandId={b.bandId} perms={b.perms} />
                   </div>
                 ))}
               </div>

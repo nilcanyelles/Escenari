@@ -5,12 +5,12 @@ import BandLogo from "@/components/BandLogo";
 import { useRouter } from "next/navigation";
 import type { Band } from "@/lib/types";
 import { bandPhotoDataUri } from "@/lib/tags";
-import { uploadBandImageAction, removeBandCoverAction, saveBandAppearanceAction, deleteBandAction } from "@/app/(app)/grup/actions";
+import { uploadBandImageAction, removeBandCoverAction, saveBandAppearanceAction } from "@/app/(app)/grup/actions";
+import { saveBandAboutAction } from "@/app/(app)/grup/settings-actions";
 import { removeSimpleBackground } from "@/lib/image-bg-remove";
 import { LOGO_ASPECTS, logoRatio } from "@/lib/logo";
 import ImageCropModal from "@/components/ImageCropModal";
 import ConfirmDialog from "@/components/ConfirmDialog";
-import DeleteButton from "@/components/DeleteButton";
 import Icon from "@/components/Icon";
 
 function CameraIcon() {
@@ -34,11 +34,11 @@ function parsePos(p: string): { x: number; y: number } {
   return m ? { x: parseFloat(m[1]), y: parseFloat(m[2]) } : { x: 50, y: 50 };
 }
 
-// Editor d'aparença del grup: nom, logo (amb la proporció que es triï i
-// retallat a mà), portada (estil LinkedIn, arrossegable per triar què es
-// veu), colors i etiquetes lliures — les xarxes socials es gestionen a la
-// seva pròpia pestanya (/grup/xarxes).
-export default function GroupAppearanceModal({ band, canDelete = false, onClose }: { band: Band; canDelete?: boolean; onClose: () => void }) {
+// «Dades del grup», a la configuració: nom, logo (amb la proporció que es triï i
+// retallat a mà), portada (s'arrossega per triar què es veu), colors, etiquetes i,
+// per a qui gestiona el grup, la descripció i l'any en actiu. Les xarxes tenen la
+// seva pàgina (/grup/xarxes).
+export default function GroupDetails({ band, about }: { band: Band; about: boolean }) {
   const router = useRouter();
   const [name, setName] = useState(band.name);
   const [color1, setColor1] = useState(band.color1 || "#8b7bff");
@@ -50,15 +50,14 @@ export default function GroupAppearanceModal({ band, canDelete = false, onClose 
   // Treure la portada: preguntant-ho, perquè la foto s'esborra del tot.
   const [coverOut, setCoverOut] = useState<"" | "ask" | "busy" | "done">("");
   const [coverError, setCoverError] = useState("");
+  const [bio, setBio] = useState(band.bio || "");
+  const [since, setSince] = useState(band.activeSince || "");
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState("");
   const [logoAspect, setLogoAspect] = useState(band.logoAspect || "1:1");
   const [aspectOpen, setAspectOpen] = useState(false);
   const [coverPos, setCoverPos] = useState(band.coverPos || "50% 50%");
-  // Zona de perill: eliminar el grup sencer (només admins de l'agència).
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deleteText, setDeleteText] = useState("");
-  const [deleteError, setDeleteError] = useState("");
-  const [deleting, setDeleting] = useState(false);
   // Fitxer de logo pendent de retallar (obre ImageCropModal).
   const [cropFile, setCropFile] = useState<File | null>(null);
   const logoInput = useRef<HTMLInputElement>(null);
@@ -107,6 +106,22 @@ export default function GroupAppearanceModal({ band, canDelete = false, onClose 
     router.refresh();
   }
 
+  async function save() {
+    setSaving(true); setError("");
+    try {
+      if (about) {
+        const res = await saveBandAboutAction(band.id, { bio, activeSince: since });
+        if (!res.ok) { setError(res.error || "No s'ha pogut desar."); setSaving(false); return; }
+      }
+      await saveBandAppearanceAction(band.id, { name, color1, color2, tags: tags.map((t) => t.trim()).filter(Boolean), logoAspect, coverPos });
+      setSaved(true);
+      router.refresh();
+    } catch {
+      setError("No s'ha pogut desar. Torna-ho a provar.");
+    }
+    setSaving(false);
+  }
+
   async function onCropped(blob: Blob) {
     setCropFile(null);
     await upload("logo", new File([blob], "logo.png", { type: "image/png" }));
@@ -136,18 +151,12 @@ export default function GroupAppearanceModal({ band, canDelete = false, onClose 
   function onCoverPointerUp() { coverDrag.current = null; }
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal ga-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-head">
-          <div className="modal-title">Aparença del grup</div>
-          <button className="cf-head-close" onClick={onClose}>✕</button>
-        </div>
-
-        <div className="ga-body">
+    <div className="gc-page">
+      <div className="ga-body gs-card gc-card">
           {/* Nom del grup */}
           <div>
             <div className="form-label" style={{ marginBottom: 8 }}>Nom del grup</div>
-            <input className="field-input" type="text" value={name} onChange={(e) => setName(e.target.value)} />
+            <input className="field-input" type="text" value={name} onChange={(e) => { setName(e.target.value); setSaved(false); }} />
           </div>
 
           {/* Proporció del logo: s'aplica al retallar-lo en pujar-lo */}
@@ -223,11 +232,11 @@ export default function GroupAppearanceModal({ band, canDelete = false, onClose 
           <div className="ga-colors">
             <label className="ga-color">
               Color principal
-              <input type="color" value={color1} onChange={(e) => setColor1(e.target.value)} />
+              <input type="color" value={color1} onChange={(e) => { setColor1(e.target.value); setSaved(false); }} />
             </label>
             <label className="ga-color">
               Color secundari
-              <input type="color" value={color2} onChange={(e) => setColor2(e.target.value)} />
+              <input type="color" value={color2} onChange={(e) => { setColor2(e.target.value); setSaved(false); }} />
             </label>
             <div className="ga-swatch" style={{ background: `linear-gradient(120deg, ${color1}, ${color2})` }}></div>
           </div>
@@ -241,34 +250,32 @@ export default function GroupAppearanceModal({ band, canDelete = false, onClose 
                   <input className="field-input" style={{ width: 130, padding: "6px 8px", fontSize: 12 }} type="text" placeholder="Etiqueta" value={t}
                     onChange={(e) => setTags((prev) => prev.map((x, xi) => (xi === i ? e.target.value : x)))} />
                   <button type="button" className="rs-mini-btn danger" title="Elimina"
-                    onClick={() => setTags((prev) => prev.filter((_, xi) => xi !== i))}>
+                    onClick={() => { setSaved(false); setTags((prev) => prev.filter((_, xi) => xi !== i)); }}>
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                   </button>
                 </div>
               ))}
-              <button type="button" className="rs-add-btn" onClick={() => setTags((prev) => prev.concat([""]))}>+ Etiqueta</button>
+              <button type="button" className="rs-add-btn" onClick={() => { setSaved(false); setTags((prev) => prev.concat([""])); }}>+ Etiqueta</button>
             </div>
           </div>
 
-          <div className="modal-actions">
-            <div className="spacer"></div>
-            <button className="btn-outline" onClick={onClose}>Tanca</button>
-            <button className="btn-save" disabled={saving} data-help="grup-aparenca-desa"
-              onClick={async () => {
-                setSaving(true);
-                await saveBandAppearanceAction(band.id, { name, color1, color2, tags: tags.map((t) => t.trim()).filter(Boolean), logoAspect, coverPos });
-                router.refresh();
-                setSaving(false);
-                onClose();
-              }}>{saving ? "Desant…" : "Desa"}</button>
-          </div>
-
-          {canDelete && (
-            <div className="ga-danger-zone">
-              <DeleteButton onClick={() => setDeleteOpen(true)}>Eliminar grup</DeleteButton>
-            </div>
+          {about && (
+            <>
+              <label>
+                <span className="form-label">Descripció</span>
+                <textarea className="field-input gc-bio" rows={4} maxLength={2000} value={bio} placeholder="Qui sou i què toqueu, en quatre línies" onChange={(e) => { setBio(e.target.value); setSaved(false); }} />
+              </label>
+              <label className="gc-short">
+                <span className="form-label">En actiu des de</span>
+                <input className="field-input" type="text" inputMode="numeric" maxLength={4} value={since} placeholder="Any" onChange={(e) => { setSince(e.target.value.replace(/\D/g, "")); setSaved(false); }} />
+              </label>
+            </>
           )}
-        </div>
+
+          {error && <p className="gs-error" role="alert">{error}</p>}
+          <div className="gc-foot">
+            <button type="button" className="btn-save" disabled={saving} data-help="grup-aparenca-desa" onClick={save}>{saving ? "Desant…" : saved ? "Desat ✓" : "Desa"}</button>
+          </div>
       </div>
       {cropFile && (
         <ImageCropModal
@@ -286,31 +293,6 @@ export default function GroupAppearanceModal({ band, canDelete = false, onClose 
           </>}
           confirmLabel="Elimina la foto" busy={coverOut === "busy"}
           onCancel={() => setCoverOut("")} onConfirm={removeCover}
-        />
-      )}
-      {deleteOpen && (
-        <ConfirmDialog
-          title="Estàs segur que vols eliminar el grup?"
-          message={
-            <>
-              <p style={{ margin: "0 0 10px" }}>Aquesta acció és irreversible. Escriu <strong>{band.name}</strong> per confirmar-ho.</p>
-              <input
-                className="field-input" style={{ width: "100%" }} placeholder={band.name}
-                value={deleteText} onChange={(e) => { setDeleteText(e.target.value); setDeleteError(""); }} autoFocus
-              />
-              {deleteError && <div className="fin-neg" style={{ fontSize: 13, marginTop: 8 }}>{deleteError}</div>}
-            </>
-          }
-          confirmLabel="Eliminar el grup" busy={deleting}
-          onCancel={() => { setDeleteOpen(false); setDeleteText(""); setDeleteError(""); }}
-          onConfirm={async () => {
-            if (deleteText.trim() !== band.name) { setDeleteError("El nom no coincideix exactament."); return; }
-            setDeleting(true);
-            const res = await deleteBandAction(band.id, deleteText.trim());
-            if (!res.ok) { setDeleteError(res.error || "No s'ha pogut eliminar."); setDeleting(false); return; }
-            router.push("/agencia");
-            router.refresh();
-          }}
         />
       )}
     </div>

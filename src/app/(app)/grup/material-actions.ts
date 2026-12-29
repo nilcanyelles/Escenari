@@ -7,6 +7,7 @@ import { getProfile } from "@/lib/current-user";
 import { requireBandAccess as requireBandPerm, requireConcertAccess } from "@/lib/band-access";
 import { uploadFileBlob } from "@/lib/blob-storage";
 import type { RiderContent, Song } from "@/lib/material-types";
+import { getSongs, type Song as LibrarySong } from "@/lib/songs";
 
 // Autorització dual: el gestor del workspace del grup, o un membre amb el
 // permís "Riders" o "Setlists" (es donen a la pestanya Permisos).
@@ -160,6 +161,12 @@ export async function deleteSetlistAction(bandId: string | null, setlistId: stri
   revalidateMaterial(bandId);
 }
 
+// El repertori del grup, per fer-ne una setlist des d'un esdeveniment.
+export async function getSetlistSongsAction(bandId: string): Promise<LibrarySong[]> {
+  await requireMaterialAccess(bandId, "setlists");
+  return getSongs(bandId);
+}
+
 // ---------- Assignació a esdeveniments ----------
 // Qualsevol esdeveniment (bolo, assaig, reunió…) pot portar un rider i una
 // setlist; ho pot fer el gestor o un membre amb permís sobre aquell material
@@ -169,6 +176,8 @@ export async function setConcertMaterialAction(concertId: string, field: "rider"
   const concert = (await db().query("select band_id from concerts where id=$1", [concertId])).rows[0];
   if (!concert) throw new Error("Esdeveniment no trobat");
   const { workspaceId } = await requireMaterialAccess(concert.band_id, field === "rider" ? "riders" : "setlists");
+  // Només se n'hi pot posar un del mateix grup.
+  if (materialId && !(await db().query(`select 1 from ${field === "rider" ? "riders" : "setlists"} where id=$1 and band_id=$2`, [materialId, concert.band_id])).rows.length) throw new Error("No és d'aquest grup");
   const col = field === "rider" ? "rider_id" : "setlist_id";
   await db().query(
     `update concerts set ${col}=$1 where id=$2 and workspace_id=$3`,

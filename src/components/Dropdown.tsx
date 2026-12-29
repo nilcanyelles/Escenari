@@ -3,7 +3,7 @@
 import { Children, isValidElement, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactElement, type ReactNode } from "react";
 import { isTyped, useTypeAhead } from "@/lib/use-type-ahead";
 
-type OptionProps = { value?: string; children?: ReactNode; disabled?: boolean; style?: CSSProperties };
+type OptionProps = { value?: string; children?: ReactNode; disabled?: boolean; style?: CSSProperties; className?: string };
 
 // Substitut genèric d'un <select> natiu: mateixa API (value, onChange amb
 // e.target.value, fills <option>) perquè es pugui fer servir allà on hi
@@ -12,7 +12,7 @@ type OptionProps = { value?: string; children?: ReactNode; disabled?: boolean; s
 // amplada, en comptes de deixar-ho decidir al navegador (que no es pot
 // forçar amb CSS en un <select> natiu).
 export default function Dropdown({
-  value, onChange, onBlur, className, style, title, disabled, children,
+  value, onChange, onBlur, className, style, title, disabled, label, reveal, children,
 }: {
   value: string;
   onChange: (e: { target: { value: string } }) => void;
@@ -21,6 +21,8 @@ export default function Dropdown({
   style?: CSSProperties;
   title?: string;
   disabled?: boolean;
+  label?: ReactNode; // el text del botó, si no és el de l'opció triada
+  reveal?: boolean; // en obrir-lo, la pantalla baixa fins que es veu tot el menú
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -33,6 +35,10 @@ export default function Dropdown({
     document.addEventListener("mousedown", onDocClick);
     return () => document.removeEventListener("mousedown", onDocClick);
   }, []);
+
+  useEffect(() => {
+    if (open && reveal) menuRef.current?.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+  }, [open, reveal]);
 
   const options = Children.toArray(children).filter(isValidElement) as ReactElement<OptionProps>[];
   function optionValue(o: ReactElement<OptionProps>, i: number): string {
@@ -83,7 +89,7 @@ export default function Dropdown({
     <div ref={ref} className="cd-dropdown" onKeyDown={onKeyDown}>
       <button
         type="button" className={(className ? className + " " : "") + "cd-dropdown-trigger"} style={style} title={title}
-        disabled={disabled}
+        disabled={disabled} aria-expanded={open}
         onClick={(e) => {
           if (disabled) return;
           e.currentTarget.focus({ preventScroll: true }); // Safari no posa el focus als botons en clicar-los
@@ -91,7 +97,7 @@ export default function Dropdown({
           setOpen((v) => !v);
         }}
       >
-        <span>{current ? current.props.children : (options[0]?.props.children ?? "")}</span>
+        <span>{label ?? (current ? current.props.children : (options[0]?.props.children ?? ""))}</span>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
       </button>
       {open && (
@@ -100,7 +106,7 @@ export default function Dropdown({
             const v = optionValue(o, i);
             return (
               <button
-                key={v + i} type="button" className={"cd-dropdown-item" + (v === value ? " active" : "") + (i === marked ? " marked" : "")}
+                key={v + i} type="button" className={"cd-dropdown-item" + (v === value ? " active" : "") + (i === marked ? " marked" : "") + (o.props.className ? " " + o.props.className : "")} aria-current={v === value || undefined}
                 disabled={o.props.disabled} style={o.props.style}
                 onClick={() => pick(v)}
               >

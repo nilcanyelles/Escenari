@@ -6,6 +6,8 @@ import { requireArtistAction, getProfile, type Profile } from "@/lib/current-use
 import { createBandWithPeople, type CreateGroupInput, type CreateGroupResult } from "@/lib/group-create";
 import type { Person } from "@/lib/types";
 import { normalize } from "@/lib/text";
+import { isLastAdmin } from "@/lib/group-admins";
+import { getOrCreatePersonProfile } from "@/lib/person-profile";
 import { createUnavailabilityEvent, deleteUnavailabilityEvent } from "@/lib/unavailability";
 
 function revalidateArtist() {
@@ -159,6 +161,46 @@ export async function createGroupAsMusicianAction(input: CreateGroupInput, myIns
   revalidateArtist();
   revalidatePath("/artista/grup");
   return { bandId: res.bandId, invites: res.invites };
+}
+
+// Qui ja té compte crea la seva agència: passa a portar-la sense perdre res del
+// que ja té (els grups on és, la biblioteca, les suplències…). Només una per compte.
+export async function createAgencyAction(input: { name: string; role?: string; logo?: string }): Promise<{ ok: true } | { ok: false; error: string }> {
+  const profile = await requireArtistAction();
+  const name = (input.name || "").trim(), role = (input.role || "").trim() || "Mànager";
+  if (!name) return { ok: false, error: "Escriu el nom de l'agència." };
+  const logo = input.logo && input.logo.startsWith("data:image/") && input.logo.length < 400_000 ? input.logo : "";
+  const wsId = "ws" + Date.now();
+  const client = await db().connect();
+  try {
+    await client.query("begin");
+    await client.query("insert into workspaces (id, name, logo, trial_ends_at) values ($1, $2, $3, now() + interval '14 days')", [wsId, name, logo]);
+    await client.query("insert into company_info (workspace_id) values ($1) on conflict do nothing", [wsId]);
+    const { rowCount } = await client.query(
+      `update profiles set role='manager', workspace_id=$2, agency_role=$3, agency_owner=true, can_create_groups=true, view_all_groups=true
+       where clerk_user_id=$1 and role='artist' and workspace_id is null`,
+      [profile.clerkUserId, wsId, role]
+    );
+    if (!rowCount) {
+      await client.query("rollback");
+      return { ok: false, error: "Ja tens una agència." };
+    }
+    await client.query("commit");
+  } catch (err) {
+    await client.query("rollback");
+    throw err;
+  } finally {
+    client.release();
+  }
+  const token = await getOrCreatePersonProfile(wsId, profile.name);
+  await db().query(
+    `update person_profiles set clerk_user_id=$1, role_label=$2,
+       photo_file_id=coalesce($4, (select photo_file_id from person_profiles where clerk_user_id=$1 and photo_file_id is not null limit 1))
+     where id=$3`,
+    [profile.clerkUserId, role, token, profile.photoFileId]
+  );
+  revalidateArtist();
+  return { ok: true };
 }
 
 // Reclama un perfil de grup des de l'enllaç d'invitació (/i/token): queda
@@ -389,28 +431,39 @@ export async function deleteUnavailabilityAction(id: string) {
   revalidateArtist();
 }
 
-// Un músic abandona un grup pel seu propi compte — mateixos tres canvis que
-// quan el gestor el treu (removeBandPersonAction a grup/actions.ts), però
-// aquí no cal cap permís: qui és membre es pot treure a si mateix.
-export async function leaveBandAction(bandId: string) {
+// Sortir d'un grup. Cadascú es pot treure a si mateix sense cap permís; l'únic que
+// no pot és qui n'és l'últim admin. Qui gestiona el grup des de l'agència deixa de
+// ser a l'equip, però el continua gestionant.
+export async function leaveBandAction(bandId: string): Promise<{ ok: boolean; error?: string; stillManages?: boolean }> {
   const profile = await requireArtistAction();
-  const pool = db();
-  const link = (await pool.query(
-    "select member_name from band_members where band_id=$1 and clerk_user_id=$2",
-    [bandId, profile.clerkUserId]
-  )).rows[0];
-  if (!link) throw new Error("No ets membre d'aquest grup");
-  const band = (await pool.query("select members, crew from bands where id=$1", [bandId])).rows[0];
-  if (!band) throw new Error("Grup no trobat");
-  const isCrew = (band.crew || []).some((p: { name: string }) => normalize(p.name) === normalize(link.member_name));
-  const col = isCrew ? "crew" : "members";
-  const list = ((isCrew ? band.crew : band.members) || []).filter(
-    (p: { name: string }) => normalize(p.name) !== normalize(link.member_name)
-  );
-  await pool.query(`update bands set ${col}=$1 where id=$2`, [JSON.stringify(list), bandId]);
-  await pool.query("delete from band_members where band_id=$1 and clerk_user_id=$2", [bandId, profile.clerkUserId]);
-  await pool.query("delete from invitations where band_id=$1 and lower(name)=lower($2) and status='pendent'", [bandId, link.member_name]);
-  revalidateArtist();
-  revalidatePath("/grup");
-  revalidatePath("/artista/grup");
+  const client = await db().connect();
+  try {
+    await client.query("begin");
+    const band = (await client.query("select id, workspace_id, members, crew from bands where id=$1 for update", [bandId])).rows[0];
+    const link = (await client.query("select member_name from band_members where band_id=$1 and clerk_user_id=$2", [bandId, profile.clerkUserId])).rows[0];
+    const manages = !!band && profile.role === "manager" && profile.workspaceId === band.workspace_id && (profile.viewAllGroups || profile.assignedBandIds.includes(bandId));
+    const key = normalize(link?.member_name || (manages ? profile.name : ""));
+    const not = (p: { name: string }) => normalize(p.name) !== key;
+    const members = (band?.members || []).filter(not), crew = (band?.crew || []).filter(not);
+    const inTeam = !!key && members.length + crew.length < (band?.members || []).length + (band?.crew || []).length;
+    if (!band || (!link && !inTeam)) { await client.query("rollback"); return { ok: false, error: "No ets a l'equip d'aquest grup" }; }
+    if (!manages && await isLastAdmin(client, band, link.member_name)) {
+      await client.query("rollback");
+      return { ok: false, error: "Ets l'únic admin del grup. Abans de sortir-ne, fes admin algú altre que ja tingui compte." };
+    }
+    // «manager_hidden»: si no, a qui el gestiona se'l tornaria a posar sol a la crew.
+    await client.query("update bands set members=$1, crew=$2, manager_hidden=(manager_hidden or $3) where id=$4", [JSON.stringify(members), JSON.stringify(crew), manages, bandId]);
+    await client.query("delete from band_members where band_id=$1 and clerk_user_id=$2", [bandId, profile.clerkUserId]);
+    if (link) await client.query("delete from invitations where band_id=$1 and lower(name)=lower($2) and status='pendent'", [bandId, link.member_name]);
+    await client.query("commit");
+    revalidateArtist();
+    revalidatePath("/grup");
+    revalidatePath("/artista/grup");
+    return { ok: true, stillManages: manages };
+  } catch (err) {
+    await client.query("rollback").catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
 }

@@ -361,7 +361,7 @@ export default function CalendariView({ bands, concerts, selectedBandId = "", ic
         </div>
         <div className="cal-view-pills-right">
           {canMarkUnavailable && <UnavailabilityButton defaultDate={calSelectedDate || today} />}
-          {canCreate && <NewEventButton bands={bands} selectedBandId={selectedBandId} allowBolo={allowBolo} defaultDate={calSelectedDate || today} detailBase={detailBase} />}
+          {canCreate && <NewEventButton bands={bands} selectedBandId={selectedBandId} allowBolo={() => allowBolo} defaultDate={calSelectedDate || today} detailBase={() => detailBase} />}
         </div>
       </div>
 

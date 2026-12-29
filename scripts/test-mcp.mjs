@@ -214,7 +214,7 @@ test("ajuda: the «?» help by role, linked on the connector's own address", asy
   assert.equal(prof.data.tasks[0].link, "/artista/perfil?ajuda=music-perfil-editar");
   // Un gestor que també toca: les de músic hi són, marcades.
   const off = answerHelp("vacances", { ...owner, alsoMusician: true }, "");
-  assert.equal(off.data.tasks[0].link, "/artista/agenda?ajuda=no-disponible");
+  assert.equal(off.data.tasks[0].link, "/disponibilitat?ajuda=no-disponible");
   assert.match(off.data.tasks[0].view, /musician/);
   assert.equal(answerHelp("vacances", owner, "").data.tasks.length, 0);
   // L'adreça: la de la petició (darrere el proxy, la reenviada), mai una de fixa.

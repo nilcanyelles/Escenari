@@ -32,7 +32,7 @@ export default function EventPlaces({ ctx }: { ctx: EventCtx }) {
   const box = useMapOf(ctx);
   const mine = called && attendance[me] !== "no";
   const showTrips = !!all && ((c.kind || "bolo") === "bolo" || all.trips.length > 0) && (mine || can.events || all.trips.length > 0);
-  const none = !places.length && (can.form ? <Link {...ctx.edit("info/general")} className="es-fill es-o3"><Icon name="plus" size={17} />Afegeix el lloc</Link>
+  const none = !places.length && (can.form ? <Link {...ctx.edit("info/lloc")} className="es-fill es-o3"><Icon name="plus" size={17} />Afegeix el lloc</Link>
     : <p className="es-note es-o3">Encara no hi ha cap lloc posat.</p>);
   if (!showTrips) return <div className="es-stack">{box}{none}</div>;
   return (

@@ -2,8 +2,8 @@ import RoutesView from "@/components/RoutesView";
 import { requireArtist } from "@/lib/current-user";
 import { requireBandAccess } from "@/lib/band-access";
 import { getArtistBands } from "@/lib/artist-data";
-import { getSelectedBandId } from "@/lib/band-scope";
 import { getBandTrips } from "@/lib/trips-data";
+import { scopeHere } from "@/lib/my-groups-data";
 import { today } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -12,8 +12,8 @@ export const dynamic = "force-dynamic";
 // tret que tingui el permís "Editar esdeveniments" (vegeu getBandTrips).
 export default async function ArtistRutesPage() {
   const profile = await requireArtist();
-  const [bands, selectedRaw] = await Promise.all([getArtistBands(profile.clerkUserId), getSelectedBandId()]);
-  const scoped = bands.some((b) => b.id === selectedRaw) ? bands.filter((b) => b.id === selectedRaw) : bands;
-  const data = await Promise.all(scoped.map(async (b) => getBandTrips(b.id, await requireBandAccess(b.id))));
+  const { bandId } = await scopeHere(profile, "artist", "/rutes");
+  const bands = (await getArtistBands(profile.clerkUserId)).filter((b) => !bandId || b.id === bandId);
+  const data = await Promise.all(bands.map(async (b) => getBandTrips(b.id, await requireBandAccess(b.id))));
   return <RoutesView bands={data} today={today()} base="/artista" navApp={profile.navApp} />;
 }

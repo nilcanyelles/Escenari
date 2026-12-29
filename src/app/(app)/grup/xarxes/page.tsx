@@ -16,7 +16,7 @@ export default async function XarxesPage() {
   const profile = await requireManager();
   const [bands, selectedRaw] = await Promise.all([getBands(profile.workspaceId), getSelectedBandId()]);
   const bandId = resolveBandScope(bands, selectedRaw);
-  if (!bandId) redirect("/agenda");
+  if (!bandId) redirect("/concerts");
   const band = bands.find((b) => b.id === bandId)!;
 
   const [snapshots, billing] = await Promise.all([getSocialSnapshots(bandId, 13), getWorkspaceBilling(profile.workspaceId)]);

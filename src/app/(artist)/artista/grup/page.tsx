@@ -12,23 +12,28 @@ import { getSongs } from "@/lib/songs";
 import { getSelectedBandId } from "@/lib/band-scope";
 import { getTeamPhotosAndIg, getHiddenBandsByName } from "@/lib/person-profile";
 import { permsIn } from "@/lib/perms";
+import OpenGroup from "@/components/shell/OpenGroup";
+import { toGroupArea } from "@/lib/my-groups-data";
 import { today } from "@/lib/format";
 import { db } from "@/lib/db";
+import { getLiveTrips } from "@/lib/now-playing-data";
 import { getSocialPrevMonth } from "@/lib/social-sync";
 
 export const dynamic = "force-dynamic";
 
 // Pàgina del grup per al músic: mateixes pestanyes que el gestor, amb els
 // permisos que aquest li hagi donat (equip sense altes ni codis d'unió).
-export default async function ArtistGrupPage() {
+export default async function ArtistGrupPage({ searchParams }: { searchParams: Promise<{ grup?: string }> }) {
+  const asked = (await searchParams).grup; // un enllaç a un grup concret
   const profile = await requireArtist();
   const [bands, concerts, selectedRaw] = await Promise.all([
     getArtistBandsFull(profile.clerkUserId),
     getArtistConcertsFull(profile.clerkUserId),
-    getSelectedBandId(),
+    asked || getSelectedBandId(),
   ]);
+  await toGroupArea(profile, selectedRaw, bands, "artist", "/grup");
   const bandId = bands.length === 1 ? bands[0].id : bands.some((b) => b.id === selectedRaw) ? selectedRaw : "";
-  if (!bandId) redirect("/artista/agenda");
+  if (!bandId) redirect("/artista/concerts");
 
   const band = bands.find((b) => b.id === bandId)!;
   const workspaceId = (await db().query("select workspace_id from bands where id=$1", [bandId])).rows[0]?.workspace_id;
@@ -63,14 +68,17 @@ export default async function ArtistGrupPage() {
     caps.contacts && workspaceId ? getContactInteractions(workspaceId) : [],
   ]);
 
-  const [{ photosByName, igByName }, hiddenBandsByName] = await Promise.all([
+  const [{ photosByName, igByName }, hiddenBandsByName, liveTrips] = await Promise.all([
     getTeamPhotosAndIg(workspaceId, [bandId]),
     getHiddenBandsByName(workspaceId),
+    getLiveTrips(bandId, concerts, link?.member_name || ""),
   ]);
 
   return (
     <Suspense fallback={null}>
+      <OpenGroup id={band.id} />
       <GroupHomeView
+        key={band.id}
         band={band}
         allBands={bands}
         concerts={concerts.filter((c) => c.bandId === bandId)}
@@ -91,6 +99,9 @@ export default async function ArtistGrupPage() {
         editsContacts={agency}
         myName={myName}
         socialPrev={socialPrev}
+        liveTrips={liveTrips}
+        navApp={profile.navApp}
+        day={today()}
       />
     </Suspense>
   );

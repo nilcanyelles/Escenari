@@ -1,5 +1,6 @@
 "use client";
 
+import { chooseBand } from "@/lib/band-cookie";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Icon, { type IconName } from "@/components/Icon";
@@ -23,23 +24,25 @@ type Screen = { title: string; detail: string; href: string; other?: string; qui
 const SCREENS: Record<"manager" | "artist", Screen[]> = {
   manager: [
     { title: "Inici", detail: "Resum", href: "/resum", other: "resum inicio home portada" },
-    { title: "Agència", detail: "Pla, grups i membres", href: "/agencia", other: "pla subscripcio agencia logo nom" },
+    { title: "La meva agència", detail: "Pla, grups i membres", href: "/agencia", other: "pla subscripcio agencia logo nom" },
     { title: "Grups de l'agència", detail: "Agència", href: "/agencia?tab=grups", other: "grups bandes crear grup" },
     { title: "Usuaris i permisos", detail: "Agència", href: "/agencia?tab=membres", other: "membres usuaris permisos convidar gestors equip", quiet: true },
-    { title: "Calendari", detail: "Agenda", href: "/agenda", other: "agenda mes setmana dates calendario" },
+    { title: "La meva disponibilitat", detail: "El teu compte", href: "/disponibilitat", other: "no disponible vacances google calendar calendari agenda calendario" },
     { title: "Esdeveniments", detail: "Bolos i assajos", href: "/concerts", other: "bolos concerts assajos actuacions llista" },
     { title: "Rutes i gires", detail: "Esdeveniments", href: "/rutes", other: "viatges gires rutes trajectes desplaçaments" },
     { title: "Estadístiques", detail: "Números", href: "/estadistiques", other: "diners ingressos despeses catxets xifres", soon: SOON.stats },
     { title: "Facturació", detail: "Factures", href: "/facturacio", other: "factures cobraments facturas" },
     { title: "Contactes", detail: "Promotors, sales i proveïdors", href: "/contactes", other: "promotors ajuntaments sales contactos" },
     { title: "Base de dades", detail: "Persones", href: "/base-de-dades", other: "musics tecnics persones base dades" },
-    { title: "Suplències", detail: "Suplents", href: "/suplents", other: "suplents substituts suplentes" },
+    { title: "Busca suplents", detail: "Equip", href: "/suplents", other: "suplencies suplents substituts suplentes" },
+    { title: "Biblioteca de cançons", detail: "El teu compte", href: "/artista/biblioteca", other: "cancons partitures practica" },
+    { title: "Suplències", detail: "El teu compte", href: "/suplencies", other: "suplencies borsa fer de suplent" },
     { title: "Perfil personal", detail: "El teu compte", href: "/perfil", other: "perfil foto telefon", quiet: true },
     { title: "Connecta la IA", detail: "El teu compte", href: "/ia", other: "ia claude chatgpt assistent mcp connector", quiet: true },
     { title: "Canvia la contrasenya", detail: "El teu compte", href: "/compte/security", other: "contrasenya seguretat compte correu password", quiet: true },
   ],
   artist: [
-    { title: "Calendari", detail: "Agenda", href: "/artista/agenda", other: "agenda mes setmana dates disponibilitat calendario" },
+    { title: "La meva disponibilitat", detail: "El teu compte", href: "/disponibilitat", other: "no disponible vacances google calendar calendari agenda calendario" },
     { title: "Esdeveniments", detail: "Bolos i assajos", href: "/artista/concerts", other: "bolos concerts assajos actuacions" },
     { title: "Rutes i gires", detail: "Esdeveniments", href: "/artista/rutes", other: "viatges gires rutes" },
     { title: "Estadístiques", detail: "Números", href: "/artista/estadistiques", other: "diners catxets cobrat xifres", soon: SOON.stats },
@@ -201,7 +204,7 @@ export function SearchDialog({ access }: { access: HelpAccess }) {
     else if (r.task) startGuide(r.task, router, r.task.steps.some((p) => p.help));
     else if (r.bandId) {
       // La pàgina del grup (i la de la cançó) mostra el grup de la cookie escenari_band, com selectBand a AppShell.
-      document.cookie = `escenari_band=${encodeURIComponent(r.bandId)}; path=/; max-age=31536000; samesite=lax`;
+      chooseBand(r.bandId);
       router.push(r.href);
       router.refresh();
     } else goTo(router, r.href);

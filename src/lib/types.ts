@@ -33,7 +33,7 @@ export type SocialLinks = { instagram?: string; youtube?: string; tiktok?: strin
 
 export type SocialPlatform = "instagram" | "tiktok" | "spotify" | "youtube";
 
-// De quines xarxes es fa seguiment (surten a Inici, a la pàgina pública i
+// De quines xarxes es fa seguiment (surten a Inici i
 // als gràfics d'evolució). Sense valor explícit: les que tinguin enllaç.
 export type SocialTracking = Partial<Record<SocialPlatform, boolean>>;
 
@@ -81,13 +81,12 @@ export type Band = {
   socialLinks?: SocialLinks;
   socialStats?: SocialStats;
   socialTracking?: SocialTracking;
-  // Pàgina pública del grup (/g/token): enllaç compartible i text de
-  // presentació que s'hi mostra.
-  publicToken?: string;
+  // La descripció i l'any en actiu, de «Dades del grup».
   bio?: string;
-  // Any en actiu, editable a mà des de la pàgina pública — buit = es
-  // calcula sol a partir del primer concert.
   activeSince?: string;
+  // Comissió de l'agència (%) amb què surten els bolos nous. null: la de sempre
+  // (20 %); undefined: qui mira no la pot veure, o la base de dades encara no la té.
+  agencyPct?: number | null;
 };
 
 // Contracte d'actuació d'un concert: text de les clàusules (paràgrafs

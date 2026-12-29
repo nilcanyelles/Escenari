@@ -29,9 +29,7 @@ export default async function ClaimBandPage({ params }: { params: Promise<{ toke
      from invitations i join bands b on b.id = i.band_id where i.token=$1`,
     [token]
   )).rows[0];
-  if (!inv) {
-    return <Screen><h1 className="onboarding-title">Aquest enllaç no és vàlid</h1><p className="onboarding-sub">Demana al gestor del grup que te&apos;n generi un de nou.</p></Screen>;
-  }
+  if (!inv) redirect("/"); // una invitació que ja no hi és
   const logo = inv.logo || bandPhotoDataUri({ id: inv.band_id, name: inv.band_name });
   const back = `/i/${token}`;
 
@@ -61,15 +59,6 @@ export default async function ClaimBandPage({ params }: { params: Promise<{ toke
   const profile = await getProfile();
   // Sense perfil: primer l'alta com a artista, i torna aquí.
   if (!profile) redirect(`/onboarding?next=${encodeURIComponent(back)}`);
-  if (profile.role !== "artist") {
-    return (
-      <Screen>
-        <h1 className="onboarding-title">Aquest enllaç és per a músics</h1>
-        <p className="onboarding-sub">El teu compte és de gestor. Per reclamar un perfil de músic, entra amb un altre compte.</p>
-        <Link className="btn-outline" style={{ textDecoration: "none" }} href="/resum">Torna a l&apos;app</Link>
-      </Screen>
-    );
-  }
 
   return (
     <Screen>

@@ -1,5 +1,7 @@
 "use client";
 
+import { readImage } from "@/lib/read-image";
+import { chooseBand } from "@/lib/band-cookie";
 import { useRef, useState } from "react";
 import BandLogo from "@/components/BandLogo";
 import { useRouter } from "next/navigation";
@@ -12,23 +14,6 @@ import { createGroupAsMusicianAction } from "@/app/(artist)/actions";
 const DEFAULT_COLOR1 = "#8b7bff";
 const DEFAULT_COLOR2 = "#e86bd0";
 
-const BAND_COOKIE = "escenari_band";
-
-function readImage(file: File | undefined, set: (dataUrl: string) => void, max = 256) {
-  if (!file) return;
-  const img = new Image();
-  const url = URL.createObjectURL(file);
-  img.onload = () => {
-    const scale = Math.min(1, max / Math.max(img.width, img.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(img.width * scale));
-    canvas.height = Math.max(1, Math.round(img.height * scale));
-    canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
-    set(canvas.toDataURL("image/png"));
-    URL.revokeObjectURL(url);
-  };
-  img.src = url;
-}
 
 function CopyBtn({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
@@ -96,7 +81,7 @@ export default function CreateGroupModal({ onClose, mode = "agency", selfName = 
 
   function openGroup() {
     if (!result) return;
-    document.cookie = `${BAND_COOKIE}=${encodeURIComponent(result.bandId)}; path=/; max-age=31536000; samesite=lax`;
+    chooseBand(result.bandId);
     router.push(mode === "musician" ? "/artista/grup" : "/grup");
     router.refresh();
   }

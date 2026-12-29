@@ -3,13 +3,11 @@
 import { useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import Dropdown from "@/components/Dropdown";
 import Icon, { type IconName } from "@/components/Icon";
 import PlaceDot from "@/components/PlaceDot";
 import type { EventCtx } from "@/components/event/EventScreen";
+import { useEventSetlist } from "@/components/event/EventSetlist";
 import { clearShareLinkCodeAction, setShareLinkCodeAction } from "@/app/(app)/concerts/share-actions";
-import { setConcertMaterialAction } from "@/app/(app)/grup/material-actions";
-import { markStage, useStageReturn } from "@/lib/stage-return";
 import { eventInfo, gigPlace, nowAndNext, untilText, type EventPlace, type PhoneLinks } from "@/lib/event-screen";
 import { canEditPart, type FormPart } from "@/lib/event-preview";
 import { openMail } from "@/lib/leave-question";
@@ -20,8 +18,8 @@ import type AddCare from "@/components/event/AddCare";
 
 // Informació: els horaris, els contactes, l'hospitalitat i la resta del que se sap de
 // l'esdeveniment, en aquest ordre i cada apartat només si té contingut. A qui el pot
-// omplir, els que són buits hi surten com un accés discret al formulari; els
-// restaurants i l'allotjament s'afegeixen des d'aquí mateix. Cada apartat porta el seu
+// omplir, els que són buits hi surten com un accés discret al formulari; quan ja hi ha
+// alguna cosa, els restaurants i l'allotjament s'afegeixen des d'aquí mateix. Cada apartat porta el seu
 // llapis, que obre el formulari just on es canvia.
 
 const isLink = (v: string) => /^https?:\/\/\S+$/i.test(v);
@@ -86,13 +84,17 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
     setOpening("");
   };
   const eats = info.meals.length > 0, sleeps = !!info.hotel, tech = !!info.counter || info.tech.length > 0;
+  const songs = useEventSetlist(ctx, kind === "assaig" ? "Què s'assaja" : "Setlist");
   const gig = kind === "reunio" ? gigPlace(c, data.navApp) : null;
 
-  const canAdd = !saved && canEditPart(can, "ruta/hospitalitat") && (bolo || eats || sleeps);
+  // Buida, una sola bombolla com les altres; els botons per afegir-hi més surten quan ja hi ha alguna cosa.
+  const canAdd = !saved && canEditPart(can, "ruta/hospitalitat");
 
-  // Els primers, sempre al mateix lloc, encara que siguin per omplir.
-  const first = [
-    gig && (gig.name || gig.address) && <Box key="lloc" icon="pin" title="Lloc" pencil={pencil("info/general", "el lloc")}><PlaceRow place={gig} /></Box>,
+  // Tots els apartats, en el seu ordre.
+  const blocks = [
+    !moments.length && fill("Afegeix els horaris", "ruta/horaris"),
+
+    gig && (gig.name || gig.address) && <Box key="lloc" icon="pin" title="Lloc" pencil={pencil("info/lloc", "el lloc")}><PlaceRow place={gig} /></Box>,
 
     info.contacts.length ? (
       <Box key="contactes" icon="phone" title="Contactes" pencil={pencil("ruta/contactes", "els contactes")}>
@@ -100,7 +102,7 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
       </Box>
     ) : fill("Afegeix contactes", "ruta/contactes"),
 
-    (eats || sleeps || info.care.length > 0 || canAdd) && (
+    eats || sleeps || info.care.length > 0 ? (
       <Box key="menjar" icon="utensils" title="Hospitalitat" pencil={pencil("ruta/hospitalitat", "l'hospitalitat")}>
         {info.meals.map((m) => (
           <div key={m.id} className="es-row"><PlaceDot icon="meal" /><div className="t"><b>{m.name}{m.time && `, ${m.time}`}</b>{m.value && !isLink(m.value) && <small>{m.value}</small>}</div>
@@ -118,17 +120,16 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
           {!sleeps && <button type="button" className="rs-meal-add" aria-busy={opening === "hotel"} data-help="hospitalitat-allotjament" onClick={() => add("hotel")}><span aria-hidden="true">+</span> Afegir allotjament</button>}
         </div>}
       </Box>
-    ),
-  ].filter(Boolean);
-  const blocks = [
+    ) : bolo && fill("Afegeix hospitalitat", "ruta/hospitalitat"),
+
     info.announce || info.ticket ? (
-      <Box key="anunci" icon="megaphone" title="Anunci i entrada" pencil={pencil("info/general", "l'anunci i l'entrada")}>
+      <Box key="anunci" icon="megaphone" title="Anunci i entrada" pencil={pencil("info/anunci", "l'anunci i l'entrada")}>
         <div className={info.announce && info.ticket ? "es-two" : "es-stack"}>
           {info.announce && <div className={"es-tile" + (info.announce.ok ? " ok" : "")}><Icon name={info.announce.ok ? "megaphone" : "lock"} size={21} /><b>{info.announce.text}</b>{info.announce.sub && <small>{info.announce.sub}</small>}</div>}
           {info.ticket && <div className="es-tile"><Icon name="ticket" size={21} /><b>{info.ticket === "gratuit" ? "Entrada gratuïta" : "Entrada de pagament"}</b></div>}
         </div>
       </Box>
-    ) : bolo && fill("Afegeix si es pot anunciar i l'entrada", "info/general"),
+    ) : bolo && fill("Afegeix si es pot anunciar i l'entrada", "info/anunci"),
 
     data.riders.length ? (
       <Box key="riders" icon="file" title={data.riders.length > 1 ? "Riders" : "Rider"} pencil={pencil("info/riders", data.riders.length > 1 ? "els riders" : "el rider")}>
@@ -151,42 +152,46 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
       </Box>
     ) : bolo && fill("Afegeix els detalls tècnics", "ruta/tecnic"),
 
-    (data.setlist || can.setlists) && (bolo || kind === "assaig" || data.setlist) && <Songs key="setlist" ctx={ctx} title={kind === "assaig" ? "Què s'assaja" : "Setlist"} />,
+    songs.card || ((bolo || kind === "assaig") && songs.empty),
 
     info.notes ? <Box key="detalls" icon="list" title={kind === "reunio" ? "Ordre del dia" : "Detalls"} pencil={pencil("ruta/detalls", kind === "reunio" ? "l'ordre del dia" : "els detalls")}><Words text={info.notes} /></Box> : fill("Afegeix detalls", "ruta/detalls"),
 
     data.shareLink && <Regidor key="regidor" ctx={ctx} />,
   ].filter(Boolean);
 
-  // De la resta, els que tenen contingut, primer; els accessos per omplir els buits, tots plegats al final.
-  const isFill = (b: ReactNode) => (b as { props?: { className?: string } }).props?.className === "es-fill";
+  // Els que tenen contingut, primer; els accessos per omplir els buits, tots plegats al final.
+  // Quan un s'omple, torna sol al lloc que li toca.
+  const isFill = (b: ReactNode) => (b as { props?: { className?: string } }).props?.className?.startsWith("es-fill");
   const full = blocks.filter((b) => !isFill(b)), empty = blocks.filter(isFill);
-  const hours = moments.length ? <Hours ctx={ctx} /> : fill("Afegeix els horaris", "ruta/horaris");
-  if (!hours && !blocks.length && !first.length) return <p className="es-note">Encara no hi ha cap informació.</p>;
+  const hours = moments.length ? <Hours ctx={ctx} /> : null;
+  if (!hours && !blocks.length) return <p className="es-note">Encara no hi ha cap informació.</p>;
   return (<>
     <div className={hours ? "es-cols info" : ""}>
       {hours}
-      <div className="es-masonry">{first}{full}{empty.length > 0 && <div className="es-stack">{empty}</div>}</div>
+      <div className="es-masonry">{full}{empty.length > 0 && <div className="es-stack">{empty}</div>}</div>
     </div>
     {adding && <adding.View ctx={ctx} what={adding.what} onClose={() => setAdding(null)} />}
+    {songs.editor}
   </>);
 }
 
 // Els horaris, com una línia del dia: el que ja ha passat, el que hi ha ara i quant en queda.
 function Hours({ ctx }: { ctx: EventCtx }) {
-  const { data, moments, now } = ctx;
-  const { cur, live } = now === null ? { cur: -1, live: false } : nowAndNext(moments, data.concert.date, now);
+  const { moments, now } = ctx, all = ctx.live?.phases || [];
+  const { cur: on, live } = now === null ? { cur: -1, live: false } : nowAndNext(ctx.live, now);
+  // Els viatges no surten aquí: mentre se'n fa un, cap fase és la d'ara i les d'abans ja han passat.
+  const cur = live ? moments.indexOf(all[on]) : -1, passed = !live || now === null ? 0 : cur >= 0 ? cur : moments.filter((p) => p.at <= now).length;
   const at = now === null ? null : new Date(now);
   return (
     <Box icon="clock" title="Horaris" className="es-stay" end={live && at && `Són les ${pad(at.getHours())}:${pad(at.getMinutes())}`} pencil={<Pencil ctx={ctx} at="ruta/horaris" what="els horaris" />}>
       <ol className="es-line">
         {moments.map((p, i) => {
           const next = moments[i + 1], here = live && i === cur, stop = p.until || next?.at || 0;
-          const done = i < cur ? 100 : here && next && now !== null ? Math.min(100, Math.round(((now - p.at) / Math.max(1, next.at - p.at)) * 100)) : 0;
+          const done = i < passed ? 100 : here && next && now !== null ? Math.min(100, Math.round(((now - p.at) / Math.max(1, next.at - p.at)) * 100)) : 0;
           const more = here ? (stop && now !== null && stop > now ? `Ara. Queden ${untilText(stop - now)}` : "Ara")
-            : live && i === 0 && cur < 0 && now !== null ? `D'aquí a ${untilText(p.at - now)}` : [p.end && `Fins a les ${p.end}`, p.notes].filter(Boolean).join(". ");
+            : live && i === 0 && cur < 0 && !passed && now !== null ? `D'aquí a ${untilText(p.at - now)}` : [p.end && `Fins a les ${p.end}`, p.notes].filter(Boolean).join(". ");
           return (
-            <li key={i} className={"es-ph" + (live && i < cur ? " past" : "") + (here ? " cur" : "") + (p.hl ? " hl" : "")} style={{ ["--done" as string]: `${live ? done : 0}%` }} aria-current={here ? "step" : undefined}>
+            <li key={i} className={"es-ph" + (i < passed ? " past" : "") + (here ? " cur" : "") + (p.hl ? " hl" : "")} style={{ ["--done" as string]: `${live ? done : 0}%` }} aria-current={here ? "step" : undefined}>
               <time>{p.time}</time><span className="es-bul" /><div className="es-what"><b>{p.name}</b>{more && <small>{more}</small>}</div>
             </li>
           );
@@ -210,37 +215,6 @@ function Facts({ rows }: { rows: { label: string; value: string }[] }) {
 function Words({ text }: { text: string }) {
   return <p className="es-text">{text.split(/(https?:\/\/\S+)/i).map((t, i) => i % 2
     ? <a key={i} className="es-tag" href={t} target="_blank" rel="noreferrer" title={t}><Icon name="external" size={14} />{t.replace(/^https?:\/\/(www\.)?/i, "").split("/")[0]}</a> : t)}</p>;
-}
-
-function Songs({ ctx: { data, fail, saved }, title }: { ctx: EventCtx; title: string }) {
-  const router = useRouter(), { setlist, setlists, can, concert: c } = data;
-  const [saving, start] = useTransition();
-  const [open, setOpen] = useState(false);
-  useStageReturn();
-  const songs = setlist?.songs || [], shown = open ? songs : songs.slice(0, 4);
-  return (
-    <Box icon="music" title={title} end={setlist ? `${songs.length} ${songs.length === 1 ? "cançó" : "cançons"}` : undefined}>
-      {can.setlists && (setlists.length > 0 ? (
-        <Dropdown className="es-input es-pick" title="Quina setlist es toca" disabled={saving} value={setlist?.id || ""} onChange={(e) => start(async () => {
-          try { await setConcertMaterialAction(c.id, "setlist", e.target.value || null); router.refresh(); } catch { fail("No s'ha pogut canviar la setlist. Torna-ho a provar."); }
-        })}>
-          <option value="">Cap setlist triada</option>
-          {setlists.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </Dropdown>
-      ) : <p className="es-text">El grup encara no té cap setlist.</p>)}
-      {setlist && (<>
-        {!can.setlists && <p className="es-text">{setlist.name}</p>}
-        <div className="es-songs">
-          {shown.map((s, i) => <span key={i} className="es-tag"><i>{i + 1}</i>{s}</span>)}
-          {songs.length > 4 && <button type="button" className="es-tag" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Mostra'n menys" : `i ${songs.length - 4} més`}</button>}
-        </div>
-        {!saved && <div className="es-btns">
-          <Link className="es-btn lilac" data-stage={setlist.id} href={`/escenari-mode/${setlist.id}?concert=${c.id}`} onClick={() => markStage(`/escenari-mode/${setlist.id}?concert=${c.id}`, setlist.id)}><Icon name="play" size={17} />Mode escenari</Link>
-          <a className="es-btn" href={`/m/${setlist.token}`} target="_blank" rel="noreferrer"><Icon name="file" size={17} />PDF</a>
-        </div>}
-      </>)}
-    </Box>
-  );
 }
 
 // L'enllaç perquè l'ajuntament, el promotor o la sala hi posin el que falta:

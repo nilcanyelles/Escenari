@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Band, BackupPerson, Concert, Formation, MemberPerms, Person } from "@/lib/types";
 import type { BackupRequest, LinkedMember } from "@/lib/group-data";
@@ -101,7 +102,7 @@ export type JoinCode = { code: string; copied: boolean; busy: boolean; copy: () 
 
 // Pestanya Equip: músics, crew, suplents i formacions, el codi per convidar
 // gent i, a dalt de tot, les cerques de suplent que esperen resposta.
-export default function GroupTeam({ band, photosByName, igByName, linkedMembers, formations: allFormations, openRequests, concerts, mostDone, can, isAdminLike, join, onLeave }: {
+export default function GroupTeam({ band, photosByName, igByName, linkedMembers, formations: allFormations, openRequests, concerts, mostDone, can, isAdminLike, join, findSubs, onLeave }: {
   band: Band;
   photosByName: Record<string, string>;
   igByName: Record<string, string>;
@@ -113,6 +114,7 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
   can: MemberPerms;
   isAdminLike: boolean;
   join: JoinCode;
+  findSubs?: string; // la borsa de suplents d'Escenari, només per a qui porta l'agència
   onLeave?: () => void;
 }) {
   const router = useRouter();
@@ -182,10 +184,12 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
     }
     setBusy(false);
   }
+  // L'únic admin del grup no es pot treure: el servidor diu per què.
+  const orStop = <T extends { error?: string }>(r: T): T => { if (r.error) throw new Error(r.error); return r; };
   const removeTarget = (t: { name: string; kind: Kind; i: number }) =>
     run(async () => {
       if (t.kind === "backup") await persistBackups(backups.filter((_, j) => j !== t.i));
-      else await removeBandPersonAction(band.id, t.kind, t.name);
+      else orStop(await removeBandPersonAction(band.id, t.kind, t.name));
     });
 
   // Convidar algú (per correu) a reclamar un perfil creat a mà.
@@ -343,25 +347,28 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
           {backups.length
             ? <div className="gs-people">{backups.map((b, i) => card("backup", b, i, b.instruments, b.role))}</div>
             : <GsEmpty icon="userplus">Els primers de la llista quan algú falla en un bolo</GsEmpty>}
+          {findSubs && <Link href={findSubs} className="access-chip gs-find" data-help="grup-suplents-busca"><Icon name="search" size={15} />Busca suplents</Link>}
         </section>
 
         {isAdminLike && (
           <section style={{ ...hue("join"), order: 5 }} ref={join.ref}>
-            <GsHead title="Convida gent" />
+            <GsHead title="Invitacions">
+              {join.code
+                ? <GsBtn icon={join.copied ? "check" : "userplus"} label="Copia la invitació per enviar-la a qui vulguis" text={join.copied ? "Invitació copiada" : "Convida algú"} look="main" data-help="grup-codi" onClick={join.copy} />
+                : <GsBtn icon="userplus" label="Crea el codi per convidar gent" text={join.busy ? "Un moment…" : "Convida algú"} look="main" data-help="grup-codi-genera" disabled={join.busy} onClick={join.generate} />}
+            </GsHead>
             {join.code ? (
-              <div className="gs-card gs-join" data-help="grup-codi">
+              <div className="gs-card gs-join">
                 <div className="gs-t">
                   <strong>{join.code}</strong>
                   <small>Qui obri l&apos;enllaç s&apos;uneix al grup</small>
                 </div>
                 <GsBtn icon="refresh" label="Genera un codi nou" disabled={join.busy} onClick={() => setNewCode(true)} />
-                <GsBtn icon={join.copied ? "check" : "link"} label={join.copied ? "Invitació copiada" : "Copia la invitació"} look="tint" onClick={join.copy} />
                 <GsBtn icon="whatsapp" label="Envia-la per WhatsApp" look="wa" onClick={join.whatsapp} />
               </div>
             ) : (
               <div className="gs-card gs-join">
-                <div className="gs-t"><small>Amb un codi, la gent s&apos;uneix sola al grup</small></div>
-                <GsBtn icon="link" label="Genera el codi del grup" data-help="grup-codi-genera" text={join.busy ? "Generant…" : "Genera el codi"} look="tint" disabled={join.busy} onClick={join.generate} />
+                <div className="gs-t"><small>Qui obri la invitació s&apos;unirà al grup</small></div>
               </div>
             )}
           </section>
@@ -369,7 +376,7 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
       </div>
 
       {onLeave && (
-        <div className="gs-leave"><GsBtn icon="exit" label="Abandona el grup" text="Abandona el grup" look="danger" onClick={onLeave} /></div>
+        <div className="gs-leave"><GsBtn icon="exit" label="Surt del grup" text="Surt del grup" look="danger" data-help="grup-surt" onClick={onLeave} /></div>
       )}
 
       {adding && (
@@ -403,7 +410,7 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
       {target && !target.remove && (
         <Sheet alone title={target.name} onClose={() => { if (!busy) setTarget(null); }}>
           <div className="gs-choices">
-            <button type="button" style={hue("backup")} disabled={busy} onClick={() => run(async () => { setBackups(cleanBackups((await moveMemberToBackupsAction(band.id, target.name)).backups)); })}>
+            <button type="button" style={hue("backup")} disabled={busy} onClick={() => run(async () => { setBackups(cleanBackups(orStop(await moveMemberToBackupsAction(band.id, target.name)).backups)); })}>
               <span className="gr-ic"><Icon name="users" /></span>{busy ? "Un moment…" : "Passa a suplent de confiança"}
             </button>
             <button type="button" style={hue("request")} disabled={busy} onClick={() => setTarget({ ...target, remove: true })}>

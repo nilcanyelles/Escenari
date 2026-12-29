@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 
 // Proporcions possibles del logo d'un grup (triades a "Edita el grup" en
 // retallar-lo). Es guarda la clau a bands.logo_aspect; allà on el logo es
-// mostra gran (capçalera del grup, pàgina pública, targetes d'agència) es
+// mostra gran (capçalera del grup, targetes d'agència) es
 // respecta la proporció; a les miniatures petites es continua retallant a
 // quadrat amb object-fit: cover.
 export const LOGO_ASPECTS: { key: string; label: string; ratio: number }[] = [

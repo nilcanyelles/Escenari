@@ -10,6 +10,7 @@ import { useLeaveQuestion } from "@/lib/leave-question";
 import { useRouter } from "next/navigation";
 import Dropdown from "@/components/Dropdown";
 import { CONCERT_TABS, formPlace, formTabs } from "@/lib/event-preview";
+import { showPart } from "@/lib/show-part";
 import { ALL_PERMS } from "@/lib/perms";
 import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
 import type { Band, Concert, CompanyInfo, ClientDetails, Contact, Formation, MemberPerms } from "@/lib/types";
@@ -310,11 +311,15 @@ export default function ConcertDetailView({
     if (at.part && asked) setOnly(new Set([at.part]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  // Si queda avall i no hi cap sencer, s'hi baixa.
+  // I s'hi va: queda al mig de la pantalla, ressaltat un moment.
   useEffect(() => {
-    if (!only) return;
-    const part = rootRef.current?.querySelector('.cd-fold-btn[aria-expanded="true"]')?.closest(".cd-fsec"), box = part?.getBoundingClientRect();
-    if (box && box.bottom > window.innerHeight && box.top > window.innerHeight * 0.35) part!.scrollIntoView();
+    const root = rootRef.current;
+    if (!only || !root) return;
+    const at = CSS.escape(window.location.hash.slice(1));
+    return showPart(() => {
+      const own = root.querySelectorAll(`[data-part="${at}"]`);
+      return own.length ? [...own] : [root.querySelector('.cd-fold-btn[aria-expanded="true"]')?.closest(".cd-fsec")];
+    });
   }, [only]);
   // Res no es desa sol: cada canvi només queda apuntat, aquí (informació,
   // convocatòria, suplents) o a «touched» (la resta), fins que en sortir es diu que
@@ -1247,7 +1252,7 @@ export default function ConcertDetailView({
             <label className="cd-flabel" htmlFor="cd-f-exact">Hora exacta</label>
             <TimeField id="cd-f-exact" title="Hora exacta" suggest={cf.time} value={cf.exactTime} onChange={(v) => setField("exactTime", v)} />
           </div>
-          <div className="cd-f span-2" data-help="bolo-recinte">
+          <div className="cd-f span-2" data-help="bolo-recinte" data-part="info/lloc">
             <span className="cd-flabel">Recinte</span>
             {/* Nom del recinte, adreça o enllaç de Google Maps. Comprovat quan
                 s'ha triat de la llista (o d'un enllaç): llavors en tenim la
@@ -1256,7 +1261,7 @@ export default function ConcertDetailView({
           </div>
           {kind === "bolo" && (
             <>
-              <div className="cd-f half">
+              <div className="cd-f half" data-part="info/anunci">
                 <span className="cd-flabel">Es pot anunciar?</span>
                 <div className="cd-seg compact" role="group" aria-label="Es pot anunciar?">
                   <button type="button" aria-pressed={cf.canAnnounce === "yes"} className={"cd-seg-btn yes" + (cf.canAnnounce === "yes" ? " on" : "")} onClick={() => setField("canAnnounce", cf.canAnnounce === "yes" ? "" : "yes")}>Sí</button>
@@ -1268,7 +1273,7 @@ export default function ConcertDetailView({
                 <span className="cd-flabel"><span className="cd-wide-only">No es pot anunciar fins al dia</span><span className="cd-narrow-only">Fins al dia</span></span>
                 <InlineDatePicker value={cf.announceAfter} onChange={(v) => setField("announceAfter", v)} today={today} title="No es pot anunciar fins al dia" optional base={cf.date} />
               </div>
-              <div className="cd-f span-2">
+              <div className="cd-f span-2" data-part="info/anunci">
                 <span className="cd-flabel">Tipus d&apos;entrada</span>
                 <div className="cd-seg compact" role="group" aria-label="Tipus d'entrada">
                   <button type="button" aria-pressed={cf.ticketType === "gratuit"} className={"cd-seg-btn" + (cf.ticketType === "gratuit" ? " on" : "")} onClick={() => setField("ticketType", cf.ticketType === "gratuit" ? "" : "gratuit")}>Gratuïta</button>

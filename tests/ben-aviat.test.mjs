@@ -4,11 +4,12 @@ import assert from "node:assert/strict";
 import { load } from "./support/app.mjs";
 
 const { SOON } = await load("lib/soon.ts");
-const { PAGES, ARTIST_PAGES } = await load("lib/nav.tsx");
+const { mainTabs } = await load("lib/my-groups.ts");
 const { TASKS } = await load("lib/help-tasks.ts");
 
 test("la pestanya d'Estadístiques avisa, i la resta s'obren", () => {
-  for (const pages of [PAGES, ARTIST_PAGES]) assert.deepEqual(pages.filter((p) => p.soon).map((p) => p.key), SOON.stats ? ["estadistiques"] : []);
+  const group = { id: "g", area: "artist", sections: ["inici", "cancons", "equip", "documents"] };
+  for (const pages of [mainTabs(group, "artist"), mainTabs(null, "manager")]) assert.deepEqual(pages.filter((p) => p.soon).map((p) => p.key), SOON.stats ? ["estadistiques"] : []);
 });
 
 test("l'ajuda no envia ningú a un lloc tancat", () => {

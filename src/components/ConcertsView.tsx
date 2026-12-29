@@ -4,11 +4,13 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import AttTooltipBox, { type AttTooltipState } from "@/components/AttTooltipBox";
 import EventFilters, { type PaidFilter, STATUS_OPTS } from "@/components/EventFilters";
 import { createPortal } from "react-dom";
-import { useRouter, usePathname } from "next/navigation";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import type { Band, Concert, Contact, Formation } from "@/lib/types";
 import { formatDate, statusColors, isConcertOver, formatCurrency } from "@/lib/format";
 import { KIND_META, KIND_ORDER } from "@/components/CalendariView";
 import { bareEvent, deleteEventText, theEvent } from "@/lib/event-kind";
+
+const listNames = (names: string[]) => new Intl.ListFormat("ca").format(names);
 
 // Plural de cada tipus, per al desglossament "Bolos X, Assajos Y..." de les
 // capçaleres de secció (propers / realitzats).
@@ -57,12 +59,7 @@ function NewEventTrigger({ slotRef, line, open }: { slotRef: React.RefObject<HTM
     if (!rail || !root || !slot) return;
     const r = slot.getBoundingClientRect(), box = root.getBoundingClientRect();
     if (!r.width) return;
-    let header = 0;
-    for (const sel of [".page-header", ".mobile-head"]) {
-      const h = document.querySelector<HTMLElement>(sel);
-      if (h && getComputedStyle(h).display !== "none") header = Math.max(header, h.getBoundingClientRect().bottom);
-    }
-    const corner = header + 12, left = r.top - corner; // el que li falta per arribar a la cantonada
+    const corner = (document.querySelector(".app-head")?.getBoundingClientRect().bottom || 0) + 12, left = r.top - corner; // el que li falta per arribar a la cantonada
     const set = (k: string, v: string) => { if (rail.style.getPropertyValue(k) !== v) rail.style.setProperty(k, v); };
     set("top", Math.round((r.top - box.top) * 2) / 2 + "px");
     set("right", Math.round((box.right - r.right) * 2) / 2 + "px");
@@ -180,7 +177,11 @@ function kindCounts(list: { kind?: string | null; status?: string }[]): Record<s
   });
   return out;
 }
-import { uniqueTags } from "@/lib/tags";
+import { bandPhotoDataUri, uniqueTags } from "@/lib/tags";
+import BandLogo from "@/components/BandLogo";
+import Icon from "@/components/Icon";
+import type { EventRights } from "@/lib/events-list";
+import { baseOf, type GroupArea } from "@/lib/my-groups";
 import { openEvent } from "@/lib/event-preview";
 import { normalize } from "@/lib/text";
 import { rsCompletionPercent } from "@/lib/route-sheet";
@@ -193,6 +194,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import { rsIsComplete } from "@/lib/route-sheet";
 import { deleteConcertAction, saveConcertAction, setConcertStatusAction, setConcertPaidAction } from "@/app/(app)/concerts/actions";
 import { setMyAttendanceAction } from "@/app/(artist)/actions";
+import EventsSwitch from "@/components/EventsSwitch";
 import ConcertModal from "@/components/ConcertModal";
 import RouteSheetModal from "@/components/RouteSheetModal";
 import RouteSheetPreview from "@/components/RouteSheetPreview";
@@ -303,8 +305,22 @@ function RouteSheetBtns({ c, onEdit, onPreview }: { c: Concert; onEdit: () => vo
   );
 }
 
-export default function ConcertsView({ bands, concerts, selectedBandId = "", viewer = "manager", canCreate = true, canDelete = false, allowBolo, creatableBands, importBands = [], detailBase = "/concerts", contacts = [], myNames, formations = [], today, fullHistoryLoaded = true, showMineToggle = false }: { bands: Band[]; concerts: Concert[]; selectedBandId?: string; viewer?: "manager" | "artist"; canCreate?: boolean; canDelete?: boolean; allowBolo?: boolean; creatableBands?: Band[]; importBands?: Band[]; detailBase?: string; contacts?: Contact[]; myNames?: Record<string, string>; formations?: Formation[]; today: string; fullHistoryLoaded?: boolean; showMineToggle?: boolean }) {
-  const isMgr = viewer === "manager";
+export default function ConcertsView({ area, bands, concerts, rights, selectedBandId = "", contacts = [], myNames, formations = [], today, fullHistoryLoaded = true, showMineToggle = false }: {
+  area: GroupArea; // l'àrea de la pantalla
+  bands: Band[];
+  concerts: Concert[];
+  rights: Record<string, EventRights>; // què pot fer a cada grup
+  selectedBandId?: string; // "" = tots els grups
+  contacts?: Contact[];
+  myNames?: Record<string, string>; // el seu nom als grups on entra com a músic
+  formations?: Formation[];
+  today: string;
+  fullHistoryLoaded?: boolean;
+  showMineToggle?: boolean;
+}) {
+  const rightsIn = (bandId: string): EventRights => rights[bandId] || { area, events: area === "manager", admin: area === "manager" };
+  const creatable = bands.filter((b) => (!selectedBandId || b.id === selectedBandId) && rightsIn(b.id).events);
+  const canCreate = area === "manager" || creatable.length > 0;
   const inBand = !!selectedBandId; // dins d'un grup, la columna Grup s'amaga
   const colsClass = "ccols" + (inBand ? " ccols-noband" : "");
   const router = useRouter();
@@ -333,7 +349,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
     const invited = c.invited || [];
     return invited.length === 0 || invited.includes(myName);
   }
-  const [importOpen, setImportOpen] = useState(false);
+  const [importFor, setImportFor] = useState<GroupArea | null>(null);
   // Filtres (botó «Filtres»): cada grup de fitxes es pot combinar; buit = tots.
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [tagFilter, setTagFilter] = useState<string[]>([]);
@@ -397,6 +413,39 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
 
   const tagOpts = uniqueTags(concerts);
 
+  const logoOf = (id: string, name: string) => {
+    const b = bands.find((x) => x.id === id);
+    return b?.logo || bandPhotoDataUri(b || { id, name });
+  };
+  // A «Tots els grups»: els altres grups que tenen un esdeveniment aquell mateix dia.
+  const sameDay = useMemo(() => {
+    const days = new Map<string, Map<string, string>>();
+    if (!inBand) for (const c of concerts) {
+      if (c.status === "cancel·lat" || !c.bandId) continue;
+      if (!days.has(c.date)) days.set(c.date, new Map());
+      days.get(c.date)!.set(c.bandId, c.bandName);
+    }
+    return days;
+  }, [concerts, inBand]);
+
+  // «?dia=» (el calendari petit de l'Inici): la llista, posada en aquella data.
+  const [day] = useState(useSearchParams().get("dia"));
+  const dayRef = useRef(false);
+  useEffect(() => {
+    if (!day || dayRef.current) return;
+    const at = (l: Concert[]) => l.findIndex((c) => c.date === day), up = at(upcomingList), past = at(pastList), c = upcomingList[up] || pastList[past];
+    if (!c) return;
+    // Si és més avall del que s'ensenya d'entrada, primer s'allarga la llista.
+    if (up >= upcomingVisible) return setUpcomingVisible(up + PAGE_SIZE);
+    if (up < 0 && past >= pastVisible) return setPastVisible(past + PAGE_SIZE);
+    const el = rowRefs.current[c.id];
+    if (!el) return;
+    dayRef.current = true;
+    el.scrollIntoView({ block: "center" });
+    [...upcomingList, ...pastList].filter((x) => x.date === day).forEach((x) => rowRefs.current[x.id]?.classList.add("at-day"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [day, upcomingVisible, pastVisible]);
+
   function ConcertRow({ c }: { c: Concert }) {
     // Estat local de la fila (no al component pare): clicar assistència,
     // estat o pagat no toca cap estat de ConcertsView, així que la llista
@@ -425,6 +474,8 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
     // d'aquest concert no compten enlloc (ni al total).
     const kind = c.kind && KIND_META[c.kind] ? c.kind : "bolo";
     const rowBand = bands.find((b) => b.id === c.bandId);
+    const can = rightsIn(c.bandId), isMgr = can.area === "manager";
+    const others = displayStatus === "cancel·lat" || isConcertOver(c.date, c.time) ? [] : [...(sameDay.get(c.date) || [])].filter(([id]) => id !== c.bandId).map(([id, name]) => ({ id, name, logo: logoOf(id, name) }));
     const attPeople = rowBand ? bandRoster(rowBand) : [];
     // Amb una formació, només qui hi té plaça (i el crew): vegeu lib/callup.
     const slots = c.formationId ? formations.find((f) => f.id === c.formationId)?.slots : null;
@@ -506,7 +557,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
       <div
         ref={(el) => { rowRefs.current[c.id] = el; }}
         className={"t-row " + colsClass + " clickable " + (displayStatus === "cancel·lat" ? "ck-off" : "ck-" + kind) + (isSelected ? " selected" : "") + (notConvoked ? " t-row-not-convoked" : "") + (kind === "assaig" ? (c.festaEntitat ? " by-title" : c.venue ? " by-venue" : "") : "")}
-        onClick={() => openEvent(router, `${detailBase}/${c.id}`, c)}
+        onClick={() => openEvent(router, `${baseOf(can.area)}/concerts/${c.id}`, c)}
         onClickCapture={guardScroll}
       >
         {/* Les classes cc-c-* i ck-*: al mòbil, la fila es torna una targeta del color del tipus (vegeu style.css). */}
@@ -514,7 +565,16 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
         <div className="cc-c-kind">
           <span className="cc-kind" style={{ background: KIND_META[kind].bg, color: KIND_META[kind].color }}>{KIND_META[kind].label}</span>
         </div>
-        {!inBand && <div className="t-strong cc-c-band">{c.bandName}</div>}
+        {!inBand && (
+          <div className="t-strong cc-c-band">
+            <span className="cc-band"><BandLogo src={logoOf(c.bandId, c.bandName)} alt="" />{c.bandName}</span>
+            {others.length > 0 && (
+              <span className="cc-same" title={`Mateix dia que ${listNames(others.map((o) => o.name))}`}>
+                <Icon name="calendar" size={12} />Mateix dia{others.map((o) => <BandLogo key={o.id} src={o.logo} alt={o.name} />)}
+              </span>
+            )}
+          </div>
+        )}
         <div className="cc-bold cc-c-city">{c.city ? c.city.split(",")[0] : "—"}</div>
         <div className={"cc-bold cc-c-venue" + (c.venue ? "" : " cc-c-empty")}>{c.venue || "—"}</div>
         <div className={"cc-bold cc-c-title" + (c.festaEntitat ? "" : " cc-c-empty")}>{c.festaEntitat || "—"}</div>
@@ -579,7 +639,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
           ) : <span className="t-dim">—</span>}
         </div>
         <div className="cc-c-status" onClick={(e) => e.stopPropagation()}>
-          {isMgr || canCreate ? (
+          {can.events ? (
             <button type="button" className="badge-btn" style={{ background: sc.bg, color: sc.color }}
               title="Canvia l'estat" aria-label="Canvia l'estat" data-help="bolo-fila-estat"
               onClick={(e) => {
@@ -630,7 +690,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
             </span>
           )}
         </div>
-        <div className="cc-c-del" onClick={(e) => e.stopPropagation()}>{(isMgr || canDelete) && <DeleteConcertBtn id={c.id} kind={kind} label={`${formatDate(c.date)} · ${c.bandName}${c.city ? " · " + c.city.split(",")[0] : ""}`} />}</div>
+        <div className="cc-c-del" onClick={(e) => e.stopPropagation()}>{can.events && <DeleteConcertBtn id={c.id} kind={kind} label={`${formatDate(c.date)} · ${c.bandName}${c.city ? " · " + c.city.split(",")[0] : ""}`} />}</div>
       </div>
     );
   }
@@ -683,6 +743,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
   return (
     <div className="glow" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <div className="glow-blooms" aria-hidden="true"></div>
+      <EventsSwitch base={baseOf(area)} bands={selectedBandId ? bands.filter((b) => b.id === selectedBandId) : bands} concerts={concerts} today={today} />
       <div className="filter-bar concerts-filterbar">
         <div className="ev-search-row">
           <input className="input search" type="search" placeholder="Cerca població, sala, contacte, músic…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Cerca als esdeveniments" data-help="esdeveniments-cerca" />
@@ -700,12 +761,12 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
       </div>
       {canCreate && (
         <NewEventButton trigger={(open) => <NewEventTrigger slotRef={newEventBtnRef} line={newLine} open={open} />}
-          // Importar, dins del menú del «+». Al músic, només als grups on és Admin.
-          onImport={isMgr || importBands.length > 0 ? () => setImportOpen(true) : undefined}
-          bands={creatableBands ?? bands} selectedBandId={selectedBandId} allowBolo={allowBolo ?? isMgr} defaultDate={today} detailBase={detailBase} />
+          // Els bolos i importar-ne, només als grups on és Admin.
+          onImport={(id) => setImportFor(rightsIn(id).area)}
+          bands={creatable} selectedBandId={selectedBandId} allowBolo={(id) => rightsIn(id).admin} defaultDate={today} detailBase={(id) => baseOf(rightsIn(id).area) + "/concerts"} />
       )}
 
-      {importOpen && <ImportConcertsModal bands={isMgr ? bands : importBands} asMember={!isMgr} onClose={() => setImportOpen(false)} />}
+      {importFor && <ImportConcertsModal bands={bands.filter((b) => rightsIn(b.id).area === importFor && (importFor === "manager" || creatable.includes(b) && rightsIn(b.id).admin))} asMember={importFor === "artist"} onClose={() => setImportFor(null)} />}
 
       <AttTooltipPortal />
 
@@ -789,7 +850,7 @@ export default function ConcertsView({ bands, concerts, selectedBandId = "", vie
           concert={rsModalConcert}
           onClose={() => setRsModalConcertId(null)}
           onOpenPreview={() => { setRsModalConcertId(null); setRsPreviewConcertId(rsModalConcert.id); }}
-          contacts={contacts}
+          contacts={rightsIn(rsModalConcert.bandId).area === "manager" ? contacts : []}
         />
       )}
       {rsPreviewConcert && (

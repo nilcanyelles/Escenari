@@ -1,5 +1,6 @@
 import SubsBoardView from "@/components/SubsBoardView";
 import { requireManager } from "@/lib/current-user";
+import { getSelectedBandId, resolveBandScope } from "@/lib/band-scope";
 import { getBands } from "@/lib/data";
 import { getSubCandidates } from "@/lib/subs";
 import { getWorkspaceBilling } from "@/lib/billing";
@@ -14,14 +15,16 @@ export const dynamic = "force-dynamic";
 export default async function SuplentsPage() {
   const { workspaceId, agencyOwner } = await requireManager();
   const billing = await getWorkspaceBilling(workspaceId);
-  const [candidates, bands] = await Promise.all([
+  const [candidates, bands, selected] = await Promise.all([
     billing.caps.subsBoard ? getSubCandidates() : Promise.resolve([]),
     getBands(workspaceId),
+    getSelectedBandId(),
   ]);
   return (
     <SubsBoardView
       candidates={candidates}
       bands={bands.map((b) => ({ id: b.id, name: b.name, backups: (b.backups || []).map((x) => x.name) }))}
+      bandId={resolveBandScope(bands, selected)}
       today={today()}
       billing={billing}
       canUpgrade={agencyOwner}

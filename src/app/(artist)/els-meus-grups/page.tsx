@@ -1,32 +1,34 @@
-import Link from "next/link";
-import BandLogo from "@/components/BandLogo";
+import MyGroupCard from "./MyGroupCard";
 import { requireArtist } from "@/lib/current-user";
 import { getArtistBands, getPendingInvitations } from "@/lib/artist-data";
-import { permsByBand } from "@/lib/band-access";
 import { bandPhotoDataUri } from "@/lib/tags";
 import InvitationCard from "./InvitationCard";
 import JoinByCode from "./JoinByCode";
-import CreateGroupLauncher from "./CreateGroupLauncher";
-import ViewSwitchToast from "@/components/ViewSwitchToast";
+import StartCards from "./StartCards";
 
 export const dynamic = "force-dynamic";
 
 export default async function ArtistGroupsPage({ searchParams }: { searchParams: Promise<{ code?: string }> }) {
   const { code } = await searchParams;
   const profile = await requireArtist();
-  const [bands, invitations, access] = await Promise.all([
+  const [bands, invitations] = await Promise.all([
     getArtistBands(profile.clerkUserId),
     getPendingInvitations(profile.email),
-    permsByBand(profile.clerkUserId),
   ]);
+
+  // Sense cap grup, aquesta és la pantalla de benvinguda.
+  const none = bands.length === 0;
+  const start = (
+    <StartCards
+      join={<JoinByCode defaultInstruments={profile.instruments} initialCode={code} />}
+      create={!profile.workspaceId ? "own" : profile.canCreateGroups ? "agency" : null} agency={!profile.workspaceId}
+      selfName={profile.name} selfInstruments={profile.instruments}
+    />
+  );
 
   return (
     <div>
-      <ViewSwitchToast />
-      {/* Un músic sense grup propi (ni agència) en pot crear un, i el gestiona. */}
-      {profile.role === "artist" && !profile.workspaceId && (
-        <CreateGroupLauncher selfName={profile.name} selfInstruments={profile.instruments} />
-      )}
+      {none && <h1 className="routes-title st-title">Per on vols començar?</h1>}
 
       {invitations.length > 0 && (
         <>
@@ -45,38 +47,19 @@ export default async function ArtistGroupsPage({ searchParams }: { searchParams:
         </>
       )}
 
-      <div className="artist-section-title">Els meus grups</div>
-      {bands.length === 0 ? (
-        <div className="artist-empty">
-          Encara no formes part de cap grup. Accepta una invitació o introdueix el codi que t&apos;hagi passat el gestor.
-        </div>
-      ) : (
-        <div className="artist-band-grid">
-          {bands.map((band) => {
-            const c1 = band.color1 || "#8b7bff";
-            const c2 = band.color2 || "#e86bd0";
-            const can = access[band.id]?.perms;
-            const material = [can?.riders && "Riders", can?.setlists && "Setlists"].filter(Boolean).join(" i ").replace("i S", "i s");
-            return (
-              <div className="artist-band-card" key={band.id}>
-                <div className="artist-band-banner" style={{ background: `linear-gradient(120deg, ${c1}, ${c2})` }}></div>
-                <div className="artist-band-body">
-                  <BandLogo className="artist-band-logo" src={band.logo || bandPhotoDataUri({ id: band.id, name: band.name })} alt="" />
-                  <div className="artist-band-name">{band.name}</div>
-                  <div className="artist-band-meta">
-                    {band.city ? `${band.city} · ` : ""}
-                    {band.memberCount} {band.memberCount === 1 ? "membre" : "membres"}
-                  </div>
-                  {material && <Link className="artist-band-material-link" href={`/material/${band.id}`}>{material}</Link>}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+      {none ? start : (
+        <>
+          <div className="artist-section-title">Els meus grups</div>
+          <div className="artist-band-grid">
+            {bands.map((band) => (
+              <MyGroupCard key={band.id} id={band.id} name={band.name} logo={band.logo || bandPhotoDataUri({ id: band.id, name: band.name })}
+                sub={`${band.city ? `${band.city} · ` : ""}${band.memberCount} ${band.memberCount === 1 ? "membre" : "membres"}`} color1={band.color1 || "#8b7bff"} color2={band.color2 || "#e86bd0"} />
+            ))}
+          </div>
+          <div className="artist-section-title">Un altre grup</div>
+          {start}
+        </>
       )}
-
-      <div className="artist-section-title">Uneix-te amb un codi</div>
-      <JoinByCode defaultInstruments={profile.instruments} initialCode={code} />
     </div>
   );
 }

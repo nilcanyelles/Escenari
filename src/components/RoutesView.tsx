@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import EventsSwitch from "@/components/EventsSwitch";
+import BackLink from "@/components/BackLink";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import Dropdown from "@/components/Dropdown";
 import TripEditor, { newTripInput } from "@/components/TripEditor";
@@ -161,7 +161,10 @@ type Pending = { kind: "ruta" | "gira"; id: string; name: string; trips: number 
 // Pàgina "Rutes i gires": gires (amb les seves rutes), rutes soltes i viatges
 // solts de cada grup. La mateixa per al gestor i per als músics; el servidor
 // ja ha filtrat què pot veure cadascú.
-export default function RoutesView({ bands, today, base = "", navApp }: { bands: BandTrips[]; today: string; base?: string; navApp?: string }) {
+export default function RoutesView({ bands, today, base = "", outside = [], navApp }: {
+  bands: BandTrips[]; today: string; base?: string; navApp?: string;
+  outside?: string[]; // els grups que s'obren amb les pantalles de músic
+}) {
   const router = useRouter();
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<{ data: BandTrips; trip: TripInput } | null>(null);
@@ -195,8 +198,8 @@ export default function RoutesView({ bands, today, base = "", navApp }: { bands:
     const gigs = concertsOfTrips(trips, data.concerts);
     return gigs.length > 0 && (
       <div className="route-stops">
-        {gigs.map((c) => <Link key={c.id} href={`${base}/concerts/${c.id}`} className="route-stop"
-          onClick={previewOnClick(`${base}/concerts/${c.id}`, { ...c, bandName: data.bandName, festaEntitat: c.title })}><span className="t-dim">{formatDateShort(c.date)}</span> {concertShortName(c)}</Link>)}
+        {gigs.map((c) => <Link key={c.id} href={`${outside.includes(data.bandId) ? "/artista" : base}/concerts/${c.id}`} className="route-stop"
+          onClick={previewOnClick(`${outside.includes(data.bandId) ? "/artista" : base}/concerts/${c.id}`, { ...c, bandName: data.bandName, festaEntitat: c.title })}><span className="t-dim">{formatDateShort(c.date)}</span> {concertShortName(c)}</Link>)}
       </div>
     );
   }
@@ -290,8 +293,8 @@ export default function RoutesView({ bands, today, base = "", navApp }: { bands:
     <div className="glow routes-view">
       <div className="glow-blooms" aria-hidden="true"></div>
       <div className="routes-top">
-        <EventsSwitch base={base} active="rutes" />
-        <h1 className="routes-title sr-only">Rutes i gires</h1>
+        <BackLink href={`${base}/concerts`} className="icon-only"><span className="sr-only">Torna a Esdeveniments</span></BackLink>
+        <h1 className="routes-title">Rutes i gires</h1>
         <span className="spacer"></span>
         {anyPast && <button type="button" className={"btn-outline" + (showPast ? " active" : "")} onClick={() => setShowPast((v) => !v)}>{showPast ? "Amaga les passades" : "Mostra les passades"}</button>}
         {editable.length === 1 && editable[0].routes.length > 0 && <button type="button" className="btn-outline" disabled={busy} onClick={() => run(() => createTourAction(editable[0].bandId, ""))}>+ Gira buida</button>}

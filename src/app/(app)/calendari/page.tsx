@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-// Resum i Calendari s'han fusionat a l'Agenda.
+// El calendari encara no es pot obrir: els enllaços antics van a la llista.
 export default function CalendariPage() {
-  redirect("/agenda");
+  redirect("/concerts");
 }

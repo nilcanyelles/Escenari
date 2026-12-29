@@ -1,9 +1,12 @@
 "use client";
 
+import { chooseBand } from "@/lib/band-cookie";
 import { SOON } from "@/lib/soon";
 import Icon from "@/components/Icon";
 import BandLogo from "@/components/BandLogo";
+import Link from "next/link";
 import { useRef, useState } from "react";
+import { formatCurrency, monthWithPrep } from "@/lib/format";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useUrlParam } from "@/lib/use-url-param";
 import type { AgencyMember, AgencyInvitation } from "@/lib/agency";
@@ -330,7 +333,7 @@ function MemberRow({ m, bands, canEdit, isMe }: { m: AgencyMember; bands: BandOp
 function AgencyGroupCard({ b }: { b: BandOpt }) {
   const router = useRouter();
   function open() {
-    document.cookie = `escenari_band=${encodeURIComponent(b.id)}; path=/; max-age=31536000; samesite=lax`;
+    chooseBand(b.id);
     router.push("/grup");
     router.refresh();
   }
@@ -351,13 +354,14 @@ function AgencyGroupCard({ b }: { b: BandOpt }) {
   );
 }
 
-export default function AgenciaView({ agency, me, members, invitations, bands, billing, groups, billingNotice = "", contacts = [], allBands = [], concertCountByPerson = {}, interactions = [], hiddenBandsByName = {} }: {
+export default function AgenciaView({ agency, me, members, invitations, bands, billing, month, groups, billingNotice = "", contacts = [], allBands = [], concertCountByPerson = {}, interactions = [], hiddenBandsByName = {} }: {
   agency: { name: string; logo: string };
   me: { clerkUserId: string; agencyOwner: boolean; canCreateGroups: boolean };
   members: AgencyMember[];
   invitations: AgencyInvitation[];
   bands: BandOpt[];
   billing: BillingInfo;
+  month: { name: string; amount: number }; // el que es preveu facturar aquest mes
   groups: { count: number; cap: number | null; reached: boolean };
   billingNotice?: string;
   // Pestanya Contactes (la mateixa vista que /contactes, incrustada).
@@ -412,7 +416,17 @@ export default function AgenciaView({ agency, me, members, invitations, bands, b
       </div>
 
       {tab === "inici" && (
-        <BillingCard billing={billing} isOwner={me.agencyOwner} notice={billingNotice} />
+        <>
+          <nav className="ag-links" aria-label="Apartats de l'agència">
+            <Link href="/facturacio" className="gs-card ag-link" style={{ "--hue": 155 } as React.CSSProperties}>
+              <span className="gr-ic"><Icon name="receipt" size={18} /></span><span><b>Facturació</b><small>{formatCurrency(month.amount)} previstos {monthWithPrep(month.name)}, IVA inclòs</small></span>
+            </Link>
+            <Link href="/base-de-dades" className="gs-card ag-link" style={{ "--hue": 230 } as React.CSSProperties}>
+              <span className="gr-ic"><Icon name="users" size={18} /></span><span><b>Base de dades</b><small>Tota la gent dels grups</small></span>
+            </Link>
+          </nav>
+          <BillingCard billing={billing} isOwner={me.agencyOwner} notice={billingNotice} />
+        </>
       )}
 
       {tab === "contactes" && (

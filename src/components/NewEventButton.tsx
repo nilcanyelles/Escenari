@@ -30,21 +30,22 @@ const KINDS: { kind: "bolo" | "assaig" | "reunio" | "altre" | "premsa"; label: s
 // Les marques de l'ajuda guiada (data-help) de cada tipus.
 const helpOf: Record<string, string> = { bolo: "esdeveniment-tipus-bolo", assaig: "esdeveniment-tipus-assaig", reunio: "esdeveniment-tipus-reunio", premsa: "esdeveniment-tipus-premsa", altre: "esdeveniment-tipus-altre" };
 
-// "+ Nou esdeveniment": primer es tria el tipus. Un bolo obre la fitxa
+// "+ Nou esdeveniment": si es miren tots els grups, primer es tria
+// de quin és; després, el tipus. Un bolo obre la fitxa
 // completa; assaig/reunió/altre es creen en un moment des d'un popup amb
 // data, convidats i repetició estil Google Calendar.
-export default function NewEventButton({ bands, selectedBandId = "", allowBolo = true, defaultDate, detailBase = "/concerts", trigger, onImport }: {
+export default function NewEventButton({ bands, selectedBandId = "", allowBolo = () => true, defaultDate, detailBase = () => "/concerts", trigger, onImport }: {
   bands: Band[];
-  onImport?: () => void; // afegeix «Importa Excel» al final del menú
+  onImport?: (bandId: string) => void; // afegeix «Importa Excel» al final del menú, on es poden crear bolos
   trigger?: (open: () => void) => React.ReactNode; // un altre botó per obrir-lo (pestanya Esdeveniments)
   selectedBandId?: string;
-  allowBolo?: boolean; // els músics amb permís creen assajos/reunions, no bolos
+  allowBolo?: (bandId: string) => boolean; // els músics amb permís creen assajos/reunions, no bolos
   defaultDate?: string;
-  detailBase?: string; // "/concerts" (gestor) o "/artista/concerts" (músic)
+  detailBase?: (bandId: string) => string; // "/concerts" (gestor) o "/artista/concerts" (músic)
 }) {
   const router = useRouter();
   const todayStr = new Date().toISOString().slice(0, 10);
-  const [step, setStep] = useState<"closed" | "kind" | "quick" | "bolo-band">("closed");
+  const [step, setStep] = useState<"closed" | "band" | "kind" | "quick">("closed");
   const [kind, setKind] = useState<"assaig" | "reunio" | "altre" | "premsa">("assaig");
   const [bandId, setBandId] = useState(selectedBandId || bands[0]?.id || "");
   const [title, setTitle] = useState("");
@@ -88,8 +89,6 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
   }, [bandId, step]);
   const linkedSet = new Set(linkedNames.map(normalize));
 
-  // Crea el bolo amb el grup triat a "bandId" — es fa servir tant si es crea
-  // de seguida (grup ja decidit) com des del pas d'escollir grup.
   async function createBolo() {
     setBusy(true);
     const created = await saveConcertAction({
@@ -99,17 +98,18 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
     });
     setBusy(false);
     setStep("closed");
-    if (created) openEvent(router, `${detailBase}/${created.id}/editar`, created);
+    if (created) openEvent(router, `${detailBase(bandId)}/${created.id}/editar`, created);
   }
 
-  function openKinds() { setDate(defaultDate || todayStr); setStep("kind"); }
+  const many = !selectedBandId && bands.length > 1;
+  function openKinds() {
+    setDate(defaultDate || todayStr);
+    if (!many) setBandId(selectedBandId || bands[0]?.id || "");
+    setStep(many ? "band" : "kind");
+  }
 
   async function chooseKind(k: "bolo" | "assaig" | "reunio" | "altre" | "premsa") {
     if (k === "bolo") {
-      // Amb més d'un grup i cap de preseleccionat, primer cal triar a
-      // quin — abans es creava sempre al grup que ja estava actiu, sense
-      // poder-ho canviar.
-      if (!selectedBandId && bands.length > 1) { setStep("bolo-band"); return; }
       await createBolo();
       return;
     }
@@ -133,9 +133,29 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
     if (created > 1) alert(`${created} esdeveniments creats.`);
   }
 
+  const forBand = band && <span className="cc-band"><BandLogo src={band.logo || bandPhotoDataUri(band)} alt="" />{band.name}</span>;
+
   return (
     <>
       {trigger ? trigger(openKinds) : <button className="glow-cta" onClick={openKinds} data-help="esdeveniment-nou">+ Nou esdeveniment</button>}
+
+      {step === "band" && portal(
+        <div className="te-scrim" onClick={(e) => { if (e.target === e.currentTarget) setStep("closed"); }}>
+          <div className="te-sheet" role="dialog" aria-modal="true" aria-label="De quin grup és?">
+            <div className="te-sheet-head">
+              <div><h3>De quin grup és?</h3></div>
+              <button type="button" className="cf-head-close" aria-label="Tanca" onClick={() => setStep("closed")}>✕</button>
+            </div>
+            <div className="ne-groups" data-help="esdeveniment-grup">
+              {bands.map((b) => (
+                <button key={b.id} type="button" onClick={() => { setBandId(b.id); setStep("kind"); }}>
+                  <BandLogo src={b.logo || bandPhotoDataUri(b)} alt="" />{b.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* «Nou esdeveniment»: mateix format que triar el transport d'un
           vehicle nou a una ruta — fitxes amb icona i nom, sense explicacions. */}
@@ -143,49 +163,21 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
         <div className="te-scrim" onClick={(e) => { if (e.target === e.currentTarget) setStep("closed"); }}>
           <div className="te-sheet" role="dialog" aria-modal="true" aria-label="Nou esdeveniment">
             <div className="te-sheet-head">
-              <div><h3>Nou esdeveniment</h3></div>
+              {many && <button type="button" className="cf-head-close" aria-label="Torna a triar el grup" title="Torna a triar el grup" onClick={() => setStep("band")}><Icon name="back" size={16} /></button>}
+              <div><h3>Nou esdeveniment</h3>{!selectedBandId && forBand}</div>
               <button type="button" className="cf-head-close" aria-label="Tanca" onClick={() => setStep("closed")}>✕</button>
             </div>
             <div className="te-modes">
-              {KINDS.filter((k) => allowBolo || k.kind !== "bolo").map((k) => (
+              {KINDS.filter((k) => allowBolo(bandId) || k.kind !== "bolo").map((k) => (
                 <button key={k.kind} type="button" className="te-mode" disabled={busy} onClick={() => chooseKind(k.kind)} data-help={helpOf[k.kind]}>
                   {k.icon}{k.label}
                 </button>
               ))}
-              {onImport && (
-                <button type="button" className="te-mode ne-import" onClick={() => { setStep("closed"); onImport(); }} data-help="esdeveniment-importa">
+              {onImport && allowBolo(bandId) && (
+                <button type="button" className="te-mode ne-import" onClick={() => { setStep("closed"); onImport(bandId); }} data-help="esdeveniment-importa">
                   <Icon name="upload" />Importa Excel
                 </button>
               )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {step === "bolo-band" && portal(
-        <div className="modal-overlay" onClick={() => setStep("closed")}>
-          <div className="modal narrow" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-head">
-              <div className="modal-title">Quin grup?</div>
-              <button className="cf-head-close" onClick={() => setStep("closed")}>✕</button>
-            </div>
-            <div className="modal-form" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              <div>
-                <label className="form-label">Grup</label>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 6 }} data-help="esdeveniment-grup">
-                  {bands.map((b) => (
-                    <button key={b.id} type="button" className={"band-chip" + (bandId === b.id ? " active" : "")} onClick={() => setBandId(b.id)}>
-                      <BandLogo src={b.logo || bandPhotoDataUri(b)} alt="" />
-                      {b.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="modal-actions">
-                <div className="spacer"></div>
-                <button className="btn-outline" onClick={() => setStep("kind")}>← Enrere</button>
-                <button className="btn-save" disabled={busy || !bandId} onClick={createBolo} data-help="esdeveniment-crea-bolo">{busy ? "Creant…" : "Crea"}</button>
-              </div>
             </div>
           </div>
         </div>
@@ -195,24 +187,10 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
         <div className="modal-overlay" onClick={() => setStep("closed")}>
           <div className="modal narrow" onClick={(e) => e.stopPropagation()}>
             <div className="modal-head">
-              <div className="modal-title">Nou {KINDS.find((k) => k.kind === kind)?.label.toLowerCase()}</div>
+              <div><div className="modal-title">{kind === "reunio" || kind === "premsa" ? "Nova" : "Nou"} {KINDS.find((k) => k.kind === kind)?.label.toLowerCase()}</div>{!selectedBandId && forBand}</div>
               <button className="cf-head-close" onClick={() => setStep("closed")}>✕</button>
             </div>
             <div className="modal-form" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              {!selectedBandId && bands.length > 1 && (
-                <div>
-                  <label className="form-label">Grup</label>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 6 }} data-help="esdeveniment-grup">
-                    {bands.map((b) => (
-                      <button key={b.id} type="button" className={"band-chip" + (bandId === b.id ? " active" : "")}
-                        onClick={() => { setBandId(b.id); setInvited(new Set((b.members || []).map((m) => m.name))); }}>
-                        <BandLogo src={b.logo || bandPhotoDataUri(b)} alt="" />
-                        {b.name}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
               <div data-help="esdeveniment-titol">
                 <label className="form-label">Títol (opcional)</label>
                 <input className="field-input form-field" placeholder={kind === "assaig" ? "Assaig general" : "Motiu"} value={title} onChange={(e) => setTitle(e.target.value)} />

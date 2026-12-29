@@ -4,9 +4,11 @@ import { db } from "@/lib/db";
 import { getAgencyMembers, getAgencyInvitations } from "@/lib/agency";
 import { getWorkspaceBilling, groupCap } from "@/lib/billing";
 import { syncCheckoutSession } from "@/lib/stripe";
-import { getContacts, getBands, getConcerts } from "@/lib/data";
+import { getContacts, getBands, getConcerts, getInvoices } from "@/lib/data";
 import { getContactInteractions } from "@/lib/contacts-data";
 import { getHiddenBandsByName } from "@/lib/person-profile";
+import { MONTH_FULL, today } from "@/lib/format";
+import { monthBilling } from "@/lib/month-billing";
 import { bandRoster } from "@/lib/roster";
 import { syncAllBandPeopleToContacts } from "@/app/(app)/contactes/actions";
 
@@ -29,7 +31,7 @@ export default async function AgenciaPage({ searchParams }: { searchParams: Prom
   // Pestanya Contactes: els músics/crew de tots els grups entren al
   // magatzem de contactes (com a /contactes).
   await syncAllBandPeopleToContacts(profile.workspaceId);
-  const [members, invitations, wsRow, bandRows, billing, groups, contacts, allBands, concerts, interactions, hiddenBandsByName] = await Promise.all([
+  const [members, invitations, wsRow, bandRows, billing, groups, contacts, allBands, concerts, interactions, hiddenBandsByName, invoices] = await Promise.all([
     getAgencyMembers(profile.workspaceId),
     getAgencyInvitations(profile.workspaceId),
     db().query("select name, logo from workspaces where id=$1", [profile.workspaceId]).then((r) => r.rows[0] || null),
@@ -48,6 +50,7 @@ export default async function AgenciaPage({ searchParams }: { searchParams: Prom
     getConcerts(profile.workspaceId, { monthsBack: 12 }),
     getContactInteractions(profile.workspaceId),
     getHiddenBandsByName(profile.workspaceId),
+    getInvoices(profile.workspaceId),
   ]);
   const concertCountByPerson: Record<string, number> = {};
   concerts.forEach((c) => {
@@ -64,6 +67,7 @@ export default async function AgenciaPage({ searchParams }: { searchParams: Prom
       invitations={invitations}
       bands={bandRows.map((b) => ({ id: b.id, name: b.name, city: b.city || "", logo: b.logo || "", logoAspect: b.logo_aspect || "1:1", color1: b.color1 || "", color2: b.color2 || "", memberCount: bandRoster({ members: b.members || [], crew: b.crew || [] }).length }))}
       billing={billing}
+      month={{ name: MONTH_FULL[Number(today().slice(5, 7)) - 1], amount: monthBilling(concerts, invoices, today().slice(0, 7)) }}
       groups={groups}
       billingNotice={billingNotice}
       contacts={contacts}

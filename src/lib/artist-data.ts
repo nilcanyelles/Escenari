@@ -85,8 +85,8 @@ export async function getArtistBandsFull(clerkUserId: string): Promise<import(".
     socialLinks: r.social_links || {},
     socialStats: r.social_stats || {},
     socialTracking: r.social_tracking || {},
-    publicToken: r.public_token || "",
     bio: r.bio || "",
+    agencyPct: r.agency_pct,
     vehicles: r.vehicles || [],
     defaultRouteSheet: r.default_route_sheet || null,
   }, permsIn(r, r.member_name)));

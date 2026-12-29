@@ -4,6 +4,7 @@ import Icon from "@/components/Icon";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { candidateInstruments, type SubCandidate } from "@/lib/subs";
+import BackLink from "@/components/BackLink";
 import Dropdown from "@/components/Dropdown";
 import { personPhotoDataUri, instrumentIconFor } from "@/lib/tags";
 import { normalize } from "@/lib/text";
@@ -17,11 +18,11 @@ type BandOpt = { id: string; name: string; backups: string[] };
 // Borsa de suplents per al gestor: filtre per instrument i cerca, targeta
 // per músic amb el que ha volgut compartir, i alta com a suplent de
 // confiança del grup que es triï.
-export default function SubsBoardView({ candidates, bands, today, billing, canUpgrade = true }: { candidates: SubCandidate[]; bands: BandOpt[]; today: string; billing?: BillingInfo; canUpgrade?: boolean }) {
+export default function SubsBoardView({ candidates, bands, today, billing, canUpgrade = true, bandId = "" }: { candidates: SubCandidate[]; bands: BandOpt[]; today: string; billing?: BillingInfo; bandId?: string; canUpgrade?: boolean }) {
   const router = useRouter();
   const [search, setSearch] = useState("");
   const [instrument, setInstrument] = useState("");
-  const [targetBand, setTargetBand] = useState(bands[0]?.id || "");
+  const [targetBand, setTargetBand] = useState(bandId || bands[0]?.id || "");
   const [busy, setBusy] = useState<string | null>(null);
   const [added, setAdded] = useState<Record<string, string>>({}); // profileId -> band name
 
@@ -55,7 +56,8 @@ export default function SubsBoardView({ candidates, bands, today, billing, canUp
     <div className="glow" style={{ display: "flex", flexDirection: "column", gap: 18 }}>
       <div className="glow-blooms" aria-hidden="true"></div>
       <div>
-        <div className="sx-title" style={{ fontSize: 22 }}>Suplències</div>
+        {bandId && <BackLink href="/grup?tab=equip">Equip</BackLink>}
+        <h1 className="routes-title" style={{ marginTop: bandId ? 12 : 0 }}>Busca suplents</h1>
         <div className="t-dim" style={{ fontSize: 13, marginTop: 4 }}>
           Músics d&apos;Escenari que s&apos;han declarat disponibles per fer suplències. Afegeix-los als suplents de confiança d&apos;un grup per poder-los triar quan algú no pugui anar a un bolo.
         </div>

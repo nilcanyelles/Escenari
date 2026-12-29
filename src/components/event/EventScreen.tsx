@@ -9,13 +9,15 @@ import EventCallup from "@/components/event/EventCallup";
 import EventInfo from "@/components/event/EventInfo";
 import EventMoney from "@/components/event/EventMoney";
 import EventPlaces from "@/components/event/EventPlaces";
+import NowCard, { useNow } from "@/components/event/NowCard";
 import { EventTabs, EventTop } from "@/components/event/EventTop";
 import { useSwipeTabs } from "@/components/event/useSwipeTabs";
 import { setPersonCallupAction } from "@/app/(app)/concerts/actions";
 import { publishBackupSearchAction, setMyAttendanceAction } from "@/app/(artist)/actions";
 import { FORM_TAB, formTabs, openEvent, previewOnClick, type FormPart } from "@/lib/event-preview";
 import { MONTH_ABBR, daysBetween, formatDateFull, today } from "@/lib/format";
-import { eventHead, eventMoments, eventPlaces, eventTabs, comingLine, comingUp, outOfCallup, placeForPhase, type EventData, type EventPlace, type EventTab, type Moment } from "@/lib/event-screen";
+import { eventHead, eventMoments, eventPlaces, eventTabs, comingLine, comingUp, outOfCallup, type EventData, type EventPlace, type EventTab, type Moment } from "@/lib/event-screen";
+import { liveOfEvent, type LiveGig } from "@/lib/now-playing";
 
 // La pantalla per consultar un esdeveniment: la mateixa per a tothom, amb el
 // que cadascú pot veure i fer (event-data.ts). Es toca el llapis i s'obre el
@@ -24,27 +26,14 @@ import { eventHead, eventMoments, eventPlaces, eventTabs, comingLine, comingUp, 
 export type Answer = "yes" | "no" | null;
 export type EventCtx = {
   data: EventData; places: EventPlace[]; moments: Moment[];
+  live: LiveGig | null; // de quan a quan és en curs, i les fases amb els viatges
   now: number | null; // null fins que hi ha rellotge (al servidor no se sap quina hora és per a qui mira)
   attendance: Record<string, string>; answer: (name: string, value: Answer) => void; busy: string;
   called: boolean; // si qui mira està convocat
   saved: boolean; // la còpia desada en aquest aparell: només per mirar
-  fail: (text: string) => void; done: (text: string) => void; // avisos que marxen sols
+  fail: (text: string) => void; done: (text: string, undo?: () => void) => void; // avisos que marxen sols; amb «undo», es pot desfer
   edit: (at: FormPart) => { href: string; onClick: MouseEventHandler }; // l'enllaç al formulari, amb només aquell apartat desplegat
 };
-
-// L'hora, al dia. "clock": una hora fixa, per fer proves.
-function useNow(clock?: number): number | null {
-  const [now, setNow] = useState<number | null>(null);
-  useEffect(() => {
-    if (clock) { setNow(clock); return; }
-    const tick = () => setNow(Date.now());
-    tick();
-    const t = window.setInterval(tick, 20000);
-    document.addEventListener("visibilitychange", tick);
-    return () => { window.clearInterval(t); document.removeEventListener("visibilitychange", tick); };
-  }, [clock]);
-  return now;
-}
 
 // Si qui mira hi està convocat.
 function isCalled({ concert: c, band, me, formations }: EventData): boolean {
@@ -122,11 +111,11 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
   const [attendance, setAttendance] = useState<Record<string, string>>(c.attendance || {});
   useEffect(() => setAttendance(c.attendance || {}), [c.attendance]);
   const [busy, setBusy] = useState("");
-  const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null);
-  const fail = useCallback((text: string) => setNote({ text, bad: true }), []), done = useCallback((text: string) => setNote({ text, bad: false }), []);
+  const [note, setNote] = useState<{ text: string; bad: boolean; undo?: () => void } | null>(null);
+  const fail = useCallback((text: string) => setNote({ text, bad: true }), []), done = useCallback((text: string, undo?: () => void) => setNote({ text, bad: false, undo }), []);
   useEffect(() => {
     if (!note) return;
-    const t = window.setTimeout(() => setNote(null), note.bad ? 5000 : 3500);
+    const t = window.setTimeout(() => setNote(null), note.undo ? 7000 : note.bad ? 5000 : 3500);
     return () => window.clearTimeout(t);
   }, [note]);
   const answer = async (name: string, value: Answer) => {
@@ -147,6 +136,7 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
 
   const places = useMemo(() => eventPlaces(c, data.navApp), [c, data.navApp]);
   const moments = useMemo(() => eventMoments(c), [c]);
+  const live = useMemo(() => liveOfEvent(data, moments), [data, moments]);
   const called = isCalled(data);
   const list = `${base}/concerts`, form = `${list}/${c.id}/editar`, opening = { ...c, noMoney: !can.admin };
   const leave = (el?: Element, at = "") => { left = { id: c.id, tab, y: page()?.scrollTop || 0, at, name: el ? nameOf(el) : "", top: el?.getBoundingClientRect().top || 0 }; };
@@ -154,7 +144,7 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
     const href = `${form}#${to}`, show = previewOnClick(href, opening);
     return { href, onClick: (e: MouseEvent<HTMLAnchorElement>) => { leave(e.currentTarget, at); show(e); } };
   };
-  const ctx: EventCtx = { data, places, moments, now, attendance, answer, busy, called, saved: !!saved, fail, done, edit: (at) => edit(at, at) };
+  const ctx: EventCtx = { data, places, moments, live, now, attendance, answer, busy, called, saved: !!saved, fail, done, edit: (at) => edit(at, at) };
 
   const back = modal || saved
     ? <button type="button" className="es-round" aria-label="Torna" title="Torna" onClick={() => (saved ? saved.back() : router.back())} data-help="esdeveniment-tornar"><Icon name="back" size={20} /></button>
@@ -163,7 +153,7 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
     <Link {...edit(formTabs(can.admin).find(([k]) => k === FORM_TAB[tab])?.[0] || "info")} className="es-round main" aria-label="Edita" title="Edita" data-help="esdeveniment-edita"><Icon name="pencil" size={20} /></Link>
   );
   const share = (sheet: boolean) => !saved && <DiaTopActions concert={c} band={data.band} iconBtnClass="es-round" showRouteSheet={sheet} canWhatsApp={can.admin} onEdit={can.form ? () => { leave(); openEvent(router, `${form}#ruta`, opening); } : undefined} />;
-  const head = eventHead(c), soon = now === null ? null : comingUp(moments, c.date, now);
+  const head = eventHead(c), soon = now === null ? null : comingUp(live, now);
 
   return (
     <div className={"es" + (stuck ? " stuck" : "")}>
@@ -172,7 +162,7 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
         <div>{back}<div className="es-mini-t"><b>{head.town}</b><span>{soon ? [soon.now || soon.next, comingLine(soon)].filter(Boolean).join(". ") : head.title || formatDateFull(c.date)}</span></div>{pencil || share(false)}</div>
       </div>
       <EventTop e={c} today={data.today} back={back} tools={<>{share((c.kind || "bolo") === "bolo")}{pencil}</>}>
-        <NowCard moments={moments} places={places} date={c.date} now={now} />
+        <NowCard gig={live} places={places} navApp={data.navApp} now={now} />
         {called && c.date >= data.today && c.status !== "cancel·lat" && <MyAnswer ctx={ctx} />}
       </EventTop>
       <div ref={mark} className="es-mark" />
@@ -183,7 +173,7 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
         {tab === "convocatoria" && <EventCallup ctx={ctx} />}
         {tab === "balanc" && <EventMoney ctx={ctx} />}
       </div>
-      {note && <div className="es-toast" role={note.bad ? "alert" : "status"}><Icon name={note.bad ? "alert" : "check"} size={18} />{note.text}</div>}
+      {note && <div className="es-toast" role={note.bad ? "alert" : "status"}><Icon name={note.bad ? "alert" : "check"} size={18} /><span>{note.text}</span>{note.undo && <button type="button" onClick={() => { setNote(null); note.undo!(); }}><Icon name="undo" size={16} />Desfés</button>}</div>}
     </div>
   );
 }
@@ -205,21 +195,6 @@ function Offline({ at }: { at: number }) {
       <span><b>{online ? "Torna a haver-hi cobertura" : "Sense cobertura"}</b><small>Ho veus com estava {day} a les {two(d.getHours())}:{two(d.getMinutes())}</small></span>
       <button type="button" className="es-btn sm" onClick={() => window.location.reload()}>Actualitza</button>
     </div>
-  );
-}
-
-function NowCard({ moments, places, date, now }: { moments: Moment[]; places: EventPlace[]; date: string; now: number | null }) {
-  const c = now === null ? null : comingUp(moments, date, now), name = c && (c.now || c.next), place = name ? placeForPhase(name, places) : null;
-  if (!c) return null;
-  return (
-    <section className="es-now" aria-label="Ara mateix">
-      <div className="es-now-t">
-        <small>{c.now ? <><i className="es-live" aria-hidden="true" />Ara</> : "A continuació"}</small>
-        <b>{name}</b>
-        {comingLine(c) && <span className="in">{comingLine(c)}</span>}
-      </div>
-      {place && <a className="es-go" href={place.href} target="_blank" rel="noreferrer" aria-label={`Anar-hi: ${place.name || place.label}`} title={`Anar-hi: ${place.name || place.label}`}><Icon name="pin" size={21} /></a>}
-    </section>
   );
 }
 

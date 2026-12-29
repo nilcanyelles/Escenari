@@ -92,7 +92,7 @@ export async function getEventData(id: string, base: "" | "/artista"): Promise<E
     formations, photos: team.photosByName, linked: linked.map((m) => m.memberName), unavail, requests,
     riders: riders.filter((r) => concert.riderIds?.includes(r.id)).map((r) => ({ id: r.id, name: r.name, token: r.publicToken })),
     riderAnswer: approvals[0]?.status || "",
-    setlist: setlist ? { id: setlist.id, name: setlist.name, songs: setlist.songs.map((s) => s.title.trim()).filter(Boolean), token: setlist.publicToken } : null,
+    setlist: setlist ? { id: setlist.id, name: setlist.name, cover: setlist.coverUrl || undefined, songs: setlist.songs.map((s) => s.title.trim()).filter(Boolean), token: setlist.publicToken } : null,
     setlists: perms.setlists ? setlists.map((s) => ({ id: s.id, name: s.name })) : [],
     shareLink: regidorLink ? { id: regidorLink.id, code: regidorLink.accessCode || "" } : null,
     trips: all && tripsOf(all, id), starts,

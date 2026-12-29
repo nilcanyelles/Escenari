@@ -64,7 +64,7 @@ export default async function PerformPage({ params, searchParams }: {
   }
 
   const backHref = back?.startsWith("/") && !back.startsWith("//") ? back : !sl.band_id ? "/artista/biblioteca" : profile.role === "manager" ? (concertId ? "/grup" : "/grup?tab=cancons")
-    : seesSetlists ? `/material/${sl.band_id}` : concertId ? `/artista/concerts/${concertId}` : "/artista/agenda";
+    : seesSetlists ? `/material/${sl.band_id}` : concertId ? `/artista/concerts/${concertId}` : "/artista/concerts";
   return (
     <PerformView
       name={sl.name} bandName={sl.band_name || "Les meves cançons"} songs={songs} backHref={backHref}

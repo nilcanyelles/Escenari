@@ -115,7 +115,7 @@ test("el servidor només deixa entrar a cada secció qui en té el permís", asy
 });
 
 // El que rep la pàgina de Grup de cadascú: del que no veu, no n'hi ha d'arribar res.
-async function grup(who) { actAs(who); return (await GrupPage()).props.children.props; }
+async function grup(who) { actAs(who); return (await GrupPage({ searchParams: Promise.resolve({}) })).props.children.find((c) => c.props.caps).props; }
 test("a la pàgina de Grup no hi arriba res de les seccions que no es poden veure", async () => {
   for (const [id, [, tabs]] of Object.entries(ALL)) {
     const p = await grup(id), has = (t) => tabs.split(" ").includes(t);
@@ -133,12 +133,13 @@ test("les pàgines de contactes i de material segueixen els mateixos permisos", 
   assert.deepEqual(await Promise.all(["admin"].map(seen)), ["c"]);
   assert.equal(await seen("contactes"), "c");
   assert.equal(await seen("tothom"), "no");
-  const mat = async (who) => { actAs(who); try { const p = (await MaterialPage({ params: Promise.resolve({ bandId: "g" }) })).props; return `${p.riders.length} ${p.setlists.length}`; } catch { return "no"; } };
-  assert.equal(await mat("tothom"), "1 1");
-  assert.equal(await mat("riders"), "1 0");
-  assert.equal(await mat("setlists"), "0 1");
-  assert.equal(await mat("res"), "no");
-  assert.equal(await mat("fora"), "no");
+  // Els enllaços antics de material porten a la pestanya del grup que cadascú pot veure.
+  const mat = async (who) => { actAs(who); try { await MaterialPage({ params: Promise.resolve({ bandId: "g" }) }); } catch (e) { return e.message.replace("redirect /artista/grup?grup=g", ""); } };
+  assert.equal(await mat("tothom"), "&tab=cancons");
+  assert.equal(await mat("riders"), "&tab=recursos");
+  assert.equal(await mat("setlists"), "&tab=cancons");
+  assert.equal(await mat("res"), "");
+  assert.equal(await mat("fora"), "notFound");
 });
 
 test("qui té «Contactes» en un grup no veu els d'una altra agència on també toca", async () => {
