@@ -44,3 +44,35 @@ export function coverY(steps: CoverStep[], at: number) {
   const a = steps[i - 1], b = steps[i];
   return a.y + ((b.y - a.y) * (at - a.at)) / (b.at - a.at);
 }
+
+// ---------- El color de l'engranatge, segons el tros de foto que té al darrere ----------
+type Rgb = [number, number, number];
+/** Colors vius; el primer, el de l'app, guanya si queda gairebé tan bé com el millor. */
+export const VIVID = ["#9a4dff", "#ffd60a", "#ff2d87", "#00d5ff", "#ff7a00", "#2be36b"];
+const rgbOf = (hex: string): Rgb => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Rgb;
+// OKLab: on la distància entre dos colors s'assembla a com de diferents es veuen.
+function lab([r, g, b]: Rgb) {
+  const [x, y, z] = [r, g, b].map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  const l = Math.cbrt(0.4122 * x + 0.5363 * y + 0.0515 * z), m = Math.cbrt(0.2119 * x + 0.6807 * y + 0.1074 * z), s = Math.cbrt(0.0883 * x + 0.2817 * y + 0.63 * z);
+  return [0.2105 * l + 0.7936 * m - 0.0041 * s, 1.978 * l - 2.4286 * m + 0.4506 * s, 0.026 * l + 0.7828 * m - 0.8087 * s];
+}
+/** El color viu que més es distingeix de tots aquests punts (compten sobretot els que més se li assemblen). */
+export function vividOver(points: Rgb[]): string {
+  if (!points.length) return VIVID[0];
+  const seen = points.map(lab);
+  const score = (hex: string) => {
+    const c = lab(rgbOf(hex)), far = seen.map((p) => Math.hypot(1.4 * (p[0] - c[0]), p[1] - c[1], p[2] - c[2])).sort((a, b) => a - b);
+    return far[Math.floor(far.length * 0.15)];
+  };
+  const all = VIVID.map(score), best = Math.max(...all);
+  return all[0] >= best * 0.97 ? VIVID[0] : VIVID[all.indexOf(best)];
+}
+
+/** La vora fina que l'acaba de separar del fons: clara per als colors foscos i fosca per als clars. */
+export const rimOf = (hex: string) => (lab(rgbOf(hex))[0] < 0.7 ? "#fff" : "#12121c");
+
+/** Quant es veu la foto a cada alçada (`up`: del final cap amunt, en tant per u de la franja on s'esvaeix): com la --fade de .gr-view. */
+export function coverFade(up: number) {
+  const at = [0, 0.33, 0.55, 0.74, 0.9, 1], i = Math.min(4, Math.max(0, Math.floor(up * 5)));
+  return up >= 1 ? 1 : up <= 0 ? 0 : at[i] + (at[i + 1] - at[i]) * (up * 5 - i);
+}

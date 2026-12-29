@@ -71,3 +71,17 @@ test("la foto s'obre fins que Equip comença a l'últim terç de la pantalla, al
   }
   assert.equal(coverRoom({ screen: 844, head: 57, name: 101 }), 844 - 57 - 101 - 28); // sense fitxes
 });
+
+const { VIVID, coverFade, rimOf, vividOver } = await load("lib/cover.ts");
+test("l'engranatge agafa un color que es distingeix del tros de foto que té al darrere", () => {
+  const all = (c) => Array.from({ length: 50 }, () => c);
+  for (const hex of VIVID) assert.notEqual(vividOver(all([1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)))), hex);
+  assert.equal(vividOver([]), VIVID[0]);
+  assert.equal(rimOf("#ffd60a"), "#12121c");
+  assert.equal(rimOf(VIVID[0]), "#fff");
+  assert.ok(VIVID.includes(vividOver([...all([250, 250, 250]), ...all([20, 20, 20])])));
+});
+test("la foto s'esvaeix del tot al final i es veu sencera a dalt", () => {
+  assert.deepEqual([coverFade(-1), coverFade(0), coverFade(1), coverFade(2)], [0, 0, 1, 1]);
+  assert.ok(Math.abs(coverFade(0.4) - 0.55) < 1e-9);
+});

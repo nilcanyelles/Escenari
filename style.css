@@ -8917,7 +8917,7 @@ html:has(.gr-photo) { overflow-anchor: none; }
 :root[data-theme="light"] :is(.gr-photo-on, .gr-photo-on + .gr-home) { --veil: 64%; }
 .gr-photo-on .gr-id { isolation: isolate; }
 /* L'ombra va arran de les lletres, sense taca al voltant. */
-.gr-photo-on .gr-name { --h: color-mix(in oklab, var(--bg) 92%, transparent); text-shadow: 0 0 1px var(--h), 0 0 2px var(--h), 0 0 4px var(--h), 0 1px 6px color-mix(in oklab, var(--bg) 70%, transparent); }
+.gr-photo-on .gr-name { /* sempre-fosc */ --h: color-mix(in oklab, var(--bg) 92%, transparent); text-shadow: 0 0 1px var(--h), 0 0 2px var(--h), 0 0 2px var(--h), 0 0 4px var(--h), 0 0 4px var(--h), 0 0 7px color-mix(in oklab, var(--bg) 70%, transparent); }
 .gr-photo-on .gr-tag { background: color-mix(in oklab, var(--bg) 62%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .gr-photo-on + .gr-home .gr-main > .gr-card { background-image: linear-gradient(color-mix(in oklab, var(--bg) var(--veil), transparent) 0 0); }
 .gr-photo-on + .gr-home .gr-main > .gr-card small { color: var(--text-dim); }
@@ -8961,20 +8961,23 @@ html:has(.gr-photo) { overflow-anchor: none; }
 /* El primer de l'Inici: els esdeveniments que venen o el bolo en curs (GroupEvents). */
 .gr-title { position: relative; width: 100%; }
 .gr-title.geared { padding-inline: 54px; }
-.gr-gear { position: absolute; right: 0; bottom: 0; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; /* sempre-fosc: es llegeix damunt de qualsevol foto */ background: oklch(0.54 0.21 290); color: #fff; box-shadow: 0 0 0 2px oklch(1 0 0 / 0.85), 0 6px 18px -4px oklch(0 0 0 / 0.6); cursor: pointer; transition: background 0.15s; }
-@media (hover: hover) { .gr-gear:hover { background: oklch(0.47 0.21 290); } }
-.gr-gear:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+/* Només la forma, d'un color viu: sobre una foto, el que més se'n distingeix (--gear, de GroupCover). */
+.gr-gear { position: absolute; right: 0; bottom: 0; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 14px; background: none; color: var(--gear, oklch(0.62 0.25 290)); cursor: pointer; }
+.gr-gear svg { stroke-width: 1.7; transition: transform 0.25s ease; }
+.gr-photo-on .gr-gear svg { overflow: visible; filter: drop-shadow(0 0 0.7px var(--rim, #fff)) drop-shadow(0 0 2px var(--rim, #fff)); }
+@media (hover: hover) { .gr-gear:hover svg { transform: rotate(45deg); } }
+.gr-gear:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
 .gr-day:focus-visible, .gr-ev-list:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.gr-ev { position: relative; grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 18px 40px; min-width: 0; padding: 22px 26px; border: 1px solid oklch(0.68 0.19 290 / 0.4); border-radius: 22px; background: linear-gradient(100deg, var(--es-lilac-2), var(--es-lilac)); }
-.gr-photo-on + .gr-home .gr-ev { background-image: linear-gradient(100deg, var(--es-lilac-2), var(--es-lilac)), linear-gradient(color-mix(in oklab, var(--bg) 70%, transparent) 0 0); }
-@media (hover: hover) { .gr-ev:has(> .gr-hit:hover) { border-color: var(--accent); } }
+.gr-ev { position: relative; grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 18px 40px; min-width: 0; padding: 22px 26px; border: 1px solid oklch(0.66 0.15 240 / 0.45); border-radius: 22px; --ev-1: oklch(0.66 0.15 240 / 0.3); --ev-2: oklch(0.66 0.15 240 / 0.15); background: linear-gradient(100deg, var(--ev-1), var(--ev-2)); }
+.gr-photo-on + .gr-home .gr-ev { background-image: linear-gradient(100deg, var(--ev-1), var(--ev-2)), linear-gradient(color-mix(in oklab, var(--bg) 70%, transparent) 0 0); }
+@media (hover: hover) { .gr-ev:has(> .gr-hit:hover) { border-color: oklch(0.66 0.15 240); } }
 .gr-ev p { margin: 0; }
 .gr-ev-main { flex: 1; min-width: 0; }
 .gr-ev-counts { display: flex; flex-wrap: wrap; gap: 4px 26px; font-size: 17px; font-weight: 600; }
 .gr-ev-counts strong { font: 700 30px/1 "Space Grotesk", sans-serif; letter-spacing: -0.02em; }
 .gr-ev-next { display: flex; align-items: center; gap: 18px; margin-top: 20px; }
 .gr-ev-next > div { flex: 1; min-width: 0; }
-.gr-ev-next > div small { display: block; margin-bottom: 3px; font-size: 13.5px; font-weight: 600; color: var(--accent-text); }
+.gr-ev-next > div small { display: block; margin-bottom: 3px; font-size: 13.5px; font-weight: 600; color: oklch(var(--tag-l) 0.12 240); }
 .gr-ev-next b { display: block; font: 700 25px/1.18 "Space Grotesk", sans-serif; color: var(--text); white-space: nowrap; overflow-wrap: anywhere; }
 .gr-ev-next b.town { color: var(--text-dim); }
 /* La data, com un full de calendari: el mes a la tira de dalt, amb el color del que és. */
@@ -8984,7 +8987,7 @@ html:has(.gr-photo) { overflow-anchor: none; }
 .gr-page small { padding: 2px 0 5px; font-size: 10.5px; line-height: 1.2; color: var(--text-dim); }
 .gr-ev-none { font: 700 20px/1.3 "Space Grotesk", sans-serif; }
 .gr-ev-title { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
-.gr-ev-title .gr-ic { --hue: 290; width: 46px; height: 46px; border-radius: 14px; }
+.gr-ev-title .gr-ic { --hue: 240; width: 46px; height: 46px; border-radius: 14px; }
 .gr-ev h2 { margin: 0; font: 700 34px/1.1 "Space Grotesk", sans-serif; letter-spacing: -0.02em; text-wrap: balance; }
 .gr-weeks { flex: none; width: 308px; }
 .gr-weeks h3 { margin: 0 0 6px 8px; font: 600 15px/1.3 "Space Grotesk", sans-serif; color: var(--text-dim); }
