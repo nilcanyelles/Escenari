@@ -94,3 +94,12 @@ test("cada bombolla porta a una part que existeix al formulari", () => {
   const html = draw(ALL, {});
   for (const [, at] of html.matchAll(/href="#([^"]+)"/g)) assert.ok(FORM_PARTS[at], at);
 });
+
+test("els apartats buits van tots junts al final, i en omplir-se tornen al seu ordre", () => {
+  const order = (html) => [...html.matchAll(/<h2>.*?<\/svg>([^<]+)|class="es-fill[^>]*>.*?<\/svg>([^<]+)|aria-label="(Setlist)"/g)].map((m) => m[1] || m[2] && "+" + m[2] || m[3]);
+  const sheet = (more) => ({ routeSheet: { ...DEFAULTS, ...more } }), contacts = [{ role: "So", name: "Persona inventada", phone: "" }];
+  const some = order(draw(ALL, { ...sheet({ llocNotes: "Nota" }), canAnnounce: "no" }, { setlist: SET }));
+  assert.deepEqual(some, ["Anunci i entrada", "Setlist", "Detalls", "+Afegeix els horaris", "+Afegeix contactes", "+Afegeix hospitalitat", "+Tria el rider", "+Afegeix els detalls tècnics"]);
+  const more = order(draw(ALL, { ...sheet({ llocNotes: "Nota", contacts }), canAnnounce: "no" }, { setlist: SET }));
+  assert.deepEqual(more.slice(0, 4), ["Contactes", "Anunci i entrada", "Setlist", "Detalls"]);
+});

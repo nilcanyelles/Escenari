@@ -90,8 +90,10 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
   // Buida, una sola bombolla com les altres; els botons per afegir-hi més surten quan ja hi ha alguna cosa.
   const canAdd = !saved && canEditPart(can, "ruta/hospitalitat");
 
-  // Els primers, sempre al mateix lloc, encara que siguin per omplir.
-  const first = [
+  // Tots els apartats, en el seu ordre.
+  const blocks = [
+    !moments.length && fill("Afegeix els horaris", "ruta/horaris"),
+
     gig && (gig.name || gig.address) && <Box key="lloc" icon="pin" title="Lloc" pencil={pencil("info/lloc", "el lloc")}><PlaceRow place={gig} /></Box>,
 
     info.contacts.length ? (
@@ -119,8 +121,7 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
         </div>}
       </Box>
     ) : bolo && fill("Afegeix hospitalitat", "ruta/hospitalitat"),
-  ].filter(Boolean);
-  const blocks = [
+
     info.announce || info.ticket ? (
       <Box key="anunci" icon="megaphone" title="Anunci i entrada" pencil={pencil("info/anunci", "l'anunci i l'entrada")}>
         <div className={info.announce && info.ticket ? "es-two" : "es-stack"}>
@@ -158,15 +159,16 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
     data.shareLink && <Regidor key="regidor" ctx={ctx} />,
   ].filter(Boolean);
 
-  // De la resta, els que tenen contingut, primer; els accessos per omplir els buits, tots plegats al final.
+  // Els que tenen contingut, primer; els accessos per omplir els buits, tots plegats al final.
+  // Quan un s'omple, torna sol al lloc que li toca.
   const isFill = (b: ReactNode) => (b as { props?: { className?: string } }).props?.className?.startsWith("es-fill");
   const full = blocks.filter((b) => !isFill(b)), empty = blocks.filter(isFill);
-  const hours = moments.length ? <Hours ctx={ctx} /> : fill("Afegeix els horaris", "ruta/horaris");
-  if (!hours && !blocks.length && !first.length) return <p className="es-note">Encara no hi ha cap informació.</p>;
+  const hours = moments.length ? <Hours ctx={ctx} /> : null;
+  if (!hours && !blocks.length) return <p className="es-note">Encara no hi ha cap informació.</p>;
   return (<>
     <div className={hours ? "es-cols info" : ""}>
       {hours}
-      <div className="es-masonry">{first}{full}{empty.length > 0 && <div className="es-stack">{empty}</div>}</div>
+      <div className="es-masonry">{full}{empty.length > 0 && <div className="es-stack">{empty}</div>}</div>
     </div>
     {adding && <adding.View ctx={ctx} what={adding.what} onClose={() => setAdding(null)} />}
     {songs.editor}
