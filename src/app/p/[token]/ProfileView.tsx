@@ -166,8 +166,10 @@ export default function ProfileView({ data, isOwner, isManager, today, navApp = 
   const upcoming = data.concerts.filter((c) => c.kind === "bolo" && !isConcertOver(c.date, c.time));
   // "Assajos fets": comptats a part dels bolos, no sumats al mateix total,
   // i només els que aquesta persona en concret va confirmar.
-  const rehearsalsDone = data.concerts.filter((c) => c.kind === "assaig" && c.answer === "yes" && isConcertOver(c.date, c.time)).length;
+  const rehearsalsDone = Object.values(data.counts).reduce((n, c) => n + c.rehearsals, 0);
   const rehearsalsUpcoming = data.concerts.filter((c) => c.kind === "assaig" && !isConcertOver(c.date, c.time)).length;
+  // Els que venen no se li envien a qui només té l'enllaç: no se n'ensenya cap xifra.
+  const seesUpcoming = isOwner || isManager;
   const canEditInfo = isOwner || (isManager && !data.clerkUserId);
   // El panell de permisos (a la columna dreta, sota Grups) només el veu el
   // gestor.
@@ -189,16 +191,8 @@ export default function ProfileView({ data, isOwner, isManager, today, navApp = 
     // Bolos i assajos fets/a la vista d'aquest grup en concret (mateix
     // criteri que la pestanya Esdeveniments: isConcertOver, no l'assistència).
     return Array.from(byBandId.values()).map((g) => {
-      const bandConcerts = data.concerts.filter((c) => c.bandId === g.bandId);
-      const bandBolos = bandConcerts.filter((c) => c.kind === "bolo");
-      const bandAssaigs = bandConcerts.filter((c) => c.kind === "assaig");
-      return {
-        ...g,
-        doneCount: bandBolos.filter((c) => c.answer === "yes" && isConcertOver(c.date, c.time)).length,
-        upcomingCount: bandBolos.filter((c) => !isConcertOver(c.date, c.time)).length,
-        doneRehearsalCount: bandAssaigs.filter((c) => c.answer === "yes" && isConcertOver(c.date, c.time)).length,
-        upcomingRehearsalCount: bandAssaigs.filter((c) => !isConcertOver(c.date, c.time)).length,
-      };
+      const n = data.counts[g.bandId];
+      return { ...g, doneCount: n?.done || 0, upcomingCount: n?.upcoming || 0, doneRehearsalCount: n?.rehearsals || 0, upcomingRehearsalCount: n?.rehearsalsUpcoming || 0 };
     });
   })();
 
@@ -314,7 +308,7 @@ export default function ProfileView({ data, isOwner, isManager, today, navApp = 
           <div className="pv-stats">
             <div className="pv-stat"><span className="pv-stat-n">{data.totalConcerts}</span><span>concerts fets</span></div>
             <div className="pv-stat"><span className="pv-stat-n">{rehearsalsDone}</span><span>assajos fets</span></div>
-            <div className="pv-stat"><span className="pv-stat-n">{upcoming.length}</span><span>a la vista</span></div>
+            {seesUpcoming && <div className="pv-stat"><span className="pv-stat-n">{upcoming.length}</span><span>a la vista</span></div>}
             {data.since && <div className="pv-stat"><span className="pv-stat-n">{data.since}</span><span>en actiu des de</span></div>}
           </div>
 
@@ -346,8 +340,8 @@ export default function ProfileView({ data, isOwner, isManager, today, navApp = 
                       <div className="pv-band-role">{g.roleText}</div>
                     </div>
                     <div className="pv-band-counts">
-                      <span><strong>{g.doneCount}</strong> concerts fets · <strong>{g.upcomingCount}</strong> a la vista</span>
-                      <span><strong>{g.doneRehearsalCount}</strong> assajos fets · <strong>{g.upcomingRehearsalCount}</strong> a la vista</span>
+                      <span><strong>{g.doneCount}</strong> concerts fets{seesUpcoming && <> · <strong>{g.upcomingCount}</strong> a la vista</>}</span>
+                      <span><strong>{g.doneRehearsalCount}</strong> assajos fets{seesUpcoming && <> · <strong>{g.upcomingRehearsalCount}</strong> a la vista</>}</span>
                     </div>
                   </>
                 );
@@ -425,8 +419,8 @@ export default function ProfileView({ data, isOwner, isManager, today, navApp = 
             </div>
             {groupEntries.length > 0 && (
               <div className="pv-bands-total">
-                <span><strong>{totalConcertsAllBands}</strong> concerts fets · <strong>{upcoming.length}</strong> a la vista</span>
-                <span><strong>{totalRehearsalsAllBands}</strong> assajos fets · <strong>{rehearsalsUpcoming}</strong> a la vista</span>
+                <span><strong>{totalConcertsAllBands}</strong> concerts fets{seesUpcoming && <> · <strong>{upcoming.length}</strong> a la vista</>}</span>
+                <span><strong>{totalRehearsalsAllBands}</strong> assajos fets{seesUpcoming && <> · <strong>{rehearsalsUpcoming}</strong> a la vista</>}</span>
               </div>
             )}
           </div>
