@@ -7308,6 +7308,20 @@ button.ga-cover-hint { border: none; cursor: pointer; font-family: inherit; }
 .trip-seat-count { display: inline; color: var(--text-muted); font-variant-numeric: tabular-nums; font-size: 12.5px; }
 
 /* Detalls: apartat extra i opcional al final del full de ruta. */
+/* Un text llarg: al formulari s'hi veu sencer; en tocar-lo, s'escriu a tota la pàgina (FullPageText). */
+.fpt-field { display: flex; align-items: flex-start; gap: 10px; width: 100%; min-height: 88px; height: auto; text-align: left; cursor: pointer; }
+.fpt-field > span { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14.5px; line-height: 1.5; }
+.fpt-field.empty > span, .fpt-field > .ico { color: var(--text-faint); }
+.fpt-field > .ico { flex: none; margin-top: 3px; }
+.fpt.modal-overlay { z-index: 200; inset: auto 0 auto 0; top: var(--me-y, 0); height: var(--me-h, 100dvh); flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; padding: 0; background: var(--bg); overflow: hidden; }
+.fpt > * { width: 100%; max-width: 860px; margin-inline: auto; box-sizing: border-box; }
+.fpt header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: calc(10px + env(safe-area-inset-top)) 12px 10px 18px; border-bottom: 1px solid var(--border-soft); }
+.fpt h2 { margin: 0; font: 700 18px/1.2 "Space Grotesk", sans-serif; }
+.fpt-done { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 18px 0 14px; border: 0; border-radius: 14px; background: oklch(0.72 0.16 290 / 0.2); color: var(--accent-text); font: 600 15px 'Inter', sans-serif; cursor: pointer; }
+.fpt-done:hover { background: oklch(0.72 0.16 290 / 0.3); } .fpt-done:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fpt textarea { flex: 1; min-height: 0; padding: 16px 18px calc(24px + env(safe-area-inset-bottom)); border: 0; border-radius: 0; outline: 0; resize: none; background: none; color: var(--text); font: 400 17px/1.6 'Inter', sans-serif; overscroll-behavior: contain; }
+.fpt textarea::placeholder { color: var(--text-faint); }
+:root:has(.fpt) #lm-feedback-root { display: none; }
 .rs-notes { resize: vertical; min-height: 72px; font: inherit; font-size: 14px; color: var(--text); }
 .pf-notes { margin-top: 22px; display: flex; flex-direction: column; gap: 8px; }
 .pf-notes-title { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }

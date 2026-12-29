@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { deleteFileAction, lookupSongAction, saveSongAction, uploadSongCoverAction } from "@/app/(app)/grup/songs-actions";
 import PerformView from "@/app/escenari-mode/[setlistId]/PerformView";
@@ -12,6 +12,7 @@ import { useNotice } from "@/components/Notice";
 import SaveChangesDialog from "@/components/SaveChangesDialog";
 import StorageManagerModal from "@/components/StorageManagerModal";
 import { useMedia } from "@/components/usePhone";
+import { useVisibleHeight } from "@/components/useVisibleHeight";
 import { useLeaveQuestion } from "@/lib/leave-question";
 import { toPerformSong } from "@/lib/perform-song";
 import { ALL_VOICES, BACKING_TRACK, addInstrument, dropInstrument, filesByInstrument, filesToRename, moveFiles, restoreInstrument, strayInstruments, type InstrumentChange } from "@/lib/song-instruments";
@@ -30,26 +31,6 @@ type Tab = "data" | "scores" | "lyrics" | "audios";
 const TABS: [Tab, IconName, string][] = [["data", "info", "Dades"], ["scores", "score", "Partitures"], ["lyrics", "lyrics", "Lletra"], ["audios", "headphones", "Àudios"]];
 const SCORE_ACCEPT = ".pdf,.jpg,.jpeg,.png,.docx,.txt", AUDIO_ACCEPT = ".mp3,.m4a,.wav,.ogg,.aac,.mp4";
 const isTrack = (f: SongFile) => f.mime.startsWith("audio") || normalize(f.instrument) === normalize(BACKING_TRACK);
-
-// La pàgina fa l'alçada que es veu de debò: amb el teclat del mòbil obert, el que és a baix
-// de tot (els acords) queda just a sobre del teclat.
-function useVisibleHeight() {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const vv = window.visualViewport, el = ref.current;
-    if (!vv || !el) return;
-    const fit = () => {
-      if (vv.scale > 1.01) return;
-      el.style.setProperty("--me-h", `${vv.height}px`);
-      el.style.setProperty("--me-y", `${vv.offsetTop}px`);
-    };
-    fit();
-    vv.addEventListener("resize", fit);
-    vv.addEventListener("scroll", fit);
-    return () => { vv.removeEventListener("resize", fit); vv.removeEventListener("scroll", fit); };
-  }, []);
-  return ref;
-}
 
 // El creador de cançons: Dades, Partitures, Lletra i Àudios, una pestanya cada cop. Els canvis
 // es desen amb «Desa»; els fitxers que es pugen, de seguida.

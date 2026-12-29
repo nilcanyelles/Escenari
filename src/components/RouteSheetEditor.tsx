@@ -2,6 +2,7 @@
 
 import ParamList from "@/components/ParamList";
 import { FoldBar } from "@/components/FoldTitle";
+import FullPageText from "@/components/FullPageText";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Concert, Vehicle, Contact } from "@/lib/types";
@@ -389,7 +390,7 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
         <section className="cd-fsec">
           <FoldBar title="Detalls" icon={<SectionIcon title="Detalls" />} />
           <div className="cd-fbox">
-            <LlocNotesField value={rsf.llocNotes || ""} onChange={(v) => setRsf((r) => ({ ...r, llocNotes: v }))} />
+            <FullPageText title="Detalls" placeholder="Qualsevol altra cosa a tenir en compte" value={rsf.llocNotes || ""} onChange={(v) => setRsf((r) => ({ ...r, llocNotes: v }))} />
           </div>
         </section>
         {removeDialog}
