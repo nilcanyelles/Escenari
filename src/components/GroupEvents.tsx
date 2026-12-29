@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Icon from "@/components/Icon";
@@ -9,6 +9,7 @@ import { openEvent } from "@/lib/event-preview";
 import { KINDS, eventHead, eventPlaces, eventTitle, kindOfEvent, townOf } from "@/lib/event-screen";
 import { MONTH_ABBR, MONTH_FULL, WEEKDAY_FULL, addDays, daysBetween, formatDateHead, isConcertOver } from "@/lib/format";
 import { liveGig, pickLive, type LiveTrips } from "@/lib/now-playing";
+import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
 import { normalize } from "@/lib/text";
 import type { Concert } from "@/lib/types";
 
@@ -86,6 +87,23 @@ const nextWord = (date: string, today: string) => { const n = daysBetween(today,
 
 // El primer que ve: la data en un full de calendari i, en gran, com es diu i a quina població.
 function NextUp({ event: c, today }: { event: Concert; today: string }) {
+  const lines = useRef<HTMLDivElement>(null);
+  // El nom i la població, sencers i en una sola línia cadascun: si són llargs, amb la lletra més petita.
+  useIsomorphicLayoutEffect(() => {
+    const box = lines.current!;
+    const fit = () => box.querySelectorAll("b").forEach((b) => {
+      b.style.fontSize = "";
+      b.style.whiteSpace = "";
+      const full = parseFloat(getComputedStyle(b).fontSize), size = Math.floor(full * Math.min(1, box.clientWidth / b.scrollWidth) * 10) / 10;
+      if (size < full) b.style.fontSize = Math.max(12, size) + "px";
+      if (size < 12) b.style.whiteSpace = "normal"; // tan llarg que ni així hi cap: no es talla mai
+    });
+    fit();
+    document.fonts?.ready.then(() => { if (box.isConnected) fit(); });
+    const ro = new ResizeObserver(fit);
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [c.festaEntitat, c.city]);
   const [y, m, d] = c.date.split("-").map(Number), k = KINDS[kindOfEvent(c)], town = townOf(c.city), own = (c.festaEntitat || "").trim();
   const name = own || (town && kindOfEvent(c) === "bolo" ? "" : k.label);
   return (
@@ -93,7 +111,7 @@ function NextUp({ event: c, today }: { event: Concert; today: string }) {
       <time className="gr-page" dateTime={c.date} aria-label={formatDateHead(c.date)} style={{ "--k": k.color } as CSSProperties}>
         <i>{MONTH_ABBR[m - 1]}</i><strong>{d}</strong><small>{WEEKDAY_FULL[new Date(y, m - 1, d).getDay()]}</small>
       </time>
-      <div>
+      <div ref={lines}>
         <small>{nextWord(c.date, today)}</small>
         {name && <b>{name}</b>}
         {town && normalize(town) !== normalize(name) && <b className={name ? "town" : undefined}>{town}</b>}
