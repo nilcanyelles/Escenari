@@ -36,8 +36,16 @@ test("el text de Detalls es veu sencer al formulari i s'obre amb un botó", () =
 });
 
 test("el primer que ve: nom, població i data, sense el lloc ni l'hora", () => {
-  const text = (c) => html("2026-12-29", [{ ...ev("a", "2027-01-02"), ...c }]).match(/gr-ev-next">(.*?)<div class="gr-weeks"/)[1].replace(/<[^>]+>/g, "|").replace(/\|+/g, "|");
-  assert.equal(text({ festaEntitat: "Festa Major" }), "|gen|2|Dissabte|D&#x27;aquí a 4 dies|Festa Major|Girona|");
-  assert.equal(text({}), "|gen|2|Dissabte|D&#x27;aquí a 4 dies|Girona|");
-  assert.equal(text({ kind: "assaig", city: "" }), "|gen|2|Dissabte|D&#x27;aquí a 4 dies|Assaig|");
+  const text = (c) => html("2026-12-29", [{ ...ev("a", "2027-01-02"), ...c }]).match(/gr-ev-next"[^>]*>(.*?)<div class="gr-weeks"/)[1].replace(/<[^>]+>/g, "|").replace(/\|+/g, "|");
+  assert.equal(text({ festaEntitat: "Festa Major" }), "|2 gen 2027|D&#x27;aquí a 4 dies|Festa Major|Girona|");
+  assert.equal(text({}), "|2 gen 2027|D&#x27;aquí a 4 dies|Girona|");
+  assert.equal(text({ kind: "assaig", city: "" }), "|2 gen 2027|D&#x27;aquí a 4 dies|Assaig|");
+});
+
+test("de costat, els tres primers que venen, per ordre i sense cancel·lats ni passats; cadascun obre el seu", () => {
+  const list = [ev("e", "2027-02-01"), ev("b", "2027-01-05", "assaig"), ev("x", "2027-01-03", "bolo", "cancel·lat"), ev("a", "2027-01-02"), ev("p", "2026-01-02"), ev("c", "2027-01-30", "reunio")];
+  const opens = (l) => [...html("2026-12-29", l).matchAll(/<a [^>]*class="gr-ev-next"[^>]*>/g)].map((m) => m[0].match(/href="([^"]*)"/)[1]);
+  assert.deepEqual(opens(list), ["/concerts/a", "/concerts/b", "/concerts/c"]);
+  assert.deepEqual(opens(list.slice(0, 1)), ["/concerts/e"]);
+  assert.deepEqual(opens([]), []);
 });

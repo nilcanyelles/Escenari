@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Icon from "@/components/Icon";
 import NowCard, { useNow } from "@/components/event/NowCard";
 import { openEvent } from "@/lib/event-preview";
 import { KINDS, eventHead, eventPlaces, eventTitle, kindOfEvent, townOf } from "@/lib/event-screen";
-import { MONTH_ABBR, MONTH_FULL, WEEKDAY_FULL, addDays, daysBetween, formatDateHead, isConcertOver } from "@/lib/format";
+import { MONTH_ABBR, MONTH_FULL, WEEKDAY_FULL, addDays, daysBetween, isConcertOver } from "@/lib/format";
 import { liveGig, pickLive, type LiveTrips } from "@/lib/now-playing";
 import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
 import { normalize } from "@/lib/text";
@@ -66,16 +66,16 @@ export default function GroupEvents({ concerts, trips, me, navApp, today, base, 
   const active = concerts.filter((c) => c.status !== "cancel·lat");
   const coming = active.filter((c) => !isConcertOver(c.date, c.time)).sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
   const counts = Object.keys(KINDS).map((k) => [k, coming.filter((c) => kindOfEvent(c) === k).length] as const).filter(([, n]) => n > 0);
-  const next = coming[0], days: Record<string, Concert[]> = {};
+  const next = coming.slice(0, 3), days: Record<string, Concert[]> = {};
   active.forEach((c) => (days[c.date] ||= []).push(c));
   return (
     <section className="gr-ev" aria-label="Propers esdeveniments">
-      <Link href={list} className="gr-hit" aria-label={next ? "Obre Esdeveniments" : "No hi ha esdeveniments propers. Obre Esdeveniments"} data-help="grup-esdeveniments" />
+      <Link href={list} className="gr-hit" aria-label={next.length ? "Obre Esdeveniments" : "No hi ha esdeveniments propers. Obre Esdeveniments"} data-help="grup-esdeveniments" />
       <div className="gr-ev-main">
         <div className="gr-ev-title"><span className="gr-ic"><Icon name="calendar" size={24} /></span><h2>Propers esdeveniments</h2></div>
-        {next ? (<>
+        {next.length ? (<>
           <p className="gr-ev-counts">{counts.map(([k, n]) => <span key={k} style={{ color: KINDS[k].color }}><strong>{n}</strong> {COUNT[k][n === 1 ? 0 : 1]}</span>)}</p>
-          <NextUp event={next} today={today} />
+          <div className="gr-ev-row">{next.map((c) => <NextUp key={c.id} event={c} today={today} href={`${list}/${c.id}`} />)}</div>
         </>) : <p className="gr-ev-none">Encara no n'hi ha cap</p>}
       </div>
       <FiveWeeks today={today} days={days} href={list} />
@@ -85,9 +85,9 @@ export default function GroupEvents({ concerts, trips, me, navApp, today, base, 
 
 const nextWord = (date: string, today: string) => { const n = daysBetween(today, date); return n <= 0 ? "Avui" : n === 1 ? "Demà" : `D'aquí a ${n} dies`; };
 
-// El primer que ve: la data en un full de calendari i, en gran, com es diu i a quina població.
-function NextUp({ event: c, today }: { event: Concert; today: string }) {
-  const lines = useRef<HTMLDivElement>(null);
+// Un dels que venen (tres a l'ordinador, un al mòbil): la data curta i, en gran, com es diu i a quina població. Obre l'esdeveniment.
+function NextUp({ event: c, today, href }: { event: Concert; today: string; href: string }) {
+  const router = useRouter(), lines = useRef<HTMLDivElement>(null);
   // El nom i la població, sencers i en una sola línia cadascun: si són llargs, amb la lletra més petita.
   useIsomorphicLayoutEffect(() => {
     const box = lines.current!;
@@ -107,16 +107,13 @@ function NextUp({ event: c, today }: { event: Concert; today: string }) {
   const [y, m, d] = c.date.split("-").map(Number), k = KINDS[kindOfEvent(c)], town = townOf(c.city), own = (c.festaEntitat || "").trim();
   const name = own || (town && kindOfEvent(c) === "bolo" ? "" : k.label);
   return (
-    <div className="gr-ev-next">
-      <time className="gr-page" dateTime={c.date} aria-label={formatDateHead(c.date)} style={{ "--k": k.color } as CSSProperties}>
-        <i>{MONTH_ABBR[m - 1]}</i><strong>{d}</strong><small>{WEEKDAY_FULL[new Date(y, m - 1, d).getDay()]}</small>
-      </time>
+    <Link href={href} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); openEvent(router, href, c); }} className="gr-ev-next">
+      <p><time dateTime={c.date} style={{ color: k.color }}>{d} {MONTH_ABBR[m - 1]} {y}</time><small>{nextWord(c.date, today)}</small></p>
       <div ref={lines}>
-        <small>{nextWord(c.date, today)}</small>
         {name && <b>{name}</b>}
         {town && normalize(town) !== normalize(name) && <b className={name ? "town" : undefined}>{town}</b>}
       </div>
-    </div>
+    </Link>
   );
 }
 const nameOf = (c: Concert) => { const { title, where } = eventTitle(c); return title === where || !where ? title : `${title} · ${where}`; };
