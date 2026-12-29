@@ -93,7 +93,7 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
 
   // Els primers, sempre al mateix lloc, encara que siguin per omplir.
   const first = [
-    gig && (gig.name || gig.address) && <Box key="lloc" icon="pin" title="Lloc" pencil={pencil("info/general", "el lloc")}><PlaceRow place={gig} /></Box>,
+    gig && (gig.name || gig.address) && <Box key="lloc" icon="pin" title="Lloc" pencil={pencil("info/lloc", "el lloc")}><PlaceRow place={gig} /></Box>,
 
     info.contacts.length ? (
       <Box key="contactes" icon="phone" title="Contactes" pencil={pencil("ruta/contactes", "els contactes")}>
@@ -123,13 +123,13 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
   ].filter(Boolean);
   const blocks = [
     info.announce || info.ticket ? (
-      <Box key="anunci" icon="megaphone" title="Anunci i entrada" pencil={pencil("info/general", "l'anunci i l'entrada")}>
+      <Box key="anunci" icon="megaphone" title="Anunci i entrada" pencil={pencil("info/anunci", "l'anunci i l'entrada")}>
         <div className={info.announce && info.ticket ? "es-two" : "es-stack"}>
           {info.announce && <div className={"es-tile" + (info.announce.ok ? " ok" : "")}><Icon name={info.announce.ok ? "megaphone" : "lock"} size={21} /><b>{info.announce.text}</b>{info.announce.sub && <small>{info.announce.sub}</small>}</div>}
           {info.ticket && <div className="es-tile"><Icon name="ticket" size={21} /><b>{info.ticket === "gratuit" ? "Entrada gratuïta" : "Entrada de pagament"}</b></div>}
         </div>
       </Box>
-    ) : bolo && fill("Afegeix si es pot anunciar i l'entrada", "info/general"),
+    ) : bolo && fill("Afegeix si es pot anunciar i l'entrada", "info/anunci"),
 
     data.riders.length ? (
       <Box key="riders" icon="file" title={data.riders.length > 1 ? "Riders" : "Rider"} pencil={pencil("info/riders", data.riders.length > 1 ? "els riders" : "el rider")}>

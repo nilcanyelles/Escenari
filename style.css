@@ -8017,6 +8017,9 @@ button.te-place:hover b { color: var(--accent-text); }
 .cd-tab-badge.done { color: oklch(0.74 0.2 310); font-weight: 700; }
 
 .cd-fsec { display: flex; flex-direction: column; gap: 10px; min-width: 0; scroll-margin-top: calc(18px + env(safe-area-inset-top)); }
+/* On s'acaba d'arribar amb un «Afegeix…» o un llapis (lib/show-part.ts): un lila clar que s'esvaeix. */
+.part-here { border-radius: 12px; animation: partHere 1.8s ease-out; }
+@keyframes partHere { 0%, 35% { background: oklch(0.72 0.16 290 / 0.24); box-shadow: 0 0 0 8px oklch(0.72 0.16 290 / 0.24); } 100% { background: oklch(0.72 0.16 290 / 0); box-shadow: 0 0 0 8px oklch(0.72 0.16 290 / 0); } }
 .cd-fsec-title { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-faint); }
 .cd-fbox { background: var(--bg-panel); border: 1px solid oklch(1 0 0 / 0.09); border-radius: 12px; padding: 18px 20px; }
 .cd-fgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 16px; align-items: start; }
