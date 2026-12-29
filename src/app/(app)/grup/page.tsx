@@ -95,6 +95,7 @@ export default async function GrupPage({ searchParams }: { searchParams: Promise
         socialPrev={socialPrev}
         agencyOwner={profile.agencyOwner}
         myName={me}
+        myFullName={profile.name}
         liveTrips={liveTrips}
         navApp={profile.navApp}
         day={today()}

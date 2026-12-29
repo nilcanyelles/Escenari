@@ -1,0 +1,182 @@
+// La configuració del grup: sortir-ne, qui l'administra, el que es desa i què en
+// surt als bolos nous (tot amb gent i grups inventats).
+import test, { before, beforeEach, after } from "node:test";
+import assert from "node:assert/strict";
+import { actAs, freshDb, load } from "./support/app.mjs";
+
+const { leaveBandAction } = await load("app/(artist)/actions.ts");
+const { removeBandPersonAction, moveMemberToBackupsAction, saveDefaultRouteSheetSectionAction, setMemberPermAction } = await load("app/(app)/grup/actions.ts");
+const { bandContentsAction, saveBandAboutAction, saveBandPctAction, saveBandRateAction } = await load("app/(app)/grup/settings-actions.ts");
+const { repeatConcertAction, saveConcertAction } = await load("app/(app)/concerts/actions.ts");
+const { ensureManagerCrew } = await load("lib/person-profile.ts");
+const { normalizeRouteSheet } = await load("lib/route-sheet.ts");
+const { getArtistBandsFull } = await load("lib/artist-data.ts");
+const { getBands } = await load("lib/data.ts");
+const { lossOf } = await load("components/GroupSettings.tsx");
+
+let db;
+const P = (name, perms) => ({ name, role: "Veu", instruments: ["Veu"], ...(perms ? { perms } : {}) });
+const band = async (id) => (await db.query("select * from bands where id=$1", [id])).rows[0];
+const names = (list) => list.map((p) => p.name);
+const link = (id, user, name) => db.query("insert into band_members (band_id, clerk_user_id, member_name) values ($1, $2, $3)", [id, user, name]);
+const setTeam = (id, members, crew = []) => db.query("update bands set members=$1, crew=$2 where id=$3", [JSON.stringify(members), JSON.stringify(crew), id]);
+
+before(async () => {
+  db = await freshDb();
+  await db.query("insert into workspaces (id, name, plan) values ('ws', 'Agència de prova', 'grup'), ('sol', 'Sense agència', 'grup')");
+});
+after(() => db.close());
+beforeEach(async () => {
+  for (const t of ["concerts", "band_members", "bands", "person_profiles", "profiles"]) await db.query(`delete from ${t}`);
+  await db.query("insert into bands (id, name, workspace_id, join_code, rate, members, crew) values ('ag', 'Alfa', 'ws', 'A', 500, '[]', '[]'), ('propi', 'Beta', 'sol', 'B', 0, '[]', '[]')");
+  const profile = (id, name, role, ws, owner = false, sees = true, ids = []) => db.query(
+    "insert into profiles (clerk_user_id, email, role, name, username, workspace_id, agency_owner, view_all_groups, assigned_band_ids) values ($1, $1 || '@prova.test', $3, $2, $1, $4, $5, $6, $7)",
+    [id, name, role, ws, owner, sees, JSON.stringify(ids)]);
+  await profile("gestora", "Gemma Prova", "manager", "ws", true);
+  await profile("ajudant", "Aran Prova", "manager", "ws", false, false, []);
+  await profile("ana", "Ana Prova", "artist", null);
+  await profile("biel", "Biel Prova", "artist", null);
+});
+
+test("l'únic admin no pot sortir del grup; quan n'hi ha un altre amb compte, sí", async () => {
+  await setTeam("propi", [P("Ana Prova", { admin: true }), P("Biel Prova"), P("Sense Compte", { admin: true })]);
+  await link("propi", "ana", "Ana Prova"); await link("propi", "biel", "Biel Prova");
+  actAs("ana");
+  const no = await leaveBandAction("propi");
+  assert.equal(no.ok, false);
+  assert.match(no.error, /únic admin/);
+  assert.equal((await band("propi")).members.length, 3);
+  assert.equal((await db.query("select 1 from band_members where clerk_user_id='ana'")).rows.length, 1);
+  await setMemberPermAction("propi", "Biel Prova", "admin", true);
+  assert.deepEqual(await leaveBandAction("propi"), { ok: true, stillManages: false });
+  assert.deepEqual(names((await band("propi")).members), ["Biel Prova", "Sense Compte"]);
+  actAs("biel");
+  assert.equal((await leaveBandAction("propi")).ok, false);
+});
+
+test("qui no és admin surt sempre, i qui no és del grup no hi pot fer res", async () => {
+  await setTeam("propi", [P("Ana Prova", { admin: true }), P("Biel Prova")], [{ name: "Biel Prova", role: "So" }]);
+  await link("propi", "ana", "Ana Prova"); await link("propi", "biel", "Biel Prova");
+  actAs("biel");
+  assert.equal((await leaveBandAction("propi")).ok, true);
+  const b = await band("propi"); // era músic i crew: surt de tots dos llocs
+  assert.deepEqual([names(b.members), names(b.crew)], [["Ana Prova"], []]);
+  assert.equal((await leaveBandAction("propi")).ok, false);
+  assert.equal((await leaveBandAction("ag")).ok, false);
+  assert.equal((await leaveBandAction("no-hi-es")).ok, false);
+});
+
+test("un admin d'un grup amb agència pot sortir: el grup continua tenint qui el porta", async () => {
+  await setTeam("ag", [P("Ana Prova", { admin: true })]);
+  await link("ag", "ana", "Ana Prova");
+  actAs("ana");
+  assert.equal((await leaveBandAction("ag")).ok, true);
+  // Un gestor que no veu aquest grup no compta.
+  await setTeam("ag", [P("Ana Prova", { admin: true })]);
+  await link("ag", "ana", "Ana Prova");
+  await db.query("delete from profiles where clerk_user_id='gestora'");
+  assert.equal((await leaveBandAction("ag")).ok, false);
+  await db.query(`update profiles set assigned_band_ids='["ag"]' where clerk_user_id='ajudant'`);
+  assert.equal((await leaveBandAction("ag")).ok, true);
+});
+
+test("qui gestiona surt de l'equip, no s'hi torna a posar sol i continua gestionant", async () => {
+  await setTeam("ag", [P("Gemma Prova")], [{ name: "Gemma Prova", role: "Mànager" }]);
+  await link("ag", "gestora", "Gemma Prova");
+  actAs("gestora");
+  assert.deepEqual(await leaveBandAction("ag"), { ok: true, stillManages: true });
+  await ensureManagerCrew("ws", { clerkUserId: "gestora", name: "Gemma Prova", email: "" });
+  const b = await band("ag");
+  assert.deepEqual([b.members, b.crew], [[], []]);
+  assert.equal((await getBands("ws")).length, 1);
+  assert.equal((await saveBandRateAction("ag", 700)).ok, true);
+  // Sense el compte vinculat (només de mànager), també.
+  await setTeam("ag", [], [{ name: "Gemma Prova", role: "Mànager" }]);
+  assert.equal((await leaveBandAction("ag")).ok, true);
+  assert.equal((await leaveBandAction("ag")).ok, false);
+});
+
+test("treure l'últim admin tampoc es pot, ni passant-lo a suplent", async () => {
+  await setTeam("propi", [P("Ana Prova", { admin: true }), P("Biel Prova", { removeMembers: true })]);
+  await link("propi", "ana", "Ana Prova"); await link("propi", "biel", "Biel Prova");
+  actAs("biel");
+  assert.match((await removeBandPersonAction("propi", "member", "Ana Prova")).error, /únic admin/);
+  assert.match((await moveMemberToBackupsAction("propi", "Ana Prova")).error, /únic admin/);
+  assert.equal((await band("propi")).members.length, 2);
+  actAs("ana");
+  assert.equal((await removeBandPersonAction("propi", "member", "Biel Prova")).error, undefined);
+  assert.deepEqual(names((await band("propi")).members), ["Ana Prova"]);
+});
+
+test("cada dada la canvia qui ja podia: descripció i caixet, qui gestiona; la comissió, també un admin", async () => {
+  await setTeam("ag", [P("Ana Prova", { admin: true }), P("Biel Prova", { events: true })]);
+  await link("ag", "ana", "Ana Prova"); await link("ag", "biel", "Biel Prova");
+  actAs("ana");
+  assert.equal((await saveBandAboutAction("ag", { bio: "x", activeSince: "" })).ok, false);
+  assert.equal((await saveBandRateAction("ag", 1)).ok, false);
+  assert.equal((await saveBandPctAction("ag", 12.5)).ok, true);
+  actAs("biel");
+  for (const f of [() => saveBandAboutAction("ag", { bio: "x", activeSince: "" }), () => saveBandRateAction("ag", 1), () => saveBandPctAction("ag", 1), () => saveDefaultRouteSheetSectionAction("ag", "lloc", [])]) await assert.rejects(f);
+  assert.equal(await bandContentsAction("ag").catch(() => null), null);
+  assert.equal((await getArtistBandsFull("biel"))[0].agencyPct, undefined); // sense «Dades econòmiques» no hi arriba
+  assert.equal((await getArtistBandsFull("ana"))[0].agencyPct, 12.5);
+  actAs("gestora");
+  assert.equal((await saveBandAboutAction("ag", { bio: " Hola ", activeSince: "20" })).ok, false);
+  assert.equal((await saveBandAboutAction("ag", { bio: " Hola ", activeSince: "2015" })).ok, true);
+  for (const bad of [-1, 101, NaN]) assert.equal((await saveBandPctAction("ag", bad)).ok, false);
+  const b = await band("ag");
+  assert.deepEqual([b.bio, b.active_since, b.rate, b.agency_pct], ["Hola", "2015", 500, 12.5]);
+});
+
+const newGig = (extra = {}) => saveConcertAction({ bandId: "ag", bandName: "Alfa", date: "2031-05-01", time: "22:00", venue: "", city: "Olot", status: "confirmat", amount: 100, ...extra });
+const pctOf = async () => (await db.query("select agency_pct from concerts order by date, id")).rows.map((r) => r.agency_pct);
+
+test("els bolos nous surten amb la comissió del grup; els que ja hi ha, no canvien", async () => {
+  actAs("gestora");
+  const first = await newGig();
+  assert.deepEqual(await pctOf(), [20]);
+  await saveBandPctAction("ag", 15);
+  assert.deepEqual(await pctOf(), [20]);
+  await newGig({ date: "2031-05-02" });
+  assert.deepEqual(await pctOf(), [20, 15]);
+  await newGig({ id: first.id, city: "Berga" }); // desar-ne un d'abans no hi toca res
+  assert.deepEqual(await pctOf(), [20, 15]);
+  await repeatConcertAction(first.id, "setmanal", "2031-05-08");
+  assert.deepEqual(await pctOf(), [20, 15, 15]);
+});
+
+test("sense la migració 0081 tot continua igual, amb el 20 %", async () => {
+  await db.query("begin");
+  try {
+    await db.query("alter table bands drop column agency_pct");
+    actAs("gestora");
+    await newGig();
+    assert.deepEqual(await pctOf(), [20]);
+    assert.equal((await saveBandPctAction("ag", 10)).ok, false);
+    assert.equal((await getBands("ws"))[0].agencyPct, undefined);
+  } finally { await db.query("rollback"); }
+});
+
+test("els camps propis del grup: els que ha tret no tornen, i buidar-los torna als d'Escenari", async () => {
+  actAs("gestora");
+  await saveDefaultRouteSheetSectionAction("ag", "hospitalitat", [{ label: "Camerino", value: "" }, { label: "Barra", value: "" }]);
+  const def = (await getBands("ws"))[0].defaultRouteSheet;
+  const fresh = normalizeRouteSheet(null, {}, def);
+  assert.deepEqual(fresh.hospitalitat.map((x) => x.label), ["Camerino", "Barra"]);
+  assert.deepEqual(normalizeRouteSheet(fresh, {}, def).hospitalitat.map((x) => x.label), ["Camerino", "Barra"]);
+  await saveDefaultRouteSheetSectionAction("ag", "hospitalitat", []);
+  const back = normalizeRouteSheet(null, {}, (await getBands("ws"))[0].defaultRouteSheet);
+  assert.deepEqual(back.hospitalitat.map((x) => x.label), ["Dietes", "Catering", "Camerino", "Allotjament"]);
+});
+
+test("abans d'eliminar el grup es diu què es perdrà", async () => {
+  actAs("gestora");
+  await newGig(); await newGig({ date: "2031-05-03" });
+  await db.query("insert into songs (id, band_id, title) values ('s1', 'ag', 'Una')").catch(() => {});
+  const c = await bandContentsAction("ag");
+  assert.equal(c.events, 2);
+  assert.equal(await bandContentsAction("propi"), null); // d'una altra agència
+  assert.deepEqual(lossOf({ events: 2, invoices: 0, songs: 1, setlists: 0, riders: 3 }), ["2 esdeveniments", "1 cançó", "3 riders"]);
+  actAs("ajudant");
+  assert.equal(await bandContentsAction("ag"), null);
+});

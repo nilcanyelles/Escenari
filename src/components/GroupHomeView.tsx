@@ -9,8 +9,6 @@ import type { Rider, Setlist } from "@/lib/material-types";
 import type { Song } from "@/lib/songs";
 import { openBandPublicPageAction } from "@/app/g/actions";
 import { generateJoinCodeAction } from "@/app/(app)/grups/actions";
-import { leaveBandAction } from "@/app/(artist)/actions";
-import ConfirmDialog from "@/components/ConfirmDialog";
 import { memberPerms, groupTabs, DEFAULT_PERMS, ALL_PERMS, type GroupTab } from "@/lib/perms";
 import type { MemberPerms, Vehicle, SocialStats, Formation, Contact } from "@/lib/types";
 import type { ContactInteraction } from "@/lib/contacts-data";
@@ -20,7 +18,9 @@ import GroupEvents from "@/components/GroupEvents";
 import type { LiveTrips } from "@/lib/now-playing";
 import { GroupBar, GroupCards, GroupHero, type SectionCard, GROUP_TABS, SectionCards, type HomeTab } from "@/components/GroupHome";
 import { songDurationSecs, formatTotalDuration, isFileRider } from "@/lib/material-types";
-import GroupAppearanceModal from "@/components/GroupAppearanceModal";
+import GroupDetails from "@/components/GroupDetails";
+import GroupDefaults from "@/components/GroupDefaults";
+import { GroupDanger, GroupMoney, LeaveDialog, SETTINGS, SettingsList } from "@/components/GroupSettings";
 import GroupPerms from "@/components/GroupPerms";
 import GroupTeam from "@/components/GroupTeam";
 import GroupVehicles from "@/components/GroupVehicles";
@@ -145,8 +145,6 @@ function sectionCards({ band, can, songs, setlists, riders, vehicles, contacts }
   const some = (...list: [number, string, string][]) => list.filter(([x]) => x > 0).map((a) => n(...a)); // els zeros no compten
   const people = [...new Map([...band.members, ...band.crew].map((p) => [normalize(p.name), p])).values()];
   const team = new Set(people.map((p) => normalize(p.name)));
-  const allowed = (k: keyof MemberPerms) => n(people.filter((p) => memberPerms(p)[k]).length, "persona", "persones");
-  const admins = people.filter((p) => memberPerms(p).admin).length;
   const all: Partial<Record<HomeTab, Omit<SectionCard, "tab">>> = {
     cancons: {
       short: (can.songs && songs.length ? [setlists.length ? String(songs.length) : n(songs.length, "cançó", "cançons")] : [])
@@ -178,11 +176,6 @@ function sectionCards({ band, can, songs, setlists, riders, vehicles, contacts }
       rows: [...contacts].sort((a, b) => +team.has(normalize(a.name)) - +team.has(normalize(b.name))).slice(0, 2).map((c) => ({ t: c.name, s: c.company || c.role })),
       empty: "Encara no hi ha cap contacte.",
     },
-    permisos: {
-      short: admins ? n(admins, "admin", "admins") : "Cap admin",
-      pills: some([admins, "admin", "admins"]),
-      rows: [{ t: "Editar esdeveniments", s: allowed("events") }, { t: "Afegir gent", s: allowed("members") }],
-    },
   };
   // Riders, cotxes i contactes, amb una fitxa cadascun, són dins de «Recursos»; a l'Inici hi van en una de sola.
   const sections = groupTabs(can), pick = (tabs: HomeTab[]) => tabs.flatMap((tab) => (all[tab] ? [{ tab, ...all[tab]! }] : []));
@@ -193,10 +186,10 @@ function sectionCards({ band, can, songs, setlists, riders, vehicles, contacts }
     rows: resources.flatMap((r) => r.rows.slice(0, 1)),
     empty: "Riders, cotxes i contactes del grup.",
   };
-  return { home: pick([...sections.filter((t) => t !== "documents" && t !== "contactes"), "recursos"]), resources };
+  return { home: pick([...sections.filter((t) => t !== "documents" && t !== "contactes" && t !== "permisos"), "recursos"]), resources };
 }
 
-export default function GroupHomeView({ band, allBands, concerts, linkedMembers, backupRequests, concertCountByPerson, riders, setlists, songs, formations = [], contacts = [], contactInteractions = [], hiddenBandsByName = {}, photosByName = {}, igByName = {}, viewer = "manager", caps, editsContacts = viewer === "manager", myName = "", socialPrev = {}, agencyOwner = false, liveTrips = {}, navApp, day }: {
+export default function GroupHomeView({ band, allBands, concerts, linkedMembers, backupRequests, concertCountByPerson, riders, setlists, songs, formations = [], contacts = [], contactInteractions = [], hiddenBandsByName = {}, photosByName = {}, igByName = {}, viewer = "manager", caps, editsContacts = viewer === "manager", myName = "", myFullName = "", socialPrev = {}, agencyOwner = false, liveTrips = {}, navApp, day }: {
   band: Band;
   allBands: Band[];
   concerts: Concert[];
@@ -219,9 +212,10 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   caps?: MemberPerms;
   editsContacts?: boolean; // la llista de contactes és de tota l'agència: només la toca el gestor
   myName?: string;
+  myFullName?: string; // el nom del compte de qui mira
   // Xifres de xarxes del mes passat (per als "+123 aquest mes" d'Inici).
   socialPrev?: Partial<SocialStats>;
-  // Admin de l'agència: pot eliminar el grup sencer des d'"Edita el grup".
+  // Admin de l'agència: pot eliminar el grup sencer (Zona de perill).
   agencyOwner?: boolean;
   // Els viatges dels bolos d'aquests dies, per a «Ara toca».
   liveTrips?: Record<string, LiveTrips>;
@@ -233,7 +227,6 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   const isMgr = viewer === "manager";
   const base = isMgr ? "" : "/artista"; // rutes de l'àrea d'artista
   const [leaveOpen, setLeaveOpen] = useState(false);
-  const [leaveBusy, setLeaveBusy] = useState(false);
   const can: MemberPerms = isMgr ? { ...ALL_PERMS } : (caps || { ...DEFAULT_PERMS });
   // Què fa més cadascú, segons les convocatòries de l'últim any i les que vindran.
   const byMost = useMemo(() => mostDone(band, concerts.filter((c) => c.date >= addDays(today(), -365)), formations), [band, concerts, formations]);
@@ -257,16 +250,25 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   // ja accepten un membre "admin" del grup, no només el gestor (vegeu
   // requireBandAccess(bandId, "admin") a grup/actions.ts i grups/actions.ts).
   const isAdminLike = isMgr || can.admin;
+  // Un gestor pot ser a l'equip sense tenir-hi el compte vinculat (s'hi posa sol, de mànager).
+  const teamName = myName || myFullName;
+  const inTeam = !!teamName && [...band.members, ...band.crew].some((p) => normalize(p.name) === normalize(teamName));
   // La secció oberta viu a l'adreça (?tab=cancons): així el botó d'enrere del
   // mòbil torna a l'Inici i s'hi arriba des de l'editor d'una cançó. Una secció
   // que qui mira no pot veure es queda a l'Inici.
   const tabs = groupTabs(can);
   const asked = searchParams.get("tab");
-  const tab: HomeTab = tabs.find((t) => t === asked) || (asked === "cotxes" && tabs.includes("documents") ? asked : asked === "recursos" && tabs.some((t) => t === "documents" || t === "contactes") ? asked : "inici");
+  const inConfig = asked === "config" || (SETTINGS as readonly (string | null)[]).includes(asked); // l'engranatge
+  const tab: HomeTab = inConfig ? (isAdminLike ? asked as HomeTab : "inici")
+    : tabs.find((t) => t === asked) || (asked === "cotxes" && tabs.includes("documents") ? asked : asked === "recursos" && tabs.some((t) => t === "documents" || t === "contactes") ? asked : "inici");
+  // On es torna des d'una pantalla de dins d'una altra.
+  const parent: HomeTab | undefined = tab === "config" ? "inici" : inConfig && tab !== "inici" ? "config" : tab === "documents" || tab === "cotxes" || tab === "contactes" ? "recursos" : undefined;
   function openTab(t: HomeTab) {
     if (t === tab) return;
     const url = window.location.pathname + (t === "inici" ? "" : "?tab=" + t);
-    if (tab === "inici" || tab === "recursos") window.history.pushState(null, "", url);
+    // «from»: d'on s'ha obert, per tornar enrere amb l'historial i no apilar-hi pantalles repetides.
+    if (window.history.state?.from === t) return void window.history.back();
+    if (tab === "inici" || tab === "recursos" || tab === "config") window.history.pushState({ from: tab }, "", url);
     else window.history.replaceState(null, "", url);
     window.scrollTo(0, 0);
   }
@@ -277,7 +279,6 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
     const { token } = await openBandPublicPageAction(band.id);
     router.push(`/g/${token}`);
   }
-  const [editOpen, setEditOpen] = useState(false);
   const [joinCopied, setJoinCopied] = useState(false);
   const [codeBusy, setCodeBusy] = useState(false);
   // El codi acabat de generar es mostra a l'instant amb el que retorna
@@ -321,7 +322,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
     joinPanel.current?.scrollIntoView({ block: "center" });
   }, [tab]);
 
-  const head = { band, onShare: sharePublicPage, sharing: shareBusy, onEdit: isAdminLike ? () => setEditOpen(true) : undefined };
+  const head = { band, onShare: sharePublicPage, sharing: shareBusy, onEdit: isAdminLike ? () => openTab("config") : undefined };
   const cards = tab === "inici" || tab === "recursos" ? sectionCards({ band, can, songs, setlists, riders, vehicles: band.vehicles || [], contacts: bandContacts }) : null;
 
   return (
@@ -339,7 +340,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
             socialPrev={socialPrev} socialsHref={isMgr ? "/grup/xarxes" : undefined} editsSocials={isAdminLike}
           />
         </>
-      ) : <GroupBar name={band.name} tab={tab} onBack={tab === "documents" || tab === "cotxes" || tab === "contactes" ? () => openTab("recursos") : undefined} />}
+      ) : <GroupBar name={band.name} tab={tab} back={parent} onBack={parent && (() => openTab(parent))} />}
 
       {tab === "recursos" && <div className="gr-home"><SectionCards cards={cards!.resources} onOpen={openTab} /></div>}
 
@@ -358,6 +359,11 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
         <div className="gs"><GroupVehicles band={band} canEdit={isAdminLike} /></div>
       )}
 
+      {tab === "config" && <SettingsList band={band} canDelete={isMgr && agencyOwner} onOpen={openTab} />}
+      {tab === "dades" && <GroupDetails band={band} about={isMgr} />}
+      {tab === "valors" && <GroupDefaults band={band} />}
+      {tab === "diners" && <GroupMoney band={band} isManager={isMgr} />}
+      {tab === "perill" && <GroupDanger band={band} inTeam={inTeam} manages={isMgr} canDelete={isMgr && agencyOwner} onPerms={() => openTab("permisos")} />}
       {tab === "permisos" && (
         <GroupPerms band={band} photosByName={photosByName} linkedNames={linkedNameSet} isManager={isMgr} myName={myName} />
       )}
@@ -369,7 +375,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
       {tab === "equip" && (
         <GroupTeam
           band={band} photosByName={photosByName} igByName={igByName} linkedMembers={linkedMembers} formations={formations} openRequests={openRequests} concerts={concerts} mostDone={byMost}
-          can={can} isAdminLike={isAdminLike} findSubs={isMgr ? "/suplents" : undefined} onLeave={isMgr ? undefined : () => setLeaveOpen(true)}
+          can={can} isAdminLike={isAdminLike} findSubs={isMgr ? "/suplents" : undefined} onLeave={isAdminLike ? undefined : () => setLeaveOpen(true)}
           join={{
             code: (effectiveJoinActive && effectiveJoinCode) || "", copied: joinCopied, busy: codeBusy, copy: copyJoin, generate: handleGenerateCode, ref: joinPanel,
             whatsapp: () => window.open(`https://wa.me/?text=${encodeURIComponent(joinMsg())}`, "_blank"),
@@ -377,25 +383,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
         />
       )}
 
-      {leaveOpen && (
-        <ConfirmDialog
-          title="Abandonar el grup?"
-          message={<>Deixaràs de ser membre de <strong>{band.name}</strong>. Només hi tornaràs a entrar si et conviden de nou.</>}
-          confirmLabel="Abandona" busy={leaveBusy}
-          onCancel={() => setLeaveOpen(false)}
-          onConfirm={async () => {
-            setLeaveBusy(true);
-            await leaveBandAction(band.id);
-            setLeaveBusy(false);
-            setLeaveOpen(false);
-            router.push("/els-meus-grups");
-          }}
-        />
-      )}
-
-      {editOpen && (
-        <GroupAppearanceModal key={band.id} band={band} canDelete={isMgr && agencyOwner} onClose={() => setEditOpen(false)} />
-      )}
+      {leaveOpen && <LeaveDialog band={band} manages={false} onClose={() => setLeaveOpen(false)} />}
 
     </div>
   );

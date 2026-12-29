@@ -388,7 +388,8 @@ const GRUP: HelpTask[] = [
     route: "/grup",
     summary: "L'aparença del grup (nom, logo, portada, colors i etiquetes) surt a la seva pàgina, a la pàgina pública i a les imatges per compartir.",
     steps: [
-      { text: "Prem «Edita el grup».", help: "grup-edita" },
+      { text: "Prem l'engranatge, al costat del nom del grup.", help: "grup-edita" },
+      { text: "Prem «Dades del grup».", help: "grup-config-dades" },
       { text: "Prem «Puja una portada» (o «Canvia la portada»). Per treure la foto de fons, prem la paperera de la cantonada.", help: "grup-portada" },
       { text: "Prem el logo per pujar-ne un de nou.", help: "grup-logo" },
       { text: "Canvia el nom, els colors o les etiquetes i prem «Desa».", help: "grup-aparenca-desa" },
@@ -416,8 +417,37 @@ const GRUP: HelpTask[] = [
     route: "/grup",
     summary: "Dins d'un grup, cada músic pot tenir permisos: «Admin» ho inclou tot; d'altres deixen editar esdeveniments (el formulari sencer, menys els diners), cançons, riders, setlists o veure els contactes. Amb «Dades econòmiques» es veu el caixet, les despeses i què cobra cadascú; sense, només la part pròpia. Les pestanyes que no té permeses no li surten, i «Permisos» només surt als admins. S'aplica a l'instant.",
     steps: [
-      { text: "Prem «Permisos».", help: "grup-tab-permisos" },
+      { text: "Prem l'engranatge, al costat del nom del grup.", help: "grup-edita" },
+      { text: "Prem «Membres i permisos».", help: "grup-tab-permisos" },
       { text: "A la fila de la persona, prem la casella del permís (al mòbil, prem primer la persona).", help: "grup-permisos-taula" },
+    ],
+  },
+  {
+    id: "grup-valors",
+    title: "Triar els camps predeterminats dels bolos del grup",
+    words: ["valors per defecte", "predeterminat", "plantilla", "full de ruta per defecte", "camps", "horaris per defecte", "hospitalitat per defecte"],
+    section: "grup",
+    who: "manager",
+    route: "/grup",
+    summary: "Cada grup pot tenir els seus llocs, fases de l'horari i hospitalitat: els bolos nous surten amb aquests camps. Els que ja tenen full de ruta no canvien.",
+    steps: [
+      { text: "Prem l'engranatge, al costat del nom del grup.", help: "grup-edita" },
+      { text: "Prem «Valors per defecte».", help: "grup-config-valors" },
+      { text: "Obre un apartat, canvia'n els camps i prem «Desa».", help: "grup-valors-llista" },
+    ],
+  },
+  {
+    id: "grup-caixet",
+    title: "Posar el caixet habitual del grup",
+    words: ["caixet habitual", "caixet per defecte", "tarifa", "preu del grup", "cachet habitual"],
+    section: "grup",
+    who: "manager",
+    route: "/grup",
+    summary: "És l'import que porten posat els bolos nous del grup. A cada bolo es pot canviar.",
+    steps: [
+      { text: "Prem l'engranatge, al costat del nom del grup.", help: "grup-edita" },
+      { text: "Prem «Caixet i comissió».", help: "grup-config-diners" },
+      { text: "Escriu el caixet: es desa en sortir de la casella.", help: "grup-caixet" },
     ],
   },
   {

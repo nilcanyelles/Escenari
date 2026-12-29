@@ -20,8 +20,10 @@ import type { Band, SocialPlatform, SocialStats } from "@/lib/types";
 // La primera pantalla de la pestanya Grup: la capçalera de cartell (portada de
 // banda a banda i el logo gran al mig), una fitxa per secció i les xarxes.
 
+/** Les pantalles de la configuració (GroupSettings); els permisos també en són una. */
+export type SettingsTab = "config" | "dades" | "valors" | "diners" | "perill";
 /** El que es pot obrir dins del grup: les seccions i les parts de «Recursos». */
-export type HomeTab = GroupTab | ResourceTab;
+export type HomeTab = GroupTab | ResourceTab | SettingsTab;
 export const GROUP_TABS: Record<HomeTab, { label: string; icon: IconName; hue: number }> = {
   inici: { label: "Inici", icon: "home", hue: 330 },
   equip: { label: "Equip", icon: "users", hue: 290 },
@@ -30,10 +32,15 @@ export const GROUP_TABS: Record<HomeTab, { label: string; icon: IconName; hue: n
   documents: { label: "Riders", icon: "file", hue: 75 },
   cotxes: { label: "Cotxes", icon: "van", hue: 155 },
   contactes: { label: "Contactes", icon: "phone", hue: 230 },
-  permisos: { label: "Permisos", icon: "lock", hue: 10 },
+  config: { label: "Configuració del grup", icon: "settings", hue: 290 },
+  dades: { label: "Dades del grup", icon: "image", hue: 330 },
+  permisos: { label: "Membres i permisos", icon: "lock", hue: 290 },
+  valors: { label: "Valors per defecte", icon: "file", hue: 230 },
+  diners: { label: "Caixet i comissió", icon: "euro", hue: 155 },
+  perill: { label: "Zona de perill", icon: "alert", hue: 25 },
 };
 /** La marca de l'ajuda «?» (src/lib/help-tasks.ts) de cada secció: a la seva targeta d'Inici i a la barra. */
-const helpMark: Record<HomeTab, string> = { recursos: "grup-tab-recursos", cotxes: "grup-tab-cotxes", inici: "grup-tab-inici", equip: "grup-tab-equip", cancons: "grup-tab-cancons", documents: "grup-tab-documents", contactes: "grup-tab-contactes", permisos: "grup-tab-permisos" };
+export const helpMark: Record<HomeTab, string> = { config: "grup-config", dades: "grup-config-dades", valors: "grup-config-valors", diners: "grup-config-diners", perill: "grup-config-perill", recursos: "grup-tab-recursos", cotxes: "grup-tab-cotxes", inici: "grup-tab-inici", equip: "grup-tab-equip", cancons: "grup-tab-cancons", documents: "grup-tab-documents", contactes: "grup-tab-contactes", permisos: "grup-tab-permisos" };
 const hue = (h: number) => ({ "--hue": h }) as CSSProperties;
 
 // ---------- Logo ----------
@@ -55,7 +62,7 @@ function readLogo(src: string, img: HTMLImageElement, aspect: number): Logo {
   };
   const { c, g } = draw(W * k, H * k, 0, 0, W, H), px = g.getImageData(0, 0, c.width, c.height).data;
   const plate = logoPlate(px), b = logoBounds(px, c.width, c.height), w = b.w * W, h = b.h * H;
-  if (plate === "plena") return { src, plate, ratio: aspect }; // amb fons propi, la forma triada a «Edita el grup»
+  if (plate === "plena") return { src, plate, ratio: aspect }; // amb fons propi, la forma triada a «Dades del grup»
   const out = Math.min(1, 900 / Math.max(w, h)), cut = draw(w * out, h * out, b.x * W, b.y * H, w, h);
   const whole = b.w > 0.96 && b.h > 0.96;
   return { src: whole ? src : cut.c.toDataURL("image/png"), white: whiteOf(cut.c, cut.g), plate, ratio: within(whole ? W / H : w / h) };
@@ -123,12 +130,12 @@ export function GroupHero({ band, onEdit, ...buttons }: HeadProps) {
   );
 }
 
-// El títol d'una secció. Les parts de «Recursos» el porten a la vista, amb el botó per tornar-hi.
-export function GroupBar({ name, tab, onBack }: { name: string; tab: HomeTab; onBack?: () => void }) {
+// El títol d'una secció. Les parts de «Recursos» i les de la configuració el porten a la vista, amb el botó per tornar-hi.
+export function GroupBar({ name, tab, back, onBack }: { name: string; tab: HomeTab; back?: HomeTab; onBack?: () => void }) {
   if (!onBack) return <h1 className="sr-only">{GROUP_TABS[tab].label} · {name}</h1>;
   return (
     <div className="gr-back">
-      <BackLink onClick={onBack} className="icon-only"><span className="sr-only">Torna a Recursos</span></BackLink>
+      <BackLink onClick={onBack} className="icon-only"><span className="sr-only">Torna a {GROUP_TABS[back || "inici"].label}</span></BackLink>
       <h1 className="routes-title">{GROUP_TABS[tab].label}<span className="sr-only"> · {name}</span></h1>
     </div>
   );

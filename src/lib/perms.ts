@@ -2,7 +2,7 @@ import type { MemberPerms, Person } from "./types";
 import { normalize } from "./text";
 
 // Permisos per membre, decidits pel gestor o per un admin del grup des de la
-// pestanya Permisos (o des del perfil de la persona). Per defecte veuen i
+// configuració del grup («Membres i permisos»). Per defecte veuen i
 // poden crear material (cançons, riders, setlists) però no tocar l'equip,
 // crear esdeveniments ni gestionar permisos.
 export const DEFAULT_PERMS: MemberPerms = {

@@ -5368,7 +5368,6 @@ button.ev-switch-item { border: 0; background: none; font-family: inherit; curso
 
 /* ============ Grup: capcalera estil LinkedIn + editor d'aparenca ============ */
 
-.ga-modal { max-width: 620px; width: min(620px, 94vw); }
 .ga-body { display: flex; flex-direction: column; gap: 18px; }
 .ga-preview { position: relative; }
 .ga-cover {
@@ -6055,30 +6054,6 @@ button.ev-switch-item { border: 0; background: none; font-family: inherit; curso
 
 /* ============ Permisos per membre (targeta d'equip i perfil) ============ */
 .chroma-footer { position: relative; z-index: 2; padding: 8px 10px 10px; }
-.perm-row { display: flex; flex-wrap: wrap; gap: 4px; }
-.perm-chip {
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  border-radius: 14px;
-  padding: 3px 8px;
-  border: 1px solid var(--border-input);
-  background: transparent;
-  color: var(--text-ghost);
-  cursor: pointer;
-  font-family: inherit;
-  transition: all 0.15s;
-  max-width: 88px;
-  white-space: normal;
-  line-height: 1.25;
-  text-align: center;
-}
-.perm-chip:hover { border-color: var(--accent); }
-.perm-chip.on {
-  background: oklch(0.68 0.19 290 / 0.2);
-  border-color: oklch(0.68 0.19 290 / 0.5);
-  color: var(--accent-text);
-}
 
 /* ============ Barra lateral: enllaços fixos (Perfil, Suplències…) ============ */
 .band-chips a.band-chip { text-decoration: none; }
@@ -6292,7 +6267,8 @@ button.ev-switch-item { border: 0; background: none; font-family: inherit; curso
   padding: 10px 12px;
 }
 .pv-perm-band img { width: 36px; height: 36px; border-radius: 10px; object-fit: cover; flex: none; }
-.pv-perm-band .perm-row { margin-left: auto; }
+.pv-role { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.pv-role a { text-decoration: none; }
 .pv-songvis { display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow: auto; margin-top: 6px; padding-right: 4px; }
 .pv-songvis-row {
   display: flex; align-items: center; gap: 8px;
@@ -6909,7 +6885,6 @@ button.ev-switch-item { border: 0; background: none; font-family: inherit; curso
 .ga-aspect-dropdown { width: 180px; }
 .ga-aspect-option { display: flex; align-items: center; gap: 10px; }
 .ga-aspect-swatch-ghost { background: transparent; border: 1.5px dashed currentColor; }
-.ga-danger-zone { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--border-soft); }
 .ga-cover.draggable { cursor: grab; touch-action: none; user-select: none; }
 .ga-cover.draggable:active { cursor: grabbing; }
 .ga-cover-pos-hint {
@@ -10108,3 +10083,50 @@ a.lib-print-round { text-decoration: none; }
 .ne-groups button:hover, .ne-groups button:focus-visible { border-color: var(--accent); }
 .ne-groups img { width: 34px; height: 34px; border-radius: 9px; object-fit: cover; flex: none; }
 @media (max-width: 640px) { .t-row.ccols .cc-c-band { margin-top: 6px; } }
+
+/* La configuració del grup (l'engranatge de l'Inici): una llista de seccions, i
+   cadascuna en la seva pantalla. */
+.gc-page { width: 100%; max-width: 720px; }
+.gc-row { display: flex; align-items: center; gap: 13px; padding: 14px; }
+.gc-row.last { margin-top: 18px; }
+.gc-row .gs-t b, .gc-def .gs-t b { font-size: 15.5px; }
+.gc-row .gs-t small, .gc-wrap.gc-wrap { white-space: normal; overflow: visible; }
+.gc-go { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--text-muted); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.gc-field { cursor: text; }
+.gc-field .gs-t > * { display: block; }
+.gc-num { flex: none; display: flex; align-items: center; gap: 7px; }
+.gc-num .field-input { width: 92px; height: 44px; text-align: right; font-size: 16px; }
+.gc-num i { width: 14px; font-style: normal; color: var(--text-muted); }
+.gs-t small.gc-saved { display: flex; align-items: center; gap: 4px; color: oklch(var(--tag-l) 0.15 155); }
+.gc-note { display: flex; align-items: center; gap: 8px; margin: 2px 4px; font-size: 13px; line-height: 1.4; color: var(--text-muted); }
+.gc-note svg { flex: none; }
+.gc-card { padding: 18px; --hue: 330; }
+.gc-card .form-label { display: block; margin-bottom: 8px; }
+.gc-bio { width: 100%; box-sizing: border-box; resize: vertical; line-height: 1.5; }
+.gc-short { width: 130px; }
+.gc-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.gc-foot .btn-save { margin-left: auto; min-height: 40px; }
+.gc-open { display: flex; flex-direction: column; gap: 14px; padding: 4px 12px 14px; }
+.gc-loss { --hue: 25; display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; }
+.pm-roles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; max-width: 720px; }
+.pm-roles .gs-card { display: flex; align-items: center; gap: 11px; padding: 11px 12px; }
+.pm-role { display: inline-flex; padding: 3px; border-radius: 999px; background: oklch(0.72 0.16 var(--hue) / 0.12); }
+.pm-role button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 34px; padding: 0 13px; border: 0; border-radius: 999px; background: none; color: var(--text-muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.pm-role button[aria-pressed="true"] { background: oklch(0.72 0.16 var(--hue) / 0.28); color: var(--text); }
+.pm-role button:disabled { cursor: default; }
+.pm-role button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pm-list .pm-role { display: flex; margin: 0 10px 9px; }
+.pm-list .pm-role button { flex: 1; min-height: 44px; }
+.pm-table td .pm-role { margin: 0 8px; }
+@media (max-width: 1023px) { .pm-table td .pm-role { margin: 0 3px; } .pm-table .pm-role button { padding: 0 8px; font-size: 12px; } }
+@media (max-width: 640px) {
+  .gc-row { padding: 12px; gap: 11px; }
+  .gc-act { flex-wrap: wrap; }
+  .gc-act > :is(.gs-btn, .delete-btn) { flex: 1 0 100%; justify-content: center; min-height: 44px; }
+  .gc-card { padding: 14px; }
+  .pm-roles { gap: 7px; }
+  .pm-roles .gs-card { flex-direction: column; align-items: flex-start; gap: 8px; }
+}
+.gc-foot .btn-save:disabled { opacity: 0.45; cursor: default; }
+.gc-act .delete-btn { height: 38px; padding: 0 14px; border-color: transparent; border-radius: 999px; }
+.pm-who .gs-t b > span { white-space: normal; overflow: visible; overflow-wrap: anywhere; }

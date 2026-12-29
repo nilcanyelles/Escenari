@@ -20,10 +20,13 @@ const LOOK: Partial<Record<Key, { icon: IconName; help?: string }>> = {
 };
 const iconOf = (k: Key): IconName => LOOK[k]?.icon || "check";
 
-// Pestanya Permisos: què pot fer cada persona del grup. A l'ordinador, una
-// graella amb tothom; al mòbil, una targeta per persona que s'obre. Cada
-// botó dona o treu el permís a l'instant. Només la veuen el gestor i els
-// admins (vegeu groupTabs).
+// El que pot tenir un membre; «Admin», a part, és l'altre rol.
+const LOOSE = PERM_LABELS.filter((l) => l.key !== "admin");
+
+// «Membres i permisos», a la configuració: el rol de cada persona (Membre o Admin)
+// i, dels membres, què poden fer. A l'ordinador, una graella amb tothom; al mòbil,
+// una targeta per persona que s'obre. Tot es desa a l'instant. Només hi entren el
+// gestor i els admins (vegeu groupTabs).
 export default function GroupPerms({ band, photosByName, linkedNames, isManager, myName }: {
   band: Band;
   photosByName: Record<string, string>;
@@ -80,6 +83,18 @@ export default function GroupPerms({ band, photosByName, linkedNames, isManager,
       </button>
     );
   };
+  const RolePick = (name: string) => {
+    const admin = !!perms[name]?.admin, mine = !canEdit(name);
+    return (
+      <div className="pm-role" role="group" aria-label={`Rol de ${name}`}>
+        {[false, true].map((a) => (
+          <button key={String(a)} type="button" aria-pressed={admin === a} disabled={mine || busy === name + "admin"} title={mine ? "No pots canviar el teu propi rol" : undefined} onClick={() => { if (admin !== a) toggle(name, "admin"); }}>
+            {a && <Icon name="star" size={13} />}{a ? "Admin" : "Membre"}
+          </button>
+        ))}
+      </div>
+    );
+  };
   const who = ({ p, kind }: (typeof people)[number]) => {
     const photoId = photosByName[normalize(p.name)];
     return (
@@ -95,20 +110,24 @@ export default function GroupPerms({ band, photosByName, linkedNames, isManager,
 
   return (
     <div className="gs">
-      <section style={{ "--hue": 10 } as React.CSSProperties}>
+      <div className="pm-roles">
+        <div className="gs-card" style={{ "--hue": 95 } as React.CSSProperties}><span className="gr-ic"><Icon name="star" size={18} /></span><div className="gs-t"><b>Admin</b><small className="gc-wrap">Ho pot fer tot, també aquesta configuració</small></div></div>
+        <div className="gs-card" style={{ "--hue": 290 } as React.CSSProperties}><span className="gr-ic"><Icon name="user" size={18} /></span><div className="gs-t"><b>Membre</b><small className="gc-wrap">Només el que li marquis</small></div></div>
+      </div>
+      <section style={{ "--hue": 290 } as React.CSSProperties}>
         <GsHead title="Què pot fer cadascú" n={people.length} />
         {!people.length ? <GsEmpty icon="lock">Encara no hi ha ningú a l&apos;equip</GsEmpty> : phone ? (
           <div className="gs-list pm-list" data-help="grup-permisos-taula">
             {people.map((x) => {
-              const name = x.p.name, isOpen = open === name, given = PERM_LABELS.filter((l) => l.key !== "admin" && has(name, l.key));
+              const name = x.p.name, isOpen = open === name, given = LOOSE.filter((l) => has(name, l.key));
               return (
                 <div key={name} className="gs-card">
                   <button type="button" className="pm-who" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? "" : name)}>
                     {who(x)}
-                    <span className="gr-pill">{perms[name]?.admin ? "Admin" : `${given.length} de ${PERM_LABELS.length - 1}`}</span>
+                    <span className="gr-pill">{perms[name]?.admin ? "Admin" : `Membre · ${given.length}`}</span>
                     <svg className="pm-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
                   </button>
-                  {isOpen && <div className="pm-grid">{PERM_LABELS.map((l) => PermButton(name, l))}</div>}
+                  {isOpen && <>{RolePick(name)}<div className="pm-grid">{LOOSE.map((l) => PermButton(name, l))}</div></>}
                 </div>
               );
             })}
@@ -116,12 +135,13 @@ export default function GroupPerms({ band, photosByName, linkedNames, isManager,
         ) : (
           <div className="pm-wrap" data-help="grup-permisos-taula">
             <table className="pm-table">
-              <thead><tr><th><span className="gs-sr">Persona</span></th>{PERM_LABELS.map((l) => <th key={l.key} title={LOOK[l.key]?.help}><Icon name={iconOf(l.key)} />{l.label}</th>)}</tr></thead>
+              <thead><tr><th><span className="gs-sr">Persona</span></th><th><Icon name="star" />Rol</th>{LOOSE.map((l) => <th key={l.key} title={LOOK[l.key]?.help}><Icon name={iconOf(l.key)} />{l.label}</th>)}</tr></thead>
               <tbody>
                 {people.map((x) => (
                   <tr key={x.p.name}>
                     <th scope="row"><div className="pm-who">{who(x)}</div></th>
-                    {PERM_LABELS.map((l) => <td key={l.key}>{PermButton(x.p.name, l)}</td>)}
+                    <td>{RolePick(x.p.name)}</td>
+                    {LOOSE.map((l) => <td key={l.key}>{PermButton(x.p.name, l)}</td>)}
                   </tr>
                 ))}
               </tbody>
