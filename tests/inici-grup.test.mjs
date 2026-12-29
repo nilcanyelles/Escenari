@@ -35,3 +35,10 @@ test("el text de Detalls es veu sencer al formulari i s'obre amb un botó", () =
   assert.match(h, /^<button[^>]*type="button"/);
   assert.match(h, /<span>Una\nDues<\/span>/);
 });
+
+test("el primer que ve: nom, població i data, sense el lloc ni l'hora", () => {
+  const text = (c) => html("2026-12-29", [{ ...ev("a", "2027-01-02"), ...c }]).match(/gr-ev-next">(.*?)<div class="gr-weeks"/)[1].replace(/<[^>]+>/g, "|").replace(/\|+/g, "|");
+  assert.equal(text({ festaEntitat: "Festa Major" }), "|gen|2|Dissabte|D&#x27;aquí a 4 dies|Festa Major|Girona|");
+  assert.equal(text({}), "|gen|2|Dissabte|D&#x27;aquí a 4 dies|Girona|");
+  assert.equal(text({ kind: "assaig", city: "" }), "|gen|2|Dissabte|D&#x27;aquí a 4 dies|Assaig|");
+});

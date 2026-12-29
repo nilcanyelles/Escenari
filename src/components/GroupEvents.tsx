@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Icon from "@/components/Icon";
 import NowCard, { useNow } from "@/components/event/NowCard";
 import { openEvent } from "@/lib/event-preview";
-import { KINDS, eventHead, eventPlaces, eventTitle, kindOfEvent } from "@/lib/event-screen";
-import { MONTH_ABBR, MONTH_FULL, WEEKDAY_FULL, addDays, daysBetween, formatConcertTimePhrase, formatDateHead, isConcertOver } from "@/lib/format";
+import { KINDS, eventHead, eventPlaces, eventTitle, kindOfEvent, townOf } from "@/lib/event-screen";
+import { MONTH_ABBR, MONTH_FULL, WEEKDAY_FULL, addDays, daysBetween, formatDateHead, isConcertOver } from "@/lib/format";
 import { liveGig, pickLive, type LiveTrips } from "@/lib/now-playing";
+import { normalize } from "@/lib/text";
 import type { Concert } from "@/lib/types";
 
 // El primer de l'Inici del grup: els esdeveniments que venen, amb un calendari
@@ -73,11 +74,7 @@ export default function GroupEvents({ concerts, trips, me, navApp, today, base, 
         <h2>Propers esdeveniments</h2>
         {next ? (<>
           <p className="gr-ev-counts">{counts.map(([k, n]) => <span key={k} style={{ color: KINDS[k].color }}><strong>{n}</strong> {COUNT[k][n === 1 ? 0 : 1]}</span>)}</p>
-          <div className="gr-ev-next">
-            <small>{nextWord(next.date, today)}</small>
-            <b>{nameOf(next)}</b>
-            <span>{[formatDateHead(next.date).replace(` de ${today.slice(0, 4)}`, ""), next.exactTime ? next.exactTime.slice(0, 5) : formatConcertTimePhrase(next.time)].filter(Boolean).join(", ")}</span>
-          </div>
+          <NextUp event={next} today={today} />
         </>) : <p className="gr-ev-none">Encara no n'hi ha cap</p>}
       </div>
       <FiveWeeks today={today} days={days} href={list} />
@@ -86,6 +83,24 @@ export default function GroupEvents({ concerts, trips, me, navApp, today, base, 
 }
 
 const nextWord = (date: string, today: string) => { const n = daysBetween(today, date); return n <= 0 ? "Avui" : n === 1 ? "Demà" : `D'aquí a ${n} dies`; };
+
+// El primer que ve: la data en un full de calendari i, en gran, com es diu i a quina població.
+function NextUp({ event: c, today }: { event: Concert; today: string }) {
+  const [y, m, d] = c.date.split("-").map(Number), k = KINDS[kindOfEvent(c)], town = townOf(c.city), own = (c.festaEntitat || "").trim();
+  const name = own || (town && kindOfEvent(c) === "bolo" ? "" : k.label);
+  return (
+    <div className="gr-ev-next">
+      <time className="gr-page" dateTime={c.date} aria-label={formatDateHead(c.date)} style={{ "--k": k.color } as CSSProperties}>
+        <i>{MONTH_ABBR[m - 1]}</i><strong>{d}</strong><small>{WEEKDAY_FULL[new Date(y, m - 1, d).getDay()]}</small>
+      </time>
+      <div>
+        <small>{nextWord(c.date, today)}</small>
+        {name && <b>{name}</b>}
+        {town && normalize(town) !== normalize(name) && <b className={name ? "town" : undefined}>{town}</b>}
+      </div>
+    </div>
+  );
+}
 const nameOf = (c: Concert) => { const { title, where } = eventTitle(c); return title === where || !where ? title : `${title} · ${where}`; };
 
 // Un dia: si té res, amb el color del que hi ha i porta a la llista en aquella data.
