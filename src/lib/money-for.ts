@@ -15,7 +15,7 @@ export function concertFor<C extends Concert>(c: C, can: MemberPerms, myName: st
   return { ...clean, amount: 0, payouts: mine === null ? {} : { [myName]: mine }, agencyPct: undefined, agencyAssumesExpenses: undefined };
 }
 
-// "rate" és el caixet predeterminat del grup.
+// "rate" i "agencyPct" són el caixet i la comissió predeterminats del grup.
 export function bandFor<B extends Band>(b: B, can: MemberPerms): B {
-  return can.finances ? b : { ...b, rate: 0 };
+  return can.finances ? b : { ...b, rate: 0, agencyPct: undefined };
 }

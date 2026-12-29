@@ -47,6 +47,7 @@ export async function getBands(workspaceId: string): Promise<Band[]> {
     publicToken: r.public_token || "",
     bio: r.bio || "",
     activeSince: r.active_since || "",
+    agencyPct: r.agency_pct,
   }));
 }
 

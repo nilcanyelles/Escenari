@@ -19,6 +19,7 @@ import { uploadFileBlob } from "@/lib/blob-storage";
 import { bandRoster } from "@/lib/roster";
 import { applyCallup, type CallupChange } from "@/lib/callup";
 import { normalize } from "@/lib/text";
+import { applyGroupPct } from "@/lib/event-money";
 
 // Utilitats de cerca/geocodificació (Photon, Google Places, Overpass): no
 // toquen cap dada d'un workspace concret, són pura consulta a serveis
@@ -201,6 +202,7 @@ export async function saveConcertAction(data: SaveConcertInput) {
   // Concert nou (mai en edicions): l'enllaç de regidor ja hi és, amb el
   // contacte d'aquí mateix com a destinatari. Si després el contacte canvia,
   // l'enllaç el segueix, tret que algú n'hagi posat un altre a mà.
+  if (!data.id) await applyGroupPct([id]);
   if (data.id && data.contact) await moveRecipientsWithContact(id, workspaceId, oldContact, contact);
   if (!data.id) {
     await autoCreateShareLinkForConcert({ concertId: id, workspaceId, date: data.date, recipientName: contact.name, recipientEmail: contact.email });
@@ -293,6 +295,7 @@ export async function importConcertsAction(raw: string): Promise<{ imported: num
   const { workspaceId } = await requireManagerAction();
   const pool = db();
   let imported = 0, errors = 0;
+  const newIds: string[] = [];
   for (const line of (raw || "").split("\n")) {
     const parts = line.split(/[;\t]/).map((p) => p.trim());
     const dateRaw = parts[0];
@@ -314,14 +317,17 @@ export async function importConcertsAction(raw: string): Promise<{ imported: num
       bandRow = { id: newId, name: bandName, tags: [] };
     }
     const status = ["confirmat", "pendent", "reservat", "cancel·lat"].includes(parts[6]) ? parts[6] : "confirmat";
+    const newId = "c" + Date.now() + imported;
+    newIds.push(newId);
     await pool.query(
       `insert into concerts (id, date, time, venue, city, festa_entitat, band_id, band_name, tags, status, amount, attendance, substitutes, no_substitute, workspace_id)
        values ($1,$2,'21:00',$3,$4,$5,$6,$7,$8,$9,$10,'{}','{}','{}',$11)`,
-      ["c" + Date.now() + imported, date, parts[3] || "", parts[2] || "", parts[4] || "", bandRow.id, bandRow.name,
+      [newId, date, parts[3] || "", parts[2] || "", parts[4] || "", bandRow.id, bandRow.name,
         JSON.stringify(bandRow.tags || []), status, parseInt(parts[5], 10) || 0, workspaceId]
     );
     imported++;
   }
+  await applyGroupPct(newIds);
   revalidateAll();
   return { imported, errors };
 }
@@ -343,6 +349,7 @@ export async function importConcertRowsAction(rows: ImportedConcert[], rowOffset
   const pool = db();
   const errors: string[] = [];
   let imported = 0;
+  const newIds: string[] = [];
   const bandCache: Record<string, { id: string; name: string; tags: unknown[]; workspaceId: string } | null> = {};
   // Un mateix recinte sol repetir-se a moltes files (un grup que hi torna
   // cada any, per exemple) — es valida contra Google Places només un cop
@@ -384,6 +391,8 @@ export async function importConcertRowsAction(rows: ImportedConcert[], rowOffset
       bandCache[key] = bandRow;
     }
     const status = ["confirmat", "pendent", "reservat", "cancel·lat"].includes(r.status) ? r.status : "confirmat";
+    const newId = "c" + stamp + (i + rowOffset);
+    newIds.push(newId);
     const time = /^\d{2}:\d{2}$/.test(r.time || "") ? r.time : "";
     const contact = {
       name: (r.contactName || "").trim(), phone: (r.contactPhone || "").trim(),
@@ -417,7 +426,7 @@ export async function importConcertRowsAction(rows: ImportedConcert[], rowOffset
     await pool.query(
       `insert into concerts (id, date, time, exact_time, venue, city, address, festa_entitat, band_id, band_name, tags, status, amount, attendance, substitutes, no_substitute, contact, workspace_id)
        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'{}','{}','{}',$14,$15)`,
-      ["c" + stamp + (i + rowOffset), date, time || "21:00", time, venue, venueCity, address, (r.title || "").trim(), bandRow.id, bandRow.name,
+      [newId, date, time || "21:00", time, venue, venueCity, address, (r.title || "").trim(), bandRow.id, bandRow.name,
         JSON.stringify(bandRow.tags || []), status, Math.max(0, Math.round(Number(r.amount) || 0)), JSON.stringify(contact), bandRow.workspaceId]
     );
     // El contacte de cada fila entra al magatzem compartit de contactes,
@@ -427,6 +436,7 @@ export async function importConcertRowsAction(rows: ImportedConcert[], rowOffset
     }
     imported++;
   }
+  await applyGroupPct(newIds);
   revalidateAll();
   if (imported) revalidatePath("/contactes");
   return { imported, errors };
@@ -458,6 +468,7 @@ export async function createEventAction(input: {
   const occurrences = input.repeat.freq === "cap" ? 1 : Math.min(Math.max(input.repeat.count, 1), 30);
   const p0 = input.date.split("-").map(Number);
   let created = 0;
+  const newIds: string[] = [];
   let firstId: string | null = null;
   for (let i = 0; i < occurrences; i++) {
     let d: Date;
@@ -477,8 +488,10 @@ export async function createEventAction(input: {
         (input.address || "").trim(), (input.title || "").trim(), band.id, band.name,
         JSON.stringify(band.tags || []), workspaceId, input.kind, JSON.stringify(input.invited || []), venuePoint ? JSON.stringify({ venuePoint }) : null]
     );
+    newIds.push(id);
     created++;
   }
+  await applyGroupPct(newIds);
   revalidateAll();
   return { created, firstId };
 }
@@ -508,6 +521,7 @@ export async function repeatConcertAction(id: string, freq: "setmanal" | "quinze
   const p = baseDate.split("-").map(Number);
   const MAX_OCCURRENCES = 104;
   let created = 0;
+  const newIds: string[] = [];
   for (let i = 1; i <= MAX_OCCURRENCES; i++) {
     const d = freq === "mensual"
       ? new Date(p[0], p[1] - 1 + i, p[2])
@@ -520,8 +534,10 @@ export async function repeatConcertAction(id: string, freq: "setmanal" | "quinze
        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'{}','{}','{}',$12,$13)`,
       [newId, dateStr, c.time, c.venue, c.city, c.festa_entitat, c.band_id, c.band_name, JSON.stringify(c.tags || []), c.status, c.amount, workspaceId, c.kind || "bolo"]
     );
+    newIds.push(newId);
     created++;
   }
+  await applyGroupPct(newIds);
   revalidateAll();
   return { created };
 }

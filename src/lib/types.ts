@@ -88,6 +88,9 @@ export type Band = {
   // Any en actiu, editable a mà des de la pàgina pública — buit = es
   // calcula sol a partir del primer concert.
   activeSince?: string;
+  // Comissió de l'agència (%) amb què surten els bolos nous. null: la de sempre
+  // (20 %); undefined: qui mira no la pot veure, o la base de dades encara no la té.
+  agencyPct?: number | null;
 };
 
 // Contracte d'actuació d'un concert: text de les clàusules (paràgrafs
