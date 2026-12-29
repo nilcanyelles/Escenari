@@ -18,9 +18,10 @@ globalThis.fetch = async () => { throw new Error("Les proves no surten a la xarx
 const STUBS = {
   "server-only": "",
   "next/cache": "export const revalidatePath = () => {}; export const revalidateTag = () => {}; export const unstable_cache = (fn) => fn;",
-  "next/headers": "export const cookies = async () => ({ get: () => undefined, set() {}, delete() {} }); export const headers = async () => new Headers();",
-  "next/navigation": "export const redirect = (to) => { throw new Error('redirect ' + to); }; export const notFound = () => { throw new Error('notFound'); }; export const useRouter = () => ({}); export const useSearchParams = () => new URLSearchParams(); export const usePathname = () => '';",
+  "next/headers": "export const cookies = async () => ({ get: (n) => (n === 'escenari_band' && globalThis.__testCookie ? { value: globalThis.__testCookie } : undefined), set() {}, delete() {} }); export const headers = async () => new Headers();",
+  "next/navigation": "export const redirect = (to) => { throw new Error('redirect ' + to); }; export const notFound = () => { throw new Error('notFound'); }; export const useRouter = () => ({}); export const useSearchParams = () => new URLSearchParams(globalThis.__testUrl?.search); export const usePathname = () => globalThis.__testUrl?.pathname ?? '';",
   "@clerk/nextjs/server": "export const auth = async () => ({ userId: globalThis.__testUser ?? null }); export const currentUser = async () => null; export const clerkClient = async () => { throw new Error('Sense Clerk a les proves'); };",
+  "@clerk/nextjs": "const same = ({ children }) => children ?? null; export { same as ClerkProvider, same as SignOutButton, same as SignInButton, same as SignIn, same as SignUp, same as UserProfile }; export const useAuth = () => ({ isSignedIn: true }); export const useClerk = () => ({}); export const useUser = () => ({});",
   "@neondatabase/serverless": "export class Pool { constructor() { throw new Error('Les proves no es connecten a cap base de dades de debò'); } }",
   "@vercel/blob": "const no = async () => { throw new Error('Sense magatzem a les proves'); }; export { no as put, no as get, no as del };",
 };
