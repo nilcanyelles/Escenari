@@ -1,0 +1,37 @@
+// L'Inici del grup: el calendari petit i quants bolos hi ha el mes que ve (bolos inventats).
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime.js";
+import { load } from "./support/app.mjs";
+
+const { default: GroupEvents } = await load("components/GroupEvents.tsx");
+const { default: FullPageText } = await load("components/FullPageText.tsx");
+const ev = (id, date, kind = "bolo", status = "confirmat") => ({ id, date, kind, status, time: "22:00", exactTime: "", venue: "Sala Inventada", city: "Girona", address: "", bandId: "g", bandName: "Prova", festaEntitat: "", tags: [] });
+const html = (today, concerts) => renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: { refresh() {}, push() {}, prefetch() {} } },
+  createElement(GroupEvents, { concerts, trips: {}, me: "", today, base: "", clock: 1 })));
+const days = (h) => [...h.split("gr-weeks-days")[1].matchAll(/<b>(\d+)<\/b>/g)].map((m) => +m[1]);
+const title = (h) => h.match(/<h3>(.*?)<\/h3>/)[1].replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'");
+
+test("cinc setmanes des del dilluns d'aquesta, també quan canvia l'any", () => {
+  const h = html("2026-12-29", []); // un dimarts
+  const d = days(h);
+  assert.equal(d.length, 35);
+  assert.deepEqual([d[0], d[1], d[4], d[34]], [28, 29, 1, 31]);
+  assert.match(h, /<h2>Propers esdeveniments<\/h2>/);
+});
+
+test("a sobre, només els bolos del mes que ve que no estan cancel·lats", () => {
+  const list = [ev("a", "2027-01-02"), ev("b", "2027-01-30"), ev("c", "2027-01-05", "assaig"), ev("d", "2027-01-09", "bolo", "cancel·lat"), ev("e", "2026-12-31"), ev("f", "2027-02-01")];
+  assert.equal(title(html("2026-12-29", list)), "2 bolos al gener");
+  assert.equal(title(html("2026-12-29", list.slice(0, 1))), "1 bolo al gener");
+  assert.equal(title(html("2026-12-29", [])), "Cap bolo al gener");
+  assert.equal(title(html("2027-03-10", [])), "Cap bolo a l'abril");
+});
+
+test("el text de Detalls es veu sencer al formulari i s'obre amb un botó", () => {
+  const h = renderToStaticMarkup(createElement(FullPageText, { title: "Detalls", placeholder: "Res", value: "Una\nDues", onChange() {} }));
+  assert.match(h, /^<button[^>]*type="button"/);
+  assert.match(h, /<span>Una\nDues<\/span>/);
+});
