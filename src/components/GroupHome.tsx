@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import Link from "next/link";
+import BackLink from "@/components/BackLink";
 import Icon, { type IconName } from "@/components/Icon";
 import SocialConnect from "@/components/SocialConnect";
 import GroupCover, { headHeight } from "@/components/GroupCover";
@@ -13,21 +14,26 @@ import { bandColor, bandPhotoDataUri, instrumentsFor, personPhotoDataUriColored 
 import { FOLLOWERS_KEY, PLATFORM_META, SOCIAL_PLATFORMS, formatCompact, formatHeroNumber, formatNumber, isTracked } from "@/lib/social-history";
 import { normalize } from "@/lib/text";
 import type { GroupTab } from "@/lib/perms";
+import type { ResourceTab } from "@/lib/my-groups";
 import type { Band, SocialPlatform, SocialStats } from "@/lib/types";
 
 // La primera pantalla de la pestanya Grup: la capçalera de cartell (portada de
 // banda a banda i el logo gran al mig), una fitxa per secció i les xarxes.
 
-export const GROUP_TABS: Record<GroupTab, { label: string; icon: IconName; hue: number }> = {
+/** El que es pot obrir dins del grup: les seccions i les parts de «Recursos». */
+export type HomeTab = GroupTab | ResourceTab;
+export const GROUP_TABS: Record<HomeTab, { label: string; icon: IconName; hue: number }> = {
   inici: { label: "Inici", icon: "home", hue: 330 },
   equip: { label: "Equip", icon: "users", hue: 290 },
   cancons: { label: "Cançons", icon: "music", hue: 155 },
-  documents: { label: "Documents", icon: "file", hue: 75 },
+  recursos: { label: "Recursos", icon: "file", hue: 75 },
+  documents: { label: "Riders", icon: "file", hue: 75 },
+  cotxes: { label: "Cotxes", icon: "van", hue: 155 },
   contactes: { label: "Contactes", icon: "phone", hue: 230 },
   permisos: { label: "Permisos", icon: "lock", hue: 10 },
 };
 /** La marca de l'ajuda «?» (src/lib/help-tasks.ts) de cada secció: a la seva targeta d'Inici i a la barra. */
-const helpMark: Record<GroupTab, string> = { inici: "grup-tab-inici", equip: "grup-tab-equip", cancons: "grup-tab-cancons", documents: "grup-tab-documents", contactes: "grup-tab-contactes", permisos: "grup-tab-permisos" };
+const helpMark: Record<HomeTab, string> = { recursos: "grup-tab-recursos", cotxes: "grup-tab-cotxes", inici: "grup-tab-inici", equip: "grup-tab-equip", cancons: "grup-tab-cancons", documents: "grup-tab-documents", contactes: "grup-tab-contactes", permisos: "grup-tab-permisos" };
 const hue = (h: number) => ({ "--hue": h }) as CSSProperties;
 
 // ---------- Logo ----------
@@ -128,23 +134,13 @@ export function GroupHero({ band, onEdit, ...buttons }: HeadProps) {
   );
 }
 
-// Dins de «Recursos»: les seves parts, enganxades a dalt al mòbil. Les altres
-// pestanyes en tenen una de sola, i no cal cap barra.
-export function GroupBar({ name, tabs, tab, onOpen }: { name: string; tabs: GroupTab[]; tab: GroupTab; onOpen: (t: GroupTab) => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useStick(ref);
-  const title = <h1 className="sr-only">{GROUP_TABS[tab].label} · {name}</h1>;
-  if (tabs.length < 2) return title;
+// El títol d'una secció. Les parts de «Recursos» el porten a la vista, amb el botó per tornar-hi.
+export function GroupBar({ name, tab, onBack }: { name: string; tab: HomeTab; onBack?: () => void }) {
+  if (!onBack) return <h1 className="sr-only">{GROUP_TABS[tab].label} · {name}</h1>;
   return (
-    <div className="gr-bar" ref={ref}>
-      {title}
-      <nav className="gr-nav" aria-label="Recursos">
-        {tabs.map((t) => (
-          <button key={t} type="button" className={t === tab ? "on" : undefined} style={hue(GROUP_TABS[t].hue)} aria-current={t === tab ? "page" : undefined} data-help={helpMark[t]} onClick={() => onOpen(t)}>
-            <Icon name={GROUP_TABS[t].icon} size={18} /><span>{GROUP_TABS[t].label}</span>
-          </button>
-        ))}
-      </nav>
+    <div className="gr-back">
+      <BackLink onClick={onBack} className="icon-only"><span className="sr-only">Torna a Recursos</span></BackLink>
+      <h1 className="routes-title">{GROUP_TABS[tab].label}<span className="sr-only"> · {name}</span></h1>
     </div>
   );
 }
@@ -152,9 +148,9 @@ export function GroupBar({ name, tabs, tab, onOpen }: { name: string; tabs: Grou
 // ---------- Fitxes ----------
 // Una secció, amb el seu resum: el text curt surt al mòbil i les pastilles i
 // les línies, a l'escriptori.
-export type SectionCard = { tab: GroupTab; short: string; pills: string[]; rows: { t: string; s?: string }[]; empty?: string };
+export type SectionCard = { tab: HomeTab; short: string; pills: string[]; rows: { t: string; s?: string }[]; empty?: string };
 
-function CardHead({ tab, short, pills, children }: { tab: GroupTab; short: string; pills: string[]; children?: ReactNode }) {
+function CardHead({ tab, short, pills, children }: { tab: HomeTab; short: string; pills: string[]; children?: ReactNode }) {
   const m = GROUP_TABS[tab];
   return (
     <div className="gr-card-head">
@@ -162,6 +158,23 @@ function CardHead({ tab, short, pills, children }: { tab: GroupTab; short: strin
       <span className="gr-card-t"><h2>{m.label}</h2><small>{short}</small></span>
       {pills.map((p) => <span key={p} className="gr-pill desk">{p}</span>)}
       {children}
+    </div>
+  );
+}
+
+export function SectionCards({ cards, onOpen }: { cards: SectionCard[]; onOpen: (t: HomeTab) => void }) {
+  return (
+    <div className="gr-tiles">
+      {cards.map((c) => (
+        <section key={c.tab} className="gr-card" style={hue(GROUP_TABS[c.tab].hue)}>
+          <button type="button" className="gr-hit" aria-label={"Obre " + GROUP_TABS[c.tab].label} data-help={helpMark[c.tab]} onClick={() => onOpen(c.tab)} />
+          <CardHead tab={c.tab} short={c.short} pills={c.pills} />
+          <div className="gr-rows">
+            {c.rows.map((r, i) => <div key={i}><b>{r.t}</b>{r.s && <span>{r.s}</span>}</div>)}
+            {c.rows.length === 0 && c.empty && <div><span>{c.empty}</span></div>}
+          </div>
+        </section>
+      ))}
     </div>
   );
 }
@@ -183,7 +196,7 @@ export function GroupCards({ first, band, photosByName, mostDone, backups, pendi
   backups: number;
   pending: number; // candidatures de suplent per respondre
   cards: SectionCard[];
-  onOpen: (t: GroupTab) => void;
+  onOpen: (t: HomeTab) => void;
   invite?: { copied: boolean; run: () => void };
   socialPrev: Partial<SocialStats>;
   socialsHref?: string; // la pàgina amb l'evolució de cada xarxa, només per al gestor
@@ -232,18 +245,7 @@ export function GroupCards({ first, band, photosByName, mostDone, backups, pendi
           )}
         </section>
 
-        <div className="gr-tiles">
-          {cards.map((c) => (
-            <section key={c.tab} className="gr-card" style={hue(GROUP_TABS[c.tab].hue)}>
-              <button type="button" className="gr-hit" aria-label={"Obre " + GROUP_TABS[c.tab].label} data-help={helpMark[c.tab]} onClick={() => onOpen(c.tab)} />
-              <CardHead tab={c.tab} short={c.short} pills={c.pills} />
-              <div className="gr-rows">
-                {c.rows.map((r, i) => <div key={i}><b>{r.t}</b>{r.s && <span>{r.s}</span>}</div>)}
-                {c.rows.length === 0 && c.empty && <div><span>{c.empty}</span></div>}
-              </div>
-            </section>
-          ))}
-        </div>
+        <SectionCards cards={cards} onOpen={onOpen} />
       </div>
 
       <section className="gr-nets">

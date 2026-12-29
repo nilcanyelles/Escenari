@@ -19,7 +19,8 @@ import { getSocialPrevMonth } from "@/lib/social-sync";
 export const dynamic = "force-dynamic";
 
 // Pàgina principal del grup seleccionat (membres, suplents, material, bolos).
-export default async function GrupPage() {
+export default async function GrupPage({ searchParams }: { searchParams: Promise<{ grup?: string }> }) {
+  const asked = (await searchParams).grup; // un enllaç a un grup concret
   const profile = await requireManager();
   const { workspaceId } = profile;
   // El gestor apareix sempre com a mànager a l'equip tècnic de tots els grups.
@@ -28,7 +29,7 @@ export default async function GrupPage() {
   // "concerts en total"/fets per persona queda a l'últim any (vegeu el
   // mateix canvi a /concerts i /agencia).
   const [bands, concerts, selectedRaw] = await Promise.all([
-    getBands(workspaceId), getConcerts(workspaceId, { monthsBack: 12 }), getSelectedBandId(),
+    getBands(workspaceId), getConcerts(workspaceId, { monthsBack: 12 }), asked || getSelectedBandId(),
   ]);
   await toGroupArea(profile, selectedRaw, bands, "manager", "/grup");
   const bandId = resolveBandScope(bands, selectedRaw);

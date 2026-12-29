@@ -55,6 +55,9 @@ export function entryGroup(groups: MyGroup[], cookie: string, last: string): MyG
 
 export type MainTab = "inici" | "esdeveniments" | "cancons" | "equip" | "recursos" | "estadistiques";
 export type TabLink = { key: MainTab; label: string; icon: IconName; href: string; soon?: boolean };
+/** Les parts de «Recursos» (?tab=…): totes juntes, els riders, els cotxes i els contactes. */
+export type ResourceTab = "recursos" | "documents" | "cotxes" | "contactes";
+const RESOURCE_TABS = ["recursos", "documents", "cotxes", "contactes"];
 /** Les seccions del grup que van dins de cada pestanya. */
 export const TAB_SECTIONS: Partial<Record<MainTab, GroupTab[]>> = { cancons: ["cancons"], equip: ["equip"], recursos: ["documents", "contactes"] };
 
@@ -67,7 +70,7 @@ export function mainTabs(group: MyGroup | null, all: GroupArea): TabLink[] {
   out.push({ key: "esdeveniments", label: "Esdeveniments", icon: "calendar", href: base + "/concerts" });
   if (group) for (const [key, label, icon] of [["cancons", "Cançons", "music"], ["equip", "Equip", "users"], ["recursos", "Recursos", "file"]] as [MainTab, string, IconName][]) {
     const s = section(group, key);
-    if (s) out.push({ key, label, icon, href: `${base}/grup?tab=${s}` });
+    if (s) out.push({ key, label, icon, href: `${base}/grup?tab=${key === "recursos" ? key : s}` });
   }
   out.push({ key: "estadistiques", label: "Estadístiques", icon: "pie", href: base + "/estadistiques", soon: SOON.stats });
   return out;
@@ -78,6 +81,7 @@ export function tabAt(path: string, tab: string | null): MainTab | null {
   const p = path.replace(/^\/artista(?=\/|$)/, ""), at = (href: string) => p === href || p.startsWith(href + "/");
   if (at("/concerts") || at("/rutes")) return "esdeveniments";
   if (at("/estadistiques")) return "estadistiques";
+  if (p === "/grup" && RESOURCE_TABS.includes(tab || "")) return "recursos";
   if (p === "/grup") return (Object.keys(TAB_SECTIONS) as MainTab[]).find((k) => TAB_SECTIONS[k]!.includes(tab as GroupTab)) || "inici";
   return at("/grup") ? "inici" : null;
 }

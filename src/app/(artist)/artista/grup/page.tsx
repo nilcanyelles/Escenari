@@ -23,12 +23,13 @@ export const dynamic = "force-dynamic";
 
 // Pàgina del grup per al músic: mateixes pestanyes que el gestor, amb els
 // permisos que aquest li hagi donat (equip sense altes ni codis d'unió).
-export default async function ArtistGrupPage() {
+export default async function ArtistGrupPage({ searchParams }: { searchParams: Promise<{ grup?: string }> }) {
+  const asked = (await searchParams).grup; // un enllaç a un grup concret
   const profile = await requireArtist();
   const [bands, concerts, selectedRaw] = await Promise.all([
     getArtistBandsFull(profile.clerkUserId),
     getArtistConcertsFull(profile.clerkUserId),
-    getSelectedBandId(),
+    asked || getSelectedBandId(),
   ]);
   await toGroupArea(profile, selectedRaw, bands, "artist", "/grup");
   const bandId = bands.length === 1 ? bands[0].id : bands.some((b) => b.id === selectedRaw) ? selectedRaw : "";
