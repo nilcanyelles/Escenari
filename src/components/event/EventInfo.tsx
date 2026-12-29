@@ -90,6 +90,15 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
   // Buida, una sola bombolla com les altres; els botons per afegir-hi més surten quan ja hi ha alguna cosa.
   const canAdd = !saved && canEditPart(can, "ruta/hospitalitat");
 
+  // A Detalls: si es pot anunciar i l'entrada i, a sota, el text. Amb totes dues coses, cada una porta el seu llapis.
+  const news = (info.announce || info.ticket) && (
+    <div className={info.announce && info.ticket ? "es-two" : "es-stack"}>
+      {info.announce && <div className={"es-tile" + (info.announce.ok ? " ok" : "")}><Icon name={info.announce.ok ? "megaphone" : "lock"} size={21} /><b>{info.announce.text}</b>{info.announce.sub && <small>{info.announce.sub}</small>}</div>}
+      {info.ticket && <div className="es-tile"><Icon name="ticket" size={21} /><b>{info.ticket === "gratuit" ? "Entrada gratuïta" : "Entrada de pagament"}</b></div>}
+    </div>
+  );
+  const newsPencil = pencil("info/anunci", "l'anunci i l'entrada"), notesPencil = pencil("ruta/detalls", kind === "reunio" ? "l'ordre del dia" : "els detalls");
+
   // Tots els apartats, en el seu ordre.
   const blocks = [
     !moments.length && fill("Afegeix els horaris", "ruta/horaris"),
@@ -122,15 +131,6 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
       </Box>
     ) : bolo && fill("Afegeix hospitalitat", "ruta/hospitalitat"),
 
-    info.announce || info.ticket ? (
-      <Box key="anunci" icon="megaphone" title="Anunci i entrada" pencil={pencil("info/anunci", "l'anunci i l'entrada")}>
-        <div className={info.announce && info.ticket ? "es-two" : "es-stack"}>
-          {info.announce && <div className={"es-tile" + (info.announce.ok ? " ok" : "")}><Icon name={info.announce.ok ? "megaphone" : "lock"} size={21} /><b>{info.announce.text}</b>{info.announce.sub && <small>{info.announce.sub}</small>}</div>}
-          {info.ticket && <div className="es-tile"><Icon name="ticket" size={21} /><b>{info.ticket === "gratuit" ? "Entrada gratuïta" : "Entrada de pagament"}</b></div>}
-        </div>
-      </Box>
-    ) : bolo && fill("Afegeix si es pot anunciar i l'entrada", "info/anunci"),
-
     data.riders.length ? (
       <Box key="riders" icon="file" title={data.riders.length > 1 ? "Riders" : "Rider"} pencil={pencil("info/riders", data.riders.length > 1 ? "els riders" : "el rider")}>
         {data.riders.map((r) => (
@@ -154,7 +154,14 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
 
     songs.card || ((bolo || kind === "assaig") && songs.empty),
 
-    info.notes ? <Box key="detalls" icon="list" title={kind === "reunio" ? "Ordre del dia" : "Detalls"} pencil={pencil("ruta/detalls", kind === "reunio" ? "l'ordre del dia" : "els detalls")}><Words text={info.notes} /></Box> : fill("Afegeix detalls", "ruta/detalls"),
+    news || info.notes ? (
+      <Box key="detalls" icon="list" title={kind === "reunio" ? "Ordre del dia" : "Detalls"} pencil={news && info.notes ? undefined : news ? newsPencil : notesPencil}>
+        {news && <div className={info.notes ? "es-part" : undefined}>{news}{info.notes && newsPencil}</div>}
+        {info.notes && (news ? <div className="es-part"><Words text={info.notes} />{notesPencil}</div> : <Words text={info.notes} />)}
+      </Box>
+    ) : null,
+    bolo && !news && fill("Afegeix si es pot anunciar i l'entrada", "info/anunci"),
+    !info.notes && fill("Afegeix detalls", "ruta/detalls"),
 
     data.shareLink && <Regidor key="regidor" ctx={ctx} />,
   ].filter(Boolean);
