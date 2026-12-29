@@ -6,7 +6,7 @@ import { getWorkspaceBilling, groupCap } from "@/lib/billing";
 import { syncCheckoutSession } from "@/lib/stripe";
 import { getContacts, getBands, getConcerts, getInvoices } from "@/lib/data";
 import { getContactInteractions } from "@/lib/contacts-data";
-import { getHiddenBandsByName } from "@/lib/person-profile";
+import { getGigsDone, getHiddenBandsByName } from "@/lib/person-profile";
 import { MONTH_FULL, today } from "@/lib/format";
 import { monthBilling } from "@/lib/month-billing";
 import { bandRoster } from "@/lib/roster";
@@ -31,7 +31,7 @@ export default async function AgenciaPage({ searchParams }: { searchParams: Prom
   // Pestanya Contactes: els músics/crew de tots els grups entren al
   // magatzem de contactes (com a /contactes).
   await syncAllBandPeopleToContacts(profile.workspaceId);
-  const [members, invitations, wsRow, bandRows, billing, groups, contacts, allBands, concerts, interactions, hiddenBandsByName, invoices] = await Promise.all([
+  const [members, invitations, wsRow, bandRows, billing, groups, contacts, allBands, concerts, interactions, hiddenBandsByName, invoices, concertCountByPerson] = await Promise.all([
     getAgencyMembers(profile.workspaceId),
     getAgencyInvitations(profile.workspaceId),
     db().query("select name, logo from workspaces where id=$1", [profile.workspaceId]).then((r) => r.rows[0] || null),
@@ -45,20 +45,13 @@ export default async function AgenciaPage({ searchParams }: { searchParams: Prom
     groupCap(profile.workspaceId),
     getContacts(profile.workspaceId),
     getBands(profile.workspaceId),
-    // Només fa falta per comptar assistències recents — no tot l'historial
-    // (vegeu el mateix canvi a /concerts i /grup).
+    // Només fa falta per a la facturació del mes — no tot l'historial.
     getConcerts(profile.workspaceId, { monthsBack: 12 }),
     getContactInteractions(profile.workspaceId),
     getHiddenBandsByName(profile.workspaceId),
     getInvoices(profile.workspaceId),
+    getGigsDone(profile.workspaceId),
   ]);
-  const concertCountByPerson: Record<string, number> = {};
-  concerts.forEach((c) => {
-    if (c.status === "cancel·lat") return;
-    Object.entries(c.attendance || {}).forEach(([name, val]) => {
-      if (val === "yes") concertCountByPerson[name] = (concertCountByPerson[name] || 0) + 1;
-    });
-  });
   return (
     <AgenciaView
       agency={{ name: wsRow?.name || "", logo: wsRow?.logo || "" }}

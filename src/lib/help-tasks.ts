@@ -23,24 +23,24 @@ const SAVE_GIG = [
 ];
 
 // El perfil és el mateix a totes dues vistes; només canvia l'adreça (/perfil o /artista/perfil).
-// Amb grups, la foto és a la pàgina i la resta a «Edita el perfil»; sense grups, tot és a la
-// pàgina (llavors el pas d'«Edita el perfil» se salta sol, perquè el «Desa» ja es veu).
+// Tot s'edita amb el llapis, també la foto i el rol de qui porta una agència.
 const PROFILE_WORDS = ["perfil", "foto", "canviar foto", "cambiar foto", "fotografia", "avatar", "telefon", "whatsapp", "instagram", "bio", "instruments", "les meves dades", "mis datos", "profile", "editar perfil"];
 const PROFILE_SUMMARY = "El teu perfil personal: foto, telèfon, Instagram, bio, instruments i l'app de mapes que obre les ubicacions dels bolos. Els grups el veuen a la teva fitxa.";
+const EDIT_PROFILE = { text: "Prem el llapis, a dalt a la dreta («Edita el perfil»).", help: "perfil-editar" };
 const profileSteps: HelpStep[] = [
   MENU,
   { text: "Prem «Perfil personal».", help: "perfil-menu-perfil" },
-  { text: "Per canviar la foto, prem la càmera de la foto («Canvia la foto») i tria'n una.", help: "perfil-foto" },
-  { text: "Prem «Edita el perfil».", help: "perfil-editar" },
-  { text: "Omple el telèfon, l'Instagram, els instruments i la bio, tria l'app de navegació i prem «Desa».", help: "perfil-desa" },
+  EDIT_PROFILE,
+  { text: "Per canviar la foto, prem «Canvia la foto», tria'n una i encaixa-la al requadre.", help: "perfil-foto" },
+  { text: "Omple la resta (telèfon, Instagram, instruments, bio, app de mapes i quins grups es veuen) i prem «Desa».", help: "perfil-desa" },
 ];
 const SHARE_PROFILE_WORDS = ["perfil", "compartir perfil", "enllaç", "cv", "curriculum", "portfoli", "share profile"];
-const SHARE_PROFILE_SUMMARY = "El teu perfil de músic (foto, instruments, grups i bolos fets) té un enllaç per passar-lo a qui vulguis. Surt quan ja ets en algun grup.";
+const SHARE_PROFILE_SUMMARY = "El teu perfil de músic (foto, instruments, grups i bolos fets) té una imatge i un enllaç per passar-lo a qui vulguis. Surt quan ja ets en algun grup.";
 const shareProfileSteps: HelpStep[] = [
   MENU,
   { text: "Prem «Perfil personal».", help: "perfil-menu-perfil" },
-  { text: "Prem «Comparteix».", help: "perfil-comparteix" },
-  { text: "Copia l'enllaç o envia'l." },
+  { text: "Prem la icona de compartir, a dalt a la dreta.", help: "perfil-comparteix" },
+  { text: "Comparteix o desa la imatge, o copia l'enllaç." },
 ];
 
 // ---------------------------------------------------------------- general i compte (totes dues vistes)
@@ -102,7 +102,7 @@ const GENERAL: HelpTask[] = [
     who: "manager",
     route: "/perfil",
     summary: "És el que surt al costat del teu nom a l'equip dels grups de l'agència. On ja hi tens un altre càrrec, no canvia.",
-    steps: [{ text: "Escriu el teu rol: es desa en sortir de la casella.", help: "perfil-rol" }],
+    steps: [MENU, { text: "Prem «Perfil personal».", help: "perfil-menu-perfil" }, EDIT_PROFILE, { text: "Escriu el teu rol.", help: "perfil-rol" }, { text: "Prem «Desa».", help: "perfil-desa" }],
   },
   {
     id: "perfil-compartir",

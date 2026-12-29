@@ -1,18 +1,17 @@
 import Icon from "@/components/Icon";
-import { getPersonProfileData, publicProfile } from "@/lib/person-profile";
+import { personCard } from "@/lib/person-card";
 import { getProfile } from "@/lib/current-user";
-import { today } from "@/lib/format";
-import ProfileView from "./ProfileView";
+import PersonPage from "./PersonPage";
 
 export const dynamic = "force-dynamic";
 
-// Perfil públic d'un músic: compartible amb qualsevol; amb sessió, el músic
-// vinculat o el gestor hi veuen els controls d'edició.
+// La fitxa d'algú per enllaç: qualsevol la pot obrir, i cadascú hi rep el que li toca.
 export default async function PersonProfilePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const data = await getPersonProfileData(token);
+  const me = await getProfile();
+  const card = await personCard(token, me);
 
-  if (!data) {
+  if (!card) {
     return (
       <div className="pf-screen">
         <div className="pf-dead">
@@ -24,9 +23,5 @@ export default async function PersonProfilePage({ params }: { params: Promise<{ 
     );
   }
 
-  const me = await getProfile();
-  const isOwner = !!me && !!data.clerkUserId && me.clerkUserId === data.clerkUserId;
-  const isManager = !!me && me.role === "manager" && me.workspaceId === data.workspaceId;
-
-  return <ProfileView data={isOwner || isManager ? data : publicProfile(data)} isOwner={isOwner} isManager={isManager} today={today()} navApp={isOwner && me ? me.navApp : undefined} accountUsername={isOwner && me ? me.username : undefined} />;
+  return <PersonPage card={card} home={me ? (me.role === "manager" ? "/grup" : "/artista/grup") : undefined} />;
 }

@@ -1,5 +1,6 @@
 "use server";
 
+import { linkPersonProfile } from "@/lib/person-profile";
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { auth, currentUser } from "@clerk/nextjs/server";
@@ -156,11 +157,8 @@ export async function respondConfAction(
        on conflict (band_id, clerk_user_id) do update set member_name = excluded.member_name`,
       [band.id, userId, member.name]
     );
-    // Vincula el perfil públic creat pel gestor, si n'hi havia.
-    await pool.query(
-      "update person_profiles set clerk_user_id=$1 where workspace_id=$2 and lower(person_name)=lower($3) and clerk_user_id is null",
-      [userId, link.workspaceId, member.name]
-    );
+    // La seva fitxa en aquesta agència.
+    await linkPersonProfile(link.workspaceId, member.name, userId);
   }
 
   if (answer === "yes") {

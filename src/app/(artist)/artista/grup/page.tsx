@@ -10,7 +10,7 @@ import { getRiders, getSetlists } from "@/lib/material-data";
 import { getFormations } from "@/lib/formation-data";
 import { getSongs } from "@/lib/songs";
 import { getSelectedBandId } from "@/lib/band-scope";
-import { getTeamPhotosAndIg, getHiddenBandsByName } from "@/lib/person-profile";
+import { getTeamPhotosAndIg, getGigsDone, getHiddenBandsByName } from "@/lib/person-profile";
 import { permsIn } from "@/lib/perms";
 import OpenGroup from "@/components/shell/OpenGroup";
 import { toGroupArea } from "@/lib/my-groups-data";
@@ -48,15 +48,8 @@ export default async function ArtistGrupPage({ searchParams }: { searchParams: P
   const caps = permsIn(band, myName);
   const agency = profile.role === "manager" && profile.workspaceId === workspaceId;
 
-  const concertCountByPerson: Record<string, number> = {};
-  concerts.forEach((c) => {
-    if (c.status === "cancel·lat") return;
-    Object.entries(c.attendance || {}).forEach(([name, val]) => {
-      if (val === "yes") concertCountByPerson[name] = (concertCountByPerson[name] || 0) + 1;
-    });
-  });
 
-  const [linkedMembers, backupRequests, riders, setlists, songs, socialPrev, formations, contacts, contactInteractions] = await Promise.all([
+  const [linkedMembers, backupRequests, riders, setlists, songs, socialPrev, formations, contacts, contactInteractions, concertCountByPerson] = await Promise.all([
     getLinkedMembers(bandId),
     caps.admin ? getBackupRequests(workspaceId, { bandId }) : [],
     caps.riders ? getRiders(bandId) : [],
@@ -66,6 +59,7 @@ export default async function ArtistGrupPage({ searchParams }: { searchParams: P
     getFormations(bandId),
     caps.contacts && workspaceId ? getContacts(workspaceId) : [],
     caps.contacts && workspaceId ? getContactInteractions(workspaceId) : [],
+    caps.contacts && workspaceId ? getGigsDone(workspaceId) : {},
   ]);
 
   const [{ photosByName, igByName }, hiddenBandsByName, liveTrips] = await Promise.all([

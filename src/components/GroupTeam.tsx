@@ -14,7 +14,8 @@ import { bandColor, instrumentIconFor, instrumentsFor, personPhotoDataUri, perso
 import { CREW_ROLES, CrewRoleSvg, crewRoleIconKey } from "@/lib/crewRoles";
 import { instrumentIconKey } from "@/lib/instruments";
 import { saveBandBackupsAction, setBackupRequestStatusAction, respondBackupApplicationAction, addBandPersonAction, removeBandPersonAction, moveMemberToBackupsAction, invitePersonAction } from "@/app/(app)/grup/actions";
-import { openPersonProfileAction } from "@/app/p/profile-actions";
+import { openApplicantCardAction } from "@/app/p/profile-actions";
+import { usePersonLayer } from "@/components/PersonLayer";
 import Icon from "@/components/Icon";
 import Sheet from "@/components/Sheet";
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -216,10 +217,12 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
   }
   const [newCode, setNewCode] = useState(false);
 
-  async function openProfile(name: string) {
-    const { token } = await openPersonProfileAction(name);
-    router.push(`/p/${token}`);
-  }
+  // La fitxa de cadascú s'obre a sobre de la llista; el que ja se'n sap surt a l'instant.
+  const person = usePersonLayer(band.id);
+  const hint = (name: string, instruments: string[], crew: string[] = [], isLinked = false) => ({
+    name, linked: isLinked, photo: photosByName[normalize(name)] || "",
+    does: [...instruments.map((x) => ({ name: x, crew: false })), ...crew.map((x) => ({ name: x, crew: true }))],
+  });
 
   const memberEmails = band.members.map((m) => m.email).filter(Boolean) as string[];
   const canEditKind = (k: Kind) => (k === "backup" ? isAdminLike : can.removeMembers);
@@ -232,7 +235,7 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
       <PersonCard
         key={k + p.name + i} name={p.name} photo={photo(p.name, k !== "backup")} linked={isLinked} instruments={mostDone(p.name, instruments)} role={role && mostDone(p.name, splitInstruments(role)).join(", ")}
         reach={edit ? undefined : { phone: p.phone, whatsapp: p.whatsapp, instagram: igByName[normalize(p.name)] }} openLabel={edit ? `Edita ${p.name}` : `Obre el perfil de ${p.name}`}
-        onOpen={() => (edit ? setTarget({ name: p.name, kind: k, i, remove: k === "backup" }) : openProfile(p.name))}
+        onOpen={() => (edit ? setTarget({ name: p.name, kind: k, i, remove: k === "backup" }) : person.open(hint(p.name, mostDone(p.name, instruments), role ? mostDone(p.name, splitInstruments(role)) : [], isLinked)))}
       >
         {edit
           ? <button type="button" className="gs-corner out" title="Elimina" aria-label={`Elimina ${p.name}`} onClick={() => setTarget({ name: p.name, kind: k, i, remove: true })}><Icon name="trash" /></button>
@@ -268,7 +271,7 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
                   {r.applications.length === 0 && <small className="gs-wait"><Icon name="clock" />Encara no s&apos;hi ha apuntat ningú</small>}
                   {r.applications.map((a) => (
                     <div key={a.clerkUserId} className="gs-app">
-                      <button type="button" className="gr-hit" aria-label={`Obre el perfil de ${a.name}`} onClick={() => openProfile(a.name)} />
+                      <button type="button" className="gr-hit" aria-label={`Obre el perfil de ${a.name}`} onClick={() => person.open(hint(a.name, a.instruments, [], true), () => openApplicantCardAction(r.id, a.clerkUserId))} />
                       <img src={photo(a.name, false)} alt="" />
                       <div className="gs-t">
                         <b><span>{a.name}</span><VerifiedTick size={12} /></b>
@@ -449,6 +452,7 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
       )}
 
       {formation && <FormationEditor band={band} formation={formation.f} onClose={() => { setFormation(null); router.refresh(); }} />}
+      {person.layer}
     </div>
   );
 }

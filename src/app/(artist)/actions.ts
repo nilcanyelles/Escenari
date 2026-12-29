@@ -7,7 +7,7 @@ import { createBandWithPeople, type CreateGroupInput, type CreateGroupResult } f
 import type { Person } from "@/lib/types";
 import { normalize } from "@/lib/text";
 import { isLastAdmin } from "@/lib/group-admins";
-import { getOrCreatePersonProfile } from "@/lib/person-profile";
+import { linkPersonProfile } from "@/lib/person-profile";
 import { createUnavailabilityEvent, deleteUnavailabilityEvent } from "@/lib/unavailability";
 
 function revalidateArtist() {
@@ -101,13 +101,10 @@ async function addMembership(bandId: string, profile: Profile, opts?: { claimNam
     await pool.query("update profiles set name=$1 where clerk_user_id=$2", [memberName, profile.clerkUserId]);
   }
 
-  // Vincula també el perfil públic si existia (creat pel gestor).
+  // La seva fitxa en aquella agència, amb la foto i la bio que ja tenia.
   const ws = (await pool.query("select workspace_id from bands where id=$1", [bandId])).rows[0];
   if (ws) {
-    await pool.query(
-      "update person_profiles set clerk_user_id=$1 where workspace_id=$2 and lower(person_name)=lower($3) and clerk_user_id is null",
-      [profile.clerkUserId, ws.workspace_id, memberName]
-    );
+    await linkPersonProfile(ws.workspace_id, memberName, profile.clerkUserId);
   }
 }
 
@@ -156,7 +153,7 @@ export async function createGroupAsMusicianAction(input: CreateGroupInput, myIns
     workspaceId: wsId,
     creatorName: profile.name,
     input,
-    self: { clerkUserId: profile.clerkUserId, name: profile.name, email: profile.email, instruments },
+    self: { clerkUserId: profile.clerkUserId, name: profile.name, email: profile.email, phone: profile.phone, instruments },
   });
   revalidateArtist();
   revalidatePath("/artista/grup");
@@ -192,13 +189,8 @@ export async function createAgencyAction(input: { name: string; role?: string; l
   } finally {
     client.release();
   }
-  const token = await getOrCreatePersonProfile(wsId, profile.name);
-  await db().query(
-    `update person_profiles set clerk_user_id=$1, role_label=$2,
-       photo_file_id=coalesce($4, (select photo_file_id from person_profiles where clerk_user_id=$1 and photo_file_id is not null limit 1))
-     where id=$3`,
-    [profile.clerkUserId, role, token, profile.photoFileId]
-  );
+  const token = await linkPersonProfile(wsId, profile.name, profile.clerkUserId);
+  await db().query("update person_profiles set role_label=$1 where id=$2", [role, token]);
   revalidateArtist();
   return { ok: true };
 }
