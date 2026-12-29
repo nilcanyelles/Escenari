@@ -949,7 +949,7 @@ const CONTACTES: HelpTask[] = [
     section: "suplencies",
     who: "manager",
     route: "/suplents",
-    summary: "S'hi va des d'«Equip», amb el botó de la lupa. La borsa té els músics d'Escenari que s'han declarat disponibles per fer suplències. Els pots afegir als suplents de confiança d'un grup. Inclosa als plans d'Agència.",
+    summary: "S'hi va des d'«Equip», a sota dels suplents de confiança. La borsa té els músics d'Escenari que s'han declarat disponibles per fer suplències. Els pots afegir als suplents de confiança d'un grup. Inclosa als plans d'Agència.",
     steps: [
       { text: "Cerca per nom, instrument o grup.", help: "suplents-cerca" },
       { text: "Prem «Afegeix a…» per posar-lo als suplents del grup.", help: "suplents-afegeix" },

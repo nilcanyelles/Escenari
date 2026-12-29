@@ -9010,7 +9010,7 @@ html:has(.gr-photo) { overflow-anchor: none; }
 .gr-btns { display: flex; gap: 8px; flex: none; }
 /* Clavats a la cantonada mentre la pàgina es desplaça: la capsa fa tota l'alçada de l'Inici. */
 .gr-top { --top: 18px; position: absolute; top: calc(4px - var(--up)); bottom: 0; right: 0; z-index: 5; padding-top: var(--top); pointer-events: none; }
-.gr-top .gr-btns { position: sticky; top: calc(var(--stick, 0px) + var(--top)); pointer-events: auto; }
+.gr-top .gr-btns { pointer-events: auto; } /* no segueix la pantalla: taparia l'engranatge */
 .gr-btn {
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 999px;
   border: 1px solid var(--border); background: oklch(1 0 0 / 0.06); color: var(--text); font-size: 13.5px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background 0.15s;
@@ -9132,7 +9132,6 @@ a.gr-card:hover { color: var(--text); }
   .gr-top { --top: 12px; right: -6px; }
   .gr-btn, .gr-card .gr-btn { width: 40px; height: 40px; padding: 0; }
   .gr-btn span { display: none; }
-  /* Enganxada a sota de la capçalera de l'app (--stick, vegeu GroupBar). */
   .gr-home { margin-inline: -6px; gap: 18px; }
   .gr-title.geared { padding-inline: 48px; }
   .gr-ev { flex-direction: column; align-items: stretch; gap: 12px; padding: 16px 12px 12px; border-radius: 18px; }
@@ -10089,3 +10088,7 @@ button.es-who-b b::after { content: "›"; margin-left: 6px; color: var(--text-f
 
 .gr-back { display: flex; align-items: center; gap: 12px; }
 a.lib-print-round { text-decoration: none; }
+.gs-find { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; margin-top: 10px; text-decoration: none; }
+.panel-header-row.lib-head { flex-wrap: wrap; margin-bottom: 0; }
+.lib-head .artist-section-title { margin: 0 0 2px; white-space: nowrap; }
+@media (max-width: 560px) { .plan-lock { flex-wrap: wrap; } .plan-lock > :nth-child(2) { flex: 1 1 60% !important; } }

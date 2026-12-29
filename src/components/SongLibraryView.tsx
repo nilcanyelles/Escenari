@@ -194,9 +194,9 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <div className="panel-header-row" style={{ marginBottom: 0 }}>
+      <div className="panel-header-row lib-head">
         <div>
-          <div className="artist-section-title" style={{ marginBottom: 2 }}>{view === "songs" ? "Biblioteca de cançons" : "Setlists"}</div>
+          <div className="artist-section-title">{view === "songs" ? "Biblioteca de cançons" : "Setlists"}</div>
           <div className="t-dim" style={{ fontSize: 12.5 }}>
             {view === "songs"
               ? <>{items.length} cançons de {bands.length} {bands.length === 1 ? "grup" : "grups"}{mineCount ? ` · ${mineCount} pròpies` : ""}</>
@@ -259,7 +259,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
 
       {view === "songs" && (list.length === 0 ? (
         <div className="artist-empty">
-          {items.length === 0 ? "Encara no hi ha cap cançó: els teus grups no tenen repertori penjat i no en tens cap de pròpia." : filter === MINE && !q ? "Encara no tens cap cançó pròpia. Tria un grup per veure'n les cançons." : "Cap cançó coincideix amb el filtre."}
+          {items.length === 0 ? !bands.length ? "Encara no tens cap cançó pròpia. Les dels grups que portes són a la seva pestanya Cançons." : "Encara no hi ha cap cançó: els teus grups no tenen repertori penjat i no en tens cap de pròpia." : filter === MINE && !q ? "Encara no tens cap cançó pròpia. Tria un grup per veure'n les cançons." : "Cap cançó coincideix amb el filtre."}
         </div>
       ) : (
         <div className={"sp-list" + (touch ? " lib-touch" : "") + (choosing ? " choosing" : "")}>

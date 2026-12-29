@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Band, BackupPerson, Concert, Formation, MemberPerms, Person } from "@/lib/types";
 import type { BackupRequest, LinkedMember } from "@/lib/group-data";
@@ -338,13 +339,13 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
 
         <section style={{ ...hue("backup"), order: 3 }}>
           <GsHead title="Suplents de confiança" n={backups.length} busy={saving}>
-            {findSubs && <GsLink icon="search" label="Busca suplents a Escenari" text="Busca suplents" look="tint" href={findSubs} data-help="grup-suplents-busca" />}
             {editBtn("backup", backups.length)}
             {isAdminLike && <GsBtn icon="plus" label="Afegeix un suplent" look="tint" data-help="grup-suplent-afegeix" onClick={() => setAdding("backup")} />}
           </GsHead>
           {backups.length
             ? <div className="gs-people">{backups.map((b, i) => card("backup", b, i, b.instruments, b.role))}</div>
             : <GsEmpty icon="userplus">Els primers de la llista quan algú falla en un bolo</GsEmpty>}
+          {findSubs && <Link href={findSubs} className="access-chip gs-find" data-help="grup-suplents-busca"><Icon name="search" size={15} />Busca suplents</Link>}
         </section>
 
         {isAdminLike && (

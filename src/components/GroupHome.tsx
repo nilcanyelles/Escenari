@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import BackLink from "@/components/BackLink";
 import Icon, { type IconName } from "@/components/Icon";
 import SocialConnect from "@/components/SocialConnect";
-import GroupCover, { headHeight } from "@/components/GroupCover";
+import GroupCover from "@/components/GroupCover";
 import { InfoButton, type InfoRow } from "@/components/ShareBits";
 import { useDark, whiteOf } from "@/components/BandLogo";
 import { NET_ICON } from "@/components/SocialIcons";
@@ -84,16 +84,6 @@ function GroupLogo({ logo }: { logo?: Logo }) {
 }
 
 // ---------- Capçalera ----------
-/** On acaba la capçalera de l'app (--stick), per enganxar-hi el que va just a sota. */
-function useStick(ref: RefObject<HTMLElement | null>) {
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => el.style.setProperty("--stick", headHeight() + "px"));
-    document.querySelectorAll(".app-head").forEach((h) => ro.observe(h));
-    return () => ro.disconnect();
-  }, [ref]);
-}
 type HeadProps = { band: Band; onShare: () => void; sharing: boolean; onEdit?: () => void };
 
 function HeadButtons({ onShare, sharing }: Pick<HeadProps, "onShare" | "sharing">) {
@@ -107,11 +97,10 @@ function HeadButtons({ onShare, sharing }: Pick<HeadProps, "onShare" | "sharing"
 }
 
 export function GroupHero({ band, onEdit, ...buttons }: HeadProps) {
-  const c1 = band.color1 || "#8b7bff", c2 = band.color2 || "#3b3358", logo = useLogo(band), ref = useRef<HTMLDivElement>(null);
-  useStick(ref);
+  const c1 = band.color1 || "#8b7bff", c2 = band.color2 || "#3b3358", logo = useLogo(band);
   return (
     <>
-      <div className="gr-top" ref={ref}><HeadButtons {...buttons} /></div>
+      <div className="gr-top"><HeadButtons {...buttons} /></div>
       <header className={"gr-hero" + (band.coverUrl ? " gr-photo-on" : "")}>
         {band.coverUrl
           ? <GroupCover src={band.coverUrl} pos={band.coverPos} />
