@@ -24,15 +24,15 @@ const SAVE_GIG = [
 
 // El perfil és el mateix a totes dues vistes; només canvia l'adreça (/perfil o /artista/perfil).
 // Tot s'edita amb el llapis, també la foto i el rol de qui porta una agència.
-const PROFILE_WORDS = ["perfil", "foto", "canviar foto", "cambiar foto", "fotografia", "avatar", "telefon", "whatsapp", "instagram", "bio", "instruments", "les meves dades", "mis datos", "profile", "editar perfil"];
-const PROFILE_SUMMARY = "El teu perfil personal: foto, telèfon, Instagram, bio, instruments i l'app de mapes que obre les ubicacions dels bolos. Els grups el veuen a la teva fitxa.";
+const PROFILE_WORDS = ["perfil", "foto", "canviar foto", "cambiar foto", "fotografia", "avatar", "telefon", "whatsapp", "instagram", "bio", "instruments", "crew", "funcions", "les meves dades", "mis datos", "profile", "editar perfil"];
+const PROFILE_SUMMARY = "El teu perfil personal: foto, telèfon, Instagram, bio, instruments, funcions de crew i l'app de mapes que obre les ubicacions dels bolos. Els grups el veuen a la teva fitxa.";
 const EDIT_PROFILE = { text: "Prem el llapis, a dalt a la dreta («Edita el perfil»).", help: "perfil-editar" };
 const profileSteps: HelpStep[] = [
   MENU,
   { text: "Prem «Perfil personal».", help: "perfil-menu-perfil" },
   EDIT_PROFILE,
   { text: "Per canviar la foto, prem «Canvia la foto», tria'n una i encaixa-la al requadre.", help: "perfil-foto" },
-  { text: "Omple la resta (telèfon, Instagram, instruments, bio, app de mapes i quins grups es veuen) i prem «Desa».", help: "perfil-desa" },
+  { text: "Omple la resta (telèfon, Instagram, instruments, funcions de crew, bio, app de mapes i quins grups es veuen) i prem «Desa».", help: "perfil-desa" },
 ];
 const SHARE_PROFILE_WORDS = ["perfil", "compartir perfil", "enllaç", "cv", "curriculum", "portfoli", "share profile"];
 const SHARE_PROFILE_SUMMARY = "El teu perfil de músic (foto, instruments, grups i bolos fets) té una imatge i un enllaç per passar-lo a qui vulguis. Surt quan ja ets en algun grup.";
@@ -53,7 +53,7 @@ const GENERAL: HelpTask[] = [
     section: "general",
     who: "all",
     route: HOME,
-    summary: "La lupa de dalt troba bolos, grups, contactes, cançons i les pantalles d'Escenari pel seu nom. També s'obre amb Ctrl+K.",
+    summary: "La lupa de dalt troba bolos, grups, persones, contactes, cançons i les pantalles d'Escenari pel seu nom. Si tries una persona, se n'obre la fitxa allà mateix. També s'obre amb Ctrl+K.",
     steps: [
       { text: "Prem la lupa de dalt (o Ctrl+K).", help: "cerca-obrir" },
       { text: "Escriu una part del nom: la població del bolo, el grup, la cançó o la pantalla." },

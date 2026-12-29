@@ -58,6 +58,12 @@ export async function permsByBand(clerkUserId: string): Promise<Record<string, {
   return Object.fromEntries(rows.map((r) => [r.id, { workspaceId: r.workspace_id, perms: permsIn(r, r.member_name) }]));
 }
 
+// De quina agència són els contactes que pot veure algú: el gestor, els de la seva; un músic,
+// els de l'agència del grup on té el permís (mai els d'una altra on també toqui).
+export function contactsWorkspace(profile: Pick<Profile, "role" | "workspaceId">, perms: Awaited<ReturnType<typeof permsByBand>>): string | null {
+  return profile.role === "manager" ? profile.workspaceId : Object.values(perms).find((b) => b.perms.contacts)?.workspaceId ?? null;
+}
+
 // Com requireBandAccess, però a partir d'un concert (resol el grup a qui
 // pertany) — per a accions sobre UN concert concret (full de ruta,
 // assistència, caixet, despeses...) on un admin del grup hi ha de poder fer

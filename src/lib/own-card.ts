@@ -31,7 +31,7 @@ export async function ownCard(me: Profile, chosenBand = ""): Promise<PersonCardD
     mine: true, edits: true, editsGroups: false, share: null,
     full: {
       token: "", workspaceId: "", name: me.name, clerkUserId: me.clerkUserId, username: me.username, photoFileId: photo || null, bio, igHandle: ig, phone, email: "",
-      hiddenBands: [], hiddenSongs: [], bands: [], crewRoles: [], allBandIds: [], instruments: me.instruments, concerts: [], songs: [], counts: {}, totalConcerts: 0, since: null, availability: {}, busyDays: {},
+      crew: [], hiddenBands: [], hiddenSongs: [], bands: [], crewRoles: [], allBandIds: [], instruments: me.instruments, concerts: [], songs: [], counts: {}, totalConcerts: 0, since: null, availability: {}, busyDays: {},
     },
     navApp: me.navApp, accountUsername: me.username, managerRole,
   };

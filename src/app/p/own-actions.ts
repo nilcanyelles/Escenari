@@ -35,7 +35,8 @@ export async function saveSoloProfileAction(input: { name: string; bio: string; 
     const cards = (await q("select id, workspace_id from person_profiles where clerk_user_id=$1", [me.clerkUserId])).rows;
     for (const c of cards) await renameProfile(q, c.id, c.workspace_id, name);
     const args = [me.clerkUserId, input.bio, input.igHandle.trim().replace(/^@/, ""), input.phone.trim(), JSON.stringify(input.instruments.map((i) => i.trim()).filter(Boolean))];
-    await q("update person_profiles set bio=$2, ig_handle=$3, phone=$4, instruments=$5 where clerk_user_id=$1", args);
+    // Les funcions de crew que ja hi tingués es queden (vegeu splitKnown).
+    await q("update person_profiles set bio=$2, ig_handle=$3, phone=$4, instruments=$5::jsonb || (select coalesce(jsonb_agg(x), '[]'::jsonb) from jsonb_array_elements_text(instruments) x where x like 'crew:%') where clerk_user_id=$1", args);
     await q("update profiles set bio=$2, ig_handle=$3, phone=$4, instruments=$5, name=$6 where clerk_user_id=$1", [...args, name]);
   });
   if (res.ok) again();

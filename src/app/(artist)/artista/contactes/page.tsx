@@ -1,10 +1,10 @@
 import ContactesView from "@/components/ContactesView";
 import { getContacts, getBands } from "@/lib/data";
 import { getContactInteractions } from "@/lib/contacts-data";
-import { getGigsDone, getHiddenBandsByName } from "@/lib/person-profile";
+import { getHiddenBandsByName, getTeamPhotosAndIg } from "@/lib/person-profile";
 import { requireArtist } from "@/lib/current-user";
 import { getArtistBandsFull } from "@/lib/artist-data";
-import { permsByBand } from "@/lib/band-access";
+import { contactsWorkspace, permsByBand } from "@/lib/band-access";
 import { bandFor } from "@/lib/money-for";
 import { memberPerms } from "@/lib/perms";
 
@@ -21,22 +21,19 @@ export default async function ArtistContactesPage() {
   if (bands.length === 0) {
     return <div className="panel t-dim" style={{ fontSize: 13 }}>Encara no formes part de cap grup.</div>;
   }
-  // Els de l'agència del grup on té el permís (mai els d'una altra on també
-  // toqui); el gestor amb vista de músic, els seus.
   const mine = await permsByBand(profile.clerkUserId);
-  const allowed = Object.values(mine).find((b) => b.perms.contacts);
   const manages = profile.role === "manager";
-  const workspaceId = manages ? profile.workspaceId : allowed?.workspaceId;
+  const workspaceId = contactsWorkspace(profile, mine);
   if (!workspaceId) {
     return <div className="panel t-dim" style={{ fontSize: 13 }}>No tens el permís &quot;Contactes&quot; a cap dels teus grups — demana-ho al gestor.</div>;
   }
-  const [contacts, allBands, concertCountByPerson, interactions, hiddenBandsByName] = await Promise.all([
+  const [contacts, allBands, interactions, hiddenBandsByName] = await Promise.all([
     getContacts(workspaceId),
     getBands(workspaceId),
-    getGigsDone(workspaceId),
     getContactInteractions(workspaceId),
     getHiddenBandsByName(workspaceId),
   ]);
 
-  return <ContactesView canEdit={manages} contacts={contacts} allBands={manages ? allBands : allBands.map((b) => bandFor(b, mine[b.id]?.perms || memberPerms(null)))} concertCountByPerson={concertCountByPerson} interactions={interactions} hiddenBandsByName={hiddenBandsByName} embedded />;
+  const { photosByName } = await getTeamPhotosAndIg(workspaceId, allBands.map((b) => b.id));
+  return <ContactesView canEdit={manages} contacts={contacts} allBands={manages ? allBands : allBands.map((b) => bandFor(b, mine[b.id]?.perms || memberPerms(null)))} photosByName={photosByName} interactions={interactions} hiddenBandsByName={hiddenBandsByName} embedded />;
 }

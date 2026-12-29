@@ -4,8 +4,7 @@ import assert from "node:assert/strict";
 import { actAs, freshDb, load } from "./support/app.mjs";
 
 const A = await load("app/p/profile-actions.ts");
-const { updatePersonContactAction } = await load("app/(app)/grups/actions.ts");
-const { getPersonProfileData, getGigsDone, profileFor } = await load("lib/person-profile.ts");
+const { getPersonProfileData, profileFor } = await load("lib/person-profile.ts");
 let db;
 const one = async (sql, args) => (await db.query(sql, args)).rows[0];
 const J = JSON.stringify;
@@ -98,15 +97,50 @@ test("un nom igual que és d'un altre compte al mateix grup no es barreja", asyn
   assert.deepEqual((await getPersonProfileData("p_biel")).allBandIds.map((b) => b.id), ["g1"]);
 });
 
-test("9. Contactes i el perfil donen la mateixa xifra per a tothom", async () => {
-  await db.query("update person_profiles set hidden_bands='[\"g2\"]' where id='p_biel'");
-  const done = await getGigsDone("ws");
+test("9. la fitxa des de Contactes és la mateixa que des d'Equip, amb el contacte que ja es veu a la llista", async () => {
   actAs("gemma");
   for (const name of ["Ana Prova", "Biel Prova", "Carme Prova"]) {
-    const d = await getPersonProfileData((await A.openPersonProfileAction("g1", name)).token);
-    assert.equal(done[name], d.totalConcerts, name);
+    const team = await A.openPersonCardAction("g1", { name }), here = await A.openContactCardAction({ name });
+    assert.deepEqual([here.token, here.done, here.rehearsals, here.does, here.edits], [team.token, team.done, team.rehearsals, team.does, team.edits], name);
+    assert.equal((await A.openContactCardAction({ token: here.token })).done, here.done);
   }
-  assert.deepEqual(done, { "Ana Prova": 2, "Biel Prova": 1, "Carme Prova": 1 });
+  await assert.rejects(A.openContactCardAction({ name: "Dora Prova" }), /cap grup/); // només suplent
+  await db.query("insert into contacts (id, workspace_id, name, kinds, phone) values ('k1','ws','Ana Prova','[\"grup\"]','611'), ('k2','ws2','Ana Prova','[\"grup\"]','699')");
+  // Un músic, només amb el permís «Contactes», i sense res de l'edició.
+  actAs("biel");
+  await assert.rejects(A.openContactCardAction({ name: "Ana Prova" }), /permís/);
+  await assert.rejects(A.openContactCardAction({ name: "Ana Prova" }, "g1"), /permís/);
+  await db.query("update bands set members=$1 where id='g1'", [J([{ ...PEOPLE.ana, phone: "" }, { ...PEOPLE.biel, perms: { contacts: true } }])]);
+  for (const band of [undefined, "g1"]) {
+    const card = await A.openContactCardAction({ name: "Ana Prova" }, band);
+    assert.deepEqual([card.phone, card.full, card.share, card.edits], ["611", null, null, false]);
+  }
+  await assert.rejects(A.openContactCardAction({ name: "Ana Prova" }, "g3"), /Sense accés/);
+  // Un perfil d'una altra agència no agafa mai el contacte d'algú d'aquesta que es diu igual.
+  assert.equal((await A.openContactCardAction({ token: "p_biel2" })).phone, "");
+  actAs("ningu"); await assert.rejects(A.openContactCardAction({ name: "Ana Prova" }), /permís/);
+  actAs(null); await assert.rejects(A.openContactCardAction({ name: "Ana Prova" }));
+});
+
+test("què fa algú de crew en un grup, només ho canvia qui el porta", async () => {
+  actAs("gemma");
+  const card = await A.openPersonCardAction("g1", { name: "Carme Prova" });
+  assert.equal(card.groups[0].runsCrew, true);
+  for (const who of ["biel", "altre", "ningu"]) { actAs(who); await assert.rejects(A.updateBandCrewAction(card.token, "g1", "Llums")); }
+  actAs("biel"); assert.equal((await A.openPersonCardAction("g1", { name: "Carme Prova" })).groups[0].runsCrew, false);
+  actAs("ana"); assert.equal((await A.updateBandCrewAction("p_ana", "g1", "Mànager")).ok, false);
+  actAs("gemma");
+  assert.deepEqual(await A.updateBandCrewAction(card.token, "g1", "So, Llums"), { ok: true });
+  assert.deepEqual((await one("select crew from bands where id='g1'")).crew, [{ name: "Carme Prova", role: "So, Llums", phone: "600555666" }]);
+  assert.equal((await A.updateBandCrewAction("p_ana", "g1", "So")).ok, false); // hi és de música, no de crew
+});
+
+test("el telèfon nou també arriba a Contactes, si no n'hi havia un altre de posat a mà", async () => {
+  actAs("gemma");
+  const { token } = await A.openPersonProfileAction("g1", "Carme Prova");
+  await db.query("insert into contacts (id, workspace_id, name, kinds, phone, email) values ('k1','ws','Carme Prova','[\"grup\"]','600555666','a.ma@prova.test')");
+  assert.deepEqual(await A.updatePersonAction(token, { name: "Carme Nova", instruments: [], instrumentsWas: [], phone: "5", email: "nou@prova.test" }), { ok: true });
+  assert.deepEqual(await one("select name, phone, email from contacts where id='k1'"), { name: "Carme Nova", phone: "5", email: "a.ma@prova.test" });
 });
 
 test("qui veu què: company, de fora, agència i la persona mateixa", async () => {
@@ -184,7 +218,6 @@ test("4. canviar-se el nom no perd res: xifres, suplents, places, repartiment i 
   const after = await getPersonProfileData("p_ana", "ana");
   assert.equal(after.name, "Anna Nova");
   assert.deepEqual([after.counts, after.totalConcerts, after.since], [stats.counts, stats.totalConcerts, stats.since]);
-  assert.deepEqual(await getGigsDone("ws"), { "Anna Nova": 2, "Biel Prova": 2, "Carme Prova": 1 });
   // El nom vell només queda on és un taxista que no és del grup.
   const left = (await everything()).split("Ana Prova").length - 1;
   assert.equal(left, 1);
@@ -222,20 +255,16 @@ test("si el nom nou xoca amb algú, no es canvia res enlloc", async () => {
   assert.equal(await everything(), with2);
 });
 
-test("qui porta l'agència canvia el nom de qui no té compte, i des de Contactes tampoc no es perd res", async () => {
+test("qui porta l'agència canvia el nom de qui no té compte sense perdre res; el de qui en té, no", async () => {
   actAs("gemma");
   const { token } = await A.openPersonProfileAction("g1", "Carme Prova");
   assert.deepEqual(await A.updatePersonAction(token, { name: "Carme Nova", instruments: [], instrumentsWas: [] }), { ok: true });
   assert.equal((await getPersonProfileData(token)).totalConcerts, 1);
-  assert.deepEqual(await updatePersonContactAction({ name: "Carme Nova", newName: "Carme Final", phone: "5", email: "" }), { ok: true });
+  assert.deepEqual(await A.updatePersonAction(token, { name: "Carme Final", instruments: [], instrumentsWas: [], phone: "5", email: "" }), { ok: true });
   const d = await getPersonProfileData(token);
   assert.deepEqual([d.name, d.totalConcerts, d.phone], ["Carme Final", 1, "5"]);
-  assert.match((await updatePersonContactAction({ name: "Carme Final", newName: "Biel Prova", phone: "", email: "" })).error, /Ja hi ha algú/);
-  // Algú amb compte: el seu perfil només l'edita ell, i si se li canvia el nom des de Contactes, el compte hi continua lligat.
+  assert.match((await A.updatePersonAction(token, { name: "Biel Prova", instruments: [], instrumentsWas: [] })).error, /Ja hi ha algú/);
   assert.equal((await A.updatePersonAction("p_ana", { name: "Una Altra", instruments: [], instrumentsWas: [] })).ok, false);
-  assert.deepEqual(await updatePersonContactAction({ name: "Ana Prova", newName: "Anna Agència", phone: "600111222", email: "" }), { ok: true });
-  assert.equal((await getPersonProfileData("p_ana")).totalConcerts, 2);
-  assert.equal((await getPersonProfileData("p_ana", "ana")).totalConcerts, 3);
   actAs("biel"); await assert.rejects(A.updatePersonAction("p_ana", { name: "X", instruments: [], instrumentsWas: [] }), /Sense permís/);
 });
 
@@ -283,4 +312,26 @@ test("editar un suplent sense compte canvia la llista de suplents: nom, telèfon
   assert.ok((await A.updatePersonAction(token, { name: "Dora Nova", instruments: ["Baix", "Veu"], instrumentsWas: ["Baix"], phone: "611", email: "" })).ok);
   assert.deepEqual((await one("select backups from bands where id='g1'")).backups, [{ name: "Dora Nova", instruments: ["Baix", "Veu"], phone: "611", email: "" }]);
   assert.equal((await A.openPersonCardAction("g1", { name: "Dora Nova" })).token, token);
+});
+
+test("les funcions de crew que algú s'afegeix al perfil surten a la fitxa, sense barrejar-se amb els instruments ni tocar cap grup", async () => {
+  actAs("ana");
+  const bands = J((await db.query("select id, members, crew from bands order by id")).rows);
+  const save = (more) => A.updatePersonAction("p_ana", { name: "Ana Prova", instruments: ["Gralla", "Veu", "Piano"], instrumentsWas: ["Gralla", "Veu", "Piano"], ...more });
+  assert.deepEqual(await save({ crew: ["So", "Tècnic de llums"] }), { ok: true });
+  assert.equal(J((await db.query("select id, members, crew from bands order by id")).rows), bands);
+  for (const who of ["ana", "gemma", null]) {
+    const d = await profileFor("p_ana", who && (await me(who)));
+    assert.deepEqual(d.data.crew, ["So", "Tècnic de llums"], who);
+    assert.ok(!J(d.data).includes("crew:"));
+  }
+  const card = await A.openPersonCardAction("g1", { name: "Ana Prova" });
+  assert.deepEqual(card.does.filter((x) => x.crew).map((x) => x.name), ["So", "Tècnic de llums"]);
+  assert.ok(card.share.does.some((x) => x.name === "So"));
+  // Canviar només els instruments no les perd; i treure-les, sí.
+  assert.deepEqual(await A.updatePersonAction("p_ana", { name: "Ana Prova", instruments: ["Gralla", "Veu", "Piano", "Baix"], instrumentsWas: ["Gralla", "Veu", "Piano"] }), { ok: true });
+  assert.deepEqual((await getPersonProfileData("p_ana")).crew, ["So", "Tècnic de llums"]);
+  assert.ok((await getPersonProfileData("p_ana")).instruments.includes("Baix"));
+  assert.deepEqual(await save({ instruments: ["Gralla", "Veu", "Piano", "Baix"], instrumentsWas: ["Gralla", "Veu", "Piano", "Baix"], crew: [] }), { ok: true });
+  assert.deepEqual((await getPersonProfileData("p_ana")).crew, []);
 });

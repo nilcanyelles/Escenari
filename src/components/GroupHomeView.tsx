@@ -188,13 +188,12 @@ function sectionCards({ band, can, songs, setlists, riders, vehicles, contacts }
   return { home: pick([...sections.filter((t) => t !== "documents" && t !== "contactes" && t !== "permisos"), "recursos"]), resources };
 }
 
-export default function GroupHomeView({ band, allBands, concerts, linkedMembers, backupRequests, concertCountByPerson, riders, setlists, songs, formations = [], contacts = [], contactInteractions = [], hiddenBandsByName = {}, photosByName = {}, igByName = {}, viewer = "manager", caps, editsContacts = viewer === "manager", myName = "", myFullName = "", socialPrev = {}, agencyOwner = false, liveTrips = {}, navApp, day }: {
+export default function GroupHomeView({ band, allBands, concerts, linkedMembers, backupRequests, riders, setlists, songs, formations = [], contacts = [], contactInteractions = [], hiddenBandsByName = {}, photosByName = {}, igByName = {}, viewer = "manager", caps, editsContacts = viewer === "manager", myName = "", myFullName = "", socialPrev = {}, agencyOwner = false, liveTrips = {}, navApp, day }: {
   band: Band;
   allBands: Band[];
   concerts: Concert[];
   linkedMembers: LinkedMember[];
   backupRequests: BackupRequest[];
-  concertCountByPerson: Record<string, number>;
   riders: Rider[];
   setlists: Setlist[];
   songs: Song[];
@@ -360,7 +359,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
       )}
 
       {tab === "contactes" && (
-        <ContactesView canEdit={editsContacts} contacts={bandContacts} allBands={allBands} concertCountByPerson={concertCountByPerson} interactions={contactInteractions} hiddenBandsByName={hiddenBandsByName} embedded />
+        <ContactesView canEdit={editsContacts} contacts={bandContacts} allBands={allBands} photosByName={photosByName} bandId={band.id} interactions={contactInteractions} hiddenBandsByName={hiddenBandsByName} embedded />
       )}
 
       {tab === "equip" && (

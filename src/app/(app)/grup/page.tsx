@@ -12,7 +12,7 @@ import { toGroupArea } from "@/lib/my-groups-data";
 import { today } from "@/lib/format";
 import { requireManager } from "@/lib/current-user";
 import { getSelectedBandId, resolveBandScope } from "@/lib/band-scope";
-import { ensureManagerCrew, getTeamPhotosAndIg, getGigsDone, getHiddenBandsByName } from "@/lib/person-profile";
+import { ensureManagerCrew, getTeamPhotosAndIg, getHiddenBandsByName } from "@/lib/person-profile";
 import { getLiveTrips } from "@/lib/now-playing-data";
 import { getSocialPrevMonth } from "@/lib/social-sync";
 
@@ -25,8 +25,7 @@ export default async function GrupPage({ searchParams }: { searchParams: Promise
   const { workspaceId } = profile;
   // El gestor apareix sempre com a mànager a l'equip tècnic de tots els grups.
   await ensureManagerCrew(workspaceId, { clerkUserId: profile.clerkUserId, name: profile.name, email: profile.email });
-  // Els propers sempre hi entren igualment; l'historial, només l'últim any. Els bolos
-  // fets de cadascú es compten a part, tots (getGigsDone).
+  // Els propers sempre hi entren igualment; l'historial, només l'últim any.
   const [bands, concerts, selectedRaw] = await Promise.all([
     getBands(workspaceId), getConcerts(workspaceId, { monthsBack: 12 }), asked || getSelectedBandId(),
   ]);
@@ -38,7 +37,7 @@ export default async function GrupPage({ searchParams }: { searchParams: Promise
   if (!bandId) redirect("/concerts");
 
   const band = bands.find((b) => b.id === bandId)!;
-  const [linkedMembers, backupRequests, riders, setlists, songs, socialPrev, formations, contacts, contactInteractions, concertCountByPerson] = await Promise.all([
+  const [linkedMembers, backupRequests, riders, setlists, songs, socialPrev, formations, contacts, contactInteractions] = await Promise.all([
     getLinkedMembers(bandId),
     getBackupRequests(workspaceId, { bandId }),
     getRiders(bandId),
@@ -49,7 +48,6 @@ export default async function GrupPage({ searchParams }: { searchParams: Promise
     getFormations(bandId),
     getContacts(workspaceId),
     getContactInteractions(workspaceId),
-    getGigsDone(workspaceId),
   ]);
 
   // Fotos de perfil i Instagram reals (perquè les targetes de l'equip els
@@ -73,7 +71,6 @@ export default async function GrupPage({ searchParams }: { searchParams: Promise
         concerts={concerts.filter((c) => c.bandId === bandId)}
         linkedMembers={linkedMembers}
         backupRequests={backupRequests}
-        concertCountByPerson={concertCountByPerson}
         riders={riders}
         setlists={setlists}
         songs={songs}

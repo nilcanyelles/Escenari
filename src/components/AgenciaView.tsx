@@ -354,7 +354,7 @@ function AgencyGroupCard({ b }: { b: BandOpt }) {
   );
 }
 
-export default function AgenciaView({ agency, me, members, invitations, bands, billing, month, groups, billingNotice = "", contacts = [], allBands = [], concertCountByPerson = {}, interactions = [], hiddenBandsByName = {} }: {
+export default function AgenciaView({ agency, me, members, invitations, bands, billing, month, groups, billingNotice = "", contacts = [], allBands = [], photosByName = {}, interactions = [], hiddenBandsByName = {} }: {
   agency: { name: string; logo: string };
   me: { clerkUserId: string; agencyOwner: boolean; canCreateGroups: boolean };
   members: AgencyMember[];
@@ -367,7 +367,7 @@ export default function AgenciaView({ agency, me, members, invitations, bands, b
   // Pestanya Contactes (la mateixa vista que /contactes, incrustada).
   contacts?: Contact[];
   allBands?: Band[];
-  concertCountByPerson?: Record<string, number>;
+  photosByName?: Record<string, string>;
   interactions?: ContactInteraction[];
   hiddenBandsByName?: Record<string, string[]>;
 }) {
@@ -430,7 +430,7 @@ export default function AgenciaView({ agency, me, members, invitations, bands, b
       )}
 
       {tab === "contactes" && (
-        <ContactesView contacts={contacts} allBands={allBands} concertCountByPerson={concertCountByPerson} interactions={interactions} hiddenBandsByName={hiddenBandsByName} embedded />
+        <ContactesView contacts={contacts} allBands={allBands} photosByName={photosByName} interactions={interactions} hiddenBandsByName={hiddenBandsByName} embedded />
       )}
 
       {tab === "grups" && (

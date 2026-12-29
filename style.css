@@ -742,11 +742,6 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
   width: 13px; height: 13px; border-radius: 50%; cursor: pointer; color: inherit; opacity: 0.7;
 }
 .instrument-badge-x:hover { opacity: 1; background: oklch(1 0 0 / 0.15); }
-/* Tria, dins d'UN grup, quins dels instruments propis hi toca — cada
-   bombolla és un interruptor (apagada = no el toca en aquest grup). */
-.instrument-badge-toggle { border: none; cursor: pointer; font-family: inherit; opacity: 0.4; transition: opacity .12s, box-shadow .12s; }
-.instrument-badge-toggle:hover { opacity: 0.7; }
-.instrument-badge-toggle.on { opacity: 1; box-shadow: 0 0 0 1.5px oklch(0.72 0.16 290 / 0.6); }
 .instrument-dropdown { width: 240px; padding: 8px; }
 .instrument-search { width: 100%; box-sizing: border-box; margin-bottom: 6px; }
 .instrument-option-list { max-height: 220px; overflow-y: auto; overscroll-behavior: none; }
@@ -1504,7 +1499,6 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 
 .band-modal-name { font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 700; color: white; text-shadow: 0 1px 4px rgba(0,0,0,0.5); }
 .member-avatar { width: 92px; height: 92px; border-radius: 50%; object-fit: cover; border: 1px solid var(--border-input); flex: none; }
-.member-profile-modal { width: 580px; padding: 32px; }
 
 .invoice-preview { background: var(--bg-deep); border-radius: var(--radius-sm); padding: 12px; font-size: 12.5px; display: flex; justify-content: space-between; }
 
@@ -5004,86 +4998,6 @@ button.ev-switch-item { border: 0; background: none; font-family: inherit; curso
   .chroma-compact .chroma-card { width: 64px; }
 }
 
-/* ============ Perfil públic de músic ============ */
-.pv {
-  min-height: 100vh;
-  background:
-    radial-gradient(70% 40% at 80% 0%, oklch(0.28 0.09 290 / 0.45), transparent),
-    radial-gradient(50% 35% at 10% 100%, oklch(0.24 0.07 250 / 0.4), transparent),
-    var(--bg-deep);
-  color: var(--text);
-  padding: 0 18px;
-}
-.pv-topbar {
-  max-width: 1060px;
-  margin: 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 20px 0;
-  flex-wrap: wrap;
-}
-.pv-grid {
-  max-width: 1060px;
-  margin: 0 auto 30px;
-  display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
-  gap: 24px;
-  align-items: stretch;
-}
-/* Mateixa alçada a les dues columnes — si hi ha molts grups i no hi caben,
-   es fa scroll només dins la pestanya de Grups (vegeu .pv-bands), mai la
-   pàgina sencera. */
-@media (min-width: 861px) {
-  .pv-grid { height: calc(100vh - 170px); margin-bottom: 0; }
-}
-@media (max-width: 860px) {
-  .pv-grid { grid-template-columns: 1fr; }
-}
-
-/* Columna d'identitat */
-.pv-side {
-  background: var(--bg-card);
-  border: 1px solid var(--border-soft);
-  border-radius: 20px;
-  padding: 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  position: sticky;
-  top: 18px;
-}
-@media (max-width: 860px) { .pv-side { position: static; } }
-.pv-photo-wrap { position: relative; width: 100%; }
-.pv-photo {
-  width: 100%;
-  aspect-ratio: 1 / 1;
-  object-fit: cover;
-  border-radius: 16px;
-  display: block;
-}
-.pv-photo-edit {
-  position: absolute;
-  right: 10px;
-  bottom: 10px;
-  width: 38px; height: 38px;
-  border-radius: 12px;
-  border: 1px solid var(--border);
-  background: rgba(10, 8, 18, 0.8);
-  color: white;
-  font-size: 16px;
-  display: flex; align-items: center; justify-content: center;
-  cursor: pointer;
-  backdrop-filter: blur(8px);
-}
-.pv-name { font-family: "Space Grotesk", sans-serif; font-size: 24px; font-weight: 700; margin: 4px 0 0; }
-.pv-ig { color: var(--accent-text); text-decoration: none; font-size: 13.5px; }
-.pv-ig:hover { text-decoration: underline; }
-.pv-bio { margin: 0; color: var(--text-dim); font-size: 13.5px; line-height: 1.5; }
-.pv-stats { display: flex; gap: 18px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--border-soft); border-bottom: 1px solid var(--border-soft); }
-.pv-stat { display: flex; flex-direction: column; font-size: 11px; color: var(--text-faint); }
-.pv-stat-n { font-family: "Space Grotesk", sans-serif; font-size: 19px; font-weight: 700; color: var(--text); display: inline-flex; align-items: center; gap: 6px; }
 .pv-stat-edit {
   all: unset; box-sizing: border-box; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center;
@@ -5091,73 +5005,6 @@ button.ev-switch-item { border: 0; background: none; font-family: inherit; curso
   background: oklch(0.68 0.19 290 / 0.14); color: var(--accent-text); flex: none;
 }
 .pv-stat-edit:hover { background: oklch(0.68 0.19 290 / 0.24); }
-.pv-section-title { font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-ghost); font-weight: 700; margin-top: 6px; }
-.pv-chips { display: flex; gap: 6px; flex-wrap: wrap; }
-.pv-chip {
-  display: inline-flex; align-items: center; gap: 6px;
-  background: oklch(1 0 0 / 0.06);
-  border: 1px solid var(--border-soft);
-  border-radius: 999px;
-  padding: 5px 12px;
-  font-size: 12.5px;
-  color: var(--text-dim);
-}
-.pv-chip img { width: 15px; height: 15px; object-fit: contain; }
-.pv-bands { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
-.pv-bands-total { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border-soft); font-size: 12px; color: var(--text-faint); display: flex; flex-direction: column; gap: 4px; align-items: flex-end; text-align: right; }
-.pv-bands-total strong { color: var(--text); font-weight: 800; }
-.pv-band {
-  display: flex; align-items: center; gap: 10px;
-  background: oklch(1 0 0 / 0.04);
-  border-left: 3px solid var(--pv-accent, var(--accent));
-  border-radius: 10px;
-  padding: 8px 10px;
-}
-.pv-band img { width: 36px; height: 36px; border-radius: 10px; object-fit: cover; }
-/* Variant clicable (porta directament al grup) — mateix aspecte que la
-   fila normal, només amb cursor i una mica més de contrast en passar-hi
-   per sobre. */
-.pv-band-link {
-  width: 100%; text-align: left; font-family: inherit; color: inherit; cursor: pointer;
-  border: none; border-left: 3px solid var(--pv-accent, var(--accent));
-}
-.pv-band-link:hover, .pv-band-link:focus-visible { background: oklch(1 0 0 / 0.08); }
-.pv-band-name { font-size: 13px; font-weight: 600; }
-.pv-band-role { font-size: 11px; color: var(--text-faint); }
-.pv-band-counts { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; margin-left: auto; flex-shrink: 0; }
-.pv-band-counts span { font-size: 11px; color: var(--text-faint); }
-.pv-band-counts strong { font-weight: 800; color: var(--text); margin-right: 3px; }
-.pv-band-ins-editor {
-  margin: 6px 0 2px; padding: 12px; border-radius: 10px; cursor: default;
-  background: oklch(1 0 0 / 0.03); border: 1px solid var(--border-soft);
-}
-/* Menú de dos botons a la punta del ratolí en clicar una fila de "Grups"
-   (vegeu bandMenuAt a ProfileView). */
-.pv-band-menu-backdrop { position: fixed; inset: 0; z-index: 200; }
-.pv-band-menu {
-  position: fixed; z-index: 201; transform: translate(-10px, -4px);
-  display: flex; flex-direction: column; min-width: 180px; padding: 6px;
-  background: var(--bg-card-2); border: 1px solid var(--border-soft); border-radius: 10px;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
-}
-.pv-band-menu-item {
-  all: unset; cursor: pointer; padding: 9px 10px; border-radius: 7px; font-size: 13px; color: var(--text);
-}
-.pv-band-menu-item:hover { background: oklch(1 0 0 / 0.08); }
-
-/* Columna principal */
-.pv-main { display: flex; flex-direction: column; gap: 20px; min-width: 0; min-height: 0; }
-.pv-panel {
-  background: var(--bg-card);
-  border: 1px solid var(--border-soft);
-  border-radius: 20px;
-  padding: 20px 22px;
-}
-/* El panell de Grups (sempre el primer dins pv-main) ocupa tot l'espai
-   restant de la columna — la llista hi fa scroll internament (.pv-bands),
-   el títol es queda fix a dalt. */
-.pv-main .pv-panel:first-child { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.pv-panel-title { font-family: "Space Grotesk", sans-serif; font-size: 16px; font-weight: 700; margin-bottom: 16px; }
 
 /* Calendari d'assistència */
 .pv-cal-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
@@ -5182,23 +5029,7 @@ button.ev-switch-item { border: 0; background: none; font-family: inherit; curso
   overflow: hidden;
 }
 .pv-cal-day.empty { background: transparent; }
-.pv-cal-day.today { border-color: var(--accent); }
 .pv-cal-num { font-size: 10.5px; color: var(--text-faint); }
-.pv-cal-day.has .pv-cal-num { color: var(--text-dim); font-weight: 700; }
-.pv-cal-evs { display: flex; flex-direction: column; gap: 2px; }
-.pv-cal-ev {
-  font-size: 9.5px;
-  border-radius: 5px;
-  padding: 2px 5px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 600;
-}
-.pv-cal-ev.yes { background: oklch(0.72 0.15 155 / 0.2); color: oklch(0.8 0.14 155); }
-.pv-cal-ev.pending { background: oklch(0.78 0.15 80 / 0.2); color: oklch(0.84 0.14 80); }
-.pv-cal-ev.no { background: oklch(0.68 0.18 25 / 0.2); color: oklch(0.76 0.16 25); text-decoration: line-through; }
-.pv-cal-ev.more { background: oklch(1 0 0 / 0.07); color: var(--text-faint); }
 
 /* ============ Llista de cançons estil Spotify ============ */
 .sp-list { display: flex; flex-direction: column; }
@@ -5443,24 +5274,6 @@ button.ev-switch-item { border: 0; background: none; font-family: inherit; curso
 .ss-audio-name { flex: 1; min-width: 0; color: var(--text); text-decoration: none; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ss-audio-name:hover { color: var(--accent-text); }
 .ss-audio-duration { flex: none; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
-
-/* Contacte al perfil public */
-.pv-contact { display: flex; gap: 8px; flex-wrap: wrap; }
-.pv-contact-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  background: oklch(1 0 0 / 0.06);
-  border: 1px solid var(--border-soft);
-  border-radius: 50%;
-  color: var(--text-dim);
-  text-decoration: none;
-  cursor: pointer;
-  font: inherit;
-}
-.pv-contact-btn:hover { border-color: var(--accent); color: var(--text); }
 
 /* ============ Calendari redissenyat (llegenda + graella neta) ============ */
 .calx-layout {
@@ -6197,29 +6010,6 @@ button.ev-switch-item { border: 0; background: none; font-family: inherit; curso
 /* Codi d'unió: codi, copiar, WhatsApp i "genera un codi nou", tot en una
    sola fila (només es trenca en pantalles estretes). */
 
-/* ============ Perfil de músic: permisos (gestor) i cançons visibles ============ */
-.pv-perm-list { display: flex; flex-direction: column; gap: 10px; }
-.pv-perm-band {
-  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-  background: oklch(1 0 0 / 0.04);
-  border-left: 3px solid var(--pv-accent, var(--accent));
-  border-radius: 10px;
-  padding: 10px 12px;
-}
-.pv-perm-band img { width: 36px; height: 36px; border-radius: 10px; object-fit: cover; flex: none; }
-.pv-role { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-.pv-role a { text-decoration: none; }
-.pv-songvis { display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow: auto; margin-top: 6px; padding-right: 4px; }
-.pv-songvis-row {
-  display: flex; align-items: center; gap: 8px;
-  text-align: left; font-family: inherit; font-size: 12.5px;
-  background: transparent; border: 1px solid var(--border-soft); border-radius: 8px;
-  padding: 6px 10px; color: var(--text-muted); cursor: pointer;
-}
-.pv-songvis-row.on { color: var(--text); border-color: oklch(0.72 0.15 155 / 0.5); background: oklch(0.72 0.15 155 / 0.08); }
-.pv-songvis-row .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pv-songvis-row .b { font-size: 11px; color: var(--text-faint); white-space: nowrap; }
-
 /* ============ Pestanya Permisos del grup (taula d'interruptors) ============ */
 .perm-switch {
   display: inline-flex; align-items: center; gap: 6px;
@@ -6419,18 +6209,6 @@ button.ev-switch-item { border: 0; background: none; font-family: inherit; curso
   background: oklch(0.68 0.19 290 / 0.14); color: oklch(0.72 0.16 290); transition: background .15s;
 }
 .username-suggestion:hover { background: oklch(0.68 0.19 290 / 0.26); }
-/* Fila de nom d'usuari a "El teu perfil" (vegeu UsernameSettingRow). */
-.username-row { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
-.username-row.prominent { margin-top: 0; }
-.username-row.prominent .username-row-edit { opacity: 0.6; }
-.username-row.prominent .username-row-edit:hover { opacity: 1; }
-.username-row-value { font-size: 13.5px; color: var(--text-muted); }
-.username-row-edit {
-  all: unset; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
-  width: 22px; height: 22px; border-radius: 999px; color: var(--text-faint);
-}
-.username-row-edit:hover { background: oklch(1 0 0 / 0.08); color: var(--text); }
-.username-row-edit-wrap { display: flex; flex-direction: column; gap: 8px; max-width: 320px; margin-top: 4px; }
 .invite-row-3 { display: grid; grid-template-columns: 1.2fr 1fr 1.4fr auto; gap: 8px; align-items: center; }
 @media (max-width: 640px) { .invite-row-3 { grid-template-columns: 1fr 1fr; } }
 .ob-links { display: flex; flex-direction: column; gap: 8px; }
@@ -9192,6 +8970,9 @@ a.gr-card:hover { color: var(--text); }
   border: 1px solid oklch(0.72 0.16 var(--hue) / 0.22); background: oklch(0.72 0.16 var(--hue) / 0.09); transition: background 0.15s, border-color 0.15s;
 }
 .gs-face { flex: none; display: block; width: 68px; height: 68px; border-radius: 50%; object-fit: cover; }
+.gs-face.inst { /* sempre-fosc */ display: grid; place-items: center; overflow: hidden; background: linear-gradient(120deg, color-mix(in oklab, var(--c1) 72%, #10141f), color-mix(in oklab, var(--c2) 72%, #10141f)); }
+.gs-face.inst img { width: 74%; height: 74%; object-fit: contain; filter: drop-shadow(0 3px 5px rgb(0 0 0 / 0.4)); }
+:root[data-theme="light"] .gs-face.inst img { filter: drop-shadow(0 3px 5px rgb(0 0 0 / 0.4)); } /* la nota blanca es queda blanca: el fons sempre és fosc */
 .gs-person > b { max-width: 100%; display: flex; justify-content: center; align-items: flex-start; gap: 4px; margin-top: 10px; font-size: 13.5px; font-weight: 650; line-height: 1.25; }
 .gs-person > b > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .gs-person > b .verified-badge { flex: none; margin: 2px 0 0; }
@@ -9233,7 +9014,7 @@ a.gr-card:hover { color: var(--text); }
 .gs-search .gr-pill img { width: 14px; height: 14px; object-fit: contain; }
 .gs-wait { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 12.5px; color: var(--text-muted); }
 .gs-app { position: relative; display: flex; align-items: center; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid oklch(0.72 0.16 var(--hue) / 0.18); }
-.gs-app > img { flex: none; width: 42px; height: 42px; border-radius: 50%; object-fit: cover; }
+.gs-app > .gs-face { flex: none; width: 42px; height: 42px; border-radius: 50%; object-fit: cover; }
 .gs-app .gs-t small { white-space: normal; }
 
 .gs-join { display: flex; align-items: center; gap: 8px; padding: 12px 12px 12px 16px; }
@@ -10131,10 +9912,11 @@ a.lib-print-round { text-decoration: none; }
 .pm-who .gs-t b > span { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
 
 /* ==========================================================================
-   La fitxa d'una persona (components/PersonCard): a sobre d'Equip, entre la
-   capçalera i les pestanyes, o sola als enllaços /p/….
+   La fitxa d'una persona (components/PersonCard): a sobre de la llista (al
+   mòbil, a tota la pantalla; a l'ordinador, sota la capçalera), o sola als enllaços /p/….
    ========================================================================== */
-.per-veil { position: fixed; inset: var(--head) 0 var(--bar); z-index: 19; background: var(--bg); }
+.per-veil { position: fixed; inset: 0; z-index: 38; background: var(--bg); }
+.per-veil > .per { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); } .per-veil .per-top { top: calc(10px + env(safe-area-inset-top)); }
 .per { position: relative; box-sizing: border-box; height: 100%; display: flex; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain; outline: 0; color: var(--text); font-size: 15px; line-height: 1.45; background: linear-gradient(color-mix(in oklab, var(--c1) 24%, transparent), transparent 230px) var(--bg); }
 .per :is(h1, h2, p) { margin: 0; }
 .per :is(h1, h2, .per-nums b, .per-none b, .per-logo.none) { font-family: "Space Grotesk", Inter, sans-serif; letter-spacing: -0.02em; }
@@ -10206,6 +9988,28 @@ a.lib-print-round { text-decoration: none; }
 .per-own { height: calc(100dvh - var(--head) - var(--bar)); }
 .per-join { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 16px; border-radius: 18px; background: var(--es-lilac); color: var(--accent-text); font-size: 15px; line-height: 1.25; text-align: left; }
 .per-join b { flex: 1; font-weight: 650; } .per-join svg { flex: none; width: 20px; height: 20px; } .per-join svg:last-child { width: 16px; height: 16px; }
+/* Quan no hi cap tot, s'estreny pas a pas */
+.per[data-tight~="1"] .per-info { gap: 10px; margin-top: 10px; padding-bottom: 10px; }
+.per[data-tight~="1"] .per-photo { flex-basis: 104px; max-height: 120px; } .per[data-tight~="1"] .per-sq { top: 12px; }
+.per[data-tight~="1"] .per-nums .big b { font-size: 38px; }
+.per[data-tight~="1"] .per-groups:not(.mini, .one) { gap: 6px; }
+.per[data-tight~="1"] .per-groups:not(.mini, .one) .per-group { gap: 2px; padding: 6px 3px; border-radius: 12px; font-size: 12px; }
+.per[data-tight~="1"] .per-groups:not(.mini) .per-logo { width: 28px; height: 28px; font-size: 11px; }
+.per[data-tight~="1"] .per-group small { font-size: 11.5px; }
+.per[data-tight~="2"] .per-info { gap: 8px; }
+.per[data-tight~="2"] .per-photo { flex-basis: 78px; max-height: 88px; } .per[data-tight~="2"] .per-sq { top: 8px; }
+.per[data-tight~="2"] .per-name h1 { font-size: 25px; } .per[data-tight~="2"] .per-name.long h1 { font-size: 21px; }
+.per[data-tight~="2"] .per-chip { min-height: 28px; padding: 2px 10px 2px 6px; font-size: 13px; } .per[data-tight~="2"] .per-chip img { width: 20px; height: 20px; }
+.per[data-tight~="2"] .per-nums .big b { font-size: 25px; }
+.per[data-tight~="2"] .per-groups:not(.mini, .one) .per-group { grid-template-columns: auto minmax(0, 1fr); align-content: center; justify-items: start; gap: 0 6px; min-height: 40px; padding: 4px 6px; text-align: left; }
+.per[data-tight~="2"] .per-groups:not(.mini, .one) { grid-template-columns: repeat(min(var(--k), 3), minmax(0, 1fr)); }
+.per[data-tight~="2"] .per-groups:not(.mini, .one) .per-logo { grid-row: span 2; width: 24px; height: 24px; font-size: 10px; }
+.per[data-tight~="2"] .per-groups:not(.mini, .one) b { align-self: end; } .per[data-tight~="2"] .per-groups:not(.mini, .one) small { align-self: start; }
+.per[data-tight~="3"] .per-info { gap: 6px; }
+.per[data-tight~="3"] .per-groups:not(.mini, .one) { gap: 4px; }
+.per[data-tight~="3"] .per-groups:not(.mini, .one) .per-group { min-height: 34px; padding: 3px 5px; font-size: 11.5px; line-height: 1.12; }
+.per[data-tight~="3"] .per-groups:not(.mini, .one) small { display: none; } .per[data-tight~="3"] .per-groups:not(.mini, .one) :is(b, .per-logo) { grid-row: auto; align-self: center; }
+.per[data-tight~="3"] .per-bio span { -webkit-line-clamp: 1; }
 button.per-reach { border: 0; padding: 0; cursor: pointer; } button.per-reach:disabled { opacity: 0.45; cursor: default; }
 
 /* L'edició del perfil */
@@ -10237,19 +10041,24 @@ button.per-reach { border: 0; padding: 0; cursor: pointer; } button.per-reach:di
 @keyframes per-up { from { transform: translateY(36px); opacity: 0; } }
 @keyframes per-in { from { opacity: 0; transform: translateY(6px); } }
 @media (min-width: 900px) {
-  .per-veil { display: grid; place-items: center; padding: 20px 36px; background: rgb(6 6 16 / 0.5); }
+  .per-veil { inset: var(--head) 0 var(--bar); z-index: 19; display: grid; place-items: center; padding: 20px 36px; background: rgb(6 6 16 / 0.5); }
   .per-own { display: grid; place-items: center; padding: 20px 36px; }
   .per { flex-direction: row; width: min(1080px, 100%); height: min(620px, 100%); border: 1px solid var(--border); border-radius: 28px; background: linear-gradient(90deg, color-mix(in oklab, var(--c1) 24%, transparent), transparent 46%) var(--bg); }
   .per-page > .per { flex: 0 1 620px; margin: auto; }
   .per-photo { position: sticky; top: 0; flex: 0 0 384px; height: 100%; max-height: none; }
   .per-sq { inset: 50% auto auto 50%; width: 312px; transform: translate(-50%, -50%); border-radius: 19%; }
   .per-none b { font-size: 120px; }
-  .per-top { inset: 14px 14px auto auto; } .per-top span { display: none; } .per-top .close { order: 5; }
+  .per-top, .per-veil .per-top { inset: 14px 14px auto auto; } .per-top span { display: none; } .per-top .close { order: 5; }
   .per-info { flex: 1; min-width: 0; align-self: safe center; gap: 19px; margin: 0; padding: 26px 34px 26px 4px; text-align: left; }
   .per-row, .per-nums, .per-groups.mini { justify-content: flex-start; }
   .per-name { padding-right: 150px; } .per-name h1 { font-size: 46px; } .per-name.long h1 { font-size: 33px; }
   .per-nums { gap: 32px; } .per-nums b { font-size: 31px; } .per-nums .big b { font-size: 72px; } .per-nums div { font-size: 14px; }
   .per-groups { grid-template-columns: repeat(var(--kd), minmax(0, 1fr)); max-width: calc(var(--kd) * 150px); } .per-groups.one { max-width: 340px; }
   .per-group, .per-groups.many .per-group { font-size: 13.5px; }
+  .per[data-tight~="1"] .per-photo { flex-basis: 384px; max-height: none; } .per[data-tight~="1"] .per-sq { top: 50%; }
+  .per[data-tight~="1"] .per-info { gap: 13px; margin: 0; padding-block: 18px; } .per[data-tight~="1"] .per-name h1 { font-size: 38px; } .per[data-tight~="1"] .per-name.long h1 { font-size: 29px; }
+  .per[data-tight~="1"] .per-nums .big b { font-size: 46px; }
+  .per[data-tight~="2"] .per-info { gap: 10px; padding-block: 14px; } .per[data-tight~="2"] .per-name h1 { font-size: 32px; } .per[data-tight~="2"] .per-nums b { font-size: 25px; } .per[data-tight~="2"] .per-nums .big b { font-size: 34px; }
+  .per[data-tight~="2"] .per-groups:not(.mini, .one) { grid-template-columns: repeat(var(--kd), minmax(0, 1fr)); } .per[data-tight~="2"] .per-groups:not(.mini, .one) .per-group { font-size: 12.5px; }
   .per.open .per-info { gap: 12px; padding-block: 14px; } .per.open .per-info > .per-nums .big b { font-size: 54px; } .per-detail { gap: 9px; } .per-detail .per-nums b { font-size: 25px; }
 }
