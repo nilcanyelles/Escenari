@@ -632,7 +632,7 @@ type FieldRowContext = {
 // Parking amb enllaç de Maps a part, Pantalla LED i Contra rider amb els
 // seus controls propis) tant a RouteSheetEditor com a PublicShareForm.
 // Quants vehicles calen i quins: va sol o dins del Pàrquing (vegeu llocPack).
-function VehicleCountField({ item, ctx, onChange }: { item: LlocItem; ctx: FieldRowContext; onChange: (patch: Partial<LlocItem>) => void }) {
+export function VehicleCountField({ item, ctx, onChange }: { item: LlocItem; ctx: Pick<FieldRowContext, "vehicles" | "vehiclesEditable">; onChange: (patch: Partial<LlocItem>) => void }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0, flexWrap: "wrap" }}>
       <NumberField

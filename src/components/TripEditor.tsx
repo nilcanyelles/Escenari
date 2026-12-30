@@ -49,11 +49,12 @@ function isSpot(p: TripPlace, c: TripConcert | null): boolean {
 // El lloc d'un bolo es diu «Actuació», com al mapa; el d'un altre esdeveniment, pel seu nom.
 function gigPlace(c: TripConcert): TripPlace {
   const p = concertPlace(c);
-  return c.kind === "bolo" ? { ...p, name: "Actuació" } : p;
+  return c.gig?.name ? { ...p, name: c.gig.name } : c.kind === "bolo" ? { ...p, name: "Actuació" } : p;
 }
 // La icona de cada lloc del full de ruta, la mateixa que el seu pin al mapa.
-function spotIcon(s: TripPlace, c: TripConcert): PlaceIcon {
+function spotIcon(s: NonNullable<TripConcert["spots"]>[number], c: TripConcert): PlaceIcon {
   if (c.hotel && s.address === c.hotel.address) return "hotel";
+  if (s.icon) return s.icon;
   const k = llocKind(s.name);
   return k === "parking" ? "parking" : k === "actuacio" ? "gig" : k === "descarrega" ? "load" : "dot";
 }
@@ -87,10 +88,10 @@ function PlaceField({ label, concertId, not, place, data, date, linkEvents, gigO
   // Cadascun amb la icona del mapa. L'actuació del full de ruta és el mateix
   // lloc que el de l'esdeveniment: només hi surt un cop.
   const lead = !concert || !own ? [] : [
-    { key: "own", label: own.name, sub: own.address || undefined, icon: <PlaceDot icon="gig" />, pick: () => onChange(concertId, concertPlace(concert)) },
-    ...(concert.spots || []).filter((s) => !(lloc && concert.hotel && s.address === concert.hotel.address) && spotIcon(s, concert) !== "gig").map((s, i) => ({
+    { key: "own", label: own.name, sub: own.address || undefined, icon: <PlaceDot icon={concert.gig?.icon || "gig"} gig />, pick: () => onChange(concertId, concertPlace(concert)) },
+    ...(concert.spots || []).filter((s) => !(lloc && concert.hotel && s.address === concert.hotel.address) && llocKind(s.name) !== "actuacio").map((s, i) => ({
       key: "spot" + i, label: s.name, sub: s.address || undefined, icon: <PlaceDot icon={spotIcon(s, concert)} />,
-      pick: () => onChange(concertId, { ...s, custom: true }),
+      pick: () => onChange(concertId, { ...s, icon: undefined, custom: true } as TripPlace),
     })),
   ];
   return (
@@ -1097,8 +1098,8 @@ export default function TripEditor({ data, initial: saved, propose, onClose, onS
     if (!c) return null;
     const at = concertPlace(c).address;
     const spots: { id: string; name: string; address: string; icon: PlaceIcon }[] = [
-      { id: GIG_SPOT, name: "Actuació", address: at, icon: "gig" },
-      ...(c.lloc || []).map((s) => ({ id: s.id, name: s.name, address: s.address, icon: (s.parking ? "parking" : llocKind(s.name) === "descarrega" ? "load" : "dot") as PlaceIcon })),
+      { id: GIG_SPOT, name: c.gig?.name || "Actuació", address: at, icon: c.gig?.icon || "gig" },
+      ...(c.lloc || []).map((s) => ({ id: s.id, name: s.name, address: s.address, icon: (s.icon || (s.parking ? "parking" : llocKind(s.name) === "descarrega" ? "load" : "dot")) as PlaceIcon })),
     ];
     // Els viatges d'abans porten l'adreça copiada: es marca el lloc que la té.
     const cur = x.toSpot ? x.toSpot : x.to ? "" : !t.to.custom ? GIG_SPOT : spots.find((s) => s.address && s.address === t.to.address)?.id || "";
@@ -1110,7 +1111,7 @@ export default function TripEditor({ data, initial: saved, propose, onClose, onS
         {gone && !p.other && <div className="te-late just" role="status"><Icon name="alert" /><span>El lloc on anava s&apos;ha tret del full de ruta. Tria&apos;n un altre.</span></div>}
         {spots.map((s) => (
           <button key={s.id} type="button" className="te-opt" aria-pressed={!other && cur === s.id} onClick={() => { go({ toSpot: s.id, to: undefined }); setPanel({ ...p, other: false }); }}>
-            <span className="te-car-ic"><PlaceDot icon={s.icon} /></span>
+            <span className="te-car-ic"><PlaceDot icon={s.icon} gig={s.id === GIG_SPOT} /></span>
             <span><b>{s.name}</b><small className={s.address ? undefined : "te-warn"}>{s.address || "Falta l'adreça"}</small></span>
           </button>
         ))}

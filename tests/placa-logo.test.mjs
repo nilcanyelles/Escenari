@@ -97,3 +97,17 @@ test("no es toquen els logos amb fons propi, les plaques ni les fotos", () => {
   const tone = (v) => [v, v, v, 255];
   same([[4, 4, 24, 24, tone(60)], [6, 6, 20, 20, pink], [30, 4, 6, 24, tone(65)]], true);
 });
+
+// ---------- La forma es detecta sola ----------
+const { logoRatio, logoShape, LOGO_ASPECT } = await load("lib/logo.ts");
+test("la forma del logo surt de la mida del dibuix, sencer i entre quadrat i tres a un", () => {
+  assert.deepEqual(logoShape(800, 400), { w: 800, h: 400 });
+  assert.deepEqual(logoShape(300, 500), { w: 500, h: 500 }, "alt: aire als costats");
+  assert.deepEqual(logoShape(1200, 100), { w: 1200, h: 400 }, "molt llarg: aire a dalt i a baix");
+  assert.equal(logoRatio("800:400"), 2);
+});
+test("les formes que ja hi havia desades es llegeixen igual", () => {
+  assert.equal(logoRatio("1:1"), 1); assert.equal(logoRatio("4:3"), 4 / 3); assert.equal(logoRatio("16:9"), 16 / 9); assert.equal(logoRatio("3:1"), 3);
+  for (const bad of ["", null, undefined, "hola", "0:1", "1:0"]) assert.equal(logoRatio(bad), 1);
+  assert.ok(!LOGO_ASPECT.test("1:1; drop"));
+});

@@ -47,7 +47,15 @@ export type LlocItem = {
   // una extensió: va en una fila a part de la llista, però fan un sol bloc
   // (vegeu packLloc).
   parking?: boolean;
+  // La icona triada per al grup o el bolo; sense, la que toca pel tipus de lloc (vegeu llocIcon).
+  icon?: LlocIcon;
 };
+// Les icones que pot tenir un lloc, amb el nom de cadascuna.
+export const LLOC_ICONS = {
+  gig: "Actuació", load: "Descàrrega", parking: "Pàrquing", door: "Accés", hanger: "Camerino", music: "Escenari", flag: "Punt de trobada", bus: "Autocar",
+  coffee: "Bar", meal: "Menjar", hotel: "Dormir", ticket: "Taquilla", store: "Magatzem", info: "Informació", star: "Destacat", dot: "Punt",
+} as const;
+export type LlocIcon = keyof typeof LLOC_ICONS;
 export type ContactItem = { role: string; name: string; phone: string; company: string };
 export type ScheduleItem = { phase: string; start: string; end: string; highlight?: boolean; notes?: string }; // highlight: ressaltada, surt en negreta; notes: comentaris de la fase
 export type HospitalitatItem = {
@@ -156,7 +164,13 @@ export function defaultRouteSheet(c: { venue?: string; time?: string }, bandDefa
 // matrícules, hores, noms de contacte...).
 export function stripSectionForDefault<K extends keyof RouteSheet>(section: K, items: RouteSheet[K]): RouteSheet[K] {
   if (section === "lloc") {
-    return (items as LlocItem[]).map((it) => ({ label: it.label, value: "", ...(it.parking && llocKind(it.label) !== "parking" ? { parking: true } : {}) })) as RouteSheet[K];
+    return (items as LlocItem[]).map((it) => ({
+      label: it.label, value: "",
+      // Amb un altre nom, la marca diu quin lloc és.
+      ...(it.actuacio && llocKind(it.label) !== "actuacio" ? { actuacio: true } : {}),
+      ...(it.parking && llocKind(it.label) !== "parking" ? { parking: true } : {}),
+      ...(llocIcon(it) !== llocIcon({ ...it, icon: undefined }) ? { icon: llocIcon(it) } : {}),
+    })) as RouteSheet[K];
   }
   if (section === "contacts") {
     return (items as ContactItem[]).map((it) => ({ role: it.role, name: "", phone: "", company: "" })) as RouteSheet[K];
@@ -296,6 +310,21 @@ export function withLiveAddress(lloc: LlocItem[] | undefined, address: string): 
 // encara no s'ha normalitzat, la que es diu Actuació/Adreça.
 export function isActuacioItem(it: LlocItem): boolean {
   return it.actuacio === true || (it.actuacio === undefined && llocKind(it.label) === "actuacio");
+}
+// La icona d'un lloc: la triada o, si no, la del tipus que és.
+export function llocIcon(it: LlocItem): LlocIcon {
+  if (it.icon && Object.hasOwn(LLOC_ICONS, it.icon)) return it.icon;
+  return isActuacioItem(it) ? "gig" : isParkingItem(it) ? "parking" : llocKind(it.label) === "descarrega" ? "load" : "dot";
+}
+// Canviar el nom d'un lloc no el fa canviar de tipus ni d'icona.
+export function renameLloc(it: LlocItem, label: string): LlocItem {
+  return { ...it, label, ...(isActuacioItem(it) ? { actuacio: true } : isParkingItem(it) ? { parking: true } : !it.icon && llocIcon(it) !== "dot" ? { icon: llocIcon(it) } : {}) };
+}
+// Com es diu el lloc de l'esdeveniment: el nom que se li ha posat al full de
+// ruta o, si no se li ha canviat, "" (cada pantalla hi posa el seu).
+export function gigSpot(lloc: LlocItem[]): { name: string; icon: LlocIcon } {
+  const it = lloc.find(isActuacioItem), name = (it?.label || "").trim();
+  return { name: llocKind(name) === "actuacio" ? "" : name, icon: it ? llocIcon(it) : "gig" };
 }
 // El Pàrquing i el Número de vehicles són un sol bloc: sempre van junts, i el
 // número no hi és mai sense el pàrquing. Si un bolo antic només té el número, es

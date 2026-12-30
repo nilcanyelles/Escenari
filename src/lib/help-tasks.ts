@@ -175,7 +175,7 @@ const GENERAL: HelpTask[] = [
     section: "perfil",
     who: "all",
     route: HOME,
-    summary: "Ja no hi ha una vista de gestor i una de músic: en obrir cada grup hi veus el que hi pots fer. La llista separa els grups on toques o ets crew dels que només són de la teva agència. També la pots obrir mantenint apretat un segon el logo del grup, a dalt a l'esquerra. Només surt si tens més d'un grup.",
+    summary: "Ja no hi ha una vista de gestor i una de músic: en obrir cada grup hi veus el que hi pots fer. La llista separa els grups on toques o ets crew dels que només són de la teva agència. També la pots obrir mantenint apretat un segon el logo del grup, a dalt de tot. Només surt si tens més d'un grup.",
     steps: [
       MENU,
       { text: "Prem «Canvia de grup» i tria'l a la llista.", help: "perfil-menu-vista" },
@@ -398,11 +398,11 @@ const GRUP: HelpTask[] = [
     route: "/grup",
     summary: "L'aparença del grup (nom, logo, portada, colors i etiquetes) surt a la seva pàgina i a les imatges per compartir.",
     steps: [
-      { text: "Prem l'engranatge, al costat del nom del grup.", help: "grup-edita" },
+      { text: "Prem l'engranatge, a dalt a la dreta.", help: "grup-edita" },
       { text: "Prem «Dades del grup».", help: "grup-config-dades" },
-      { text: "Prem «Puja una portada» (o «Canvia la portada»). Per treure la foto de fons, prem la paperera de la cantonada.", help: "grup-portada" },
+      { text: "Prem la càmera de la cantonada per posar-hi una portada; arrossega la foto per triar què se'n veu. Per treure-la, prem la paperera.", help: "grup-portada" },
       { text: "Prem el logo per pujar-ne un de nou.", help: "grup-logo" },
-      { text: "Canvia el nom, els colors o les etiquetes i prem «Desa».", help: "grup-aparenca-desa" },
+      { text: "Escriu el nom i les etiquetes allà mateix, tria els colors i prem «Desa».", help: "grup-aparenca-desa" },
     ],
   },
   {
@@ -414,7 +414,7 @@ const GRUP: HelpTask[] = [
     route: "/grup",
     summary: "Dins d'un grup, cada músic pot tenir permisos: «Admin» ho inclou tot; d'altres deixen editar esdeveniments (el formulari sencer, menys els diners), cançons, riders, setlists o veure els contactes. Amb «Dades econòmiques» es veu el caixet, les despeses i què cobra cadascú; sense, només la part pròpia. Les pestanyes que no té permeses no li surten, i «Permisos» només surt als admins. S'aplica a l'instant.",
     steps: [
-      { text: "Prem l'engranatge, al costat del nom del grup.", help: "grup-edita" },
+      { text: "Prem l'engranatge, a dalt a la dreta.", help: "grup-edita" },
       { text: "Prem «Membres i permisos».", help: "grup-tab-permisos" },
       { text: "A la fila de la persona, prem la casella del permís (al mòbil, prem primer la persona).", help: "grup-permisos-taula" },
     ],
@@ -426,11 +426,11 @@ const GRUP: HelpTask[] = [
     section: "grup",
     who: "manager",
     route: "/grup",
-    summary: "Cada grup pot tenir els seus llocs, fases de l'horari i hospitalitat: els bolos nous surten amb aquests camps. Els que ja tenen full de ruta no canvien.",
+    summary: "Cada grup pot tenir els seus llocs, fases de l'horari, hospitalitat i detalls tècnics: els bolos nous surten amb aquests camps. Els que ja tenen full de ruta no canvien.",
     steps: [
-      { text: "Prem l'engranatge, al costat del nom del grup.", help: "grup-edita" },
+      { text: "Prem l'engranatge, a dalt a la dreta.", help: "grup-edita" },
       { text: "Prem «Valors per defecte».", help: "grup-config-valors" },
-      { text: "Obre un apartat, canvia'n els camps i prem «Desa».", help: "grup-valors-llista" },
+      { text: "Obre un apartat, canvia'n els camps, les icones dels llocs o quants vehicles porteu, i prem «Desa». «Valors de sèrie» hi torna a posar els d'Escenari.", help: "grup-valors-llista" },
     ],
   },
   {
@@ -442,7 +442,7 @@ const GRUP: HelpTask[] = [
     route: "/grup",
     summary: "És l'import que porten posat els bolos nous del grup. A cada bolo es pot canviar.",
     steps: [
-      { text: "Prem l'engranatge, al costat del nom del grup.", help: "grup-edita" },
+      { text: "Prem l'engranatge, a dalt a la dreta.", help: "grup-edita" },
       { text: "Prem «Caixet i comissió».", help: "grup-config-diners" },
       { text: "Escriu el caixet: es desa en sortir de la casella.", help: "grup-caixet" },
     ],
@@ -494,6 +494,7 @@ const MATERIAL: HelpTask[] = [
       { text: "A «Setlists», prem el «+» («Nova setlist»).", help: "grup-setlist-nova" },
       { text: "Posa-li nom i afegeix-hi cançons del repertori: al mòbil, amb «Afegeix cançons». Es desa sola." },
       { text: "Arrossega les tres ratlles per canviar l'ordre; toca una cançó per posar-hi un comentari, i el menys la treu." },
+      { text: "Dins d'un esdeveniment, toca la setlist per veure'n les cançons i mantén-la premuda per canviar-la.", help: "esdeveniment-setlist" },
     ],
   },
   {
@@ -546,12 +547,12 @@ const CONCERTS: HelpTask[] = [
     steps: [
       { text: "Prem «+ Nou» («Nou esdeveniment»).", help: "esdeveniment-nou" },
       { text: "Si mires tots els grups, tria de quin és.", help: "esdeveniment-grup" },
-      { text: "Prem «Assaig» (o «Reunió», «Premsa», «Altre»: el formulari és el mateix).", help: "esdeveniment-tipus-assaig" },
+      { text: "Prem «Assaig» (o «Reunió», «Premsa», «Altre»: el formulari és el mateix, i a dalt el pots canviar).", help: "esdeveniment-tipus-assaig" },
       { text: "Si vols, posa-hi un «Títol».", help: "esdeveniment-titol" },
-      { text: "Tria la «Data» i l'hora.", help: "esdeveniment-data" },
-      { text: "A «Qui hi convides», treu els que no hi han d'anar.", help: "esdeveniment-convidats" },
-      { text: "A «Es repeteix», tria si torna cada setmana, cada dues o cada mes.", help: "esdeveniment-repeteix" },
-      { text: "Prem «Crea».", help: "esdeveniment-crea" },
+      { text: "A «Quan», tria el dia i l'hora o, si encara no se sap, el moment del dia.", help: "esdeveniment-data" },
+      { text: "A «Qui hi va», treu els músics que no hi han d'anar i, a «Crew», afegeix-hi qui calgui.", help: "esdeveniment-convidats" },
+      { text: "Si es repeteix, tria cada setmana, cada dues o cada mes, i quantes vegades.", help: "esdeveniment-repeteix" },
+      { text: "Prem el botó de baix de tot per crear-lo.", help: "esdeveniment-crea" },
     ],
   },
   {
@@ -1033,16 +1034,16 @@ const MUSIC: HelpTask[] = [
   },
   {
     id: "music-bolo-compartir",
-    title: "Compartir un bolo (story o WhatsApp)",
-    words: ["compartir bolo", "instagram", "story", "whatsapp", "cartell", "anunciar", "share"],
+    title: "Compartir un bolo o un altre esdeveniment (enllaç, story o WhatsApp)",
+    words: ["compartir bolo", "enllaç", "link", "instagram", "story", "whatsapp", "cartell", "anunciar", "share"],
     section: "concerts",
     who: "artist",
     route: "/artista/concerts",
-    summary: "De cada bolo es pot fer una imatge per a una story d'Instagram o un missatge de WhatsApp amb les dades.",
+    summary: "L'enllaç obre l'esdeveniment a qui és del grup, amb el seu compte, i cadascú hi veu el que li toca. També se'n pot fer una imatge per a una story d'Instagram o un missatge de WhatsApp amb les dades.",
     steps: [
       { text: "Obre el bolo: prem-ne la fila a la llista." },
       { text: "Prem «Comparteix».", help: "dia-comparteix" },
-      { text: "Tria «Instagram» o «WhatsApp».", help: "dia-comparteix-menu" },
+      { text: "Tria «Enllaç», «Instagram» o «WhatsApp».", help: "dia-comparteix-menu" },
     ],
   },
   {

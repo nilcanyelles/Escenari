@@ -101,6 +101,17 @@ export async function getArtistBandsFull(clerkUserId: string): Promise<import(".
 // segueixen fent servir aquesta mateixa funció sense l'opció (calendari,
 // estadístiques...).
 // "id": només aquest esdeveniment, si el pot veure.
+// Si un esdeveniment («c») el veu un músic que no té «Veure tots els esdeveniments».
+export const calledSql = (name: string) => `(
+  -- Bolo: convocat per defecte, tret que el gestor l'hagi tret
+  -- explícitament de la convocatòria (convocatoria_excluded).
+  (coalesce(c.kind, 'bolo') = 'bolo'
+   and coalesce((c.convocatoria_excluded->>${name})::boolean, false) = false)
+  -- Assaig/reunió/altre: convocat si no s'ha triat ningú concret
+  -- (invited buit) o hi surt el seu nom.
+  or (coalesce(c.kind, 'bolo') <> 'bolo'
+      and (jsonb_array_length(coalesce(c.invited, '[]'::jsonb)) = 0 or c.invited ? ${name})))`;
+
 export async function getArtistConcertsFull(clerkUserId: string, opts?: { monthsBack?: number; id?: string }): Promise<import("./types").Concert[]> {
   // El que pot fer a cadascun dels seus grups. On té "Veure tots els
   // esdeveniments" hi veu també aquells als quals no està convocat (se salta
@@ -124,14 +135,7 @@ export async function getArtistConcertsFull(clerkUserId: string, opts?: { months
      join band_members bm on bm.band_id = c.band_id and bm.clerk_user_id = $1
      join bands b on b.id = c.band_id
      where (
-            -- Bolo: convocat per defecte, tret que el gestor l'hagi tret
-            -- explícitament de la convocatòria (convocatoria_excluded).
-            (coalesce(c.kind, 'bolo') = 'bolo'
-             and coalesce((c.convocatoria_excluded->>bm.member_name)::boolean, false) = false)
-            -- Assaig/reunió/altre: convocat si no s'ha triat ningú concret
-            -- (invited buit) o hi surt el seu nom.
-            or (coalesce(c.kind, 'bolo') <> 'bolo'
-                and (jsonb_array_length(coalesce(c.invited, '[]'::jsonb)) = 0 or c.invited ? bm.member_name))
+            ${calledSql("bm.member_name")}
             or c.band_id = any($3::text[])
             )
        and ($2::int is null or c.date >= (current_date - ($2 || ' months')::interval))

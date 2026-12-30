@@ -3,6 +3,8 @@ import { instrumentsFor } from "./tags";
 import { normalize } from "./text";
 import type { MemberPerms, Person } from "./types";
 import { SOON } from "./soon";
+import { isConcertOver } from "./format";
+import { kindOfEvent } from "./event-screen";
 import type { IconName } from "@/components/Icon";
 
 // Tots els grups d'un compte, tant si els gestiona (són de la seva agència) com
@@ -18,7 +20,19 @@ export type MyGroup = {
   mine: boolean; // hi toca o en forma part de la crew; si no, només és de l'agència
   role: string;  // què hi fa, p. ex. «Baix, Veu»
   sections: GroupTab[];
+  coming?: Record<string, number>; // quants esdeveniments de cada tipus té per fer, dels que pot veure
 };
+// Quants n'hi ha per fer de cada tipus, sense els cancel·lats ni els acabats.
+export function countComing(events: { kind?: string; date: string; time: string }[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const e of events) if (!isConcertOver(e.date, e.time)) { const k = kindOfEvent(e); out[k] = (out[k] || 0) + 1; }
+  return out;
+}
+export function sumComing(groups: MyGroup[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const g of groups) for (const [k, n] of Object.entries(g.coming || {})) out[k] = (out[k] || 0) + n;
+  return out;
+}
 
 export const baseOf = (area: GroupArea) => (area === "manager" ? "" : "/artista");
 
@@ -84,6 +98,13 @@ export function tabAt(path: string, tab: string | null): MainTab | null {
   if (p === "/grup" && RESOURCE_TABS.includes(tab || "")) return "recursos";
   if (p === "/grup") return (Object.keys(TAB_SECTIONS) as MainTab[]).find((k) => TAB_SECTIONS[k]!.includes(tab as GroupTab)) || "inici";
   return at("/grup") ? "inici" : null;
+}
+
+/** La pestanya del costat (1, la següent), si s'és a la portada d'una: des d'una pantalla
+ * de dins (la configuració, els riders…) o una de personal no n'hi ha cap. */
+export function tabBeside(tabs: TabLink[], path: string, tab: string | null, by: 1 | -1): TabLink | undefined {
+  const open = tabs.filter((t) => !t.soon), here = path + (tab ? "?tab=" + tab : ""), i = open.findIndex((t) => t.href === here);
+  return i < 0 ? undefined : open[i + by];
 }
 
 /** On es va en canviar de grup: a la mateixa pestanya, si hi és; si no, a la primera. */

@@ -111,7 +111,7 @@ export default function ProfileEditor({ card, onSaved, onClose }: { card: Person
         </div>
         {!solo && <Field label="Correu"><input className="field-input" type="email" value={f.email} onChange={(e) => set({ email: e.target.value })} /></Field>}
         <div className="ped-f"><span>Instruments</span><InstrumentPicker value={f.instruments} onChange={(instruments) => set({ instruments })} /></div>
-        {!solo && <div className="ped-f"><span>Funcions de crew</span><CrewField value={f.crew} onChange={(crew) => set({ crew })} /></div>}
+        {!solo && <div className="ped-f"><span>Funcions de crew</span><CrewField help="perfil-crew" value={f.crew} onChange={(crew) => set({ crew })} /></div>}
         <Field label="Bio"><textarea className="field-input" rows={3} placeholder="Presenta't en dues frases" value={f.bio} onChange={(e) => set({ bio: e.target.value })} /></Field>
         {mine && (
           <div className="ped-f" role="group" aria-label="Per anar als bolos, obre"><span>Per anar als bolos, obre</span>

@@ -6,8 +6,9 @@ import { geocodePlace } from "./geo-search";
 import { linkCoords } from "./maps-link";
 import { normalize } from "./text";
 import { getTeamPhotosAndIg } from "./person-profile";
+import { kindLabel } from "./event-screen";
 import { mealOf, mealPins, mealsOffArrival, mealStops } from "./meals";
-import { defaultRouteSheet, isParkingItem, isPlaceItem, llocKind, normalizeRouteSheet, venuePointOf, withLiveConcertStart, type RouteSheet, type RouteSheetDefaults } from "./route-sheet";
+import { defaultRouteSheet, isParkingItem, isPlaceItem, gigSpot, llocIcon, normalizeRouteSheet, venuePointOf, withLiveConcertStart, type LlocIcon, type RouteSheet, type RouteSheetDefaults } from "./route-sheet";
 import { geocodeCitiesCached, haversineKm, type LatLon } from "./geocode";
 import {
   arrivalPoint, assignmentOf, canSeeTrip, cityFactor, cleanPlace, routeVia, upgradeRoad, compareTrips, concertPeople, concertPlace, EMPTY_PLACE, isOwnVehicle, isVerified, meetingPoint, onlyCalled,
@@ -53,13 +54,13 @@ export function routeSheetSchedule(rs: Partial<RouteSheet> | null, c: { time: st
 
 // Els llocs del full de ruta amb adreça: tots els de Lloc menys l'actuació
 // (que ja és el lloc de l'esdeveniment) i l'allotjament, si n'hi ha.
-export function routeSheetSpots(raw: Partial<RouteSheet> | null): TripPlace[] {
+export function routeSheetSpots(raw: Partial<RouteSheet> | null): NonNullable<TripConcert["spots"]> {
   if (!raw || !Array.isArray(raw.lloc)) return [];
   const rs = normalizeRouteSheet(raw as RouteSheet, {});
   const at = (lat?: number, lon?: number) => (typeof lat === "number" && typeof lon === "number" ? { lat, lon } : {});
   const real = (a?: string) => !!(a || "").trim() && !/^https?:\/\//i.test((a || "").trim()); // un enllaç enganxat no és cap adreça
-  const out: TripPlace[] = rs.lloc.filter((it) => isPlaceItem(it) && real(it.address))
-    .map((it) => ({ name: (it.label || "").trim() || "Lloc", address: it.address!.trim(), city: "", ...at(it.lat, it.lon) }));
+  const out: NonNullable<TripConcert["spots"]> = rs.lloc.filter((it) => isPlaceItem(it) && real(it.address))
+    .map((it) => ({ name: (it.label || "").trim() || "Lloc", address: it.address!.trim(), city: "", icon: llocIcon(it), ...at(it.lat, it.lon) }));
   const hotel = rs.hospitalitat.find((h) => (h.label || "").trim().toLowerCase() === "allotjament");
   const hotelAddress = (hotel?.location || "").trim();
   if (hotel && hotel.included !== false && real(hotelAddress)) out.push({ name: (hotel.value || "").trim() || "Allotjament", address: hotelAddress, city: "", ...at(hotel.lat, hotel.lon) });
@@ -75,7 +76,7 @@ export function routeSheetLloc(raw: Partial<RouteSheet> | null, bandDefault: Rou
     const address = (it.address || "").trim(), real = !!address && !/^https?:\/\//i.test(address);
     return {
       id: it.id!, name: it.label.trim(), address: real ? address : "",
-      ...(real && typeof it.lat === "number" && typeof it.lon === "number" ? { lat: it.lat, lon: it.lon } : {}), ...(isParkingItem(it) ? { parking: true } : {}),
+      ...(real && typeof it.lat === "number" && typeof it.lon === "number" ? { lat: it.lat, lon: it.lon } : {}), ...(isParkingItem(it) ? { parking: true } : {}), icon: llocIcon(it),
     };
   });
 }
@@ -114,7 +115,7 @@ export async function getTripConcerts(bandId: string): Promise<TripConcert[]> {
   return concerts.rows.map((r) => ({
     id: r.id, bandId: r.band_id, date: dateStr(r.date), time: r.time || "", exactTime: r.exact_time || "",
     venue: r.venue || "", city: r.city || "", address: r.address || "", title: r.festa_entitat || "",
-    status: r.status, kind: r.kind || "bolo", arrival: routeSheetArrival(r.route_sheet), spots: routeSheetSpots(r.route_sheet), lloc: routeSheetLloc(r.route_sheet, band.rows[0]?.default_route_sheet || null, r.kind || "bolo"), hotel: routeSheetHotel(r.route_sheet), meals: mealStops(r.route_sheet),
+    status: r.status, kind: r.kind || "bolo", arrival: routeSheetArrival(r.route_sheet), spots: routeSheetSpots(r.route_sheet), lloc: routeSheetLloc(r.route_sheet, band.rows[0]?.default_route_sheet || null, r.kind || "bolo"), gig: gigSpot(normalizeRouteSheet(r.route_sheet, {}, band.rows[0]?.default_route_sheet || null).lloc), hotel: routeSheetHotel(r.route_sheet), meals: mealStops(r.route_sheet),
     schedule: routeSheetSchedule(r.route_sheet, { time: r.time || "", exactTime: r.exact_time || "", kind: r.kind || "bolo" }),
     people: concertPeople(b, {
       kind: r.kind || "bolo", invited: r.invited || [], attendance: r.attendance || {},
@@ -372,7 +373,7 @@ export async function tripLines(trips: Trip[], concerts: TripConcert[]): Promise
 // id: el lloc que és, amb el mateix nom que a eventPlaces. icon: la que porta el pin a dins (vegeu TripMap).
 // query: l'adreça, per obrir-la amb l'app de navegació; exact: el punt és el
 // triat, i s'obre aquest en lloc de buscar l'adreça.
-export type MapSpot = { id?: string; at: [number, number]; label: string; icon?: "gig" | "load" | "parking" | "hotel" | "meal"; query?: string; exact?: boolean; placeId?: string };
+export type MapSpot = { id?: string; at: [number, number]; label: string; icon?: Exclude<LlocIcon, "dot">; gig?: boolean; query?: string; exact?: boolean; placeId?: string };
 
 
 // On és un esdeveniment i els altres llocs del seu full de ruta (descàrrega,
@@ -381,9 +382,9 @@ export type MapSpot = { id?: string; at: [number, number]; label: string; icon?:
 // on és cada lloc, també els que al mapa comparteixen pin.
 const MAX_KM_FROM_GIG = 80;
 export async function concertPlaces(id: string): Promise<{ spot: MapSpot | null; extras: MapSpot[]; points: Record<string, [number, number]> }> {
-  const c = (await db().query("select venue, address, city, time, coalesce(kind, 'bolo') as kind, route_sheet from concerts where id=$1", [id])).rows[0];
+  const c = (await db().query("select venue, address, city, time, coalesce(kind, 'bolo') as kind, route_sheet, (select default_route_sheet from bands b where b.id=band_id) as defaults from concerts where id=$1", [id])).rows[0];
   if (!c) return { spot: null, extras: [], points: {} };
-  const rs = normalizeRouteSheet(c.route_sheet as RouteSheet | null, { venue: c.venue, time: c.time });
+  const rs = normalizeRouteSheet(c.route_sheet as RouteSheet | null, { venue: c.venue, time: c.time }, c.defaults as RouteSheetDefaults | null);
   const place = concertPlace(c);
   // L'adreça de l'actuació triada al full de ruta és més exacta que buscar-la.
   const exact = venuePointOf({ address: c.address, routeSheet: rs });
@@ -394,7 +395,7 @@ export async function concertPlaces(id: string): Promise<{ spot: MapSpot | null;
     // Tots els llocs del full de ruta (Descàrrega, Pàrquing o els que s'hi afegeixin).
     if (!isPlaceItem(it)) return null;
     const label = (it.label || "").trim() || "Lloc";
-    const icon = isParkingItem(it) ? "parking" as const : llocKind(it.label) === "descarrega" ? "load" as const : undefined;
+    const own = llocIcon(it), icon = own === "dot" ? undefined : own;
     const p = typeof it.lat === "number" && typeof it.lon === "number" && it.address?.trim() ? { lat: it.lat, lon: it.lon }
       : it.address?.trim() ? await find(it.address.trim())
       : it.link ? near(await linkCoords(it.link)) : null;
@@ -423,6 +424,7 @@ export async function concertPlaces(id: string): Promise<{ spot: MapSpot | null;
     const old = s.icon === "meal" ? extras.find((e) => close(e, s.at[0], s.at[1])) : undefined;
     if (old) { old.label += "\u00a0· " + s.label; old.icon ||= "meal"; } else extras.push(s);
   }
+  const act = gigSpot(rs.lloc);
   const gigQuery = [c.venue, c.address, c.city].map((v) => String(v || "").trim()).filter(Boolean).join(", ");
-  return { spot: gig && { id: "actuacio", at: [gig.lon, gig.lat], label: "Actuació", icon: "gig", query: gigQuery, exact: !!exact, placeId: exact?.placeId }, extras, points };
+  return { spot: gig && { id: "actuacio", at: [gig.lon, gig.lat], gig: true, label: act.name || (c.kind === "bolo" ? "Actuació" : kindLabel(c.kind) || "Lloc"), icon: act.icon === "dot" ? "gig" : act.icon, query: gigQuery, exact: !!exact, placeId: exact?.placeId }, extras, points };
 }

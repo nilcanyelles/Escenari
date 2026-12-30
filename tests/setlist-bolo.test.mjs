@@ -61,7 +61,7 @@ const DEFAULTS = { schedule: [], lloc: [], contacts: [{ role: "Organització", n
 test("un bolo buit: tot són bombolles per a qui el pot editar, i res per a qui no", () => {
   for (const routeSheet of [null, DEFAULTS]) {
     const html = draw(ALL, { routeSheet, canAnnounce: "", ticketType: "" });
-    for (const what of ["Afegeix hospitalitat", "Afegeix si es pot anunciar", "Afegeix la setlist"]) assert.match(html, new RegExp(what));
+    for (const what of ["Afegeix hospitalitat", "Afegeix detalls", "Afegeix la setlist"]) assert.match(html, new RegExp(what));
     assert.doesNotMatch(html, /es-box|gs-card/);
     const plain = draw(NONE, { routeSheet });
     assert.doesNotMatch(plain, /Afegeix|es-fill/);
@@ -83,8 +83,10 @@ test("la setlist: el nom, quantes cançons i els dos botons; només la tria qui 
     assert.match(html, /Obre el PDF de Curta[^]*aria-label="Mode escenari/);
     assert.doesNotMatch(html, /Una|Dues|i \d+ més|>Mode escenari/);
   }
-  assert.doesNotMatch(see, /cd-dropdown/);
-  assert.match(choose, /cd-dropdown/);
+  // Sense fletxa: tocar-la mostra les cançons i, mantenint-la premuda, qui pot la canvia.
+  for (const html of [see, choose]) { assert.match(html, /mostra les cançons/); assert.doesNotMatch(html, /cd-dropdown-trigger/); }
+  assert.doesNotMatch(see, /cd-dropdown|mantén premut/);
+  assert.match(choose, /mantén premut per canviar de setlist/);
   // En un assaig, també; en una reunió, no se n'ofereix cap.
   assert.match(draw(ALL, { kind: "assaig" }), /Afegeix què s/);
   assert.doesNotMatch(draw(ALL, { kind: "reunio" }), /setlist|s&#x27;assaja/i);
@@ -108,7 +110,11 @@ test("a Detalls, primer si es pot anunciar i l'entrada, i després el text", () 
   const both = draw(ALL, { canAnnounce: "no", ticketType: "gratuit", routeSheet: { ...DEFAULTS, llocNotes: "Nota inventada" } });
   assert.match(both, /Detalls<[^]*No es pot anunciar[^]*Entrada gratuïta[^]*Nota inventada/);
   assert.match(both, /href="#info\/anunci"[^]*href="#ruta\/detalls"/);
-  assert.doesNotMatch(both, /Afegeix detalls|Afegeix si es pot/);
+  assert.doesNotMatch(both, /Afegeix detalls|Afegir detalls|Afegir anunci|es-tile/);
   const one = draw(ALL, { ticketType: "gratuit" });
-  assert.match(one, /Detalls<[^]*Entrada gratuïta[^]*Afegeix detalls/);
+  assert.match(one, /Detalls<[^]*Entrada gratuïta[^]*Afegir detalls/);
+  assert.doesNotMatch(one, /Afegeix detalls/);
+  const text = draw(ALL, { canAnnounce: "", ticketType: "", routeSheet: { ...DEFAULTS, llocNotes: "Nota inventada" } });
+  assert.match(text, /Detalls<[^]*Nota inventada[^]*href="#info\/anunci"[^]*Afegir anunci i entrada/);
+  assert.doesNotMatch(draw(NONE, { ticketType: "gratuit" }), /Afegi[rx]/);
 });

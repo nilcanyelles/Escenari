@@ -68,7 +68,7 @@ export type Band = {
   color2?: string;
   backups?: BackupPerson[];
   coverUrl?: string;
-  // Proporció del logo (clau de LOGO_ASPECTS: "1:1", "4:3", "16:9", "3:1")
+  // Forma del logo («amplada:alçada»), detectada en pujar-lo
   // i punt focal de la portada (background-position, p. ex. "50% 30%") —
   // triats a "Edita el grup".
   logoAspect?: string;

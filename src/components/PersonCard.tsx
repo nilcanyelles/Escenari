@@ -7,7 +7,7 @@ import Icon, { type IconName } from "@/components/Icon";
 import BandLogo from "@/components/BandLogo";
 import Sheet, { useDragToClose } from "@/components/Sheet";
 import VerifiedTick from "@/components/VerifiedTick";
-import CrewRolePicker from "@/components/CrewRolePicker";
+import CrewField from "@/components/CrewField";
 import InstrumentPicker, { InstrumentsSheet } from "@/components/InstrumentPicker";
 import ProfileEditor from "@/app/p/[token]/ProfileEditor";
 import ProfileShareModal from "@/app/p/[token]/ProfileShareModal";
@@ -187,7 +187,7 @@ export default function PersonCard({ card: c, here, loading, onClose, onChanged 
         <Sheet alone title={`Què ${c.mine ? "fas" : "fa"} a ${plays.g.name}`} onClose={savePlays}>
           <div className="gs-form">
             {plays.g.plays && <InstrumentPicker value={plays.list} onChange={(list) => setPlays({ ...plays, list })} />}
-            <CrewRolePicker value={plays.crew} onChange={(crew) => setPlays({ ...plays, crew })} />
+            <CrewField value={plays.crew} onChange={(crew) => setPlays({ ...plays, crew })} />
           </div>
         </Sheet>
       )}

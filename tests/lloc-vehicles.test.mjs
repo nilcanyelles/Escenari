@@ -39,3 +39,19 @@ test("normalitzar dues vegades dona el mateix", () => {
   assert.deepEqual(normalizeRouteSheet(JSON.parse(JSON.stringify(once)), {}), JSON.parse(JSON.stringify(once)));
   assert.equal(parkingInfo(once.lloc).count, "1 vehicle");
 });
+
+test("canviar el nom de l'actuació als valors per defecte es veu als llocs del bolo", async () => {
+  const { renameLloc, llocIcon, gigSpot } = await import("../src/lib/route-sheet.ts");
+  const { eventPlaces } = await import("../src/lib/event-screen.ts");
+  const base = defaultRouteSheet({});
+  const own = stripSectionForDefault("lloc", base.lloc.map((it, i) => (i === 0 ? { ...renameLloc(it, "Plaça"), icon: "music" } : i === 1 ? renameLloc(it, "Càrrega") : it)));
+  const rs = normalizeRouteSheet(null, {}, { lloc: own });
+  assert.deepEqual(gigSpot(rs.lloc), { name: "Plaça", icon: "music" });
+  assert.equal(llocIcon(rs.lloc[1]), "load"); // el nom ja no diu què és, però la icona es queda
+  const [gig] = eventPlaces({ id: "a", date: "2031-05-10", venue: "Sala Prova", city: "Vic", kind: "bolo", routeSheet: rs });
+  assert.deepEqual([gig.label, gig.icon, gig.name], ["Plaça", "music", "Sala Prova"]);
+  // Sense canviar res, tot surt com sempre, i una icona que no existeix no compta.
+  assert.deepEqual(gigSpot(normalizeRouteSheet(null, {}).lloc), { name: "", icon: "gig" });
+  assert.deepEqual(stripSectionForDefault("lloc", [{ label: "Descàrrega", value: "", icon: "load" }]), [{ label: "Descàrrega", value: "" }]);
+  assert.equal(llocIcon({ label: "Porta", value: "", icon: "constructor" }), "dot");
+});

@@ -4,7 +4,8 @@ import { db } from "./db";
 import { getProfile, visibleBandIds, type Profile } from "./current-user";
 import { ALL_PERMS, permsIn } from "./perms";
 import { getSelectedBandId } from "./band-scope";
-import { baseOf, currentGroup, partIn, sectionsFor, type GroupArea, type MyGroup } from "./my-groups";
+import { calledSql, getArtistConcertsFull } from "./artist-data";
+import { baseOf, countComing, currentGroup, partIn, sectionsFor, type GroupArea, type MyGroup } from "./my-groups";
 
 // Tots els grups de qui ha entrat: els de la seva agència que pot veure i els
 // altres on toca o és crew. Ni un de més: són els mateixos que ja ensenyen
@@ -13,7 +14,9 @@ export const getMyGroups = cache(async (profile: Profile): Promise<MyGroup[]> =>
   const ws = profile.role === "manager" ? profile.workspaceId : null;
   const [{ rows }, scope, roles] = await Promise.all([
     db().query(
-      `select b.id, b.name, b.logo, b.color1, b.members, b.crew, b.workspace_id, m.member_name
+      `select b.id, b.name, b.logo, b.color1, b.members, b.crew, b.workspace_id, m.member_name,
+              (select jsonb_agg(jsonb_build_object('kind', c.kind, 'date', c.date::text, 'time', coalesce(c.time, ''), 'called', m.member_name is not null and ${calledSql("m.member_name")}))
+               from concerts c where c.band_id = b.id and c.status is distinct from 'cancel·lat' and c.date >= current_date - 2) as coming
        from bands b left join band_members m on m.band_id = b.id and m.clerk_user_id = $1
        where m.clerk_user_id is not null or b.workspace_id = $2
        order by b.name`,
@@ -27,9 +30,11 @@ export const getMyGroups = cache(async (profile: Profile): Promise<MyGroup[]> =>
     if (!manages && !r.member_name) return [];
     const area: GroupArea = manages ? "manager" : "artist";
     const part = partIn(r, profile.name, r.member_name || "", [profile.agencyRole, ...roles].filter(Boolean));
+    const can = manages ? { ...ALL_PERMS } : permsIn(r, r.member_name);
+    const events = ((r.coming || []) as { kind?: string; date: string; time: string; called: boolean }[]).filter((e) => manages || can.seeAllEvents || e.called);
     return [{
       id: r.id, name: r.name, logo: r.logo || "", color1: r.color1 || "", area, mine: !!part, role: part?.role || "",
-      sections: sectionsFor(area, manages ? { ...ALL_PERMS } : permsIn(r, r.member_name)),
+      sections: sectionsFor(area, can), coming: countComing(events),
     }];
   });
 });
@@ -64,6 +69,9 @@ export async function ownGroup(bandId: string): Promise<string> {
 export async function toEventArea(id: string, from: GroupArea): Promise<void> {
   const profile = await getProfile();
   if (!profile?.username) return;
-  const bandId = (await db().query("select band_id from concerts where id=$1", [id])).rows[0]?.band_id;
-  if (bandId) await toGroupArea(profile, bandId, [], from, "/concerts/" + encodeURIComponent(id));
+  const c = (await db().query("select band_id, workspace_id from concerts where id=$1", [id])).rows[0], page = "/concerts/" + encodeURIComponent(id);
+  if (!c?.band_id) return;
+  await toGroupArea(profile, c.band_id, [], from, page);
+  // Un suplent que no és del grup: la pantalla de músic, que ja mira si el pot veure.
+  if (from === "manager" && c.workspace_id !== profile.workspaceId && !(await ownGroup(c.band_id)) && (await getArtistConcertsFull(profile.clerkUserId, { id })).length) redirect(baseOf("artist") + page);
 }

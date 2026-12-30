@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { SignInButton, SignOutButton, useAuth } from "@clerk/nextjs";
 import { clerkAppearance } from "@/lib/clerk-appearance";
 import InstrumentPicker from "@/components/InstrumentPicker";
-import CrewRolePicker from "@/components/CrewRolePicker";
+import CrewField from "@/components/CrewField";
 import BackLink from "@/components/BackLink";
 import UsernameField from "@/components/UsernameField";
 import { completeArtistOnboardingAction, completeAgencyOnboardingAction } from "./actions";
@@ -207,7 +207,7 @@ export default function OnboardingFlow({ defaultName, next }: { defaultName: str
           {isCrewSignup ? (
             <div className="field-group">
               <label className="field-label">Quina funció hi faràs?<Req /></label>
-              <CrewRolePicker value={crewFunctions} onChange={setCrewFunctions} />
+              <CrewField value={crewFunctions} onChange={setCrewFunctions} />
             </div>
           ) : (
             <div className="field-group">

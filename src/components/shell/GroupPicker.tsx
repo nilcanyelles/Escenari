@@ -5,9 +5,10 @@ import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type 
 import BandLogo from "@/components/BandLogo";
 import Icon from "@/components/Icon";
 import { initialsOf } from "@/lib/nav";
-import { hrefIn, type GroupArea, type MyGroup } from "@/lib/my-groups";
+import { KIND_COUNT, KINDS } from "@/lib/event-screen";
+import { hrefIn, sumComing, type GroupArea, type MyGroup } from "@/lib/my-groups";
 
-// El logo del grup, a dalt a l'esquerra: un toc porta a l'Inici del grup i, si se'n
+// El logo del grup, a la capçalera: un toc porta a l'Inici del grup i, si se'n
 // té més d'un, mantenir-lo apretat un segon obre la llista (o el botó dret del
 // ratolí, o la fletxa avall del teclat).
 
@@ -26,6 +27,13 @@ export function GroupFace({ group }: { group: MyGroup | null }) {
   return group.logo
     ? <span className="gface"><BandLogo src={group.logo} alt="" draggable={false} /></span>
     : <span className="gface none" style={group.color1 ? { background: group.color1 } : undefined}>{initialsOf(group.name)}</span>;
+}
+
+// «3 bolos · 2 assajos»: el que té programat, amb el color de cada tipus.
+function Coming({ of }: { of: Record<string, number> }) {
+  const kinds = Object.keys(KINDS).filter((k) => of[k]);
+  if (!kinds.length) return <small>Res programat</small>;
+  return <small className="gpick-n">{kinds.map((k) => <span key={k} style={{ color: KINDS[k].color }}><b>{of[k]}</b> {KIND_COUNT[k][of[k] === 1 ? 0 : 1]}</span>)}</small>;
 }
 
 export default function GroupPicker({ groups, group, all, onChoose }: { groups: MyGroup[]; group: MyGroup | null; all: GroupArea; onChoose: (id: string) => void }) {
@@ -107,7 +115,7 @@ export default function GroupPicker({ groups, group, all, onChoose }: { groups: 
     return (
       <button key={g?.id || "tots"} type="button" className={on ? "on" : undefined} aria-current={on || undefined} onClick={() => { setOpen(false); if (!on) onChoose(g?.id || ""); }}>
         <GroupFace group={g} />
-        <span><b>{g?.name || "Tots els grups"}</b>{g?.role && <small>{g.role}</small>}</span>
+        <span><b>{g?.name || "Tots els grups"}</b><Coming of={g ? g.coming || {} : sumComing(groups)} /></span>
         {on && <Icon name="check" size={16} />}
       </button>
     );

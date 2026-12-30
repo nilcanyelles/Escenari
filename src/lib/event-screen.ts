@@ -13,7 +13,7 @@ import { dietesIndex, mealOf, shownMeals } from "./meals";
 import { mapsHrefFor } from "./nav-app";
 import { formatDateFull, today } from "./format";
 import {
-  formatPhoneDisplay, isParkingItem, isPlaceItem, llocItemMapsHref, llocKind, normalizeRouteSheet, venuePointOf, withLiveConcertStart,
+  formatPhoneDisplay, gigSpot, isPlaceItem, llocIcon, llocItemMapsHref, llocKind, normalizeRouteSheet, venuePointOf, withLiveConcertStart,
   type HospitalitatItem, type RouteSheet,
 } from "./route-sheet";
 import { normalize } from "./text";
@@ -64,8 +64,12 @@ const kindOf = (label: string, chroma: number, hue: number) => ({ label, color: 
 export const KINDS: Record<string, { label: string; color: string; soft: string }> = {
   bolo: kindOf("Bolo", 0.16, 290), assaig: kindOf("Assaig", 0.15, 155), reunio: kindOf("Reunió", 0.14, 70), altre: kindOf("Altre", 0.12, 230), premsa: kindOf("Premsa", 0.16, 10),
 };
+// Per comptar-los: «1 assaig», «3 assajos».
+export const KIND_COUNT: Record<string, [string, string]> = {
+  bolo: ["bolo", "bolos"], assaig: ["assaig", "assajos"], reunio: ["reunió", "reunions"], premsa: ["premsa", "premsa"], altre: ["altre", "altres"],
+};
 export const kindOfEvent = (c: { kind?: string }) => (c.kind && KINDS[c.kind] ? c.kind : "bolo");
-const kindLabel = (kind = "bolo") => KINDS[kind]?.label || "";
+export const kindLabel = (kind = "bolo") => KINDS[kind]?.label || "";
 
 // El títol i el que va a sota. Sense títol, la població.
 export const townOf = (city?: string) => (city || "").split(",")[0].trim();
@@ -160,8 +164,9 @@ export function gigPlace(c: Concert, navApp?: string): EventPlace {
   const kind = c.kind || "bolo", town = townOf(c.city), venue = (c.venue || "").trim(), address = (c.address || "").trim();
   const query = [venue, address, c.city].filter(Boolean).join(", ");
   const full = [address, town && !normalize(address).includes(normalize(town)) ? town : ""].filter(Boolean).join(", ");
+  const own = gigSpot(sheetOf(c).lloc);
   return {
-    id: "actuacio", icon: "gig", label: kind === "bolo" ? "Actuació" : kindLabel(kind) || "Lloc", name: venue || town, address: venue || address ? full : "",
+    id: "actuacio", icon: own.icon, label: own.name || (kind === "bolo" ? "Actuació" : kindLabel(kind) || "Lloc"), name: venue || town, address: venue || address ? full : "",
     href: query ? mapsHrefFor(navApp, query, venuePointOf(c)) : "",
   };
 }
@@ -182,7 +187,7 @@ export function eventPlaces(c: Concert, navApp?: string): EventPlace[] {
   if (gig.href) out.push(gig);
   rs.lloc.filter(isPlaceItem).forEach((it, i) => {
     const href = llocItemMapsHref(it, navApp), address = (it.address || "").trim() || (isLink(it.value) ? "" : (it.value || "").trim());
-    if (href) out.push({ id: it.id || "lloc" + i, icon: isParkingItem(it) ? "parking" : llocKind(it.label) === "descarrega" ? "load" : "dot", label: (it.label || "").trim() || "Lloc", name: "", address, href });
+    if (href) out.push({ id: it.id || "lloc" + i, icon: llocIcon(it), label: (it.label || "").trim() || "Lloc", name: "", address, href });
   });
   shownMeals(rs, navApp).forEach((m) => { if (m.href) out.push({ id: m.id, icon: "meal", label: m.name, name: isLink(m.value) ? "" : m.value, address: "", href: m.href }); });
   const hotel = hotelOf(rs), at = hotel && hotelHref(hotel, navApp);

@@ -67,6 +67,14 @@ export const CREW_ROLES: { name: string; icon: CrewRoleIconKey }[] = [
   { name: "Auxiliar", icon: "helper" },
 ];
 
+// Les mateixes, per famílies, per triar-les (CrewSheet).
+export const CREW_FAMILIES: { name: string; items: string[] }[] = [
+  { name: "Tècnica", items: ["Tècnic de FOH", "Tècnic de monitors", "Tècnic de llums", "Backliner", "Videojòquei", "Auxiliar"] },
+  { name: "Gestió i gira", items: ["Mànager", "Booker", "Road mànager", "Tour mànager", "Merxandatge"] },
+  { name: "Imatge i comunicació", items: ["Director artístic", "Estilista", "Premsa", "Community manager", "Fotògraf", "Videògraf"] },
+  { name: "Discogràfica", items: ["Segell", "Editorial"] },
+];
+
 const ICON_BY_NAME: Record<string, CrewRoleIconKey> = {};
 CREW_ROLES.forEach((r) => { ICON_BY_NAME[r.name.toLowerCase()] = r.icon; });
 

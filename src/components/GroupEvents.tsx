@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
+import { normalizeRouteSheet, type RouteSheetDefaults } from "@/lib/route-sheet";
 import { useRouter } from "next/navigation";
 import Icon from "@/components/Icon";
 import NowCard, { useNow } from "@/components/event/NowCard";
 import { openEvent } from "@/lib/event-preview";
-import { KINDS, eventHead, eventPlaces, eventTitle, kindOfEvent, townOf } from "@/lib/event-screen";
+import { KIND_COUNT, KINDS, eventHead, eventPlaces, eventTitle, kindOfEvent, townOf } from "@/lib/event-screen";
 import { MONTH_ABBR, MONTH_FULL, WEEKDAY_FULL, addDays, daysBetween, isConcertOver } from "@/lib/format";
 import { liveGig, pickLive, type LiveTrips } from "@/lib/now-playing";
 import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
@@ -14,29 +15,27 @@ import { normalize } from "@/lib/text";
 import type { Concert } from "@/lib/types";
 
 // El primer de l'Inici del grup: els esdeveniments que venen, amb un calendari
-// petit, o el bolo que hi ha en curs. Porta a Esdeveniments o al bolo.
+// petit, o el que hi ha en curs (des de 4 hores abans). Porta a Esdeveniments o a l'esdeveniment.
 
-const COUNT: Record<string, [string, string]> = {
-  bolo: ["bolo", "bolos"], assaig: ["assaig", "assajos"], reunio: ["reunió", "reunions"], premsa: ["acte de premsa", "actes de premsa"], altre: ["altre", "altres"],
-};
+const COUNTED = ["bolo", "assaig", "reunio", "premsa", "altre"]; // de més a menys important: al mòbil, també de més gran a més petit
 const DAYS = ["dl.", "dt.", "dc.", "dj.", "dv.", "ds.", "dg."];
 const weekday = (date: string) => { const [y, m, d] = date.split("-").map(Number); return (new Date(y, m - 1, d).getDay() + 6) % 7; };
 
 type Props = {
   concerts: Concert[]; // els del grup que veu qui mira
-  trips: Record<string, LiveTrips>; // els viatges dels bolos d'aquests dies
+  trips: Record<string, LiveTrips>; // els esdeveniments d'aquests dies, amb els seus viatges
   me: string; navApp?: string; today: string;
   base: string; // "" o "/artista"
+  sheet?: RouteSheetDefaults | null; // els camps per defecte del grup: un bolo sense full de ruta en porta els noms
   clock?: number; // una hora fixa, per fer proves
 };
 
-export default function GroupEvents({ concerts, trips, me, navApp, today, base, clock }: Props) {
+export default function GroupEvents({ concerts, trips, me, navApp, today, base, sheet, clock }: Props) {
   const router = useRouter(), now = useNow(clock), list = `${base}/concerts`;
   const gigs = useMemo(() => concerts.filter((c) => trips[c.id]).map((c) => ({ c, live: liveGig(c, trips[c.id], me) })), [concerts, trips, me]);
-  const [unfolded, setUnfolded] = useState(false); // al mòbil, els tres que venen surten en tocar la fletxeta
   const on = now === null ? null : pickLive(gigs, now);
 
-  // Mentre hi ha un bolo a prop, es torna a mirar si han canviat els horaris o el vehicle.
+  // Mentre hi ha un esdeveniment a prop, es torna a mirar si han canviat els horaris o el vehicle.
   const near = gigs.length > 0 && !clock;
   useEffect(() => {
     if (!near) return;
@@ -52,13 +51,13 @@ export default function GroupEvents({ concerts, trips, me, navApp, today, base, 
     return (
       <section className="gr-ev gr-ev-live" aria-label="Ara toca">
         <div className="gr-ev-now">
-          <Link href={`${list}/${c.id}`} className="gr-hit" aria-label={`Obre el bolo: ${title || town}`} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); openEvent(router, `${list}/${c.id}`, c); }} />
+          <Link href={`${list}/${c.id}`} className="gr-hit" aria-label={`Obre l'esdeveniment: ${title || town}`} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); openEvent(router, `${list}/${c.id}`, c); }} />
           <p className="gr-ev-gig"><b>Ara toca</b><span>{[town, title].filter(Boolean).join(" · ")}</span><Icon name="next" size={18} /></p>
-          <NowCard gig={live} places={eventPlaces(c, navApp)} navApp={navApp} now={now} />
+          <NowCard gig={live} places={eventPlaces(c.routeSheet ? c : { ...c, routeSheet: normalizeRouteSheet(null, c, sheet) as typeof c.routeSheet }, navApp)} navApp={navApp} now={now} />
         </div>
         <div className="gr-ev-all">
-          {on.others > 0 && <span className="gr-ev-more">{on.others === 1 ? "Hi ha un altre bolo en curs" : `Hi ha ${on.others} bolos més en curs`}</span>}
-          <Link href={list} className="gr-ev-list"><Icon name="list" size={16} />Veure tots els bolos</Link>
+          {on.others > 0 && <span className="gr-ev-more">{on.others === 1 ? "Hi ha un altre esdeveniment en curs" : `Hi ha ${on.others} esdeveniments més en curs`}</span>}
+          <Link href={list} className="gr-ev-list"><Icon name="list" size={16} />Veure tots els esdeveniments</Link>
         </div>
       </section>
     );
@@ -66,7 +65,7 @@ export default function GroupEvents({ concerts, trips, me, navApp, today, base, 
 
   const active = concerts.filter((c) => c.status !== "cancel·lat");
   const coming = active.filter((c) => !isConcertOver(c.date, c.time)).sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
-  const counts = Object.keys(KINDS).map((k) => [k, coming.filter((c) => kindOfEvent(c) === k).length] as const).filter(([, n]) => n > 0);
+  const counts = COUNTED.map((k) => [k, coming.filter((c) => kindOfEvent(c) === k).length] as const).filter(([, n]) => n > 0);
   const next = coming.slice(0, 3), days: Record<string, Concert[]> = {};
   active.forEach((c) => (days[c.date] ||= []).push(c));
   return (
@@ -75,10 +74,10 @@ export default function GroupEvents({ concerts, trips, me, navApp, today, base, 
       <div className="gr-ev-main">
         <div className="gr-ev-title"><span className="gr-ic"><Icon name="calendar" size={24} /></span><h2>Propers esdeveniments</h2></div>
         {next.length ? (<>
-          <p className="gr-ev-counts">{counts.map(([k, n]) => <span key={k} style={{ color: KINDS[k].color }}><strong>{n}</strong> {COUNT[k][n === 1 ? 0 : 1]}</span>)}</p>
-          <button type="button" className="gr-ev-more-btn" aria-expanded={unfolded} aria-controls="gr-ev-next" aria-label={unfolded ? "Amaga els propers esdeveniments" : "Mostra els propers esdeveniments"} onClick={() => setUnfolded(!unfolded)}><Icon name="next" size={20} /></button>
-          <div id="gr-ev-next" className={"gr-ev-fold" + (unfolded ? " open" : "")}><div className="gr-ev-row">{next.map((c) => <NextUp key={c.id} event={c} today={today} href={`${list}/${c.id}`} />)}</div></div>
-        </>) : <p className="gr-ev-none">Encara no n'hi ha cap</p>}
+          <p className="gr-ev-counts">{counts.map(([k, n]) => <span key={k} className={k} style={{ color: KINDS[k].color }}><strong>{n}</strong> {KIND_COUNT[k][n === 1 ? 0 : 1]}</span>)}</p>
+          <OneWeek today={today} days={days} href={list} />
+          <div className="gr-ev-row">{next.map((c) => <NextUp key={c.id} event={c} today={today} href={`${list}/${c.id}`} />)}</div>
+        </>) : <><p className="gr-ev-none">Encara no n'hi ha cap</p><OneWeek today={today} days={days} href={list} /></>}
       </div>
       <FiveWeeks today={today} days={days} href={list} />
     </section>
@@ -87,7 +86,7 @@ export default function GroupEvents({ concerts, trips, me, navApp, today, base, 
 
 const nextWord = (date: string, today: string) => { const n = daysBetween(today, date); return n <= 0 ? "Avui" : n === 1 ? "Demà" : `D'aquí a ${n} dies`; };
 
-// Un dels que venen (tres de costat a l'ordinador i un sobre l'altre al mòbil): la data curta i, en gran, com es diu i a quina població. Obre l'esdeveniment.
+// Un dels que venen (tres de costat, només a l'ordinador): la data curta i, en gran, com es diu i a quina població. Obre l'esdeveniment.
 function NextUp({ event: c, today, href }: { event: Concert; today: string; href: string }) {
   const router = useRouter(), lines = useRef<HTMLDivElement>(null);
   // El nom i la població, sencers i en una sola línia cadascun: si són llargs, amb la lletra més petita.
@@ -120,25 +119,37 @@ function NextUp({ event: c, today, href }: { event: Concert; today: string; href
 }
 const nameOf = (c: Concert) => { const { title, where } = eventTitle(c); return title === where || !where ? title : `${title} · ${where}`; };
 
-// Un dia: si té res, amb el color del que hi ha i porta a la llista en aquella data.
+// Un dia: a sota del número, una rodoneta per cada esdeveniment, amb el color del que és. Porta al Calendari, en aquella data.
 function Day({ date, today, events = [], href, label }: { date: string; today: string; events?: Concert[]; href: string; label?: string }) {
-  const n = Number(date.slice(8)), kinds = [...new Set(events.map(kindOfEvent))], cls = "gr-day" + (date === today ? " now" : "") + (date < today ? " past" : "");
-  const inside = <>{label && <small aria-hidden="true">{label}</small>}<b>{n}</b>{kinds.length > 1 && <i aria-hidden="true">{kinds.map((k) => <u key={k} style={{ background: KINDS[k].color }} />)}</i>}</>;
+  const n = Number(date.slice(8)), cls = "gr-day" + (date === today ? " now" : "") + (date < today ? " past" : "");
+  const inside = <>{label && <small aria-hidden="true">{label}</small>}<b>{n}</b>{events.length > 0 && <i aria-hidden="true">{events.map((e) => <u key={e.id} style={{ background: KINDS[kindOfEvent(e)].color }} />)}</i>}</>;
   if (!events.length) return <span className={cls} aria-hidden={date !== today}>{inside}</span>;
   const [y, m] = date.split("-").map(Number);
   const says = `${WEEKDAY_FULL[new Date(y, m - 1, n).getDay()]} ${n} de ${MONTH_FULL[m - 1]}: ${events.map(nameOf).join(", ")}`;
-  return <Link href={`${href}?dia=${date}`} className={cls + " on"} style={{ color: KINDS[kinds[0]].color }} aria-label={says} title={events.map(nameOf).join("\n")}>{inside}</Link>;
+  return <Link href={`${href}?vista=calendari&dia=${date}`} className={cls + " on"} aria-label={says} title={events.map(nameOf).join("\n")}>{inside}</Link>;
 }
 
 type CalProps = { today: string; days: Record<string, Concert[]>; href: string };
 
-// Només a l'ordinador. Cinc setmanes senceres, de dilluns a diumenge, començant per la d'ara; a sobre, quants
+// Tocar el calendari, allà on sigui, obre Esdeveniments pel Calendari; la resta de la fitxa, per la Llista.
+const ToCalendar = ({ href }: { href: string }) => <Link href={`${href}?vista=calendari`} className="gr-hit" aria-label="Obre el Calendari" />;
+
+// Al mòbil, només els set dies que venen, començant per avui.
+const OneWeek = ({ today, days, href }: CalProps) => (
+  <div className="gr-week" role="group" aria-label="Els propers set dies">
+    <ToCalendar href={href} />
+    {Array.from({ length: 7 }, (_, i) => { const d = addDays(today, i); return <Day key={d} date={d} today={today} events={days[d]} href={href} label={DAYS[weekday(d)]} />; })}
+  </div>
+);
+
+// A l'ordinador, cinc setmanes senceres, de dilluns a diumenge, començant per la d'ara; a sobre, quants
 // bolos hi ha el mes que ve.
 function FiveWeeks({ today, days, href }: CalProps) {
   const start = addDays(today, -weekday(today)), [y, m] = today.split("-").map(Number), next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
   const gigs = Object.entries(days).reduce((n, [d, list]) => n + (d.startsWith(next) ? list.filter((c) => kindOfEvent(c) === "bolo").length : 0), 0);
   return (
     <div className="gr-weeks" role="group" aria-label="Les properes setmanes">
+      <ToCalendar href={href} />
       <h3><strong>{gigs || "Cap"}</strong> {gigs > 1 ? "bolos" : "bolo"} al proper mes</h3>
       <div className="gr-weeks-days">
         {DAYS.map((d) => <small key={d} aria-hidden="true">{d}</small>)}

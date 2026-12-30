@@ -1,13 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import CrewRolePicker from "@/components/CrewRolePicker";
+import CrewSheet from "@/components/CrewSheet";
 import Icon from "@/components/Icon";
-import Sheet from "@/components/Sheet";
 import { CrewRoleSvg, crewRoleIconKey } from "@/lib/crewRoles";
 
 /** Les funcions de crew d'algú: les triades i un botó que obre la finestra, com els instruments (InstrumentPicker). */
-export default function CrewField({ value, onChange }: { value: string[]; onChange: (next: string[]) => void }) {
+export default function CrewField({ value, onChange, title, help }: { value: string[]; onChange: (next: string[]) => void; title?: string; help?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="chip-row ins-row">
@@ -18,8 +17,8 @@ export default function CrewField({ value, onChange }: { value: string[]; onChan
           <button type="button" onClick={() => onChange(value.filter((v) => v !== name))} aria-label={`Treu ${name}`} title={`Treu ${name}`}>✕</button>
         </span>
       ))}
-      <button type="button" className="ins-add" aria-haspopup="dialog" onClick={() => setOpen(true)} data-help="perfil-crew"><Icon name="plus" size={16} />Funció</button>
-      {open && <Sheet alone title="Funcions de crew" onClose={() => setOpen(false)}><CrewRolePicker value={value} onChange={onChange} /></Sheet>}
+      <button type="button" className="ins-add" aria-haspopup="dialog" onClick={() => setOpen(true)} data-help={help}><Icon name="plus" size={16} />Funció</button>
+      {open && <CrewSheet title={title} value={value} onChange={onChange} onClose={() => setOpen(false)} />}
     </div>
   );
 }
