@@ -18,7 +18,7 @@ import type { LiveTrips } from "@/lib/now-playing";
 import { GroupBar, GroupCards, GroupHero, type SectionCard, GROUP_TABS, SectionCards, type HomeTab } from "@/components/GroupHome";
 import { songDurationSecs, formatTotalDuration, isFileRider } from "@/lib/material-types";
 import GroupDetails from "@/components/GroupDetails";
-import GroupDefaults from "@/components/GroupDefaults";
+import GroupDefaults, { DEFAULTS_HELP } from "@/components/GroupDefaults";
 import { GroupDanger, GroupMoney, LeaveDialog, SETTINGS, SettingsList } from "@/components/GroupSettings";
 import GroupPerms from "@/components/GroupPerms";
 import GroupTeam from "@/components/GroupTeam";
@@ -29,7 +29,7 @@ import { setConcertMaterialAction } from "@/app/(app)/grup/material-actions";
 import SongsPanel from "@/components/SongsPanel";
 import { markStage } from "@/lib/stage-return";
 import { normalize } from "@/lib/text";
-import { mostDone } from "@/lib/callup";
+import { mostDone, timesAttended } from "@/lib/callup";
 import { addDays, today } from "@/lib/format";
 
 function SetlistIcon() {
@@ -215,7 +215,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   socialPrev?: Partial<SocialStats>;
   // Admin de l'agència: pot eliminar el grup sencer (Zona de perill).
   agencyOwner?: boolean;
-  // Els viatges dels bolos d'aquests dies, per a «Ara toca».
+  // Els esdeveniments d'aquests dies, amb els seus viatges, per a «Ara toca».
   liveTrips?: Record<string, LiveTrips>;
   navApp?: string;
   day: string; // avui
@@ -228,6 +228,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   const can: MemberPerms = isMgr ? { ...ALL_PERMS } : (caps || { ...DEFAULT_PERMS });
   // Què fa més cadascú, segons les convocatòries de l'últim any i les que vindran.
   const byMost = useMemo(() => mostDone(band, concerts.filter((c) => c.date >= addDays(today(), -365)), formations), [band, concerts, formations]);
+  const attended = useMemo(() => timesAttended(concerts, day), [concerts, day]);
   // Pestanya Contactes: només els relatius a aquest grup concret, no tot el
   // llistat de l'agència — músics i crew del grup, més qui s'hagi afegit al
   // full de ruta d'algun dels seus concerts.
@@ -299,19 +300,6 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
     setJoinCopied(true);
     window.setTimeout(() => setJoinCopied(false), 1600);
   }
-  // «Convida» copia el missatge amb l'enllaç; si el grup encara no té codi,
-  // porta on es genera.
-  const joinPanel = useRef<HTMLElement>(null), toJoin = useRef(false);
-  function invite() {
-    if (effectiveJoinActive && effectiveJoinCode) return void copyJoin();
-    toJoin.current = true;
-    openTab("equip");
-  }
-  useEffect(() => {
-    if (tab !== "equip" || !toJoin.current) return;
-    toJoin.current = false;
-    joinPanel.current?.scrollIntoView({ block: "center" });
-  }, [tab]);
 
   const cards = tab === "inici" || tab === "recursos" ? sectionCards({ band, can, songs, setlists, riders, vehicles: band.vehicles || [], contacts: bandContacts }) : null;
 
@@ -323,14 +311,13 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
         <>
           <GroupHero band={band} onEdit={isAdminLike ? () => openTab("config") : undefined} />
           <GroupCards
-            first={<GroupEvents concerts={concerts} trips={liveTrips} me={myName} navApp={navApp} today={day} base={base} />}
-            band={band} photosByName={photosByName} backups={band.backups?.length || 0} mostDone={byMost} onOpen={openTab} cards={cards!.home}
+            first={<GroupEvents concerts={concerts} trips={liveTrips} me={myName} navApp={navApp} today={day} base={base} sheet={band.defaultRouteSheet} />}
+            band={band} photosByName={photosByName} backups={band.backups?.length || 0} mostDone={byMost} attended={attended} onOpen={openTab} cards={cards!.home}
             pending={isAdminLike ? openRequests.reduce((n, r) => n + r.applications.filter((a) => a.status === "pendent").length, 0) : 0}
-            invite={isAdminLike ? { copied: joinCopied, run: invite } : undefined}
             socialPrev={socialPrev} socialsHref={isMgr ? "/grup/xarxes" : undefined} editsSocials={isAdminLike}
           />
         </>
-      ) : <GroupBar name={band.name} tab={tab} back={parent} onBack={parent && (() => openTab(parent))} />}
+      ) : <GroupBar name={band.name} tab={tab} back={parent} info={tab === "valors" ? DEFAULTS_HELP : undefined} onBack={parent && (() => openTab(parent))} />}
 
       {tab === "recursos" && <div className="gr-home"><SectionCards cards={cards!.resources} onOpen={openTab} /></div>}
 
@@ -367,7 +354,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
           band={band} photosByName={photosByName} igByName={igByName} linkedMembers={linkedMembers} formations={formations} openRequests={openRequests} concerts={concerts} mostDone={byMost}
           can={can} isAdminLike={isAdminLike} findSubs={isMgr ? "/suplents" : undefined} onLeave={isAdminLike ? undefined : () => setLeaveOpen(true)}
           join={{
-            code: (effectiveJoinActive && effectiveJoinCode) || "", copied: joinCopied, busy: codeBusy, copy: copyJoin, generate: handleGenerateCode, ref: joinPanel,
+            code: (effectiveJoinActive && effectiveJoinCode) || "", copied: joinCopied, busy: codeBusy, copy: copyJoin, generate: handleGenerateCode,
             whatsapp: () => window.open(`https://wa.me/?text=${encodeURIComponent(joinMsg())}`, "_blank"),
           }}
         />

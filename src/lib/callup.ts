@@ -227,3 +227,13 @@ export function mostDone(team: Team, callups: Callup[], formations: { id: string
     return [...does].sort((a, b) => n.get(b)! - n.get(a)!);
   };
 }
+
+/** A quants esdeveniments ja passats (bolos, assajos, reunions...) ha dit que sí cadascú, per nom normalitzat. */
+export function timesAttended(events: { date: string; status?: string; attendance?: Record<string, string> | null }[], today: string): Record<string, number> {
+  const n: Record<string, number> = {};
+  for (const e of events) {
+    if (e.date >= today || e.status === "cancel·lat") continue;
+    for (const [name, said] of Object.entries(e.attendance || {})) if (said === "yes") n[normalize(name)] = (n[normalize(name)] || 0) + 1;
+  }
+  return n;
+}

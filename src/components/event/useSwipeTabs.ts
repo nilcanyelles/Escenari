@@ -10,21 +10,23 @@ const EDGE = 26, NARROW = "(max-width: 899px)";
 
 function taken(from: EventTarget | null, box: HTMLElement): boolean {
   for (let el = from instanceof Element ? from : null; el && el !== box; el = el.parentElement) {
-    if (el.matches("input, textarea, select, .trip-map-box, .modal-overlay, .te-scrim")) return true;
+    if (el.matches("input, textarea, select, .trip-map-box, .modal-overlay, .route-modal-overlay, .te-scrim")) return true;
     const s = getComputedStyle(el);
     if (s.touchAction === "none" || (/auto|scroll/.test(s.overflowX) && el.scrollWidth > el.clientWidth + 1)) return true;
   }
   return false;
 }
 
-/** «can»: si hi ha pestanya cap a aquell costat (1, la següent). «go»: anar-hi. */
-export function useSwipeTabs(ref: RefObject<HTMLElement | null>, can: (by: 1 | -1) => boolean, go: (by: 1 | -1) => void) {
+/** «can»: si hi ha pestanya cap a aquell costat (1, la següent). «go»: anar-hi; si
+ * torna una promesa, el contingut no torna a sortir fins que s'hi ha arribat.
+ * «media»: a quines pantalles. */
+export function useSwipeTabs(ref: RefObject<HTMLElement | null>, can: (by: 1 | -1) => boolean, go: (by: 1 | -1) => void | Promise<void>, media = NARROW) {
   const now = useRef({ can, go });
   now.current = { can, go };
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    let x0 = 0, y0 = 0, t0 = 0, dx = 0, on: "" | "wait" | "side" = "", timer = 0;
+    let x0 = 0, y0 = 0, t0 = 0, dx = 0, on: "" | "wait" | "side" = "", timer = 0, gone = false;
     const put = (x: number, ms: number, opacity = 1) => {
       el.style.transition = ms ? `transform ${ms}ms ease-out, opacity ${ms}ms ease-out` : "none";
       el.style.transform = x ? `translateX(${x}px)` : "none";
@@ -35,7 +37,7 @@ export function useSwipeTabs(ref: RefObject<HTMLElement | null>, can: (by: 1 | -
     const start = (e: TouchEvent) => {
       on = "";
       const t = e.touches[0];
-      if (el.classList.contains("sliding") || e.touches.length !== 1 || t.clientX < EDGE || !window.matchMedia(NARROW).matches || taken(e.target, el)) return;
+      if (el.classList.contains("sliding") || e.touches.length !== 1 || t.clientX < EDGE || !window.matchMedia(media).matches || taken(e.target, el)) return;
       x0 = t.clientX; y0 = t.clientY; t0 = Date.now(); dx = 0; on = "wait";
     };
     const move = (e: TouchEvent) => {
@@ -57,12 +59,12 @@ export function useSwipeTabs(ref: RefObject<HTMLElement | null>, can: (by: 1 | -
       on = "";
       if (was !== "side") return;
       if (!far || !now.current.can(by)) { settle(); return; }
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { clean(); now.current.go(by); return; }
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { clean(); void now.current.go(by); return; }
       put(-by * el.clientWidth * 0.6, 120, 0);
       timer = window.setTimeout(() => {
-        now.current.go(by);
+        const there = now.current.go(by), show = () => { if (!gone) requestAnimationFrame(() => requestAnimationFrame(() => { if (!gone) settle(); })); };
         put(by * el.clientWidth * 0.3, 0, 0);
-        requestAnimationFrame(() => requestAnimationFrame(settle));
+        if (there) void there.then(show); else show();
       }, 120);
     };
     const cancel = () => { if (on === "side") settle(); on = ""; };
@@ -71,10 +73,11 @@ export function useSwipeTabs(ref: RefObject<HTMLElement | null>, can: (by: 1 | -
     el.addEventListener("touchend", end);
     el.addEventListener("touchcancel", cancel);
     return () => {
+      gone = true;
       window.clearTimeout(timer);
       clean();
       el.removeEventListener("touchstart", start); el.removeEventListener("touchmove", move);
       el.removeEventListener("touchend", end); el.removeEventListener("touchcancel", cancel);
     };
-  }, [ref]);
+  }, [ref, media]);
 }

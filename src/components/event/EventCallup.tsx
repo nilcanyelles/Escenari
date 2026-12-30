@@ -19,7 +19,7 @@ import { outOfCallup } from "@/lib/event-screen";
 import type { FormationDraft } from "@/lib/formations";
 import { unavailText } from "@/lib/format";
 import { compactNames } from "@/lib/names";
-import { instrumentsFor, personPhotoDataUri, splitInstruments } from "@/lib/tags";
+import { instrumentIconFor, instrumentsFor, personPhotoDataUri, splitInstruments } from "@/lib/tags";
 import { normalize } from "@/lib/text";
 import type { Formation, Person } from "@/lib/types";
 
@@ -42,6 +42,7 @@ export default function EventCallup({ ctx }: { ctx: EventCtx }) {
   const members = band?.members || [], crew = band?.crew || [], backups = band?.backups || [];
   const [open, setOpen] = useState<string | null>(null); // de qui s'ha obert el panell
   const [showOut, setShowOut] = useState(false);
+  const [side, setSide] = useState<"music" | "crew">("music"); // als assajos i la resta: quina de les dues llistes es mira
   // L'editor de formacions: la triada o una de nova. La que s'acaba de desar es té aquí fins que arriba del servidor.
   const [editing, setEditing] = useState<{ f: Formation | null } | null>(null), [justSaved, setJustSaved] = useState<Formation | null>(null);
   const formations = justSaved ? [...data.formations.filter((f) => f.id !== justSaved.id), justSaved] : data.formations;
@@ -121,17 +122,19 @@ export default function EventCallup({ ctx }: { ctx: EventCtx }) {
   }
 
   function row(m: Person) {
+    // Als assajos i la resta, tot el que toca cadascú, només amb les icones. Als bolos, escrit: el que hi toca aquell dia.
+    const plays = bolo || crew.includes(m) ? [] : playsAt(m, slots, assignments, c.personRoles);
     const name = m.name, said = attendance[name], st = said === "yes" || said === "no" ? said : "wait", s = SAYS[st], mine = !!me && same(name, me), gone = isOut(name);
     const sub = st === "no" ? cover.substitutes[name] : "", photo = data.photos[normalize(name)];
     const who = (<>
       <img className="es-av" src={photo ? `/api/file/${photo}` : personPhotoDataUri(name)} alt="" />
-      <span className="t"><b>{name}{mine && " (tu)"}{linked.has(normalize(name)) && <VerifiedTick size={13} />}</b><small>{does(m)}</small>
+      <span className="t"><b>{name}{mine && " (tu)"}{linked.has(normalize(name)) && <VerifiedTick size={13} />}</b>{plays.length ? <span className="es-plays">{plays.map((x) => <img key={x} src={instrumentIconFor(x)} alt={x} title={x} />)}</span> : <small>{does(m)}</small>}
         {sub && <em>{`Hi va ${sub}${cover.confirmed[name] ? "" : ", per confirmar"}`}</em>}{edit && !gone && data.unavail[name] && <em>{unavailText(data.unavail[name])}</em>}</span>
     </>);
     return (
       <div key={name} className={"es-row" + (mine ? " me-r" : "") + (gone ? " gone" : "")}>
         {edit ? <button type="button" className="es-who-b" aria-haspopup="dialog" aria-label={`${name}, més opcions`} onClick={() => setOpen(name)}>{who}</button> : <div className="es-who-b">{who}</div>}
-        {gone ? edit && <button type="button" className="es-btn sm" title={`Torna ${name} a la convocatòria`} onClick={() => void change({ back: name })}><Icon name="refresh" size={15} />Torna-l&apos;hi</button>
+        {gone ? edit && <button type="button" className="es-btn sm" title={`${!bolo && crew.includes(m) ? "Convoca" : "Torna"} ${name}${!bolo && crew.includes(m) ? "" : " a la convocatòria"}`} onClick={() => void change({ back: name })}><Icon name={!bolo && crew.includes(m) ? "plus" : "refresh"} size={15} />{!bolo && crew.includes(m) ? "Convoca" : "Torna-l'hi"}</button>
           : edit || (mine && !offline && c.date >= data.today) ? (
             <span className="es-tc" role="group" aria-label={`Resposta de ${name}`} data-help={mine ? undefined : "esdeveniment-resposta"}>
               {st === "wait" && <span className="sr-only">Pendent de respondre</span>}
@@ -149,6 +152,10 @@ export default function EventCallup({ ctx }: { ctx: EventCtx }) {
   const guests = placed.filter((p) => ![...members, ...crew].some((m) => same(m.name, p.name)));
   const count = callupCount(band, attendance, bolo ? state.excluded : out, slots, assignments);
   const legend = ["yes", "wait", "no"].map((k) => ({ k, n: [...here, ...tech].filter((m) => { const a = attendance[m.name]; return (a === "yes" || a === "no" ? a : "wait") === k; }).length })).filter((x) => x.n);
+
+  // Fora dels bolos, músics i crew van en dues pestanyes; des de la de crew s'hi convoca qui no hi és.
+  const split = !bolo && (edit ? crew.length > 0 : tech.length > 0), music = !split || side === "music", staff = !split || side === "crew";
+  const away = split ? gone.filter((m) => crew.includes(m) === staff) : gone;
 
   const person = open ? members.find((m) => m.name === open) || crew.find((m) => m.name === open) : undefined, isCrew = !!person && !members.includes(person);
   const spots: PersonInstrument[] = !person || isCrew ? [] : instrumentsFor(person).filter((i) => !slots || slots.some((s) => same(s.instrument, i))).map((name) => {
@@ -176,17 +183,25 @@ export default function EventCallup({ ctx }: { ctx: EventCtx }) {
     <div className={stage ? "es-cols conv" : "es-stack"}>
       {stage && <div className={"es-stack" + (edit ? "" : " es-stay")}>{stage}</div>}
       <div className="es-stack">
+        {/* Com als bolos, amb quants han dit que sí; penja de la pestanya de convocatòria. */}
+        {split && (
+          <div className="fm-seg es-hang" role="group" aria-label="Qui es mira">
+            <button type="button" aria-pressed={music} onClick={() => setSide("music")}>Músics <small>{count.music.yes}/{count.music.total}</small></button>
+            <button type="button" aria-pressed={staff} data-help="esdeveniment-crew" onClick={() => setSide("crew")}>Crew <small>{count.crew.yes}/{count.crew.total}</small></button>
+          </div>
+        )}
         {!formation && legend.length > 0 && <div className="es-legend">{legend.map(({ k, n }) => <span key={k} className={"st-" + k}>{k !== "wait" && <Icon name={SAYS[k].icon} size={14} />}{n} {n === 1 ? SAYS[k].text.toLowerCase() : SAYS[k].many}</span>)}</div>}
-        {(here.length > 0 || guests.length > 0) && (
-          <Box icon="music" title="Músics" end={`${count.music.yes}/${count.music.total}`}>
+        {music && (here.length > 0 || guests.length > 0) && (
+          <Box icon="music" title="Músics" end={split ? undefined : `${count.music.yes}/${count.music.total}`}>
             {here.map(row)}
             {guests.map((g) => <div key={g.name + g.instrument} className="es-row"><img className="es-av" src={personPhotoDataUri(g.name)} alt="" /><div className="t"><b>{g.name}</b><small>{g.instrument}, suplent</small></div></div>)}
           </Box>
         )}
-        {tech.length > 0 && <Box icon="headphones" title="Crew" end={`${count.crew.yes}/${count.crew.total}`}>{tech.map(row)}</Box>}
-        {edit && gone.length > 0 && (
-          <Box icon="user" title="Fora de la convocatòria" end={gone.length}>
-            {showOut && gone.map(row)}
+        {staff && tech.length > 0 && <Box icon="headphones" title="Crew" end={split ? undefined : `${count.crew.yes}/${count.crew.total}`}>{tech.map(row)}</Box>}
+        {split && staff && edit && away.length > 0 && <Box icon="userplus" title="Convoca algú de la crew">{away.map(row)}</Box>}
+        {edit && away.length > 0 && !(split && staff) && (
+          <Box icon="user" title="Fora de la convocatòria" end={away.length}>
+            {showOut && away.map(row)}
             <button type="button" className="es-more" aria-expanded={showOut} onClick={() => setShowOut(!showOut)}><Icon name="next" size={16} />{showOut ? "Amaga'ls" : "Mostra'ls"}</button>
           </Box>
         )}

@@ -1,43 +1,25 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import BandLogo from "@/components/BandLogo";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import type { Band } from "@/lib/types";
-import { bandPhotoDataUri } from "@/lib/tags";
 import { uploadBandImageAction, removeBandCoverAction, saveBandAppearanceAction } from "@/app/(app)/grup/actions";
 import { saveBandAboutAction } from "@/app/(app)/grup/settings-actions";
-import { removeSimpleBackground } from "@/lib/image-bg-remove";
-import { LOGO_ASPECTS, logoRatio } from "@/lib/logo";
-import ImageCropModal from "@/components/ImageCropModal";
+import { fitLogo } from "@/lib/logo-fit";
+import BandColors from "@/components/BandColors";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import Icon from "@/components/Icon";
-
-function CameraIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle>
-    </svg>
-  );
-}
-function ChevronIcon({ open }: { open: boolean }) {
-  return (
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"
-      style={{ transform: open ? "rotate(180deg)" : undefined, transition: "transform .15s", flex: "none" }}>
-      <polyline points="6 9 12 15 18 9"></polyline>
-    </svg>
-  );
-}
+import { GROUP_TABS, GroupLogo, useLogo } from "@/components/GroupHome";
 
 function parsePos(p: string): { x: number; y: number } {
   const m = (p || "").match(/([\d.]+)%\s+([\d.]+)%/);
   return m ? { x: parseFloat(m[1]), y: parseFloat(m[2]) } : { x: 50, y: 50 };
 }
 
-// «Dades del grup», a la configuració: nom, logo (amb la proporció que es triï i
-// retallat a mà), portada (s'arrossega per triar què es veu), colors, etiquetes i,
-// per a qui gestiona el grup, la descripció i l'any en actiu. Les xarxes tenen la
-// seva pàgina (/grup/xarxes).
+// «Dades del grup», a la configuració: la mateixa capçalera que l'Inici, i cada cosa es
+// canvia allà on es veu: la portada (s'arrossega per triar què en surt), el logo, el nom i
+// les etiquetes. A sota, en fitxes, els colors i, per a qui gestiona el
+// grup, la descripció i l'any en actiu. Les xarxes tenen la seva pàgina (/grup/xarxes).
 export default function GroupDetails({ band, about }: { band: Band; about: boolean }) {
   const router = useRouter();
   const [name, setName] = useState(band.name);
@@ -53,13 +35,13 @@ export default function GroupDetails({ band, about }: { band: Band; about: boole
   const [bio, setBio] = useState(band.bio || "");
   const [since, setSince] = useState(band.activeSince || "");
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
   const [logoAspect, setLogoAspect] = useState(band.logoAspect || "1:1");
-  const [aspectOpen, setAspectOpen] = useState(false);
   const [coverPos, setCoverPos] = useState(band.coverPos || "50% 50%");
-  // Fitxer de logo pendent de retallar (obre ImageCropModal).
-  const [cropFile, setCropFile] = useState<File | null>(null);
+  // Què hi ha per desar: el que hi ha ara, comparat amb l'últim desat.
+  const now = { name, color1, color2, tags: tags.map((t) => t.trim()).filter(Boolean), bio, since, coverPos };
+  const [base, setBase] = useState(now), dirty = JSON.stringify(now) !== JSON.stringify(base);
+  const newTag = useRef(false); // l'etiqueta que s'acaba d'afegir, per escriure-hi directament
   const logoInput = useRef<HTMLInputElement>(null);
   const coverInput = useRef<HTMLInputElement>(null);
   const coverRef = useRef<HTMLDivElement>(null);
@@ -68,6 +50,7 @@ export default function GroupDetails({ band, about }: { band: Band; about: boole
   const [coverNat, setCoverNat] = useState<{ w: number; h: number } | null>(null);
   const coverDrag = useRef<{ x: number; y: number; px: number; py: number; moved: boolean } | null>(null);
 
+  const logo = useLogo({ ...band, color1, color2, logo: logoPreview || band.logo, logoAspect });
   const coverSrc = coverPreview || (coverOut === "done" ? "" : band.coverUrl) || "";
   useEffect(() => {
     if (!coverSrc) { setCoverNat(null); return; }
@@ -78,19 +61,21 @@ export default function GroupDetails({ band, about }: { band: Band; about: boole
 
   async function upload(kind: "logo" | "cover", file: File) {
     setUploading(kind);
-    // Al logo (mai a la portada, que sol ser una foto de veritat): si té un
-    // fons pla i senzill, es treu sol abans de pujar-lo.
-    const finalFile = kind === "logo" ? await removeSimpleBackground(file) : file;
+    // El logo (mai la portada, que sol ser una foto de veritat) es prepara sol: sense
+    // el fons pla ni el marge buit, i amb la forma que té el dibuix.
+    const fit = kind === "logo" ? await fitLogo(file).catch(() => null) : { file, aspect: "" };
+    if (!fit) { alert("Aquesta imatge no es pot obrir. Prova-ho amb una altra."); setUploading(null); return; }
+    const finalFile = fit.file;
     const fd = new FormData();
     fd.set("bandId", band.id);
     fd.set("kind", kind);
     fd.set("file", finalFile);
-    if (kind === "logo") fd.set("logoAspect", logoAspect);
+    if (kind === "logo") fd.set("logoAspect", fit.aspect);
     const res = await uploadBandImageAction(fd);
     if (!res.ok) alert(res.error);
     else {
       const preview = URL.createObjectURL(finalFile);
-      if (kind === "logo") setLogoPreview(preview); else { setCoverPreview(preview); setCoverPos("50% 50%"); setCoverOut(""); }
+      if (kind === "logo") { setLogoPreview(preview); setLogoAspect(fit.aspect); } else { setCoverPreview(preview); setCoverPos("50% 50%"); setCoverOut(""); }
     }
     router.refresh();
     setUploading(null);
@@ -102,6 +87,7 @@ export default function GroupDetails({ band, about }: { band: Band; about: boole
     if (!res.ok) { setCoverError(res.error || "No s'ha pogut eliminar. Torna-ho a provar."); setCoverOut("ask"); return; }
     setCoverPreview(null);
     setCoverPos("50% 50%");
+    setBase((b) => ({ ...b, coverPos: "50% 50%" }));
     setCoverOut("done");
     router.refresh();
   }
@@ -113,8 +99,8 @@ export default function GroupDetails({ band, about }: { band: Band; about: boole
         const res = await saveBandAboutAction(band.id, { bio, activeSince: since });
         if (!res.ok) { setError(res.error || "No s'ha pogut desar."); setSaving(false); return; }
       }
-      await saveBandAppearanceAction(band.id, { name, color1, color2, tags: tags.map((t) => t.trim()).filter(Boolean), logoAspect, coverPos });
-      setSaved(true);
+      await saveBandAppearanceAction(band.id, { name, color1, color2, tags: now.tags, coverPos });
+      setBase(now);
       router.refresh();
     } catch {
       setError("No s'ha pogut desar. Torna-ho a provar.");
@@ -122,16 +108,11 @@ export default function GroupDetails({ band, about }: { band: Band; about: boole
     setSaving(false);
   }
 
-  async function onCropped(blob: Blob) {
-    setCropFile(null);
-    await upload("logo", new File([blob], "logo.png", { type: "image/png" }));
-  }
-
   // Arrossegar la portada mou el punt focal (background-position): X%
   // desplaça la imatge X% del que sobra, així que moure el dit cap a la
   // dreta porta el punt focal cap a l'esquerra.
   function onCoverPointerDown(e: React.PointerEvent<HTMLDivElement>) {
-    if (!coverSrc) { coverInput.current?.click(); return; }
+    if (!coverSrc) return;
     const p = parsePos(coverPos);
     coverDrag.current = { x: e.clientX, y: e.clientY, px: p.x, py: p.y, moved: false };
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -150,140 +131,64 @@ export default function GroupDetails({ band, about }: { band: Band; about: boole
   }
   function onCoverPointerUp() { coverDrag.current = null; }
 
+  const card = (n: number) => ({ "--hue": n }) as CSSProperties;
   return (
-    <div className="gc-page">
-      <div className="ga-body gs-card gc-card">
-          {/* Nom del grup */}
-          <div>
-            <div className="form-label" style={{ marginBottom: 8 }}>Nom del grup</div>
-            <input className="field-input" type="text" value={name} onChange={(e) => { setName(e.target.value); setSaved(false); }} />
-          </div>
-
-          {/* Proporció del logo: s'aplica al retallar-lo en pujar-lo */}
-          <div>
-            <div className="form-label" style={{ marginBottom: 8 }}>Forma del logo</div>
-            <div style={{ position: "relative", display: "inline-block" }}>
-              <button type="button" className="ga-aspect-trigger" onClick={() => setAspectOpen((v) => !v)}>
-                <span className="ga-aspect-swatch" style={{ width: Math.round(18 * logoRatio(logoAspect)), height: 18 }}></span>
-                {LOGO_ASPECTS.find((a) => a.key === logoAspect)?.label || logoAspect}
-                <ChevronIcon open={aspectOpen} />
-              </button>
-              {aspectOpen && (
-                <>
-                  <div className="year-picker-overlay" onClick={() => setAspectOpen(false)}></div>
-                  <div className="year-dropdown ga-aspect-dropdown" onClick={(e) => e.stopPropagation()}>
-                    {LOGO_ASPECTS.map((a) => (
-                      <button
-                        key={a.key} type="button" className={"year-option ga-aspect-option" + (logoAspect === a.key ? " active" : "")}
-                        onClick={() => { setLogoAspect(a.key); setAspectOpen(false); }}
-                        title={a.label}
-                      >
-                        <span className="ga-aspect-swatch ga-aspect-swatch-ghost" style={{ width: Math.round(20 * a.ratio), height: 20 }}></span>
-                        {a.key}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
-            </div>
-            <div className="t-dim" style={{ fontSize: 12, marginTop: 6 }}>Tria la forma i puja el logo per retallar-lo.</div>
-          </div>
-
-          {/* Portada + logo, previsualitzats com a la pàgina */}
-          <div className="ga-preview">
-            <div
-              ref={coverRef}
-              className={"ga-cover" + (coverSrc ? " draggable" : "")}
-              style={{
-                backgroundImage: coverSrc ? `url(${coverSrc})` : `linear-gradient(120deg, ${color1}, ${color2})`,
-                backgroundPosition: coverPos,
-              }}
-              title={coverSrc ? "Arrossega per triar quina part es veu" : "Puja una portada"}
-              onPointerDown={onCoverPointerDown} onPointerMove={onCoverPointerMove} onPointerUp={onCoverPointerUp} onPointerCancel={onCoverPointerUp}
-            >
-              {coverSrc && <span className="ga-cover-pos-hint">Arrossega per enquadrar</span>}
-              {coverSrc && (
-                <button
-                  type="button" className="ga-cover-out" data-help="grup-portada-treu" disabled={!!uploading}
-                  aria-label="Elimina la foto de fons" title="Elimina la foto de fons"
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={(e) => { e.stopPropagation(); setCoverError(""); setCoverOut("ask"); }}
-                ><Icon name="trash" size={17} /></button>
-              )}
-              <button
-                type="button" className="ga-cover-hint" data-help="grup-portada"
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={(e) => { e.stopPropagation(); coverInput.current?.click(); }}
-              >
-                {uploading === "cover" ? "Pujant…" : <><CameraIcon /> {coverSrc ? "Canvia la portada" : "Puja una portada"}</>}
-              </button>
-            </div>
-            <div className="ga-logo-wrap" onClick={() => logoInput.current?.click()} title="Canvia el logo" data-help="grup-logo">
-              <BandLogo className="ga-logo" style={{ width: Math.round(76 * logoRatio(logoAspect)), height: 76 }} src={logoPreview || band.logo || bandPhotoDataUri(band)} alt="" />
-              <span className="ga-logo-hint">{uploading === "logo" ? "…" : <CameraIcon />}</span>
-            </div>
-            <input ref={coverInput} type="file" hidden accept="image/*"
-              onChange={(e) => { const f = e.target.files?.[0]; if (f) upload("cover", f); e.target.value = ""; }} />
-            <input ref={logoInput} type="file" hidden accept="image/*"
-              onChange={(e) => { const f = e.target.files?.[0]; if (f) setCropFile(f); e.target.value = ""; }} />
-          </div>
-
-          {/* Colors */}
-          <div className="ga-colors">
-            <label className="ga-color">
-              Color principal
-              <input type="color" value={color1} onChange={(e) => { setColor1(e.target.value); setSaved(false); }} />
-            </label>
-            <label className="ga-color">
-              Color secundari
-              <input type="color" value={color2} onChange={(e) => { setColor2(e.target.value); setSaved(false); }} />
-            </label>
-            <div className="ga-swatch" style={{ background: `linear-gradient(120deg, ${color1}, ${color2})` }}></div>
-          </div>
-
-          {/* Etiquetes: text lliure, no una llista tancada d'estils */}
-          <div>
-            <div className="form-label" style={{ marginBottom: 8 }}>Etiquetes</div>
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-              {tags.map((t, i) => (
-                <div key={i} style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                  <input className="field-input" style={{ width: 130, padding: "6px 8px", fontSize: 12 }} type="text" placeholder="Etiqueta" value={t}
-                    onChange={(e) => setTags((prev) => prev.map((x, xi) => (xi === i ? e.target.value : x)))} />
-                  <button type="button" className="rs-mini-btn danger" title="Elimina"
-                    onClick={() => { setSaved(false); setTags((prev) => prev.filter((_, xi) => xi !== i)); }}>
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-                  </button>
-                </div>
-              ))}
-              <button type="button" className="rs-add-btn" onClick={() => { setSaved(false); setTags((prev) => prev.concat([""])); }}>+ Etiqueta</button>
-            </div>
-          </div>
-
-          {about && (
-            <>
-              <label>
-                <span className="form-label">Descripció</span>
-                <textarea className="field-input gc-bio" rows={4} maxLength={2000} value={bio} placeholder="Qui sou i què toqueu, en quatre línies" onChange={(e) => { setBio(e.target.value); setSaved(false); }} />
-              </label>
-              <label className="gc-short">
-                <span className="form-label">En actiu des de</span>
-                <input className="field-input" type="text" inputMode="numeric" maxLength={4} value={since} placeholder="Any" onChange={(e) => { setSince(e.target.value.replace(/\D/g, "")); setSaved(false); }} />
-              </label>
-            </>
-          )}
-
-          {error && <p className="gs-error" role="alert">{error}</p>}
-          <div className="gc-foot">
-            <button type="button" className="btn-save" disabled={saving} data-help="grup-aparenca-desa" onClick={save}>{saving ? "Desant…" : saved ? "Desat ✓" : "Desa"}</button>
-          </div>
-      </div>
-      {cropFile && (
-        <ImageCropModal
-          file={cropFile} aspect={logoRatio(logoAspect)}
-          title={`Retalla el logo (${LOGO_ASPECTS.find((a) => a.key === logoAspect)?.label || logoAspect})`}
-          onCancel={() => setCropFile(null)} onDone={onCropped}
+    <div className="gd">
+      <section className={"gd-hero" + (coverSrc ? " gr-photo-on" : "")} style={{ "--c1": color1, "--c2": color2 } as CSSProperties} aria-label="Com es veu a l'Inici">
+        <div
+          ref={coverRef} className={"gd-cover" + (coverSrc ? " draggable" : "")} style={coverSrc ? { backgroundImage: `url(${coverSrc})`, backgroundPosition: coverPos } : undefined}
+          onPointerDown={onCoverPointerDown} onPointerMove={onCoverPointerMove} onPointerUp={onCoverPointerUp} onPointerCancel={onCoverPointerUp}
         />
-      )}
+        {coverSrc && <span className="gd-hint"><Icon name="hand" size={14} />Arrossega la foto</span>}
+        <div className="gd-tools">
+          {coverSrc && <button type="button" data-help="grup-portada-treu" disabled={!!uploading} aria-label="Elimina la foto de fons" title="Elimina la foto de fons" onClick={() => { setCoverError(""); setCoverOut("ask"); }}><Icon name="trash" size={18} /></button>}
+          <button type="button" className={coverSrc ? undefined : "wide"} data-help="grup-portada" disabled={!!uploading} aria-label={coverSrc ? "Canvia la portada" : "Puja una portada"} title={coverSrc ? "Canvia la portada" : undefined} onClick={() => coverInput.current?.click()}>
+            {uploading === "cover" ? "Pujant…" : <><Icon name="camera" size={18} />{!coverSrc && "Portada"}</>}
+          </button>
+        </div>
+        <div className="gd-id">
+          <button type="button" className="gd-logo" data-help="grup-logo" disabled={!!uploading} aria-label="Canvia el logo" title="Canvia el logo" onClick={() => logoInput.current?.click()}>
+            <GroupLogo logo={logo} /><i>{uploading === "logo" ? "…" : <Icon name="camera" size={17} />}</i>
+          </button>
+          {/* El text de sota (data-v) fa que la capsa creixi amb el nom. */}
+          <label className="gr-name gd-grow" data-v={name || "Nom del grup"}>
+            <textarea rows={1} aria-label="Nom del grup" placeholder="Nom del grup" value={name} onChange={(e) => setName(e.target.value.replace(/\n/g, " "))} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} />
+          </label>
+          <div className="gr-tags">
+            {tags.map((t, i) => (
+              <span key={i} className="gr-tag gd-tag">
+                <label className="gd-grow" data-v={t || "Etiqueta"}><input type="text" aria-label="Etiqueta" placeholder="Etiqueta" maxLength={40} value={t} ref={(el) => { if (el && newTag.current && i === tags.length - 1) { newTag.current = false; el.focus(); } }}
+                  onChange={(e) => setTags((prev) => prev.map((x, xi) => (xi === i ? e.target.value : x)))} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} /></label>
+                <button type="button" aria-label={`Elimina l'etiqueta ${t}`} title="Elimina" onClick={() => setTags((prev) => prev.filter((_, xi) => xi !== i))}><Icon name="x" size={13} /></button>
+              </span>
+            ))}
+            <button type="button" className="gr-tag gd-add" onClick={() => { newTag.current = true; setTags((prev) => prev.concat([""])); }}><Icon name="plus" size={13} />Etiqueta</button>
+          </div>
+        </div>
+        <input ref={coverInput} type="file" hidden accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) upload("cover", f); e.target.value = ""; }} />
+        <input ref={logoInput} type="file" hidden accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) upload("logo", f); e.target.value = ""; }} />
+      </section>
+
+      <div className="gd-cards">
+        <section className="gr-card gd-about" style={card(GROUP_TABS.dades.hue)}>
+          <div className="gr-card-head"><span className="gr-ic"><Icon name="palette" size={18} /></span><h2>Colors</h2></div>
+          <BandColors colors={[color1, color2]} logo={logoPreview || band.logo || undefined} onChange={([a, b]) => { setColor1(a); setColor2(b); }} />
+        </section>
+        {about && (
+          <section className="gr-card gd-about" style={card(GROUP_TABS.valors.hue)}>
+            <div className="gr-card-head">
+              <span className="gr-ic"><Icon name="file" size={18} /></span><h2>Qui sou</h2>
+              <label className="gd-since">Des de <input className="field-input" type="text" inputMode="numeric" maxLength={4} aria-label="En actiu des de l'any" value={since} placeholder="Any" onChange={(e) => setSince(e.target.value.replace(/\D/g, ""))} /></label>
+            </div>
+            <textarea className="field-input gc-bio" rows={4} maxLength={2000} aria-label="Descripció" value={bio} placeholder="Qui sou i què toqueu, en quatre línies" onChange={(e) => setBio(e.target.value)} />
+          </section>
+        )}
+      </div>
+
+      <div className="gd-foot">
+        {error && <p className="gs-error" role="alert">{error}</p>}
+        <button type="button" className="btn-save" disabled={saving || !dirty || !name.trim()} data-help="grup-aparenca-desa" onClick={save}>{saving ? "Desant…" : dirty ? "Desa" : "Desat"}</button>
+      </div>
       {(coverOut === "ask" || coverOut === "busy") && (
         <ConfirmDialog
           title="Vols eliminar la foto de fons?"

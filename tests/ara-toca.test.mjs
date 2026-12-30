@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { load } from "./support/app.mjs";
 
-const { LEAD_HOURS, liveGig, pickLive } = await load("lib/now-playing.ts");
+const { LEAD_HOURS, liveGig, nearEvents, pickLive } = await load("lib/now-playing.ts");
 const { comingLine, comingUp, nowAndNext } = await load("lib/event-screen.ts");
 
 const at = (s) => new Date(s).getTime(), when = (n) => { const d = new Date(n), p = (x) => String(x).padStart(2, "0"); return `${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
@@ -74,4 +74,17 @@ test("dos bolos alhora: el que té la pròxima fase més a prop, i es diu que n'
   const pick = (s) => { const r = pickLive([a, b], at(s)); return r && [r.gig.id, r.others]; };
   assert.deepEqual([pick("2031-05-10T13:00:00"), pick("2031-05-10T14:30:00"), pick("2031-05-10T17:00:00"), pick("2031-05-10T18:45:00"), pick("2031-05-11T00:10:00"), pick("2031-05-11T00:30:00")],
     [null, ["b", 0], ["b", 1], ["a", 1], ["a", 0], null]);
+});
+
+test("un assaig o una reunió també: des de quatre hores abans fins que s'acaba", () => {
+  const assaig = { id: "as", bandId: "g", date: "2031-05-10", kind: "assaig", status: "confirmat", exactTime: "18:30", routeSheet: { schedule: [{ phase: "Assaig", start: "18:30", end: "20:30" }] } };
+  const on = (c, h) => !!pickLive([{ live: liveGig(c, { trips: [], concerts: [] }, "") }], new Date("2031-05-10T" + h).getTime());
+  assert.deepEqual(["14:29", "14:30", "19:00", "20:31"].map((h) => on(assaig, h)), [false, true, true, false]);
+  assert.equal(on({ ...assaig, kind: "reunio", routeSheet: null }, "15:00"), true);
+});
+
+test("a l'Inici s'hi miren tots els tipus d'aquests dies, menys els cancel·lats i els d'altres grups", () => {
+  const e = (id, x = {}) => ({ id, bandId: "g", date: "2031-05-10", kind: "bolo", status: "confirmat", ...x });
+  const list = [e("bolo"), e("assaig", { kind: "assaig" }), e("reunio", { kind: "reunio" }), e("premsa", { kind: "premsa" }), e("no", { status: "cancel·lat" }), e("altre", { bandId: "h" }), e("lluny", { date: "2031-06-10" })];
+  assert.deepEqual(nearEvents(list, "g", "2031-05-10").map((c) => c.id), ["bolo", "assaig", "reunio", "premsa"]);
 });

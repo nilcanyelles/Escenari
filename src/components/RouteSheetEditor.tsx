@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Concert, Vehicle, Contact } from "@/lib/types";
 import {
   type RouteSheet, type HospitalitatItem, type RouteSheetDefaults,
-  normalizeRouteSheet, rsIsComplete, rsCompletionPercent, rsSectionStats, stripSectionForDefault, rsItemHasContent, rsRemoveLabel,
+  normalizeRouteSheet, rsIsComplete, rsCompletionPercent, rsSectionStats, stripSectionForDefault, rsItemHasContent, rsRemoveLabel, isActuacioItem, isVehicleCount, llocIcon, renameLloc,
 } from "@/lib/route-sheet";
 import { DietesRow, type MealContext } from "@/components/MealBlocks";
 import { dietesIndex, withMealTime } from "@/lib/meals";
@@ -127,9 +127,12 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
   });
 
   async function saveSectionAsDefault(section: Section) {
-    const stripped = stripSectionForDefault(section, rsf[section]);
-    await saveDefaultRouteSheetSectionAction(concert.bandId, section, stripped as unknown[]);
-    sectionBaselineRef.current[section] = JSON.stringify(stripped);
+    let stripped = stripSectionForDefault(section, rsf[section]) as unknown[];
+    // Quants vehicles porta el grup es tria a «Valors per defecte»: d'aquí no es toca.
+    const cars = section === "lloc" ? bandDefaultRouteSheet?.lloc?.find(isVehicleCount) : undefined;
+    if (cars) stripped = (stripped as RouteSheet["lloc"]).map((it) => (isVehicleCount(it) ? { ...it, value: cars.value, plates: cars.plates } : it));
+    await saveDefaultRouteSheetSectionAction(concert.bandId, section, stripped);
+    sectionBaselineRef.current[section] = JSON.stringify(stripSectionForDefault(section, rsf[section]));
     setSavedSection(section);
     window.setTimeout(() => setSavedSection((s) => (s === section ? null : s)), 1800);
   }
@@ -329,8 +332,10 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
       const shown = all.map((_, i) => i).filter((i) => !pack?.skip.has(i));
       return (
         <ParamList
-          items={shown.map((i) => ({ label: all[i].label || "", locked: locked(all[i].label || ""), note: pack?.inside.has(i) ? "Amb el número de vehicles" : undefined }))}
-          onLabel={(i, v) => updateSection(key, (arr) => (arr as { label: string }[]).map((x, xi) => xi === shown[i] ? { ...x, label: v } : x) as never)}
+          items={shown.map((i) => ({ label: all[i].label || "", locked: locked(all[i].label || ""), note: pack?.inside.has(i) ? "Amb el número de vehicles" : undefined,
+            ...(key === "lloc" ? { icon: llocIcon(rsf.lloc[i]), gig: isActuacioItem(rsf.lloc[i]) } : {}) }))}
+          onIcon={(i, icon) => updateSection("lloc", (arr) => arr.map((x, xi) => (xi === shown[i] ? { ...x, icon } : x)))}
+          onLabel={(i, v) => updateSection(key, (arr) => (arr as { label: string }[]).map((x, xi) => xi !== shown[i] ? x : key === "lloc" ? renameLloc(x as RouteSheet["lloc"][number], v) : { ...x, label: v }) as never)}
           onMove={(from, to) => reorder(key, shown[from], shown[to])}
           onRemove={(i) => confirmRemove(key, shown[i])}
         />

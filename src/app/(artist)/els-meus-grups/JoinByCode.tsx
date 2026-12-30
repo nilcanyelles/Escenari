@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { joinByCodeAction, previewBandByCodeAction, type PreviewPerson } from "../actions";
 import InstrumentPicker from "@/components/InstrumentPicker";
-import CrewRolePicker from "@/components/CrewRolePicker";
+import CrewField from "@/components/CrewField";
 import { personPhotoDataUri, splitInstruments } from "@/lib/tags";
 
 // Unir-se a un grup amb el codi: en clicar "Uneix-m'hi" s'obre una pestanya
@@ -146,7 +146,7 @@ export default function JoinByCode({ defaultInstruments = [], initialCode }: { d
                 {asCrew ? (
                   <>
                     <label className="form-label">Quina funció hi faràs?</label>
-                    <CrewRolePicker value={splitInstruments(role)} onChange={(next) => setRole(next.join(", "))} />
+                    <CrewField value={splitInstruments(role)} onChange={(next) => setRole(next.join(", "))} />
                   </>
                 ) : (
                   <>

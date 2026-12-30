@@ -44,7 +44,7 @@ export function GoTo({ place }: { place: Pick<EventPlace, "label" | "name" | "hr
 export function PlaceRow({ place: p, on = false, onShow }: { place: EventPlace; on?: boolean; onShow?: () => void }) {
   // Si del lloc només se'n sap el poble, l'adreça diu més.
   const where = p.name && !p.address.toLowerCase().includes(p.name.toLowerCase()) ? p.name : p.address || p.name;
-  const text = <><PlaceDot icon={p.icon} /><span className="t"><b>{p.label}</b>{where && <small>{where}</small>}</span></>;
+  const text = <><PlaceDot icon={p.icon} gig={p.id === "actuacio"} /><span className="t"><b>{p.label}</b>{where && <small>{where}</small>}</span></>;
   return (
     <div className={"es-row" + (on ? " on" : "")}>
       {onShow ? <button type="button" className="es-spot" aria-pressed={on} title={on ? "Torna a veure tot el mapa" : "Mostra-ho al mapa"} onClick={onShow}>{text}</button> : <div className="es-spot">{text}</div>}
@@ -90,13 +90,15 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
   // Buida, una sola bombolla com les altres; els botons per afegir-hi més surten quan ja hi ha alguna cosa.
   const canAdd = !saved && canEditPart(can, "ruta/hospitalitat");
 
-  // A Detalls: si es pot anunciar i l'entrada i, a sota, el text. Amb totes dues coses, cada una porta el seu llapis.
+  // A Detalls: si es pot anunciar i l'entrada, en una línia cadascuna i, a sota, el text. Amb totes dues coses, cada una porta el seu llapis.
   const news = (info.announce || info.ticket) && (
-    <div className={info.announce && info.ticket ? "es-two" : "es-stack"}>
-      {info.announce && <div className={"es-tile" + (info.announce.ok ? " ok" : "")}><Icon name={info.announce.ok ? "megaphone" : "lock"} size={21} /><b>{info.announce.text}</b>{info.announce.sub && <small>{info.announce.sub}</small>}</div>}
-      {info.ticket && <div className="es-tile"><Icon name="ticket" size={21} /><b>{info.ticket === "gratuit" ? "Entrada gratuïta" : "Entrada de pagament"}</b></div>}
+    <div className="es-news">
+      {info.announce && <p className={info.announce.ok ? "ok" : undefined}><Icon name={info.announce.ok ? "megaphone" : "lock"} size={17} /><span><b>{info.announce.text}</b>{info.announce.sub && <small>{info.announce.sub}</small>}</span></p>}
+      {info.ticket && <p><Icon name="ticket" size={17} /><span><b>{info.ticket === "gratuit" ? "Entrada gratuïta" : "Entrada de pagament"}</b></span></p>}
     </div>
   );
+  // El que hi falta s'afegeix des d'aquí dins; si no hi ha res, un sol accés com els altres.
+  const more = (text: string, at: FormPart) => !saved && canEditPart(can, at) && <div className="es-adds"><Link {...edit(at)} className="rs-meal-add"><span aria-hidden="true">+</span> {text}</Link></div>;
   const newsPencil = pencil("info/anunci", "l'anunci i l'entrada"), notesPencil = pencil("ruta/detalls", kind === "reunio" ? "l'ordre del dia" : "els detalls");
 
   // Tots els apartats, en el seu ordre.
@@ -158,10 +160,9 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
       <Box key="detalls" icon="list" title={kind === "reunio" ? "Ordre del dia" : "Detalls"} pencil={news && info.notes ? undefined : news ? newsPencil : notesPencil}>
         {news && <div className={info.notes ? "es-part" : undefined}>{news}{info.notes && newsPencil}</div>}
         {info.notes && (news ? <div className="es-part"><Words text={info.notes} />{notesPencil}</div> : <Words text={info.notes} />)}
+        {!info.notes ? more("Afegir detalls", "ruta/detalls") : bolo && !news && more("Afegir anunci i entrada", "info/anunci")}
       </Box>
-    ) : null,
-    bolo && !news && fill("Afegeix si es pot anunciar i l'entrada", "info/anunci"),
-    !info.notes && fill("Afegeix detalls", "ruta/detalls"),
+    ) : fill("Afegeix detalls", "ruta/detalls") || (bolo && fill("Afegeix detalls", "info/anunci")),
 
     data.shareLink && <Regidor key="regidor" ctx={ctx} />,
   ].filter(Boolean);

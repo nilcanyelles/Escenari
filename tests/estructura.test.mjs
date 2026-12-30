@@ -199,3 +199,40 @@ test("a cada grup, els permisos que hi té: crear, i els bolos només si n'és a
   assert.deepEqual(ids(bands), ["alie", "fora"]);
   assert.deepEqual([rights.alie.events, rights.alie.admin, rights.fora.events, rights.fora.admin], [true, false, true, true]);
 });
+
+test("lliscant de costat es va a la pestanya del costat, només des de la portada de cadascuna", async () => {
+  const { tabBeside, countComing, sumComing } = await load("lib/my-groups.ts");
+  const [g] = (await mine("gemma")).filter((x) => x.id === "toca"), tabs = mainTabs(g, "manager"), to = (path, tab, by) => tabBeside(tabs, path, tab, by)?.key;
+  assert.equal(to("/grup", null, 1), "esdeveniments");
+  assert.equal(to("/concerts", null, -1), "inici");
+  assert.equal(to("/concerts", null, 1), "cancons");
+  assert.equal(to("/grup", null, -1), undefined);
+  for (const [path, tab] of [["/grup", "dades"], ["/grup", "documents"], ["/perfil", null], ["/concerts/x", null]]) assert.equal(to(path, tab, 1), undefined, path + tab);
+  assert.deepEqual(countComing([{ date: "2099-01-01", time: "" }, { kind: "assaig", date: "2099-01-01", time: "" }, { kind: "assaig", date: "2020-01-01", time: "" }]), { bolo: 1, assaig: 1 });
+  assert.deepEqual(sumComing([{ coming: { bolo: 1 } }, { coming: { bolo: 2, premsa: 1 } }, {}]), { bolo: 3, premsa: 1 });
+});
+
+test("al menú de grups, un músic només hi compta els esdeveniments on està convocat", async () => {
+  await db.query(`insert into concerts (id, workspace_id, band_id, band_name, date, kind, invited, convocatoria_excluded, status) values
+    ('c1', 'ws2', 'alie', 'E', '2099-01-01', 'bolo', '[]', '{}', 'confirmat'), ('c2', 'ws2', 'alie', 'E', '2099-01-02', 'bolo', '[]', '{"Algú": true}', 'confirmat'),
+    ('c3', 'ws2', 'alie', 'E', '2099-01-03', 'assaig', '["Altri"]', '{}', 'confirmat'), ('c4', 'ws2', 'alie', 'E', '2099-01-04', 'assaig', '["Algú"]', '{}', 'confirmat'),
+    ('c5', 'ws2', 'alie', 'E', '2099-01-05', 'premsa', '[]', '{}', 'cancel·lat'), ('c6', 'ws', 'agencia', 'B', '2099-01-05', 'reunio', '["Altri"]', '{}', 'confirmat')`);
+  await db.query("update bands set members = '[{\"name\":\"Algú\",\"role\":\"\",\"perms\":{\"seeAllEvents\":false}}]' where id='alie'");
+  await db.query("delete from concerts where id='b3'");
+  assert.deepEqual((await mine("music"))[0].coming, { bolo: 1, assaig: 1 });
+  assert.equal((await mine("nomes"))[0].coming.reunio, 1); // qui el gestiona els hi veu tots
+});
+
+test("la finestra de funcions de crew les porta totes, una sola vegada", async () => {
+  const { CREW_FAMILIES, CREW_ROLES } = await load("lib/crewRoles.tsx");
+  assert.deepEqual(CREW_FAMILIES.flatMap((f) => f.items).sort(), CREW_ROLES.map((r) => r.name).sort());
+});
+
+test("un esdeveniment que es repeteix: els dies que es creen són els que s'anuncien", async () => {
+  const { repeatDates } = await load("lib/repeat.ts");
+  assert.deepEqual(repeatDates("2026-12-30", { freq: "cap", count: 4 }), ["2026-12-30"]);
+  assert.deepEqual(repeatDates("2026-12-30", { freq: "setmanal", count: 3 }), ["2026-12-30", "2027-01-06", "2027-01-13"]);
+  assert.deepEqual(repeatDates("2026-12-30", { freq: "quinzenal", count: 2 }), ["2026-12-30", "2027-01-13"]);
+  assert.deepEqual(repeatDates("2026-12-30", { freq: "mensual", count: 2 }), ["2026-12-30", "2027-01-30"]);
+  assert.equal(repeatDates("2026-12-30", { freq: "setmanal", count: 99 }).length, 30);
+});

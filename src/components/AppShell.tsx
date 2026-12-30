@@ -4,12 +4,13 @@ import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, useTransition } from "react";
 import type { HelpAccess } from "@/lib/help";
 import { chooseBand } from "@/lib/band-cookie";
-import { hrefIn, tabAt, type GroupArea, type MyGroup } from "@/lib/my-groups";
+import { hrefIn, mainTabs, tabAt, tabBeside, type GroupArea, type MyGroup } from "@/lib/my-groups";
 import EventPreviewLayer from "@/components/EventPreviewLayer";
 import ProfileMenu, { type ProfileMenuUser } from "@/components/ProfileMenu";
 import { HelpButton, HelpDialog, HelpGuide } from "@/components/Help";
 import { SearchButton, SearchDialog } from "@/components/SearchDialog";
 import { SoonToast } from "@/components/Soon";
+import { useSwipeTabs } from "@/components/event/useSwipeTabs";
 import GroupPicker, { OPEN_PICKER } from "@/components/shell/GroupPicker";
 import TabBar from "@/components/shell/TabBar";
 
@@ -53,15 +54,28 @@ export default function AppShell({ user, groups, current, all, area, access, chi
     });
   }
 
+  // Lliscar amb el dit de costat passa a la pestanya del costat, en l'ordre de la barra.
+  const main = useRef<HTMLElement>(null), arrived = useRef<(() => void) | null>(null);
+  const beside = (by: 1 | -1) => (groups.length ? tabBeside(mainTabs(group, all), location.pathname, new URLSearchParams(location.search).get("tab"), by) : undefined);
+  useEffect(() => { arrived.current?.(); arrived.current = null; }, [pathname]);
+  useSwipeTabs(main, (by) => !!beside(by), (by) => {
+    const to = beside(by);
+    if (!to) return;
+    const url = new URL(to.href, location.href);
+    // Dins del grup ja hi és tot carregat (com a TabBar).
+    if (url.pathname === location.pathname) { window.history.pushState(null, "", to.href); window.scrollTo(0, 0); return; }
+    return new Promise<void>((done) => { arrived.current = done; window.setTimeout(done, 5000); router.push(to.href); });
+  }, "all");
+
   return (
     <div className="app-shell">
       <div className="main-col">
         <header className="app-head">
           <div className="app-head-row">
+            <span className="app-head-logo"><img src="/logo-mark.png" alt="" draggable={false} /><b>ESCENARI</b></span>
             <div className="app-head-side">
               <GroupPicker groups={groups} group={group} all={all} onChoose={choose} />
             </div>
-            <span className="app-head-logo"><img src="/logo-mark.png" alt="" draggable={false} /><b>ESCENARI</b></span>
             {groups.length > 0 && <Suspense><TabBar group={group} all={all} /></Suspense>}
             <div className="head-tools">
               <SearchButton />
@@ -71,7 +85,7 @@ export default function AppShell({ user, groups, current, all, area, access, chi
           </div>
         </header>
 
-        <main className="content">
+        <main className="content" ref={main}>
           <div key={pageKeyRef.current} className="page-transition">{children}</div>
         </main>
         <EventPreviewLayer bands={groups} isArtist={area === "artist"} />

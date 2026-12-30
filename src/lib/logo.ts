@@ -1,19 +1,18 @@
 import type { CSSProperties } from "react";
 
-// Proporcions possibles del logo d'un grup (triades a "Edita el grup" en
-// retallar-lo). Es guarda la clau a bands.logo_aspect; allà on el logo es
-// mostra gran (capçalera del grup, targetes d'agència) es
-// respecta la proporció; a les miniatures petites es continua retallant a
-// quadrat amb object-fit: cover.
-export const LOGO_ASPECTS: { key: string; label: string; ratio: number }[] = [
-  { key: "1:1", label: "Quadrat", ratio: 1 },
-  { key: "4:3", label: "4:3", ratio: 4 / 3 },
-  { key: "16:9", label: "16:9", ratio: 16 / 9 },
-  { key: "3:1", label: "Ample 3:1", ratio: 3 },
-];
-
+// La forma del logo d'un grup («amplada:alçada», a bands.logo_aspect): es detecta sola en
+// pujar-lo (src/lib/logo-fit.ts). Allà on el logo es mostra gran (capçalera del grup, targetes
+// d'agència) es respecta; a les miniatures petites es continua retallant a quadrat amb
+// object-fit: cover. De quadrat a tres vegades més ample que alt.
+export const LOGO_ASPECT = /^([1-9]\d{0,3}):([1-9]\d{0,3})$/;
 export function logoRatio(aspect?: string | null): number {
-  return LOGO_ASPECTS.find((a) => a.key === aspect)?.ratio || 1;
+  const m = LOGO_ASPECT.exec(aspect || "");
+  return m ? Math.min(3, Math.max(1, +m[1] / +m[2])) : 1;
+}
+
+// La mida que ha de tenir la imatge perquè un dibuix de w × h hi càpiga sencer dins d'aquestes formes.
+export function logoShape(w: number, h: number): { w: number; h: number } {
+  return { w: Math.max(w, h), h: Math.max(h, Math.ceil(w / 3)) };
 }
 
 // Estil inline per a un logo d'alçada fixa que respecti la proporció

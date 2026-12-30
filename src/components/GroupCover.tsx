@@ -24,7 +24,7 @@ export default function GroupCover({ src, pos }: { src: string; pos?: string }) 
   useIsomorphicLayoutEffect(() => {
     const box = cover.current!, img = photo.current!, hero = box.parentElement!, page = hero.parentElement!, root = document.documentElement;
     const mouse = window.matchMedia("(hover: hover)"), calm = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let alive = true, back = false, key = "", moved = 0, again = -Infinity, timer = 0, steps: CoverStep[] = [], anim: Animation | undefined;
+    let alive = true, back = false, key = "", moved = 0, again = -Infinity, timer = 0, steps: CoverStep[] = [], anim: Animation | undefined, still = false;
 
     // Allargar la portada empeny tot el de sota: la pàgina baixa el mateix tros i
     // a la vista no es mou res.
@@ -45,7 +45,9 @@ export default function GroupCover({ src, pos }: { src: string; pos?: string }) 
       if (open) first.current = false;
       if (!stay) window.scrollTo(0, y < was ? (y / was) * open : y + open - was);
     };
-    const follow = () => { if (steps.length && !anim) img.style.transform = `translateY(${coverY(steps, window.scrollY)}px)`; };
+    // Clavada a la pantalla (far), només s'hi ha de moure el poc que es mou de lluny: si el
+    // codi hi arriba un moment tard, la foto no fa cap salt, que és el que passava lliscant de pressa.
+    const follow = () => { if (steps.length && !anim) img.style.transform = `translateY(${coverY(steps, window.scrollY) - (still ? window.scrollY : 0)}px)`; };
     const measure = () => {
       const width = box.clientWidth, ratio = ratios.get(src) || 0;
       // La barra d'adreces del mòbil canvia l'alçada a mig lliscar: no compta.
@@ -57,6 +59,8 @@ export default function GroupCover({ src, pos }: { src: string; pos?: string }) 
       const m = ratio ? coverMotion({ width, ratio, closed: box.offsetHeight - opened.current, room, focus: coverFocus(pos), past: calm.matches ? 0 : box.offsetHeight - opened.current + window.innerHeight }) : null;
       anim?.cancel();
       anim = undefined;
+      still = false;
+      img.parentElement!.classList.remove("on");
       steps = m?.steps || [];
       img.style.height = m ? m.tall + "px" : "";
       img.style.transform = "";
@@ -66,9 +70,15 @@ export default function GroupCover({ src, pos }: { src: string; pos?: string }) 
       // On es pot, la mou el mateix navegador amb el desplaçament (sense tremolors).
       const Timeline = (window as unknown as { ScrollTimeline?: new (o: { source: Element }) => AnimationTimeline }).ScrollTimeline;
       const end = steps[steps.length - 1].at;
-      if (end && Timeline && "rangeEnd" in Animation.prototype) {
+      const far = img.parentElement!, safari = "GestureEvent" in window; // el Safari sap fer-ho, però al ritme de la pàgina: hi tremola
+      if (end && Timeline && !safari && "rangeEnd" in Animation.prototype) {
         anim = img.animate(steps.map((s) => ({ offset: s.at / end, transform: `translateY(${s.y}px)` })), { fill: "both", timeline: new Timeline({ source: root }), rangeStart: "0px", rangeEnd: end + "px" } as KeyframeAnimationOptions);
-      } else follow();
+      } else {
+        still = steps.length > 1 && CSS.supports("overflow", "clip");
+        far.style.top = still ? box.getBoundingClientRect().top + window.scrollY + "px" : "";
+        far.classList.toggle("on", still);
+        follow();
+      }
     };
     // La foto arriba al cap d'una estona: si s'està lliscant, espera que s'aturi.
     const whenStill = () => {
@@ -136,7 +146,7 @@ export default function GroupCover({ src, pos }: { src: string; pos?: string }) 
 
   return (
     <div ref={cover} className="gr-cover">
-      <div className="gr-view"><div ref={photo} className="gr-photo" style={{ backgroundImage: `url(${src})`, backgroundPosition: pos || "50% 50%" }} /></div>
+      <div className="gr-view"><div className="gr-far"><div ref={photo} className="gr-photo" style={{ backgroundImage: `url(${src})`, backgroundPosition: pos || "50% 50%" }} /></div></div>
     </div>
   );
 }

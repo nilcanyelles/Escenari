@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Band, BackupPerson, Concert, Formation, MemberPerms, Person } from "@/lib/types";
@@ -11,7 +11,8 @@ import { shorterInstrument } from "@/lib/names";
 import { waNumber } from "@/lib/phone";
 import { socialLink } from "@/lib/social-links";
 import { bandColor, instrumentIconFor, instrumentsFor, splitInstruments } from "@/lib/tags";
-import { CREW_ROLES, CrewRoleSvg, crewRoleIconKey } from "@/lib/crewRoles";
+import CrewField from "@/components/CrewField";
+import { CrewRoleSvg, crewRoleIconKey } from "@/lib/crewRoles";
 import { instrumentIconKey } from "@/lib/instruments";
 import { saveBandBackupsAction, setBackupRequestStatusAction, respondBackupApplicationAction, addBandPersonAction, removeBandPersonAction, moveMemberToBackupsAction, invitePersonAction } from "@/app/(app)/grup/actions";
 import { openApplicantCardAction } from "@/app/p/profile-actions";
@@ -100,7 +101,7 @@ function PersonCard({ name, face, linked, instruments, role, reach, onOpen, open
   );
 }
 
-export type JoinCode = { code: string; copied: boolean; busy: boolean; copy: () => void; generate: () => void; whatsapp: () => void; ref: RefObject<HTMLElement> };
+export type JoinCode = { code: string; copied: boolean; busy: boolean; copy: () => void; generate: () => void; whatsapp: () => void };
 
 // Pestanya Equip: músics, crew, suplents i formacions, el codi per convidar
 // gent i, a dalt de tot, les cerques de suplent que esperen resposta.
@@ -165,8 +166,6 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
     setFormBusy(false);
   }
   const roles = splitInstruments(form.role);
-  const toggleRole = (r: string) =>
-    setForm({ ...form, role: (roles.some((x) => normalize(x) === normalize(r)) ? roles.filter((x) => normalize(x) !== normalize(r)) : [...roles, r]).join(", ") });
 
   // «Edita»: en tocar algú surt què fer-ne (treure'l o passar-lo a suplent).
   const [editing, setEditing] = useState(false);
@@ -352,7 +351,7 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
         </section>
 
         {isAdminLike && (
-          <section style={{ ...hue("join"), order: 5 }} ref={join.ref}>
+          <section style={{ ...hue("join"), order: 5 }}>
             <GsHead title="Invitacions">
               {join.code
                 ? <GsBtn icon={join.copied ? "check" : "userplus"} label="Copia la invitació per enviar-la a qui vulguis" text={join.copied ? "Invitació copiada" : "Convida algú"} look="main" data-help="grup-codi" onClick={join.copy} />
@@ -389,20 +388,7 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
               {adding !== "backup" && <input className="field-input" type="email" placeholder="Correu" aria-label="Correu" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />}
             </div>
             {adding !== "crew" && <InstrumentPicker value={form.instruments} onChange={(instruments) => setForm({ ...form, instruments })} />}
-            {adding !== "member" && (
-              <>
-                <input className="field-input" placeholder={adding === "crew" ? "Què fa? (so, llums, backliner…)" : "Si és de crew, què fa? (so, llums…)"} aria-label="Què fa" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} />
-                {adding === "crew" && (
-                  <div className="gs-chips">
-                    {CREW_ROLES.map((r) => (
-                      <button key={r.name} type="button" className={"ev-chip" + (roles.some((x) => normalize(x) === normalize(r.name)) ? " on" : "")} aria-pressed={roles.some((x) => normalize(x) === normalize(r.name))} onClick={() => toggleRole(r.name)}>
-                        <CrewRoleSvg icon={r.icon} size={14} />{r.name}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </>
-            )}
+            {adding !== "member" && <CrewField value={roles} onChange={(next) => setForm({ ...form, role: next.join(", ") })} />}
             <div className="te-sheet-foot"><button type="button" className="btn-save" disabled={formBusy || !form.name.trim()} onClick={add} data-help="grup-persona-desa">{formBusy ? "Desant…" : "Afegeix"}</button></div>
           </div>
         </Sheet>

@@ -147,6 +147,11 @@ test("els restaurants del full de ruta surten al mapa del viatge, un sol punt si
   await db.query("update concerts set route_sheet=jsonb_set(route_sheet, '{lloc,1}', '{\"id\":\"descarrega\",\"label\":\"Descàrrega\",\"value\":\"\",\"address\":\"Carrer Nou 4\",\"lat\":41.99,\"lon\":2.83}') where id='g'");
   const load1 = (await concertPlaces("g")).extras.find((e) => e.label === "Descàrrega");
   assert.deepEqual([load1.icon, load1.id], ["load", "descarrega"]);
+  // El nom i la icona que se li han posat a l'actuació surten al mapa.
+  assert.deepEqual([(await concertPlaces("g")).spot.label, (await concertPlaces("g")).spot.icon], ["Actuació", "gig"]);
+  await db.query("update concerts set route_sheet=jsonb_set(route_sheet, '{lloc,0}', route_sheet->'lloc'->0 || '{\"label\":\"Plaça\",\"actuacio\":true,\"icon\":\"music\"}') where id='g'");
+  const own = (await concertPlaces("g")).spot;
+  assert.deepEqual([own.label, own.icon, own.gig], ["Plaça", "music", true]);
   // On es toca ja hi ha l'actuació.
   assert.deepEqual(await seen([{ id: "a", value: "Bar de la sala", meal: "sopar", location: "Plaça Major 1, Girona", ...GIG }]), [hotel]);
 });

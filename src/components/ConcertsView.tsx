@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import type { Band, Concert, Contact, Formation } from "@/lib/types";
 import { formatDate, statusColors, isConcertOver, formatCurrency } from "@/lib/format";
+import { showSoon } from "@/components/Soon";
 import { KIND_META, KIND_ORDER } from "@/components/CalendariView";
 import { bareEvent, deleteEventText, theEvent } from "@/lib/event-kind";
 
@@ -418,8 +419,20 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
   };
 
   // «?dia=» (el calendari petit de l'Inici): la llista, posada en aquella data.
-  const [day] = useState(useSearchParams().get("dia"));
-  const dayRef = useRef(false);
+  const asked = useSearchParams(), [day] = useState(asked.get("dia")), [wantsCalendar] = useState(asked.get("vista") === "calendari");
+  // «?vista=calendari»: quan el Calendari es pugui obrir, s'ha d'ensenyar aquí. De moment, la llista i un avís, un sol cop.
+  useEffect(() => {
+    if (!wantsCalendar) return;
+    const t = window.setTimeout(() => {
+      showSoon("Calendari");
+      const u = new URL(window.location.href);
+      u.searchParams.delete("vista");
+      // Directe al navegador, sense passar per Next: si no, tornaria a pintar la llista i es perdria el dia marcat.
+      History.prototype.replaceState.call(window.history, window.history.state, "", u);
+    }, 300);
+    return () => window.clearTimeout(t);
+  }, [wantsCalendar]);
+  const dayRef = useRef(false), flash = useRef(0); // fins quan es ressalta: les files es poden tornar a muntar mentrestant
   useEffect(() => {
     if (!day || dayRef.current) return;
     const at = (l: Concert[]) => l.findIndex((c) => c.date === day), up = at(upcomingList), past = at(pastList), c = upcomingList[up] || pastList[past];
@@ -430,6 +443,7 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
     const el = rowRefs.current[c.id];
     if (!el) return;
     dayRef.current = true;
+    flash.current = Date.now() + 2600;
     el.scrollIntoView({ block: "center" });
     [...upcomingList, ...pastList].filter((x) => x.date === day).forEach((x) => rowRefs.current[x.id]?.classList.add("at-day"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -544,7 +558,7 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
     return (
       <div
         ref={(el) => { rowRefs.current[c.id] = el; }}
-        className={"t-row " + colsClass + " clickable " + (displayStatus === "cancel·lat" ? "ck-off" : "ck-" + kind) + (isSelected ? " selected" : "") + (notConvoked ? " t-row-not-convoked" : "") + (kind === "assaig" ? (c.festaEntitat ? " by-title" : c.venue ? " by-venue" : "") : "")}
+        className={"t-row " + (c.date === day && Date.now() < flash.current ? "at-day " : "") + colsClass + " clickable " + (displayStatus === "cancel·lat" ? "ck-off" : "ck-" + kind) + (isSelected ? " selected" : "") + (notConvoked ? " t-row-not-convoked" : "") + (kind === "assaig" ? (c.festaEntitat ? " by-title" : c.venue ? " by-venue" : "") : "")}
         onClick={() => openEvent(router, `${baseOf(can.area)}/concerts/${c.id}`, c)}
         onClickCapture={guardScroll}
       >

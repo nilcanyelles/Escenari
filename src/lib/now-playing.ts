@@ -1,6 +1,7 @@
 import { eventMoments, momentAt, nowAndNext, type EventData, type Moment } from "./event-screen";
 import { assignmentOf, isReturn, meetingPoint, restMinutes, type Trip, type TripConcert, type TripTransport } from "./trips";
 import { legTrips, type Leg } from "./cars";
+import { addDays } from "./format";
 import type { Concert } from "./types";
 
 // «Ara toca»: quan un esdeveniment és en curs, per a qui el mira. Ho fan servir
@@ -9,6 +10,13 @@ import type { Concert } from "./types";
 /** Quantes hores abans de la primera fase (o de la sortida del viatge) es comença a ensenyar. */
 export const LEAD_HOURS = 4;
 const HOUR = 3600000;
+
+/** Els que poden ser en curs aquests dies: bolos, assajos, reunions... Un viatge pot sortir dies
+ *  abans, i el rellotge de qui mira pot anar per un altre dia que el servidor. */
+export function nearEvents(concerts: Concert[], bandId: string, today: string): Concert[] {
+  const from = addDays(today, -3), to = addDays(today, 7);
+  return concerts.filter((c) => c.bandId === bandId && c.status !== "cancel·lat" && c.date >= from && c.date <= to);
+}
 
 export type LiveTrips = { trips: Trip[]; concerts: TripConcert[] };
 export type LiveGig = { phases: Moment[]; from: number; to: number };

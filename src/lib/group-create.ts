@@ -1,3 +1,4 @@
+import { LOGO_ASPECT } from "@/lib/logo";
 import { randomBytes } from "node:crypto";
 import { db } from "./db";
 import { bandInviteUrl } from "./agency";
@@ -21,6 +22,7 @@ export type CreateGroupPerson = {
 export type CreateGroupInput = {
   name: string;
   logo: string; // data URL o buit
+  logoAspect?: string; // la forma, detectada en triar-lo (lib/logo-fit.ts)
   color1: string;
   color2: string;
   tags: string[];
@@ -83,10 +85,10 @@ export async function createBandWithPeople(opts: {
     if (!clash) break;
   }
   await pool.query(
-    `insert into bands (id, name, city, rate, contact, phone, tags, members, crew, workspace_id, join_code, join_code_active, logo, color1, color2)
-     values ($1, $2, $3, 0, $4, '', $5, $6, $7, $8, $9, true, $10, $11, $12)`,
+    `insert into bands (id, name, city, rate, contact, phone, tags, members, crew, workspace_id, join_code, join_code_active, logo, logo_aspect, color1, color2)
+     values ($1, $2, $3, 0, $4, '', $5, $6, $7, $8, $9, true, $10, $11, $12, $13)`,
     [bandId, name, (input.city || "").trim(), creatorName, JSON.stringify((input.tags || []).map((t) => t.trim()).filter(Boolean)),
-      JSON.stringify(members), JSON.stringify(crew), workspaceId, joinCode, logo, input.color1 || "", input.color2 || ""]
+      JSON.stringify(members), JSON.stringify(crew), workspaceId, joinCode, logo, logo && LOGO_ASPECT.test(input.logoAspect || "") ? input.logoAspect : "1:1", input.color1 || "", input.color2 || ""]
   );
 
   // Qui crea el grup i hi toca: vinculat al seu membre des del primer moment.

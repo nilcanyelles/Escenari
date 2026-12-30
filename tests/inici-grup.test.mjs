@@ -22,6 +22,13 @@ test("cinc setmanes des del dilluns d'aquesta, també quan canvia l'any", () => 
   assert.match(h, /<h2>Propers esdeveniments<\/h2>/);
 });
 
+test("a sota de cada dia, una rodoneta per esdeveniment, sense pintar el dia", () => {
+  const h = html("2026-12-29", [ev("a", "2027-01-02"), ev("b", "2027-01-02"), ev("c", "2027-01-02", "assaig"), ev("d", "2027-01-05", "assaig"), ev("e", "2027-01-05", "bolo", "cancel·lat")]);
+  const dots = (d) => (h.match(new RegExp(`<a class="gr-day[^>]*dia=${d}.*?</a>|<a [^>]*dia=${d}.*?</a>`))[0].match(/<u /g) || []).length;
+  assert.deepEqual([dots("2027-01-02"), dots("2027-01-05")], [3, 1]);
+  assert.doesNotMatch(h, /<a [^>]*class="gr-day[^>]*style=/);
+});
+
 test("a sobre, només els bolos del mes que ve que no estan cancel·lats", () => {
   const list = [ev("a", "2027-01-02"), ev("b", "2027-01-30"), ev("c", "2027-01-05", "assaig"), ev("d", "2027-01-09", "bolo", "cancel·lat"), ev("e", "2026-12-31"), ev("f", "2027-02-01")];
   assert.equal(title(html("2026-12-29", list)), "2 bolos al proper mes");
@@ -50,8 +57,36 @@ test("de costat, els tres primers que venen, per ordre i sense cancel·lats ni p
   assert.deepEqual(opens([]), []);
 });
 
-test("al mòbil, els que venen surten plegats sota el recompte, amb una fletxeta per desplegar-los", () => {
-  const h = html("2026-12-29", [ev("a", "2027-01-02"), ev("b", "2027-01-05", "assaig")]);
-  assert.match(h, /gr-ev-counts.*aria-expanded="false" aria-controls="gr-ev-next" aria-label="Mostra els propers esdeveniments".*id="gr-ev-next" class="gr-ev-fold"/);
-  assert.doesNotMatch(html("2026-12-29", []), /aria-expanded/);
+test("el recompte: una xifra per a cada mena d'esdeveniment que hi hagi", () => {
+  const counts = (l) => html("2026-12-29", l).match(/class="gr-ev-counts">(.*?)<\/p>/)[1].replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  const list = [ev("a", "2027-01-02"), ev("b", "2027-01-05", "assaig"), ev("c", "2027-01-06", "reunio"), ev("d", "2027-01-07", "premsa")];
+  assert.equal(counts([ev("z", "2027-01-01", "altre"), ...list]), "1 bolo 1 assaig 1 reunió 1 premsa 1 altre");
+  assert.equal(counts(list.slice(0, 1)), "1 bolo");
+});
+
+test("tocar el calendari obre el Calendari; la resta de la fitxa, la Llista", () => {
+  const h = html("2026-12-29", [ev("a", "2027-01-02")]).replace(/&amp;/g, "&"), links = [...h.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
+  assert.equal(links[0], "/concerts");
+  assert.equal(links.filter((l) => l === "/concerts?vista=calendari").length, 2); // la setmana del mòbil i les cinc de l'ordinador
+  assert.equal(links.filter((l) => l === "/concerts?vista=calendari&dia=2027-01-02").length, 2);
+});
+
+test("al mòbil, els set dies que venen, d'avui endavant, també quan no hi ha res", () => {
+  const week = (l) => html("2026-12-29", l).split('class="gr-week"')[1].split('class="gr-weeks"')[0].split('class="gr-ev-row"')[0];
+  for (const l of [[], [ev("a", "2027-01-02")]]) assert.deepEqual([...week(l).matchAll(/<b>(\d+)<\/b>/g)].map((m) => +m[1]), [29, 30, 31, 1, 2, 3, 4]);
+  assert.match(week([]), /<small[^>]*>dt\.<\/small><b>29/);
+});
+
+const { howManyFit } = await load("lib/fit-line.ts");
+const { timesAttended } = await load("lib/callup.ts");
+test("la línia d'Equip: tots si hi caben; si no, un lloc per al «+X»", () => {
+  assert.equal(howManyFit(5, 32 + 29 * 9, 32, 29), 5);
+  assert.equal(howManyFit(10, 32 + 29 * 9, 32, 29), 10);
+  assert.equal(howManyFit(11, 32 + 29 * 9, 32, 29), 9);
+  assert.equal(howManyFit(4, 10, 32, 29), 0);
+});
+
+test("l'ordre d'Equip: a quants esdeveniments passats ha anat cadascú, de qualsevol mena, sense els cancel·lats", () => {
+  const e = (date, attendance, x = {}) => ({ date, attendance, ...x });
+  assert.deepEqual(timesAttended([e("2026-01-01", { "Ana Prova": "yes", Biel: "no" }), e("2026-02-01", { "ana prova": "yes", Biel: "yes" }, { kind: "assaig" }), e("2026-03-01", { Biel: "yes" }, { status: "cancel·lat" }), e("2027-01-01", { Biel: "yes" }), e("2026-04-01", null)], "2026-12-30"), { "ana prova": 2, biel: 1 });
 });

@@ -1,5 +1,6 @@
 "use server";
 
+import { LOGO_ASPECT } from "@/lib/logo";
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { requireManagerAction } from "@/lib/current-user";
@@ -110,10 +111,9 @@ export async function uploadBandImageAction(formData: FormData): Promise<{ ok: b
   if (kind === "cover") {
     await db().query("update bands set cover_url=$1 where id=$2", [url, bandId]);
   } else {
-    // La proporció amb què s'ha retallat el logo (vegeu LOGO_ASPECTS) es
-    // desa amb ell, perquè es mostri sencer a la capçalera i a la pàgina
-    // pública.
-    const aspect = String(formData.get("logoAspect") || "");
+    // La forma del logo, detectada en pujar-lo (src/lib/logo-fit.ts), es desa
+    // amb ell, perquè es mostri sencer a la capçalera i a la pàgina pública.
+    const said = String(formData.get("logoAspect") || ""), aspect = LOGO_ASPECT.test(said) ? said : "";
     await db().query("update bands set logo=$1, logo_aspect=coalesce(nullif($2,''), logo_aspect) where id=$3", [url, aspect, bandId]);
   }
   revalidatePath("/grup");
@@ -146,16 +146,16 @@ export async function removeBandCoverAction(bandId: string): Promise<{ ok: boole
   return { ok: true };
 }
 
-export async function saveBandAppearanceAction(bandId: string, input: { name: string; color1: string; color2: string; tags: string[]; logoAspect?: string; coverPos?: string }) {
+export async function saveBandAppearanceAction(bandId: string, input: { name: string; color1: string; color2: string; tags: string[]; coverPos?: string }) {
   const { workspaceId } = await requireBandAccess(bandId, "admin");
   const name = (input.name || "").trim();
   // El punt focal de la portada només s'accepta en format "X% Y%".
   const coverPos = /^\d{1,3}% \d{1,3}%$/.test(input.coverPos || "") ? input.coverPos! : "";
   await db().query(
     `update bands set name=coalesce(nullif($1,''), name), color1=$2, color2=$3, tags=$4,
-       logo_aspect=coalesce(nullif($5,''), logo_aspect), cover_pos=coalesce(nullif($6,''), cover_pos)
-     where id=$7 and workspace_id=$8`,
-    [name, input.color1 || "", input.color2 || "", JSON.stringify(input.tags || []), input.logoAspect || "", coverPos, bandId, workspaceId]
+       cover_pos=coalesce(nullif($5,''), cover_pos)
+     where id=$6 and workspace_id=$7`,
+    [name, input.color1 || "", input.color2 || "", JSON.stringify(input.tags || []), coverPos, bandId, workspaceId]
   );
   if (name) await db().query("update concerts set band_name=$1 where band_id=$2 and workspace_id=$3", [name, bandId, workspaceId]);
   revalidatePath("/grup");

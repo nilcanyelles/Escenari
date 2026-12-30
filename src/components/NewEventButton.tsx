@@ -1,39 +1,26 @@
 "use client";
 
 import Icon from "@/components/Icon";
+import QuickEvent, { KIND_ICON } from "@/components/QuickEvent";
+import { KINDS } from "@/lib/event-screen";
 import BandLogo from "@/components/BandLogo";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import Dropdown from "@/components/Dropdown";
 import { useRouter } from "next/navigation";
 import type { Band } from "@/lib/types";
 import { saveConcertAction, createEventAction } from "@/app/(app)/concerts/actions";
-import { personPhotoDataUri, bandPhotoDataUri } from "@/lib/tags";
+import { bandPhotoDataUri } from "@/lib/tags";
 import { normalize } from "@/lib/text";
 import { openEvent } from "@/lib/event-preview";
 import { listLinkedMemberNamesAction } from "@/app/(app)/grup/actions";
-import VerifiedTick from "@/components/VerifiedTick";
-import InlineDatePicker from "@/components/InlineDatePicker";
-import TimePeriodBubble from "@/components/TimePeriodBubble";
-import VenueSearchField, { linkToVenue, type VenuePick } from "@/components/VenueSearchField";
-import AddressInput from "@/components/AddressInput";
-import type { VenuePoint } from "@/lib/route-sheet";
-import { TimeField } from "@/components/WheelPicker";
 
-const KINDS: { kind: "bolo" | "assaig" | "reunio" | "altre" | "premsa"; label: string; icon: React.ReactNode }[] = [
-  { kind: "bolo", label: "Bolo", icon: <Icon name="mic" /> },
-  { kind: "assaig", label: "Assaig", icon: <Icon name="drum" /> },
-  { kind: "reunio", label: "Reunió", icon: <Icon name="calendar" /> },
-  { kind: "premsa", label: "Premsa", icon: <Icon name="camera" /> },
-  { kind: "altre", label: "Altre", icon: <Icon name="sparkles" /> },
-];
+const ORDER = ["bolo", "assaig", "reunio", "premsa", "altre"] as const;
 // Les marques de l'ajuda guiada (data-help) de cada tipus.
 const helpOf: Record<string, string> = { bolo: "esdeveniment-tipus-bolo", assaig: "esdeveniment-tipus-assaig", reunio: "esdeveniment-tipus-reunio", premsa: "esdeveniment-tipus-premsa", altre: "esdeveniment-tipus-altre" };
 
 // "+ Nou esdeveniment": si es miren tots els grups, primer es tria
 // de quin és; després, el tipus. Un bolo obre la fitxa
-// completa; assaig/reunió/altre es creen en un moment des d'un popup amb
-// data, convidats i repetició estil Google Calendar.
+// completa; la resta es crea en un moment des de QuickEvent.
 export default function NewEventButton({ bands, selectedBandId = "", allowBolo = () => true, defaultDate, detailBase = () => "/concerts", trigger, onImport }: {
   bands: Band[];
   onImport?: (bandId: string) => void; // afegeix «Importa Excel» al final del menú, on es poden crear bolos
@@ -48,27 +35,11 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
   const [step, setStep] = useState<"closed" | "band" | "kind" | "quick">("closed");
   const [kind, setKind] = useState<"assaig" | "reunio" | "altre" | "premsa">("assaig");
   const [bandId, setBandId] = useState(selectedBandId || bands[0]?.id || "");
-  const [title, setTitle] = useState("");
   // Aquest botó viu muntat tota l'estona (no es refà en canviar de dia al
   // calendari), així que l'inicial de "defaultDate" només serveix per al
   // primer cop — es torna a agafar el dia sel·leccionat cada vegada que
   // s'obre el flux (vegeu el onClick del botó "+ Nou esdeveniment").
   const [date, setDate] = useState(defaultDate || todayStr);
-  const [time, setTime] = useState("20:00");
-  const [exactTime, setExactTime] = useState("");
-  const [city, setCity] = useState("");
-  const [venue, setVenue] = useState("");
-  const [address, setAddress] = useState("");
-  const [venuePoint, setVenuePoint] = useState<VenuePoint | null>(null); // on és el recinte triat
-  function commitVenue(v: VenuePick) {
-    setVenue(v.venue);
-    if (v.city) setCity(v.city);
-    if (v.address) setAddress(v.address);
-    setVenuePoint(v.address && v.lat != null && v.lon != null ? { address: v.address, lat: v.lat, lon: v.lon, placeId: v.placeId } : null);
-  }
-  const [invited, setInvited] = useState<Set<string>>(new Set());
-  const [freq, setFreq] = useState<"cap" | "setmanal" | "quinzenal" | "mensual">("cap");
-  const [count, setCount] = useState(4);
   const [busy, setBusy] = useState(false);
   // Els popups es pengen de <body> via portal: el botó viu dins la barra de
   // filtres (que té backdrop-filter), i un overlay "fixed" a dins seu
@@ -114,23 +85,7 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
       return;
     }
     setKind(k);
-    setInvited(new Set((band?.members || []).map((m) => m.name))); // per defecte, tothom
     setStep("quick");
-  }
-
-  async function handleCreate() {
-    if (!bandId) return;
-    setBusy(true);
-    const { created } = await createEventAction({
-      bandId, kind, title, date, time, exactTime, city, venue, address, venuePoint,
-      invited: Array.from(invited),
-      repeat: { freq, count },
-    });
-    setBusy(false);
-    setStep("closed");
-    setTitle("");
-    router.refresh();
-    if (created > 1) alert(`${created} esdeveniments creats.`);
   }
 
   const forBand = band && <span className="cc-band"><BandLogo src={band.logo || bandPhotoDataUri(band)} alt="" />{band.name}</span>;
@@ -168,9 +123,9 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
               <button type="button" className="cf-head-close" aria-label="Tanca" onClick={() => setStep("closed")}>✕</button>
             </div>
             <div className="te-modes">
-              {KINDS.filter((k) => allowBolo(bandId) || k.kind !== "bolo").map((k) => (
-                <button key={k.kind} type="button" className="te-mode" disabled={busy} onClick={() => chooseKind(k.kind)} data-help={helpOf[k.kind]}>
-                  {k.icon}{k.label}
+              {ORDER.filter((k) => allowBolo(bandId) || k !== "bolo").map((k) => (
+                <button key={k} type="button" className="te-mode ne-kind" style={{ "--k": KINDS[k].color, "--k-soft": KINDS[k].soft } as CSSProperties} disabled={busy} onClick={() => chooseKind(k)} data-help={helpOf[k]}>
+                  <Icon name={KIND_ICON[k]} />{KINDS[k].label}
                 </button>
               ))}
               {onImport && allowBolo(bandId) && (
@@ -183,96 +138,9 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
         </div>
       )}
 
-      {step === "quick" && portal(
-        <div className="modal-overlay" onClick={() => setStep("closed")}>
-          <div className="modal narrow" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-head">
-              <div><div className="modal-title">{kind === "reunio" || kind === "premsa" ? "Nova" : "Nou"} {KINDS.find((k) => k.kind === kind)?.label.toLowerCase()}</div>{!selectedBandId && forBand}</div>
-              <button className="cf-head-close" onClick={() => setStep("closed")}>✕</button>
-            </div>
-            <div className="modal-form" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              <div data-help="esdeveniment-titol">
-                <label className="form-label">Títol (opcional)</label>
-                <input className="field-input form-field" placeholder={kind === "assaig" ? "Assaig general" : "Motiu"} value={title} onChange={(e) => setTitle(e.target.value)} />
-              </div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                <div data-help="esdeveniment-data"><label className="form-label">Data</label>
-                  <InlineDatePicker value={date} onChange={setDate} today={todayStr} /></div>
-                <div className="cd-time-pair-row">
-                  <div className="cd-time-pair-col" style={{ flex: 1.2 }}>
-                    <label className="form-label">Hora aproximada</label>
-                    <div className="cd-time-pair-col-body">
-                      <TimePeriodBubble time={time} onChange={setTime} />
-                    </div>
-                  </div>
-                  <div className="cd-time-pair-col grow">
-                    <label className="form-label">Hora exacta</label>
-                    <div className="cd-time-pair-col-body">
-                      <TimeField className="field-input form-field" title="Hora exacta" suggest={time} value={exactTime} onChange={setExactTime} />
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                <div>
-                  <label className="form-label">Recinte</label>
-                  <VenueSearchField
-                    venue={venue}
-                    onCommit={commitVenue}
-                  />
-                </div>
-                <div><label className="form-label">Adreça</label>
-                  <AddressInput value={address} onText={setAddress} onPlace={(p) => { const v = linkToVenue(p); commitVenue({ ...v, venue: venue || v.venue }); }} /></div>
-              </div>
-
-              {/* Convidats */}
-              <div data-help="esdeveniment-convidats">
-                <label className="form-label">Qui hi convides</label>
-                <div className="ne-invite-grid">
-                  {(band?.members || []).map((m) => {
-                    const on = invited.has(m.name);
-                    return (
-                      <button key={m.name} type="button" className={"ne-invitee" + (on ? " on" : "")}
-                        onClick={() => setInvited((prev) => { const n = new Set(prev); if (on) n.delete(m.name); else n.add(m.name); return n; })}>
-                        <img src={personPhotoDataUri(m.name)} alt="" />
-                        <span>{m.name.split(" ")[0]}{linkedSet.has(normalize(m.name)) && <VerifiedTick size={11} />}</span>
-                        <i>{on ? "✓" : ""}</i>
-                      </button>
-                    );
-                  })}
-                  {(band?.members || []).length === 0 && <span className="t-dim" style={{ fontSize: 12 }}>Aquest grup no té membres.</span>}
-                </div>
-              </div>
-
-              {/* Repetició */}
-              <div style={{ display: "grid", gridTemplateColumns: freq === "cap" ? "1fr" : "1fr 1fr", gap: 10 }}>
-                <div data-help="esdeveniment-repeteix">
-                  <label className="form-label">Es repeteix</label>
-                  <Dropdown className="field-input form-field" value={freq} onChange={(e) => setFreq(e.target.value as typeof freq)}>
-                    <option value="cap">No es repeteix</option>
-                    <option value="setmanal">Cada setmana</option>
-                    <option value="quinzenal">Cada dues setmanes</option>
-                    <option value="mensual">Cada mes</option>
-                  </Dropdown>
-                </div>
-                {freq !== "cap" && (
-                  <div>
-                    <label className="form-label">Quantes vegades</label>
-                    <Dropdown className="field-input form-field" value={String(count)} onChange={(e) => setCount(parseInt(e.target.value, 10))}>
-                      {[2, 3, 4, 6, 8, 10, 12, 20, 26].map((n) => <option key={n} value={String(n)}>×{n}</option>)}
-                    </Dropdown>
-                  </div>
-                )}
-              </div>
-
-              <div className="modal-actions">
-                <div className="spacer"></div>
-                <button className="btn-outline" onClick={() => setStep("kind")}>← Enrere</button>
-                <button className="btn-save" disabled={busy || !bandId} onClick={handleCreate} data-help="esdeveniment-crea">{busy ? "Creant…" : "Crea"}</button>
-              </div>
-            </div>
-          </div>
-        </div>
+      {step === "quick" && band && (
+        <QuickEvent band={band} start={kind} date={date} today={todayStr} sub={!selectedBandId && forBand} linked={linkedSet} onClose={() => setStep("closed")}
+          onCreate={async (input) => { await createEventAction(input); setStep("closed"); router.refresh(); }} />
       )}
     </>
   );

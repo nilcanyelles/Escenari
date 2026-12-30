@@ -1,5 +1,8 @@
 "use client";
 
+import { useState, type ReactNode } from "react";
+import PlaceDot from "@/components/PlaceDot";
+import { LLOC_ICONS, type LlocIcon } from "@/lib/route-sheet";
 import { XIcon } from "@/components/RouteSheetFields";
 import { useReorder } from "@/components/useReorder";
 
@@ -7,6 +10,9 @@ export type ParamItem = {
   label: string;
   locked: boolean; // nom que l'app necessita tal com és
   note?: string; // què més porta aquest camp
+  icon?: LlocIcon; // només als llocs: es pot canviar
+  gig?: boolean; // el lloc de l'esdeveniment, en lila
+  extra?: ReactNode; // el que va a sota del nom
 };
 
 export function GripIcon() {
@@ -16,13 +22,15 @@ export function GripIcon() {
 // El mode d'edició (el llapis) de Lloc, Hospitalitat i Detalls tècnics: els
 // noms dels camps, l'ordre i treure'n. El valor no s'hi toca. S'ordenen
 // arrossegant les tres ratlles.
-export default function ParamList({ items, onLabel, onMove, onRemove }: {
+export default function ParamList({ items, onLabel, onMove, onRemove, onIcon }: {
   items: ParamItem[];
   onLabel: (index: number, label: string) => void;
   onMove: (from: number, to: number) => void;
   onRemove: (index: number) => void;
+  onIcon?: (index: number, icon: LlocIcon) => void;
 }) {
-  const order = useReorder<HTMLDivElement>(".rs-param-row", onMove);
+  const [picking, setPicking] = useState(-1); // de quin lloc es tria la icona
+  const order = useReorder<HTMLDivElement>(".rs-param-row", (from, to) => { setPicking(-1); onMove(from, to); });
   return (
     <div ref={order.list} className={"rs-param-list" + (order.dragging ? " dragging" : "")}>
       {order.slot && <div className="rs-param-slot" style={order.slot} aria-hidden="true" />}
@@ -40,7 +48,20 @@ export default function ParamList({ items, onLabel, onMove, onRemove }: {
                 </span>
               )}
             </div>
-            <button type="button" className="rs-param-btn danger" aria-label={`Elimina ${name}`} title="Elimina" onClick={() => onRemove(i)}><XIcon /></button>
+            {it.icon && onIcon && (
+              <button type="button" className="rs-param-icon" aria-label={`Canvia la icona: ${name}`} title="Canvia la icona" aria-expanded={picking === i} onClick={() => setPicking(picking === i ? -1 : i)}>
+                <PlaceDot icon={it.icon} gig={!!it.gig} />
+              </button>
+            )}
+            <button type="button" className="rs-param-btn danger" aria-label={`Elimina ${name}`} title="Elimina" onClick={() => { setPicking(-1); onRemove(i); }}><XIcon /></button>
+            {picking === i && it.icon && onIcon && (
+              <div className="rs-param-icons" role="group" aria-label={`Icona de ${name}`}>
+                {(Object.keys(LLOC_ICONS) as LlocIcon[]).filter((k) => !it.gig || k !== "dot").map((k) => (
+                  <button key={k} type="button" aria-pressed={it.icon === k} aria-label={LLOC_ICONS[k]} title={LLOC_ICONS[k]} onClick={() => { onIcon(i, k); setPicking(-1); }}><PlaceDot icon={k} gig={!!it.gig} /></button>
+                ))}
+              </div>
+            )}
+            {it.extra}
           </div>
         );
       })}

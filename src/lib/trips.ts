@@ -5,6 +5,7 @@ import { calledPeople } from "./callup";
 import { MEAL_NAMES, MEALS, type MealKind } from "./meals";
 import { bandRoster } from "./roster";
 import { addDays, daysBetween } from "./format";
+import type { LlocIcon } from "./route-sheet";
 
 // Viatges, rutes i gires (vegeu la migració 0073). Aquí només hi ha tipus i
 // lògica pura, compartida entre servidor i client.
@@ -162,7 +163,7 @@ export type TripInput = Omit<Trip, "id"> & { id: string | null };
 
 // Un lloc del full de ruta on es pot anar (Descàrrega, Pàrquing...), amb adreça
 // o encara sense. L'actuació no hi és: sempre es pot triar.
-export type TripSpot = { id: string; name: string; address: string; lat?: number; lon?: number; parking?: boolean };
+export type TripSpot = { id: string; name: string; address: string; lat?: number; lon?: number; parking?: boolean; icon?: LlocIcon };
 export const GIG_SPOT = "actuacio";
 
 export type TripPhase = { phase: string; start: string; end: string; highlight?: boolean; noArrival?: boolean }; // noArrival: un àpat que no compta per a l'arribada
@@ -191,7 +192,8 @@ export type TripConcert = {
   arrival: string;  // hora d'arribada del full de ruta, o ""
   // Els altres llocs del full de ruta (Descàrrega, Pàrquing, l'allotjament...),
   // per triar-los com a destí d'un viatge.
-  spots?: TripPlace[];
+  spots?: (TripPlace & { icon?: LlocIcon })[];
+  gig?: { name: string; icon: LlocIcon }; // el nom i la icona que té l'actuació al full de ruta ("": els de sempre)
   lloc?: TripSpot[]; // els mateixos, amb identificador i també els que no tenen adreça
   hotel?: TripHotel | null; // l'allotjament del full de ruta, si n'hi ha
   meals?: TripPlace[]; // els restaurants de Dietes amb adreça, per anar-hi (només per a qui edita viatges)

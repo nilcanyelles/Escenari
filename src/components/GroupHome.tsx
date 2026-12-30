@@ -5,13 +5,13 @@ import Link from "next/link";
 import BackLink from "@/components/BackLink";
 import Icon, { type IconName } from "@/components/Icon";
 import SocialConnect from "@/components/SocialConnect";
-import PersonFace from "@/components/PersonFace";
+import PeopleLine from "@/components/PeopleLine";
 import GroupCover from "@/components/GroupCover";
 import { InfoButton, type InfoRow } from "@/components/ShareBits";
 import { fitOf, useDark } from "@/components/BandLogo";
 import { NET_ICON } from "@/components/SocialIcons";
 import { logoBounds, logoPlate, logoRatio, type LogoPlate } from "@/lib/logo";
-import { bandColor, bandPhotoDataUri, instrumentsFor } from "@/lib/tags";
+import { bandColor, bandPhotoDataUri, instrumentsFor, splitInstruments } from "@/lib/tags";
 import { FOLLOWERS_KEY, PLATFORM_META, SOCIAL_PLATFORMS, formatCompact, formatHeroNumber, formatNumber, isTracked } from "@/lib/social-history";
 import { normalize } from "@/lib/text";
 import type { GroupTab } from "@/lib/perms";
@@ -68,7 +68,7 @@ function readLogo(src: string, img: HTMLImageElement, aspect: number): Logo {
   const whole = b.w > 0.96 && b.h > 0.96;
   return { src: whole ? src : cut.c.toDataURL("image/png"), white: fitOf(cut.c, cut.g, true), black: fitOf(cut.c, cut.g, false), plate, ratio: within(whole ? W / H : w / h) };
 }
-function useLogo(band: Band): Logo | undefined {
+export function useLogo(band: Band): Logo | undefined {
   const src = band.logo, aspect = within(logoRatio(band.logoAspect)), key = src + " " + aspect, [, redraw] = useState(0);
   useEffect(() => {
     if (!src || known.has(key)) return;
@@ -82,7 +82,7 @@ function useLogo(band: Band): Logo | undefined {
   return src ? known.get(key) : { src: bandPhotoDataUri(band), plate: "plena", ratio: 1 }; // sense logo, el dibuix de l'app
 }
 
-function GroupLogo({ logo }: { logo?: Logo }) {
+export function GroupLogo({ logo }: { logo?: Logo }) {
   // Amb parts negres, en mode fosc surten en blanc; amb parts blanques, en mode clar, en negre.
   const dark = useDark(), other = dark ? logo?.white : logo?.black;
   return (
@@ -107,23 +107,22 @@ export function GroupHero({ band, onEdit }: { band: Band; onEdit?: () => void })
         )}
       <div className="gr-id">
         <GroupLogo logo={logo} />
-        <div className={"gr-title" + (onEdit ? " geared" : "")}>
-          <h1 className="gr-name">{band.name}</h1>
-          {onEdit && <button type="button" className="gr-gear" data-help="grup-edita" onClick={onEdit} aria-label="Configuració del grup" title="Configuració del grup"><Icon name="gear" size={30} /></button>}
-        </div>
+        <h1 className="gr-name">{band.name}</h1>
         {(band.tags || []).length > 0 && <div className="gr-tags">{band.tags.map((t) => <span key={t} className="gr-tag">{t}</span>)}</div>}
       </div>
+      {onEdit && <button type="button" className="gr-gear" data-help="grup-edita" onClick={onEdit} aria-label="Configuració del grup" title="Configuració del grup"><Icon name="gear" size={24} /></button>}
     </header>
   );
 }
 
 // El títol d'una secció. Les parts de «Recursos» i les de la configuració el porten a la vista, amb el botó per tornar-hi.
-export function GroupBar({ name, tab, back, onBack }: { name: string; tab: HomeTab; back?: HomeTab; onBack?: () => void }) {
+export function GroupBar({ name, tab, back, info, onBack }: { name: string; tab: HomeTab; info?: InfoRow[]; back?: HomeTab; onBack?: () => void }) {
   if (!onBack) return <h1 className="sr-only">{GROUP_TABS[tab].label} · {name}</h1>;
   return (
     <div className="gr-back">
       <BackLink onClick={onBack} className="icon-only"><span className="sr-only">Torna a {GROUP_TABS[back || "inici"].label}</span></BackLink>
       <h1 className="routes-title">{GROUP_TABS[tab].label}<span className="sr-only"> · {name}</span></h1>
+      {info && <InfoButton title={GROUP_TABS[tab].label} rows={info} />}
     </div>
   );
 }
@@ -162,7 +161,6 @@ export function SectionCards({ cards, onOpen }: { cards: SectionCard[]; onOpen: 
   );
 }
 
-const SHOWN = 8; // les cares que surten a la fitxa d'Equip
 const NETS_HELP: InfoRow[] = [
   { icon: "users", text: "Serveix per fer el seguiment dels seguidors: quants en guanyeu o en perdeu cada mes a cada xarxa." },
   { icon: "refresh", text: "Les xifres s'actualitzen soles cada dia. Les d'Instagram sovint s'han d'escriure a mà." },
@@ -171,23 +169,28 @@ const NET_HUE: Record<SocialPlatform, number> = { instagram: 0, tiktok: 200, spo
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const signed = (n: number) => (n > 0 ? "+" : "−") + formatNumber(Math.abs(n));
 
-export function GroupCards({ first, band, photosByName, mostDone, backups, pending, cards, onOpen, invite, socialPrev, socialsHref, editsSocials }: {
+export function GroupCards({ first, band, photosByName, mostDone, attended, backups, pending, cards, onOpen, socialPrev, socialsHref, editsSocials }: {
   first?: ReactNode; // els esdeveniments, per sobre de tot
   band: Band;
   photosByName: Record<string, string>;
   mostDone: (name: string, does: string[]) => string[]; // el que toca més, al davant
+  attended: Record<string, number>; // a quants esdeveniments ha anat cadascú (per nom normalitzat)
   backups: number;
   pending: number; // candidatures de suplent per respondre
   cards: SectionCard[];
   onOpen: (t: HomeTab) => void;
-  invite?: { copied: boolean; run: () => void };
   socialPrev: Partial<SocialStats>;
   socialsHref?: string; // la pàgina amb l'evolució de cada xarxa, només per al gestor
   editsSocials?: boolean;
 }) {
   const [connecting, setConnecting] = useState(false);
   const c1 = band.color1 || bandColor(band.id).color, c2 = band.color2 || bandColor(band.id + "x").color;
-  const people = band.members.slice(0, SHOWN), more = band.members.length - people.length;
+  // Músics i crew junts (qui és a tots dos llocs, un sol cop): primer qui ha anat a més esdeveniments; si empaten, com al grup.
+  const crew = band.crew.filter((p) => !band.members.some((m) => normalize(m.name) === normalize(p.name)));
+  const people = [
+    ...band.members.map((p) => { const plays = mostDone(p.name, instrumentsFor(p))[0]; return { name: p.name, plays, does: plays || "Músic" }; }),
+    ...crew.map((p) => ({ name: p.name, plays: undefined, does: mostDone(p.name, splitInstruments(p.role || ""))[0] || "Crew" })),
+  ].map((p) => ({ ...p, photo: photosByName[normalize(p.name)] })).sort((a, b) => (attended[normalize(b.name)] || 0) - (attended[normalize(a.name)] || 0));
   const team = [...(band.members.length ? [count(band.members.length, "músic", "músics")] : []), ...(band.crew.length ? [`${band.crew.length} crew`] : []), ...(backups ? [count(backups, "suplent", "suplents")] : [])];
 
   const stats: SocialStats = band.socialStats || {};
@@ -205,24 +208,10 @@ export function GroupCards({ first, band, photosByName, mostDone, backups, pendi
           <CardHead tab="equip" short={team.join(" · ") || "Encara no hi ha ningú"} pills={team}>
             <span className="gr-grow" />
             {pending > 0 && <span className="gr-pill desk" style={hue(75)}>{count(pending, "candidatura", "candidatures")}</span>}
-            {invite && (
-              <button type="button" className="gr-btn" onClick={invite.run} aria-label="Convida algú al grup" title="Copia l'enllaç per unir-se al grup">
-                <Icon name={invite.copied ? "check" : "userplus"} size={17} /><span>{invite.copied ? "Copiat" : "Convida"}</span>
-              </button>
-            )}
           </CardHead>
           {(people.length > 0 || pending > 0) && (
             <div className="gr-people">
-              {people.map((p) => {
-                const plays = mostDone(p.name, instrumentsFor(p))[0];
-                return (
-                  <span key={p.name} className="gr-person">
-                    <PersonFace name={p.name} photo={photosByName[normalize(p.name)]} instrument={plays} c1={c1} c2={c2} />
-                    <b>{p.name}</b><small>{plays || "Músic"}</small>
-                  </span>
-                );
-              })}
-              {more > 0 && <span className="gr-person"><i>+{more}</i></span>}
+              {people.length > 0 && <PeopleLine people={people} c1={c1} c2={c2} />}
               {pending > 0 && <span className="gr-pill phone" style={hue(75)}>{count(pending, "candidatura", "candidatures")}</span>}
             </div>
           )}

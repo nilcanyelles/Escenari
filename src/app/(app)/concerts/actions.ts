@@ -1,5 +1,6 @@
 "use server";
 
+import { repeatDates } from "@/lib/repeat";
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import type { Concert } from "@/lib/types";
@@ -465,19 +466,10 @@ export async function createEventAction(input: {
   if (!band) return { created: 0, firstId: null };
 
   const venuePoint = cleanVenuePoint(input.venuePoint);
-  const occurrences = input.repeat.freq === "cap" ? 1 : Math.min(Math.max(input.repeat.count, 1), 30);
-  const p0 = input.date.split("-").map(Number);
   let created = 0;
   const newIds: string[] = [];
   let firstId: string | null = null;
-  for (let i = 0; i < occurrences; i++) {
-    let d: Date;
-    if (input.repeat.freq === "mensual") d = new Date(p0[0], p0[1] - 1 + i, p0[2]);
-    else {
-      const stepDays = input.repeat.freq === "quinzenal" ? 14 : input.repeat.freq === "setmanal" ? 7 : 0;
-      d = new Date(p0[0], p0[1] - 1, p0[2] + i * stepDays);
-    }
-    const dateStr = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  for (const [i, dateStr] of repeatDates(input.date, input.repeat).entries()) {
     const id = "c" + Date.now() + i;
     if (!firstId) firstId = id;
     await pool.query(

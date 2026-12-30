@@ -54,7 +54,11 @@ function tripGeo(lines: TripLine[], trips: Trip[], concerts: TripConcert[], spot
   if (spot && lines.length && !pins.has(spotKey)) pins.set(spotKey, { at: spot.at, label: spot.label, gig: true });
   // Un sol esdeveniment al mapa: el seu punt és l'actuació.
   const gigs = [...pins.values()].filter((p) => p.gig);
-  if (gigs.length === 1) Object.assign(gigs[0], { label: "Actuació", icon: "gig" });
+  if (gigs.length === 1) {
+    const ids = new Set(lines.flatMap((l) => { const t = trips.find((v) => v.id === l.tripId); return [t?.fromConcertId, t?.toConcertId].filter(Boolean); }));
+    const own = ids.size === 1 ? concerts.find((c) => ids.has(c.id))?.gig : undefined;
+    Object.assign(gigs[0], { label: spot?.label || own?.name || "Actuació", icon: spot?.icon || (own && own.icon !== "dot" ? own.icon : "gig") });
+  }
   const lons = lines.flatMap((l) => l.line.map((p) => p[0])), mid = (Math.min(...lons) + Math.max(...lons)) / 2;
   // Cada viatge, d'un color: l'anada en lila, la tornada en groc i els altres
   // (d'un bolo a un altre, a l'allotjament...) amb els colors següents. On
@@ -247,16 +251,12 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
       if (!alive || !box.current) return;
       lib.current = gl;
       const path: LonLat[] = lines.flatMap((l) => l.line), pins = geo.places.features.map((f) => f.geometry.coordinates as LonLat);
-      // Sense viatge: els llocs del full de ruta; si només hi ha el bolo, uns
-      // 200 km d'un cantó a l'altre, per situar-lo; i si encara no se'n sap cap
+      // Sense viatge: els llocs del full de ruta, tan de prop com es pugui sense passar
+      // dels carrers del voltant, també si només n'hi ha un; i si encara no se'n sap cap
       // lloc, tot Catalunya.
       if (!lines.length && !spot && !extras.length) path.push([0.15, 40.5], [3.35, 42.87]);
-      if (!lines.length && spot && !extras.length) {
-        const [lon, lat] = spot.at, dx = 100000 / (111320 * Math.cos((lat * Math.PI) / 180));
-        path.push([lon - dx, lat], [lon + dx, lat]);
-      }
       const route = lines.length > 0 || extras.length > 0;
-      const maxZoom = lines.length ? 13 : route ? 15 : 18; // una ruta molt curta no s'apropa més
+      const maxZoom = lines.length ? 14 : 15; // uns quants carrers, no més a prop
       home.current = () => {
         const { size, panels, buttons } = covers(), pad = big ? 90 : 0;
         // Al mòbil, la ruta omple tota la zona lliure, amb el marge just perquè
@@ -421,7 +421,7 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
               <li key={p.label + i}>
                 <button type="button" className={"trip-map-place" + (on ? " on" : "")} aria-pressed={on} title={on ? "Torna a veure tota la ruta" : "Apropa el mapa a aquest lloc"}
                   onClick={() => (on ? goHome(HOME_MS) : goTo(i, p.at))}>
-                  {p.kind === "stop" ? <span className="trip-map-place-dot small stop" aria-hidden="true"><span /></span> : <PlaceDot icon={p.kind === "meet" ? "meet" : p.icon} />}
+                  {p.kind === "stop" ? <span className="trip-map-place-dot small stop" aria-hidden="true"><span /></span> : <PlaceDot icon={p.kind === "meet" ? "meet" : p.icon} gig={!!p.gig} />}
                   <span className="trip-map-place-name">{p.label}</span>
                 </button>
               </li>

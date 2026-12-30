@@ -1,12 +1,16 @@
 "use client";
 
+import { fitLogo } from "@/lib/logo-fit";
+import BandColors from "@/components/BandColors";
 import { readImage } from "@/lib/read-image";
 import { chooseBand } from "@/lib/band-cookie";
 import { useRef, useState } from "react";
 import BandLogo from "@/components/BandLogo";
 import { useRouter } from "next/navigation";
 import { InstrumentsSheet } from "@/components/InstrumentPicker";
-import { instrumentIconFor } from "@/lib/tags";
+import CrewSheet from "@/components/CrewSheet";
+import { CrewRoleSvg, crewRoleIconKey } from "@/lib/crewRoles";
+import { instrumentIconFor, splitInstruments } from "@/lib/tags";
 import type { CreateGroupPerson, CreateGroupResult } from "@/lib/group-create";
 import { createGroupAction } from "@/app/(app)/agencia/actions";
 import { createGroupAsMusicianAction } from "@/app/(artist)/actions";
@@ -41,7 +45,7 @@ export default function CreateGroupModal({ onClose, mode = "agency", selfName = 
   const router = useRouter();
   const [name, setName] = useState(initialName);
   const [city, setCity] = useState("");
-  const [logo, setLogo] = useState("");
+  const [logo, setLogo] = useState(""), [logoAspect, setLogoAspect] = useState("");
   const [color1, setColor1] = useState(DEFAULT_COLOR1);
   const [color2, setColor2] = useState(DEFAULT_COLOR2);
   const [tags, setTags] = useState("");
@@ -64,7 +68,7 @@ export default function CreateGroupModal({ onClose, mode = "agency", selfName = 
     setError("");
     try {
       const input = {
-        name, logo, color1, color2, city,
+        name, logo, logoAspect, color1, color2, city,
         tags: tags.split(",").map((t) => t.trim()).filter(Boolean),
         people: people.filter((p) => p.name.trim()).map(({ open: _open, ...p }) => p),
       };
@@ -135,7 +139,7 @@ export default function CreateGroupModal({ onClose, mode = "agency", selfName = 
                 style={{ background: logo ? undefined : `linear-gradient(135deg, ${color1}, ${color2})` }}>
                 {logo ? <BandLogo src={logo} alt="" /> : <span>Logo</span>}
               </button>
-              <input ref={logoRef} type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => readImage(e.target.files?.[0], setLogo)} />
+              <input ref={logoRef} type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) fitLogo(f).then((x) => { setLogoAspect(x.aspect); readImage(x.file, setLogo); }, () => setError("Aquesta imatge no es pot obrir. Prova-ho amb una altra.")); }} />
               <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 10 }}>
                 <div data-help="grup-nou-nom">
                   <label className="form-label">Nom del grup *</label>
@@ -151,11 +155,7 @@ export default function CreateGroupModal({ onClose, mode = "agency", selfName = 
                     <input className="field-input form-field" value={tags} onChange={(e) => setTags(e.target.value)} placeholder="Rock, Versions…" />
                   </div>
                 </div>
-                <div className="ga-colors" style={{ marginTop: 2 }}>
-                  <label className="ga-color">Color principal<input type="color" value={color1} onChange={(e) => setColor1(e.target.value)} /></label>
-                  <label className="ga-color">Color secundari<input type="color" value={color2} onChange={(e) => setColor2(e.target.value)} /></label>
-                  <div className="ga-swatch" style={{ background: `linear-gradient(120deg, ${color1}, ${color2})` }}></div>
-                </div>
+                <BandColors colors={[color1, color2]} logo={logo || undefined} onChange={([a, b]) => { setColor1(a); setColor2(b); }} />
               </div>
             </div>
 
@@ -195,11 +195,16 @@ export default function CreateGroupModal({ onClose, mode = "agency", selfName = 
                     <div className="cg-person-row">
                       <input className="field-input compact-field" placeholder="Nom *" value={p.name} onChange={(e) => update(i, { name: e.target.value })} />
                       <div className="stats-tabs" style={{ padding: 2 }}>
-                        <button type="button" className={"stats-tab" + (p.kind === "musician" ? " active" : "")} style={{ padding: "5px 12px", fontSize: 12 }} onClick={() => update(i, { kind: "musician" })}>Músic</button>
-                        <button type="button" className={"stats-tab" + (p.kind === "crew" ? " active" : "")} style={{ padding: "5px 12px", fontSize: 12 }} onClick={() => update(i, { kind: "crew" })}>Crew</button>
+                        <button type="button" className={"stats-tab" + (p.kind === "musician" ? " active" : "")} style={{ padding: "5px 12px", fontSize: 12 }} onClick={() => update(i, { kind: "musician", open: false })}>Músic</button>
+                        <button type="button" className={"stats-tab" + (p.kind === "crew" ? " active" : "")} style={{ padding: "5px 12px", fontSize: 12 }} onClick={() => update(i, { kind: "crew", open: false })}>Crew</button>
                       </div>
                       {p.kind === "crew" ? (
-                        <input className="field-input compact-field" placeholder="Càrrec (so, llums…)" value={p.role} onChange={(e) => update(i, { role: e.target.value })} />
+                        <button type="button" className="btn-outline cg-ins-btn" onClick={() => update(i, { open: !p.open })}>
+                          {(() => {
+                            const does = splitInstruments(p.role);
+                            return does.length ? <>{does.slice(0, 2).map((r) => <CrewRoleSvg key={r} icon={crewRoleIconKey(r)} size={18} />)}{does.slice(0, 2).join(", ")}{does.length > 2 ? ` +${does.length - 2}` : ""}</> : "Funcions…";
+                          })()}
+                        </button>
                       ) : (
                         <button type="button" className="btn-outline cg-ins-btn" onClick={() => update(i, { open: !p.open })}>
                           {p.instruments.length ? (
@@ -210,6 +215,9 @@ export default function CreateGroupModal({ onClose, mode = "agency", selfName = 
                       <input className="field-input compact-field" type="email" placeholder="Correu (opcional)" value={p.email} onChange={(e) => update(i, { email: e.target.value })} />
                       <button type="button" className="row-delete-btn" title="Treu" onClick={() => setPeople((prev) => prev.filter((_, j) => j !== i))}>✕</button>
                     </div>
+                    {p.kind === "crew" && p.open && (
+                      <CrewSheet title={p.name.trim() || undefined} value={splitInstruments(p.role)} onChange={(next) => update(i, { role: next.join(", ") })} onClose={() => update(i, { open: false })} />
+                    )}
                     {p.kind === "musician" && p.open && (
                       <InstrumentsSheet title={p.name.trim() || "Instruments"} value={p.instruments} onChange={(next) => update(i, { instruments: next })} onClose={() => update(i, { open: false })} />
                     )}

@@ -152,7 +152,7 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
   const pencil = can.form && (
     <Link {...edit(formTabs(can.admin).find(([k]) => k === FORM_TAB[tab])?.[0] || "info")} className="es-round main" aria-label="Edita" title="Edita" data-help="esdeveniment-edita"><Icon name="pencil" size={20} /></Link>
   );
-  const share = (sheet: boolean) => !saved && <DiaTopActions concert={c} band={data.band} iconBtnClass="es-round" showRouteSheet={sheet} canWhatsApp={can.admin} onEdit={can.form ? () => { leave(); openEvent(router, `${form}#ruta`, opening); } : undefined} />;
+  const share = (sheet: boolean) => !saved && <DiaTopActions concert={c} band={data.band} iconBtnClass="es-round" link={`/concerts/${c.id}${tab === tabs[0] ? "" : "#" + tab}`} showRouteSheet={sheet} canWhatsApp={can.admin} onEdit={can.form ? () => { leave(); openEvent(router, `${form}#ruta`, opening); } : undefined} />;
   const head = eventHead(c), soon = now === null ? null : comingUp(live, now);
 
   return (
