@@ -1,6 +1,7 @@
-import { isActuacioItem, isPlaceItem, isVehicleCount, withLiveConcertStart, type RouteSheet } from "./route-sheet";
+import { isActuacioItem, isPlaceItem, isVehicleCount, type RouteSheet } from "./route-sheet";
 import { ALL_SHARE_SECTIONS, type ShareSection } from "./share-sections";
 import { normalize } from "./text";
+import { mainPhaseIndex, withMainStart } from "./event-hour";
 
 // Què ha respost el promotor des del formulari: el camp i quan. Surt de comparar
 // com era el bolo abans i després de cada desat: el que ja era a la fitxa, o el
@@ -9,14 +10,14 @@ export type ShareAnswer = { section: ShareSection; label: string; at: string };
 
 export type ShareGig = {
   date: string; time: string; venue: string; city: string; festaEntitat: string;
-  canAnnounce: string; announceAfter: string; ticketType: string; address: string; exactTime: string;
+  kind?: string; canAnnounce: string; announceAfter: string; ticketType: string; address: string; exactTime: string;
   routeSheet: RouteSheet;
 };
 type Field = { section: ShareSection; label: string; has: Record<string, string> };
 
 // El que hi ha escrit en un camp, sense el que és intern. Un restaurant, tot
 // junt: treure'n un no fa que els altres semblin nous.
-const INNER = ["id", "label", "phase", "role", "lat", "lon", "placeId", "asText", "noArrival", "hidden", "actuacio", "parking", "plates", "parkingPlates", "stay", "dietes", "status", "highlight", "notes", "counterFileUrl", "counterFileMime"];
+const INNER = ["id", "label", "phase", "role", "lat", "lon", "placeId", "asText", "noArrival", "hidden", "actuacio", "parking", "plates", "parkingPlates", "stay", "dietes", "status", "highlight", "main", "notes", "counterFileUrl", "counterFileMime"];
 function written(item: object): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(item)) {
@@ -58,8 +59,9 @@ export function shareFields(c: ShareGig, sections: string[]): Field[] {
       : isPlaceItem(it) ? { address: it.address, link: it.link } : { value: it.value });
   }
   for (const it of rs.contacts || []) add("contacts", it.role || it.name || "Contacte", { name: it.name, phone: it.phone, company: it.company });
-  for (const it of withLiveConcertStart(rs.schedule, c.exactTime)) {
-    const own = info && normalize(it.phase || "").trim() === "concert";
+  const times = withMainStart(rs.schedule, c), main = times[mainPhaseIndex(rs.schedule, c)];
+  for (const it of times) {
+    const own = info && it === main;
     add("schedule", it.phase || "Fase", (it.phase || "").trim() ? { start: own ? "" : it.start, end: it.end } : {});
   }
   for (const it of rs.hospitalitat || []) add("hospitalitat", it.label || "Hospitalitat", it);

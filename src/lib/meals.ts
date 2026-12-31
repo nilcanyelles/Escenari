@@ -1,7 +1,7 @@
 import type { HospitalitatItem, RouteSheet, ScheduleItem } from "./route-sheet";
 import { mapsLinkIn } from "./maps-url";
 import { mapsHrefFor } from "./nav-app";
-import { endFor } from "./phase-times";
+import { endFor, isConcertPhase } from "./phase-times";
 import { normalize } from "./text";
 import { isTime } from "./wheel";
 
@@ -72,7 +72,7 @@ export function mealTime(schedule: ScheduleItem[] | undefined, meal?: MealKind):
 // L'hora d'un àpat, posada des del restaurant: canvia l'inici de la seva fase. Si
 // no hi és, la crea al lloc que li toca per hora, sense inventar-ne la fi. La
 // fase no s'esborra mai des d'aquí. "exactTime": l'hora del concert, que no viu a
-// la fila (vegeu withLiveConcertStart).
+// la fila (vegeu event-hour.ts).
 export function withMealTime(schedule: ScheduleItem[], meal: MealKind, time: string, exactTime: string): ScheduleItem[] {
   const at = phaseAt(schedule, meal);
   if (at >= 0) return settleMeals(schedule.map((p, i) => (i === at ? { ...p, start: time, end: p.end ? endFor(time, p.end) : p.end } : p)), exactTime);
@@ -82,7 +82,7 @@ export function withMealTime(schedule: ScheduleItem[], meal: MealKind, time: str
 function placed(schedule: ScheduleItem[], phase: ScheduleItem, time: string, exactTime: string): ScheduleItem[] {
   // De matinada és al final del dia, no al principi.
   const key = (t: string) => (t < "06:00" ? "1" : "0") + t;
-  const start = (p: ScheduleItem) => (normalize(p.phase || "").trim() === "concert" ? exactTime || p.start : p.start);
+  const start = (p: ScheduleItem) => (p.main || isConcertPhase(p) ? exactTime || p.start : p.start);
   const timed = schedule.map((p, i) => ({ i, t: start(p) })).filter((x) => isTime(x.t));
   const next = timed.find((x) => key(x.t) > key(time));
   const place = next ? next.i : timed.length ? timed[timed.length - 1].i + 1 : schedule.length;

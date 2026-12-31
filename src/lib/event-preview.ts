@@ -1,3 +1,5 @@
+import { shownHour } from "./event-hour";
+
 // Obertura instantània d'un esdeveniment, o del seu formulari: en clicar-lo, la
 // finestra s'obre de seguida amb el que la llista ja sap (grup, data, lloc)
 // i la de debò la substitueix quan arriba del servidor. Aquí només hi
@@ -40,6 +42,8 @@ export type EventPreview = {
   date: string;
   time: string;
   exactTime?: string;
+  routeSheet?: unknown;
+  hour?: string; // la que surt a la capçalera, si ja se sap
   city: string;
   venue: string;
   festaEntitat: string;
@@ -70,7 +74,7 @@ export function showEventPreview(to: string, e: EventPreview) {
   set({
     href, tab, from: window.location.pathname,
     bandId: e.bandId, bandName: e.bandName, kind: e.kind, status: e.status, date: e.date, time: e.time,
-    exactTime: e.exactTime, city: e.city, venue: e.venue, festaEntitat: e.festaEntitat, noMoney: e.noMoney,
+    hour: e.hour ?? shownHour(e), city: e.city, venue: e.venue, festaEntitat: e.festaEntitat, noMoney: e.noMoney,
   });
 }
 export const clearEventPreview = () => set(null);

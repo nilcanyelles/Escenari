@@ -8,12 +8,13 @@ import { normalize } from "./text";
 import { getTeamPhotosAndIg } from "./person-profile";
 import { kindLabel } from "./event-screen";
 import { mealOf, mealPins, mealsOffArrival, mealStops } from "./meals";
-import { defaultRouteSheet, isParkingItem, isPlaceItem, gigSpot, llocIcon, normalizeRouteSheet, venuePointOf, withLiveConcertStart, type LlocIcon, type RouteSheet, type RouteSheetDefaults } from "./route-sheet";
+import { defaultRouteSheet, isParkingItem, isPlaceItem, gigSpot, llocColor, llocIcon, normalizeRouteSheet, venuePointOf, type LlocColor, type LlocIcon, type RouteSheet, type RouteSheetDefaults } from "./route-sheet";
 import { geocodeCitiesCached, haversineKm, type LatLon } from "./geocode";
 import {
   arrivalPoint, assignmentOf, canSeeTrip, cityFactor, cleanPlace, routeVia, upgradeRoad, compareTrips, concertPeople, concertPlace, EMPTY_PLACE, isOwnVehicle, isVerified, meetingPoint, onlyCalled,
   type BandTrips, type KmSource, type Trip, type TripConcert, type TripHotel, type TripPhase, type TripPlace, type TripSpot,
 } from "./trips";
+import { liveSchedule, shownHour } from "./event-hour";
 
 function dateStr(d: Date | string): string {
   if (typeof d === "string") return d.slice(0, 10);
@@ -43,12 +44,11 @@ export function routeSheetArrival(rs: { schedule?: { phase?: string; start?: str
   return /^([01]\d|2[0-3]):[0-5]\d$/.test(phase?.start || "") ? phase!.start! : "";
 }
 
-// Horaris que ja tenen hora, els mateixos que ensenya el "dia de bolo": la del
-// concert és sempre l'hora exacta de la fitxa.
+// Horaris que ja tenen hora, els mateixos que ensenya el "dia de bolo".
 export function routeSheetSchedule(rs: Partial<RouteSheet> | null, c: { time: string; exactTime: string; kind: string }): TripPhase[] {
   const own = Array.isArray(rs?.schedule) && rs.schedule.length ? rs.schedule : c.kind === "bolo" ? defaultRouteSheet(c).schedule : [];
   const off = mealsOffArrival(rs), skip = (phase: string) => { const m = mealOf(phase); return !!m && off.includes(m); };
-  return withLiveConcertStart(own, c.exactTime).filter((p) => p?.start && (p.phase || "").trim()) // sense nom, encara no surt enlloc
+  return liveSchedule(own, c).filter((p) => p?.start && (p.phase || "").trim()) // sense nom, encara no surt enlloc
     .map((p) => ({ phase: String(p.phase || ""), start: String(p.start), end: String(p.end || ""), ...(p.highlight ? { highlight: true } : {}), ...(skip(p.phase) ? { noArrival: true } : {}) }));
 }
 
@@ -60,7 +60,7 @@ export function routeSheetSpots(raw: Partial<RouteSheet> | null): NonNullable<Tr
   const at = (lat?: number, lon?: number) => (typeof lat === "number" && typeof lon === "number" ? { lat, lon } : {});
   const real = (a?: string) => !!(a || "").trim() && !/^https?:\/\//i.test((a || "").trim()); // un enllaç enganxat no és cap adreça
   const out: NonNullable<TripConcert["spots"]> = rs.lloc.filter((it) => isPlaceItem(it) && real(it.address))
-    .map((it) => ({ name: (it.label || "").trim() || "Lloc", address: it.address!.trim(), city: "", icon: llocIcon(it), ...at(it.lat, it.lon) }));
+    .map((it) => ({ name: (it.label || "").trim() || "Lloc", address: it.address!.trim(), city: "", icon: llocIcon(it), color: llocColor(it), ...at(it.lat, it.lon) }));
   const hotel = rs.hospitalitat.find((h) => (h.label || "").trim().toLowerCase() === "allotjament");
   const hotelAddress = (hotel?.location || "").trim();
   if (hotel && hotel.included !== false && real(hotelAddress)) out.push({ name: (hotel.value || "").trim() || "Allotjament", address: hotelAddress, city: "", ...at(hotel.lat, hotel.lon) });
@@ -76,7 +76,7 @@ export function routeSheetLloc(raw: Partial<RouteSheet> | null, bandDefault: Rou
     const address = (it.address || "").trim(), real = !!address && !/^https?:\/\//i.test(address);
     return {
       id: it.id!, name: it.label.trim(), address: real ? address : "",
-      ...(real && typeof it.lat === "number" && typeof it.lon === "number" ? { lat: it.lat, lon: it.lon } : {}), ...(isParkingItem(it) ? { parking: true } : {}), icon: llocIcon(it),
+      ...(real && typeof it.lat === "number" && typeof it.lon === "number" ? { lat: it.lat, lon: it.lon } : {}), ...(isParkingItem(it) ? { parking: true } : {}), icon: llocIcon(it), color: llocColor(it),
     };
   });
 }
@@ -113,7 +113,7 @@ export async function getTripConcerts(bandId: string): Promise<TripConcert[]> {
   ]);
   const b = { members: band.rows[0]?.members || [], crew: band.rows[0]?.crew || [] };
   return concerts.rows.map((r) => ({
-    id: r.id, bandId: r.band_id, date: dateStr(r.date), time: r.time || "", exactTime: r.exact_time || "",
+    id: r.id, bandId: r.band_id, date: dateStr(r.date), time: r.time || "", exactTime: r.exact_time || "", hour: shownHour({ kind: r.kind || "bolo", time: r.time || "", exactTime: r.exact_time || "", routeSheet: r.route_sheet }),
     venue: r.venue || "", city: r.city || "", address: r.address || "", title: r.festa_entitat || "",
     status: r.status, kind: r.kind || "bolo", arrival: routeSheetArrival(r.route_sheet), spots: routeSheetSpots(r.route_sheet), lloc: routeSheetLloc(r.route_sheet, band.rows[0]?.default_route_sheet || null, r.kind || "bolo"), gig: gigSpot(normalizeRouteSheet(r.route_sheet, {}, band.rows[0]?.default_route_sheet || null).lloc), hotel: routeSheetHotel(r.route_sheet), meals: mealStops(r.route_sheet),
     schedule: routeSheetSchedule(r.route_sheet, { time: r.time || "", exactTime: r.exact_time || "", kind: r.kind || "bolo" }),
@@ -373,7 +373,7 @@ export async function tripLines(trips: Trip[], concerts: TripConcert[]): Promise
 // id: el lloc que és, amb el mateix nom que a eventPlaces. icon: la que porta el pin a dins (vegeu TripMap).
 // query: l'adreça, per obrir-la amb l'app de navegació; exact: el punt és el
 // triat, i s'obre aquest en lloc de buscar l'adreça.
-export type MapSpot = { id?: string; at: [number, number]; label: string; icon?: Exclude<LlocIcon, "dot">; gig?: boolean; query?: string; exact?: boolean; placeId?: string };
+export type MapSpot = { id?: string; at: [number, number]; label: string; icon?: Exclude<LlocIcon, "dot">; color?: LlocColor; gig?: boolean; query?: string; exact?: boolean; placeId?: string };
 
 
 // On és un esdeveniment i els altres llocs del seu full de ruta (descàrrega,
@@ -400,7 +400,7 @@ export async function concertPlaces(id: string): Promise<{ spot: MapSpot | null;
       : it.address?.trim() ? await find(it.address.trim())
       : it.link ? near(await linkCoords(it.link)) : null;
     const query = it.address?.trim() || it.link || "";
-    return p ? { id: it.id, at: [p.lon, p.lat], label, ...(icon ? { icon } : {}), ...(query ? { query } : {}), ...(typeof it.lat === "number" ? { exact: true, placeId: it.placeId } : {}) } : null;
+    return p ? { id: it.id, at: [p.lon, p.lat], label, ...(icon ? { icon } : {}), color: llocColor(it), ...(query ? { query } : {}), ...(typeof it.lat === "number" ? { exact: true, placeId: it.placeId } : {}) } : null;
   });
   const hotel = rs.hospitalitat.find((h) => (h.label || "").trim().toLowerCase() === "allotjament");
   const hotelQ = hotel && hotel.included !== false ? (hotel.location || hotel.value || "").trim() : "";
@@ -426,5 +426,5 @@ export async function concertPlaces(id: string): Promise<{ spot: MapSpot | null;
   }
   const act = gigSpot(rs.lloc);
   const gigQuery = [c.venue, c.address, c.city].map((v) => String(v || "").trim()).filter(Boolean).join(", ");
-  return { spot: gig && { id: "actuacio", at: [gig.lon, gig.lat], gig: true, label: act.name || (c.kind === "bolo" ? "Actuació" : kindLabel(c.kind) || "Lloc"), icon: act.icon === "dot" ? "gig" : act.icon, query: gigQuery, exact: !!exact, placeId: exact?.placeId }, extras, points };
+  return { spot: gig && { id: "actuacio", at: [gig.lon, gig.lat], gig: true, label: act.name || (c.kind === "bolo" ? "Actuació" : kindLabel(c.kind) || "Lloc"), icon: act.icon === "dot" ? "gig" : act.icon, color: act.color, query: gigQuery, exact: !!exact, placeId: exact?.placeId }, extras, points };
 }

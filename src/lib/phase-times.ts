@@ -24,9 +24,9 @@ export function endFor(start: string, end: string): string {
 export const laterEnd = (start: string, end: string): string => addMinutes(isTime(end) ? end : start, QUARTER) || end;
 
 // Les hores amb què neix una fase nova: comença quan acaba l'última de la llista.
-export function nextPhaseTimes(schedule: { phase?: string; start?: string; end?: string }[], exactTime: string): { start: string; end: string } {
+export function nextPhaseTimes(schedule: { phase?: string; start?: string; end?: string; main?: boolean }[], exactTime: string): { start: string; end: string } {
   const last = schedule[schedule.length - 1];
-  const start = [last?.end, isConcertPhase(last) ? exactTime : last?.start].find(isTime)?.slice(0, 5) || "";
+  const start = [last?.end, last?.main || isConcertPhase(last) ? exactTime || (last?.main ? last.start : "") : last?.start].find(isTime)?.slice(0, 5) || "";
   return { start, end: addMinutes(start, QUARTER) };
 }
 

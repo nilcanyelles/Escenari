@@ -13,11 +13,12 @@ import { dietesIndex, mealOf, shownMeals } from "./meals";
 import { mapsHrefFor } from "./nav-app";
 import { formatDateFull, today } from "./format";
 import {
-  formatPhoneDisplay, gigSpot, isPlaceItem, llocIcon, llocItemMapsHref, llocKind, normalizeRouteSheet, venuePointOf, withLiveConcertStart,
-  type HospitalitatItem, type RouteSheet,
+  formatPhoneDisplay, gigSpot, isPlaceItem, llocColor, llocIcon, llocItemMapsHref, llocKind, normalizeRouteSheet, venuePointOf, 
+  type HospitalitatItem, type LlocColor, type RouteSheet,
 } from "./route-sheet";
 import { normalize } from "./text";
 import { isTime } from "./wheel";
+import { liveSchedule } from "./event-hour";
 
 // La pantalla per consultar un esdeveniment (components/event). Aquí hi ha la
 // lògica que no pinta res: quines pestanyes té cada tipus, els horaris com a
@@ -109,12 +110,7 @@ export type Moment = { name: string; time: string; end: string; hl: boolean; not
 
 export function eventMoments(c: Concert): Moment[] {
   const kind = c.kind || "bolo", rs = kind === "bolo" || c.routeSheet ? sheetOf(c).schedule : [];
-  let phases = withLiveConcertStart(rs, c.exactTime).filter((p) => isTime(p.start) && (p.phase || "").trim());
-  // Un assaig o una reunió sense horaris propis: l'hora que té posada.
-  if (kind !== "bolo") {
-    phases = phases.filter((p) => normalize(p.phase).trim() !== "concert");
-    if (!phases.length && isTime(c.exactTime)) phases = [{ phase: kindLabel(kind) || "Inici", start: c.exactTime, end: "" }];
-  }
+  const phases = liveSchedule(rs, c).filter((p) => isTime(p.start) && (p.phase || "").trim());
   return phases.map((p) => {
     const time = p.start.slice(0, 5), end = isTime(p.end) ? p.end.slice(0, 5) : "", at = momentAt(c.date, time);
     let until = end ? momentAt(c.date, end) : 0;
@@ -157,7 +153,7 @@ export function untilText(ms: number): string {
 
 // ---- Els llocs ----
 
-export type EventPlace = { id: string; icon?: PlaceIcon; label: string; name: string; address: string; href: string; tel?: string };
+export type EventPlace = { id: string; icon?: PlaceIcon; color?: LlocColor; label: string; name: string; address: string; href: string; tel?: string };
 
 const isLink = (v?: string) => /^https?:\/\//i.test((v || "").trim());
 export function gigPlace(c: Concert, navApp?: string): EventPlace {
@@ -166,7 +162,7 @@ export function gigPlace(c: Concert, navApp?: string): EventPlace {
   const full = [address, town && !normalize(address).includes(normalize(town)) ? town : ""].filter(Boolean).join(", ");
   const own = gigSpot(sheetOf(c).lloc);
   return {
-    id: "actuacio", icon: own.icon, label: own.name || (kind === "bolo" ? "Actuació" : kindLabel(kind) || "Lloc"), name: venue || town, address: venue || address ? full : "",
+    id: "actuacio", icon: own.icon, color: own.color, label: own.name || (kind === "bolo" ? "Actuació" : kindLabel(kind) || "Lloc"), name: venue || town, address: venue || address ? full : "",
     href: query ? mapsHrefFor(navApp, query, venuePointOf(c)) : "",
   };
 }
@@ -187,7 +183,7 @@ export function eventPlaces(c: Concert, navApp?: string): EventPlace[] {
   if (gig.href) out.push(gig);
   rs.lloc.filter(isPlaceItem).forEach((it, i) => {
     const href = llocItemMapsHref(it, navApp), address = (it.address || "").trim() || (isLink(it.value) ? "" : (it.value || "").trim());
-    if (href) out.push({ id: it.id || "lloc" + i, icon: llocIcon(it), label: (it.label || "").trim() || "Lloc", name: "", address, href });
+    if (href) out.push({ id: it.id || "lloc" + i, icon: llocIcon(it), color: llocColor(it), label: (it.label || "").trim() || "Lloc", name: "", address, href });
   });
   shownMeals(rs, navApp).forEach((m) => { if (m.href) out.push({ id: m.id, icon: "meal", label: m.name, name: isLink(m.value) ? "" : m.value, address: "", href: m.href }); });
   const hotel = hotelOf(rs), at = hotel && hotelHref(hotel, navApp);

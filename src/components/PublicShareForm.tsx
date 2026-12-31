@@ -23,6 +23,7 @@ import AddressInput from "@/components/AddressInput";
 import InlineDatePicker from "@/components/InlineDatePicker";
 import TimePeriodBubble from "@/components/TimePeriodBubble";
 import { TimeField } from "@/components/WheelPicker";
+import { editSchedule, mainPhaseIndex, mainStart, patchPhase } from "@/lib/event-hour";
 
 function RiderIcon() {
   return (
@@ -126,7 +127,8 @@ export default function PublicShareForm({ token, sections, recipientName, alread
   const [addressAutofilled, setAddressAutofilled] = useState(false);
   const [venuePoint, setVenuePoint] = useState<VenuePoint | null>(null); // on és el recinte triat
   const [exactTime, setExactTime] = useState(concert.exactTime);
-  const [rs, setRs] = useState<RouteSheet>(routeSheet);
+  const [rs, setRs] = useState<RouteSheet>(() => ({ ...routeSheet, schedule: editSchedule(routeSheet.schedule, { kind: concert.kind, time: concert.time, exactTime: concert.exactTime }) }));
+  const hour = { kind: concert.kind, time: info.time, exactTime }, mainAt = mainPhaseIndex(rs.schedule, hour), live = { ...hour, address };
   const { updateSection, addItem, removeItem, reorder, dragHandlers } = useRouteSheetOps(setRs);
   // Eliminar una fila que ja té alguna cosa escrita demana confirmació
   // (diàleg propi, mai el del navegador); una de buida s'esborra
@@ -135,8 +137,12 @@ export default function PublicShareForm({ token, sections, recipientName, alread
   const removing = !pendingRemove ? null : pendingRemove.kind === "file" ? { full: "el document", short: "el document" }
     : rsRemoveLabel(pendingRemove.section, (rs[pendingRemove.section] as unknown[])[pendingRemove.index]);
   function confirmedRemove(section: RsSection, i: number) {
-    if (rsItemHasContent(section, (rs[section] as unknown[])[i], { address, exactTime })) setPendingRemove({ kind: "item", section, index: i });
-    else removeItem(section, i);
+    if (rsItemHasContent(section, (rs[section] as unknown[])[i], live)) setPendingRemove({ kind: "item", section, index: i });
+    else dropItem(section, i);
+  }
+  function dropItem(section: RsSection, i: number) {
+    if (section === "schedule" && i === mainAt) setExactTime("");
+    removeItem(section, i);
   }
   function removeCounterFile() {
     updateSection("tecnic", (arr) => arr.map((x, xi) => xi === counterRiderIndex ? { ...x, counterFileUrl: undefined, counterFileMime: undefined, counterFileName: undefined } : x));
@@ -208,7 +214,7 @@ export default function PublicShareForm({ token, sections, recipientName, alread
   // RouteSheetEditor (vegeu sectionStats allà): compten files senceres
   // (contactes, horaris), no camps solts.
   // El mateix criteri que l'editor i la fitxa (vegeu rsSectionChecks).
-  const sectionStats = (section: RsSection) => rsSectionStats(rs, section, { address, exactTime });
+  const sectionStats = (section: RsSection) => rsSectionStats(rs, section, live);
   function infoStats(): { filled: number; total: number } {
     let total = 0, filled = 0;
     const check = (v: unknown) => { total++; if (v && String(v).trim()) filled++; };
@@ -513,11 +519,15 @@ export default function PublicShareForm({ token, sections, recipientName, alread
             <span className="rs-col-label">Fi</span>
             <span></span>
           </div>
-          <PhaseList schedule={rs.schedule} exactTime={exactTime} onMove={(from, to) => reorder("schedule", from, to)} onSettle={(next) => updateSection("schedule", () => next)}
+          <PhaseList schedule={rs.schedule} exactTime={exactTime || info.time} onMove={(from, to) => reorder("schedule", from, to)} onSettle={(next) => updateSection("schedule", () => next)}
             row={(i, drag) => (
               <PhaseRow
-                key={i} item={rs.schedule[i]} drag={drag} exactTime={exactTime} onExactTimeChange={setExactTime} canHighlight={false}
-                onChange={(patch) => updateSection("schedule", (arr) => arr.map((x, xi) => xi === i ? { ...x, ...patch } : x))}
+                key={i} item={rs.schedule[i]} drag={drag} start={i === mainAt ? mainStart(rs.schedule[i], hour) : rs.schedule[i].start || ""} suggest={exactTime || info.time} canHighlight={false}
+                onChange={(patch) => {
+                  const next = patchPhase(rs.schedule, i, patch, hour);
+                  updateSection("schedule", () => next.schedule);
+                  if (next.exactTime !== undefined) setExactTime(next.exactTime);
+                }}
                 onRemove={() => confirmedRemove("schedule", i)}
               />
             )} />
@@ -541,8 +551,8 @@ export default function PublicShareForm({ token, sections, recipientName, alread
               ) : (
                 i === dietesIndex(rs.hospitalitat) ? (
                   <DietesRow key={i} {...row} ctx={{
-                    schedule: rs.schedule, onTime: (meal, time) => updateSection("schedule", (arr) => withMealTime(arr, meal, time, exactTime)),
-                    onMeals: (before, after) => updateSection("schedule", (arr) => withMealPhases(arr, before, after, exactTime)),
+                    schedule: rs.schedule, onTime: (meal, time) => updateSection("schedule", (arr) => withMealTime(arr, meal, time, exactTime || info.time)),
+                    onMeals: (before, after) => updateSection("schedule", (arr) => withMealPhases(arr, before, after, exactTime || info.time)),
                     canTime: sections.includes("schedule"), promoter: true, addressSearchAction, mapsLinkAction,
                   }} />
                 ) : <HospRow key={i} {...row} />
@@ -680,7 +690,7 @@ export default function PublicShareForm({ token, sections, recipientName, alread
           onCancel={() => setPendingRemove(null)}
           onConfirm={() => {
             if (pendingRemove.kind === "file") removeCounterFile();
-            else removeItem(pendingRemove.section, pendingRemove.index);
+            else dropItem(pendingRemove.section, pendingRemove.index);
             setPendingRemove(null);
           }}
         />

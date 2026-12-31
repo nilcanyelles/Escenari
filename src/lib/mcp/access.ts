@@ -7,6 +7,7 @@ import { bandRoster } from "../roster";
 import { getUnavailabilityTitlesOnDate } from "../unavailability";
 import { normalizeContact, type BackupPerson, type Concert, type MemberPerms, type Person } from "../types";
 import { slotOf, ToolMessage } from "./core";
+import { shownHour } from "../event-hour";
 
 // Què pot veure i fer l'usuari del connector, amb les mateixes regles que
 // l'app: el gestor del workspace ho veu tot dels grups que té visibles
@@ -298,7 +299,7 @@ export function eventLine(e: EventRow, g: GroupAccess): Record<string, unknown> 
     kind: e.kind,
     date: e.date,
     time_slot: slotOf(e.time),
-    ...(e.exactTime ? { exact_time: e.exactTime } : {}),
+    ...(shownHour(e) ? { exact_time: shownHour(e) } : {}),
     title: e.title || undefined,
     venue: e.venue || undefined,
     city: e.city || undefined,

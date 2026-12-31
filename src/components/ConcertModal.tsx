@@ -571,7 +571,7 @@ export default function ConcertModal({
               concert={concert} venue={cf.venue} city={cf.city}
               onVenueCityChange={(v) => setCf((prev) => ({ ...prev, venue: v.name, ...(v.city ? { city: v.city } : {}) }))}
               address={cf.address} onAddressChange={(v) => setCf((prev) => ({ ...prev, address: v }))}
-              exactTime={cf.exactTime} onExactTimeChange={(v) => setCf((prev) => ({ ...prev, exactTime: v }))}
+              kind={concert.kind} time={cf.time} exactTime={cf.exactTime} onExactTimeChange={(v) => setCf((prev) => ({ ...prev, exactTime: v }))}
               vehicles={currentBand?.vehicles || []} bandDefaultRouteSheet={currentBand?.defaultRouteSheet || null}
               onCompleteChange={setRouteSheetComplete} onPercentChange={setRouteSheetPercent} onSaved={() => { everSavedRef.current = true; }}
             />

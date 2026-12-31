@@ -3,7 +3,7 @@
 import { useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import type { Band } from "@/lib/types";
-import { defaultRouteSheet, isActuacioItem, isParkingItem, isVehicleCount, llocIcon, renameLloc, rsBlankItem, stripSectionForDefault, type LlocItem, type RouteSheet } from "@/lib/route-sheet";
+import { defaultRouteSheet, isActuacioItem, isParkingItem, isVehicleCount, llocColor, llocIcon, renameLloc, rsBlankItem, stripSectionForDefault, type LlocItem, type RouteSheet } from "@/lib/route-sheet";
 import { saveDefaultRouteSheetSectionAction } from "@/app/(app)/grup/actions";
 import ParamList from "@/components/ParamList";
 import Icon, { type IconName } from "@/components/Icon";
@@ -111,8 +111,8 @@ export default function GroupDefaults({ band }: { band: Band }) {
               <div className="gc-open rs-form">
                 <ParamList
                   items={list.map((it) => ({ label: name(key, it), locked: !!LOCKED[key]?.includes(name(key, it).trim().toLowerCase()), extra: extra(key, it, list.indexOf(it) === parking),
-                    ...(key === "lloc" ? { icon: llocIcon(it as LlocItem), gig: isActuacioItem(it as LlocItem) } : {}) }))}
-                  onIcon={(i, icon) => change(key, list.map((x, j) => (j === i ? { ...x, icon } : x)))}
+                    ...(key === "lloc" ? { icon: llocIcon(it as LlocItem), color: llocColor(it as LlocItem), gig: isActuacioItem(it as LlocItem) } : {}) }))}
+                  onLook={(i, look) => change(key, list.map((x, j) => (j === i ? { ...x, ...look } : x)))}
                   onLabel={(i, v) => change(key, list.map((x, j) => (j === i ? rename(key, x, v) : x)))}
                   onMove={(from, to) => { const next = [...list]; next.splice(to, 0, ...next.splice(from, 1)); change(key, next); }}
                   onRemove={(i) => change(key, list.filter((_, j) => j !== i))}

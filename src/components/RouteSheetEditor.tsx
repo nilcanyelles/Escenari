@@ -5,10 +5,11 @@ import { FoldBar } from "@/components/FoldTitle";
 import FullPageText from "@/components/FullPageText";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
 import type { Concert, Vehicle, Contact } from "@/lib/types";
 import {
   type RouteSheet, type HospitalitatItem, type RouteSheetDefaults,
-  normalizeRouteSheet, rsIsComplete, rsCompletionPercent, rsSectionStats, stripSectionForDefault, rsItemHasContent, rsRemoveLabel, isActuacioItem, isVehicleCount, llocIcon, renameLloc,
+  normalizeRouteSheet, rsIsComplete, rsCompletionPercent, rsSectionStats, stripSectionForDefault, rsItemHasContent, rsRemoveLabel, isActuacioItem, isVehicleCount, llocColor, llocIcon, renameLloc,
 } from "@/lib/route-sheet";
 import { DietesRow, type MealContext } from "@/components/MealBlocks";
 import { dietesIndex, withMealPhases, withMealTime } from "@/lib/meals";
@@ -21,14 +22,15 @@ import { saveRouteSheetAction, searchVenuesAction, addressFromMapsLinkAction, se
 import { saveDefaultRouteSheetSectionAction } from "@/app/(app)/grup/actions";
 import { createRouteSheetContactAction } from "@/app/(app)/contactes/actions";
 import {
-  type RsSection, useRouteSheetOps, SectionIcon, FieldRow, AddRowBtn, ContactRow, PhaseList, type PhaseDrag, PhaseRow, HospRow, HotelBlock, LlocNotesField, llocPack,
+  type RsSection, useRouteSheetOps, SectionIcon, FieldRow, AddRowBtn, ContactRow, PhaseList, type PhaseDrag, PhaseRow, ShownHour, HospRow, HotelBlock, LlocNotesField, llocPack,
 } from "@/components/RouteSheetFields";
+import { editSchedule, mainPhaseIndex, mainStart, patchPhase } from "@/lib/event-hour";
 
 type Section = RsSection;
 // La marca de l'ajuda guiada (data-help) de cada apartat del full de ruta.
 const helpOf: Record<Section, string> = { lloc: "ruta-lloc", contacts: "ruta-contactes", schedule: "ruta-horaris", hospitalitat: "ruta-hospitalitat", tecnic: "ruta-tecnic" };
 
-export default function RouteSheetEditor({ layout = "folds", actuacioField, concert, venue, city, onVenueCityChange, address, onAddressChange, exactTime, onExactTimeChange, vehicles = [], bandDefaultRouteSheet = null, contacts = [], onCompleteChange, onPercentChange, onRouteSheetChange, onSaved, onTouched, canSetDefault = true, canAddContact = true }: {
+export default function RouteSheetEditor({ layout = "folds", actuacioField, concert, venue, city, onVenueCityChange, address, onAddressChange, kind = "bolo", time = "", exactTime, onExactTimeChange, vehicles = [], bandDefaultRouteSheet = null, contacts = [], onCompleteChange, onPercentChange, onRouteSheetChange, onSaved, onTouched, canSetDefault = true, canAddContact = true }: {
   // "folds": cada secció és un desplegable (finestra ràpida, artista).
   // "form": totes obertes com a apartats d'un formulari (fitxa del bolo).
   layout?: "folds" | "form";
@@ -54,8 +56,10 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
   // un únic camp compartit — mai un text lliure propi del full de ruta.
   address: string;
   onAddressChange: (v: string) => void;
-  // L'hora d'inici de la fase "Concert" dels horaris és la mateixa "Hora
-  // exacta" d'Informació general — mai un valor propi del full de ruta.
+  // L'hora de l'esdeveniment, la de la fase «Concert»: no es desa dins del full
+  // de ruta (vegeu event-hour.ts). "kind" i "time": el tipus i el tram del dia.
+  kind?: string;
+  time?: string;
   exactTime: string;
   onExactTimeChange: (v: string) => void;
   onCompleteChange?: (complete: boolean) => void;
@@ -74,7 +78,11 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
   const form = layout === "form";
   // Seccions amb el llapis obert: es canvien els camps, no el que hi ha escrit.
   const [editing, setEditing] = useState<Partial<Record<Section, boolean>>>({});
-  const [rsf, setRsf] = useState<RouteSheet>(() => normalizeRouteSheet(concert.routeSheet as RouteSheet | null, concert, bandDefaultRouteSheet));
+  const [rsf, setRsf] = useState<RouteSheet>(() => {
+    const rs = normalizeRouteSheet(concert.routeSheet as RouteSheet | null, concert, bandDefaultRouteSheet);
+    return { ...rs, schedule: editSchedule(rs.schedule, { kind, time, exactTime }) };
+  });
+  const hour = { kind, time, exactTime }, mainAt = mainPhaseIndex(rsf.schedule, hour), live = { ...hour, address };
   const { updateSection, addItem, removeItem, reorder, dragHandlers } = useRouteSheetOps(setRsf);
   // Eliminar una fila que ja té alguna cosa escrita demana confirmació
   // (amb un diàleg propi) — una de buida s'esborra directament.
@@ -83,8 +91,12 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
     const item = (rsf[section] as unknown[])[index];
     // Amb el Pàrquing se'n va també el número de vehicles.
     const count = section === "lloc" ? llocPack(rsf.lloc).inside.get(index) : undefined;
-    if (rsItemHasContent(section, item, { address, exactTime }) || (count != null && rsItemHasContent("lloc", rsf.lloc[count]))) setPendingRemove({ section, index });
-    else removeItem(section, index);
+    if (rsItemHasContent(section, item, live) || (count != null && rsItemHasContent("lloc", rsf.lloc[count]))) setPendingRemove({ section, index });
+    else dropItem(section, index);
+  }
+  function dropItem(section: Section, index: number) {
+    if (section === "schedule" && index === mainAt) onExactTimeChange(""); // sense la fila, l'esdeveniment es queda sense la seva hora
+    removeItem(section, index);
   }
   const [saving, setSaving] = useState(false);
   const [savedSection, setSavedSection] = useState<Section | null>(null);
@@ -116,7 +128,7 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
   // Camps fets / camps a omplir de cada secció: el mateix criteri que la barra
   // de dalt de la fitxa (vegeu rsSectionChecks). "Adreça" i la fase "Concert"
   // són camps compartits amb Informació general: es compten en directe.
-  const sectionStats = (section: Section) => rsSectionStats(rsf, section, { address, exactTime });
+  const sectionStats = (section: Section) => rsSectionStats(rsf, section, live);
   const [openSections, setOpenSections] = useState<Record<Section, boolean>>(() => {
     // La primera secció incompleta, oberta; la resta, plegades.
     const order: Section[] = ["lloc", "contacts", "schedule", "hospitalitat", "tecnic"];
@@ -159,7 +171,8 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
     updateSection("hospitalitat", (arr) => arr.map((x, xi) => xi === i ? { ...x, ...patch } : x));
   }
 
-  useEffect(() => {
+  // Abans de pintar, i no després: qui desa la resta del formulari ho ha de saber a l'instant.
+  useIsomorphicLayoutEffect(() => {
     if (rsf === lastSaved.current) return;
     lastSaved.current = rsf;
     if (onTouched) { onTouched(); return; }
@@ -187,7 +200,7 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
   useEffect(() => { onPercentChange?.(percent); }, [percent, onPercentChange]);
   // El pare en fa servir una còpia (per exemple per a la barra de progrés
   // del bànner) que, sense això, només s'actualitzava en refer la pàgina.
-  useEffect(() => { onRouteSheetChange?.(rsf); }, [rsf, onRouteSheetChange]);
+  useIsomorphicLayoutEffect(() => { onRouteSheetChange?.(rsf); }, [rsf, onRouteSheetChange]);
 
   const fieldRowCtx = {
     venue, onVenueCityChange, address, onAddressChange, vehicles, actuacioField,
@@ -229,16 +242,20 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
   // ---- Schedule ----
   const phaseRow = (i: number, drag: PhaseDrag) => (
     <PhaseRow
-      key={i} item={rsf.schedule[i]} drag={drag} exactTime={exactTime} onExactTimeChange={onExactTimeChange} showNotes={form}
-      onChange={(patch) => updateSection("schedule", (arr) => arr.map((x, xi) => xi === i ? { ...x, ...patch } : x))}
+      key={i} item={rsf.schedule[i]} drag={drag} start={i === mainAt ? mainStart(rsf.schedule[i], hour) : rsf.schedule[i].start || ""} suggest={exactTime || time} showNotes={form}
+      onChange={(patch) => {
+        const next = patchPhase(rsf.schedule, i, patch, hour);
+        updateSection("schedule", () => next.schedule);
+        if (next.exactTime !== undefined) onExactTimeChange(next.exactTime);
+      }}
       onRemove={() => confirmRemove("schedule", i)}
     />
   );
 
   // ---- Hospitalitat ----
   const mealCtx: MealContext = {
-    schedule: rsf.schedule, onTime: (meal, time) => updateSection("schedule", (arr) => withMealTime(arr, meal, time, exactTime)),
-    onMeals: (before, after) => updateSection("schedule", (arr) => withMealPhases(arr, before, after, exactTime)),
+    schedule: rsf.schedule, onTime: (meal, at) => updateSection("schedule", (arr) => withMealTime(arr, meal, at, exactTime || time)),
+    onMeals: (before, after) => updateSection("schedule", (arr) => withMealPhases(arr, before, after, exactTime || time)),
     // Si els horaris diuen quan s'arriba, mana aquella hora.
     arrival: !rsf.schedule.some((p) => normalize(p.phase || "").trim() === "arribada" && isTime(p.start)),
     addressSearchAction: searchVenuesAction, mapsLinkAction: addressFromMapsLinkAction,
@@ -285,7 +302,8 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
             {form && <span className="rs-col-label">Comentaris</span>}
             <span></span>
           </div>
-          <PhaseList schedule={rsf.schedule} exactTime={exactTime} onMove={(from, to) => reorder("schedule", from, to)} onSettle={(next) => updateSection("schedule", () => next)} row={phaseRow} />
+          <PhaseList schedule={rsf.schedule} exactTime={exactTime || time} onMove={(from, to) => reorder("schedule", from, to)} onSettle={(next) => updateSection("schedule", () => next)} row={phaseRow} />
+          <ShownHour schedule={rsf.schedule} hour={hour} />
         </>
       ) },
     { key: "hospitalitat", title: "Hospitalitat", stats: sectionStats("hospitalitat"), addLabel: "Afegeix camp",
@@ -316,7 +334,7 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
       message={(pendingRemove.section === "lloc" && llocPack(rsf.lloc).inside.has(pendingRemove.index) ? "S'esborrarà el que hi ha escrit, també el número de vehicles." : "S'esborrarà el que hi ha escrit.") + " La resta del full de ruta i l'esdeveniment es queden com estan."}
       confirmLabel={`Eliminar ${removing.short}`}
       onCancel={() => setPendingRemove(null)}
-      onConfirm={() => { removeItem(pendingRemove.section, pendingRemove.index); setPendingRemove(null); }}
+      onConfirm={() => { dropItem(pendingRemove.section, pendingRemove.index); setPendingRemove(null); }}
     />
   );
 
@@ -333,8 +351,8 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
       return (
         <ParamList
           items={shown.map((i) => ({ label: all[i].label || "", locked: locked(all[i].label || ""), note: pack?.inside.has(i) ? "Amb el número de vehicles" : undefined,
-            ...(key === "lloc" ? { icon: llocIcon(rsf.lloc[i]), gig: isActuacioItem(rsf.lloc[i]) } : {}) }))}
-          onIcon={(i, icon) => updateSection("lloc", (arr) => arr.map((x, xi) => (xi === shown[i] ? { ...x, icon } : x)))}
+            ...(key === "lloc" ? { icon: llocIcon(rsf.lloc[i]), color: llocColor(rsf.lloc[i]), gig: isActuacioItem(rsf.lloc[i]) } : {}) }))}
+          onLook={(i, look) => updateSection("lloc", (arr) => arr.map((x, xi) => (xi === shown[i] ? { ...x, ...look } : x)))}
           onLabel={(i, v) => updateSection(key, (arr) => (arr as { label: string }[]).map((x, xi) => xi !== shown[i] ? x : key === "lloc" ? renameLloc(x as RouteSheet["lloc"][number], v) : { ...x, label: v }) as never)}
           onMove={(from, to) => reorder(key, shown[from], shown[to])}
           onRemove={(i) => confirmRemove(key, shown[i])}
@@ -344,7 +362,7 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
     // En tancar el llapis, els camps nous que s'han quedat sense nom ni res
     // escrit no es guarden.
     const closeParams = (key: "lloc" | "hospitalitat" | "tecnic") => {
-      const blank = (it: unknown) => !((it as { label?: string }).label || "").trim() && !rsItemHasContent(key, it, { address, exactTime });
+      const blank = (it: unknown) => !((it as { label?: string }).label || "").trim() && !rsItemHasContent(key, it, live);
       if ((rsf[key] as unknown[]).some(blank)) updateSection(key, (arr) => (arr as unknown[]).filter((it) => !blank(it)) as never);
       setEditing((e) => ({ ...e, [key]: false }));
     };

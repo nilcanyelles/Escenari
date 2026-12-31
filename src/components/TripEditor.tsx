@@ -10,7 +10,7 @@ import PlaceInputs from "@/components/PlaceInputs";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import PlaceDot, { type PlaceIcon } from "@/components/PlaceDot";
 import EventHead, { EventPills } from "@/components/EventHead";
-import { llocKind } from "@/lib/route-sheet";
+import { llocKind, type LlocColor } from "@/lib/route-sheet";
 import { deleteTripAction, discardTicketsAction, saveTripAction } from "@/app/(app)/rutes/actions";
 import { theEvent } from "@/lib/event-kind";
 import { showSoon } from "@/components/Soon";
@@ -88,10 +88,10 @@ function PlaceField({ label, concertId, not, place, data, date, linkEvents, gigO
   // Cadascun amb la icona del mapa. L'actuació del full de ruta és el mateix
   // lloc que el de l'esdeveniment: només hi surt un cop.
   const lead = !concert || !own ? [] : [
-    { key: "own", label: own.name, sub: own.address || undefined, icon: <PlaceDot icon={concert.gig?.icon || "gig"} gig />, pick: () => onChange(concertId, concertPlace(concert)) },
+    { key: "own", label: own.name, sub: own.address || undefined, icon: <PlaceDot icon={concert.gig?.icon || "gig"} gig color={concert.gig?.color} />, pick: () => onChange(concertId, concertPlace(concert)) },
     ...(concert.spots || []).filter((s) => !(lloc && concert.hotel && s.address === concert.hotel.address) && llocKind(s.name) !== "actuacio").map((s, i) => ({
-      key: "spot" + i, label: s.name, sub: s.address || undefined, icon: <PlaceDot icon={spotIcon(s, concert)} />,
-      pick: () => onChange(concertId, { ...s, icon: undefined, custom: true } as TripPlace),
+      key: "spot" + i, label: s.name, sub: s.address || undefined, icon: <PlaceDot icon={spotIcon(s, concert)} color={s.color} />,
+      pick: () => onChange(concertId, { ...s, icon: undefined, color: undefined, custom: true } as TripPlace),
     })),
   ];
   return (
@@ -1097,9 +1097,9 @@ export default function TripEditor({ data, initial: saved, propose, onClose, onS
     const c = ends.toConcert;
     if (!c) return null;
     const at = concertPlace(c).address;
-    const spots: { id: string; name: string; address: string; icon: PlaceIcon }[] = [
-      { id: GIG_SPOT, name: c.gig?.name || "Actuació", address: at, icon: c.gig?.icon || "gig" },
-      ...(c.lloc || []).map((s) => ({ id: s.id, name: s.name, address: s.address, icon: (s.icon || (s.parking ? "parking" : llocKind(s.name) === "descarrega" ? "load" : "dot")) as PlaceIcon })),
+    const spots: { id: string; name: string; address: string; icon: PlaceIcon; color?: LlocColor }[] = [
+      { id: GIG_SPOT, name: c.gig?.name || "Actuació", address: at, icon: c.gig?.icon || "gig", color: c.gig?.color },
+      ...(c.lloc || []).map((s) => ({ id: s.id, name: s.name, address: s.address, color: s.color, icon: (s.icon || (s.parking ? "parking" : llocKind(s.name) === "descarrega" ? "load" : "dot")) as PlaceIcon })),
     ];
     // Els viatges d'abans porten l'adreça copiada: es marca el lloc que la té.
     const cur = x.toSpot ? x.toSpot : x.to ? "" : !t.to.custom ? GIG_SPOT : spots.find((s) => s.address && s.address === t.to.address)?.id || "";
@@ -1111,7 +1111,7 @@ export default function TripEditor({ data, initial: saved, propose, onClose, onS
         {gone && !p.other && <div className="te-late just" role="status"><Icon name="alert" /><span>El lloc on anava s&apos;ha tret del full de ruta. Tria&apos;n un altre.</span></div>}
         {spots.map((s) => (
           <button key={s.id} type="button" className="te-opt" aria-pressed={!other && cur === s.id} onClick={() => { go({ toSpot: s.id, to: undefined }); setPanel({ ...p, other: false }); }}>
-            <span className="te-car-ic"><PlaceDot icon={s.icon} gig={s.id === GIG_SPOT} /></span>
+            <span className="te-car-ic"><PlaceDot icon={s.icon} gig={s.id === GIG_SPOT} color={s.color} /></span>
             <span><b>{s.name}</b><small className={s.address ? undefined : "te-warn"}>{s.address || "Falta l'adreça"}</small></span>
           </button>
         ))}
@@ -1437,7 +1437,7 @@ export default function TripEditor({ data, initial: saved, propose, onClose, onS
         <div className="te-poster">
           {posterGig ? (
             <EventHead city={posterGig.city} venue={posterGig.venue} kind={posterGig.kind} bandName={data.bandName} date={posterGig.date}
-              sub={[posterGig.title, posterGig.exactTime || (posterGig.time ? formatConcertTime(posterGig.time) : "")].filter(Boolean).join(" · ")}>
+              sub={[posterGig.title, posterGig.hour || (posterGig.time ? formatConcertTime(posterGig.time) : "")].filter(Boolean).join(" · ")}>
               <EventPills kind={posterGig.kind} status={posterGig.status} />{hours}
             </EventHead>
           ) : (

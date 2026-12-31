@@ -3,7 +3,7 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { createPortal } from "react-dom";
 import Icon from "@/components/Icon";
-import PlaceDot, { PIN_ICONS } from "@/components/PlaceDot";
+import PlaceDot, { PIN_ICONS, PIN_TEXT } from "@/components/PlaceDot";
 import type { ExpressionSpecification, FilterSpecification, Map as LiveMap, LngLat } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import TripSketch, { shortPlace } from "@/components/TripSketch";
@@ -12,6 +12,7 @@ import { DARK_MAP, LIGHT_MAP } from "@/lib/map-style";
 import { mapsHrefFor, NAV_APP_OPTIONS, readNavAppCookie } from "@/lib/nav-app";
 import { arrivalPoint, hasOwnGoal, isReturn, meetingPoint, placeLabel, type Trip, type TripConcert } from "@/lib/trips";
 import type { MapSpot, TripLine } from "@/lib/trips-data";
+import { LLOC_COLORS, type LlocColor } from "@/lib/route-sheet";
 
 // Camí de cada vehicle i els llocs on comença i acaba. Un lloc comú a uns
 // quants vehicles només hi surt un cop, i el de l'esdeveniment mana. Si se sap
@@ -19,7 +20,7 @@ import type { MapSpot, TripLine } from "@/lib/trips-data";
 // acaba al pàrquing hi acaba, i l'actuació surt a part, al seu lloc. Un final
 // que és un dels llocs del full de ruta (extras) surt com aquell lloc.
 function tripGeo(lines: TripLine[], trips: Trip[], concerts: TripConcert[], spot?: MapSpot | null, extras: MapSpot[] = []) {
-  const pins = new Map<string, { at: [number, number]; label: string; gig: boolean; icon?: string; extra?: boolean; stop?: boolean }>();
+  const pins = new Map<string, { at: [number, number]; label: string; gig: boolean; icon?: string; color?: LlocColor; extra?: boolean; stop?: boolean }>();
   const keyOf = (lon: number, lat: number) => lat.toFixed(3) + "," + lon.toFixed(3);
   const spotKey = spot ? keyOf(spot.at[0], spot.at[1]) : "";
   const taken = new Set(extras.map((e) => keyOf(e.at[0], e.at[1])));
@@ -57,7 +58,7 @@ function tripGeo(lines: TripLine[], trips: Trip[], concerts: TripConcert[], spot
   if (gigs.length === 1) {
     const ids = new Set(lines.flatMap((l) => { const t = trips.find((v) => v.id === l.tripId); return [t?.fromConcertId, t?.toConcertId].filter(Boolean); }));
     const own = ids.size === 1 ? concerts.find((c) => ids.has(c.id))?.gig : undefined;
-    Object.assign(gigs[0], { label: spot?.label || own?.name || "Actuació", icon: spot?.icon || (own && own.icon !== "dot" ? own.icon : "gig") });
+    Object.assign(gigs[0], { label: spot?.label || own?.name || "Actuació", icon: spot?.icon || (own && own.icon !== "dot" ? own.icon : "gig"), color: spot ? spot.color : own?.color });
   }
   const lons = lines.flatMap((l) => l.line.map((p) => p[0])), mid = (Math.min(...lons) + Math.max(...lons)) / 2;
   // Cada viatge, d'un color: l'anada en lila, la tornada en groc i els altres
@@ -78,11 +79,12 @@ function tripGeo(lines: TripLine[], trips: Trip[], concerts: TripConcert[], spot
   return {
     labels: [...pins.values()].map((p) => p.label),
     roads: { type: "FeatureCollection" as const, features: lines.map((l) => ({ type: "Feature" as const, properties: { road: l.road, ...look(l.tripId) }, geometry: { type: "LineString" as const, coordinates: l.line } })) },
-    places: { type: "FeatureCollection" as const, features: [...pins.values()].map((p) => ({ type: "Feature" as const, properties: { label: p.label, gig: p.gig, east: p.at[0] > mid, ...(p.icon ? { icon: p.icon } : {}), ...(p.extra ? { extra: true } : {}), ...(p.stop ? { stop: true } : {}) }, geometry: { type: "Point" as const, coordinates: p.at } })) },
+    places: { type: "FeatureCollection" as const, features: [...pins.values()].map((p) => ({ type: "Feature" as const, properties: { label: p.label, gig: p.gig, east: p.at[0] > mid, ...(p.icon ? { icon: p.icon } : {}), ...tint(p.color), ...(p.extra ? { extra: true } : {}), ...(p.stop ? { stop: true } : {}) }, geometry: { type: "Point" as const, coordinates: p.at } })) },
   };
 }
 
 const OUT_COLOR = "#b3a1ff", BACK_COLOR = "#f2c94c"; // la primera anada i la primera tornada
+const tint = (c?: LlocColor) => (c ? { color: LLOC_COLORS[c].hex } : {}); // el color triat per a un lloc
 const GIG_LILAC = "#a490ff"; // oklch(0.72 0.16 290), el color dels bolos
 
 const onPhone = () => window.matchMedia("(max-width: 640px)").matches;
@@ -93,10 +95,10 @@ function pinIcon(name: keyof typeof PIN_ICONS): ImageData {
   const c = document.createElement("canvas"); c.width = c.height = 48;
   const g = c.getContext("2d")!;
   g.scale(2, 2);
-  if (name === "parking") {
-    // El pàrquing, una P com la dels senyals.
-    g.fillStyle = PIN_INK; g.font = "800 19px system-ui, -apple-system, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
-    g.fillText("P", 12, 13);
+  if (PIN_TEXT[name]) {
+    // El pàrquing, una P com la dels senyals; els lavabos, WC.
+    g.fillStyle = PIN_INK; g.font = "800 " + (name === "wc" ? 13 : 19) + "px system-ui, -apple-system, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText(PIN_TEXT[name]!, 12, 13);
   } else if (name === "meet") {
     // El punt de trobada: només fletxes blanques que hi apunten, sense cercle,
     // amb una vora fosca perquè es vegin sobre qualsevol part del mapa.
@@ -149,13 +151,13 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
   const geo = tripGeo(lines, trips, concerts, spot, extras);
   if (!lines.length && spot) {
     geo.labels = [spot.label];
-    geo.places.features = [{ type: "Feature", properties: { label: spot.label, gig: true, east: false, ...(spot.icon ? { icon: spot.icon } : {}) }, geometry: { type: "Point", coordinates: spot.at } }];
+    geo.places.features = [{ type: "Feature", properties: { label: spot.label, gig: true, east: false, ...(spot.icon ? { icon: spot.icon } : {}), ...tint(spot.color) }, geometry: { type: "Point", coordinates: spot.at } }];
   }
   // Els altres llocs del full de ruta, amb el seu nom i un punt d'un altre color.
   const center = spot?.at[0] ?? (geo.places.features[0]?.geometry.coordinates[0] || 0);
   for (const e of extras) {
     geo.labels.push(e.label);
-    geo.places.features.push({ type: "Feature", properties: { label: e.label, gig: false, extra: true, east: e.at[0] > center, ...(e.icon ? { icon: e.icon } : {}) } as never, geometry: { type: "Point", coordinates: e.at } });
+    geo.places.features.push({ type: "Feature", properties: { label: e.label, gig: false, extra: true, east: e.at[0] > center, ...(e.icon ? { icon: e.icon } : {}), ...tint(e.color) } as never, geometry: { type: "Point", coordinates: e.at } });
   }
 
   function goHome(ms: number) {
@@ -312,11 +314,11 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
         // L'actuació, en el lila dels bolos i més gran; els llocs amb icona,
         // prou grans perquè s'hi vegi.
         for (const name of Object.keys(PIN_ICONS) as (keyof typeof PIN_ICONS)[]) m.addImage(name, pinIcon(name), { pixelRatio: 2 });
-        m.addLayer({ id: "pins", type: "circle", source: "places", filter: ["!", ["get", "gig"]] as FilterSpecification, layout: { "circle-sort-key": ["case", ["get", "gig"], 2, ["has", "extra"], 0, 1] }, paint: { "circle-radius": ["case", ["get", "gig"], 12, ["==", ["get", "icon"], "meet"], 0, ["has", "icon"], 10, 5], "circle-color": ["case", ["get", "gig"], GIG_LILAC, ["has", "extra"], "#f0b45c", "#151a24"], "circle-stroke-color": "#fff", "circle-stroke-width": ["case", ["==", ["get", "icon"], "meet"], 0, 2.5] } });
+        m.addLayer({ id: "pins", type: "circle", source: "places", filter: ["!", ["get", "gig"]] as FilterSpecification, layout: { "circle-sort-key": ["case", ["get", "gig"], 2, ["has", "extra"], 0, 1] }, paint: { "circle-radius": ["case", ["get", "gig"], 12, ["==", ["get", "icon"], "meet"], 0, ["has", "icon"], 10, 5], "circle-color": ["case", ["has", "color"], ["get", "color"], ["get", "gig"], GIG_LILAC, ["has", "extra"], "#f0b45c", "#151a24"], "circle-stroke-color": "#fff", "circle-stroke-width": ["case", ["==", ["get", "icon"], "meet"], 0, 2.5] } });
         m.addLayer({ id: "pin-icons", type: "symbol", source: "places", filter: ["all", ["has", "icon"], ["!", ["get", "gig"]]] as FilterSpecification, layout: { "icon-image": ["get", "icon"], "icon-size": ["case", ["get", "gig"], 0.66, ["==", ["get", "icon"], "meet"], 0.8, 0.56], "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-sort-key": ["case", ["get", "gig"], 2, 1] } });
         // L'actuació, en capes a sobre de les altres: amb el mapa allunyat, si els
         // punts es tapen, mana ella; en apropar-s'hi, es veuen tots.
-        m.addLayer({ id: "pins-gig", type: "circle", source: "places", filter: ["get", "gig"] as FilterSpecification, layout: { "circle-sort-key": ["case", ["get", "gig"], 2, ["has", "extra"], 0, 1] }, paint: { "circle-radius": ["case", ["get", "gig"], 12, ["==", ["get", "icon"], "meet"], 0, ["has", "icon"], 10, 5], "circle-color": ["case", ["get", "gig"], GIG_LILAC, ["has", "extra"], "#f0b45c", "#151a24"], "circle-stroke-color": "#fff", "circle-stroke-width": ["case", ["==", ["get", "icon"], "meet"], 0, 2.5] } });
+        m.addLayer({ id: "pins-gig", type: "circle", source: "places", filter: ["get", "gig"] as FilterSpecification, layout: { "circle-sort-key": ["case", ["get", "gig"], 2, ["has", "extra"], 0, 1] }, paint: { "circle-radius": ["case", ["get", "gig"], 12, ["==", ["get", "icon"], "meet"], 0, ["has", "icon"], 10, 5], "circle-color": ["case", ["has", "color"], ["get", "color"], ["get", "gig"], GIG_LILAC, ["has", "extra"], "#f0b45c", "#151a24"], "circle-stroke-color": "#fff", "circle-stroke-width": ["case", ["==", ["get", "icon"], "meet"], 0, 2.5] } });
         m.addLayer({ id: "pin-icons-gig", type: "symbol", source: "places", filter: ["all", ["has", "icon"], ["get", "gig"]] as FilterSpecification, layout: { "icon-image": ["get", "icon"], "icon-size": ["case", ["get", "gig"], 0.66, ["==", ["get", "icon"], "meet"], 0.8, 0.56], "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-sort-key": ["case", ["get", "gig"], 2, 1] } });
         // L'última capa és la que té preferència: els noms del fons li fan lloc.
         m.addLayer({
@@ -422,7 +424,7 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
               <li key={p.label + i}>
                 <button type="button" className={"trip-map-place" + (on ? " on" : "")} aria-pressed={on} title={on ? "Torna a veure tota la ruta" : "Apropa el mapa a aquest lloc"}
                   onClick={() => (on ? goHome(HOME_MS) : goTo(i, p.at))}>
-                  {p.kind === "stop" ? <span className="trip-map-place-dot small stop" aria-hidden="true"><span /></span> : <PlaceDot icon={p.kind === "meet" ? "meet" : p.icon} gig={!!p.gig} />}
+                  {p.kind === "stop" ? <span className="trip-map-place-dot small stop" aria-hidden="true"><span /></span> : <PlaceDot icon={p.kind === "meet" ? "meet" : p.icon} gig={!!p.gig} color={p.color} />}
                   <span className="trip-map-place-name">{p.label}</span>
                 </button>
               </li>

@@ -44,7 +44,7 @@ export function GoTo({ place }: { place: Pick<EventPlace, "label" | "name" | "hr
 export function PlaceRow({ place: p, on = false, onShow }: { place: EventPlace; on?: boolean; onShow?: () => void }) {
   // Si del lloc només se'n sap el poble, l'adreça diu més.
   const where = p.name && !p.address.toLowerCase().includes(p.name.toLowerCase()) ? p.name : p.address || p.name;
-  const text = <><PlaceDot icon={p.icon} gig={p.id === "actuacio"} /><span className="t"><b>{p.label}</b>{where && <small>{where}</small>}</span></>;
+  const text = <><PlaceDot icon={p.icon} gig={p.id === "actuacio"} color={p.color} /><span className="t"><b>{p.label}</b>{where && <small>{where}</small>}</span></>;
   return (
     <div className={"es-row" + (on ? " on" : "")}>
       {onShow ? <button type="button" className="es-spot" aria-pressed={on} title={on ? "Torna a veure tot el mapa" : "Mostra-ho al mapa"} onClick={onShow}>{text}</button> : <div className="es-spot">{text}</div>}

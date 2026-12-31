@@ -4,7 +4,7 @@ import Icon from "@/components/Icon";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Vehicle, Contact } from "@/lib/types";
-import { RS_SECTION_ICONS, llocIcon, llocKind, isActuacioItem, isParkingItem, isPlaceItem, isVehicleCount as isCountItem, packLloc, rsBlankItem, type RouteSheet, type LlocItem, type TecnicItem, type HospitalitatItem, type ScheduleItem } from "@/lib/route-sheet";
+import { RS_SECTION_ICONS, llocColor, llocIcon, llocKind, isActuacioItem, isParkingItem, isPlaceItem, isVehicleCount as isCountItem, packLloc, rsBlankItem, type RouteSheet, type LlocItem, type TecnicItem, type HospitalitatItem, type ScheduleItem } from "@/lib/route-sheet";
 import ContactAutocomplete from "@/components/ContactAutocomplete";
 import ContactField, { useContactForm } from "@/components/ContactField";
 import { mapsLinkIn } from "@/lib/maps-url";
@@ -13,13 +13,15 @@ import { useMapsLink, type ReadMapsLink } from "@/components/useMapsLink";
 import type { LinkPlace } from "@/lib/maps-link";
 import { FieldButton, SpanPicker, TimeField } from "@/components/WheelPicker";
 import usePhone from "@/components/usePhone";
-import { endFor, isConcertPhase, laterEnd } from "@/lib/phase-times";
+import { endFor, laterEnd } from "@/lib/phase-times";
 import NumberField from "@/components/NumberField";
 import { dietesIndex, servedMeals, settleMeals, withMealPhases } from "@/lib/meals";
 import FoldCard from "@/components/FoldCard";
 import PlaceDot from "@/components/PlaceDot";
 import { GripIcon } from "@/components/ParamList";
 import { useReorder } from "@/components/useReorder";
+import { shownHour, type HourOf } from "@/lib/event-hour";
+import { formatConcertTimePhrase } from "@/lib/format";
 
 export type RsSection = "lloc" | "contacts" | "schedule" | "hospitalitat" | "tecnic";
 export type RsDragInfo = { section: RsSection; index: number };
@@ -763,7 +765,7 @@ export function FieldRow({ section, item, ctx, onChange, onRemove, dragProps, ve
           onChange={(e) => onChange({ value: e.target.value })} />
       );
   // A l'esquerra de l'adreça, la mateixa icona que al mapa.
-  const value = section === "lloc" && !isVehicleCount ? <div className="rs-with-icon"><span className="rs-lloc-icon"><PlaceDot icon={llocIcon(lloc)} gig={isAdreça} /></span>{control}</div> : control;
+  const value = section === "lloc" && !isVehicleCount ? <div className="rs-with-icon"><span className="rs-lloc-icon"><PlaceDot icon={llocIcon(lloc)} gig={isAdreça} color={llocColor(lloc)} /></span>{control}</div> : control;
   if (fixed) {
     const label = (item.label || "").trim();
     const half = section === "tecnic" && ["mesures escenari", "tarimes"].includes(label.toLowerCase());
@@ -915,32 +917,26 @@ export function PhaseList({ schedule, exactTime, onMove, onSettle, row }: {
 }
 export type PhaseDrag = { grip: React.ButtonHTMLAttributes<HTMLButtonElement>; lifted: boolean; style?: React.CSSProperties };
 
-// Una fila d'Horaris — la fase "Concert" es lliga a l'hora exacta
-// d'Informació general (exactTime/onExactTimeChange), mai un valor propi.
-export function PhaseRow({ item, exactTime, onExactTimeChange, onChange, onRemove, drag, showNotes = false, canHighlight = true }: {
-  item: { phase: string; start: string; end: string; highlight?: boolean; notes?: string };
+// Una fila d'Horaris. L'hora de la de l'esdeveniment no és a la fila: "start" ja
+// ve calculada, i qui rep el canvi la desa on toca (vegeu patchPhase).
+export function PhaseRow({ item, start, suggest, onChange, onRemove, drag, showNotes = false, canHighlight = true }: {
+  item: ScheduleItem;
+  start: string;
+  suggest?: string; // l'hora que es proposa si encara no en té cap
   showNotes?: boolean; // columna de Comentaris (fitxa del bolo; només a l'escriptori)
   canHighlight?: boolean; // ressaltar una fase és cosa del grup, no del promotor
-  exactTime: string;
-  onExactTimeChange: (v: string) => void;
-  onChange: (patch: Partial<{ phase: string; start: string; end: string; highlight: boolean; notes: string }>) => void;
+  onChange: (patch: Partial<ScheduleItem>) => void;
   onRemove?: () => void;
   drag: PhaseDrag;
 }) {
   const hl = canHighlight && !!item.highlight;
-  const concert = isConcertPhase(item);
   return (
     <div className={"rs-phase-row" + (hl ? " hl" : "") + (showNotes ? " with-notes" : "") + (drag.lifted ? " lifted" : "")} style={drag.style}>
       <div className="rs-param-box">
         <button type="button" className="rs-param-grip" {...drag.grip}><GripIcon /></button>
         <input className={"field-input" + (hl ? " rs-phase-hl" : "")} type="text" placeholder="Fase" value={item.phase} onChange={(e) => onChange({ phase: e.target.value })} />
       </div>
-      <PhaseTimes phase={item.phase || ""} start={(concert ? exactTime : item.start) || ""} end={item.end || ""} suggest={item.end || exactTime}
-        onTimes={(t) => {
-          if (concert && t.start !== undefined) onExactTimeChange(t.start);
-          const own = concert ? { end: t.end } : t;
-          if (own.end !== undefined || !concert) onChange(own as { start?: string; end?: string });
-        }} />
+      <PhaseTimes phase={item.phase || ""} start={start} end={item.end || ""} suggest={item.end || suggest} onTimes={onChange} />
       {showNotes && (
         <input className="field-input rs-phase-notes" type="text" placeholder="Comentaris" aria-label={`Comentaris de ${item.phase || "la fase"}`}
           value={item.notes || ""} onChange={(e) => onChange({ notes: e.target.value })} />
@@ -957,8 +953,19 @@ export function PhaseRow({ item, exactTime, onExactTimeChange, onChange, onRemov
 export function PhaseHighlight({ on, phase, onChange }: { on: boolean; phase: string; onChange: (v: boolean) => void }) {
   return (
     <button type="button" className={"rs-mini-btn rs-phase-hl-btn" + (on ? " on" : "")} aria-pressed={on}
-      title="Ressaltar fase"
-      aria-label={`Ressalta ${phase || "aquesta fase"}`} onClick={() => onChange(!on)}><Icon name="exclamation" size={16} /></button>
+      title="Ressalta-la: la primera ressaltada és l'hora que es veu de l'esdeveniment"
+      aria-label={`Ressalta ${phase || "aquesta fase"}. La primera ressaltada és l'hora que es veu de l'esdeveniment`} onClick={() => onChange(!on)}><Icon name="exclamation" size={16} /></button>
+  );
+}
+
+// Quina hora se'n veurà a tot arreu, a sota dels horaris.
+export function ShownHour({ schedule, hour }: { schedule: ScheduleItem[]; hour: HourOf }) {
+  const shown = shownHour({ ...hour, routeSheet: { schedule } }), lit = schedule.some((p) => p.highlight && (p.phase || "").trim());
+  return (
+    <p className="rs-shown-hour">
+      <Icon name="exclamation" size={14} />
+      <span>{shown ? <>L&apos;esdeveniment surt a les <b>{shown}</b></> : <>L&apos;esdeveniment surt <b>{formatConcertTimePhrase(hour.time || "") || "sense hora"}</b></>}{lit && shown ? ": la primera ressaltada" : ". Ressalta una fase per triar-ne l'hora"}</span>
+    </p>
   );
 }
 

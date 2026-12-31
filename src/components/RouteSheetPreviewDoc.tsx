@@ -5,11 +5,12 @@ import type { Concert } from "@/lib/types";
 import { dietesIndex, shownMeals } from "@/lib/meals";
 import {
   type RouteSheet, type LlocItem, type ContactItem, type HospitalitatItem, type TecnicItem,
-  normalizeRouteSheet, rsIsComplete, withLiveAddress, withLiveConcertStart, formatPhoneDisplay, rsFormatDuration, RS_SECTION_ICONS, RS_LLOC_ICONS, llocKind, isActuacioItem, venuePointOf, isParkingItem, isVehicleCount, parkingInfo,
+  normalizeRouteSheet, rsIsComplete, withLiveAddress, formatPhoneDisplay, rsFormatDuration, RS_SECTION_ICONS, RS_LLOC_ICONS, llocKind, isActuacioItem, venuePointOf, isParkingItem, isVehicleCount, parkingInfo,
 } from "@/lib/route-sheet";
 import { capitalize, formatDateFull } from "@/lib/format";
 import { getAgencyNameAction } from "@/app/(app)/concerts/actions";
 import { mapsHrefFor, readNavAppCookie, type MapPoint, type NavApp } from "@/lib/nav-app";
+import { liveSchedule } from "@/lib/event-hour";
 
 const RS_LABEL_COLOR = "oklch(0.15 0.01 258)";
 const RS_VALUE_COLOR = "oklch(0.42 0.01 258)";
@@ -253,7 +254,7 @@ export default function RouteSheetPreviewDoc({ concert }: { concert: Concert }) 
   )))]);
   const tecLines = rs.tecnic.map((f, i) => <TecnicLine key={i} it={f} />);
 
-  const phases = withLiveConcertStart(rs.schedule, concert.exactTime).filter((ph) => ph.phase && (ph.start || ph.end));
+  const phases = liveSchedule(rs.schedule, concert).filter((ph) => ph.phase && (ph.start || ph.end));
   const phaseNotes = phases.some((ph) => (ph.notes || "").trim());
 
   const cityLen = (concert.city || "").length;

@@ -1,6 +1,8 @@
 import type { Concert } from "./types";
 import { mapsHrefFor } from "./nav-app";
+import { mainPhaseIndex, mainStart, withMainStart, writtenHour, type HourOf } from "./event-hour";
 import { cleanMeals, dietesIndex, type MealPlace } from "./meals";
+import { isConcertPhase } from "./phase-times";
 import { normalize } from "./text";
 
 export const RS_SECTION_ICONS: Record<string, string> = {
@@ -49,15 +51,31 @@ export type LlocItem = {
   parking?: boolean;
   // La icona triada per al grup o el bolo; sense, la que toca pel tipus de lloc (vegeu llocIcon).
   icon?: LlocIcon;
+  // El color del punt al mapa; sense, lila a l'actuació i groc a la resta.
+  color?: LlocColor;
 };
 // Les icones que pot tenir un lloc, amb el nom de cadascuna.
 export const LLOC_ICONS = {
-  gig: "Actuació", load: "Descàrrega", parking: "Pàrquing", door: "Accés", hanger: "Camerino", music: "Escenari", flag: "Punt de trobada", bus: "Autocar",
+  gig: "Actuació", load: "Descàrrega", parking: "Pàrquing", door: "Accés", hanger: "Camerino", music: "Escenari", flag: "Bandera", bus: "Autocar",
   coffee: "Bar", meal: "Menjar", hotel: "Dormir", ticket: "Taquilla", store: "Magatzem", info: "Informació", star: "Destacat", dot: "Punt",
+  meetup: "Punt de trobada", map: "Mapa", pin: "Xinxeta", van: "Furgoneta", car: "Cotxe", train: "Tren", plane: "Avió", fuel: "Benzinera", charge: "Càrrega elèctrica", wc: "Lavabos", shower: "Dutxa", aid: "Farmaciola", key: "Clau", camera: "Càmera", house: "Casa", beach: "Platja", lift: "Ascensor", stairs: "Escales", shirt: "Marxandatge",
 } as const;
 export type LlocIcon = keyof typeof LLOC_ICONS;
+// Els colors que pot tenir. Clars, perquè la icona fosca de dins s'hi llegeixi i
+// es vegin tant al mapa fosc com, amb la vora blanca, al clar.
+export const LLOC_COLORS = {
+  groc: { name: "Groc", hex: "#f0b45c" },
+  taronja: { name: "Taronja", hex: "#ff8a4c" },
+  vermell: { name: "Vermell", hex: "#ff7070" },
+  rosa: { name: "Rosa", hex: "#ff8fc7" },
+  lila: { name: "Lila", hex: "#a490ff" },
+  blau: { name: "Blau", hex: "#6cb6ff" },
+  turquesa: { name: "Turquesa", hex: "#46d3c4" },
+  verd: { name: "Verd", hex: "#8fd45a" },
+} as const;
+export type LlocColor = keyof typeof LLOC_COLORS;
 export type ContactItem = { role: string; name: string; phone: string; company: string };
-export type ScheduleItem = { phase: string; start: string; end: string; highlight?: boolean; notes?: string; auto?: "placed" | "moved" }; // highlight: ressaltada, surt en negreta; notes: comentaris de la fase; auto: creada sola per un restaurant i encara sense hora (vegeu withMealPhases)
+export type ScheduleItem = { phase: string; start: string; end: string; highlight?: boolean; notes?: string; auto?: "placed" | "moved"; main?: boolean }; // main: la de l'esdeveniment, que en porta l'hora (vegeu event-hour.ts); highlight: ressaltada, surt en negreta; notes: comentaris de la fase; auto: creada sola per un restaurant i encara sense hora (vegeu withMealPhases)
 export type HospitalitatItem = {
   label: string; value: string; included?: boolean;
   // location: l'adreça; lat/lon, si s'ha triat del cercador o d'un enllaç.
@@ -125,7 +143,7 @@ export function defaultRouteSheet(c: { venue?: string; time?: string }, bandDefa
       { phase: "Arribada", start: "", end: "" },
       { phase: "Muntatge", start: "", end: "" },
       { phase: "Proves de so", start: "", end: "" },
-      { phase: "Concert", start: c.time || "", end: "" },
+      { phase: "Concert", start: writtenHour(c.time), end: "" },
     ],
     // "included" es queda sense definir (ni sí ni no) fins que es cliqui
     // explícitament un dels dos botons (tick/creu) — no ha d'aparèixer cap
@@ -148,9 +166,7 @@ export function defaultRouteSheet(c: { venue?: string; time?: string }, bandDefa
     if (bandDefault.lloc && bandDefault.lloc.length) base.lloc = JSON.parse(JSON.stringify(bandDefault.lloc));
     if (bandDefault.contacts && bandDefault.contacts.length) base.contacts = JSON.parse(JSON.stringify(bandDefault.contacts));
     if (bandDefault.schedule && bandDefault.schedule.length) {
-      base.schedule = (JSON.parse(JSON.stringify(bandDefault.schedule)) as ScheduleItem[]).map((ph) =>
-        ph.phase && ph.phase.trim().toLowerCase() === "concert" ? { ...ph, start: c.time || ph.start } : ph
-      );
+      base.schedule = (JSON.parse(JSON.stringify(bandDefault.schedule)) as ScheduleItem[]).map((ph) => (isConcertPhase(ph) ? { ...ph, start: writtenHour(c.time) } : ph));
     }
     if (bandDefault.hospitalitat && bandDefault.hospitalitat.length) base.hospitalitat = JSON.parse(JSON.stringify(bandDefault.hospitalitat));
     if (bandDefault.tecnic && bandDefault.tecnic.length) base.tecnic = JSON.parse(JSON.stringify(bandDefault.tecnic));
@@ -170,13 +186,14 @@ export function stripSectionForDefault<K extends keyof RouteSheet>(section: K, i
       ...(it.actuacio && llocKind(it.label) !== "actuacio" ? { actuacio: true } : {}),
       ...(it.parking && llocKind(it.label) !== "parking" ? { parking: true } : {}),
       ...(llocIcon(it) !== llocIcon({ ...it, icon: undefined }) ? { icon: llocIcon(it) } : {}),
+      ...(llocColor(it) ? { color: llocColor(it) } : {}),
     })) as RouteSheet[K];
   }
   if (section === "contacts") {
     return (items as ContactItem[]).map((it) => ({ role: it.role, name: "", phone: "", company: "" })) as RouteSheet[K];
   }
   if (section === "schedule") {
-    return (items as ScheduleItem[]).filter((it) => (it.phase || "").trim()).map((it) => ({ phase: it.phase, start: "", end: "", ...(it.highlight ? { highlight: true } : {}) })) as RouteSheet[K];
+    return (items as ScheduleItem[]).filter((it) => (it.phase || "").trim()).map((it) => ({ phase: it.phase, start: "", end: "", ...(it.highlight ? { highlight: true } : {}), ...(it.main && normalize(it.phase).trim() !== "concert" ? { main: true } : {}) })) as RouteSheet[K];
   }
   if (section === "hospitalitat") {
     return (items as HospitalitatItem[]).map((it) => ({
@@ -316,15 +333,19 @@ export function llocIcon(it: LlocItem): LlocIcon {
   if (it.icon && Object.hasOwn(LLOC_ICONS, it.icon)) return it.icon;
   return isActuacioItem(it) ? "gig" : isParkingItem(it) ? "parking" : llocKind(it.label) === "descarrega" ? "load" : "dot";
 }
+// El color triat, si n'hi ha.
+export function llocColor(it: Pick<LlocItem, "color">): LlocColor | undefined {
+  return it.color && Object.hasOwn(LLOC_COLORS, it.color) ? it.color : undefined;
+}
 // Canviar el nom d'un lloc no el fa canviar de tipus ni d'icona.
 export function renameLloc(it: LlocItem, label: string): LlocItem {
   return { ...it, label, ...(isActuacioItem(it) ? { actuacio: true } : isParkingItem(it) ? { parking: true } : !it.icon && llocIcon(it) !== "dot" ? { icon: llocIcon(it) } : {}) };
 }
 // Com es diu el lloc de l'esdeveniment: el nom que se li ha posat al full de
 // ruta o, si no se li ha canviat, "" (cada pantalla hi posa el seu).
-export function gigSpot(lloc: LlocItem[]): { name: string; icon: LlocIcon } {
-  const it = lloc.find(isActuacioItem), name = (it?.label || "").trim();
-  return { name: llocKind(name) === "actuacio" ? "" : name, icon: it ? llocIcon(it) : "gig" };
+export function gigSpot(lloc: LlocItem[]): { name: string; icon: LlocIcon; color?: LlocColor } {
+  const it = lloc.find(isActuacioItem), name = (it?.label || "").trim(), color = it && llocColor(it);
+  return { name: llocKind(name) === "actuacio" ? "" : name, icon: it ? llocIcon(it) : "gig", ...(color ? { color } : {}) };
 }
 // El Pàrquing i el Número de vehicles són un sol bloc: sempre van junts, i el
 // número no hi és mai sense el pàrquing. Si un bolo antic només té el número, es
@@ -386,15 +407,6 @@ export function llocItemMapsHref(item: LlocItem | undefined, navApp?: string): s
   return text.trim() ? mapsHrefFor(navApp, text) : "";
 }
 
-// La mateixa idea per a l'hora d'inici de la fase "Concert" dels horaris —
-// és el mateix camp que "Hora exacta" d'Informació general (vegeu
-// RouteSheetEditor), mai un valor propi del full de ruta.
-export function withLiveConcertStart(schedule: ScheduleItem[] | undefined, exactTime: string): ScheduleItem[] {
-  return (schedule || []).map((ph) =>
-    ph.phase && ph.phase.trim().toLowerCase() === "concert" ? { ...ph, start: exactTime || ph.start } : ph
-  );
-}
-
 // Què compta per tenir el full de ruta complet, secció per secció. Un sol
 // criteri per a tot arreu: el comptador de cada secció de l'editor (i del
 // formulari compartit), la barra de dalt de la fitxa ("què falta" i el %),
@@ -407,8 +419,10 @@ export function withLiveConcertStart(schedule: ScheduleItem[] | undefined, exact
 //  - Hospitalitat: un detall escrit o el sí/no ja marcat.
 //  - Tècnic: un detall escrit; la Pantalla LED, el sí/no; el Contra rider, aprovat.
 // Una secció sense cap camp (0/0) és completa: no hi ha res a dir.
+// Els camps que no viuen a les files: l'adreça i l'hora de l'esdeveniment.
+export type RsLive = HourOf & { address?: string };
 export type RsCheck = { label: string; done: boolean };
-export function rsSectionChecks(rs: Partial<RouteSheet> | null | undefined, section: keyof RouteSheet, live: { address?: string; exactTime?: string }): RsCheck[] {
+export function rsSectionChecks(rs: Partial<RouteSheet> | null | undefined, section: keyof RouteSheet, live: RsLive): RsCheck[] {
   if (!rs) return [];
   const has = (v: unknown) => v !== undefined && v !== null && String(v).trim() !== "";
   if (section === "lloc") {
@@ -427,7 +441,7 @@ export function rsSectionChecks(rs: Partial<RouteSheet> | null | undefined, sect
     }));
   }
   if (section === "schedule") {
-    return withLiveConcertStart(rs.schedule as ScheduleItem[] | undefined, live.exactTime || "").map((it) => ({
+    return withMainStart(rs.schedule as ScheduleItem[] | undefined, live).map((it) => ({
       label: "Horari: " + (it.phase || "fase"), done: has(it.phase) && (has(it.start) || has(it.end)),
     }));
   }
@@ -444,7 +458,7 @@ export function rsSectionChecks(rs: Partial<RouteSheet> | null | undefined, sect
   return [];
 }
 export const RS_SECTIONS = ["lloc", "contacts", "schedule", "hospitalitat", "tecnic"] as const;
-export function rsSectionStats(rs: Partial<RouteSheet> | null | undefined, section: keyof RouteSheet, live: { address?: string; exactTime?: string }): { filled: number; total: number } {
+export function rsSectionStats(rs: Partial<RouteSheet> | null | undefined, section: keyof RouteSheet, live: RsLive): { filled: number; total: number } {
   const checks = rsSectionChecks(rs, section, live);
   return { filled: checks.filter((x) => x.done).length, total: checks.length };
 }
@@ -454,7 +468,7 @@ export function rsSectionStats(rs: Partial<RouteSheet> | null | undefined, secti
 export function rsCompletionPercent(c: Concert): number {
   const rs = c.routeSheet as RouteSheet | null | undefined;
   if (!rs || !Array.isArray(rs.lloc)) return 0;
-  const all = RS_SECTIONS.flatMap((s) => rsSectionChecks(rs, s, { address: c.address, exactTime: c.exactTime }));
+  const all = RS_SECTIONS.flatMap((s) => rsSectionChecks(rs, s, c));
   if (!all.length) return 100;
   return Math.round((all.filter((x) => x.done).length / all.length) * 100);
 }
@@ -462,7 +476,7 @@ export function rsCompletionPercent(c: Concert): number {
 export function rsIsComplete(c: Concert): boolean {
   const rs = c.routeSheet as RouteSheet | null | undefined;
   if (!rs || !Array.isArray(rs.lloc)) return false; // encara sense full de ruta
-  return RS_SECTIONS.every((s) => rsSectionChecks(rs, s, { address: c.address, exactTime: c.exactTime }).every((x) => x.done));
+  return RS_SECTIONS.every((s) => rsSectionChecks(rs, s, c).every((x) => x.done));
 }
 
 export function formatPhoneDisplay(phone?: string): string {
@@ -485,7 +499,7 @@ export function formatPhoneDisplay(phone?: string): string {
 // valors, telèfons, enllaços, hores, matrícules, interruptors ja marcats...
 // "live" són els camps compartits amb Informació general (l'Adreça i l'hora
 // exacta de la fase "Concert"), que no viuen dins la fila.
-export function rsItemHasContent(section: keyof RouteSheet, item: unknown, live?: { address?: string; exactTime?: string }): boolean {
+export function rsItemHasContent(section: keyof RouteSheet, item: unknown, live?: RsLive): boolean {
   if (!item || typeof item !== "object") return false;
   const it = item as Record<string, unknown>;
   const has = (v: unknown) => v !== undefined && v !== null && String(v).trim() !== "";
@@ -493,7 +507,7 @@ export function rsItemHasContent(section: keyof RouteSheet, item: unknown, live?
   if (section === "lloc") return has(it.value) || has(it.link) || has(it.plates) || has(it.address) || (isActuacioItem(it as unknown as LlocItem) && has(live?.address));
   if (section === "contacts") return has(it.name) || has(it.phone) || has(it.company);
   // Una fase nova neix amb hora: mentre no té nom, no hi ha res escrit.
-  if (section === "schedule") return !label ? has(it.notes) : has(it.end) || (label === "concert" ? has(live?.exactTime) : has(it.start));
+  if (section === "schedule") return !label ? has(it.notes) : has(it.end) || has(mainPhaseIndex([it as unknown as ScheduleItem], { kind: live?.kind }) === 0 ? mainStart(it as { start?: string }, live || {}) : it.start);
   if (section === "hospitalitat") {
     return has(it.value) || it.included !== undefined || has(it.phone) || has(it.location) || has(it.checkIn) || has(it.checkOut)
       || has(it.breakfastTime) || has(it.parkingPlates) || it.parkingAvailable !== undefined || it.breakfastAvailable !== undefined || has(it.arrangedBy)
