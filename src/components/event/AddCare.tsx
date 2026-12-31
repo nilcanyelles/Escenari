@@ -10,7 +10,7 @@ import type { EventCtx } from "@/components/event/EventScreen";
 import { addHospitalityAction, addressFromMapsLinkAction, searchVenuesAction } from "@/app/(app)/concerts/actions";
 import { sheetOf } from "@/lib/event-screen";
 import { hotelRow } from "@/lib/hospitality";
-import { mealTime, newMeal, withMealTime, dietesIndex } from "@/lib/meals";
+import { mealTime, newMeal, withMealPhases, withMealTime, dietesIndex, type MealKind } from "@/lib/meals";
 import type { HospitalitatItem } from "@/lib/route-sheet";
 import { normalize } from "@/lib/text";
 import { isTime } from "@/lib/wheel";
@@ -23,7 +23,7 @@ export default function AddCare({ ctx, what, onClose }: { ctx: EventCtx; what: "
     const rs = sheetOf(c), row = rs.hospitalitat[dietesIndex(rs.hospitalitat)];
     const there = row?.included === true ? (row.meals || []).filter((m) => m.value.trim()) : [];
     const hotel: HospitalitatItem = { label: "Allotjament", value: "", ...hotelRow(rs), included: true };
-    return { rs, used: there.flatMap((m) => (m.meal ? [m.meal] : [])), draft: { meal: newMeal(rs.schedule, there), schedule: rs.schedule, hotel } };
+    return { rs, used: there.flatMap((m) => (m.meal ? [m.meal] : [])), draft: { meal: newMeal(rs.schedule, there), schedule: rs.schedule, timed: undefined as MealKind | undefined, hotel } };
   });
   const [draft, setDraft] = useState(first.draft), { meal, schedule, hotel } = draft;
   const [asking, setAsking] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState("");
@@ -33,7 +33,7 @@ export default function AddCare({ ctx, what, onClose }: { ctx: EventCtx; what: "
     if (busy) return;
     if (!ok) { setAsking(false); setError(isMeal ? "Falta dir on es menja." : "Falta dir on es dorm."); return; }
     setBusy(true); setError("");
-    const r = await addHospitalityAction(c.id, isMeal ? { meal, time: mealTime(schedule, meal.meal) } : { hotel }).catch(() => ({ error: "No s'ha pogut desar. Torna-ho a provar." }));
+    const r = await addHospitalityAction(c.id, isMeal ? { meal, ...(meal.meal && draft.timed === meal.meal ? { time: mealTime(schedule, meal.meal) } : {}) } : { hotel }).catch(() => ({ error: "No s'ha pogut desar. Torna-ho a provar." }));
     setBusy(false); setAsking(false);
     if (r.error) { setError(r.error); return; }
     done(isMeal ? "Restaurant afegit." : "Allotjament afegit.");
@@ -47,8 +47,8 @@ export default function AddCare({ ctx, what, onClose }: { ctx: EventCtx; what: "
     <Sheet alone tall title={isMeal ? "Afegir restaurant" : "Afegir allotjament"} onClose={close}>
       <form className="es-in es-care rs-meal" onSubmit={(e) => { e.preventDefault(); void save(); }}>
         {isMeal ? (
-          <MealFields meal={meal} used={first.used} onChange={(patch) => setDraft((d) => ({ ...d, meal: { ...d.meal, ...patch } }))} ctx={{
-            ...search, schedule, onTime: (k, time) => setDraft((d) => ({ ...d, schedule: withMealTime(d.schedule, k, time, exact) })),
+          <MealFields meal={meal} used={first.used} onChange={(patch) => setDraft((d) => { const next = { ...d.meal, ...patch }; return { ...d, meal: next, schedule: withMealPhases(d.schedule, [d.meal], [next], exact) }; })} ctx={{
+            ...search, schedule, onTime: (k, time) => setDraft((d) => ({ ...d, timed: k, schedule: withMealTime(d.schedule, k, time, exact) })),
             arrival: !schedule.some((p) => normalize(p.phase || "").trim() === "arribada" && isTime(p.start)),
           }} />
         ) : <HotelFields {...search} item={hotel} vehicles={band?.vehicles || []} onUpdate={(patch) => setDraft((d) => ({ ...d, hotel: { ...d.hotel, ...patch } }))} />}

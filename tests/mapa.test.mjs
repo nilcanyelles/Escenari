@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import "./support/app.mjs";
 
-const { around, cameraFor, evenInsets, fitAround, FLY_MS, growInsets, insetsAbove, NEAR_MS, onScreen, planMove, smooth, straightPath } = await import("../src/lib/map-camera.ts");
+const { around, cameraFor, evenInsets, fitAround, FLY_MS, growInsets, insetsAbove, NEAR_MS, PHONE_ZOOM, onScreen, planMove, smooth, straightPath } = await import("../src/lib/map-camera.ts");
 const VIC = [2.25, 41.93], GIRONA = [2.82, 41.98], TARRAGONA = [1.25, 41.12];
 const inside = (p, size, m) => p[0] >= m - 0.01 && p[1] >= m - 0.01 && p[0] <= size.width - m + 0.01 && p[1] <= size.height - m + 0.01;
 
@@ -61,10 +61,14 @@ test("el moviment no va mai enrere ni frena pel mig", () => {
 
 // Un lloc a uns quants quilòmetres, en una direcció.
 const away = (km, deg) => { const a = (deg * Math.PI) / 180, dy = km / 111.32; return [GIRONA[0] + (dy * Math.cos(a)) / Math.cos((GIRONA[1] * Math.PI) / 180), GIRONA[1] + dy * Math.sin(a)]; };
-const SMALL = { size: { width: 340, height: 300 }, panels: [] }, BIG = { size: { width: 360, height: 740 }, panels: [{ left: 10, top: 390, right: 160, bottom: 730 }] }, DESK = { size: { width: 1100, height: 700 }, panels: [{ left: 10, top: 420, right: 230, bottom: 690 }] };
+const SMALL = { phone: true, size: { width: 340, height: 300 }, panels: [] }, BIG = { phone: true, size: { width: 360, height: 740 }, panels: [{ left: 10, top: 390, right: 160, bottom: 730 }] }, DESK = { size: { width: 1100, height: 700 }, panels: [{ left: 10, top: 420, right: 230, bottom: 690 }] };
 // Al mòbil, amb la llegenda desplegada: el lloc, a la zona que queda per sobre.
 const PHONES = [[844, 150, 330], [844, 260, 330], [844, 200, 420], [667, 260, 330], [667, 150, 190]].map(([height, width, tall]) => ({ size: { width: 390, height }, panels: [{ left: 10, top: height - 10 - tall, right: 10 + width, bottom: height - 10 }], above: true }));
-const placeView = (at, { size, panels, above }) => above ? { insets: insetsAbove(size, evenInsets(30), panels), camera: cameraFor(around(at), size, insetsAbove(size, evenInsets(30), panels), 18) } : fitAround({ pins: [at], path: around(at), size, edge: evenInsets(30), panels, buttons: [], maxZoom: 18 });
+const placeView = (at, { size, panels, above, phone }) => {
+  if (above) return { insets: insetsAbove(size, evenInsets(30), panels), camera: { center: at, zoom: PHONE_ZOOM } };
+  const to = fitAround({ pins: [at], path: around(at), size, edge: evenInsets(30), panels, buttons: [], maxZoom: 18 });
+  return phone ? { ...to, camera: { center: at, zoom: PHONE_ZOOM } } : to;
+};
 
 test("de tota la ruta a un lloc: hi va dret, sense allunyar-se'n mai ni passar per sota de la llegenda", () => {
   for (const map of [SMALL, BIG, DESK, ...PHONES]) for (const km of [5, 30, 100]) for (let deg = 0; deg < 360; deg += 15) {
@@ -98,10 +102,12 @@ test("entre dos llocs, com més s'ha de moure la pantalla, més estona; lluny, c
     const ms = (km) => { const from = placeView(GIRONA, map), at = away(km, 20); return planMove(from.camera, at, placeView(at, map), map.size, false).ms; };
     const list = [0.1, 0.3, 1, 2, 5, 10, 30, 100].map(ms);
     for (let i = 1; i < list.length; i++) assert.ok(list[i] >= list[i - 1], list.join(" "));
-    assert.ok(list[0] >= NEAR_MS && list[0] < NEAR_MS + 100 && list[2] < 1300, list.join(" "));
+    // Al mòbil, de més a prop, un quilòmetre ja és més d'una pantalla sencera.
+    const phone = map.phone || map.above;
+    assert.ok(list[0] >= NEAR_MS && list[0] < NEAR_MS + (phone ? 160 : 100) && list[2] < (phone ? 1700 : 1300), list.join(" "));
     assert.deepEqual(list.slice(-2), [FLY_MS, FLY_MS]);
     // Sense salts: un quilòmetre més mai no canvia gaire la durada.
-    for (let km = 0.5; km < 30; km += 0.5) assert.ok(ms(km + 0.5) - ms(km) < 260, String(km));
+    for (let km = 0.5; km < 30; km += 0.5) assert.ok(ms(km + 0.5) - ms(km) < (phone ? 400 : 260), String(km));
   }
 });
 
@@ -114,4 +120,13 @@ test("al mòbil, amb la llegenda desplegada, el lloc triat queda al mig de la zo
   const size = { width: 390, height: 844 }, edge = evenInsets(30);
   assert.deepEqual(insetsAbove(size, edge, []), edge); // plegada: al mig de la pantalla
   assert.equal(insetsAbove(size, edge, [{ left: 10, top: 120, right: 260, bottom: 834 }]), null); // no hi queda lloc
+});
+
+test("al mòbil, tots els llocs es veuen a la mateixa escala: edificis, noms de carrers i uns 600 metres", () => {
+  const zooms = [SMALL, BIG, ...PHONES].flatMap((map) => [GIRONA, TARRAGONA, VIC].map((at) => placeView(at, map).camera.zoom));
+  assert.deepEqual([...new Set(zooms)], [PHONE_ZOOM]);
+  assert.ok(PHONE_ZOOM >= 15 && PHONE_ZOOM < 16); // els noms dels carrers surten al 15 (map-style.ts)
+  const metres = (390 * 40075016 * Math.cos((GIRONA[1] * Math.PI) / 180)) / (512 * 2 ** PHONE_ZOOM);
+  assert.ok(metres > 500 && metres < 700, String(metres));
+  assert.ok(placeView(GIRONA, DESK).camera.zoom < 15); // a l'ordinador, com sempre
 });

@@ -54,9 +54,19 @@ export function cleanMeals(raw: unknown): MealPlace[] {
 }
 
 // ---- El vincle amb Horaris ----
-export const mealOf = (phase?: string): MealKind | undefined => MEALS.find((k) => k === normalize(phase || "").trim());
+// «Sopar músics» o «Dinar (equip)» també són aquell àpat; «Després de sopar», no.
+export const mealOf = (phase?: string): MealKind | undefined => {
+  const name = normalize(phase || "").trim();
+  return MEALS.find((k) => name === k || (name.startsWith(k) && " ,:/(".includes(name[k.length])));
+};
+const exactly = (p: ScheduleItem, meal: MealKind) => normalize(p.phase || "").trim() === meal;
+// La fase d'un àpat: si n'hi ha més d'una, la que se'n diu sense res més.
+const phaseAt = (schedule: ScheduleItem[], meal: MealKind): number => {
+  const same = schedule.findIndex((p) => exactly(p, meal));
+  return same >= 0 ? same : schedule.findIndex((p) => mealOf(p.phase) === meal);
+};
 export function mealTime(schedule: ScheduleItem[] | undefined, meal?: MealKind): string {
-  const start = meal && (schedule || []).find((p) => mealOf(p.phase) === meal)?.start;
+  const start = meal && (schedule || [])[phaseAt(schedule || [], meal)]?.start;
   return isTime(start) ? start!.slice(0, 5) : "";
 }
 // L'hora d'un àpat, posada des del restaurant: canvia l'inici de la seva fase. Si
@@ -64,17 +74,47 @@ export function mealTime(schedule: ScheduleItem[] | undefined, meal?: MealKind):
 // fase no s'esborra mai des d'aquí. "exactTime": l'hora del concert, que no viu a
 // la fila (vegeu withLiveConcertStart).
 export function withMealTime(schedule: ScheduleItem[], meal: MealKind, time: string, exactTime: string): ScheduleItem[] {
-  const at = schedule.findIndex((p) => mealOf(p.phase) === meal);
-  if (at >= 0) return schedule.map((p, i) => (i === at ? { ...p, start: time, end: p.end ? endFor(time, p.end) : p.end } : p));
-  if (!isTime(time)) return schedule;
+  const at = phaseAt(schedule, meal);
+  if (at >= 0) return settleMeals(schedule.map((p, i) => (i === at ? { ...p, start: time, end: p.end ? endFor(time, p.end) : p.end } : p)), exactTime);
+  return isTime(time) ? placed(schedule, { phase: MEAL_NAMES[meal], start: time, end: "" }, time, exactTime) : schedule;
+}
+// Posa una fase al lloc dels horaris que li toca per l'hora.
+function placed(schedule: ScheduleItem[], phase: ScheduleItem, time: string, exactTime: string): ScheduleItem[] {
   // De matinada és al final del dia, no al principi.
   const key = (t: string) => (t < "06:00" ? "1" : "0") + t;
   const start = (p: ScheduleItem) => (normalize(p.phase || "").trim() === "concert" ? exactTime || p.start : p.start);
   const timed = schedule.map((p, i) => ({ i, t: start(p) })).filter((x) => isTime(x.t));
   const next = timed.find((x) => key(x.t) > key(time));
   const place = next ? next.i : timed.length ? timed[timed.length - 1].i + 1 : schedule.length;
-  return [...schedule.slice(0, place), { phase: MEAL_NAMES[meal], start: time, end: "" }, ...schedule.slice(place)];
+  return [...schedule.slice(0, place), phase, ...schedule.slice(place)];
 }
+// Un àpat creat sol neix sense hora, allà on sol anar al llarg del dia. Quan se n'hi
+// posa per primer cop, va al lloc que li toca, si ningú no l'ha mogut a mà abans.
+export function settleMeals(schedule: ScheduleItem[], exactTime: string): ScheduleItem[] {
+  const at = schedule.findIndex((p) => p.auto && isTime(p.start));
+  if (at < 0) return schedule;
+  const { auto, ...phase } = schedule[at], rest = schedule.filter((_, i) => i !== at);
+  return settleMeals(auto === "placed" && mealOf(phase.phase) ? placed(rest, phase, phase.start, exactTime) : schedule.map((p, i) => (i === at ? phase : p)), exactTime);
+}
+// Creada sola i encara tal com va néixer: és l'única que es pot treure sola.
+const untouched = (p: ScheduleItem, meal: MealKind) => !!p.auto && exactly(p, meal) && !p.start && !p.end && !p.highlight && !(p.notes || "").trim();
+// Els restaurants que compten: els de Dietes, si s'ha dit que n'hi ha.
+export const servedMeals = (it?: HospitalitatItem): MealPlace[] => (it?.included === true ? it.meals || [] : []);
+// En triar l'àpat d'un restaurant, la seva fase surt als horaris, sense hora; en
+// canviar-lo o treure el restaurant, marxa la que s'havia creat sola i ningú no ha
+// omplert. Només mira el que ha canviat entre «before» i «after».
+export function withMealPhases(schedule: ScheduleItem[], before: MealPlace[], after: MealPlace[], exactTime: string): ScheduleItem[] {
+  const has = (list: MealPlace[], k: MealKind) => list.some((m) => m.meal === k);
+  let next = schedule;
+  for (const k of MEALS) if (has(before, k) && !has(after, k) && next.some((p) => untouched(p, k))) next = next.filter((p) => !untouched(p, k));
+  for (const k of MEALS) if (has(after, k) && !has(before, k) && phaseAt(next, k) < 0) next = placed(next, { phase: MEAL_NAMES[k], start: "", end: "", auto: "placed" }, MEAL_HOURS[k], exactTime);
+  return next;
+}
+// La fase que es queda als horaris en treure el restaurant, per dir-ho abans.
+export const phaseLeft = (schedule: ScheduleItem[], meal?: MealKind): string => {
+  const p = meal && schedule[phaseAt(schedule, meal)];
+  return p && !untouched(p, meal) ? (p.phase || "").trim() : "";
+};
 const newId = () => "m" + Math.random().toString(36).slice(2, 12);
 // Els àpats que hi ha a Horaris i encara no tenen restaurant.
 const pending = (schedule: ScheduleItem[], meals: MealPlace[]) =>

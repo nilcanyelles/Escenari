@@ -734,7 +734,7 @@ const RUTES: HelpTask[] = [
       ...EDIT_GIG,
       { text: "Prem la pestanya «Full de ruta».", help: "bolo-tab-ruta" },
       { text: "A «Lloc», omple l'adreça, l'aparcament i les matrícules.", help: "ruta-lloc" },
-      { text: "A «Horaris», afegeix les fases: sortida, prova de so, actuació…", help: "ruta-horaris" },
+      { text: "A «Horaris», afegeix les fases: sortida, prova de so, actuació… Per canviar-ne l'ordre, arrossega les tres ratlles.", help: "ruta-horaris" },
       { text: "A «Hospitalitat», el sopar, el beure i els camerinos.", help: "ruta-hospitalitat" },
       { text: "A «Detalls tècnics», el so, l'escenari i la llum.", help: "ruta-tecnic" },
       { text: "A «Contactes», qui us rebrà el dia del bolo.", help: "ruta-contactes" },
@@ -961,7 +961,7 @@ const CONTACTES: HelpTask[] = [
     section: "contactes",
     who: "manager",
     route: "/agencia?tab=contactes",
-    summary: "Els contactes són els promotors, ajuntaments, sales i proveïdors. En escriure el contacte d'un bolo, Escenari te'ls suggereix.",
+    summary: "Els contactes són els promotors, ajuntaments, sales i proveïdors. En escriure el nom, el telèfon, l'empresa o el correu d'un contacte en un bolo, Escenari te'ls suggereix.",
     steps: [
       { text: "Prem la pestanya «Contactes».", help: "agencia-tab-contactes" },
       { text: "Prem «+ Contacte».", help: "contacte-nou" },

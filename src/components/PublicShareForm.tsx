@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Vehicle, Contact } from "@/lib/types";
 import { rsItemHasContent, rsRemoveLabel, rsSectionStats, type RouteSheet, type VenuePoint, type HospitalitatItem } from "@/lib/route-sheet";
 import { DietesRow } from "@/components/MealBlocks";
-import { dietesIndex, patchOwned, withMealTime } from "@/lib/meals";
+import { dietesIndex, patchOwned, withMealPhases, withMealTime } from "@/lib/meals";
 import { nextPhaseTimes } from "@/lib/phase-times";
 import { formatDateFull, capitalize, today } from "@/lib/format";
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -15,7 +15,7 @@ import {
   searchVenuesPublicAction, reverseGeocodePublicAction, addressFromMapsLinkPublicAction, type ShareInfoPayload,
 } from "@/app/f/actions";
 import {
-  type RsSection, useRouteSheetOps, SectionIcon, WarnIcon, XIcon, FieldRow, ContactRow, PhaseRow, AddRowBtn, HospRow, HotelBlock, LlocNotesField, llocPack,
+  type RsSection, useRouteSheetOps, SectionIcon, WarnIcon, XIcon, FieldRow, ContactRow, PhaseList, PhaseRow, AddRowBtn, HospRow, HotelBlock, LlocNotesField, llocPack,
 } from "@/components/RouteSheetFields";
 import { searchContactsPublicAction, createContactPublicAction } from "@/app/f/contact-actions";
 import VenueSearchField, { linkToVenue, type VenuePick } from "@/components/VenueSearchField";
@@ -127,7 +127,7 @@ export default function PublicShareForm({ token, sections, recipientName, alread
   const [venuePoint, setVenuePoint] = useState<VenuePoint | null>(null); // on és el recinte triat
   const [exactTime, setExactTime] = useState(concert.exactTime);
   const [rs, setRs] = useState<RouteSheet>(routeSheet);
-  const { updateSection, addItem, removeItem, dragHandlers } = useRouteSheetOps(setRs);
+  const { updateSection, addItem, removeItem, reorder, dragHandlers } = useRouteSheetOps(setRs);
   // Eliminar una fila que ja té alguna cosa escrita demana confirmació
   // (diàleg propi, mai el del navegador); una de buida s'esborra
   // directament. El mateix per al document de contrarider ja penjat.
@@ -513,16 +513,14 @@ export default function PublicShareForm({ token, sections, recipientName, alread
             <span className="rs-col-label">Fi</span>
             <span></span>
           </div>
-          <div className="rs-repeater" data-rs-section="schedule">
-            {rs.schedule.map((ph, i) => (
+          <PhaseList schedule={rs.schedule} exactTime={exactTime} onMove={(from, to) => reorder("schedule", from, to)} onSettle={(next) => updateSection("schedule", () => next)}
+            row={(i, drag) => (
               <PhaseRow
-                key={i} item={ph} exactTime={exactTime} onExactTimeChange={setExactTime} canHighlight={false}
+                key={i} item={rs.schedule[i]} drag={drag} exactTime={exactTime} onExactTimeChange={setExactTime} canHighlight={false}
                 onChange={(patch) => updateSection("schedule", (arr) => arr.map((x, xi) => xi === i ? { ...x, ...patch } : x))}
                 onRemove={() => confirmedRemove("schedule", i)}
-                dragProps={dragHandlers("schedule", i)}
               />
-            ))}
-          </div>
+            )} />
           <AddRowBtn label="Afegeix fase" onClick={() => addItem("schedule", nextPhaseTimes(rs.schedule, exactTime))} />
         </>
       );
@@ -544,6 +542,7 @@ export default function PublicShareForm({ token, sections, recipientName, alread
                 i === dietesIndex(rs.hospitalitat) ? (
                   <DietesRow key={i} {...row} ctx={{
                     schedule: rs.schedule, onTime: (meal, time) => updateSection("schedule", (arr) => withMealTime(arr, meal, time, exactTime)),
+                    onMeals: (before, after) => updateSection("schedule", (arr) => withMealPhases(arr, before, after, exactTime)),
                     canTime: sections.includes("schedule"), promoter: true, addressSearchAction, mapsLinkAction,
                   }} />
                 ) : <HospRow key={i} {...row} />

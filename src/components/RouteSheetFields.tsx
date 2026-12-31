@@ -4,8 +4,9 @@ import Icon from "@/components/Icon";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Vehicle, Contact } from "@/lib/types";
-import { RS_SECTION_ICONS, llocKind, isActuacioItem, isParkingItem, isPlaceItem, isVehicleCount as isCountItem, packLloc, rsBlankItem, type RouteSheet, type LlocItem, type TecnicItem, type HospitalitatItem } from "@/lib/route-sheet";
+import { RS_SECTION_ICONS, llocIcon, llocKind, isActuacioItem, isParkingItem, isPlaceItem, isVehicleCount as isCountItem, packLloc, rsBlankItem, type RouteSheet, type LlocItem, type TecnicItem, type HospitalitatItem, type ScheduleItem } from "@/lib/route-sheet";
 import ContactAutocomplete from "@/components/ContactAutocomplete";
+import ContactField, { useContactForm } from "@/components/ContactField";
 import { mapsLinkIn } from "@/lib/maps-url";
 import { mapsHrefFor, type MapPoint } from "@/lib/nav-app";
 import { useMapsLink, type ReadMapsLink } from "@/components/useMapsLink";
@@ -14,6 +15,11 @@ import { FieldButton, SpanPicker, TimeField } from "@/components/WheelPicker";
 import usePhone from "@/components/usePhone";
 import { endFor, isConcertPhase, laterEnd } from "@/lib/phase-times";
 import NumberField from "@/components/NumberField";
+import { dietesIndex, servedMeals, settleMeals, withMealPhases } from "@/lib/meals";
+import FoldCard from "@/components/FoldCard";
+import PlaceDot from "@/components/PlaceDot";
+import { GripIcon } from "@/components/ParamList";
+import { useReorder } from "@/components/useReorder";
 
 export type RsSection = "lloc" | "contacts" | "schedule" | "hospitalitat" | "tecnic";
 export type RsDragInfo = { section: RsSection; index: number };
@@ -47,14 +53,19 @@ export function useRouteSheetOps(setRsf: (updater: (prev: RouteSheet) => RouteSh
       const label = (removedItem?.label || removedItem?.phase || "").trim();
       const removedDefaults = { ...(prev.removedDefaults || {}) };
       if (label) removedDefaults[section] = [...(removedDefaults[section] || []), label];
-      return { ...prev, [section]: tidy(section, items.filter((_, i) => i !== index && i !== count)), removedDefaults };
+      return {
+        ...prev, ...(section === "hospitalitat" && index === dietesIndex(prev.hospitalitat) ? { schedule: withMealPhases(prev.schedule, servedMeals(prev.hospitalitat[index]), [], "") } : {}),
+        [section]: tidy(section, items.filter((_, i) => i !== index && i !== count)), removedDefaults,
+      };
     });
   }
   function reorder(section: RsSection, from: number, to: number) {
     setRsf((prev) => {
       const arr = (prev[section] as unknown[]).slice();
       const [moved] = arr.splice(from, 1);
-      arr.splice(to, 0, moved);
+      // Un àpat que s'ha mogut a mà ja no canvia de lloc quan s'hi posa l'hora.
+      const own = section === "schedule" ? moved as ScheduleItem : null;
+      arr.splice(to, 0, own?.auto ? { ...own, auto: "moved" } : moved);
       return { ...prev, [section]: tidy(section, arr) };
     });
   }
@@ -325,8 +336,8 @@ export function RecinteSearchField({ venue, onVenueCityChange, searchAction, det
 // mapa del viatge) si es tria de la llista del cercador.
 // Un enllaç de Google Maps enganxat a la casella (vegeu src/lib/maps-link.ts).
 
-export function CheckedAddressField({ value, verified, placeholder = "Adreça", searchAction, linkAction, onText, onPick, after, okText = "Adreça comprovada", asText = false, onAsText }: {
-  value: string; verified: boolean; placeholder?: string; after?: React.ReactNode; // al costat de la casella (el botó del mapa)
+export function CheckedAddressField({ value, verified, label = "Adreça", searchAction, linkAction, onText, onPick, after, okText = "Adreça comprovada", asText = false, onAsText }: {
+  value: string; verified: boolean; label?: string; after?: React.ReactNode; // al costat de la casella (el botó del mapa)
   okText?: string; // l'avís quan està comprovada
   searchAction: (query: string) => Promise<VenueResult[]>;
   // Si s'hi enganxa un enllaç de Google Maps, en treu l'adreça i el punt.
@@ -361,7 +372,7 @@ export function CheckedAddressField({ value, verified, placeholder = "Adreça", 
     <div className="rs-checked-address">
       <div className="rs-address-line">
       <div style={{ position: "relative", flex: 1, minWidth: 0 }}>
-        <input className={"field-input" + (ok ? " rs-address-ok" : "")} type="text" autoComplete="off" placeholder={placeholder} value={value} aria-label={placeholder}
+        <input className={"field-input" + (ok ? " rs-address-ok" : "")} type="text" autoComplete="off" placeholder="Enllaç de Google Maps" value={value} aria-label={label}
           title={ok ? okText : undefined}
           onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
           onChange={(e) => { setSearch(e.target.value); setOpen(true); onText(e.target.value); }} />
@@ -451,7 +462,7 @@ export function HotelFields({ item, vehicles, onUpdate, addressSearchAction, map
       <div className="cd-f wide">
         <span className="cd-flabel">Lloc</span>
         <CheckedAddressField
-          value={item.value} verified={verified} placeholder="Hotel, adreça o enllaç de Google Maps"
+          value={item.value} verified={verified} label="Hotel, adreça o enllaç de Google Maps"
           searchAction={addressSearchAction} linkAction={mapsLinkAction}
           okText={address && address !== item.value.trim() ? `Adreça comprovada: ${address}` : "Adreça comprovada"}
           onText={(v) => onUpdate({ value: v, location: "", lat: undefined, lon: undefined, placeId: undefined })}
@@ -516,12 +527,11 @@ export function HotelBlock({ item, vehicles, onUpdate, addressSearchAction, maps
 
   if (fixed) {
     // La mateixa targeta que un restaurant de Dietes (vegeu MealBlocks).
+    const hotel = item.value.trim();
     const card = (fields: React.ReactNode) => (
       <div className="rs-meals">
-        <div className="rs-meal" role="group" aria-label={item.value.trim() ? `Hotel: ${item.value.trim()}` : "Hotel"}>
-          <div className="rs-meal-head"><Icon name="sleep" /><b>Hotel</b></div>
-          {fields}
-        </div>
+        <FoldCard id="hotel" icon={<Icon name="sleep" />} title="Hotel" label={hotel ? `Hotel: ${hotel}` : "Hotel"} line={[hotel || "Encara per decidir"]} done={!!hotel}
+          warn={hotel && !restricted && !verified ? "L'adreça no està comprovada" : undefined}>{fields}</FoldCard>
       </div>
     );
     return (
@@ -552,7 +562,7 @@ export function HotelBlock({ item, vehicles, onUpdate, addressSearchAction, maps
         ) : (
           <div style={{ flex: 1, minWidth: 0 }}>
             <CheckedAddressField
-              value={item.value} verified={verified} placeholder="Nom, adreça o enllaç de Google Maps"
+              value={item.value} verified={verified} label="Nom, adreça o enllaç de Google Maps"
               searchAction={addressSearchAction} linkAction={mapsLinkAction}
               okText={address && address !== item.value.trim() ? `Adreça comprovada: ${address}` : "Adreça comprovada"}
               // Escrit a mà: és el nom, però ja no té cap adreça comprovada.
@@ -727,7 +737,7 @@ export function FieldRow({ section, item, ctx, onChange, onRemove, dragProps, ve
         <div className="rs-place-cell">
           {/* L'adreça és la del concert (Informació general); aquí només s'hi
               guarden les coordenades de l'adreça triada. */}
-          <CheckedAddressField value={ctx.address} verified={coords(ctx.address)} placeholder="Adreça de l'actuació" searchAction={ctx.addressSearchAction} linkAction={ctx.mapsLinkAction}
+          <CheckedAddressField value={ctx.address} verified={coords(ctx.address)} label="Adreça de l'actuació" searchAction={ctx.addressSearchAction} linkAction={ctx.mapsLinkAction}
             onText={ctx.onAddressChange}
             onPick={(v) => { ctx.onAddressChange(v.address); onChange({ address: v.address, lat: v.lat, lon: v.lon, placeId: v.placeId }); }}
             after={<MapsCheckButton query={ctx.address} at={coords(ctx.address) ? lloc : null} />} />
@@ -735,7 +745,7 @@ export function FieldRow({ section, item, ctx, onChange, onRemove, dragProps, ve
       ) : isLinkField ? (
         <div className="rs-place-cell">
           <div className="rs-place-fields">
-            <CheckedAddressField value={lloc.address || ""} verified={coords(lloc.address)} placeholder={kind === "parking" ? "Adreça del pàrquing" : kind === "descarrega" ? "Adreça de la descàrrega" : "Adreça, nom del lloc o enllaç de Google Maps"}
+            <CheckedAddressField value={lloc.address || ""} verified={coords(lloc.address)} label={kind === "parking" ? "Adreça del pàrquing" : kind === "descarrega" ? "Adreça de la descàrrega" : "Adreça, nom del lloc o enllaç de Google Maps"}
               searchAction={ctx.addressSearchAction} linkAction={ctx.mapsLinkAction}
               onText={(v) => onChange({ address: v, lat: undefined, lon: undefined, placeId: undefined })}
               onPick={(v) => onChange({ address: v.address, lat: v.lat, lon: v.lon, placeId: v.placeId })}
@@ -752,6 +762,8 @@ export function FieldRow({ section, item, ctx, onChange, onRemove, dragProps, ve
         <input className="field-input" type="text" value={item.value}
           onChange={(e) => onChange({ value: e.target.value })} />
       );
+  // A l'esquerra de l'adreça, la mateixa icona que al mapa.
+  const value = section === "lloc" && !isVehicleCount ? <div className="rs-with-icon"><span className="rs-lloc-icon"><PlaceDot icon={llocIcon(lloc)} gig={isAdreça} /></span>{control}</div> : control;
   if (fixed) {
     const label = (item.label || "").trim();
     const half = section === "tecnic" && ["mesures escenari", "tarimes"].includes(label.toLowerCase());
@@ -760,7 +772,7 @@ export function FieldRow({ section, item, ctx, onChange, onRemove, dragProps, ve
         {editName ? <NameCell name={item.label} onName={(v) => onChange({ label: v })} onRemove={onRemove} /> : <span className="rs-ff-label">{label || "Camp sense nom"}</span>}
         <div className="rs-ff-value" role="group" aria-label={label || "Camp sense nom"}>
           {isPantallaLed && <TickCrossButtons value={(item as TecnicItem).included} onChange={(v) => onChange({ included: v })} />}
-          {control}
+          {value}
         </div>
       </div>
     );
@@ -778,7 +790,7 @@ export function FieldRow({ section, item, ctx, onChange, onRemove, dragProps, ve
         <input className="field-input" type="text" placeholder="Camp (p.ex. Adreça)" value={item.label}
           onChange={(e) => onChange({ label: e.target.value })} />
       )}
-      {control}
+      {value}
       <button type="button" className="rs-mini-btn danger" title="Elimina" onClick={onRemove}><XIcon /></button>
     </div>
   );
@@ -795,30 +807,30 @@ export function ContactRow({ item, contacts, onChange, onRemove, dragProps, sear
   onChange: (patch: Partial<{ role: string; name: string; phone: string; company: string }>) => void;
   onRemove?: () => void;
   dragProps?: { onDragStart: () => void; onDragOver: (e: React.DragEvent) => void; onDrop: (e: React.DragEvent) => void; onDragEnd: () => void };
-  // Font remota de contactes (formulari públic: cerca validada per l'enllaç).
+  // Font remota de contactes (formulari públic: cerca validada per l'enllaç, i només pel nom).
   searchAction?: (q: string) => Promise<Contact[]>;
   // Crea un contacte nou (a Contactes de l'agència) amb el que hi ha escrit
   // a la fila, i omple la fila amb el resultat.
   onCreateContact?: (item: { role: string; name: string; phone: string; company: string }) => Promise<Contact | null>;
 }) {
-  const nameField = (
-    <ContactAutocomplete className="field-input" placeholder={stacked ? "" : "Nom"} value={item.name} contacts={contacts} searchAction={searchAction}
-      onNameChange={(v) => onChange({ name: v })}
-      onPick={(c) => onChange({ name: c.name, role: c.role || item.role, phone: c.phone || item.phone, company: c.company || item.company })}
-      onCreate={onCreateContact ? async (name) => {
-        const c = await onCreateContact({ ...item, name });
-        if (c) onChange({ name: c.name, role: c.role || item.role, phone: c.phone || item.phone, company: c.company || item.company });
-      } : undefined} />
-  );
+  const fill = (c: Contact) => onChange({ name: c.name, role: c.role || item.role, phone: c.phone || item.phone, company: c.company || item.company });
+  const onCreate = onCreateContact ? async (name: string) => { const c = await onCreateContact({ ...item, name }); if (c) fill(c); } : undefined;
+  // A dins de l'app, cada camp suggereix contactes desats (vegeu ContactField).
+  const form = useContactForm({ fields: { name: item.name, role: item.role, company: item.company, phone: item.phone }, contacts, onChange, onCreate });
+  const field = (key: "name" | "role" | "company" | "phone", label: string) => {
+    if (!searchAction) return <ContactField form={form} field={key} label={label} placeholder={stacked ? "" : label} />;
+    if (key === "name") return <ContactAutocomplete className="field-input" placeholder={stacked ? "" : label} value={item.name} searchAction={searchAction} onNameChange={(v) => onChange({ name: v })} onPick={fill} onCreate={onCreate} />;
+    return <input className="field-input" type={stacked && key === "phone" ? "tel" : "text"} aria-label={label} placeholder={stacked ? "" : label} value={item[key]} onChange={(e) => onChange({ [key]: e.target.value })} />;
+  };
   if (stacked) {
     const who = item.name.trim() || "aquest contacte";
     return (
       <div className="rs-contact-card" {...dragProps}>
         {dragProps && <DragHandle onDragStart={dragProps.onDragStart} />}
-        <div className="cd-f"><span className="cd-flabel">Nom</span>{nameField}</div>
-        <label className="cd-f"><span className="cd-flabel">Càrrec</span><input className="field-input" type="text" value={item.role} onChange={(e) => onChange({ role: e.target.value })} /></label>
-        <label className="cd-f"><span className="cd-flabel">Empresa</span><input className="field-input" type="text" value={item.company} onChange={(e) => onChange({ company: e.target.value })} /></label>
-        <label className="cd-f"><span className="cd-flabel">Telèfon</span><input className="field-input" type="tel" value={item.phone} onChange={(e) => onChange({ phone: e.target.value })} /></label>
+        <div className="cd-f"><span className="cd-flabel">Nom</span>{field("name", "Nom")}</div>
+        <div className="cd-f"><span className="cd-flabel">Càrrec</span>{field("role", "Càrrec")}</div>
+        <div className="cd-f"><span className="cd-flabel">Empresa</span>{field("company", "Empresa")}</div>
+        <div className="cd-f"><span className="cd-flabel">Telèfon</span>{field("phone", "Telèfon")}</div>
         {onRemove && <button type="button" className="rs-param-btn danger" aria-label={`Elimina ${who}`} title="Elimina" onClick={onRemove}><XIcon /></button>}
       </div>
     );
@@ -826,10 +838,10 @@ export function ContactRow({ item, contacts, onChange, onRemove, dragProps, sear
   return (
     <div className="rs-contact-row" {...dragProps}>
       {dragProps && <DragHandle onDragStart={dragProps.onDragStart} />}
-      <input className="field-input" type="text" placeholder="Càrrec" value={item.role} onChange={(e) => onChange({ role: e.target.value })} />
-      {nameField}
-      <input className="field-input" type="text" placeholder="Empresa" value={item.company} onChange={(e) => onChange({ company: e.target.value })} />
-      <input className="field-input" type="text" placeholder="Telèfon" value={item.phone} onChange={(e) => onChange({ phone: e.target.value })} />
+      {field("role", "Càrrec")}
+      {field("name", "Nom")}
+      {field("company", "Empresa")}
+      {field("phone", "Telèfon")}
       {onRemove && <button type="button" className="rs-mini-btn danger" title="Elimina" onClick={onRemove}><XIcon /></button>}
     </div>
   );
@@ -879,9 +891,33 @@ function PhaseTimes({ phase, start, end, suggest, onTimes }: { phase: string; st
   );
 }
 
+// Les files d'Horaris: s'ordenen arrossegant les tres ratlles, com els camps d'un
+// lloc (vegeu useReorder). Moure'n una no li canvia res del que hi ha escrit.
+export function PhaseList({ schedule, exactTime, onMove, onSettle, row }: {
+  schedule: ScheduleItem[]; exactTime: string;
+  onMove: (from: number, to: number) => void;
+  onSettle: (next: ScheduleItem[]) => void; // un àpat creat sol, amb l'hora posada, va al seu lloc
+  row: (i: number, drag: PhaseDrag) => React.ReactNode;
+}) {
+  const order = useReorder<HTMLDivElement>(".rs-phase-row", onMove);
+  const settle = () => { const next = settleMeals(schedule, exactTime); if (next !== schedule) onSettle(next); };
+  // Al mòbil l'hora es tria en una finestra: quan arriba, ja és la bona.
+  const phone = usePhone();
+  useEffect(() => { if (phone) settle(); });
+  return (
+    // En sortir de la llista, no a mig escriure: la fila canviaria de lloc sota els dits.
+    <div ref={order.list} className={"rs-repeater rs-phase-list" + (order.dragging ? " dragging" : "")} data-rs-section="schedule"
+      onBlur={(e) => { if (!order.dragging && !e.currentTarget.contains(e.relatedTarget)) settle(); }}>
+      {order.slot && <div className="rs-param-slot" style={order.slot} aria-hidden="true" />}
+      {schedule.map((ph, i) => row(i, { grip: order.grip(i, ph.phase.trim() || "aquesta fase"), lifted: order.lifted(i), style: order.style(i) }))}
+    </div>
+  );
+}
+export type PhaseDrag = { grip: React.ButtonHTMLAttributes<HTMLButtonElement>; lifted: boolean; style?: React.CSSProperties };
+
 // Una fila d'Horaris — la fase "Concert" es lliga a l'hora exacta
 // d'Informació general (exactTime/onExactTimeChange), mai un valor propi.
-export function PhaseRow({ item, exactTime, onExactTimeChange, onChange, onRemove, dragProps, showNotes = false, canHighlight = true }: {
+export function PhaseRow({ item, exactTime, onExactTimeChange, onChange, onRemove, drag, showNotes = false, canHighlight = true }: {
   item: { phase: string; start: string; end: string; highlight?: boolean; notes?: string };
   showNotes?: boolean; // columna de Comentaris (fitxa del bolo; només a l'escriptori)
   canHighlight?: boolean; // ressaltar una fase és cosa del grup, no del promotor
@@ -889,14 +925,16 @@ export function PhaseRow({ item, exactTime, onExactTimeChange, onChange, onRemov
   onExactTimeChange: (v: string) => void;
   onChange: (patch: Partial<{ phase: string; start: string; end: string; highlight: boolean; notes: string }>) => void;
   onRemove?: () => void;
-  dragProps?: { onDragStart: () => void; onDragOver: (e: React.DragEvent) => void; onDrop: (e: React.DragEvent) => void; onDragEnd: () => void };
+  drag: PhaseDrag;
 }) {
   const hl = canHighlight && !!item.highlight;
   const concert = isConcertPhase(item);
   return (
-    <div className={"rs-phase-row" + (hl ? " hl" : "") + (showNotes ? " with-notes" : "")} {...dragProps}>
-      {dragProps && <DragHandle onDragStart={dragProps.onDragStart} />}
-      <input className={"field-input" + (hl ? " rs-phase-hl" : "")} type="text" placeholder="Fase" value={item.phase} onChange={(e) => onChange({ phase: e.target.value })} />
+    <div className={"rs-phase-row" + (hl ? " hl" : "") + (showNotes ? " with-notes" : "") + (drag.lifted ? " lifted" : "")} style={drag.style}>
+      <div className="rs-param-box">
+        <button type="button" className="rs-param-grip" {...drag.grip}><GripIcon /></button>
+        <input className={"field-input" + (hl ? " rs-phase-hl" : "")} type="text" placeholder="Fase" value={item.phase} onChange={(e) => onChange({ phase: e.target.value })} />
+      </div>
       <PhaseTimes phase={item.phase || ""} start={(concert ? exactTime : item.start) || ""} end={item.end || ""} suggest={item.end || exactTime}
         onTimes={(t) => {
           if (concert && t.start !== undefined) onExactTimeChange(t.start);

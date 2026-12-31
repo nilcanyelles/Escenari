@@ -57,7 +57,7 @@ export const LLOC_ICONS = {
 } as const;
 export type LlocIcon = keyof typeof LLOC_ICONS;
 export type ContactItem = { role: string; name: string; phone: string; company: string };
-export type ScheduleItem = { phase: string; start: string; end: string; highlight?: boolean; notes?: string }; // highlight: ressaltada, surt en negreta; notes: comentaris de la fase
+export type ScheduleItem = { phase: string; start: string; end: string; highlight?: boolean; notes?: string; auto?: "placed" | "moved" }; // highlight: ressaltada, surt en negreta; notes: comentaris de la fase; auto: creada sola per un restaurant i encara sense hora (vegeu withMealPhases)
 export type HospitalitatItem = {
   label: string; value: string; included?: boolean;
   // location: l'adreça; lat/lon, si s'ha triat del cercador o d'un enllaç.

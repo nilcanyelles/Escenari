@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import ConcertDetailView from "@/components/ConcertDetailView";
-import { getBands, getConcertById, getConcertsOnDate, getClientHistory, getCompanyInfo, getClientDetails, getContacts } from "@/lib/data";
+import { getBands, getConcertById, getConcertsOnDate, getClientHistory, getCompanyInfo, getClientDetails } from "@/lib/data";
 import { getLinkedMembers } from "@/lib/group-data";
 import { getBackupRequests } from "@/lib/group-data";
 import { getShareLinks } from "@/lib/share-data";
@@ -12,6 +12,7 @@ import { today } from "@/lib/format";
 import { emailConfigured } from "@/lib/email";
 import { requireManager } from "@/lib/current-user";
 import { getWorkspaceBilling, activeLinksForConcert } from "@/lib/billing";
+import { contactsForForm } from "@/lib/contacts-data";
 import { ensureShareLinkForConcert } from "@/app/(app)/concerts/share-actions";
 import { getUnavailabilityTitlesOnDate } from "@/lib/unavailability";
 
@@ -22,16 +23,16 @@ import { getUnavailabilityTitlesOnDate } from "@/lib/unavailability";
 // mateix ús sense duplicar-ne la lògica.
 export default async function ConcertDetailContent({ id }: { id: string }) {
   const { workspaceId, name: managerName, agencyOwner } = await requireManager();
-  const [concert, bands, companyInfo, clientDetails, contacts, billing, links] = await Promise.all([
+  const [concert, bands, companyInfo, clientDetails, billing, links] = await Promise.all([
     getConcertById(workspaceId, id),
-    getBands(workspaceId), getCompanyInfo(workspaceId), getClientDetails(workspaceId), getContacts(workspaceId),
+    getBands(workspaceId), getCompanyInfo(workspaceId), getClientDetails(workspaceId),
     getWorkspaceBilling(workspaceId), activeLinksForConcert(workspaceId, id),
   ]);
   if (!concert) notFound();
 
   const band = bands.find((b) => b.id === concert.bandId) || null;
   await ensureShareLinkForConcert(id, workspaceId);
-  const [linkedMembers, shareLinks, backupRequests, riders, formations, riderApprovals, transactions, clashConcerts, clientHistoryConcerts, teamPhotos] = await Promise.all([
+  const [linkedMembers, shareLinks, backupRequests, riders, formations, riderApprovals, transactions, clashConcerts, clientHistoryConcerts, teamPhotos, contacts] = await Promise.all([
     band ? getLinkedMembers(band.id) : Promise.resolve([]),
     getShareLinks(workspaceId, id),
     getBackupRequests(workspaceId, { concertId: id }),
@@ -42,6 +43,7 @@ export default async function ConcertDetailContent({ id }: { id: string }) {
     concert.status !== "cancel·lat" ? getConcertsOnDate(workspaceId, concert.date, id) : Promise.resolve([]),
     getClientHistory(workspaceId, concert.contact?.company || "", id),
     band ? getTeamPhotosAndIg(workspaceId, [band.id]) : Promise.resolve({ photosByName: {}, igByName: {} }),
+    contactsForForm(workspaceId, concert.bandId, true),
   ]);
   const concertExpenses = transactions.filter((t) => t.concertId === id && t.kind === "despesa");
   const { photosByName } = teamPhotos;

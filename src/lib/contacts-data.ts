@@ -1,5 +1,6 @@
 import { db } from "./db";
 import type { Contact, ContactKind } from "./types";
+import { formContact, type SavedContact } from "./contact-search";
 
 export type ContactInteraction = {
   id: string;
@@ -114,6 +115,25 @@ export async function searchContacts(workspaceId: string, q: string, opts?: { ki
     params
   );
   return rows.map(mapContactRow);
+}
+
+// Els contactes que suggereix el formulari d'un esdeveniment, amb els que ja surten en
+// algun esdeveniment del grup marcats. A qui no és admin (all: false), només les dades
+// que s'hi fan servir: ni CIF, ni IBAN, ni notes.
+export async function contactsForForm(workspaceId: string, bandId: string, all: boolean): Promise<SavedContact[]> {
+  const [{ rows }, { rows: used }] = await Promise.all([
+    db().query("select * from contacts where workspace_id=$1 order by name", [workspaceId]),
+    db().query(
+      `select distinct lower(trim(n)) as n from (
+         select contact->>'name' as n from concerts where workspace_id=$1 and band_id=$2
+         union all
+         select x->>'name' from concerts, jsonb_array_elements(case when jsonb_typeof(route_sheet->'contacts')='array' then route_sheet->'contacts' else '[]'::jsonb end) x where workspace_id=$1 and band_id=$2
+       ) t where trim(coalesce(n, '')) <> ''`,
+      [workspaceId, bandId]
+    ),
+  ]);
+  const here = new Set(used.map((r) => r.n as string));
+  return rows.map(mapContactRow).map((c) => ({ ...(all ? c : formContact(c)), here: here.has(c.name.trim().toLowerCase()) }));
 }
 
 // Contacte creat des del full de ruta (normal o públic): la mateixa pujada

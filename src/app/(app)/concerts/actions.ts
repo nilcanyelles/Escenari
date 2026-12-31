@@ -259,7 +259,7 @@ export async function setPersonRolesAction(concertId: string, roles: Record<stri
 
 // Un restaurant o l'allotjament, des de la pantalla de l'esdeveniment: a sobre del
 // full de ruta que hi hagi desat en aquell moment (vegeu lib/hospitality.ts).
-export async function addHospitalityAction(concertId: string, add: { meal: unknown; time: string } | { hotel: unknown }): Promise<{ error?: string }> {
+export async function addHospitalityAction(concertId: string, add: { meal: unknown; time?: string } | { hotel: unknown }): Promise<{ error?: string }> {
   const { workspaceId } = await requireConcertAccess(concertId, "events");
   const client = await db().connect();
   try {

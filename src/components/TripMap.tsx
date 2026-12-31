@@ -7,7 +7,7 @@ import PlaceDot, { PIN_ICONS } from "@/components/PlaceDot";
 import type { ExpressionSpecification, FilterSpecification, Map as LiveMap, LngLat } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import TripSketch, { shortPlace } from "@/components/TripSketch";
-import { around, cameraFor, evenInsets, fitAround, flyMinZoom, HOME_MS, IDLE_MS, insetsAbove, planMove, smooth, straightPath, type Camera, type Insets, type LonLat, type Rect } from "@/lib/map-camera";
+import { around, cameraFor, evenInsets, fitAround, flyMinZoom, HOME_MS, IDLE_MS, insetsAbove, PHONE_ZOOM, planMove, smooth, straightPath, type Camera, type Insets, type LonLat, type Rect } from "@/lib/map-camera";
 import { DARK_MAP, LIGHT_MAP } from "@/lib/map-style";
 import { mapsHrefFor, NAV_APP_OPTIONS, readNavAppCookie } from "@/lib/nav-app";
 import { arrivalPoint, hasOwnGoal, isReturn, meetingPoint, placeLabel, type Trip, type TripConcert } from "@/lib/trips";
@@ -180,9 +180,10 @@ export default function TripMap({ lines, trips, concerts, spot, extras = [], big
   // Com es veu un lloc de prop. Al mòbil, amb la llegenda desplegada, al mig de la
   // zona que queda per sobre.
   function placeView(at: LonLat) {
-    const { size, panels, buttons } = covers(), above = onPhone() ? insetsAbove(size, PLACE_EDGE, panels) : null;
+    const { size, panels, buttons } = covers(), phone = onPhone(), above = phone ? insetsAbove(size, PLACE_EDGE, panels) : null;
     const to = above ? { camera: cameraFor(around(at), size, above, 18), insets: above }
       : fitAround({ pins: [at], path: around(at), size, edge: PLACE_EDGE, panels, buttons, maxZoom: 18 });
+    if (phone) to.camera = { center: at, zoom: PHONE_ZOOM };
     return { size, panels, to };
   }
 

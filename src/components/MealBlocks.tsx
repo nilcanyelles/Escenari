@@ -2,16 +2,18 @@
 
 import { useState } from "react";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import FoldCard from "@/components/FoldCard";
 import Icon from "@/components/Icon";
 import { ArrangedByToggle, CheckedAddressField, HospRow, MapsCheckButton, TimePairInput, type VenueResult } from "@/components/RouteSheetFields";
 import type { ReadMapsLink } from "@/components/useMapsLink";
 import usePhone from "@/components/usePhone";
-import { filledMeals, MEAL_HOURS, MEAL_NAMES, MEALS, mealOf, mealTime, newMeal, patchOwned, type MealKind, type MealPlace } from "@/lib/meals";
+import { filledMeals, MEAL_HOURS, MEAL_NAMES, MEALS, mealTime, newMeal, patchOwned, phaseLeft, servedMeals, type MealKind, type MealPlace } from "@/lib/meals";
 import type { HospitalitatItem, ScheduleItem } from "@/lib/route-sheet";
 
 export type MealContext = {
   schedule: ScheduleItem[];
   onTime: (meal: MealKind, time: string) => void; // l'inici de la fase d'Horaris
+  onMeals?: (before: MealPlace[], after: MealPlace[]) => void; // l'àpat d'un restaurant surt als horaris (vegeu withMealPhases)
   canTime?: boolean; // un promotor sense accés a Horaris veu l'hora i no la canvia
   promoter?: boolean; // el que porta el grup, només el nom
   arrival?: boolean; // cap «Arribada» als horaris: cada àpat pot comptar-hi o no
@@ -23,9 +25,14 @@ export type MealContext = {
 // la fitxa i el formulari del promotor.
 export function DietesRow({ ctx, item, onChange, ...row }: Parameters<typeof HospRow>[0] & { ctx: MealContext }) {
   const meals = item.meals || [];
+  const update = (patch: Partial<HospitalitatItem>) => {
+    const before = servedMeals(item), after = servedMeals({ ...item, ...patch }), kinds = (list: MealPlace[]) => list.map((m) => m.meal || "").sort().join();
+    onChange(patch);
+    if (ctx.canTime !== false && kinds(before) !== kinds(after)) ctx.onMeals?.(before, after);
+  };
   const change = (patch: Partial<HospitalitatItem>) => {
     const kept = patch.included === true && item.included !== true ? filledMeals(meals) : meals;
-    onChange(kept.length < meals.length ? { ...patch, meals: kept } : patch);
+    update(kept.length < meals.length ? { ...patch, meals: kept } : patch);
   };
   // El promotor no pot treure una fila que té restaurants del grup.
   const locked = ctx.promoter && meals.some((m) => m.arrangedBy === "grup");
@@ -35,11 +42,11 @@ export function DietesRow({ ctx, item, onChange, ...row }: Parameters<typeof Hos
         <div className="rs-meals">
           {meals.map((m) => (
             <MealCard key={m.id} meal={m} ctx={ctx} used={meals.flatMap((x) => (x.meal && x.id !== m.id ? [x.meal] : []))}
-              onChange={(patch) => onChange({ meals: meals.map((x) => (x.id === m.id ? patchOwned(x, patch) : x)) })}
-              onRemove={() => onChange({ meals: meals.filter((x) => x.id !== m.id) })} />
+              onChange={(patch) => update({ meals: meals.map((x) => (x.id === m.id ? patchOwned(x, patch) : x)) })}
+              onRemove={() => update({ meals: meals.filter((x) => x.id !== m.id) })} />
           ))}
           {meals.length < MEALS.length && (
-            <button type="button" className="rs-meal-add" onClick={() => onChange({ meals: [...meals, newMeal(ctx.schedule, meals)] })}><span aria-hidden="true">+</span> Afegir restaurant</button>
+            <button type="button" className="rs-meal-add" onClick={() => update({ meals: [...meals, newMeal(ctx.schedule, meals)] })}><span aria-hidden="true">+</span> Afegir restaurant</button>
           )}
         </div>
       )}
@@ -50,21 +57,20 @@ export function DietesRow({ ctx, item, onChange, ...row }: Parameters<typeof Hos
 function MealCard({ meal: m, ctx, used, onChange, onRemove }: { meal: MealPlace; ctx: MealContext; used: MealKind[]; onChange: (patch: Partial<MealPlace>) => void; onRemove: () => void }) {
   const [asking, setAsking] = useState(false);
   const name = m.meal ? MEAL_NAMES[m.meal] : "Restaurant", place = m.value.trim();
-  const restricted = !!ctx.promoter && m.arrangedBy === "grup";
-  return (
-    <div className="rs-meal" role="group" aria-label={place ? `${name}: ${place}` : name}>
-      <div className="rs-meal-head">
-        <Icon name="utensils" /><b>{name}</b>
-        {!restricted && <button type="button" className="rs-param-btn danger" aria-label={`Elimina el restaurant${m.meal ? ` del ${name.toLowerCase()}` : ""}`} title="Elimina el restaurant" onClick={() => (place ? setAsking(true) : onRemove())}><Icon name="trash" size={15} /></button>}
-      </div>
+  const restricted = !!ctx.promoter && m.arrangedBy === "grup", left = phaseLeft(ctx.schedule, m.meal);
+  const checked = !!m.asText || (!!(m.location || "").trim() && typeof m.lat === "number" && typeof m.lon === "number");
+  return (<>
+    <FoldCard id={m.id} icon={<Icon name="utensils" />} title={name} label={place ? `${name}: ${place}` : name} done={!!place}
+      line={[mealTime(ctx.schedule, m.meal), place || "Encara per decidir"]} warn={place && !restricted && !checked ? "L'adreça no està comprovada" : undefined}
+      tools={!restricted && <button type="button" className="rs-param-btn danger" aria-label={`Elimina el restaurant${m.meal ? ` del ${name.toLowerCase()}` : ""}`} title="Elimina el restaurant" onClick={() => (place ? setAsking(true) : onRemove())}><Icon name="trash" size={15} /></button>}>
       <MealFields meal={m} ctx={ctx} used={used} onChange={onChange} />
+    </FoldCard>
       {asking && (
         <ConfirmDialog title="Eliminar el restaurant" confirmLabel="Eliminar el restaurant"
-          message={<>S&apos;esborrarà «{place}».{m.meal && ctx.schedule.some((p) => mealOf(p.phase) === m.meal) ? ` La fase «${name}» dels horaris es queda com està.` : ""}</>}
+          message={<>S&apos;esborrarà «{place}».{left ? ` La fase «${left}» dels horaris es queda com està.` : ""}</>}
           onCancel={() => setAsking(false)} onConfirm={() => { setAsking(false); onRemove(); }} />
       )}
-    </div>
-  );
+  </>);
 }
 
 // Els camps d'un restaurant. També surten a la pantalla de l'esdeveniment, per
@@ -84,7 +90,7 @@ export function MealFields({ meal: m, ctx, used, onChange }: { meal: MealPlace; 
       <div className="cd-f wide">
         <span className="cd-flabel">Lloc</span>
         <CheckedAddressField
-          value={m.value} verified={!!address && typeof m.lat === "number" && typeof m.lon === "number"} placeholder="Restaurant, adreça o text"
+          value={m.value} verified={!!address && typeof m.lat === "number" && typeof m.lon === "number"} label="Restaurant, adreça o text"
           searchAction={ctx.addressSearchAction} linkAction={ctx.mapsLinkAction}
           okText={address && address !== place ? `Adreça comprovada: ${address}` : "Adreça comprovada"}
           onText={(v) => onChange({ value: v, location: undefined, lat: undefined, lon: undefined, placeId: undefined, ...(v.trim() ? {} : { asText: undefined }) })}
