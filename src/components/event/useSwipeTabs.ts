@@ -42,6 +42,8 @@ export function useSwipeTabs(ref: RefObject<HTMLElement | null>, can: (by: 1 | -
     };
     const move = (e: TouchEvent) => {
       if (!on) return;
+      // S'està mantenint premut un bloc per editar-lo (useHoldEdit): ja no és lliscar.
+      if (on === "wait" && el.closest("[data-held]")) { on = ""; return; }
       const t = e.touches[0], dy = t.clientY - y0;
       if (e.touches.length !== 1) { if (on === "side") settle(); on = ""; return; }
       dx = t.clientX - x0;

@@ -1,14 +1,16 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
+import { useEffect, useState, useTransition, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Icon, { type IconName } from "@/components/Icon";
 import PlaceDot from "@/components/PlaceDot";
-import type { EventCtx } from "@/components/event/EventScreen";
+import { holdable, useHoldAction, type EventCtx } from "@/components/event/EventScreen";
+import EventNotes, { hasNotesDraft } from "@/components/event/EventNotes";
 import { useEventSetlist } from "@/components/event/EventSetlist";
 import { clearShareLinkCodeAction, setShareLinkCodeAction } from "@/app/(app)/concerts/share-actions";
-import { eventInfo, gigPlace, nowAndNext, untilText, type EventPlace, type PhoneLinks } from "@/lib/event-screen";
+import { eventInfo, nowAndNext, phoneLinks, untilText, type EventPlace, type PhoneLinks } from "@/lib/event-screen";
 import { canEditPart, type FormPart } from "@/lib/event-preview";
 import { openMail } from "@/lib/leave-question";
 import { MEALS } from "@/lib/meals";
@@ -19,20 +21,22 @@ import type AddCare from "@/components/event/AddCare";
 // Informació: els horaris, els contactes, l'hospitalitat i la resta del que se sap de
 // l'esdeveniment, en aquest ordre i cada apartat només si té contingut. A qui el pot
 // omplir, els que són buits hi surten com un accés discret al formulari; quan ja hi ha
-// alguna cosa, els restaurants i l'allotjament s'afegeixen des d'aquí mateix. Cada apartat porta el seu
-// llapis, que obre el formulari just on es canvia.
+// alguna cosa, els restaurants i l'allotjament s'afegeixen des d'aquí mateix. Mantenint premut
+// un apartat s'obre el formulari just on es canvia; els detalls s'escriuen aquí.
 
 const isLink = (v: string) => /^https?:\/\/\S+$/i.test(v);
 const pad = (n: number) => String(n).padStart(2, "0");
 
-export function Box({ icon, title, end, pencil, className = "", children }: { icon: IconName; title: string; end?: ReactNode; pencil?: ReactNode; className?: string; children: ReactNode }) {
-  return <section className={("es-box " + className).trim()}><h2><Icon name={icon} size={19} />{title}{end && <span className="end">{end}</span>}{pencil}</h2>{children}</section>;
+// «hold»: el que surt de holdable(), si l'apartat es pot editar mantenint-lo premut; «keyEdit», el mateix amb el teclat.
+export function Box({ icon, title, end, hold, keyEdit, className = "", children }: { icon: IconName; title: string; end?: ReactNode; hold?: object; keyEdit?: ReactNode; className?: string; children: ReactNode }) {
+  return <section className={("es-box " + className).trim()} {...hold}><h2><Icon name={icon} size={19} />{title}{end && <span className="end">{end}</span>}{keyEdit}</h2>{children}</section>;
 }
 
-// El llapis d'un apartat: només per a qui el pot canviar al formulari. «what»: què s'hi canvia.
-export function Pencil({ ctx, at, what }: { ctx: EventCtx; at: FormPart; what: string }) {
-  if (!canEditPart(ctx.data.can, at)) return null;
-  return <Link {...ctx.edit(at)} className="es-pencil" aria-label={`Edita: ${what}`} title={`Edita: ${what}`}><Icon name="pencil" size={16} /></Link>;
+// L'enllaç per editar un apartat amb el teclat o un lector de pantalla: només es veu quan hi ha
+// el focus. Només per a qui el pot canviar. «what»: què s'hi canvia.
+export function KeyEdit({ ctx, at, what }: { ctx: EventCtx; at: FormPart; what: string }) {
+  if (ctx.saved || !canEditPart(ctx.data.can, at)) return null;
+  return <Link {...ctx.edit(at)} className="es-key">{`Edita: ${what}`}</Link>;
 }
 
 export function GoTo({ place }: { place: Pick<EventPlace, "label" | "name" | "href"> }) {
@@ -41,13 +45,13 @@ export function GoTo({ place }: { place: Pick<EventPlace, "label" | "name" | "hr
 }
 
 // Un lloc: què s'hi fa i, a sota, on és. Amb «onShow», tocar-lo l'ensenya al mapa.
-export function PlaceRow({ place: p, on = false, onShow }: { place: EventPlace; on?: boolean; onShow?: () => void }) {
+export function PlaceRow({ place: p, on = false, onShow, hold }: { place: EventPlace; on?: boolean; onShow?: () => void; hold?: string }) {
   // Si del lloc només se'n sap el poble, l'adreça diu més.
   const where = p.name && !p.address.toLowerCase().includes(p.name.toLowerCase()) ? p.name : p.address || p.name;
   const text = <><PlaceDot icon={p.icon} gig={p.id === "actuacio"} color={p.color} /><span className="t"><b>{p.label}</b>{where && <small>{where}</small>}</span></>;
   return (
-    <div className={"es-row" + (on ? " on" : "")}>
-      {onShow ? <button type="button" className="es-spot" aria-pressed={on} title={on ? "Torna a veure tot el mapa" : "Mostra-ho al mapa"} onClick={onShow}>{text}</button> : <div className="es-spot">{text}</div>}
+    <div className={"es-row" + (on ? " on" : "")} data-place={p.id} data-hold={hold}>
+      {onShow ? <button type="button" className="es-spot" data-through="" aria-pressed={on} title={on ? "Torna a veure tot el mapa" : "Mostra-ho al mapa"} onClick={onShow}>{text}</button> : <div className="es-spot">{text}</div>}
       {p.href && <GoTo place={p} />}
     </div>
   );
@@ -72,9 +76,9 @@ const State = ({ s }: { s?: { pill: string; text: string; icon: IconName } }) =>
 export default function EventInfo({ ctx }: { ctx: EventCtx }) {
   const { data, moments, edit, saved, fail } = ctx, { concert: c, can } = data, kind = c.kind || "bolo", bolo = kind === "bolo";
   const info = eventInfo(c, data.navApp, data.today);
-  const pencil = (at: FormPart, what: string) => <Pencil ctx={ctx} at={at} what={what} />;
-  const fill = (text: string, where: FormPart) => canEditPart(can, where)
-    ? <Link key={text} {...edit(where)} className="es-fill"><Icon name="plus" size={17} />{text}</Link> : null;
+  const box = (at: FormPart | FormPart[], what: string, how?: string) => ({ hold: holdable(ctx, at, how), keyEdit: <KeyEdit ctx={ctx} at={Array.isArray(at) ? at[0] : at} what={what} /> });
+  const fill = (text: string, where: FormPart, also = "") => !saved && canEditPart(can, where)
+    ? <Link key={text} {...edit(where)} className="es-fill" data-part={(where + " " + also).trim()}><Icon name="plus" size={17} />{text}</Link> : null;
   // Afegir un restaurant o l'allotjament, sense sortir d'aquí.
   const [adding, setAdding] = useState<{ View: typeof AddCare; what: "meal" | "hotel" } | null>(null), [opening, setOpening] = useState("");
   const add = async (what: "meal" | "hotel") => {
@@ -83,14 +87,28 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
     try { const m = await import("@/components/event/AddCare"); setAdding({ View: m.default, what }); } catch { fail("No s'ha pogut obrir. Torna-ho a provar."); }
     setOpening("");
   };
+  const blank = bolo && !saved && canEditPart(can, "info/dades") && ![c.festaEntitat, c.venue, c.city, c.address].some((x) => (x || "").trim());
   const eats = info.meals.length > 0, sleeps = !!info.hotel, tech = !!info.counter || info.tech.length > 0;
   const songs = useEventSetlist(ctx, kind === "assaig" ? "Què s'assaja" : "Setlist");
-  const gig = kind === "reunio" ? gigPlace(c, data.navApp) : null;
+
+  // Els detalls (l'ordre del dia, en una reunió) s'escriuen aquí mateix. El que s'acaba de desar es veu de seguida.
+  const agenda = kind === "reunio" ? "Ordre del dia" : "Detalls", canNote = !saved && canEditPart(can, "ruta/detalls");
+  const [writing, setWriting] = useState(false), [kept, setKept] = useState<{ over: typeof c; text: string } | null>(null);
+  useEffect(() => { if (canNote && hasNotesDraft(c.id)) setWriting(true); }, [canNote, c.id]);
+  const notes = kept?.over === c ? kept.text : info.notes, write = () => flushSync(() => setWriting(true));
+  useHoldAction(ctx, "detalls", canNote ? write : null);
+  const notesBox = writing && <EventNotes ctx={ctx} text={notes} what={agenda} onDone={(text) => { if (text !== undefined) setKept({ over: c, text }); setWriting(false); }} />;
+  const noteHold = holdable(ctx, "ruta/detalls", "detalls"), noteKey = canNote && !writing && <button type="button" className="es-key" onClick={write}>{`Edita: ${agenda}`}</button>;
+
+  // El contacte principal, el primer; els del full de ruta, a sota.
+  const main = (can.contacts || saved) && (c.contact?.name || "").trim() ? { name: c.contact!.name.trim(), role: (c.contact!.company || "").trim() || "Contacte principal", phone: phoneLinks(c.contact!.phone), email: (c.contact!.email || "").trim() } : null;
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  const people = [...(main ? [main] : []), ...info.contacts.filter((x) => !main || !(same(x.name, main.name) && (!x.phone || x.phone.tel === main.phone?.tel))).map((x) => ({ ...x, email: "" }))];
 
   // Buida, una sola bombolla com les altres; els botons per afegir-hi més surten quan ja hi ha alguna cosa.
   const canAdd = !saved && canEditPart(can, "ruta/hospitalitat");
 
-  // A Detalls: si es pot anunciar i l'entrada, en una línia cadascuna i, a sota, el text. Amb totes dues coses, cada una porta el seu llapis.
+  // A Detalls: si es pot anunciar i l'entrada, en una línia cadascuna i, a sota, el text. Cada cosa s'edita a la seva manera.
   const news = (info.announce || info.ticket) && (
     <div className="es-news">
       {info.announce && <p className={info.announce.ok ? "ok" : undefined}><Icon name={info.announce.ok ? "megaphone" : "lock"} size={17} /><span><b>{info.announce.text}</b>{info.announce.sub && <small>{info.announce.sub}</small>}</span></p>}
@@ -98,23 +116,27 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
     </div>
   );
   // El que hi falta s'afegeix des d'aquí dins; si no hi ha res, un sol accés com els altres.
-  const more = (text: string, at: FormPart) => !saved && canEditPart(can, at) && <div className="es-adds"><Link {...edit(at)} className="rs-meal-add"><span aria-hidden="true">+</span> {text}</Link></div>;
-  const newsPencil = pencil("info/anunci", "l'anunci i l'entrada"), notesPencil = pencil("ruta/detalls", kind === "reunio" ? "l'ordre del dia" : "els detalls");
+  const more = (text: string, at: FormPart) => !saved && canEditPart(can, at) && <div className="es-adds" data-part={at}><Link {...edit(at)} className="rs-meal-add"><span aria-hidden="true">+</span> {text}</Link></div>;
+  const newsHold = box("info/anunci", "l'anunci i l'entrada");
 
   // Tots els apartats, en el seu ordre.
   const blocks = [
+    // Un bolo acabat de crear: per on es comença.
+    blank && <Link key="comenca" {...edit("info/dades")} className="es-start" data-help="bolo-comenca"><Icon name="calendar" size={20} /><span><b>Comença per aquí</b><small>El títol, el dia, el lloc i el caixet</small></span><Icon name="next" size={18} /></Link>,
+
     !moments.length && fill("Afegeix els horaris", "ruta/horaris"),
 
-    gig && (gig.name || gig.address) && <Box key="lloc" icon="pin" title="Lloc" pencil={pencil("info/lloc", "el lloc")}><PlaceRow place={gig} /></Box>,
-
-    info.contacts.length ? (
-      <Box key="contactes" icon="phone" title="Contactes" pencil={pencil("ruta/contactes", "els contactes")}>
-        {info.contacts.map((x, i) => <div key={i} className="es-row"><div className="t"><b>{x.name}</b>{x.role && <small>{x.role}</small>}</div><Phone who={x.name} phone={x.phone} /></div>)}
+    people.length ? (
+      <Box key="contactes" icon="phone" title="Contactes" {...box(info.contacts.length || !main ? ["ruta/contactes", ...(main ? [] : ["info/contacte" as const])] : ["info/contacte", "ruta/contactes"], "els contactes")}>
+        {people.map((x, i) => (
+          <div key={i} className="es-row" {...(main && !i ? holdable(ctx, "info/contacte") : {})}><div className="t"><b>{x.name}</b>{x.role && <small>{x.role}</small>}</div><Phone who={x.name} phone={x.phone} />
+            {x.email && <button type="button" className="es-act" aria-label={`Escriu un correu a ${x.name}`} title={x.email} onClick={() => openMail("mailto:" + x.email)}><Icon name="mail" size={19} /></button>}</div>
+        ))}
       </Box>
-    ) : fill("Afegeix contactes", "ruta/contactes"),
+    ) : fill("Afegeix contactes", "ruta/contactes", "info/contacte"),
 
     eats || sleeps || info.care.length > 0 ? (
-      <Box key="menjar" icon="utensils" title="Hospitalitat" pencil={pencil("ruta/hospitalitat", "l'hospitalitat")}>
+      <Box key="menjar" icon="utensils" title="Hospitalitat" {...box("ruta/hospitalitat", "l'hospitalitat")}>
         {info.meals.map((m) => (
           <div key={m.id} className="es-row"><PlaceDot icon="meal" /><div className="t"><b>{m.name}{m.time && `, ${m.time}`}</b>{m.value && !isLink(m.value) && <small>{m.value}</small>}</div>
             {m.href && <GoTo place={{ label: m.name, name: isLink(m.value) ? "" : m.value, href: m.href }} />}</div>
@@ -134,7 +156,7 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
     ) : bolo && fill("Afegeix hospitalitat", "ruta/hospitalitat"),
 
     data.riders.length ? (
-      <Box key="riders" icon="file" title={data.riders.length > 1 ? "Riders" : "Rider"} pencil={pencil("info/riders", data.riders.length > 1 ? "els riders" : "el rider")}>
+      <Box key="riders" icon="file" title={data.riders.length > 1 ? "Riders" : "Rider"} {...box("info/riders", data.riders.length > 1 ? "els riders" : "el rider")}>
         {data.riders.map((r) => (
           <div key={r.id} className="es-row es-rider"><div className="t"><b>{r.name}</b><State s={data.riderAnswer ? RIDER[data.riderAnswer] : undefined} /></div>
             <a className="es-act" href={`/m/${r.token}`} target="_blank" rel="noreferrer" aria-label={`Obre el rider: ${r.name}`} title={`Obre el rider: ${r.name}`}><Icon name="file" size={19} /></a>
@@ -145,7 +167,7 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
     ) : bolo && fill("Tria el rider", "info/riders"),
 
     tech ? (
-      <Box key="tecnica" icon="sliders" title="Detalls tècnics" pencil={pencil("ruta/tecnic", "els detalls tècnics")}>
+      <Box key="tecnica" icon="sliders" title="Detalls tècnics" {...box("ruta/tecnic", "els detalls tècnics")}>
         {info.counter && (
           <div className="es-row"><div className="t"><b>Contrarider</b>{(info.counter.notes || info.counter.file) && <small>{info.counter.notes || info.counter.file?.name}</small>}</div><State s={info.counter.status ? COUNTER[info.counter.status] : undefined} />
             {info.counter.file && <a className="es-act" href={info.counter.file.url} target="_blank" rel="noreferrer" aria-label="Obre el contrarider" title="Obre el contrarider"><Icon name="file" size={19} /></a>}</div>
@@ -156,13 +178,16 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
 
     songs.card || ((bolo || kind === "assaig") && songs.empty),
 
-    news || info.notes ? (
-      <Box key="detalls" icon="list" title={kind === "reunio" ? "Ordre del dia" : "Detalls"} pencil={news && info.notes ? undefined : news ? newsPencil : notesPencil}>
-        {news && <div className={info.notes ? "es-part" : undefined}>{news}{info.notes && newsPencil}</div>}
-        {info.notes && (news ? <div className="es-part"><Words text={info.notes} />{notesPencil}</div> : <Words text={info.notes} />)}
-        {!info.notes ? more("Afegir detalls", "ruta/detalls") : bolo && !news && more("Afegir anunci i entrada", "info/anunci")}
+    news || notes ? (
+      <Box key="detalls" icon="list" title={agenda} hold={notes || !news ? noteHold : newsHold.hold} keyEdit={<>{news && newsHold.keyEdit}{notes && noteKey}</>}>
+        {news && <div className={notes || writing ? "es-part" : undefined} {...newsHold.hold}>{news}</div>}
+        {notesBox ? <div className={news ? "es-part" : undefined} data-part="ruta/detalls">{notesBox}</div>
+          : notes ? <div className={news ? "es-part" : undefined} {...noteHold}><Words text={notes} /></div>
+          : canNote && <div className="es-adds" data-part="ruta/detalls"><button type="button" className="rs-meal-add" data-help="esdeveniment-detalls" onClick={write}><span aria-hidden="true">+</span> Afegir detalls</button></div>}
+        {bolo && !news && more("Afegir anunci i entrada", "info/anunci")}
       </Box>
-    ) : fill("Afegeix detalls", "ruta/detalls") || (bolo && fill("Afegeix detalls", "info/anunci")),
+    ) : notesBox ? <Box key="detalls" icon="list" title={agenda} className="es-fillbox" hold={{ "data-part": "ruta/detalls" }}>{notesBox}</Box>
+      : canNote && <button key="detalls" type="button" className="es-fill" data-part="ruta/detalls info/anunci" data-help="esdeveniment-detalls" onClick={write}><Icon name="plus" size={17} />{kind === "reunio" ? "Afegeix l'ordre del dia" : "Afegeix detalls"}</button>,
 
     data.shareLink && <Regidor key="regidor" ctx={ctx} />,
   ].filter(Boolean);
@@ -191,7 +216,7 @@ function Hours({ ctx }: { ctx: EventCtx }) {
   const cur = live ? moments.indexOf(all[on]) : -1, passed = !live || now === null ? 0 : cur >= 0 ? cur : moments.filter((p) => p.at <= now).length;
   const at = now === null ? null : new Date(now);
   return (
-    <Box icon="clock" title="Horaris" className="es-stay" end={live && at && `Són les ${pad(at.getHours())}:${pad(at.getMinutes())}`} pencil={<Pencil ctx={ctx} at="ruta/horaris" what="els horaris" />}>
+    <Box icon="clock" title="Horaris" className="es-stay" end={live && at && `Són les ${pad(at.getHours())}:${pad(at.getMinutes())}`} hold={holdable(ctx, "ruta/horaris")} keyEdit={<KeyEdit ctx={ctx} at="ruta/horaris" what="els horaris" />}>
       <ol className="es-line">
         {moments.map((p, i) => {
           const next = moments[i + 1], here = live && i === cur, stop = p.until || next?.at || 0;

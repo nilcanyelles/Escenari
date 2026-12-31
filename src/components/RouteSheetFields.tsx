@@ -770,7 +770,7 @@ export function FieldRow({ section, item, ctx, onChange, onRemove, dragProps, ve
     const label = (item.label || "").trim();
     const half = section === "tecnic" && ["mesures escenari", "tarimes"].includes(label.toLowerCase());
     return (
-      <div className={"rs-ff" + (editName ? " named" : half ? " half" : "")}>
+      <div className={"rs-ff" + (editName ? " named" : half ? " half" : "")} data-place={section === "lloc" ? (isAdreça ? "actuacio" : lloc.id) : undefined}>
         {editName ? <NameCell name={item.label} onName={(v) => onChange({ label: v })} onRemove={onRemove} /> : <span className="rs-ff-label">{label || "Camp sense nom"}</span>}
         <div className="rs-ff-value" role="group" aria-label={label || "Camp sense nom"}>
           {isPantallaLed && <TickCrossButtons value={(item as TecnicItem).included} onChange={(v) => onChange({ included: v })} />}

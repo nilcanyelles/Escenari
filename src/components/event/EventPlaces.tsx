@@ -8,8 +8,8 @@ import Icon from "@/components/Icon";
 import Sheet from "@/components/Sheet";
 import type { CarExtras } from "@/components/TripCard";
 import TripMap, { type MapHandle } from "@/components/TripMap";
-import { Box, Pencil, PlaceRow } from "@/components/event/EventInfo";
-import type { EventCtx } from "@/components/event/EventScreen";
+import { Box, KeyEdit, PlaceRow } from "@/components/event/EventInfo";
+import { holdable, useHoldAction, type EventCtx } from "@/components/event/EventScreen";
 import { confirmCarAction, joinCarAction, leaveCarAction, removeCarAction, saveCarAction } from "@/app/(app)/rutes/car-actions";
 import { calledTo, carName, holdsCars, isCar, legOf, legTrips, noRide, passengersOf, rideOf, ridersOf, type Leg } from "@/lib/cars";
 import type { EventPlace } from "@/lib/event-screen";
@@ -20,19 +20,19 @@ import { findConcert, isReturn, realDate, roomIn, type BandTrips, type Trip, typ
 import type { MapSpot, TripLine } from "@/lib/trips-data";
 
 // Ubicacions: el mapa, amb tots els llocs enganxats a sota (també on es menja i on es
-// dorm), i els trajectes, igual que a la pestanya «Desplaçaments» del formulari.
-// Qualsevol persona convocada hi pot proposar un cotxe o agafar una plaça lliure; qui
-// edita esdeveniments hi confirma els cotxes i obre l'editor de viatges de sempre.
+// dorm), i els trajectes. Qualsevol persona convocada hi pot proposar un cotxe o agafar una
+// plaça lliure; qui edita esdeveniments hi confirma els cotxes i, mantenint premut un viatge,
+// obre l'editor de sempre. Fora dels bolos, sense cap viatge, només ho veu qui en pot programar.
 
 const same = (a: string, b: string) => normalize(a) === normalize(b);
 const list = (names: string[]) => names.join(", ").replace(/, ([^,]*)$/, " i $1");
 
 export default function EventPlaces({ ctx }: { ctx: EventCtx }) {
-  const { data, places, attendance, called } = ctx, { concert: c, trips: all, me, can } = data;
+  const { data, places, attendance, called, saved } = ctx, { concert: c, trips: all, me, can } = data;
   const box = useMapOf(ctx);
   const mine = called && attendance[me] !== "no";
-  const showTrips = !!all && ((c.kind || "bolo") === "bolo" || all.trips.length > 0) && (mine || can.events || all.trips.length > 0);
-  const none = !places.length && (can.form ? <Link {...ctx.edit("info/lloc")} className="es-fill es-o3"><Icon name="plus" size={17} />Afegeix el lloc</Link>
+  const showTrips = !!all && (all.trips.length > 0 || (can.events && !saved) || ((c.kind || "bolo") === "bolo" && mine));
+  const none = !places.length && (can.form && !saved ? <Link {...ctx.edit("info/lloc")} className="es-fill es-o3" data-part="info/lloc ruta/lloc"><Icon name="plus" size={17} />Afegeix el lloc</Link>
     : <p className="es-note es-o3">Encara no hi ha cap lloc posat.</p>);
   if (!showTrips) return <div className="es-stack">{box}{none}</div>;
   return (
@@ -70,16 +70,17 @@ function useMapOf(ctx: EventCtx): ReactNode {
     const el = frame.current;
     if (el && el.getBoundingClientRect().top < 40) el.scrollIntoView({ behavior: "smooth", block: "start" });
   };
-  const row = (p: EventPlace) => <PlaceRow key={p.id} place={p} on={near === p.id} onShow={map?.points[p.id] && !saved ? () => show(p) : undefined} />;
+  const row = (p: EventPlace) => <PlaceRow key={p.id} place={p} on={near === p.id} onShow={map?.points[p.id] && !saved ? () => show(p) : undefined}
+    hold={p.icon === "meal" || p.id === "hotel" ? holdable(ctx, "ruta/hospitalitat")["data-hold"] : undefined} />;
   const rows = <div className="es-map-places">{spots.map(row)}</div>;
-  const pencil = <Pencil ctx={ctx} at="ruta/lloc" what={spots.length > 1 ? "els llocs" : "el lloc"} />;
+  const hold = holdable(ctx, c.kind === "reunio" ? ["info/lloc", "ruta/lloc"] : ["ruta/lloc", "info/lloc"]), key = <KeyEdit ctx={ctx} at={c.kind === "reunio" ? "info/lloc" : "ruta/lloc"} what={spots.length > 1 ? "els llocs" : "el lloc"} />;
   const empty = !!map && !map.lines.length && !map.spot && !map.extras.length;
-  if (saved || (failed && !map) || empty) return spots.length > 0 && <Box icon="pin" title={spots.length > 1 ? "Llocs" : "Lloc"} className="es-o2" pencil={pencil}>{rows}</Box>;
+  if (saved || (failed && !map) || empty) return spots.length > 0 && <Box icon="pin" title={spots.length > 1 ? "Llocs" : "Lloc"} className="es-o2" hold={hold} keyEdit={key}>{rows}</Box>;
   return (
-    <section ref={frame} className="es-map es-o2" aria-label="Mapa i llocs">
+    <section ref={frame} className="es-map es-o2" aria-label="Mapa i llocs" {...(spots.length ? hold : {})}>
       {map ? <TripMap lines={map.lines} trips={trips?.trips || []} concerts={trips?.concerts || []} spot={map.spot} extras={map.extras} handle={view} onAway={() => setNear("")} />
         : <div className="trip-map-box trip-map-wait">Dibuixant el mapa…</div>}
-      {spots.length > 0 && pencil}
+      {spots.length > 0 && key}
       {spots.length > 0 && rows}
     </section>
   );
@@ -155,7 +156,7 @@ function Trajectes({ ctx, all, mine }: { ctx: EventCtx; all: BandTrips; mine: bo
           {by && !waits && <>{by}<span className="es-pill ok"><Icon name="check" size={14} />Confirmat</span></>}
           {leave && <button type="button" className="es-btn sm" disabled={!!busy} onClick={() => run(id, () => leaveCarAction(c.id, t.id, id), "N'has baixat. La plaça torna a estar lliure.")}><Icon name="exit" size={16} />Baixa&apos;n</button>}
           {change && <>
-            <button type="button" className="es-btn sm" disabled={!!busy || !!opening} onClick={() => (can.events ? edit(t.id) : openProposal(t, x))}><Icon name="pencil" size={15} />Canvia</button>
+            <button type="button" className="es-btn sm" disabled={!!busy || !!opening} onClick={() => (can.events ? edit(t.id) : openProposal(t, x))}>Canvia</button>
             <button type="button" className="es-act bad" disabled={!!busy} aria-label={`Elimina: ${carName(t, x)}`} title="Elimina el cotxe" onClick={() => setDrop({ trip: t, car: x })}><Icon name="trash" size={17} /></button>
           </>}
         </div>
@@ -166,6 +167,7 @@ function Trajectes({ ctx, all, mine }: { ctx: EventCtx; all: BandTrips; mine: bo
     concertId: c.id, data: all, locked: saved, car,
     foot: act && !can.events && <button type="button" className="es-btn wide main" data-help="cotxe-proposa" disabled={!!busy} onClick={() => openProposal()}><Icon name="plus" size={18} />{busy === "editor" ? "Obrint…" : "Proposa un cotxe"}</button>,
   });
+  useHoldAction(ctx, "viatge", can.events && !saved ? edit : null);
   const left = drop ? passengersOf(drop.trip, drop.car).filter((n) => !same(n, me)).map(short) : [];
 
   return (<>

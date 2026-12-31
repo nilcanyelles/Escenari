@@ -106,6 +106,9 @@ export type TecnicItem = {
 
 export type RouteSheet = {
   venuePoint?: VenuePoint; // el punt del recinte (vegeu venuePointOf)
+  // Un bolo nou creat sense triar el dia: porta el d'avui només perquè en necessita un. Es
+  // treu quan algú en posa un al formulari (saveConcertAction, dayChosen).
+  dayPending?: boolean;
   lloc: LlocItem[];
   contacts: ContactItem[];
   schedule: ScheduleItem[];
@@ -539,10 +542,10 @@ export function rsFormatDuration(start?: string, end?: string): string {
 // "Es queden a dormir" (HospitalitatItem.stay) només es canvia des dels viatges
 // del bolo: en desar el full de ruta sencer, l'allotjament conserva el que ja
 // hi havia desat, encara que l'editor s'hagués obert abans de canviar-ho.
-// El punt del recinte (vegeu venuePointOf) tampoc no és cosa de l'editor.
+// El punt del recinte (vegeu venuePointOf) i si falta triar el dia tampoc no són cosa de l'editor.
 export function keepHotelStay(sent: unknown, current: unknown): unknown {
-  const point = (current as RouteSheet | null)?.venuePoint;
-  const incoming = sent && typeof sent === "object" ? { ...sent, venuePoint: point } : sent;
+  const point = (current as RouteSheet | null)?.venuePoint, dayPending = (current as RouteSheet | null)?.dayPending;
+  const incoming = sent && typeof sent === "object" ? { ...sent, venuePoint: point, dayPending } : sent;
   const isHotel = (it: { label?: string } | null) => ["allotjament", "hotel"].includes(String(it?.label || "").trim().toLowerCase());
   const list = (rs: unknown) => (rs && typeof rs === "object" && Array.isArray((rs as RouteSheet).hospitalitat) ? (rs as RouteSheet).hospitalitat : null);
   const now = list(current)?.find(isHotel)?.stay === true;
@@ -554,3 +557,6 @@ export function keepHotelStay(sent: unknown, current: unknown): unknown {
     return now ? { ...rest, stay: true } : rest;
   }) };
 }
+
+/** Si d'un esdeveniment encara no se n'ha triat el dia (vegeu RouteSheet.dayPending). */
+export const dayPending = (c: { routeSheet?: unknown }): boolean => (c.routeSheet as RouteSheet | null | undefined)?.dayPending === true;

@@ -10,7 +10,8 @@ import { riderWords } from "@/lib/rider-send";
 import { useLeaveQuestion } from "@/lib/leave-question";
 import { useRouter } from "next/navigation";
 import Dropdown from "@/components/Dropdown";
-import { CONCERT_TABS, formPlace, formTabs } from "@/lib/event-preview";
+import { formPlace, formTabs, isFormPart, type FormPart, type FormTab } from "@/lib/event-preview";
+import { forgetLeft, leftFrom, noteEdit, noteFormTab } from "@/lib/event-return";
 import { showPart } from "@/lib/show-part";
 import { ALL_PERMS } from "@/lib/perms";
 import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
@@ -27,7 +28,7 @@ import { saveFormationAction } from "@/app/(app)/grup/formation-actions";
 import FormationCallup from "@/components/FormationCallup";
 import FormationSelect from "@/components/FormationSelect";
 import { InfoButton, type InfoRow } from "@/components/ShareBits";
-import { normalizeRouteSheet, rsCompletionPercent, rsSectionChecks, venuePointOf, type RouteSheet, type RouteSheetDefaults, type VenuePoint } from "@/lib/route-sheet";
+import { dayPending, normalizeRouteSheet, rsCompletionPercent, rsSectionChecks, venuePointOf, type RouteSheet, type RouteSheetDefaults, type VenuePoint } from "@/lib/route-sheet";
 import { normalize } from "@/lib/text";
 import type { LinkedMember, BackupRequest } from "@/lib/group-data";
 import type { Rider, RiderApproval } from "@/lib/material-types";
@@ -48,7 +49,6 @@ import { AGENCY_COLOR, EXPENSES_COLOR, LEFT_COLOR, payoutColor, feeParts, feePer
 import { numberOf, numberText } from "@/lib/number-text";
 import { EXPENSE_PAYER_HINTS, EXPENSE_PAYER_LABELS, type Transaction, type ExpensePayer } from "@/lib/finance";
 import { saveTransactionAction, setTransactionAmountAction, deleteTransactionAction, setTransactionPayerAction } from "@/app/(app)/estadistiques/finance-actions";
-import TripsPanel from "@/components/TripsPanel";
 import RouteSheetEditor from "@/components/RouteSheetEditor";
 import FoldPanel from "@/components/FoldPanel";
 import { SoonRow } from "@/components/Soon";
@@ -152,7 +152,7 @@ function toCents(x: number): number {
   return Math.round(x * 100);
 }
 // La marca de l'ajuda guiada (data-help) de cada pestanya.
-const helpOf: Record<string, string> = { info: "bolo-tab-info", ruta: "bolo-tab-ruta", assistencia: "bolo-tab-convocatoria", viatges: "bolo-tab-desplacaments", facturacio: "bolo-tab-balanc" };
+const helpOf: Record<string, string> = { info: "bolo-tab-info", ruta: "bolo-tab-ruta", assistencia: "bolo-tab-convocatoria", facturacio: "bolo-tab-balanc" };
 // Repartiment de fàbrica (quan el bolo no en té cap de desat): l'agència s'emporta sempre un 20% fix i la resta
 // es reparteix a parts iguals entre tothom més.
 const AGENCY_DEFAULT_PCT = 20;
@@ -239,6 +239,7 @@ export default function ConcertDetailView({
     canAnnounce: concert.canAnnounce || "", announceAfter: concert.announceAfter || "",
     ticketType: concert.ticketType || "",
   });
+  const [noDay, setNoDay] = useState(dayPending(concert)); // creat sense triar el dia: el que porta no compta
   const [attendance, setAttendance] = useState<Record<string, string>>({ ...(concert.attendance || {}) });
   const [substitutes, setSubstitutes] = useState<Record<string, string>>({ ...(concert.substitutes || {}) });
   // Escriure el nom d'un suplent no el confirma sol — cal marcar-lo amb el
@@ -303,14 +304,16 @@ export default function ConcertDetailView({
     window.setTimeout(() => setRepeatResult(null), 3000);
     if (created > 0) router.refresh();
   }
-  const [tab, setTab] = useState<(typeof CONCERT_TABS)[number][0]>("info");
+  const [tab, setTab] = useState<FormTab>("info"), openedAt = useRef<FormTab>("info");
   // «…/editar#ruta» l'obre per aquella pestanya; «…/editar#ruta/horaris», a més, amb
   // només aquell apartat desplegat (el llapis de cada bloc, a la pantalla de l'esdeveniment).
   const [only, setOnly] = useState<Set<string> | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   useIsomorphicLayoutEffect(() => {
+    // Els trajectes ja no són al formulari: s'editen a Ubicacions, a la pantalla de l'esdeveniment.
+    if (window.location.hash === "#viatges") { router.replace(`${base}/concerts/${concert.id}#ubicacions`); return; }
     const at = formPlace(window.location.hash), asked = tabs.find(([k]) => k === at.tab);
-    if (asked) setTab(asked[0]);
+    if (asked) { setTab(asked[0]); openedAt.current = asked[0]; }
     if (at.part && asked) setOnly(new Set([at.part]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -320,10 +323,22 @@ export default function ConcertDetailView({
     if (!only || !root) return;
     const at = CSS.escape(window.location.hash.slice(1));
     return showPart(() => {
-      const own = root.querySelectorAll(`[data-part="${at}"]`);
+      const own = root.querySelectorAll(`[data-part~="${at}"]`);
       return own.length ? [...own] : [root.querySelector('.cd-fold-btn[aria-expanded="true"]')?.closest(".cd-fsec")];
     });
   }, [only]);
+  // On és la persona i què hi ha tocat l'última vegada: en sortir, la pantalla de l'esdeveniment
+  // s'hi obre (lib/event-return.ts). El que es canvia sol (una hora que arrossega l'altra, el
+  // repartiment en canviar la convocatòria) compta com el que la persona estava tocant.
+  const area = useRef<{ part: FormPart; place: string } | null>(null);
+  const lookAt = (e: { target: EventTarget }) => {
+    const el = e.target instanceof Element && rootRef.current?.contains(e.target) ? e.target.closest<HTMLElement>("[data-part]") : null, part = el?.dataset.part?.split(" ")[0];
+    if (el && isFormPart(part)) area.current = { part, place: (e.target as Element).closest<HTMLElement>("[data-place]")?.dataset.place || "" };
+  };
+  const edited = useCallback(() => { if (area.current) noteEdit(concert.id, area.current.part, area.current.place); }, [concert.id]);
+  // Si des d'aquí se'n va a una altra banda, no s'ha de recordar per sempre on es tornava.
+  useEffect(() => { const was = leftFrom(concert.id); return () => { window.setTimeout(() => forgetLeft(was), 6000); }; }, [concert.id]);
+  const goTab = (k: FormTab) => { setTab(k); noteFormTab(concert.id, k === openedAt.current ? undefined : k); };
   // Res no es desa sol: cada canvi només queda apuntat, aquí (informació,
   // convocatòria, suplents) o a «touched» (la resta), fins que en sortir es diu que
   // sí a «Vols desar els canvis?» — vegeu schedulePersist, touch i savePending.
@@ -339,7 +354,7 @@ export default function ConcertDetailView({
   const [changed, setDirty] = useState(false);
   const touched = useRef(new Set<Extra>());
   const ownSheet = useRef(false); // el full de ruta s'ha tocat aquí: mana el d'aquí, encara que ja s'hagi desat
-  const touch = useCallback((what: Extra) => { touched.current.add(what); if (what === "ruta") ownSheet.current = true; setDirty(true); setSaved(false); }, []);
+  const touch = useCallback((what: Extra) => { touched.current.add(what); if (what === "ruta") ownSheet.current = true; edited(); setDirty(true); setSaved(false); }, [edited]);
   // Hi ha una casella oberta amb un número que encara no compta (vegeu lib/draft-field).
   const [drafting, setDrafting] = useState(false);
   const [saved, setSaved] = useState(false); // «Desat», un moment
@@ -563,6 +578,7 @@ export default function ConcertDetailView({
     fId = formationId, fAssign = formationAssignments, does = personRoles,
   ) {
     pendingSaveRef.current = { next, att, subs, noSubs, excl, cont, subConfirmed, fId, fAssign, does };
+    edited();
     setDirty(true); setSaved(false);
   }
 
@@ -585,7 +601,7 @@ export default function ConcertDetailView({
           id: concert.id,
           bandId: concert.bandId,
           bandName: concert.bandName,
-          date: p.next.date, time: p.next.time, exactTime: p.next.exactTime, venue: p.next.venue, city: p.next.city, address: p.next.address,
+          date: p.next.date, dayChosen: !noDay, time: p.next.time, exactTime: p.next.exactTime, venue: p.next.venue, city: p.next.city, address: p.next.address,
           festaEntitat: p.next.festaEntitat, amount: admin ? parseInt(p.next.amount, 10) || 0 : undefined, status: p.next.status, contact: p.cont,
           // La convocatòria només s'envia si s'ha tocat aquí: si no, no trepitja el que la gent hagi respost mentrestant.
           ...(CALLUP_KEYS.some((k) => p[k] !== callupSaved.current[k]) && {
@@ -1091,7 +1107,7 @@ export default function ConcertDetailView({
   // títol; al mòbil, en una fila a sota.
   const kindColor = KIND_META[kind]?.color;
   const kindSelect = (where: string) => (
-    <div className={"cd-kind-wrap " + where} data-help="bolo-estat">
+    <div className={"cd-kind-wrap " + where} data-help="bolo-estat" data-part="info/dades">
       <Dropdown className="field-input cd-status-select cd-kind-select" title="Tipus d'esdeveniment" value={kind} style={{ color: kindColor, borderColor: kindColor }}
         onChange={(e) => { const k = e.target.value; if (k === kind) return; setKind(k); touch("tipus"); }}>
         {EVENT_KINDS.map((k) => <option key={k} value={k} style={{ color: KIND_META[k]?.color }}>{KIND_META[k]?.label || k}</option>)}
@@ -1245,7 +1261,8 @@ export default function ConcertDetailView({
 
   return (
     <OnlyOpen.Provider value={only}>
-    <div ref={rootRef} className="glow concert-detail" style={{ ["--band-accent" as string]: accent }} onInput={(e) => { if (isDraft(e.target)) setDrafting(true); }} onBlur={(e) => { if (isDraft(e.target)) setDrafting(false); }}>
+    <div ref={rootRef} className="glow concert-detail" style={{ ["--band-accent" as string]: accent }} onInput={(e) => { edited(); if (isDraft(e.target)) setDrafting(true); }} onBlur={(e) => { if (isDraft(e.target)) setDrafting(false); }}
+      onPointerDownCapture={lookAt} onKeyDownCapture={lookAt} onFocusCapture={lookAt} onBlurCapture={lookAt} onInputCapture={lookAt} onClickCapture={lookAt}>
 
       {/* Capçalera */}
       <div className="cd-topbar">
@@ -1276,7 +1293,7 @@ export default function ConcertDetailView({
 
       {/* Capçalera: què és, quan i on, l'estat i les accions. Els
           percentatges d'abans (mesuradors) ara van a les pestanyes. */}
-      <EventHead city={cf.city} venue={cf.venue} kind={kind} bandName={concert.bandName} date={cf.date} longDate sub={cf.festaEntitat} beside={kindSelect("cd-kind-desk")}>
+      <EventHead city={cf.city} venue={cf.venue} kind={kind} bandName={concert.bandName} date={noDay ? undefined : cf.date} longDate sub={cf.festaEntitat} beside={kindSelect("cd-kind-desk")}>
         {/* El tipus decideix què s'hi demana: els bolos ho porten tot. */}
         {kindSelect("cd-kind-mob")}
       </EventHead>
@@ -1284,7 +1301,7 @@ export default function ConcertDetailView({
       {/* Pestanyes, amb el que porta fet cadascuna (i la seva marca de l'ajuda guiada, data-help) */}
       <div className="cd-tabs" role="tablist">
         {tabs.map(([k, label]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} className={"cd-tab" + (tab === k ? " active" : "")} onClick={() => setTab(k)} data-help={helpOf[k]}>
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={"cd-tab" + (tab === k ? " active" : "")} onClick={() => goTab(k)} data-help={helpOf[k]}>
             {label}{tabBadge[k] && <span className={"cd-tab-badge" + (tabDone[k] ? " done" : "")}>{tabBadge[k]}</span>}
           </button>
         ))}
@@ -1292,7 +1309,7 @@ export default function ConcertDetailView({
 
       {/* Informació */}
       {tab === "info" && (<>
-      <section className="cd-fsec" id="cd-info">
+      <section className="cd-fsec" id="cd-info" data-part="info/dades">
         <FoldTitle>Informació general</FoldTitle>
         <div className="cd-fbox cd-fgrid">
           <div className="cd-f span-2" data-help="bolo-titol">
@@ -1301,11 +1318,11 @@ export default function ConcertDetailView({
           </div>
           <div className={"cd-f" + (kind === "bolo" && !admin ? " span-2" : "")} data-help="bolo-data">
             <span className="cd-flabel">Data</span>
-            <InlineDatePicker value={cf.date} onChange={(v) => setField("date", v)} today={today} />
+            <InlineDatePicker value={noDay ? "" : cf.date} onChange={(v) => { if (noDay && !v) return; setNoDay(false); setField("date", v); }} today={today} />
           </div>
           {/* L'import al costat de la data, (sense import, la data ocupa els dos llocs). */}
           {kind === "bolo" && admin && (
-            <div className="cd-f half" data-help="bolo-import">
+            <div className="cd-f half" data-help="bolo-import" data-part="facturacio/caixet">
               <label className="cd-flabel" htmlFor="cd-f-amount">Import (sense IVA)</label>
               <div className="cd-money">
                 <NumberField id="cd-f-amount" showZero className="field-input" value={cf.amount} onCommit={(_, text) => setAmount(text)} />
@@ -1317,7 +1334,7 @@ export default function ConcertDetailView({
             <span className="cd-flabel">Hora aproximada</span>
             <TimePeriodBubble time={cf.time} onChange={(v) => setField("time", v)} />
           </div>
-          <div className="cd-f span-2" data-help="bolo-recinte" data-part="info/lloc">
+          <div className="cd-f span-2" data-help="bolo-recinte" data-part="info/lloc" data-place="actuacio">
             <span className="cd-flabel">Recinte</span>
             {/* Nom del recinte, adreça o enllaç de Google Maps. Comprovat quan
                 s'ha triat de la llista (o d'un enllaç): llavors en tenim la
@@ -1334,7 +1351,7 @@ export default function ConcertDetailView({
                 </div>
               </div>
               {/* Sempre muntat (només s'amaga) perquè en sortir no mogui res. */}
-              <div className={"cd-f half" + (cf.canAnnounce === "no" ? "" : " ghost")} aria-hidden={cf.canAnnounce !== "no"}>
+              <div className={"cd-f half" + (cf.canAnnounce === "no" ? "" : " ghost")} data-part={cf.canAnnounce === "no" ? "info/anunci" : undefined} aria-hidden={cf.canAnnounce !== "no"}>
                 <span className="cd-flabel"><span className="cd-wide-only">No es pot anunciar fins al dia</span><span className="cd-narrow-only">Fins al dia</span></span>
                 <InlineDatePicker value={cf.announceAfter} onChange={(v) => setField("announceAfter", v)} today={today} title="No es pot anunciar fins al dia" optional base={cf.date} />
               </div>
@@ -1373,7 +1390,7 @@ export default function ConcertDetailView({
         </div>
       </section>
 
-      <section className="cd-fsec" id="cd-contact" data-help="bolo-contacte">
+      <section className="cd-fsec" id="cd-contact" data-help="bolo-contacte" data-part="info/contacte">
         <FoldTitle>Contacte</FoldTitle>
         <div className="cd-fbox cd-fgrid">
           <div className="cd-f">
@@ -1401,7 +1418,7 @@ export default function ConcertDetailView({
       <div className="cd-tabbody" id="cd-assistencia">
         {/* El format, a dalt de tot: es tria primer i després qui ocupa cada plaça. */}
         {formations.length === 0 && kind === "bolo" && band && perms.members && (
-          <section className="cd-fsec">
+          <section className="cd-fsec" data-part="assistencia/formacio">
             <FoldTitle>Formació</FoldTitle>
             <div className="cd-fbox cd-formation-empty">
               <div className="cv-share-row">
@@ -1413,7 +1430,7 @@ export default function ConcertDetailView({
           </section>
         )}
         {formations.length > 0 && (
-          <section className="cd-fsec">
+          <section className="cd-fsec" data-part="assistencia/formacio">
           <div className="cd-fsec-head">
             <FoldTitle>Formació</FoldTitle>
             {/* Plegada, quina hi ha triada. */}
@@ -1437,7 +1454,7 @@ export default function ConcertDetailView({
 
         {band && formationEdit && <FormationEditor band={band} formation={formationEdit.f} onSave={async (f, only) => { const { id } = await saveFormationAction({ ...f, bandId: band.id, gig: only ? concert.id : undefined }); formationSaved({ ...f, id, bandId: band.id, preferred: f.preferred && !only }); }} onClose={() => { setFormationEdit(null); router.refresh(); }} />}
 
-        <section className="cd-fsec">
+        <section className="cd-fsec" data-part="assistencia/musics">
         <div className="cd-fsec-head">
           <FoldTitle>Músics</FoldTitle>
           {callupBadge(callup.music)}
@@ -1464,7 +1481,7 @@ export default function ConcertDetailView({
             músics. La cerca oberta hi busca un "càrrec" (m.role) en comptes
             d'instruments. */}
         {crew.length > 0 && (
-          <section className="cd-fsec">
+          <section className="cd-fsec" data-part="assistencia/crew">
             <div className="cd-fsec-head">
               <FoldTitle>Crew</FoldTitle>
               {callupBadge(callup.crew)}
@@ -1496,12 +1513,9 @@ export default function ConcertDetailView({
       </div>
       )}
 
-      {/* Viatges: un sol apartat, sempre desplegat encara que s'hi vingui d'un altre. */}
-      {tab === "viatges" && <OnlyOpen.Provider value={null}><TripsPanel concertId={concert.id} base={base} people={kind === "bolo" ? bandPersonInfo.order : undefined} /></OnlyOpen.Provider>}
-
       {/* Riders */}
       {tab === "info" && perms.riders && (
-      <section className="cd-fsec" id="cd-material">
+      <section className="cd-fsec" id="cd-material" data-part="info/riders">
         <FoldTitle>Riders</FoldTitle>
         <div className="cd-fbox cd-material-col">
             <RiderPicker
@@ -1568,7 +1582,7 @@ export default function ConcertDetailView({
       {/* Facturació: cada bloc és un desplegable amb el resum a la capçalera */}
       {tab === "facturacio" && admin && (
       <div className="cd-tabbody" id="cd-facturacio">
-        <div className="cd-fbox cd-money-strip">
+        <div className="cd-fbox cd-money-strip" data-part="facturacio/caixet">
           <div><span>Caixet</span><strong><FeeField value={cf.amount} onCommit={setAmount} /></strong></div>
           <div><span>Despeses</span><strong>{formatCurrency(totalExpenses)}</strong></div>
           <div><span>A repartir</span><strong className="fin-pos">{formatCurrency(splitTotal)}</strong></div>
@@ -1577,7 +1591,7 @@ export default function ConcertDetailView({
         {/* De costat a l'escriptori: les despeses a l'esquerra i el repartiment a la dreta. */}
         <div className="cd-money-cols">
         {/* Despeses: es resten del caixet abans de calcular el repartiment */}
-        <section className="cd-fsec">
+        <section className="cd-fsec" data-part="facturacio/despeses">
           <div className="cd-fsec-head">
             <FoldTitle>Despeses</FoldTitle>
             <span className="cd-fsec-count">{visibleExpenseList.length ? `${visibleExpenseList.length} · ${formatCurrency(totalExpenses)}` : "Cap despesa"}</span>
@@ -1640,7 +1654,7 @@ export default function ConcertDetailView({
         {/* Repartiment: el gràfic és de tot el caixet; la llista, del que en queda,
             amb l'agència com una part més. Els % de la llista són tots sobre la
             mateixa base (el caixet menys les despeses compartides). */}
-        <section className="cd-fsec" id="cd-repartiment" data-help="bolo-repartiment">
+        <section className="cd-fsec" id="cd-repartiment" data-help="bolo-repartiment" data-part="facturacio/repartiment">
           <div className="cd-fsec-head">
             <FoldTitle>Repartiment</FoldTitle>
             <span className={"cd-fsec-count" + (bandTotal > bandPool + 0.01 ? " cd-payout-over" : "")}>
@@ -1656,7 +1670,7 @@ export default function ConcertDetailView({
                   ...neutral.filter((x) => x.color === LEFT_COLOR),
                 ]}
               />
-              <div className="cd-split-center"><span>Caixet</span><strong><FeeField value={cf.amount} onCommit={setAmount} /></strong></div>
+              <div className="cd-split-center" data-part="facturacio/caixet"><span>Caixet</span><strong><FeeField value={cf.amount} onCommit={setAmount} /></strong></div>
             </div>
             {parts.over > 0 && <p className="cd-split-over" role="alert">La suma passa del caixet: hi ha {formatCurrency(parts.over)} de més.</p>}
             <div className="cd-split-list">

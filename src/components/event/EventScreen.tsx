@@ -4,24 +4,31 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import DiaTopActions from "@/components/DiaTopActions";
-import Icon from "@/components/Icon";
+import Icon, { type IconName } from "@/components/Icon";
+import SaveChangesDialog from "@/components/SaveChangesDialog";
 import EventCallup from "@/components/event/EventCallup";
 import EventInfo from "@/components/event/EventInfo";
 import EventMoney from "@/components/event/EventMoney";
 import EventPlaces from "@/components/event/EventPlaces";
 import NowCard, { useNow } from "@/components/event/NowCard";
 import { EventTabs, EventTop } from "@/components/event/EventTop";
+import { useHoldEdit } from "@/components/event/useHoldEdit";
 import { useSwipeTabs } from "@/components/event/useSwipeTabs";
 import { setPersonCallupAction } from "@/app/(app)/concerts/actions";
 import { publishBackupSearchAction, setMyAttendanceAction } from "@/app/(artist)/actions";
-import { FORM_TAB, formTabs, openEvent, previewOnClick, type FormPart } from "@/lib/event-preview";
+import { canEditPart, isFormPart, openEvent, previewOnClick, takeNewEvent, type FormPart } from "@/lib/event-preview";
+import { forgetLeft, landingOf, leaveEvent, leftFrom, type Landing, type Left } from "@/lib/event-return";
+import { useDraftQuestion } from "@/lib/leave-question";
+import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
 import { MONTH_ABBR, daysBetween, formatDateFull, today } from "@/lib/format";
 import { eventHead, eventMoments, eventPlaces, eventTabs, comingLine, comingUp, outOfCallup, type EventData, type EventPlace, type EventTab, type Moment } from "@/lib/event-screen";
+import { dayPending } from "@/lib/route-sheet";
 import { liveOfEvent, type LiveGig } from "@/lib/now-playing";
 
 // La pantalla per consultar un esdeveniment: la mateixa per a tothom, amb el
-// que cadascú pot veure i fer (event-data.ts). Es toca el llapis i s'obre el
-// formulari de sempre, a /editar.
+// que cadascú pot veure i fer (event-data.ts). Mantenint premut un bloc s'edita: el
+// formulari de sempre, a /editar, s'obre per aquell apartat, i en sortir-ne es torna
+// on es veu l'última cosa que s'hi ha tocat (lib/event-return.ts).
 
 export type Answer = "yes" | "no" | null;
 export type EventCtx = {
@@ -33,34 +40,64 @@ export type EventCtx = {
   saved: boolean; // la còpia desada en aquest aparell: només per mirar
   fail: (text: string) => void; done: (text: string, undo?: () => void) => void; // avisos que marxen sols; amb «undo», es pot desfer
   edit: (at: FormPart) => { href: string; onClick: MouseEventHandler }; // l'enllaç al formulari, amb només aquell apartat desplegat
+  hint: () => void; // «Mantén premut per editar»
+  // El que en mantenir premut no obre el formulari (un viatge, la formació, els detalls): qui ho fa.
+  holds: Map<string, (id: string) => void>;
+  holdDraft: (d: Draft | null) => void; after: (go: () => void) => void; // hi ha un text a mig escriure: abans de marxar, es pregunta
+  landing: FormPart | ""; // on s'ha arribat en tornar del formulari
 };
+type Draft = { save: () => Promise<boolean>; drop: () => void };
+
+/** El que porta un bloc que es pot editar mantenint-lo premut: quin apartat del formulari
+ *  és («parts»; el primer, el que s'obre) i, si s'edita d'una altra manera, com («how»). */
+export function holdable({ data, saved }: Pick<EventCtx, "data" | "saved">, parts: FormPart | FormPart[], how?: string) {
+  const all = Array.isArray(parts) ? parts : [parts], may = !saved && canEditPart(data.can, all[0]);
+  return { "data-part": all.join(" "), "data-hold": may ? how || all[0] : undefined };
+}
+/** Qui respon a mantenir premut un bloc amb data-hold="key" o "key:id". */
+export function useHoldAction({ holds }: Pick<EventCtx, "holds">, key: string, run: ((id: string) => void) | null) {
+  useEffect(() => {
+    if (!run) return;
+    holds.set(key, run);
+    return () => { if (holds.get(key) === run) holds.delete(key); };
+  });
+}
 
 // Si qui mira hi està convocat.
 function isCalled({ concert: c, band, me, formations }: EventData): boolean {
   return !!me && !outOfCallup(c, band, formations.find((f) => f.id === c.formationId)?.slots)[me];
 }
 
-// On s'era en obrir el formulari, per tornar-hi en sortir-ne: la pestanya, l'alçada
-// i a quin punt de la pantalla hi havia el llapis que s'ha tocat.
-type Left = { id: string; tab: EventTab; y: number; at: string; name: string; top: number };
-let left: Left | null = null;
-const nameOf = (el: Element) => el.getAttribute("aria-label") || el.textContent || "";
-
-// Deixa el llapis tocat al mateix punt on era. El que s'acaba de desar pot fer moure
-// els apartats i arribar una mica més tard: s'hi queda uns segons, o fins que es toca
-// la pantalla. Un «Afegeix…» que ja s'ha omplert ara és el llapis del seu apartat.
-function returnTo(page: Element, body: Element, was: Left) {
+// En tornar del formulari: porta la pantalla on toca i ressalta un moment el que s'ha
+// editat. El que s'acaba de desar pot arribar una mica més tard i fer moure els apartats:
+// s'hi queda uns segons, o fins que es toca la pantalla. Si l'apartat ha quedat buit, és
+// el seu «Afegeix…», que porta la mateixa clau.
+function settleAt(page: Element, root: Element, was: Left, to: Landing) {
+  let shown: Element | null = null;
+  const calm = Date.now() + 1500, find = () => {
+    if (!to.part || to.part === "info/dades") return null;
+    const part = [...root.querySelectorAll(`[data-part~="${to.part}"]`)], place = to.place && root.querySelector(`[data-place="${CSS.escape(to.place)}"]`);
+    return place || part[0] || null;
+  };
   const put = () => {
-    const all = was.at ? [...page.querySelectorAll(`a[href$="#${was.at}"]`)] : [], el = all.find((x) => nameOf(x) === was.name) || all[0];
-    page.scrollTo(0, el ? page.scrollTop + el.getBoundingClientRect().top - was.top : was.y);
+    const el = find(), head = (root.querySelector(".es-mini") as HTMLElement).offsetHeight + (root.querySelector(".es-tabs-w") as HTMLElement).offsetHeight + 12;
+    if (!el) page.scrollTo(0, to.y);
+    else {
+      // Un lloc, amb el mapa si hi cap sencer. Si es veu tot sense baixar gens, es queda a dalt.
+      const map = el.closest(".es-map"), room = page.clientHeight - head - 14, own = map && map.getBoundingClientRect().height < room ? map : el, r = own.getBoundingClientRect();
+      const top = r.top + page.scrollTop - page.getBoundingClientRect().top;
+      page.scrollTo(0, top + r.height < page.clientHeight - 24 ? 0 : top - head);
+    }
+    const mark = to.part === "info/dades" ? root.querySelector(".es-who") : el;
+    if (mark && mark !== shown && Date.now() < calm) { shown?.classList.remove("part-here"); shown = mark; mark.classList.add("part-here"); window.setTimeout(() => mark.classList.remove("part-here"), 1900); }
   };
   const seen = new ResizeObserver(put), touches = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
   const stop = () => { window.clearTimeout(end); seen.disconnect(); touches.forEach((t) => window.removeEventListener(t, settle)); };
-  const settle = () => { if (left === was) left = null; stop(); };
+  const settle = () => { forgetLeft(was); stop(); };
   const end = window.setTimeout(settle, 4000);
   touches.forEach((t) => window.addEventListener(t, settle, { passive: true }));
   put();
-  seen.observe(body);
+  seen.observe(root);
   return stop;
 }
 
@@ -69,23 +106,31 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
   const { concert: c, base, can, me } = data;
   const router = useRouter();
   const tabs = eventTabs(c.kind).filter((t) => !saved || t !== "balanc");
-  const [tab, setTab] = useState<EventTab>(tabs[0]);
+  // En tornar del formulari, la pestanya on toca ja des del primer moment.
+  const from = leftFrom(c.id), [tab, setTab] = useState<EventTab>(() => (from ? landingOf(from, tabs).tab : tabs[0]));
   const now = useNow(clock);
 
-  const mark = useRef<HTMLDivElement>(null), page = () => mark.current?.closest(".route-modal-overlay");
-  useEffect(() => {
-    const hash = window.location.hash.slice(1) as EventTab;
-    const first = tabs.includes(hash) ? hash : left?.id === c.id && tabs.includes(left.tab) ? left.tab : null;
-    if (first) setTab(first);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  // En tornar del formulari. Si s'hi havia entrat per un enllaç, aquesta pantalla no s'ha
-  // tret mai de sota: se sap perquè torna a ser la seva adreça.
+  const root = useRef<HTMLDivElement>(null), mark = useRef<HTMLDivElement>(null), page = () => mark.current?.closest(".route-modal-overlay");
+  // Si s'hi havia entrat per un enllaç, aquesta pantalla no s'ha tret mai de sota: se sap que
+  // s'hi torna perquè torna a ser la seva adreça.
   const here = usePathname() === `${base}/concerts/${c.id}`;
-  useEffect(() => {
-    const on = page(), body = mark.current?.parentElement;
-    if (here && left?.id === c.id && on && body) return returnTo(on, body, left);
+  const [landing, setLanding] = useState<{ was: Left; to: Landing } | null>(null);
+  useIsomorphicLayoutEffect(() => {
+    if (!here) return;
+    const was = leftFrom(c.id), hash = window.location.hash.slice(1), to = was && landingOf(was, tabs);
+    // Els trajectes eren al formulari («#viatges»): ara són a Ubicacions.
+    const first = to ? to.tab : tabs.find((t) => t === hash || (hash === "viatges" && t === "ubicacions"));
+    if (first) setTab(first);
+    if (was && to) setLanding({ was, to });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [here, c.id]);
+  useIsomorphicLayoutEffect(() => {
+    const on = page();
+    if (!landing || landing.to.tab !== tab || !on || !root.current) return;
+    if (window.location.hash.slice(1) !== tab && (window.location.hash || tab !== tabs[0])) window.history.replaceState(window.history.state, "", "#" + tab);
+    return settleAt(on, root.current, landing.was, landing.to);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [landing]);
 
   // La capçalera petita surt quan la gran ja ha marxat per dalt.
   const [stuck, setStuck] = useState(false);
@@ -97,7 +142,22 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
     return () => seen.disconnect();
   }, []);
 
-  const pick = (t: EventTab) => {
+  // Un text a mig escriure (EventNotes): ni es canvia de pestanya ni se'n surt sense preguntar-ho.
+  const draft = useRef<Draft | null>(null), [drafting, setDrafting] = useState(false);
+  const [asking, setAsking] = useState<{ go: () => void } | null>(null), [saving, setSaving] = useState(false);
+  const holdDraft = useCallback((d: Draft | null) => { draft.current = d; setDrafting(!!d); }, []);
+  const ask = useCallback((go: () => void) => setAsking({ go }), []), release = useDraftQuestion(drafting, ask);
+  const after = (go: () => void) => { if (draft.current) ask(go); else go(); };
+  const settle = async (keep: boolean) => {
+    const d = draft.current, go = asking!.go;
+    if (keep && d) { setSaving(true); const ok = await d.save(); setSaving(false); if (!ok) { setAsking(null); return; } } else d?.drop();
+    setAsking(null);
+    await release();
+    go();
+  };
+
+  const pick = (t: EventTab) => { if (t !== tab) after(() => show(t)); };
+  const show = (t: EventTab) => {
     setTab(t);
     window.history.replaceState(window.history.state, "", "#" + t);
     // En canviar de pestanya amb la capçalera amagada, es comença pel principi.
@@ -111,13 +171,15 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
   const [attendance, setAttendance] = useState<Record<string, string>>(c.attendance || {});
   useEffect(() => setAttendance(c.attendance || {}), [c.attendance]);
   const [busy, setBusy] = useState("");
-  const [note, setNote] = useState<{ text: string; bad: boolean; undo?: () => void } | null>(null);
+  const [note, setNote] = useState<{ text: string; bad: boolean; icon?: IconName; undo?: () => void } | null>(null);
   const fail = useCallback((text: string) => setNote({ text, bad: true }), []), done = useCallback((text: string, undo?: () => void) => setNote({ text, bad: false, undo }), []);
   useEffect(() => {
     if (!note) return;
-    const t = window.setTimeout(() => setNote(null), note.undo ? 7000 : note.bad ? 5000 : 3500);
+    const t = window.setTimeout(() => setNote(null), note.undo ? 7000 : note.bad ? 5000 : note.icon ? 2200 : 3500);
     return () => window.clearTimeout(t);
   }, [note]);
+  // Si ja n'hi ha un de posat, no es repeteix ni el tapa.
+  const hint = useCallback(() => setNote((n) => n || { text: "Mantén premut per editar", bad: false, icon: "hand" }), []);
   const answer = async (name: string, value: Answer) => {
     if (busy) return;
     const before = attendance, next = { ...attendance };
@@ -139,29 +201,42 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
   const live = useMemo(() => liveOfEvent(data, moments), [data, moments]);
   const called = isCalled(data);
   const list = `${base}/concerts`, form = `${list}/${c.id}/editar`, opening = { ...c, noMoney: !can.admin };
-  const leave = (el?: Element, at = "") => { left = { id: c.id, tab, y: page()?.scrollTop || 0, at, name: el ? nameOf(el) : "", top: el?.getBoundingClientRect().top || 0 }; };
-  const edit = (to: string, at?: FormPart) => {
-    const href = `${form}#${to}`, show = previewOnClick(href, opening);
-    return { href, onClick: (e: MouseEvent<HTMLAnchorElement>) => { leave(e.currentTarget, at); show(e); } };
+  const leave = () => leaveEvent({ id: c.id, tab, y: page()?.scrollTop || 0 });
+  const open = (to: string) => after(() => { leave(); openEvent(router, `${form}#${to}`, opening); });
+  const edit = (at: FormPart) => {
+    const href = `${form}#${at}`, show = previewOnClick(href, opening);
+    return { href, onClick: (e: MouseEvent<HTMLAnchorElement>) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      if (draft.current) { e.preventDefault(); open(at); return; }
+      leave(); show(e);
+    } };
   };
-  const ctx: EventCtx = { data, places, moments, live, now, attendance, answer, busy, called, saved: !!saved, fail, done, edit: (at) => edit(at, at) };
+  const [holds] = useState(() => new Map<string, (id: string) => void>());
+  useHoldEdit(root, (what) => {
+    const [key, id = ""] = what.split(":"), own = holds.get(key);
+    if (own) after(() => own(id)); else if (isFormPart(what)) open(what);
+  }, hint);
+  const ctx: EventCtx = { data, places, moments, live, now, attendance, answer, busy, called, saved: !!saved, fail, done, edit, hint, holds, holdDraft, after, landing: landing?.to.part || "" };
+  const mayEdit = can.form && !saved, header = holdable(ctx, "info/dades");
+  // S'acaba de crear: es diu un sol cop com s'edita.
+  useEffect(() => { if (mayEdit && takeNewEvent(c.id)) setNote({ text: "Mantén premut per editar", bad: false, icon: "hand" }); }, [mayEdit, c.id]);
 
+  const goBack = () => after(() => (saved ? saved.back() : router.back()));
   const back = modal || saved
-    ? <button type="button" className="es-round" aria-label="Torna" title="Torna" onClick={() => (saved ? saved.back() : router.back())} data-help="esdeveniment-tornar"><Icon name="back" size={20} /></button>
-    : <Link href={list} className="es-round" aria-label="Torna als esdeveniments" title="Torna als esdeveniments"><Icon name="back" size={20} /></Link>;
-  const pencil = can.form && (
-    <Link {...edit(formTabs(can.admin).find(([k]) => k === FORM_TAB[tab])?.[0] || "info")} className="es-round main" aria-label="Edita" title="Edita" data-help="esdeveniment-edita"><Icon name="pencil" size={20} /></Link>
-  );
-  const share = (sheet: boolean) => !saved && <DiaTopActions concert={c} band={data.band} iconBtnClass="es-round" link={`/concerts/${c.id}${tab === tabs[0] ? "" : "#" + tab}`} showRouteSheet={sheet} canWhatsApp={can.admin} onEdit={can.form ? () => { leave(); openEvent(router, `${form}#ruta`, opening); } : undefined} />;
+    ? <button type="button" className="es-round" aria-label="Torna" title="Torna" onClick={goBack} data-help="esdeveniment-tornar"><Icon name="back" size={20} /></button>
+    : <Link href={list} className="es-round" aria-label="Torna als esdeveniments" title="Torna als esdeveniments" onClick={(e) => { if (draft.current) { e.preventDefault(); after(() => router.push(list)); } }}><Icon name="back" size={20} /></Link>;
+  const share = (sheet: boolean) => !saved && <DiaTopActions concert={c} band={data.band} iconBtnClass="es-round" link={`/concerts/${c.id}${tab === tabs[0] ? "" : "#" + tab}`} showRouteSheet={sheet} canWhatsApp={can.admin} onEdit={can.form ? () => open("ruta") : undefined} />;
   const head = eventHead(c), soon = now === null ? null : comingUp(live, now);
 
   return (
-    <div className={"es" + (stuck ? " stuck" : "")}>
+    <div ref={root} className={"es" + (stuck ? " stuck" : "")}>
       {saved && <Offline at={saved.at} />}
       <div className="es-mini" aria-hidden={!stuck}>
-        <div>{back}<div className="es-mini-t"><b>{head.town}</b><span>{soon ? [soon.now || soon.next, comingLine(soon)].filter(Boolean).join(". ") : head.title || formatDateFull(c.date)}</span></div>{pencil || share(false)}</div>
+        <div data-hold={header["data-hold"]}>{back}<div className="es-mini-t"><b>{head.town}</b><span>{soon ? [soon.now || soon.next, comingLine(soon)].filter(Boolean).join(". ") : head.title || (dayPending(c) ? "Dia per decidir" : formatDateFull(c.date))}</span></div>{share(false)}</div>
       </div>
-      <EventTop e={c} today={data.today} back={back} tools={<>{share((c.kind || "bolo") === "bolo")}{pencil}</>}>
+      <EventTop e={c} today={data.today} back={back} hold={header} tools={share((c.kind || "bolo") === "bolo")}
+        pickDay={mayEdit && <Link {...edit("info/dades")} className="es-btn lilac sm es-day"><Icon name="calendar" size={17} />Tria el dia</Link>}
+        keyEdit={mayEdit && <Link {...edit("info/dades")} className="es-key">Edita l&apos;esdeveniment</Link>}>
         <NowCard gig={live} places={places} navApp={data.navApp} now={now} />
         {called && c.date >= data.today && c.status !== "cancel·lat" && <MyAnswer ctx={ctx} />}
       </EventTop>
@@ -173,7 +248,8 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
         {tab === "convocatoria" && <EventCallup ctx={ctx} />}
         {tab === "balanc" && <EventMoney ctx={ctx} />}
       </div>
-      {note && <div className="es-toast" role={note.bad ? "alert" : "status"}><Icon name={note.bad ? "alert" : "check"} size={18} /><span>{note.text}</span>{note.undo && <button type="button" onClick={() => { setNote(null); note.undo!(); }}><Icon name="undo" size={16} />Desfés</button>}</div>}
+      {note && <div className="es-toast" role={note.bad ? "alert" : "status"}><Icon name={note.icon || (note.bad ? "alert" : "check")} size={18} /><span>{note.text}</span>{note.undo && <button type="button" onClick={() => { setNote(null); note.undo!(); }}><Icon name="undo" size={16} />Desfés</button>}</div>}
+      {asking && <SaveChangesDialog busy={saving} onSave={() => { void settle(true); }} onDiscard={() => { void settle(false); }} onStay={() => setAsking(null)} />}
     </div>
   );
 }

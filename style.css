@@ -9577,13 +9577,20 @@ button.pm-who { width: 100%; padding: 8px 10px; border: 0; border-radius: inheri
 .es-saved-row .es-date { width: 52px; padding: 6px 0 7px; border-radius: 13px; } .es-saved-row .es-date strong { font-size: 22px; }
 .es-saved-row .t { flex: 1; min-width: 0; display: grid; gap: 1px; } .es-saved-row b { font-size: 15.5px; } .es-saved-row small { font-size: 13px; color: var(--text-dim); }
 .es-saved-row > .ico { color: var(--text-dim); }
-/* El llapis d'un apartat: petit i suau, amb una zona per tocar-lo més gran que el dibuix. */
-.es-pencil { position: relative; flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: var(--es-soft-2); color: var(--text-dim); }
-.es-pencil::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; }
-.es-pencil .ico, .es-box > h2 .es-pencil .ico { color: inherit; }
-.es-box > h2 .es-pencil { margin: -6px -4px -6px auto; } .es-box > h2 .end + .es-pencil { margin-left: 4px; }
-
-@media (hover: hover) { .es-pencil:hover { background: var(--es-lilac); color: var(--accent-text); } }
+/* Mantenir premut un bloc per editar-lo (event/useHoldEdit.ts): mentre es prem, s'encongeix una mica. */
+[data-hold] { transition: scale 0.18s ease-out, opacity 0.18s ease-out; }
+[data-hold][data-pressing] { scale: 0.985; opacity: 0.8; transition: scale 0.34s ease-out, opacity 0.34s ease-out; }
+.es-top[data-pressing], .es-mini [data-pressing], .es-box:has(.es-fab)[data-pressing] { scale: none; }
+[data-hold][aria-busy="true"] { opacity: 0.55; }
+@media (prefers-reduced-motion: reduce) { [data-hold][data-pressing] { scale: none; } }
+/* Amb el dit, res de seleccionar text ni del menú del telèfon. */
+@media (pointer: coarse) {
+  [data-hold], [data-hold] * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  [data-hold] :is(input, textarea) { -webkit-user-select: text; user-select: text; }
+}
+/* Editar amb el teclat o amb un lector de pantalla: només es veu quan té el focus. */
+.es-key { position: absolute; z-index: 5; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.es-key:focus-visible { width: auto; height: auto; margin: 0; padding: 8px 14px; clip-path: none; border-radius: 999px; background: var(--accent); color: var(--es-on-accent); font: 600 13px 'Inter', sans-serif; }
 .es-mark { height: 0; scroll-margin-top: calc(54px + env(safe-area-inset-top)); }
 
 /* ---- Capçalera ---- */
@@ -9700,7 +9707,7 @@ button.pm-who { width: 100%; padding: 8px 10px; border: 0; border-radius: inheri
 .es-ph.cur .es-what { margin: -7px 0 -5px -4px; padding: 7px 12px 8px; border-radius: 14px; background: var(--es-lilac); }
 .es-ph.cur .es-what small { color: var(--accent-text); font-weight: 600; }
 .es-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-/* Un tros d'un apartat amb el seu llapis a la dreta. */
+/* Un tros d'un apartat que s'edita a part. */
 .es-part { display: flex; align-items: flex-start; gap: 8px; } .es-part > :first-child { flex: 1; }
 .es-part + .es-part { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
 .es-news p { display: flex; align-items: flex-start; gap: 9px; margin: 0; padding: 4px 0; font-size: 14.5px; line-height: 1.35; }
@@ -9708,6 +9715,9 @@ button.pm-who { width: 100%; padding: 8px 10px; border: 0; border-radius: inheri
 .es-news b { font-weight: 600; } .es-news small { display: block; font-size: 13px; color: var(--text-muted); }
 :is(.es-news, .es-part, .es-text) + .es-adds { margin-top: 10px; }
 .es-adds a.rs-meal-add { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; }
+/* Prims, poc més alts que el text; la zona per tocar-los és més gran que el dibuix. */
+.es-adds .rs-meal-add { position: relative; min-height: 26px; padding: 0 11px; }
+.es-adds .rs-meal-add::after { content: ""; position: absolute; inset: -9px -4px; }
 .es-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(86px, 1fr)); gap: 8px; margin-top: 6px; }
 .es-facts div { padding: 9px 10px; border-radius: 12px; background: var(--es-soft); font-size: 12.5px; color: var(--text-muted); }
 .es-facts b { display: block; font-size: 15px; color: var(--text); }
@@ -9728,6 +9738,14 @@ button.pm-who { width: 100%; padding: 8px 10px; border: 0; border-radius: inheri
 .cd-dropdown-item.new:first-child { margin-top: 0; border-top: 0; }
 .cd-dropdown-item.quiet { display: flex; align-items: center; gap: 7px; color: var(--text-muted); }
 .es-fill-pick .es-fill > span { display: flex; align-items: center; gap: 8px; }
+/* Els detalls, escrits allà mateix. */
+.es-notes { display: grid; gap: 10px; }
+.es-notes textarea.es-input { display: block; color: var(--text); font-family: inherit; width: 100%; height: auto; min-height: 76px; padding: 11px 13px; line-height: 1.5; resize: none; overflow-y: auto; }
+.es-notes-b { display: flex; justify-content: flex-end; gap: 8px; }
+/* Un bolo acabat de crear: per on es comença. */
+.es-start { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 14px; border-radius: 18px; background: linear-gradient(100deg, var(--es-lilac-2), var(--es-lilac)); color: var(--text); }
+.es-start .ico { color: var(--accent-text); } .es-start span { flex: 1; } .es-start b { display: block; font-size: 15.5px; } .es-start small { display: block; font-size: 13px; color: var(--text-dim); }
+.es-top .es-day { margin: 6px 0 2px; min-height: 36px; padding: 0 14px; border-radius: 999px; }
 .es-text { white-space: pre-line; overflow-wrap: anywhere; font-size: 14.5px; line-height: 1.55; color: var(--text-dim); }
 
 .es-tag > i { font-style: normal; color: var(--accent-text); }
@@ -9818,7 +9836,6 @@ button.es-who-b b::after { content: "›"; margin-left: 6px; color: var(--text-f
 .es-map { position: relative; min-width: 0; scroll-margin-top: calc(118px + env(safe-area-inset-top)); border: 1px solid var(--border); border-radius: 18px; background: var(--bg-card); }
 .es-map > .trip-map-box { border: 0; border-radius: 17px; }
 .es-map:has(> .es-map-places) > .trip-map-box { border-radius: 17px 17px 0 0; }
-.es-map > .es-pencil { position: absolute; z-index: 3; top: 10px; right: 10px; width: 32px; height: 32px; border: 1px solid var(--border-input); background: oklch(0.22 0.02 260 / 0.92); color: var(--text); }
 /* Els llocs: un per fila i, a l'ordinador, de dos en dos (l'últim, si no fa parella, a tota l'amplada). */
 .es-map-places { display: grid; gap: 1px; overflow: hidden; border-radius: 0 0 17px 17px; background: var(--border); }
 .es-map-places .es-row { padding-inline: 14px; border: 0; background: var(--bg-card); }

@@ -192,7 +192,7 @@ import NewEventButton from "@/components/NewEventButton";
 import ImportConcertsModal from "@/components/ImportConcertsModal";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { rsIsComplete } from "@/lib/route-sheet";
-import { deleteConcertAction, saveConcertAction, setConcertStatusAction, setConcertPaidAction } from "@/app/(app)/concerts/actions";
+import { deleteConcertAction, setConcertStatusAction, setConcertPaidAction } from "@/app/(app)/concerts/actions";
 import { setMyAttendanceAction } from "@/app/(artist)/actions";
 import EventsSwitch from "@/components/EventsSwitch";
 import ConcertModal from "@/components/ConcertModal";
@@ -706,26 +706,6 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
     const nextIndex = dir === "prev" ? navigableIndex - 1 : navigableIndex + 1;
     const target = navigableList[nextIndex];
     if (target) setModal({ concertId: target.id });
-  }
-
-  async function handleNewConcert() {
-    const created = await saveConcertAction({
-      id: null,
-      bandName: "",
-      date: today,
-      time: "",
-      venue: "",
-      city: "",
-      festaEntitat: "",
-      amount: 0,
-      status: "pendent",
-      attendance: {},
-      substitutes: {},
-      noSubstitute: {},
-      skipDefaults: true,
-    });
-    if (!created) return;
-    openEvent(router, `/concerts/${created.id}/editar`, created);
   }
 
   async function discardDraftAndClose() {

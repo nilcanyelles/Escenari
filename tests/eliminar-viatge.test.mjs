@@ -131,7 +131,7 @@ test("eliminar un bolo només elimina aquell, i els seus viatges queden solts", 
 });
 
 test("cap pantalla de viatges no té a mà l'acció d'eliminar esdeveniments", () => {
-  for (const f of ["components/TripEditor.tsx", "components/GigTrips.tsx", "components/TripsPanel.tsx", "components/TripCard.tsx", "components/TripList.tsx", "components/RoutesView.tsx", "app/(app)/rutes/actions.ts"]) {
+  for (const f of ["components/TripEditor.tsx", "components/GigTrips.tsx", "components/event/EventPlaces.tsx", "components/TripCard.tsx", "components/TripList.tsx", "components/RoutesView.tsx", "app/(app)/rutes/actions.ts"]) {
     assert.doesNotMatch(readFileSync(new URL("../src/" + f, import.meta.url), "utf8"), /deleteConcertAction|DeleteConcertBtn/, f);
   }
 });

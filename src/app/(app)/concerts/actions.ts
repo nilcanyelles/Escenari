@@ -46,6 +46,8 @@ export type SaveConcertInput = {
   city: string;
   address?: string;
   festaEntitat: string;
+  dayPending?: boolean; // en crear-lo: ningú no n'ha triat el dia (vegeu RouteSheet.dayPending)
+  dayChosen?: boolean; // en desar-lo: ara sí, encara que sigui el mateix que ja portava
   // El caixet i la convocatòria, si no s'hi envien, es queden com estan.
   amount?: number;
   status: string;
@@ -172,7 +174,8 @@ export async function saveConcertAction(data: SaveConcertInput) {
        substitute_confirmed=coalesce($31::jsonb, concerts.substitute_confirmed), no_substitute=coalesce($32::jsonb, concerts.no_substitute),
        convocatoria_excluded=case when $26::boolean and concerts.band_id is not distinct from $9 then concerts.convocatoria_excluded else $18 end, contact=$19, can_announce=$20, announce_after=$21, ticket_type=$22,
        formation_id=case when $27::boolean and concerts.band_id is not distinct from $9 then concerts.formation_id else $24 end,
-       formation_assignments=case when $27::boolean and concerts.band_id is not distinct from $9 then concerts.formation_assignments else $25 end
+       formation_assignments=case when $27::boolean and concerts.band_id is not distinct from $9 then concerts.formation_assignments else $25 end,
+       route_sheet=case when $33::boolean or concerts.date is distinct from excluded.date then concerts.route_sheet - 'dayPending' else concerts.route_sheet end
      where concerts.workspace_id = excluded.workspace_id`,
     [
       id, data.date, data.time, exactTime, venue, city, address, (data.festaEntitat || "").trim(),
@@ -185,8 +188,11 @@ export async function saveConcertAction(data: SaveConcertInput) {
       data.convocatoriaExcluded === undefined, data.formationId === undefined,
       !admin || data.amount === undefined,
       ...[data.attendance, data.substitutes, data.substituteConfirmed ?? (data.substitutes && {}), data.noSubstitute].map((x) => (x ? JSON.stringify(x) : null)),
+      data.dayChosen === true,
     ]
   );
+
+  if (!data.id && data.dayPending) await pool.query("update concerts set route_sheet = coalesce(route_sheet, '{}'::jsonb) || '{\"dayPending\":true}'::jsonb where id=$1 and workspace_id=$2", [id, workspaceId]);
 
   revalidateAll();
 
@@ -232,7 +238,7 @@ export async function saveConcertAction(data: SaveConcertInput) {
     canAnnounce,
     announceAfter,
     ticketType,
-    routeSheet: null,
+    routeSheet: !data.id && data.dayPending ? { dayPending: true } : null,
   } as Concert;
 }
 
@@ -270,6 +276,29 @@ export async function addHospitalityAction(concertId: string, add: { meal: unkno
     const next = "hotel" in add ? addHotel(rs, add.hotel) : addMeal(rs, add.meal, add.time, c.exact_time || "");
     if ("error" in next) { await client.query("rollback"); return next; }
     await client.query("update concerts set route_sheet=$1 where id=$2 and workspace_id=$3", [JSON.stringify(next), concertId, workspaceId]);
+    await client.query("commit");
+  } catch (err) {
+    await client.query("rollback").catch(() => {});
+    throw err;
+  } finally { client.release(); }
+  revalidateAll();
+  return {};
+}
+
+// Els detalls (o l'ordre del dia), escrits des de la pantalla de l'esdeveniment: només canvien
+// ells, a sobre del que hi ha desat ara. «was»: el text que hi havia en començar a escriure;
+// si entremig algú l'ha canviat, no es trepitja sense dir-ho i torna el d'ara.
+export async function saveNotesAction(concertId: string, text: string, was: string): Promise<{ error?: string; now?: string }> {
+  const { workspaceId } = await requireConcertAccess(concertId, "events");
+  const next = String(text ?? "").trim().slice(0, 20000), client = await db().connect();
+  try {
+    await client.query("begin");
+    const c = (await client.query("select venue, time, route_sheet from concerts where id=$1 and workspace_id=$2 for update", [concertId, workspaceId])).rows[0];
+    const rs = c.route_sheet as RouteSheet | null, now = rs ? (normalizeRouteSheet(rs, { venue: c.venue, time: c.time }).llocNotes || "").trim() : "";
+    if (now !== String(was ?? "").trim() && now !== next) { await client.query("rollback"); return { error: "Algú ha canviat aquest text mentre l'escrivies. Torna a prémer «Desa» per deixar-hi el teu.", now }; }
+    // D'un full de ruta amb llocs, sencer: les notes antigues de cada lloc ja són dins del text.
+    const sheet = rs?.lloc?.length ? { ...rs, lloc: normalizeRouteSheet(rs, { venue: c.venue, time: c.time }).lloc, llocNotes: next } : { ...(rs || {}), llocNotes: next };
+    await client.query("update concerts set route_sheet=$1 where id=$2 and workspace_id=$3", [JSON.stringify(sheet), concertId, workspaceId]);
     await client.query("commit");
   } catch (err) {
     await client.query("rollback").catch(() => {});

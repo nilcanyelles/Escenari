@@ -10,9 +10,10 @@ const { comingLine, comingUp, eventHead, eventMoments, eventPlaces, eventTabs, e
 const { liveGig } = await load("lib/now-playing.ts");
 const { default: EventPage } = await load("components/event/EventPage.tsx");
 const { default: ArtistForm } = await load("app/(artist)/artista/concerts/[id]/ArtistConcertDetailContent.tsx");
-const { CONCERT_TABS, FORM_PARTS, FORM_TAB, canEditPart, cancelEventPreview, formPlace, formTabs, getEventPreview, showEventPreview, takeCancelledEvent } = await load("lib/event-preview.ts");
+const { CONCERT_TABS, EVENT_TAB, FORM_PARTS, canEditPart, cancelEventPreview, formPlace, formTabs, getEventPreview, showEventPreview, takeCancelledEvent } = await load("lib/event-preview.ts");
+const { forgetLeft, landingOf, leaveEvent, leftFrom, noteEdit, noteFormTab } = await load("lib/event-return.ts");
 const { applyCallup } = await load("lib/callup.ts");
-const { addHospitalityAction, changeCallupAction, deleteConcertAction } = await load("app/(app)/concerts/actions.ts");
+const { addHospitalityAction, changeCallupAction, deleteConcertAction, saveConcertAction, saveNotesAction, saveRouteSheetAction } = await load("app/(app)/concerts/actions.ts");
 const { saveFormationAction, saveGigFormationAction } = await load("app/(app)/grup/formation-actions.ts");
 const { formationsFor, gigOf } = await load("lib/formations.ts");
 
@@ -107,22 +108,25 @@ test("la finestra provisional sap a quina pestanya va, i si es tanca abans d'hor
   } finally { delete globalThis.window; }
 });
 
-test("cada llapis porta a un apartat que el formulari té de debò, a la seva pestanya", async () => {
+test("cada apartat editable és un que el formulari té de debò, a la seva pestanya", async () => {
   const src = (f) => readFile(new URL(`../src/components/${f}`, import.meta.url), "utf8");
   const form = await src("ConcertDetailView.tsx") + await src("RouteSheetEditor.tsx");
-  for (const [at, title] of Object.entries(FORM_PARTS)) {
+  for (const [at, { title, tab }] of Object.entries(FORM_PARTS)) {
     assert.ok(form.includes(`<FoldTitle>${title}</FoldTitle>`) || form.includes(`title: "${title}"`) || form.includes(`<FoldBar title="${title}"`), `«${title}» no és cap apartat del formulari`);
     assert.deepEqual(formPlace("#" + at), { tab: at.split("/")[0], part: title });
     assert.ok(CONCERT_TABS.some(([k]) => k === at.split("/")[0]), at);
+    assert.ok(eventTabs("bolo").includes(tab), `${at}: ${tab}`);
+    assert.ok(form.includes(`"${at}"`), `cap peça del formulari no diu que és «${at}»`);
   }
   assert.deepEqual([formPlace("#ruta"), formPlace(""), formPlace("#ruta/res")], [{ tab: "ruta", part: "" }, { tab: "", part: "" }, { tab: "ruta", part: "" }], "sense apartat, tot com sempre");
 });
 
-test("els llapis, segons el que es pot fer; i el de dalt, a la pestanya que toca", () => {
-  const parts = (can) => Object.keys(FORM_PARTS).filter((at) => !canEditPart({ form: true, riders: true, ...can }, at));
+test("què es pot editar, segons el que es pot fer; i quina pestanya correspon a cada una", () => {
+  const parts = (can) => Object.keys(FORM_PARTS).filter((at) => !canEditPart({ form: true, riders: true, admin: true, ...can }, at));
   assert.deepEqual([parts({}), parts({ riders: false }), parts({ form: false }).length], [[], ["info/riders"], Object.keys(FORM_PARTS).length]);
-  assert.deepEqual(eventTabs("bolo").map((t) => CONCERT_TABS.find(([k]) => k === FORM_TAB[t])[1]), ["Informació", "Desplaçaments", "Convocatòria", "Balanç econòmic"]);
-  assert.deepEqual([formTabs(false).map(([k]) => k), formTabs(true).length], [["info", "ruta", "assistencia", "viatges"], CONCERT_TABS.length]);
+  assert.deepEqual(parts({ admin: false }), Object.keys(FORM_PARTS).filter((at) => at.startsWith("facturacio/")), "sense ser admin, res dels diners");
+  assert.deepEqual(CONCERT_TABS.map(([k]) => EVENT_TAB[k]), ["informacio", "informacio", "convocatoria", "balanc"]);
+  assert.deepEqual([formTabs(false).map(([k]) => k), formTabs(true).length], [["info", "ruta", "assistencia"], CONCERT_TABS.length]);
 });
 
 test("la convocatòria la canvia qui edita esdeveniments, i ningú més", async () => {
@@ -173,7 +177,7 @@ test("als assajos amb gent triada, tornar-hi algú és convidar-l'hi", async () 
 const concert = (over = {}) => ({ id: "x", date: "2031-05-10", time: "23:00", bandId: "g", bandName: "Grup", venue: "Plaça Inventada", city: "Vallserena", address: "", attendance: {}, substitutes: {}, routeSheet: {}, ...over });
 test("les pestanyes i el títol, segons el tipus", () => {
   assert.deepEqual(["bolo", "assaig", "reunio", "premsa", "altre", undefined].map((k) => eventTabs(k).join(" ")), [
-    "informacio ubicacions convocatoria balanc", "informacio ubicacions convocatoria", "informacio convocatoria", "informacio ubicacions convocatoria", "informacio ubicacions convocatoria", "informacio ubicacions convocatoria balanc"]);
+    "informacio ubicacions convocatoria balanc", "informacio ubicacions convocatoria", "informacio ubicacions convocatoria", "informacio ubicacions convocatoria", "informacio ubicacions convocatoria", "informacio ubicacions convocatoria balanc"]);
   assert.equal(eventTitle(concert()).title, "Vallserena");
   assert.equal(eventTitle(concert({ festaEntitat: "Festa major" })).title, "Festa major");
   // A la capçalera, primer la població.
@@ -283,4 +287,80 @@ test("un restaurant o l'allotjament s'afegeixen des de la pantalla, sobre el que
   assert.deepEqual([hotel.value, hotel.checkIn, hotel.included, hotel.dolent], ["Hostal Inventat", "18:00", true, undefined]);
   assert.match((await addHospitalityAction("b", { hotel: { value: "Un altre hotel" } })).error, /Ja hi ha un allotjament/);
   assert.equal((await care()).find((h) => h.label === "Allotjament").value, "Hostal Inventat");
+});
+
+test("en tornar del formulari, on es veu l'última cosa que s'hi ha tocat", () => {
+  const tabs = eventTabs("bolo"), was = () => ({ id: "b", tab: "ubicacions", y: 320 });
+  leaveEvent(was());
+  assert.deepEqual(landingOf(leftFrom("b"), tabs), { tab: "ubicacions", part: "", place: "", y: 320 }, "sense tocar res, exactament on era");
+  noteFormTab("b", "assistencia");
+  assert.deepEqual([landingOf(leftFrom("b"), tabs).tab, landingOf(leftFrom("b"), tabs).y], ["convocatoria", 0], "si s'ha canviat de pestanya, l'equivalent");
+  const at = (part, place, list = tabs) => { noteEdit("b", part, place); const l = landingOf(leftFrom("b"), list); return [l.tab, l.part, l.place].join(" ").trim(); };
+  assert.deepEqual([at("info/dades"), at("info/lloc", "actuacio"), at("ruta/lloc", "parking"), at("ruta/hospitalitat"), at("info/anunci"), at("assistencia/crew"), at("facturacio/despeses")],
+    ["informacio info/dades", "ubicacions info/lloc actuacio", "ubicacions ruta/lloc parking", "informacio ruta/hospitalitat", "informacio info/anunci", "convocatoria assistencia/crew", "balanc facturacio/despeses"]);
+  assert.equal(at("facturacio/caixet", "", eventTabs("assaig")), "informacio info/dades", "si el tipus no té la pestanya, a dalt d'Informació");
+  noteEdit("un-altre", "ruta/horaris");
+  assert.equal(leftFrom("un-altre"), null);
+  forgetLeft(leftFrom("b"));
+  assert.equal(leftFrom("b"), null);
+});
+
+test("els detalls escrits a la pantalla: només el text, a sobre del que hi ha desat, i només qui pot", async () => {
+  await db.query("update concerts set route_sheet=$1 where id='b'", [JSON.stringify({ schedule: [{ phase: "Concert", start: "22:00", end: "" }], llocNotes: "Abans", venuePoint: { lat: 1, lon: 2, address: "x" } })]);
+  const can = [];
+  for (const who of [...Object.keys(PERMS), "gestor", "gestor2"]) {
+    await db.query("update concerts set route_sheet=jsonb_set(route_sheet, '{llocNotes}', '\"Abans\"') where id='b'");
+    actAs(who);
+    try { if (!(await saveNotesAction("b", "De " + who, "Abans")).error) can.push(who); } catch { /* no pot */ }
+  }
+  assert.deepEqual(can, ["admin", "edita", "gestor"]);
+  actAs("edita");
+  // Mentre s'escrivia, algú altre ha canviat els horaris: es queden.
+  await db.query("update concerts set route_sheet=jsonb_set(jsonb_set(route_sheet, '{llocNotes}', '\"Abans\"'), '{schedule,0,start}', '\"23:30\"') where id='b'");
+  assert.deepEqual(await saveNotesAction("b", "  Text nou\nen dues línies ", "Abans"), {});
+  const rs = (await row()).route_sheet;
+  assert.deepEqual([rs.llocNotes, rs.schedule[0].start, rs.venuePoint.lat], ["Text nou\nen dues línies", "23:30", 1]);
+  // I si ha canviat el mateix text, s'avisa i no es trepitja.
+  const clash = await saveNotesAction("b", "El meu", "Abans");
+  assert.match(clash.error, /Algú ha canviat/);
+  assert.equal(clash.now, "Text nou\nen dues línies");
+  assert.equal((await row()).route_sheet.llocNotes, "Text nou\nen dues línies");
+  assert.deepEqual(await saveNotesAction("b", "El meu", clash.now), {});
+  assert.deepEqual(await saveNotesAction("b", "", "El meu"), {});
+  assert.equal((await row()).route_sheet.llocNotes, "");
+  // Un esdeveniment sense full de ruta.
+  await db.query("update concerts set route_sheet=null where id='b'");
+  assert.deepEqual(await saveNotesAction("b", "Primer text", ""), {});
+  assert.equal((await row()).route_sheet.llocNotes, "Primer text");
+});
+
+test("un bolo creat sense triar el dia: no és «avui» fins que algú en posa un", async () => {
+  actAs("admin");
+  const base = { bandId: "g", bandName: "Grup de prova", time: "", venue: "", city: "", festaEntitat: "", status: "pendent" };
+  const made = await saveConcertAction({ ...base, id: null, date: "2031-05-10", skipDefaults: true, dayPending: true }), id = made.id;
+  const pending = async () => (await row(id)).route_sheet?.dayPending === true;
+  assert.equal(await pending(), true);
+  assert.equal(made.routeSheet.dayPending, true);
+  assert.equal(liveGig(concert({ exactTime: "23:00", routeSheet: { dayPending: true } }), null, ""), null, "no surt com a en curs");
+  assert.ok(liveGig(concert({ exactTime: "23:00" }), null, ""));
+  const save = (more) => saveConcertAction({ ...base, id, date: "2031-05-10", ...more });
+  await save({ festaEntitat: "Festa inventada" });
+  await saveRouteSheetAction(id, { schedule: [], lloc: [], contacts: [], tecnic: [], hospitalitat: [], llocNotes: "Hola" });
+  assert.equal(await pending(), true, "desar altres coses no hi posa el dia");
+  assert.equal((await row(id)).route_sheet.llocNotes, "Hola");
+  await save({ dayChosen: true });
+  assert.deepEqual([await pending(), (await row(id)).route_sheet.llocNotes], [false, "Hola"], "el mateix dia, però ara triat");
+  await db.query("update concerts set route_sheet='{\"dayPending\":true}' where id=$1", [id]);
+  await save({ date: "2031-06-01" });
+  assert.equal(await pending(), false, "canviat des d'un altre lloc");
+  const chosen = await saveConcertAction({ ...base, id: null, date: "2031-05-10", skipDefaults: true });
+  assert.ok(!(await row(chosen.id)).route_sheet?.dayPending, "amb el dia triat al calendari, no");
+});
+
+test("una reunió també porta els seus trajectes, i el contacte principal només el rep qui el pot veure", async () => {
+  await db.query("update concerts set kind='reunio', contact='{\"name\":\"Promotora Prova\",\"phone\":\"600\",\"email\":\"\",\"company\":\"\"}' where id='b'");
+  assert.ok((await getting("edita")).trips, "hi ha on programar el viatge");
+  const see = [];
+  for (const who of [...Object.keys(PERMS), "gestor"]) if (JSON.stringify(await getting(who)).includes("Promotora Prova")) see.push(who);
+  assert.deepEqual(see, ["admin", "edita", "gestor"]);
 });

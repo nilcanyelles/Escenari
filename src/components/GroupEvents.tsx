@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
-import { normalizeRouteSheet, type RouteSheetDefaults } from "@/lib/route-sheet";
+import { dayPending, normalizeRouteSheet, type RouteSheetDefaults } from "@/lib/route-sheet";
 import { useRouter } from "next/navigation";
 import Icon from "@/components/Icon";
 import NowCard, { useNow } from "@/components/event/NowCard";
@@ -109,7 +109,7 @@ function NextUp({ event: c, today, href }: { event: Concert; today: string; href
   const name = own || (town && kindOfEvent(c) === "bolo" ? "" : k.label);
   return (
     <Link href={href} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); openEvent(router, href, c); }} className="gr-ev-next">
-      <p><time dateTime={c.date} style={{ color: k.color }}>{d} {MONTH_ABBR[m - 1]} {y}</time><small>{nextWord(c.date, today)}</small></p>
+      {dayPending(c) ? <p><span style={{ color: k.color }}>Dia per decidir</span></p> : <p><time dateTime={c.date} style={{ color: k.color }}>{d} {MONTH_ABBR[m - 1]} {y}</time><small>{nextWord(c.date, today)}</small></p>}
       <div ref={lines}>
         {name && <b>{name}</b>}
         {town && normalize(town) !== normalize(name) && <b className={name ? "town" : undefined}>{town}</b>}

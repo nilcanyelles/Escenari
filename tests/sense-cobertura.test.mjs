@@ -14,7 +14,7 @@ const car = { id: "x", mode: "cotxe", driver: "Prova Ona", tickets: [{ id: "bitl
 const event = {
   concert: { id: "b", date: "2030-01-01", kind: "bolo", bandName: "Grup de prova", amount: 98765, payouts: { "Prova Ona": 4321 }, agencyPct: 17.5, contract: { clauses: "clàusula secreta" }, contractToken: "contracte-secret", clientInvoiceFileId: "factura-secreta", attToken: "enllac-secret", attendance: { "Prova Ona": "yes" }, routeSheet: { horaris: [{ fase: "Prova de so", hora: "18:00" }] }, contact: { name: "Promotora Prova", phone: "600000001" } },
   band: { id: "g", name: "Grup de prova", rate: 98765, tags: [], members: [{ name: "Prova Ona", role: "", instruments: ["Veu"], phone: "600999999", email: "ona@prova.cat", perms: { admin: true } }], crew: [], backups: [{ name: "Suplent Prova", phone: "600999999" }], joinCode: "codi-secret", publicToken: "pagina-secreta" },
-  base: "", navApp: "google", today: "2030-01-01", me: "Prova Ona", who: "ona", can: { form: true, admin: true, events: true, finances: true, setlists: true },
+  base: "", navApp: "google", today: "2030-01-01", me: "Prova Ona", who: "ona", can: { form: true, admin: true, events: true, finances: true, setlists: true, contacts: true },
   formations: [], photos: { "prova ona": "foto-secreta" }, linked: [], unavail: { "Prova Ona": "motiu-secret" }, requests: [{ id: "peticio-secreta" }],
   riders: [{ id: "r", name: "Rider", token: "rider-secret" }], riderAnswer: "", setlist: { id: "s", name: "Setlist", songs: ["Cançó inventada"], token: "setlist-secret" }, setlists: [], shareLink: { id: "promotor-secret", code: "codi-secret" },
   trips: { canEdit: true, places: [{ address: "casa-secreta" }], vehicles: ["matricula-secreta"], defaultBase: { name: "", address: "casa-secreta", city: "" }, trips: [{ id: "t", published: true, transports: [car] }, { id: "esborrany-secret", published: false, transports: [] }] },
@@ -28,6 +28,7 @@ test("a l'aparell no s'hi desen diners, enllaços privats, esborranys ni dades d
   // El que cal el dia del bolo sí que hi és.
   for (const yes of ["Prova de so", "Promotora Prova", "600000001", "Cançó inventada", '"driver":"Prova Ona"', '"instruments":["Veu"]', '"Prova Ona":"yes"']) assert.ok(text.includes(yes), `falta «${yes}»`);
   assert.equal(event.concert.amount, 98765, "l'original no es toca");
+  assert.doesNotMatch(JSON.stringify(offlineCopy({ ...event, can: { ...event.can, contacts: false } })), /Promotora Prova|600000001/, "el contacte, només qui el pot veure");
 });
 
 test("si entra algú altre s'esborra tot, i dels propis només queden els últims", () => {
