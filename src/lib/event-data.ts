@@ -43,7 +43,8 @@ export async function getEventData(id: string, base: "" | "/artista"): Promise<E
   const perms = base ? permsIn(full, me) : { ...ALL_PERMS };
   // Un admin del grup hi veu el mateix que el gestor.
   const whole = base && perms.admin ? await getConcertById(workspaceId, id) || seen : seen;
-  const concert = concertFor(whole, perms, me), band = full && bandFor(full, perms);
+  // El contacte principal, només a qui el pot veure a Contactes o al formulari.
+  const mine = concertFor(whole, perms, me), concert = perms.contacts || perms.events ? mine : { ...mine, contact: { email: "", name: "", phone: "", company: "" } }, band = full && bandFor(full, perms);
   const bolo = (concert.kind || "bolo") === "bolo", regidor = perms.events && !perms.admin && bolo;
   if (regidor) await ensureShareLinkForConcert(id, workspaceId);
 
@@ -61,7 +62,7 @@ export async function getEventData(id: string, base: "" | "/artista"): Promise<E
   ]);
 
   // Els viatges, amb les mateixes regles de sempre (qui no edita, només els seus i publicats).
-  const all = band && concert.kind !== "reunio" ? await getBandTrips(band.id, { ...(await requireConcertAccess(id)), memberName: me }) : null;
+  const all = band ? await getBandTrips(band.id, { ...(await requireConcertAccess(id)), memberName: me }) : null;
   const starts = all && band ? await carStarts(band.id, all.trips, me) : [];
 
   const unavail: Record<string, string> = {};
@@ -88,7 +89,7 @@ export async function getEventData(id: string, base: "" | "/artista"): Promise<E
   const setlist = setlists.find((s) => s.id === concert.setlistId), regidorLink = links.find((l) => l.isDefault && !l.revoked) || links[0];
   return {
     concert, band, base, navApp: profile.navApp, today: today(), me, who: profile.clerkUserId,
-    can: { form: perms.events, admin: perms.admin, events: perms.events, finances: perms.finances, setlists: perms.setlists, riders: perms.riders, members: perms.members },
+    can: { form: perms.events, admin: perms.admin, events: perms.events, finances: perms.finances, setlists: perms.setlists, riders: perms.riders, members: perms.members, contacts: perms.contacts },
     formations, photos: team.photosByName, linked: linked.map((m) => m.memberName), unavail, requests,
     riders: riders.filter((r) => concert.riderIds?.includes(r.id)).map((r) => ({ id: r.id, name: r.name, token: r.publicToken })),
     riderAnswer: approvals[0]?.status || "",

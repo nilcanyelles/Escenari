@@ -8,7 +8,7 @@ import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
 const folded = new Set<string>();
 
 /** Si l'apartat «name» d'aquesta pàgina està plegat. Només al navegador (en un efecte o un clic). */
-export function isFolded(name: string): boolean {
+function isFolded(name: string): boolean {
   return folded.has(window.location.pathname + name);
 }
 
@@ -17,7 +17,7 @@ export function isFolded(name: string): boolean {
 // quan se surt.
 export const OnlyOpen = createContext<Set<string> | null>(null);
 
-function useFold(name: string, onToggle?: (open: boolean) => void): [boolean, () => void] {
+function useFold(name: string): [boolean, () => void] {
   const only = useContext(OnlyOpen);
   const [open, setOpen] = useState(!only || only.has(name));
   useIsomorphicLayoutEffect(() => { setOpen(only ? only.has(name) : !isFolded(name)); }, [name, only]);
@@ -25,7 +25,6 @@ function useFold(name: string, onToggle?: (open: boolean) => void): [boolean, ()
     if (only) { if (open) only.delete(name); else only.add(name); }
     else { const key = window.location.pathname + name; if (open) folded.add(key); else folded.delete(key); }
     setOpen(!open);
-    onToggle?.(!open);
   }];
 }
 
@@ -34,10 +33,9 @@ export const Chevron = () => (
 );
 
 // Títol d'un apartat de la fitxa (.cd-fsec) que el plega i el desplega.
-// Amagar-ne el contingut ho fa el CSS a partir d'aria-expanded; onToggle, per a
-// qui no vol ni crear el contingut mentre és plegat (el mapa dels Desplaçaments).
-export default function FoldTitle({ children, onToggle }: { children: ReactNode; onToggle?: (open: boolean) => void }) {
-  const [open, toggle] = useFold(typeof children === "string" ? children : "", onToggle);
+// Amagar-ne el contingut ho fa el CSS a partir d'aria-expanded.
+export default function FoldTitle({ children }: { children: ReactNode }) {
+  const [open, toggle] = useFold(typeof children === "string" ? children : "");
   return (
     <h2 className="cd-fsec-title">
       <button type="button" className="cd-fold-btn" aria-expanded={open} onClick={toggle}>

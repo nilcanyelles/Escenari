@@ -14,9 +14,10 @@ import { EMPTY_PLACE } from "./trips";
 
 export type SavedEvent = { id: string; at: number; who: string; data: EventData; instruments: CustomInstrument[] };
 const KEEP = 30, DAYS = 60;
-const NONE = { form: false, admin: false, events: false, finances: false, setlists: false, riders: false, members: false };
+const NONE = { form: false, admin: false, events: false, finances: false, setlists: false, riders: false, members: false, contacts: false };
 
-// El que se'n desa: com si qui mira no pogués editar ni veure cap diner.
+// El que se'n desa: com si qui mira no pogués editar ni veure cap diner. El contacte
+// principal, només si el podia veure: el dia del bolo cal tenir-lo a mà.
 export function offlineCopy(d: EventData): EventData {
   const nobody = { ...DEFAULT_PERMS, admin: false, finances: false };
   const plain = <P extends { name: string; role: string; instruments?: string[] }>(p: P) => ({ name: p.name, role: p.role, instruments: p.instruments });
@@ -24,7 +25,7 @@ export function offlineCopy(d: EventData): EventData {
   return {
     ...d, can: NONE, photos: {}, unavail: {}, requests: [], riders: [], setlists: [], shareLink: null, starts: [],
     money: null, mine: null, expenses: [], claims: null,
-    concert: { ...concertFor(d.concert, nobody, ""), attToken: "" },
+    concert: { ...concertFor(d.concert, nobody, ""), attToken: "", ...(d.can.contacts ? {} : { contact: { email: "", name: "", phone: "", company: "" } }) },
     band: band && { id: band.id, name: band.name, city: "", rate: 0, contact: "", phone: "", tags: band.tags, members: band.members.map(plain), crew: band.crew.map(plain) },
     setlist: d.setlist && { ...d.setlist, cover: undefined, token: "" },
     trips: d.trips && {

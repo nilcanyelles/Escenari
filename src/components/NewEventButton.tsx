@@ -11,7 +11,7 @@ import type { Band } from "@/lib/types";
 import { saveConcertAction, createEventAction } from "@/app/(app)/concerts/actions";
 import { bandPhotoDataUri } from "@/lib/tags";
 import { normalize } from "@/lib/text";
-import { openEvent } from "@/lib/event-preview";
+import { markNewEvent, openEvent } from "@/lib/event-preview";
 import { listLinkedMemberNamesAction } from "@/app/(app)/grup/actions";
 
 const ORDER = ["bolo", "assaig", "reunio", "premsa", "altre"] as const;
@@ -19,15 +19,16 @@ const ORDER = ["bolo", "assaig", "reunio", "premsa", "altre"] as const;
 const helpOf: Record<string, string> = { bolo: "esdeveniment-tipus-bolo", assaig: "esdeveniment-tipus-assaig", reunio: "esdeveniment-tipus-reunio", premsa: "esdeveniment-tipus-premsa", altre: "esdeveniment-tipus-altre" };
 
 // "+ Nou esdeveniment": si es miren tots els grups, primer es tria
-// de quin és; després, el tipus. Un bolo obre la fitxa
-// completa; la resta es crea en un moment des de QuickEvent.
-export default function NewEventButton({ bands, selectedBandId = "", allowBolo = () => true, defaultDate, detailBase = () => "/concerts", trigger, onImport }: {
+// de quin és; després, el tipus. Un bolo es crea de seguida i s'obre
+// la seva pantalla, on s'omple el que falta; la resta es crea en un moment des de QuickEvent.
+export default function NewEventButton({ bands, selectedBandId = "", allowBolo = () => true, defaultDate, dayChosen = false, detailBase = () => "/concerts", trigger, onImport }: {
   bands: Band[];
   onImport?: (bandId: string) => void; // afegeix «Importa Excel» al final del menú, on es poden crear bolos
   trigger?: (open: () => void) => React.ReactNode; // un altre botó per obrir-lo (pestanya Esdeveniments)
   selectedBandId?: string;
   allowBolo?: (bandId: string) => boolean; // els músics amb permís creen assajos/reunions, no bolos
   defaultDate?: string;
+  dayChosen?: boolean; // defaultDate l'ha triat la persona (un dia del calendari): si no, un bolo neix sense dia decidit
   detailBase?: (bandId: string) => string; // "/concerts" (gestor) o "/artista/concerts" (músic)
 }) {
   const router = useRouter();
@@ -65,11 +66,11 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
     const created = await saveConcertAction({
       id: null, bandId: band?.id, bandName: band?.name || "", date: date || defaultDate || todayStr,
       time: "", venue: "", city: "", festaEntitat: "", amount: 0, status: "pendent",
-      attendance: {}, substitutes: {}, noSubstitute: {}, skipDefaults: true,
+      attendance: {}, substitutes: {}, noSubstitute: {}, skipDefaults: true, dayPending: !dayChosen,
     });
     setBusy(false);
     setStep("closed");
-    if (created) openEvent(router, `${detailBase(bandId)}/${created.id}/editar`, created);
+    if (created) { markNewEvent(created.id); openEvent(router, `${detailBase(bandId)}/${created.id}`, created); }
   }
 
   const many = !selectedBandId && bands.length > 1;

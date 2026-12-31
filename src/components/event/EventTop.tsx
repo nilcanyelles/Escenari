@@ -6,11 +6,12 @@ import { EVENT_TABS, KINDS, eventHead, eventTitle, type EventTab } from "@/lib/e
 import { WEEKDAY_FULL, capitalize, daysBetween, formatConcertTimePhrase, formatDateHead, statusColors } from "@/lib/format";
 import type { Concert } from "@/lib/types";
 import { shownHour } from "@/lib/event-hour";
+import { dayPending } from "@/lib/route-sheet";
 
 // La capçalera de la pantalla d'un esdeveniment i les pestanyes. La mateixa
 // mentre es carrega (EventPreviewLayer), perquè res no es mogui en arribar.
 
-export type TopEvent = Pick<Concert, "bandName" | "date" | "time" | "city" | "venue" | "festaEntitat"> & { status: string; kind?: string; exactTime?: string; routeSheet?: unknown; hour?: string };
+export type TopEvent = Pick<Concert, "bandName" | "date" | "time" | "city" | "venue" | "festaEntitat"> & { status: string; kind?: string; exactTime?: string; routeSheet?: unknown; hour?: string; dayPending?: boolean };
 
 const weekday = (date: string) => { const [y, m, d] = date.split("-").map(Number); return new Date(y, m - 1, d).getDay(); };
 
@@ -25,17 +26,19 @@ function daysLeft(date: string, today: string): string {
   return n < 0 ? "" : n === 0 ? "És avui" : n === 1 ? "És demà" : `Falten ${n} dies`;
 }
 
-export function EventTop({ e, today, back, tools, children }: { e: TopEvent; today: string; back: ReactNode; tools?: ReactNode; children?: ReactNode }) {
+// «hold»: mantenir-la premuda edita les dades; «keyEdit», el mateix per a qui va amb teclat o lector.
+// «pickDay»: si encara no se n'ha triat el dia, on es tria.
+export function EventTop({ e, today, back, tools, hold, keyEdit, pickDay, children }: { e: TopEvent; today: string; back: ReactNode; tools?: ReactNode; hold?: object; keyEdit?: ReactNode; pickDay?: ReactNode; children?: ReactNode }) {
   const { town, title } = eventHead(e), kind = KINDS[e.kind || "bolo"] || KINDS.altre, status = statusColors(e.status);
-  const left = e.status === "cancel·lat" ? "" : daysLeft(e.date, today);
+  const noDay = e.dayPending ?? dayPending(e), left = e.status === "cancel·lat" || noDay ? "" : daysLeft(e.date, today);
   return (
-    <header className="es-top">
-      <div className="es-top-row">{back}<span className="grow">{e.bandName}</span>{tools}</div>
-      <div className="es-who">
+    <header className="es-top" {...hold}>
+      <div className="es-top-row">{back}<span className="grow">{e.bandName}</span>{keyEdit}{tools}</div>
+      <div className="es-who" data-help={hold && "esdeveniment-edita"}>
         <div>
           <h1>{town}</h1>
           {title && <p className="es-name">{title}</p>}
-          <p>{formatDateHead(e.date)}</p>
+          {!noDay ? <p>{formatDateHead(e.date)}</p> : pickDay || <p>Dia per decidir</p>}
           <div className="es-pills">
             <span className="es-pill" style={{ color: kind.color, background: kind.soft }}>{kind.label}</span>
             <span className="es-pill" style={{ color: status.color, background: status.bg }}>{e.status === "confirmat" && <Icon name="check" size={14} />}{capitalize(e.status)}</span>
@@ -43,7 +46,7 @@ export function EventTop({ e, today, back, tools, children }: { e: TopEvent; tod
           </div>
         </div>
       </div>
-      {children && <div className="es-top-side">{children}</div>}
+      {children && <div className="es-top-side" data-nohold="">{children}</div>}
     </header>
   );
 }

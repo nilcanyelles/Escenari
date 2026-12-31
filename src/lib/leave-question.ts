@@ -51,3 +51,50 @@ export function useLeaveQuestion(dirty: boolean, ask: () => void, home: string):
     window.setTimeout(() => { if (window.location.pathname === from) router.replace(home); }, 700);
   };
 }
+
+// Un text que s'està escrivint enmig d'una pantalla (els detalls d'un esdeveniment), sense
+// formulari ni finestra. Mentre hi ha canvis, sortir de la pantalla ho pregunta abans
+// («ask» rep què s'anava a fer). Torna com treure el pas de més de l'historial: cal
+// esperar-lo abans d'anar enlloc, un cop se sap què se n'ha de fer.
+export function useDraftQuestion(dirty: boolean, ask: (go: () => void) => void): () => Promise<void> {
+  const router = useRouter();
+  const now = useRef({ dirty, ask }), held = useRef(false), popped = useRef<(() => void) | null>(null), going = useRef<Promise<void> | null>(null);
+  now.current = { dirty, ask };
+  const hold = () => { held.current = true; window.history.pushState(window.history.state, "", window.location.href); };
+  const release = () => {
+    now.current.dirty = false;
+    if (going.current) return going.current;
+    if (!held.current) return Promise.resolve();
+    held.current = false;
+    going.current = new Promise<void>((done) => {
+      const end = () => { window.clearTimeout(late); popped.current = going.current = null; done(); };
+      const late = window.setTimeout(end, 700);
+      popped.current = end;
+      window.history.back();
+    });
+    return going.current;
+  };
+  const free = useRef(release);
+  free.current = release;
+
+  useEffect(() => { if (dirty) { if (!held.current) hold(); } else void free.current(); }, [dirty]);
+  useEffect(() => {
+    if (!dirty) return;
+    const guard = () => { if (!now.current.dirty) return true; now.current.ask(() => router.back()); return false; };
+    const onUnload = (e: BeforeUnloadEvent) => { if (now.current.dirty && Date.now() - mailAt > 1000) e.preventDefault(); };
+    setLeaveGuard(guard);
+    window.addEventListener("beforeunload", onUnload);
+    return () => { clearLeaveGuard(guard); window.removeEventListener("beforeunload", onUnload); };
+  }, [dirty, router]);
+  useEffect(() => {
+    const onPop = () => {
+      if (popped.current) { popped.current(); return; }
+      if (!held.current) return;
+      held.current = false;
+      if (now.current.dirty) { hold(); now.current.ask(() => window.history.back()); } else window.history.back();
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  return release;
+}

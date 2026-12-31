@@ -3,6 +3,7 @@
 import ParamList from "@/components/ParamList";
 import { FoldBar } from "@/components/FoldTitle";
 import FullPageText from "@/components/FullPageText";
+import type { FormPart } from "@/lib/event-preview";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
@@ -28,6 +29,8 @@ import { editSchedule, mainPhaseIndex, mainStart, patchPhase } from "@/lib/event
 
 type Section = RsSection;
 // La marca de l'ajuda guiada (data-help) de cada apartat del full de ruta.
+// Cada secció, com a la taula d'apartats (lib/event-preview.ts).
+const partOf: Record<Section, FormPart> = { lloc: "ruta/lloc", contacts: "ruta/contactes", schedule: "ruta/horaris", hospitalitat: "ruta/hospitalitat", tecnic: "ruta/tecnic" };
 const helpOf: Record<Section, string> = { lloc: "ruta-lloc", contacts: "ruta-contactes", schedule: "ruta-horaris", hospitalitat: "ruta-hospitalitat", tecnic: "ruta-tecnic" };
 
 export default function RouteSheetEditor({ layout = "folds", actuacioField, concert, venue, city, onVenueCityChange, address, onAddressChange, kind = "bolo", time = "", exactTime, onExactTimeChange, vehicles = [], bandDefaultRouteSheet = null, contacts = [], onCompleteChange, onPercentChange, onRouteSheetChange, onSaved, onTouched, canSetDefault = true, canAddContact = true }: {
@@ -373,7 +376,7 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
       const params = key === "lloc" || key === "hospitalitat" || key === "tecnic" ? key : null;
       const pencil = !!params && !!editing[key];
       return (
-        <section key={key} className="cd-fsec" id={`rs-${key}`} data-help={helpOf[key]}>
+        <section key={key} className="cd-fsec" id={`rs-${key}`} data-help={helpOf[key]} data-part={partOf[key]}>
           <FoldBar title={s.title} icon={<SectionIcon title={s.title} />} count={<span className={"cd-fsec-count" + (done ? " done" : "")}>{`${s.stats.filled}/${s.stats.total}`}</span>}>
             {!params ? <SectionDefaultBtn section={key} />
               : pencil ? <button type="button" className="btn-save rs-param-done" onClick={() => closeParams(params)}>Fet</button>
@@ -410,7 +413,7 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
         {formSection("tecnic")}
         {formSection("contacts")}
         {/* Detalls: opcional, no compta per completar el full de ruta. */}
-        <section className="cd-fsec">
+        <section className="cd-fsec" data-part="ruta/detalls">
           <FoldBar title="Detalls" icon={<SectionIcon title="Detalls" />} />
           <div className="cd-fbox">
             <FullPageText title="Detalls" placeholder="Qualsevol altra cosa a tenir en compte" value={rsf.llocNotes || ""} onChange={(v) => setRsf((r) => ({ ...r, llocNotes: v }))} />

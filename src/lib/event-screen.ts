@@ -31,7 +31,7 @@ export type EventData = {
   base: "" | "/artista"; navApp: string; today: string;
   me: string; // el seu nom al grup; buit si no en forma part
   who: string; // el seu compte: el que hi ha desat en un aparell només és per a qui ho va obrir
-  can: { form: boolean; admin: boolean; events: boolean; finances: boolean; setlists: boolean; riders: boolean; members: boolean };
+  can: { form: boolean; admin: boolean; events: boolean; finances: boolean; setlists: boolean; riders: boolean; members: boolean; contacts: boolean };
   formations: Formation[]; photos: Record<string, string>; linked: string[];
   unavail: Record<string, string>; // dies marcats com a no disponibles: només per a qui en porta el formulari
   requests: BackupRequest[];
@@ -54,10 +54,10 @@ export const EVENT_TABS: Record<EventTab, { label: string; icon: IconName }> = {
   convocatoria: { label: "Convocatòria", icon: "users" },
   balanc: { label: "Balanç", icon: "euro" },
 };
-// Una reunió té un sol lloc, que va dins d'Informació; els diners són dels bolos.
+// Els diners són dels bolos.
 export function eventTabs(kind = "bolo"): EventTab[] {
   return kind === "bolo" ? ["informacio", "ubicacions", "convocatoria", "balanc"]
-    : kind === "reunio" ? ["informacio", "convocatoria"] : ["informacio", "ubicacions", "convocatoria"];
+    : ["informacio", "ubicacions", "convocatoria"];
 }
 
 // Els mateixos noms i colors que KIND_META (CalendariView), sense carregar aquell component.

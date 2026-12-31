@@ -46,13 +46,13 @@ test("no s'hi pot posar la d'un altre grup, ni ho pot fer qui no en porta les se
   assert.equal(await now(), "a");
 });
 
-const ALL = { form: true, admin: true, events: true, finances: true, setlists: true, riders: true, members: true }, NONE = Object.fromEntries(Object.keys(ALL).map((k) => [k, false]));
+const ALL = { form: true, admin: true, events: true, finances: true, setlists: true, riders: true, members: true, contacts: true }, NONE = Object.fromEntries(Object.keys(ALL).map((k) => [k, false]));
 const draw = (can, concert = {}, more = {}) => renderToStaticMarkup(createElement(EventInfo, { ctx: {
   data: {
     concert: { id: "c", bandId: "g", kind: "bolo", date: "2030-01-01", ...concert }, band: { id: "g", name: "Grup de prova", members: [], crew: [] }, navApp: "google", today: "2029-12-01", can,
     riders: [], riderAnswer: "", setlist: null, setlists: [], shareLink: null, formations: [], ...more,
   },
-  places: [], moments: [], live: null, now: null, attendance: {}, saved: false, fail() {}, done() {}, edit: (at) => ({ href: "#" + at }),
+  places: [], moments: [], live: null, now: null, attendance: {}, saved: false, fail() {}, done() {}, hint() {}, holds: new Map(), holdDraft() {}, after() {}, landing: "", edit: (at) => ({ href: "#" + at }),
 } }));
 const SET = { id: "a", name: "Curta", songs: ["Una", "Dues"], token: "ta" };
 // Files per defecte que ningú no ha emplenat.
@@ -109,7 +109,9 @@ test("els apartats buits van tots junts al final, i en omplir-se tornen al seu o
 test("a Detalls, primer si es pot anunciar i l'entrada, i després el text", () => {
   const both = draw(ALL, { canAnnounce: "no", ticketType: "gratuit", routeSheet: { ...DEFAULTS, llocNotes: "Nota inventada" } });
   assert.match(both, /Detalls<[^]*No es pot anunciar[^]*Entrada gratuïta[^]*Nota inventada/);
-  assert.match(both, /href="#info\/anunci"[^]*href="#ruta\/detalls"/);
+  // Mantenint premut l'anunci s'obre el formulari; el text, s'escriu allà mateix.
+  assert.match(both, /data-hold="info\/anunci"[^]*data-hold="detalls"/);
+  assert.doesNotMatch(draw(NONE, { canAnnounce: "no", routeSheet: { ...DEFAULTS, llocNotes: "Nota inventada" } }), /data-hold|es-key/);
   assert.doesNotMatch(both, /Afegeix detalls|Afegir detalls|Afegir anunci|es-tile/);
   const one = draw(ALL, { ticketType: "gratuit" });
   assert.match(one, /Detalls<[^]*Entrada gratuïta[^]*Afegir detalls/);

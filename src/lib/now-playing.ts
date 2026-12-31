@@ -2,6 +2,7 @@ import { eventMoments, momentAt, nowAndNext, type EventData, type Moment } from 
 import { assignmentOf, isReturn, meetingPoint, restMinutes, type Trip, type TripConcert, type TripTransport } from "./trips";
 import { legTrips, type Leg } from "./cars";
 import { addDays } from "./format";
+import { dayPending } from "./route-sheet";
 import type { Concert } from "./types";
 
 // «Ara toca»: quan un esdeveniment és en curs, per a qui el mira. Ho fan servir
@@ -61,11 +62,11 @@ function ridePhase(r: Ride, name: string, concerts: TripConcert[]): Moment {
 
 /**
  * Totes les fases d'un esdeveniment, amb els viatges de qui mira com una més, i de
- * quan a quan és en curs. null si no té cap hora, o si s'ha cancel·lat.
+ * quan a quan és en curs. null si no té cap hora, si no se n'ha triat el dia o si s'ha cancel·lat.
  * «moments»: els horaris ja calculats, si es tenen (eventMoments).
  */
 export function liveGig(c: Concert, data: LiveTrips | null | undefined, me: string, moments = eventMoments(c)): LiveGig | null {
-  if (c.status === "cancel·lat") return null;
+  if (c.status === "cancel·lat" || dayPending(c)) return null;
   const gig: Moment[] = moments.length || !/^\d{2}:\d{2}/.test(c.exactTime || "") ? moments
     : [{ name: "Concert", time: c.exactTime.slice(0, 5), end: "", hl: true, notes: "", at: momentAt(c.date, c.exactTime), until: 0 }];
   const go = rides(c, data, "anada", me);

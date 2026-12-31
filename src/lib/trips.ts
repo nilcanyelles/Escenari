@@ -573,14 +573,6 @@ export function onlyCalled(trips: Trip[], concerts: TripConcert[], everyone: str
   });
 }
 
-// Les dades dels viatges amb la convocatòria d'un bolo tal com es veu a la
-// fitxa, que pot tenir canvis encara sense desar.
-export function withCallup(data: BandTrips, concertId: string, people?: string[]): BandTrips {
-  if (!people) return data;
-  const concerts = data.concerts.map((c) => (c.id === concertId ? { ...c, people } : c));
-  return { ...data, concerts, trips: onlyCalled(data.trips, concerts, data.people) };
-}
-
 export function assignmentOf(t: Pick<Trip, "assignments">, name: string): string {
   if (t.assignments[name]) return t.assignments[name];
   const key = Object.keys(t.assignments).find((k) => normalize(k) === normalize(name));
