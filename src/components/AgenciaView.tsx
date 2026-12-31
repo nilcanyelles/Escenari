@@ -1,6 +1,6 @@
 "use client";
 
-import { chooseBand } from "@/lib/band-cookie";
+import { goGroup } from "@/lib/band-cookie";
 import { SOON } from "@/lib/soon";
 import Icon from "@/components/Icon";
 import BandLogo from "@/components/BandLogo";
@@ -331,16 +331,10 @@ function MemberRow({ m, bands, canEdit, isMe }: { m: AgencyMember; bands: BandOp
 // Targeta de grup a la graella de "Grups" — clicar-la selecciona el grup
 // (mateixa cookie que el menú lateral) i porta a la seva pàgina.
 function AgencyGroupCard({ b }: { b: BandOpt }) {
-  const router = useRouter();
-  function open() {
-    chooseBand(b.id);
-    router.push("/grup");
-    router.refresh();
-  }
   const c1 = b.color1 || "#8b7bff";
   const c2 = b.color2 || "#3b3358";
   return (
-    <button type="button" className="artist-band-card clickable" onClick={open}>
+    <button type="button" className="artist-band-card clickable" onClick={() => goGroup(b.id, "/grup")}>
       <div className="artist-band-banner" style={{ background: `linear-gradient(120deg, ${c1}, ${c2})` }}></div>
       <div className="artist-band-body">
         <BandLogo className="artist-band-logo" style={logoBox(b.logoAspect, 52)} src={b.logo || bandPhotoDataUri({ id: b.id, name: b.name })} alt="" />

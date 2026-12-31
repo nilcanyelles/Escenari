@@ -3,6 +3,7 @@ import { THEME_COOKIE, type Theme } from "./theme";
 // La pantalla d'obertura: el logo i el nom, amb el focus que s'apaga i s'encén, mentre l'app arriba del
 // servidor. És una pàgina sencera i petita, sense res a baixar: la dona /sw.js a l'instant (o
 // /resum, si encara no hi és) i ella mateixa obre l'app a sobre. En passar de pantalla no surt mai.
+// Dins de l'app, el mateix dibuix surt en canviar de grup (components/shell/GroupSplash.tsx).
 // Les imatges fixes que ensenya l'iPhone abans (public/arrencada) es fan amb scripts/arrencada.mjs.
 
 /** El color de fons de l'app (--bg), perquè en obrir-se no es noti el canvi. */
@@ -26,20 +27,22 @@ export const SPLASH_ART = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 
 <g class="brill" opacity=".75"><path fill="url(#b)" d="M142 270H171L229 414H84z"/><ellipse cx="156.5" cy="416" rx="76" ry="14" fill="#bfe2ff" opacity=".75"/></g></g></g>
 <g class="resta" fill="none" stroke-width="9">${LETTERS.map((d, i) => `<path d="${d}" stroke="${tint(AT[i] / 698)}" transform="translate(${AT[i]} 560)"/>`).join("")}</g></svg>`;
 
+/** El focus s'apaga i s'encén a poc a poc, i s'espera uns instants apagat i encès del tot. La resta
+ * del logo en rep la llum: amb ell apagat queda a mitja llum, mai del tot fosca. */
+export const SPLASH_MOVE = `.llum,.resta,.brill{animation:llum 3.8s ease-in-out infinite}.resta{animation-name:resta}.brill{animation-name:brill}
+@keyframes llum{0%,12%,88%,100%{opacity:1}41%,59%{opacity:.12}}
+@keyframes resta{0%,12%,88%,100%{opacity:1}41%,59%{opacity:.33}}
+@keyframes brill{0%,12%,88%,100%{opacity:.75}30%,70%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.llum,.resta,.brill{animation:none}}`;
+
 export const splashHtml = () => `<!DOCTYPE html><html lang="ca"><head><meta charset="utf-8"><title>Escenari</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="${SPLASH_BG.dark}"><meta name="apple-mobile-web-app-capable" content="yes">
 <style>
 html{--bg:${SPLASH_BG.dark};background:var(--bg)}html.clar{--bg:${SPLASH_BG.light};}
 body{margin:0;height:100vh;height:100dvh;overflow:hidden;background:var(--bg)}
 svg{position:fixed;left:50%;top:50%;width:176px;margin:-80px 0 0 -88px;overflow:visible}
-.llum,.resta,.brill{animation:llum 3.8s ease-in-out infinite}.resta{animation-name:resta}.brill{animation-name:brill}
-/* El focus s'apaga i s'encén a poc a poc, i s'espera uns instants apagat i encès del tot. La resta del
-   logo en rep la llum: amb ell apagat queda a mitja llum, mai del tot fosca. */
-@keyframes llum{0%,12%,88%,100%{opacity:1}41%,59%{opacity:.12}}
-@keyframes resta{0%,12%,88%,100%{opacity:1}41%,59%{opacity:.33}}
-@keyframes brill{0%,12%,88%,100%{opacity:.75}30%,70%{opacity:0}}
+${SPLASH_MOVE}
 .clar .brill{display:none}
-@media (prefers-reduced-motion:reduce){.llum,.resta,.brill{animation:none}}
 </style><script>if(document.cookie.includes("${THEME_COOKIE}=light")){document.documentElement.className="clar";document.querySelector("[name=theme-color]").content="${SPLASH_BG.light}"}</script>
 <noscript><meta http-equiv="refresh" content="0;url=/resum?${OPENED}"></noscript></head>
 <body>${SPLASH_ART}

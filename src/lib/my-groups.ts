@@ -100,12 +100,9 @@ export function tabAt(path: string, tab: string | null): MainTab | null {
   return at("/grup") ? "inici" : null;
 }
 
-/** La pestanya del costat (1, la següent), si s'és a la portada d'una: des d'una pantalla
- * de dins (la configuració, els riders…) o una de personal no n'hi ha cap. */
-export function tabBeside(tabs: TabLink[], path: string, tab: string | null, by: 1 | -1): TabLink | undefined {
-  const open = tabs.filter((t) => !t.soon), here = path + (tab ? "?tab=" + tab : ""), i = open.findIndex((t) => t.href === here);
-  return i < 0 ? undefined : open[i + by];
-}
+/** La pestanya de la qual s'és a la portada (no en una pantalla de dins). */
+export const rootTab = (tabs: TabLink[], path: string, tab: string | null): TabLink | undefined =>
+  tabs.find((t) => !t.soon && t.href === path + (tab ? "?tab=" + tab : ""));
 
 /** On es va en canviar de grup: a la mateixa pestanya, si hi és; si no, a la primera. */
 export function hrefIn(group: MyGroup | null, all: GroupArea, tab: MainTab | null): string {
