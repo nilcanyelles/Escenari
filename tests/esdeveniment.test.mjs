@@ -268,6 +268,14 @@ test("un restaurant o l'allotjament s'afegeixen des de la pantalla, sobre el que
   assert.deepEqual([food.value, food.meals.map((m) => m.value)], ["12 menús", ["Can Prova", "La Fonda"]]);
   assert.ok((await row()).route_sheet.schedule.some((p) => /sopar/i.test(p.phase) && p.start === "20:30"));
   assert.equal((await row()).route_sheet.contacts[0].name, "Ona");
+  // Sense tocar l'hora: mana la dels horaris, encara que algú l'hagi canviat mentrestant; i si l'àpat no hi era, hi surt sense hora.
+  await db.query("update concerts set route_sheet=jsonb_set(route_sheet, '{schedule}', $1) where id='b'", [JSON.stringify([{ phase: "Sopar músics", start: "21:15", end: "" }, { phase: "Concert", start: "", end: "" }])]);
+  await db.query("update concerts set route_sheet=jsonb_set(route_sheet, '{hospitalitat,0,meals}', '[]') where id='b'");
+  const times = async () => (await row()).route_sheet.schedule.map((p) => [p.phase, p.start].join(" ").trim());
+  assert.deepEqual(await addHospitalityAction("b", { meal: { id: "n", value: "La Fonda", meal: "sopar" } }), {});
+  assert.deepEqual(await times(), ["Sopar músics 21:15", "Concert"]);
+  assert.deepEqual(await addHospitalityAction("b", { meal: { id: "a", value: "Can Prova", meal: "dinar" } }), {});
+  assert.deepEqual(await times(), ["Dinar", "Sopar músics 21:15", "Concert"]);
   assert.match((await addHospitalityAction("b", meal("Un altre", "sopar", "z"))).error, /sopar/);
   assert.match((await addHospitalityAction("b", meal("  ", "esmorzar", "z"))).error, /Falta/);
   assert.deepEqual(await addHospitalityAction("b", { hotel: { value: "Hostal Inventat", checkIn: "18:00", dolent: 1 } }), {});

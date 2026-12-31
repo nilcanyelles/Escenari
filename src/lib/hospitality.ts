@@ -1,10 +1,11 @@
-import { cleanMeals, dietesIndex, filledMeals, MEAL_NAMES, MEALS, withMealTime, type MealPlace } from "./meals";
+import { cleanMeals, dietesIndex, filledMeals, MEAL_NAMES, MEALS, withMealPhases, withMealTime, type MealPlace } from "./meals";
 import type { HospitalitatItem, RouteSheet } from "./route-sheet";
 import { isTime } from "./wheel";
 
 // Afegir un restaurant o l'allotjament des de la pantalla de l'esdeveniment, sense
 // obrir el formulari. Es posa a sobre del que hi ha desat en aquell moment: només
-// canvia això i, si se'n diu l'hora, la fase de l'àpat a Horaris.
+// canvia això i la fase de l'àpat a Horaris, que hi surt si no hi era. "time" només
+// arriba si s'ha tocat: si no, podria trepitjar la que algú acaba de canviar.
 
 const isHotel = (it: { label?: string }) => ["allotjament", "hotel"].includes((it.label || "").trim().toLowerCase());
 export const hotelRow = (rs: RouteSheet): HospitalitatItem | undefined => rs.hospitalitat.find(isHotel);
@@ -23,9 +24,10 @@ export function addMeal(rs: RouteSheet, raw: unknown, time: unknown, exactTime: 
   if (rest.length >= MEALS.length) rest = rest.filter(there);
   if (rest.length >= MEALS.length) return { error: "Ja hi ha tres restaurants, un per àpat." };
   const next: HospitalitatItem = { ...row, included: true, meals: [...rest, { ...(old?.arrangedBy ? { arrangedBy: old.arrangedBy } : {}), ...meal }] };
+  const schedule = withMealPhases(rs.schedule, row.included === true ? had : [], next.meals!, exactTime);
   return {
     ...rs, hospitalitat: at < 0 ? [next, ...rs.hospitalitat] : rs.hospitalitat.map((it, i) => (i === at ? next : it)),
-    schedule: meal.meal && (time === "" || isTime(time as string)) ? withMealTime(rs.schedule, meal.meal, time as string, exactTime) : rs.schedule,
+    schedule: meal.meal && (time === "" || isTime(time as string)) ? withMealTime(schedule, meal.meal, time as string, exactTime) : schedule,
   };
 }
 

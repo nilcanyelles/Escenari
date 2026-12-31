@@ -162,3 +162,40 @@ test("de punta a punta: el promotor afegeix un restaurant i l'hora queda als hor
   assert.equal(m.shownMeals(await read())[0].time, "20:30");
   assert.equal((await read()).hospitalitat[0].value, "12 menús");
 });
+
+test("triar l'àpat d'un restaurant el posa als horaris, sense hora, i la primera hora el porta al seu lloc", () => {
+  const sopar = [{ id: "a", value: "", meal: "sopar" }];
+  const put = m.withMealPhases(DAY, [], sopar, "22:30");
+  assert.deepEqual(line(put), ["Arribada 17:00", "Prova 18:00 19:00", "Sopar", "Concert", "Recollida 00:30"]);
+  assert.equal(put[2].start, "");
+  assert.equal(m.withMealPhases(put, [], sopar, "22:30"), put); // no surt dos cops
+  assert.deepEqual(line(m.withMealTime(put, "sopar", "17:30", "22:30")), ["Arribada 17:00", "Sopar 17:30", "Prova 18:00 19:00", "Concert", "Recollida 00:30"]);
+  const typed = put.map((p) => (p.phase === "Sopar" ? { ...p, start: "23:15" } : p)); // l'hora posada des dels horaris
+  const settled = m.settleMeals(typed, "22:30");
+  assert.deepEqual(line(settled), ["Arribada 17:00", "Prova 18:00 19:00", "Concert", "Sopar 23:15", "Recollida 00:30"]);
+  assert.ok(settled.every((p) => !("auto" in p)));
+  assert.equal(m.settleMeals(settled, "22:30"), settled);
+  assert.equal(line(m.withMealTime(settled, "sopar", "18:30", "22:30"))[3], "Sopar 18:30"); // només la primera vegada
+  const moved = [{ ...put[2], auto: "moved" }, ...DAY]; // moguda a mà: es queda on és
+  assert.equal(line(m.withMealTime(moved, "sopar", "21:00", "22:30"))[0], "Sopar 21:00");
+});
+
+test("si es corregeix l'àpat o es treu el restaurant, marxa la fase buida creada sola, i cap altra", () => {
+  const meal = (k) => [{ id: "a", value: "", meal: k }], dinar = m.withMealPhases(DAY, [], meal("dinar"), "");
+  assert.deepEqual(line(m.withMealPhases(dinar, meal("dinar"), meal("sopar"), "")).filter((x) => /Dinar|Sopar/.test(x)), ["Sopar"]);
+  assert.deepEqual(line(m.withMealPhases(dinar, meal("dinar"), [], "")), line(DAY));
+  for (const fill of [{ start: "14:00" }, { end: "15:00" }, { notes: "Al camerino" }, { highlight: true }, { phase: "Dinar equip" }]) {
+    const full = dinar.map((p) => (p.phase === "Dinar" ? { ...p, ...fill } : p));
+    assert.equal(m.withMealPhases(full, meal("dinar"), [], ""), full, JSON.stringify(fill));
+  }
+  const own = [phase("Dinar"), ...DAY]; // ja hi era, encara que sigui buida
+  assert.equal(m.withMealPhases(own, meal("dinar"), [], ""), own);
+});
+
+test("«Sopar músics» i «Dinar equip» també són l'àpat; «Després de sopar» no", () => {
+  assert.deepEqual(["Sopar músics", "Dinar equip", "SOPAR (tècnics)", "Després de sopar", "Dinarot", "Sopars"].map(m.mealOf), ["sopar", "dinar", "sopar", undefined, undefined, undefined]);
+  const day = [phase("Sopar músics", "20:00"), phase("Després de sopar", "22:00")];
+  assert.equal(m.withMealPhases(day, [], [{ id: "a", value: "", meal: "sopar" }], ""), day);
+  assert.deepEqual(line(m.withMealTime(day, "sopar", "20:45", "")), ["Sopar músics 20:45", "Després de sopar 22:00"]);
+  assert.equal(m.mealTime([...day, phase("Sopar", "21:00")], "sopar"), "21:00"); // si hi són totes dues, la que se'n diu just així
+});

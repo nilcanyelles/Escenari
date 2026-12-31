@@ -92,7 +92,7 @@ export default function VenueSearchField({ venue, onCommit, searchAction = searc
   return (
     <div style={{ position: "relative" }}>
       <input
-        className="field-input form-field" type="text" autoComplete="off" placeholder="Nom o enllaç de Google Maps"
+        className="field-input form-field" type="text" autoComplete="off" aria-label="Nom del lloc" placeholder="Nom del lloc"
         value={dropdownOpen ? search : venue}
         onFocus={() => { setSearch(venue); setDropdownOpen(true); }}
         onChange={(e) => setSearch(e.target.value)}

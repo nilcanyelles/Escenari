@@ -101,7 +101,7 @@ export default function PlaceInputs({ place, places, extra = [], lead = [], know
     <>
       <SuggestInput label="Títol del lloc" placeholder="Títol" value={place.name}
         items={[...lead, ...saved, ...extra]} filter onText={(name) => onChange({ ...place, name })} />
-      <SuggestInput label="Adreça" placeholder="Adreça o enllaç de Google Maps" value={place.address} ok={!!place.address && ok && !link}
+      <SuggestInput label="Adreça" placeholder="Enllaç de Google Maps" value={place.address} ok={!!place.address && ok && !link}
         items={hits.map((h) => ({ key: h.label, label: h.label, pick: () => { setQuery(""); onChange({ name: place.name, address: h.label, city: "", lat: h.lat, lon: h.lon }); } }))}
         message={state === "busy" ? "Cercant…" : state === "fail" ? "El cercador no respon. Torna-ho a provar."
           : query.trim().length >= 3 ? "Cap adreça hi coincideix. Prova-ho amb el carrer i la població." : undefined}

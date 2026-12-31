@@ -61,7 +61,8 @@ import type { LinkPlace } from "@/lib/maps-link";
 import { KIND_META } from "@/components/CalendariView";
 import { bareEvent, deleteEventText, theEvent } from "@/lib/event-kind";
 import TimePeriodBubble from "@/components/TimePeriodBubble";
-import ContactAutocomplete from "@/components/ContactAutocomplete";
+import { CardFolds } from "@/components/FoldCard";
+import ContactField, { useContactForm } from "@/components/ContactField";
 import VerifiedTick from "@/components/VerifiedTick";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import BackLink from "@/components/BackLink";
@@ -790,18 +791,14 @@ export default function ConcertDetailView({
     setPersonRoles(next);
     schedulePersist(cf, attendance, substitutes, noSubstitute, convocatoriaExcluded, contact, substituteConfirmed, formationId, formationAssignments, next);
   }
-  function setContactField(field: keyof Concert["contact"], v: string) {
-    const next = { ...contact, [field]: v };
+  function patchContact(patch: Partial<Concert["contact"]>) {
+    const next = { ...contact, ...patch };
     setContact(next);
     schedulePersist(cf, attendance, substitutes, noSubstitute, convocatoriaExcluded, next);
   }
-  // En triar un suggeriment de l'autocompletat, s'omplen tots els camps
-  // d'una sola vegada (no camp a camp) perquè no quedin desincronitzats.
-  function pickContact(c: Contact) {
-    const next = { name: c.name, phone: c.phone, email: c.email, company: c.company };
-    setContact(next);
-    schedulePersist(cf, attendance, substitutes, noSubstitute, convocatoriaExcluded, next);
-  }
+  const [cardFolds] = useState(() => new Map<string, boolean>()); // quins blocs d'Hospitalitat s'han plegat
+  // S'hi pot buscar un contacte desat des de qualsevol camp (vegeu ContactField).
+  const contactForm = useContactForm({ fields: { name: contact.name || "", phone: contact.phone || "", email: contact.email || "", company: contact.company || "" }, contacts, onChange: patchContact });
 
   // ---- Repartiment ----
   // Només hi entren els convocats a aquest bolo (ni els exclosos de la
@@ -1010,7 +1007,7 @@ export default function ConcertDetailView({
   const venueField = (
     <CheckedAddressField
       value={cf.venue} verified={!!cf.venue.trim() && !!cf.address.trim()}
-      placeholder="Nom del recinte, adreça o enllaç de Google Maps"
+      label="Nom del recinte, adreça o enllaç de Google Maps"
       okText={cf.address ? `Adreça comprovada: ${cf.address}` : "Adreça comprovada"}
       searchAction={searchVenueCandidates} linkAction={addressFromMapsLinkAction}
       onText={(v) => { const next = { ...cfRef.current, venue: v, address: "" }; setCf(next); schedulePersist(next); }}
@@ -1312,20 +1309,20 @@ export default function ConcertDetailView({
         <FoldTitle>Contacte</FoldTitle>
         <div className="cd-fbox cd-fgrid">
           <div className="cd-f">
-            <span className="cd-flabel">Nom</span>
-            <ContactAutocomplete className="field-input" placeholder="Nom" value={contact.name} onNameChange={(v) => setContactField("name", v)} onPick={pickContact} contacts={contacts} />
+            <label className="cd-flabel" htmlFor="cd-f-cname">Nom</label>
+            <ContactField form={contactForm} field="name" id="cd-f-cname" placeholder="Nom" />
           </div>
           <div className="cd-f">
             <label className="cd-flabel" htmlFor="cd-f-cphone">Telèfon</label>
-            <input id="cd-f-cphone" className="field-input" type="tel" value={contact.phone} onChange={(e) => setContactField("phone", e.target.value)} />
+            <ContactField form={contactForm} field="phone" id="cd-f-cphone" />
           </div>
           <div className="cd-f">
             <label className="cd-flabel" htmlFor="cd-f-cemail">Correu</label>
-            <input id="cd-f-cemail" className="field-input" type="email" value={contact.email} onChange={(e) => setContactField("email", e.target.value)} />
+            <ContactField form={contactForm} field="email" id="cd-f-cemail" />
           </div>
           <div className="cd-f">
             <label className="cd-flabel" htmlFor="cd-f-ccompany">Empresa</label>
-            <input id="cd-f-ccompany" className="field-input" type="text" value={contact.company} onChange={(e) => setContactField("company", e.target.value)} />
+            <ContactField form={contactForm} field="company" id="cd-f-ccompany" />
           </div>
         </div>
       </section>
@@ -1427,7 +1424,7 @@ export default function ConcertDetailView({
       {/* Full de ruta */}
       {tab === "ruta" && (
       <div className="cd-tabbody" id="cd-ruta">
-        <RouteSheetEditor layout="form" canSetDefault={admin} canAddContact={perms.contacts} actuacioField={venueField} concert={liveRs && touched.current.has("ruta") ? { ...concert, routeSheet: liveRs } : concert} venue={cf.venue} city={cf.city} onVenueCityChange={commitVenue} address={cf.address} onAddressChange={(v) => setField("address", v)} exactTime={cf.exactTime} onExactTimeChange={(v) => setField("exactTime", v)} vehicles={band?.vehicles || []} bandDefaultRouteSheet={band?.defaultRouteSheet || null} contacts={contacts} onRouteSheetChange={setLiveRs} onTouched={() => touch("ruta")} />
+        <CardFolds.Provider value={cardFolds}><RouteSheetEditor layout="form" canSetDefault={admin} canAddContact={perms.contacts} actuacioField={venueField} concert={liveRs && touched.current.has("ruta") ? { ...concert, routeSheet: liveRs } : concert} venue={cf.venue} city={cf.city} onVenueCityChange={commitVenue} address={cf.address} onAddressChange={(v) => setField("address", v)} exactTime={cf.exactTime} onExactTimeChange={(v) => setField("exactTime", v)} vehicles={band?.vehicles || []} bandDefaultRouteSheet={band?.defaultRouteSheet || null} contacts={contacts} onRouteSheetChange={setLiveRs} onTouched={() => touch("ruta")} /></CardFolds.Provider>
       </div>
       )}
 

@@ -2,7 +2,8 @@ import { notFound, redirect } from "next/navigation";
 import ConcertDetailView from "@/components/ConcertDetailView";
 import { requireArtist } from "@/lib/current-user";
 import { getArtistBandsFull, getArtistConcertsFull } from "@/lib/artist-data";
-import { getConcertById, getConcertsOnDate, getClientHistory, getCompanyInfo, getClientDetails, getContacts } from "@/lib/data";
+import { getConcertById, getConcertsOnDate, getClientHistory, getCompanyInfo, getClientDetails } from "@/lib/data";
+import { contactsForForm } from "@/lib/contacts-data";
 import { getRiders, getRiderApprovals } from "@/lib/material-data";
 import { getFormations } from "@/lib/formation-data";
 import { getLinkedMembers, getBackupRequests } from "@/lib/group-data";
@@ -38,7 +39,7 @@ export default async function ArtistConcertDetailContent({ id }: { id: string })
   const [concert, companyInfo, clientDetails, contacts, billing, activeLinks,
     linkedMembers, shareLinks, backupRequests, riders, formations, riderApprovals, transactions, teamPhotos] = await Promise.all([
     admin ? getConcertById(workspaceId, id) : concertFor(seen, noMoney, ""), admin ? getCompanyInfo(workspaceId) : undefined,
-    admin ? getClientDetails(workspaceId) : {}, perms.contacts ? getContacts(workspaceId) : [], admin ? getWorkspaceBilling(workspaceId) : undefined, admin ? activeLinksForConcert(workspaceId, id) : undefined,
+    admin ? getClientDetails(workspaceId) : {}, perms.contacts ? contactsForForm(workspaceId, band.id, admin) : [], admin ? getWorkspaceBilling(workspaceId) : undefined, admin ? activeLinksForConcert(workspaceId, id) : undefined,
     getLinkedMembers(band.id), admin ? getShareLinks(workspaceId, id) : [], admin ? getBackupRequests(workspaceId, { concertId: id }) : [],
     perms.riders ? getRiders(band.id) : [], getFormations(band.id), admin ? getRiderApprovals(workspaceId, id) : [], admin ? getTransactions(workspaceId) : [],
     getTeamPhotosAndIg(workspaceId, [band.id]),

@@ -112,6 +112,10 @@ export function straightPath(from: Camera, to: Camera): ((zoom: number) => LonLa
   };
 }
 
+// Al mòbil, un lloc es veu sempre a la mateixa escala, sigui com sigui la pantalla: ja
+// hi surten els edificis i el nom dels carrers, i hi caben uns 600 metres.
+export const PHONE_ZOOM = 15.2;
+
 // Els quatre cantons de la zona d'uns 2 km al voltant d'un lloc.
 export function around([lon, lat]: LonLat): LonLat[] {
   const dy = 1 / 111.32, dx = dy / Math.cos((lat * Math.PI) / 180);

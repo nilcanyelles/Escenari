@@ -11,7 +11,7 @@ import {
   normalizeRouteSheet, rsIsComplete, rsCompletionPercent, rsSectionStats, stripSectionForDefault, rsItemHasContent, rsRemoveLabel, isActuacioItem, isVehicleCount, llocIcon, renameLloc,
 } from "@/lib/route-sheet";
 import { DietesRow, type MealContext } from "@/components/MealBlocks";
-import { dietesIndex, withMealTime } from "@/lib/meals";
+import { dietesIndex, withMealPhases, withMealTime } from "@/lib/meals";
 import { nextPhaseTimes } from "@/lib/phase-times";
 import { normalize } from "@/lib/text";
 import { isTime } from "@/lib/wheel";
@@ -21,7 +21,7 @@ import { saveRouteSheetAction, searchVenuesAction, addressFromMapsLinkAction, se
 import { saveDefaultRouteSheetSectionAction } from "@/app/(app)/grup/actions";
 import { createRouteSheetContactAction } from "@/app/(app)/contactes/actions";
 import {
-  type RsSection, useRouteSheetOps, SectionIcon, FieldRow, AddRowBtn, ContactRow, PhaseRow, HospRow, HotelBlock, LlocNotesField, llocPack,
+  type RsSection, useRouteSheetOps, SectionIcon, FieldRow, AddRowBtn, ContactRow, PhaseList, type PhaseDrag, PhaseRow, HospRow, HotelBlock, LlocNotesField, llocPack,
 } from "@/components/RouteSheetFields";
 
 type Section = RsSection;
@@ -227,18 +227,18 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
   const add = (section: Section) => addItem(section, section === "schedule" ? nextPhaseTimes(rsf.schedule, exactTime) : undefined);
 
   // ---- Schedule ----
-  const phaseRows = rsf.schedule.map((ph, i) => (
+  const phaseRow = (i: number, drag: PhaseDrag) => (
     <PhaseRow
-      key={i} item={ph} exactTime={exactTime} onExactTimeChange={onExactTimeChange} showNotes={form}
+      key={i} item={rsf.schedule[i]} drag={drag} exactTime={exactTime} onExactTimeChange={onExactTimeChange} showNotes={form}
       onChange={(patch) => updateSection("schedule", (arr) => arr.map((x, xi) => xi === i ? { ...x, ...patch } : x))}
       onRemove={() => confirmRemove("schedule", i)}
-      dragProps={dragHandlers("schedule", i)}
     />
-  ));
+  );
 
   // ---- Hospitalitat ----
   const mealCtx: MealContext = {
     schedule: rsf.schedule, onTime: (meal, time) => updateSection("schedule", (arr) => withMealTime(arr, meal, time, exactTime)),
+    onMeals: (before, after) => updateSection("schedule", (arr) => withMealPhases(arr, before, after, exactTime)),
     // Si els horaris diuen quan s'arriba, mana aquella hora.
     arrival: !rsf.schedule.some((p) => normalize(p.phase || "").trim() === "arribada" && isTime(p.start)),
     addressSearchAction: searchVenuesAction, mapsLinkAction: addressFromMapsLinkAction,
@@ -285,7 +285,7 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
             {form && <span className="rs-col-label">Comentaris</span>}
             <span></span>
           </div>
-          <div className="rs-repeater" data-rs-section="schedule">{phaseRows}</div>
+          <PhaseList schedule={rsf.schedule} exactTime={exactTime} onMove={(from, to) => reorder("schedule", from, to)} onSettle={(next) => updateSection("schedule", () => next)} row={phaseRow} />
         </>
       ) },
     { key: "hospitalitat", title: "Hospitalitat", stats: sectionStats("hospitalitat"), addLabel: "Afegeix camp",

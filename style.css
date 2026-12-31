@@ -1336,6 +1336,11 @@ body:has(.event-preview) { overflow: hidden; }
 .rs-place-cell { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
 .rs-place-cell > .rs-checked-address, .rs-place-fields { flex: 1; min-width: 0; }
 .rs-place-fields { display: flex; flex-direction: column; gap: 6px; }
+/* La icona del lloc, a l'esquerra de la casella de l'adreça. */
+.rs-with-icon { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.rs-with-icon > :last-child { flex: 1; min-width: 0; }
+.rs-lloc-icon { flex: none; display: grid; place-items: center; width: 30px; height: 40px; }
+@media (max-width: 640px) { .rs-lloc-icon { height: 44px; } }
 .rs-address-hint { margin-top: 4px; font-size: 12px; color: var(--text-dim); }
 .rs-address-hint.ok { color: var(--green); }
 .rs-address-hint.warn { color: var(--amber, #e0a84a); }
@@ -1481,7 +1486,8 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .rs-hotel-checkinout-item { display: flex; flex-direction: column; gap: 4px; }
 .rs-hotel-checkinout-item .rs-time-pair { width: 110px; }
 .rs-contact-row { display: grid; grid-template-columns: 18px 1fr 1fr 1fr 1fr auto; gap: 8px; align-items: center; }
-.rs-phase-row { display: grid; grid-template-columns: 18px 1.4fr 0.8fr minmax(150px, 1.2fr) auto; gap: 8px; align-items: center; }
+.rs-phase-row { display: grid; grid-template-columns: 1.4fr 0.8fr minmax(150px, 1.2fr) auto; gap: 8px; align-items: center; }
+.rs-phase-row:has(> .rs-drag-handle) { grid-template-columns: 18px 1.4fr 0.8fr minmax(150px, 1.2fr) auto; } /* la finestra antiga */
 /* Ressaltar una fase: el botó B al costat d'eliminar, i la fase en negreta. */
 .rs-phase-actions { display: flex; align-items: center; gap: 2px; }
 .rs-phase-hl-btn { display: inline-flex; align-items: center; justify-content: center; }
@@ -6312,7 +6318,8 @@ button.ev-switch-item { border: 0; background: none; font-family: inherit; curso
 .rs-fold-toolbar { display: flex; justify-content: flex-end; min-height: 4px; }
 .rs-fold-body .rs-add-btn { align-self: flex-start; }
 .rs-phase-header-inner { margin-top: 0; padding-top: 0; border-top: none; font-size: 10px; }
-.rs-phase-header-inner > span:first-child { grid-column: 1; }
+.rs-phase-header.rs-phase-header-inner { grid-template-columns: 1.4fr 0.8fr minmax(150px, 1.2fr) auto; }
+.rs-phase-header-inner > span:first-child { display: none; }
 .rs-phase-header-inner .rs-col-label:first-of-type { text-align: left; }
 
 /* Contracte */
@@ -6393,9 +6400,8 @@ button.ev-switch-item { border: 0; background: none; font-family: inherit; curso
   .rs-fold-title { font-size: 13.5px; }
   .rs-field-row, .rs-repeater[data-rs-section="lloc"] .rs-field-row, .rs-repeater[data-rs-section="tecnic"] .rs-field-row { grid-template-columns: 18px 1fr 22px; }
   .rs-field-row > :nth-child(3) { grid-column: 2; }
-  .rs-contact-row, .rs-phase-row { grid-template-columns: 18px 1fr 22px !important; }
-  .rs-phase-row { grid-template-columns: 18px 1fr auto !important; }
-  .rs-contact-row > *:not(:first-child):not(:last-child), .rs-phase-row > *:not(:first-child):not(:last-child) { grid-column: 2; }
+  .rs-contact-row { grid-template-columns: 18px 1fr 22px !important; }
+  .rs-contact-row > *:not(:first-child):not(:last-child) { grid-column: 2; }
   .rs-phase-header-inner { display: none; }
   .cd-info-grid { gap: 10px; }
   .pv-cal-day { min-height: 44px; }
@@ -6621,6 +6627,14 @@ button.ev-switch-item { border: 0; background: none; font-family: inherit; curso
 
 /* ============ Autocompletat de contactes: crear-ne un de nou ============ */
 .contact-ac-create .contact-ac-name { color: var(--accent-text); }
+/* Als camps de contacte d'un esdeveniment (ContactField): el tros que coincideix, ressaltat. */
+.contact-ac-list.found { position: fixed; z-index: 1200; box-sizing: border-box; min-width: 0; overflow-y: auto; border-radius: 14px; overscroll-behavior: contain; }
+.contact-ac-list.found .contact-ac-item { flex: none; justify-content: center; min-height: 48px; border-radius: 9px; line-height: 1.35; overflow-wrap: anywhere; }
+.contact-ac-list.found .contact-ac-item.active { background: oklch(0.7 0.14 290 / 0.14); font-weight: 400; }
+.contact-ac-list.found .contact-ac-name { font-size: 14.5px; }
+.contact-ac-list.found .contact-ac-meta { font-size: 12.5px; color: var(--text-muted); }
+.contact-ac-list.found .contact-ac-meta > span { display: inline-block; } /* un telèfon no es parteix en dues línies */
+.contact-ac-list mark { background: none; color: var(--accent-text); font-weight: 700; }
 
 /* ============ Botó de tornar (BackLink) ============ */
 .back-btn, .cd-back {
@@ -7945,7 +7959,7 @@ button.te-place:hover b { color: var(--accent-text); }
 }
 
 /* Horaris amb columna de Comentaris (fitxa del bolo). */
-.rs-phase-row.with-notes, .rs-phase-header.with-notes { grid-template-columns: 18px 1.2fr 0.65fr minmax(150px, 1fr) 1.4fr auto; }
+.rs-phase-row.with-notes, .rs-phase-header.rs-phase-header-inner.with-notes { grid-template-columns: 1.2fr 0.65fr minmax(150px, 1fr) 1.4fr auto; }
 
 .cd-fbox.cd-formation-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 
@@ -7993,14 +8007,15 @@ button.te-place:hover b { color: var(--accent-text); }
 .rs-param-name small { display: block; margin: 5px 0 2px 42px; font-size: 12px; line-height: 1.3; color: var(--text-faint); }
 .rs-param-grip:hover { color: var(--text); }
 .rs-param-grip:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.rs-param-list.dragging { -webkit-user-select: none; user-select: none; }
-.rs-param-list.dragging .rs-param-row { transition: transform .16s ease; }
-.rs-param-list.dragging .rs-param-row.lifted { transition: none; position: relative; z-index: 2; border-radius: var(--radius-sm); background: var(--bg-modal); box-shadow: 0 10px 26px oklch(0 0 0 / 0.45), 0 0 0 1px var(--accent); }
-.rs-param-list.dragging .rs-param-grip { cursor: grabbing; }
-.rs-param-list.dragging .lifted .rs-param-grip { color: var(--accent-text); }
+.rs-phase-list { position: relative; }
+:is(.rs-param-list, .rs-phase-list).dragging { -webkit-user-select: none; user-select: none; }
+.rs-param-list.dragging .rs-param-row, .rs-phase-list.dragging .rs-phase-row { transition: transform .16s ease; }
+.rs-param-list.dragging .rs-param-row.lifted, .rs-phase-list.dragging .rs-phase-row.lifted { transition: none; position: relative; z-index: 2; border-radius: var(--radius-sm); background: var(--bg-modal); box-shadow: 0 10px 26px oklch(0 0 0 / 0.45), 0 0 0 1px var(--accent); }
+:is(.rs-param-list, .rs-phase-list).dragging .rs-param-grip { cursor: grabbing; }
+:is(.rs-param-list, .rs-phase-list).dragging .lifted .rs-param-grip { color: var(--accent-text); }
 /* On caurà. */
 .rs-param-slot { position: absolute; left: 0; right: 0; box-sizing: border-box; border: 1.5px dashed var(--accent); border-radius: var(--radius-sm); background: color-mix(in oklab, var(--accent) 12%, transparent); transition: top .16s ease; }
-@media (prefers-reduced-motion: reduce) { .rs-param-list.dragging .rs-param-row, .rs-param-slot { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .rs-param-list.dragging .rs-param-row, .rs-phase-list.dragging .rs-phase-row, .rs-param-slot { transition: none; } }
 .rs-param-row:has(> .rs-param-icons, > .rs-param-extra) { flex-wrap: wrap; }
 .rs-param-icon { all: unset; box-sizing: border-box; flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; cursor: pointer; }
 .rs-param-icon:hover, .rs-param-icon[aria-expanded="true"] { background: oklch(1 0 0 / 0.08); }
@@ -8041,6 +8056,24 @@ button.te-place:hover b { color: var(--accent-text); }
 .rs-meal-head svg { width: 16px; height: 16px; color: var(--accent-text); }
 .rs-meal-head b { margin-right: auto; font-weight: 650; }
 .rs-meal-head .rs-param-btn svg { color: inherit; }
+/* Plegat, només la capçalera: la fila sencera la plega i la desplega, menys la paperera. */
+.rs-meal-head.fold { position: relative; min-height: 40px; }
+.rs-meal-fold { all: unset; box-sizing: border-box; cursor: pointer; flex: 1; min-width: 0; min-height: 40px; display: flex; align-items: center; gap: 8px; line-height: 1.35; }
+.rs-meal-fold::after { content: ""; position: absolute; inset: -6px -12px; border-radius: 14px; }
+.rs-meal-fold:focus-visible::after { outline: 2px solid var(--accent); outline-offset: -2px; }
+.rs-meal-fold > svg { flex: none; }
+.rs-meal-fold > span:not(.rs-meal-warn) { min-width: 0; overflow-wrap: anywhere; color: var(--text-dim); }
+.rs-meal-fold b { color: var(--text); }
+.rs-meal-warn { flex: none; display: inline-grid; color: oklch(0.8 0.14 75); }
+.rs-meal-head .rs-meal-warn svg { color: inherit; }
+.rs-meal-head.fold > .rs-param-btn { position: relative; z-index: 1; }
+.rs-meal-head.fold > .cd-fold-chevron { flex: none; width: 14px; height: 14px; color: var(--text-muted); }
+.rs-meal-head.fold:has(> [aria-expanded="false"]) > .cd-fold-chevron { transform: rotate(-90deg); }
+.rs-meal-body { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .24s ease, visibility 0s .24s; }
+.rs-meal-body.open { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows .24s ease; }
+.rs-meal-body > div { min-width: 0; min-height: 0; overflow: hidden; }
+.rs-meal-body.still > div { overflow: visible; }
+@media (prefers-reduced-motion: reduce) { .rs-meal-body, .rs-meal-body.open { transition: none; } }
 .rs-meal-kinds { gap: 6px; }
 .rs-meal-wait { font-size: 13.5px; color: var(--text-muted); }
 .rs-hotel-ctl .rs-time-pair { max-width: 130px; }
@@ -8381,6 +8414,9 @@ button.cv-chip { cursor: pointer; pointer-events: auto; }
   .rs-phase-row, .rs-phase-header-inner.rs-phase-header { display: flex; align-items: center; gap: 5px; }
   .rs-phase-row > .rs-drag-handle, .rs-phase-row > .rs-phase-notes { display: none; }
   .rs-phase-row > .field-input { flex: 1 1 0; min-width: 0; margin: 0; padding-inline: 10px; }
+  .rs-phase-row > .rs-param-box { flex: 1 1 0; }
+  .rs-phase-row > .rs-param-box > .field-input { padding: 0 6px 0 32px !important; }
+  .rs-phase-row > .rs-param-box > .rs-param-grip { width: 32px; }
   .rs-phase-row > .rs-time-pair { flex: 0 0 62px; }
   .rs-phase-row .rs-time-box { box-sizing: border-box; padding-inline: 2px; margin: 0; text-align: center; }
   .rs-phase-row .rs-time-box::-webkit-calendar-picker-indicator { display: none; }
