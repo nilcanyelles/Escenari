@@ -41,6 +41,9 @@ export default function AppShell({ user, groups, current, all, area, access, chi
   useEffect(() => setPicked(null), [current]);
   const group = groups.find((g) => g.id === (picked ?? current)) || null;
 
+  // Desa a l'aparell la pantalla d'obertura i la de sense cobertura (/sw.js).
+  useEffect(() => { if (process.env.NODE_ENV === "production") navigator.serviceWorker?.register("/sw.js").catch(() => {}); }, []);
+
   // La cerca, l'ajuda i el compte, que són fora de les dues àrees, segueixen la que hi ha oberta.
   useEffect(() => { document.cookie = `escenari_view=${area}; path=/; max-age=31536000; samesite=lax`; }, [area]);
 

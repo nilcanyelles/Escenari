@@ -9,6 +9,7 @@ import InstrumentRegistry from "@/components/InstrumentRegistry";
 import NoPageZoom from "@/components/NoPageZoom";
 import ThemeSync from "@/components/ThemeSync";
 import { ALWAYS_DARK, BAR_COLOR, THEME_COOKIE, type Theme } from "@/lib/theme";
+import { STARTUP, startupFile } from "@/lib/splash";
 import "../../style.css";
 
 const savedTheme = async (): Promise<Theme> => ((await cookies()).get(THEME_COOKIE)?.value === "light" ? "light" : "dark");
@@ -16,10 +17,11 @@ const savedTheme = async (): Promise<Theme> => ((await cookies()).get(THEME_COOK
 // A la pantalla d'inici del mòbil, com una aplicació (vegeu manifest.ts). La
 // barra d'estat de l'iPhone és negra en mode fosc i blanca en mode clar.
 export async function generateMetadata(): Promise<Metadata> {
+  const theme = await savedTheme();
   return {
     title: "Escenari",
     description: "Gestió d'actuacions musicals",
-    appleWebApp: { capable: true, title: "Escenari", statusBarStyle: (await savedTheme()) === "light" ? "default" : "black" },
+    appleWebApp: { capable: true, title: "Escenari", statusBarStyle: theme === "light" ? "default" : "black", startupImage: STARTUP.map((s) => ({ url: startupFile(s, theme), media: s.media })) },
     other: { "apple-mobile-web-app-capable": "yes" },
   };
 }
