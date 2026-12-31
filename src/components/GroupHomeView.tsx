@@ -1,7 +1,7 @@
 "use client";
 
 import Icon from "@/components/Icon";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { Band, Concert } from "@/lib/types";
 import type { LinkedMember, BackupRequest } from "@/lib/group-data";
@@ -27,6 +27,8 @@ import { RidersPanel, SetlistsPanel } from "@/components/MaterialPanels";
 import SetlistEditor from "@/components/SetlistEditor";
 import { setConcertMaterialAction } from "@/app/(app)/grup/material-actions";
 import SongsPanel from "@/components/SongsPanel";
+import { slides } from "@/components/shell/slides";
+import type { MainTab } from "@/lib/my-groups";
 import { markStage } from "@/lib/stage-return";
 import { normalize } from "@/lib/text";
 import { mostDone, timesAttended } from "@/lib/callup";
@@ -301,9 +303,42 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
     window.setTimeout(() => setJoinCopied(false), 1600);
   }
 
-  const cards = tab === "inici" || tab === "recursos" ? sectionCards({ band, can, songs, setlists, riders, vehicles: band.vehicles || [], contacts: bandContacts }) : null;
+  // La pestanya del costat, posada un instant sense que es vegi, perquè en lliscar-hi ja
+  // surti sencera (shell/slides.ts). Les dades ja hi són: no se'n demana cap més.
+  const [peek, setPeek] = useState<HomeTab | null>(null), peeked = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const t = window.setTimeout(() => { if (!peek) setPeek((slides.now?.wants() ?? null) as HomeTab | null); }, 1200);
+    return () => window.clearTimeout(t);
+  }, [tab, peek]);
+  useEffect(() => {
+    if (!peek) return;
+    const r = requestAnimationFrame(() => { if (peeked.current) slides.now?.peek(peek as MainTab, peeked.current); setPeek(null); });
+    return () => cancelAnimationFrame(r);
+  }, [peek]);
+
+  const cards = tab === "inici" || tab === "recursos" || peek === "recursos" ? sectionCards({ band, can, songs, setlists, riders, vehicles: band.vehicles || [], contacts: bandContacts }) : null;
+
+  // Les pestanyes que també es preparen per endavant (vegeu «peek», a sota).
+  const part = (t: HomeTab): ReactNode => t === "recursos" ? (
+        <div className="gr-home"><SectionCards cards={cards!.resources} onOpen={openTab} /></div>
+  ) : t === "cancons" ? (
+        <div className="gs gs-cols">
+          {can.songs && <SongsPanel band={band} songs={songs} canEdit />}
+          {can.setlists && <SetlistsPanel band={band} setlists={setlists} canEdit songs={songs} />}
+        </div>
+  ) : t === "equip" ? (
+        <GroupTeam
+          band={band} photosByName={photosByName} igByName={igByName} linkedMembers={linkedMembers} formations={formations} openRequests={openRequests} concerts={concerts} mostDone={byMost}
+          can={can} isAdminLike={isAdminLike} findSubs={isMgr ? "/suplents" : undefined} onLeave={isAdminLike ? undefined : () => setLeaveOpen(true)}
+          join={{
+            code: (effectiveJoinActive && effectiveJoinCode) || "", copied: joinCopied, busy: codeBusy, copy: copyJoin, generate: handleGenerateCode,
+            whatsapp: () => window.open(`https://wa.me/?text=${encodeURIComponent(joinMsg())}`, "_blank"),
+          }}
+        />
+  ) : null;
 
   return (
+    <>
     <div className="glow" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       <div className="glow-blooms" aria-hidden="true"></div>
 
@@ -318,15 +353,6 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
           />
         </>
       ) : <GroupBar name={band.name} tab={tab} back={parent} info={tab === "valors" ? DEFAULTS_HELP : undefined} onBack={parent && (() => openTab(parent))} />}
-
-      {tab === "recursos" && <div className="gr-home"><SectionCards cards={cards!.resources} onOpen={openTab} /></div>}
-
-      {tab === "cancons" && (
-        <div className="gs gs-cols">
-          {can.songs && <SongsPanel band={band} songs={songs} canEdit />}
-          {can.setlists && <SetlistsPanel band={band} setlists={setlists} canEdit songs={songs} />}
-        </div>
-      )}
 
       {tab === "documents" && (
         <div className="gs"><RidersPanel band={band} riders={riders} canEdit /></div>
@@ -349,19 +375,17 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
         <ContactesView canEdit={editsContacts} contacts={bandContacts} allBands={allBands} photosByName={photosByName} bandId={band.id} interactions={contactInteractions} hiddenBandsByName={hiddenBandsByName} embedded />
       )}
 
-      {tab === "equip" && (
-        <GroupTeam
-          band={band} photosByName={photosByName} igByName={igByName} linkedMembers={linkedMembers} formations={formations} openRequests={openRequests} concerts={concerts} mostDone={byMost}
-          can={can} isAdminLike={isAdminLike} findSubs={isMgr ? "/suplents" : undefined} onLeave={isAdminLike ? undefined : () => setLeaveOpen(true)}
-          join={{
-            code: (effectiveJoinActive && effectiveJoinCode) || "", copied: joinCopied, busy: codeBusy, copy: copyJoin, generate: handleGenerateCode,
-            whatsapp: () => window.open(`https://wa.me/?text=${encodeURIComponent(joinMsg())}`, "_blank"),
-          }}
-        />
-      )}
+      {part(tab)}
 
       {leaveOpen && <LeaveDialog band={band} manages={false} onClose={() => setLeaveOpen(false)} />}
 
     </div>
+    {peek && (
+      <div ref={peeked} className="glow peek" style={{ display: "flex", flexDirection: "column", gap: 20 }} aria-hidden="true" inert>
+        <GroupBar name={band.name} tab={peek} />
+        {part(peek)}
+      </div>
+    )}
+    </>
   );
 }

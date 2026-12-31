@@ -242,11 +242,13 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
 .gpick-panel button > svg { flex: none; color: var(--accent-text); }
 
 /* Les pestanyes: a dalt a l'escriptori i a baix al mòbil. */
-.tabbar { display: flex; flex: none; justify-content: center; gap: 4px; min-width: 0; }
-.tabbar > * { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border: 0; border-radius: 12px; background: none; color: var(--text-muted); font: inherit; font-size: 13.5px; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background 0.15s, color 0.15s; }
+.tabbar { position: relative; display: flex; flex: none; justify-content: center; gap: 4px; min-width: 0; }
+/* El fons de l'activa, una sola peça que va d'una pestanya a l'altra (shell/TabBar.tsx). --a: quant activa és cadascuna, de 0 a 1. */
+.tab-pill { position: absolute; left: 0; top: 0; height: 40px; border-radius: 12px; background: oklch(0.68 0.19 290 / 0.16); pointer-events: none; opacity: 0; will-change: transform; }
+.tabbar > :not(.tab-pill) { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border: 0; border-radius: 12px; background: none; color: color-mix(in oklab, var(--accent-text) calc(var(--a, 0) * 100%), var(--text-muted)); font: inherit; font-size: 13.5px; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; transition: background 0.15s; }
 .tabbar b { font-weight: inherit; }
-.tabbar > :hover { background: var(--bg-hover); color: var(--text); }
-.tabbar > .on { background: oklch(0.68 0.19 290 / 0.16); color: var(--accent-text); }
+@media (hover: hover) { .tabbar > :not(.tab-pill, [aria-current]):hover { background: var(--bg-hover); } }
+.tabbar:not([data-put]) > [aria-current] { background: oklch(0.68 0.19 290 / 0.16); } /* abans que hi hagi la peça */
 .tabbar > .soon { color: var(--text-faint); }
 .tabbar em { padding: 2px 7px; border-radius: 999px; background: var(--bg-hover); font-size: 10.5px; font-style: normal; }
 .tabbar-ic { position: relative; display: grid; }
@@ -262,19 +264,22 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
   .app-head-logo img { height: 21px; }
   .app-head-logo b { font-size: 11px; letter-spacing: 0.1em; margin-right: -0.1em; }
   .app-head .head-tools { gap: 0; }
-  .tabbar { position: fixed; left: 0; right: 0; bottom: 0; height: var(--bar); gap: 0; padding: 0 max(6px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(6px, env(safe-area-inset-left)); border-top: 1px solid var(--border-soft); background: color-mix(in oklab, var(--bg-deep) 96%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
-  .tabbar > * { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 4px; min-width: 44px; max-width: 120px; height: 50px; margin: 4px 0; padding: 0 2px; font-size: 11px; line-height: 1; }
-  .tabbar > .on { flex: 1.8 1 0; }
-  .tabbar em, .tabbar:not(.few) > :not(.on) b { display: none; }
+  .tabbar { position: fixed; left: 0; right: 0; bottom: 0; height: var(--bar); gap: 0; padding: 0 max(6px, 50% - 310px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(6px, 50% - 310px, env(safe-area-inset-left)); touch-action: none; user-select: none; -webkit-user-select: none; border-top: 1px solid var(--border-soft); background: color-mix(in oklab, var(--bg-deep) 96%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  .tab-pill { top: 4px; height: 50px; }
+  .tabbar > :not(.tab-pill) { flex: calc(1 + 0.8 * var(--a, 0)) 1 0; justify-content: center; min-width: 0; height: 50px; margin: 4px 0; padding: 0; font-size: 11px; line-height: 1; }
+  .tabbar-ic { transform: translateY(calc(-8px * var(--a, 0))); }
+  .tabbar b { position: absolute; left: 50%; bottom: 7px; transform: translateX(-50%); opacity: clamp(0, var(--a, 0) * 2 - 1, 1); }
+  .tabbar.few .tabbar-ic { transform: translateY(-8px); } .tabbar.few b { opacity: 1; }
+  .tabbar em { display: none; }
   /* Mentre s'escriu, el teclat es menja mitja pantalla: la barra marxa i no tapa el camp. */
   :root:has(.content :is(input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="range"], [type="file"]), textarea, [contenteditable="true"]):focus) { --bar: 0px; }
   :root:has(.content :is(input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="range"], [type="file"]), textarea, [contenteditable="true"]):focus) .tabbar { display: none; }
 }
 /* Pantalles d'ordinador estretes: tot cap en una fila. */
-@media (min-width: 900px) and (max-width: 1239px) {
+@media (min-width: 900px) and (max-width: 1299px) {
   .tabbar em, .app-head .head-search-label, .app-head .head-search-kbd { display: none; }
   .app-head .head-search-btn { min-width: 0; width: 36px; padding: 0; justify-content: center; }
-  .tabbar { gap: 0; } .tabbar > * { gap: 6px; padding: 0 10px; }
+  .tabbar { gap: 0; } .tabbar > :not(.tab-pill) { gap: 6px; padding: 0 10px; }
 }
 @media (min-width: 900px) and (max-width: 1059px) { .app-head-logo b { display: none; } }
 @media (max-width: 379px) { .app-head .head-icon-btn, .app-head .head-search-btn { width: 40px; } }
@@ -284,8 +289,29 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
 
 .content { flex: 1; padding: 32px 36px; padding-bottom: 32px; position: relative; }
 
-.content.sliding { pointer-events: none; will-change: transform; }
-.content.sliding .gr-gear { visibility: hidden; } /* és fix a la pantalla, i no s'ha de moure amb la pàgina */
+/* Passar d'una pestanya a l'altra (shell/slides.ts): les dues pantalles, en una capa sota la capçalera i el menú. */
+.slides { position: fixed; z-index: 16; inset: 0; overflow: hidden; contain: strict; background: var(--bg); }
+.slides[hidden] { display: none; }
+.slide { position: absolute; inset: 0; overflow: hidden; background: var(--bg); pointer-events: none; will-change: transform; }
+.slide * { animation: none !important; transition: none !important; }
+.peek { height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
+.shape { display: grid; gap: 12px; } .shape > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.shape i { display: block; height: 64px; border-radius: 16px; background: color-mix(in oklab, var(--text) 7%, transparent); }
+.shape .title { width: 46%; max-width: 260px; height: 24px; margin: 10px 0 4px; border-radius: 9px; } .shape .bar { height: 44px; border-radius: 999px; }
+.shape .big { height: 44dvh; margin: -16px -16px 0; border-radius: 0 0 24px 24px; } .shape .card { height: 132px; border-radius: 22px; } .shape .face { height: 128px; border-radius: 20px; }
+/* En canviar de grup, la pantalla d'obertura (shell/GroupSplash.tsx i lib/splash.ts). */
+.splash { position: fixed; z-index: 10000; inset: 0; background: var(--bg); animation: splash-in 0.15s ease-out; } @keyframes splash-in { from { opacity: 0; } }
+.splash.out { opacity: 0; pointer-events: none; transition: opacity 0.22s ease-in; }
+.splash svg { position: absolute; left: 50%; top: 50%; width: 176px; margin: -80px 0 0 -88px; overflow: visible; }
+[data-theme="light"] .splash .brill { display: none; }
+/* Actualitzar lliscant des de dalt de tot (shell/usePullRefresh.tsx). */
+.ptr { position: fixed; top: var(--head); left: 0; right: 0; height: 56px; display: grid; place-items: center; color: var(--accent-text); opacity: 0; pointer-events: none; }
+.ptr svg { transform: rotate(-90deg); } .ptr circle { stroke-dasharray: 57; stroke-dashoffset: 57; }
+.ptr.on svg { animation: ptr-turn 0.8s linear infinite; } @keyframes ptr-turn { to { transform: rotate(270deg); } }
+.content.pulled .gr-gear { top: 12px; } /* mentre la pàgina baixa, l'engranatge és fix a la pàgina i no a la pantalla */
+.ptr-say { position: fixed; z-index: 17; top: calc(var(--head) + 10px); left: 0; right: 0; display: grid; justify-items: center; pointer-events: none; }
+.ptr-say > span:not(.sr-only) { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; background: var(--bg-modal); box-shadow: 0 0 0 1px var(--border-input), 0 8px 24px oklch(0 0 0 / 0.25); font-size: 13px; font-weight: 600; animation: page-fade-in 0.18s ease-out; }
+@media (prefers-reduced-motion: reduce) { .ptr.on svg { animation-duration: 2s; } }
 .page-transition { animation: page-fade-in 0.32s cubic-bezier(0.16, 1, 0.3, 1); }
 @keyframes page-fade-in {
   from { opacity: 0; transform: translateY(8px); }

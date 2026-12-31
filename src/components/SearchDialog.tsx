@@ -1,6 +1,6 @@
 "use client";
 
-import { chooseBand } from "@/lib/band-cookie";
+import { goGroup } from "@/lib/band-cookie";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Icon, { type IconName } from "@/components/Icon";
@@ -215,9 +215,7 @@ export function SearchDialog({ access }: { access: HelpAccess }) {
     else if (r.task) startGuide(r.task, router, r.task.steps.some((p) => p.help));
     else if (r.bandId) {
       // La pàgina del grup (i la de la cançó) mostra el grup de la cookie escenari_band, com selectBand a AppShell.
-      chooseBand(r.bandId);
-      router.push(r.href);
-      router.refresh();
+      goGroup(r.bandId, r.href);
     } else goTo(router, r.href);
   };
 

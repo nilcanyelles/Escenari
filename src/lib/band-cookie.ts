@@ -9,4 +9,7 @@ export function chooseBand(id: string) {
   write(BAND_COOKIE, id);
   if (id) write(LAST_BAND_COOKIE, id);
 }
+/** Passa a un altre grup i obre-hi aquesta pantalla: ho fa AppShell, amb la pantalla de càrrega. */
+export const GO_GROUP = "escenari:canvi-grup";
+export const goGroup = (id: string, href: string) => { window.dispatchEvent(new CustomEvent(GO_GROUP, { detail: { id, href } })); };
 export const chosenBand = () => decodeURIComponent(document.cookie.match(/(?:^|; )escenari_band=([^;]*)/)?.[1] || "");

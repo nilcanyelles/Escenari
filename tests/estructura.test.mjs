@@ -201,13 +201,13 @@ test("a cada grup, els permisos que hi té: crear, i els bolos només si n'és a
 });
 
 test("lliscant de costat es va a la pestanya del costat, només des de la portada de cadascuna", async () => {
-  const { tabBeside, countComing, sumComing } = await load("lib/my-groups.ts");
-  const [g] = (await mine("gemma")).filter((x) => x.id === "toca"), tabs = mainTabs(g, "manager"), to = (path, tab, by) => tabBeside(tabs, path, tab, by)?.key;
-  assert.equal(to("/grup", null, 1), "esdeveniments");
-  assert.equal(to("/concerts", null, -1), "inici");
-  assert.equal(to("/concerts", null, 1), "cancons");
-  assert.equal(to("/grup", null, -1), undefined);
-  for (const [path, tab] of [["/grup", "dades"], ["/grup", "documents"], ["/perfil", null], ["/concerts/x", null]]) assert.equal(to(path, tab, 1), undefined, path + tab);
+  const { rootTab, countComing, sumComing } = await load("lib/my-groups.ts");
+  const [g] = (await mine("gemma")).filter((x) => x.id === "toca"), tabs = mainTabs(g, "manager"), at = (path, tab) => rootTab(tabs, path, tab)?.key;
+  assert.deepEqual(tabs.filter((t) => !t.soon).map((t) => t.key).slice(0, 3), ["inici", "esdeveniments", "cancons"]);
+  assert.equal(at("/grup", null), "inici");
+  assert.equal(at("/concerts", null), "esdeveniments");
+  assert.equal(at("/grup", "cancons"), "cancons");
+  for (const [path, tab] of [["/grup", "dades"], ["/grup", "documents"], ["/perfil", null], ["/concerts/x", null]]) assert.equal(at(path, tab), undefined, path + tab);
   assert.deepEqual(countComing([{ date: "2099-01-01", time: "" }, { kind: "assaig", date: "2099-01-01", time: "" }, { kind: "assaig", date: "2020-01-01", time: "" }]), { bolo: 1, assaig: 1 });
   assert.deepEqual(sumComing([{ coming: { bolo: 1 } }, { coming: { bolo: 2, premsa: 1 } }, {}]), { bolo: 3, premsa: 1 });
 });

@@ -12,7 +12,7 @@ import InstrumentPicker, { InstrumentsSheet } from "@/components/InstrumentPicke
 import ProfileEditor from "@/app/p/[token]/ProfileEditor";
 import ProfileShareModal from "@/app/p/[token]/ProfileShareModal";
 import { updateBandCrewAction, updateBandInstrumentsAction } from "@/app/p/profile-actions";
-import { chooseBand } from "@/lib/band-cookie";
+import { goGroup } from "@/lib/band-cookie";
 import { CrewRoleSvg, crewRoleIconKey } from "@/lib/crewRoles";
 import type { CardGroup, PersonCardData } from "@/lib/person-card";
 import { waNumber } from "@/lib/phone";
@@ -109,9 +109,7 @@ export default function PersonCard({ card: c, here, loading, onClose, onChanged 
     router.refresh();
   }
   function openGroup(g: CardGroup) {
-    chooseBand(g.id);
-    router.push(g.open!);
-    router.refresh();
+    goGroup(g.id, g.open!);
   }
 
   const wa = waNumber(c.phone), ig = c.ig && socialLink("instagram", c.ig);
