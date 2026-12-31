@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode, RefObject } from "react";
 import Icon from "@/components/Icon";
 import { EVENT_TABS, KINDS, eventHead, eventTitle, type EventTab } from "@/lib/event-screen";
 import { WEEKDAY_FULL, capitalize, daysBetween, formatConcertTimePhrase, formatDateHead, statusColors } from "@/lib/format";
@@ -55,10 +55,11 @@ export function EventTop({ e, today, back, tools, hold, keyEdit, pickDay, childr
 const helpOf: Record<EventTab, string> = { informacio: "esdeveniment-informacio", ubicacions: "esdeveniment-ubicacions", convocatoria: "esdeveniment-convocatoria", balanc: "esdeveniment-balanc" };
 
 // Les pestanyes, només amb icones: el nom surt en passar-hi el ratolí.
-// «news»: les que tenen alguna cosa per mirar, amb un punt.
-export function EventTabs({ tabs, current, onPick, news = {} }: { tabs: EventTab[]; current: EventTab; onPick?: (t: EventTab) => void; news?: Partial<Record<EventTab, string>> }) {
+// «news»: les que tenen alguna cosa per mirar, amb un punt. La ratlla de sota és una sola peça
+// que va d'una a l'altra; mentre es mou, la porta usePanes (--at, on és; --a, quant ho és cada una).
+export function EventTabs({ tabs, current, onPick, news = {}, bar }: { bar?: RefObject<HTMLDivElement>; tabs: EventTab[]; current: EventTab; onPick?: (t: EventTab) => void; news?: Partial<Record<EventTab, string>> }) {
   return (
-    <div className="es-tabs" role="tablist" aria-label="Pestanyes de l'esdeveniment"
+    <div ref={bar} className="es-tabs" role="tablist" aria-label="Pestanyes de l'esdeveniment" style={{ "--at": tabs.indexOf(current), "--n": tabs.length } as CSSProperties}
       onKeyDown={(e) => {
         const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
         if (!step || !onPick) return;
@@ -68,11 +69,12 @@ export function EventTabs({ tabs, current, onPick, news = {} }: { tabs: EventTab
         (e.currentTarget.children[next] as HTMLElement).focus();
       }}>
       {tabs.map((t) => (
-        <button key={t} type="button" role="tab" id={"es-tab-" + t} aria-selected={t === current} aria-controls="es-panel" tabIndex={t === current ? 0 : -1}
+        <button key={t} type="button" role="tab" id={"es-tab-" + t} style={{ "--a": t === current ? 1 : 0 } as CSSProperties} aria-selected={t === current} aria-controls="es-panel" tabIndex={t === current ? 0 : -1}
           aria-label={[EVENT_TABS[t].label, news[t]].filter(Boolean).join(", ")} title={[EVENT_TABS[t].label, news[t]].filter(Boolean).join(": ")} data-help={helpOf[t]} onClick={() => onPick?.(t)}>
           <Icon name={EVENT_TABS[t].icon} size={25} />{news[t] && <i className="es-dot" />}
         </button>
       ))}
+      <i className="es-tabline" aria-hidden="true" />
     </div>
   );
 }

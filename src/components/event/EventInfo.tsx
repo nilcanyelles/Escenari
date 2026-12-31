@@ -94,7 +94,7 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
   // Els detalls (l'ordre del dia, en una reunió) s'escriuen aquí mateix. El que s'acaba de desar es veu de seguida.
   const agenda = kind === "reunio" ? "Ordre del dia" : "Detalls", canNote = !saved && canEditPart(can, "ruta/detalls");
   const [writing, setWriting] = useState(false), [kept, setKept] = useState<{ over: typeof c; text: string } | null>(null);
-  useEffect(() => { if (canNote && hasNotesDraft(c.id)) setWriting(true); }, [canNote, c.id]);
+  useEffect(() => { if (canNote && !ctx.away && hasNotesDraft(c.id)) setWriting(true); }, [canNote, c.id, ctx.away]);
   const notes = kept?.over === c ? kept.text : info.notes, write = () => flushSync(() => setWriting(true));
   useHoldAction(ctx, "detalls", canNote ? write : null);
   const notesBox = writing && <EventNotes ctx={ctx} text={notes} what={agenda} onDone={(text) => { if (text !== undefined) setKept({ over: c, text }); setWriting(false); }} />;
