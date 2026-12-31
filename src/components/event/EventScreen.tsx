@@ -21,7 +21,7 @@ import { forgetLeft, landingOf, leaveEvent, leftFrom, type Landing, type Left } 
 import { useDraftQuestion } from "@/lib/leave-question";
 import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
 import { MONTH_ABBR, daysBetween, formatDateFull, today } from "@/lib/format";
-import { eventHead, eventMoments, eventPlaces, eventTabs, comingLine, comingUp, outOfCallup, type EventData, type EventPlace, type EventTab, type Moment } from "@/lib/event-screen";
+import { eventHead, eventMoments, eventPlaces, eventTabs, comingLine, comingUp, isCalledTo, type EventData, type EventPlace, type EventTab, type Moment } from "@/lib/event-screen";
 import { dayPending } from "@/lib/route-sheet";
 import { liveOfEvent, type LiveGig } from "@/lib/now-playing";
 
@@ -65,7 +65,7 @@ export function useHoldAction({ holds }: Pick<EventCtx, "holds">, key: string, r
 
 // Si qui mira hi està convocat.
 function isCalled({ concert: c, band, me, formations }: EventData): boolean {
-  return !!me && !outOfCallup(c, band, formations.find((f) => f.id === c.formationId)?.slots)[me];
+  return isCalledTo(c, band, me, formations.find((f) => f.id === c.formationId)?.slots);
 }
 
 // En tornar del formulari: porta la pantalla on toca i ressalta un moment el que s'ha

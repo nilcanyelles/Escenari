@@ -26,7 +26,7 @@ export const FORM_PARTS = {
   "info/anunci": { title: "Informació general", tab: "informacio" }, "info/contacte": { title: "Contacte", tab: "informacio" }, "info/riders": { title: "Riders", tab: "informacio" },
   "ruta/lloc": { title: "Lloc", tab: "ubicacions" }, "ruta/horaris": { title: "Horaris", tab: "informacio" }, "ruta/hospitalitat": { title: "Hospitalitat", tab: "informacio" },
   "ruta/tecnic": { title: "Detalls tècnics", tab: "informacio" }, "ruta/contactes": { title: "Contactes", tab: "informacio" }, "ruta/detalls": { title: "Detalls", tab: "informacio" },
-  "assistencia/formacio": { title: "Formació", tab: "convocatoria" }, "assistencia/musics": { title: "Músics", tab: "convocatoria" }, "assistencia/crew": { title: "Crew", tab: "convocatoria" },
+  "assistencia/formacio": { title: "Formació", tab: "convocatoria" }, "assistencia/musics": { title: "Qui hi va", tab: "convocatoria" }, "assistencia/crew": { title: "Qui hi va", tab: "convocatoria" },
   "facturacio/caixet": { title: "Repartiment", tab: "balanc" }, "facturacio/despeses": { title: "Despeses", tab: "balanc" }, "facturacio/repartiment": { title: "Repartiment", tab: "balanc" },
 } as const satisfies Record<string, { title: string; tab: EventTab }>;
 export type FormPart = keyof typeof FORM_PARTS;

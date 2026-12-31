@@ -11,7 +11,7 @@ import { bandRoster } from "./roster";
 import { hotelRow, hotelThere } from "./hospitality";
 import { dietesIndex, mealOf, shownMeals } from "./meals";
 import { mapsHrefFor } from "./nav-app";
-import { formatDateFull, today } from "./format";
+import { formatDateFull, isConcertOver, today } from "./format";
 import {
   formatPhoneDisplay, gigSpot, isPlaceItem, llocColor, llocIcon, llocItemMapsHref, llocKind, normalizeRouteSheet, venuePointOf, 
   type HospitalitatItem, type LlocColor, type RouteSheet,
@@ -93,6 +93,17 @@ export function outOfCallup(c: Pick<Concert, "kind" | "invited" | "convocatoriaE
   const out = excludedNames(band, c.convocatoriaExcluded, slots, c.formationAssignments);
   if ((c.kind || "bolo") !== "bolo" && c.invited?.length) bandRoster({ members: band?.members || [], crew: band?.crew || [] }).forEach((p) => { if (!c.invited!.some((n) => normalize(n) === normalize(p.name))) out[p.name] = true; });
   return out;
+}
+
+// Si algú del grup hi està convocat: «Hi vas?» surt quan això és cert.
+export const isCalledTo = (c: Parameters<typeof outOfCallup>[0], band: Band | null, me: string, slots?: Formation["slots"]) => !!me && !outOfCallup(c, band, slots)[me];
+
+// Els esdeveniments que venen on algú està convocat i encara no ha respost, del més proper al més llunyà.
+export function waitingFor(concerts: Concert[], band: Band | null, me: string, formations: Formation[] = []): Concert[] {
+  if (!me) return [];
+  return concerts
+    .filter((c) => c.status !== "cancel·lat" && !["yes", "no"].includes((c.attendance || {})[me]) && !isConcertOver(c.date, c.time) && isCalledTo(c, band, me, formations.find((f) => f.id === c.formationId)?.slots))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
 }
 
 export const sheetOf = (c: Concert): RouteSheet => normalizeRouteSheet(c.routeSheet as RouteSheet | null, c);

@@ -25,7 +25,8 @@ import { InstrumentIcon } from "@/components/InstrumentPicker";
 import FormationEditor from "@/components/FormationEditor";
 import { formationsFor } from "@/lib/formations";
 import { saveFormationAction } from "@/app/(app)/grup/formation-actions";
-import FormationCallup from "@/components/FormationCallup";
+import { CallupRows, CallupTabs, callupPeople, callupPick, callupSide, type CallupSide } from "@/components/CallupList";
+import FormationCallup, { type StageGrab } from "@/components/FormationCallup";
 import FormationSelect from "@/components/FormationSelect";
 import { InfoButton, type InfoRow } from "@/components/ShareBits";
 import { dayPending, normalizeRouteSheet, rsCompletionPercent, rsSectionChecks, venuePointOf, type RouteSheet, type RouteSheetDefaults, type VenuePoint } from "@/lib/route-sheet";
@@ -73,7 +74,7 @@ import DeleteButton from "@/components/DeleteButton";
 import NumberField from "@/components/NumberField";
 import FeeField from "@/components/FeeField";
 import { compactNames } from "@/lib/names";
-import { InstrumentLine, PersonSheet, type PersonInstrument } from "@/components/CallupRow";
+import { PersonSheet, type PersonInstrument } from "@/components/CallupRow";
 import SubstituteBox from "@/components/SubstituteBox";
 
 const STATUS_CYCLE = ["pendent", "reservat", "confirmat", "cancel·lat"];
@@ -308,6 +309,7 @@ export default function ConcertDetailView({
   // «…/editar#ruta» l'obre per aquella pestanya; «…/editar#ruta/horaris», a més, amb
   // només aquell apartat desplegat (el llapis de cada bloc, a la pantalla de l'esdeveniment).
   const [only, setOnly] = useState<Set<string> | null>(null);
+  const [side, setSide] = useState<CallupSide>("music"); // la convocatòria: músics o crew
   const rootRef = useRef<HTMLDivElement>(null);
   useIsomorphicLayoutEffect(() => {
     // Els trajectes ja no són al formulari: s'editen a Ubicacions, a la pantalla de l'esdeveniment.
@@ -315,6 +317,7 @@ export default function ConcertDetailView({
     const at = formPlace(window.location.hash), asked = tabs.find(([k]) => k === at.tab);
     if (asked) { setTab(asked[0]); openedAt.current = asked[0]; }
     if (at.part && asked) setOnly(new Set([at.part]));
+    if (window.location.hash === "#assistencia/crew") setSide("crew");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // I s'hi va: queda al mig de la pantalla, ressaltat un moment.
@@ -557,17 +560,8 @@ export default function ConcertDetailView({
   const isOut = (name: string) => !!outNames[name];
   const [formationEdit, setFormationEdit] = useState<{ f: Formation | null } | null>(null); // l'editor: la triada o, si el grup encara no en té cap, una de nova
   const [personOpen, setPersonOpen] = useState<string | null>(null); // el panell d'una persona de la convocatòria
-  // Els de fora van a baix i apagats. Mentre hi ha places buides, qui en pot
-  // omplir una no es mou de lloc, perquè la llista no salti en anar triant.
-  const openInstruments = new Set((activeSlots || []).filter((s) => !formationAssignments[s.id]).map((s) => s.instrument.toLowerCase()));
-  const canFill = (m: (typeof members)[number]) => instrumentsFor(m).some((i) => openInstruments.has(i.toLowerCase()));
-  const sortedMembers = [...members].sort((a, b) => Number(isOut(a.name) && !canFill(a)) - Number(isOut(b.name) && !canFill(b)));
-  const sortedCrew = [...crew].sort((a, b) => Number(isOut(a.name)) - Number(isOut(b.name)));
+  const [slotOpen, setSlotOpen] = useState<string | null>(null), grab = useRef<StageGrab | null>(null); // la plaça triada a la formació
   const callup = callupCount(band, attendance, convocatoriaExcluded, activeSlots, formationAssignments);
-  // Al costat del títol de Músics i de Crew; també es veu amb la secció plegada.
-  const callupBadge = ({ yes, total }: { yes: number; total: number }) => (
-    <span className="cd-fsec-count" title={`Hi poden anar ${yes}; en calen ${total}`}><span aria-hidden="true">{yes}/{total}</span><span className="sr-only">Hi poden anar {yes}; en calen {total}</span></span>
-  );
   const backups = band?.backups || [];
 
   // No desa res: només apunta l'últim estat (informació + assistència
@@ -822,8 +816,8 @@ export default function ConcertDetailView({
   }
 
   // Triar una formació nova sempre comença sense ningú assignat — qui toca
-  // cada plaça es tria a mà, clicant l'instrument il·luminat a la llista de
-  // músics de sota (vegeu assignSlot), a l'escenari pintat (FormationCallup) o
+  // cada plaça es tria a mà, tocant-la a l'escenari pintat (FormationCallup) i
+  // després algú de la llista, des del panell de la persona (vegeu assignSlot) o
   // d'un sol cop amb "Omple" (vegeu fillEmptySlots).
   function setFormation(id: string | null) {
     commitFormation(id, {});
@@ -850,7 +844,7 @@ export default function ConcertDetailView({
     if (filled) commitFormation(formationId, next);
     return filled;
   }
-  // Clicar l'instrument il·luminat d'un músic l'assigna a la primera plaça
+  // Triar un instrument al panell d'un músic l'assigna a la primera plaça
   // lliure d'aquell instrument, sense deixar les que ja tingui d'altres
   // instruments — tornar a clicar-lo el treu d'aquella plaça.
   function assignSlot(instrument: string, personName: string) {
@@ -1199,6 +1193,11 @@ export default function ConcertDetailView({
     });
   }
   const callupName = compactNames([...members, ...crew].map((p) => p.name));
+  // Una sola llista, amb músics i crew en dues pestanyes: la mateixa que a la pantalla de l'esdeveniment.
+  const callupList = callupPeople({ members, crew, slots: activeSlots, assignments: formationAssignments, attendance, roles: personRoles, isOut, substitutes, confirmed: substituteConfirmed,
+    requests: Object.values(requestByMember), unavail: unavailByMember, photos: photosByName,
+    account: (name) => (linkedByName[name] ? `Usuari d'Escenari${linkedByName[name].email ? `: ${linkedByName[name].email}` : ""} — pot confirmar des de la seva app` : undefined) });
+  const shownSide = callupSide(callupList, side);
   const sheetMember = personOpen ? members.find((m) => m.name === personOpen) : undefined;
   const sheetCrew = personOpen && !sheetMember ? crew.find((m) => m.name === personOpen) : undefined;
   // Qui cobreix algú que ha dit que no: s'assigna des de la plaça de la formació i,
@@ -1219,46 +1218,6 @@ export default function ConcertDetailView({
       />
     );
   }
-  // A la fila només es veu, sense tocar-hi res.
-  function coverChip(name: string) {
-    if (attendance[name] !== "no") return null;
-    const sub = substitutes[name], req = requestByMember[name], n = req?.applications.length || 0;
-    if (!sub && !req) return null;
-    const text = sub ? callupName(sub) : n ? `${n} ${n === 1 ? "candidatura" : "candidatures"}` : "Cerca publicada";
-    return <span className="cv-chip named cover" title={sub ? `El cobreix ${sub}${substituteConfirmed[name] ? "" : " (per confirmar)"}` : text}><Icon name={sub ? "swap" : "search"} /><span>{text}</span></span>;
-  }
-  function attRow(name: string, { line, about }: { line: React.ReactNode; about: string }) {
-    const linked = linkedByName[name];
-    const att = attendance[name];
-    const excluded = isOut(name);
-    const photo = photosByName[normalize(name)];
-    return (
-      <div key={name} className={"cd-att-row cv-row" + (excluded ? " att-excluded" : "")}>
-        <img className="member-photo backup-photo" src={photo ? `/api/file/${photo}` : personPhotoDataUri(name)} alt="" />
-        {!excluded && att !== "yes" && att !== "no" && <span className="sr-only">Pendent de respondre</span>}
-        <span className="cv-name">
-          <span className="cd-wide-only">{name}</span><span className="cd-narrow-only">{callupName(name)}</span>
-          {linked && <VerifiedTick size={13} title={`Usuari d'Escenari${linked.email && `: ${linked.email}`} — pot confirmar des de la seva app`} />}
-          <span className="cv-go" aria-hidden="true">›</span>
-        </span>
-        {line}
-        {!excluded && unavailByMember[name] && (
-          <div className="cd-att-unavail-warning">{unavailText(unavailByMember[name])}</div>
-        )}
-        <button type="button" className="cv-open" aria-haspopup="dialog" aria-label={[name, about, "més opcions"].filter(Boolean).join(", ")} onClick={() => setPersonOpen(name)} />
-        {excluded ? (
-          <button type="button" className="cd-att-exclude-btn" title="Torna a la convocatòria" aria-label={`Torna ${name} a la convocatòria`} onClick={() => setExcludedFor(name, false)}>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
-          </button>
-        ) : (
-          <div className="cd-att-tc" role="group" aria-label={`Resposta de ${name}`} data-help="bolo-assistencia-resposta">
-            <TickCrossButtons yes="Disponible" no="No disponible" value={att === "yes" ? true : att === "no" ? false : undefined} onChange={(v) => setAttendanceFor(name, v === true ? "yes" : v === false ? "no" : null)} />
-          </div>
-        )}
-      </div>
-    );
-  }
-
   return (
     <OnlyOpen.Provider value={only}>
     <div ref={rootRef} className="glow concert-detail" style={{ ["--band-accent" as string]: accent }} onInput={(e) => { edited(); if (isDraft(e.target)) setDrafting(true); }} onBlur={(e) => { if (isDraft(e.target)) setDrafting(false); }}
@@ -1415,7 +1374,7 @@ export default function ConcertDetailView({
 
       {/* Assistència */}
       {tab === "assistencia" && (
-      <div className="cd-tabbody" id="cd-assistencia">
+      <div className={"cd-tabbody" + (activeFormation ? " cv-cols" : "")} id="cd-assistencia">
         {/* El format, a dalt de tot: es tria primer i després qui ocupa cada plaça. */}
         {formations.length === 0 && kind === "bolo" && band && perms.members && (
           <section className="cd-fsec" data-part="assistencia/formacio">
@@ -1441,8 +1400,9 @@ export default function ConcertDetailView({
               <FormationCallup
                 head={formationSelect}
                 formation={activeFormation} assignments={formationAssignments} members={members} crew={crew.map((c) => ({ ...c, role: crewDoes(c) }))} backups={backups}
-                attendance={attendance} substitutes={substitutes} substituteConfirmed={substituteConfirmed} isOut={isOut} shortName={callupName} counts={callup}
-                onAssign={(next) => commitFormation(formationId, next)} onFill={fillEmptySlots} onCrew={setPersonOpen} onBack={(name) => setExcludedFor(name, false)}
+                attendance={attendance} substitutes={substitutes} substituteConfirmed={substituteConfirmed} shortName={callupName}
+                pick={slotOpen} onPick={(id) => { setSlotOpen(id); if (id) setSide("music"); }} grab={grab}
+                onAssign={(next) => commitFormation(formationId, next)} onFill={fillEmptySlots}
                 onEdit={band && perms.members ? () => setFormationEdit({ f: activeFormation }) : undefined}
                 onCover={setSubstituteFor}
                 cover={(person) => { const m = members.find((x) => normalize(x.name) === normalize(person)); return m && attendance[m.name] === "no" ? coverBox(m.name, false) : null; }}
@@ -1454,43 +1414,18 @@ export default function ConcertDetailView({
 
         {band && formationEdit && <FormationEditor band={band} formation={formationEdit.f} onSave={async (f, only) => { const { id } = await saveFormationAction({ ...f, bandId: band.id, gig: only ? concert.id : undefined }); formationSaved({ ...f, id, bandId: band.id, preferred: f.preferred && !only }); }} onClose={() => { setFormationEdit(null); router.refresh(); }} />}
 
-        <section className="cd-fsec" data-part="assistencia/musics">
-        <div className="cd-fsec-head">
-          <FoldTitle>Músics</FoldTitle>
-          {callupBadge(callup.music)}
-        </div>
-        {members.length === 0 ? (
-          <div className="cd-fbox t-dim" style={{ fontSize: 13 }}>Aquest concert no té grup amb membres assignat.</div>
-        ) : (
-          <div className="cd-fbox cd-attendance-list cd-att-table" data-help="bolo-musics">
-            {sortedMembers.map((m) => attRow(m.name, (() => {
-              const items = personInstruments(m), all = items.map((x) => x.name), mine = items.filter((x) => x.slot === "mine").map((x) => x.name);
-              const pick = activeFormation ? assignSlot : (what: string, name: string) => toggleDoes(name, what);
-              // De qui és fora només cal veure què toca si pot omplir una plaça.
-              const show = items.length > 0 && (!isOut(m.name) || canFill(m));
-              return { line: show && <InstrumentLine items={items} onPick={(ins) => pick(ins, m.name)} tail={coverChip(m.name)} />, about: (mine.length ? mine : all).join(", ") };
-            })()))}
-          </div>
-        )}
+        <section className="cd-fsec cv-people" data-part={shownSide === "crew" ? "assistencia/crew" : "assistencia/musics"}>
+          <div className="cd-fsec-head"><FoldTitle>Qui hi va</FoldTitle></div>
+          {members.length + crew.length === 0 ? (
+            <div className="cd-fbox t-dim" style={{ fontSize: 13 }}>Aquest concert no té grup amb membres assignat.</div>
+          ) : (
+            <div className="cd-fbox cl-box" data-help="bolo-musics">
+              {callupList.music.length > 0 && callupList.crew.length > 0 && <CallupTabs side={shownSide} onSide={(k) => { setSlotOpen(null); setSide(k); }} count={callup} people={callupList} />}
+              <CallupRows key={shownSide} people={callupList[shownSide]} pick={shownSide === "music" ? callupPick(activeSlots, formationAssignments, slotOpen) : null} grab={grab} mayAnswer={() => true} onAnswer={setAttendanceFor}
+                onOpen={setPersonOpen} onBack={(name) => setExcludedFor(name, false)} help="bolo-assistencia-resposta" />
+            </div>
+          )}
         </section>
-
-
-        {/* Crew: mateix seguiment d'assistència i mateixa cerca de suplent
-            que els músics (tria entre els backups del grup o publica una
-            cerca oberta a la borsa) — sense repartiment, que és cosa dels
-            músics. La cerca oberta hi busca un "càrrec" (m.role) en comptes
-            d'instruments. */}
-        {crew.length > 0 && (
-          <section className="cd-fsec" data-part="assistencia/crew">
-            <div className="cd-fsec-head">
-              <FoldTitle>Crew</FoldTitle>
-              {callupBadge(callup.crew)}
-            </div>
-            <div className="cd-fbox cd-attendance-list cd-att-table">
-              {sortedCrew.map((m) => attRow(m.name, { line: m.role && !isOut(m.name) && <InstrumentLine items={crewItems(m)} onPick={(what) => toggleDoes(m.name, what)} tail={coverChip(m.name)} />, about: crewDoes(m) }))}
-            </div>
-          </section>
-        )}
 
         {(sheetMember || sheetCrew) && (
           <PersonSheet

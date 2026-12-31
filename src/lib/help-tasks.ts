@@ -623,8 +623,8 @@ const CONCERTS: HelpTask[] = [
     steps: [
       ...EDIT_GIG,
       { text: "Prem la pestanya «Convocatòria».", help: "bolo-tab-convocatoria" },
-      { text: "Si el grup té formacions, tria-la a «Formació». Toca una plaça per triar qui hi toca, o prem «Omple».", help: "bolo-formacio" },
-      { text: "A «Músics» i a «Crew», prem una persona per veure què hi fa o treure-la de la convocatòria.", help: "bolo-musics" },
+      { text: "Si el grup té formacions, tria-la a «Formació». Toca una plaça i, a la llista, qui hi va; o prem «Omple».", help: "bolo-formacio" },
+      { text: "A «Qui hi va», tria «Músics» o «Crew» i prem una persona per veure què hi fa o treure-la de la convocatòria.", help: "bolo-musics" },
       { text: "Prem «Envia la convocatòria per WhatsApp» o «Copia l'enllaç de la convocatòria».", help: "convocatoria-whatsapp" },
       ...SAVE_GIG,
     ],
@@ -670,7 +670,7 @@ const CONCERTS: HelpTask[] = [
     steps: [
       OPEN_GIG,
       { text: "Prem la pestanya «Convocatòria», la de les persones.", help: "esdeveniment-convocatoria" },
-      { text: "Al costat de cada persona, prem ✓ (disponible) o ✕ (no disponible). Es desa a l'acte.", help: "esdeveniment-resposta" },
+      { text: "A «Músics» o a «Crew», prem ✓ (disponible) o ✕ (no disponible) al costat de cada persona. El rellotge groc marca qui encara no ha respost.", help: "esdeveniment-resposta" },
     ],
   },
   {
@@ -685,7 +685,7 @@ const CONCERTS: HelpTask[] = [
       OPEN_GIG,
       { text: "Prem la pestanya «Convocatòria», la de les persones.", help: "esdeveniment-convocatoria" },
       { text: "Marca amb ✕ qui no hi pot anar.", help: "esdeveniment-resposta" },
-      { text: "A «Formació», toca la plaça de qui no ve i tria qui el cobreix, o escriu-ne el nom a «Assigna un suplent». Per a la crew, o si no hi ha cap formació triada, toca la persona.", help: "bolo-suplent-assignar" },
+      { text: "A «Formació», toca la plaça de qui no ve i, a la llista, qui el cobreix, o escriu-ne el nom a «Assigna un suplent». Per a la crew, o si no hi ha cap formació triada, toca la persona.", help: "bolo-suplent-assignar" },
       { text: "Si no en tens cap, prem «Publica cerca».", help: "bolo-suplent-publica" },
     ],
   },
@@ -998,9 +998,10 @@ const MUSIC: HelpTask[] = [
     route: "/artista/concerts",
     summary: "Quan et convoquen a un bolo o a un assaig, digues si hi seràs. Si no pots, pots proposar un suplent.",
     steps: [
-      { text: "A la llista, a «Assistència», prem ✓ (hi seré) o ✕ (no hi seré).", help: "assistencia-llista" },
+      { text: "A la llista, a «Assistència», prem ✓ (disponible) o ✕ (no disponible).", help: "assistencia-llista" },
       { text: "O obre el bolo i prem «Disponible» o «No disponible».", help: "assistencia-botons" },
-      { text: "Si no pots, tria un suplent del desplegable que surt." },
+      { text: "Si no pots, prem «Suplent» per buscar-ne un a Escenari." },
+      { text: "A l'Inici del grup, «per confirmar» et diu quants te'n falten i et porta al primer." },
     ],
   },
   {

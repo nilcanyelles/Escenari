@@ -190,7 +190,7 @@ function sectionCards({ band, can, songs, setlists, riders, vehicles, contacts }
   return { home: pick([...sections.filter((t) => t !== "documents" && t !== "contactes" && t !== "permisos"), "recursos"]), resources };
 }
 
-export default function GroupHomeView({ band, allBands, concerts, linkedMembers, backupRequests, riders, setlists, songs, formations = [], contacts = [], contactInteractions = [], hiddenBandsByName = {}, photosByName = {}, igByName = {}, viewer = "manager", caps, editsContacts = viewer === "manager", myName = "", myFullName = "", socialPrev = {}, agencyOwner = false, liveTrips = {}, navApp, day }: {
+export default function GroupHomeView({ band, allBands, concerts, linkedMembers, backupRequests, riders, setlists, songs, formations = [], contacts = [], contactInteractions = [], hiddenBandsByName = {}, photosByName = {}, igByName = {}, viewer = "manager", caps, editsContacts = viewer === "manager", myName = "", member = "", myFullName = "", socialPrev = {}, agencyOwner = false, liveTrips = {}, navApp, day }: {
   band: Band;
   allBands: Band[];
   concerts: Concert[];
@@ -212,6 +212,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   caps?: MemberPerms;
   editsContacts?: boolean; // la llista de contactes és de tota l'agència: només la toca el gestor
   myName?: string;
+  member?: string; // el seu nom al grup, només si en forma part
   myFullName?: string; // el nom del compte de qui mira
   // Xifres de xarxes del mes passat (per als "+123 aquest mes" d'Inici).
   socialPrev?: Partial<SocialStats>;
@@ -346,7 +347,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
         <>
           <GroupHero band={band} onEdit={isAdminLike ? () => openTab("config") : undefined} />
           <GroupCards
-            first={<GroupEvents concerts={concerts} trips={liveTrips} me={myName} navApp={navApp} today={day} base={base} sheet={band.defaultRouteSheet} />}
+            first={<GroupEvents concerts={concerts} trips={liveTrips} me={myName} member={member} band={band} formations={formations} navApp={navApp} today={day} base={base} sheet={band.defaultRouteSheet} />}
             band={band} photosByName={photosByName} backups={band.backups?.length || 0} mostDone={byMost} attended={attended} onOpen={openTab} cards={cards!.home}
             pending={isAdminLike ? openRequests.reduce((n, r) => n + r.applications.filter((a) => a.status === "pendent").length, 0) : 0}
             socialPrev={socialPrev} socialsHref={isMgr ? "/grup/xarxes" : undefined} editsSocials={isAdminLike}

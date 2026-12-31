@@ -62,6 +62,18 @@ export function excludedNames(team: Team, excluded: Excluded | null | undefined,
   return out;
 }
 
+// Posa algú en una plaça i torna com queden totes. En pot tenir més d'una si són
+// d'instruments diferents; si en canvia (ve de la plaça «from» o ja en té una del
+// mateix instrument), a la que deixa hi va qui hi havia aquí, si la toca.
+export function seatPerson(slots: NonNullable<Slots>, assignments: Record<string, string>, slot: string, name: string, plays: (name: string, instrument: string) => boolean, from?: string | null): Record<string, string> {
+  const next = { ...assignments }, old = (next[slot] || "").trim(), mine = slots.filter((s) => next[s.id] && same(next[s.id], name));
+  if (mine.some((s) => s.id === slot)) return assignments;
+  const here = slots.find((s) => s.id === slot), was = mine.find((s) => (from ? s.id === from : !!here && same(s.instrument, here.instrument)));
+  if (was) { if (old && plays(old, was.instrument)) next[was.id] = old; else delete next[was.id]; }
+  next[slot] = name;
+  return next;
+}
+
 // El que s'ha de desar quan canvia la formació o qui hi toca. Qui havia quedat
 // fora perquè no hi cabia torna si s'allibera una plaça seva; qui s'ha tret a
 // mà (n'hi hauria hagut lloc) continua fora. En treure la formació, tothom torna.

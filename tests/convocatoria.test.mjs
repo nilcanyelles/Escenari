@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { actAs, freshDb, load } from "./support/app.mjs";
 
-const { calledPeople, callupCount, callupSize, confirmedPeople, excludedAfterFormation, excludedNames, leftOut, mostDone, noOneLeft, playsAt } = await load("lib/callup.ts");
+const { calledPeople, callupCount, callupSize, confirmedPeople, excludedAfterFormation, excludedNames, leftOut, mostDone, noOneLeft, playsAt, seatPerson } = await load("lib/callup.ts");
 // Dos cantants, dos baixistes, un que toca bateria i teclat, i dos que no toquen res de la formació.
 const plays = { Ana: ["Veu"], Biel: ["veu", "Tuba"], Carla: ["Baix"], "Dídac": ["Baix"], Elna: ["Bateria", "Teclat"], Ferran: ["Guitarra"], Gina: ["Trompeta"], Hug: [] };
 const names = Object.keys(plays);
@@ -251,4 +251,39 @@ test("la resposta d'una altra persona la pot marcar qui edita els esdeveniments,
     assert.deepEqual(after.attendance, { "Prova admin": "yes", "Tec Prova": "yes", "Prova veu": "potser" });
     assert.deepEqual(rest(after), rest(before), "la resta del bolo, igual");
   } finally { await db.close(); }
+});
+
+test("en posar algú en una plaça, qui hi havia va a la que ell deixa, si la toca", () => {
+  const two = [...slots, { id: "s5", instrument: "Baix" }], can = (n, i) => plays[n].some((x) => x.toLowerCase() === i.toLowerCase());
+  const all = { s1: "Carla", s5: "Dídac", s0: "Ana" };
+  assert.deepEqual(seatPerson(two, all, "s1", "Dídac", can), { s1: "Dídac", s5: "Carla", s0: "Ana" });
+  // Una plaça d'un altre instrument no l'hi treu la que ja té.
+  assert.deepEqual(seatPerson(slots, { s2: "Elna" }, "s3", "Elna", can), { s2: "Elna", s3: "Elna" });
+  // Arrossegat des d'una plaça, sí; i qui no toca aquell instrument, no s'hi queda.
+  assert.deepEqual(seatPerson(slots, { s2: "Elna", s0: "Ana" }, "s0", "Elna", can, "s2"), { s0: "Elna" });
+  assert.equal(seatPerson(two, all, "s1", "Carla", can), all);
+});
+
+const { callupPeople, callupPick } = await load("components/CallupList.tsx");
+const listed = (over = {}) => callupPeople({ members: band.members, crew: band.crew, slots, assignments: { s1: "Carla", s0: "Ana" }, attendance: { Ana: "yes", Carla: "no" }, roles: {}, isOut: (n) => ["Gina", "Hug"].includes(n), substitutes: {}, confirmed: {}, photos: {}, account: () => undefined, ...over });
+test("la llista: per l'ordre de les places, cadascú amb el que ha dit, i al final els no convocats", () => {
+  const { music, crew } = listed();
+  assert.equal(music.map((p) => p.name).join(" "), "Ana Carla Biel Dídac Elna Ferran Gina Hug");
+  assert.deepEqual(music.map((p) => p.said).slice(0, 3), ["yes", "no", "wait"]);
+  assert.deepEqual([music.at(-1).said, crew.map((p) => p.name + p.said).join()], ["out", "Tecwait"]);
+});
+test("a la llista hi ha tots els instruments, i més marcat el d'aquell dia", () => {
+  const elna = listed({ assignments: { s2: "Elna" } }).music.find((p) => p.name === "Elna");
+  assert.deepEqual(elna.does, [{ name: "Bateria", now: true }, { name: "Teclat", now: false }]);
+});
+test("qui té plaça sense ser del grup també hi surt, i el dia no disponible només si es passa", () => {
+  const { music } = listed({ assignments: { s4: "Suplent Inventat" }, unavail: { Biel: "viatge" } });
+  assert.equal(music[0].name + music[0].guest, "Suplent InventatSuplent");
+  assert.match(music.find((p) => p.name === "Biel").warn, /viatge/);
+  assert.equal(listed().music.find((p) => p.name === "Biel").warn, undefined);
+});
+test("la plaça triada diu qui hi ha ara, o res si ja no existeix", () => {
+  assert.equal(callupPick(slots, { s1: "Carla" }, "s1").person, "Carla");
+  assert.equal(callupPick(slots, {}, "s0").person, "");
+  assert.equal(callupPick(slots, {}, "fora"), null);
 });

@@ -9,8 +9,8 @@ import { load } from "./support/app.mjs";
 const { default: GroupEvents } = await load("components/GroupEvents.tsx");
 const { default: FullPageText } = await load("components/FullPageText.tsx");
 const ev = (id, date, kind = "bolo", status = "confirmat") => ({ id, date, kind, status, time: "22:00", exactTime: "", venue: "Sala Inventada", city: "Girona", address: "", bandId: "g", bandName: "Prova", festaEntitat: "", tags: [] });
-const html = (today, concerts) => renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: { refresh() {}, push() {}, prefetch() {} } },
-  createElement(GroupEvents, { concerts, trips: {}, me: "", today, base: "", clock: 1 })));
+const html = (today, concerts, more = {}) => renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: { refresh() {}, push() {}, prefetch() {} } },
+  createElement(GroupEvents, { concerts, trips: {}, me: "", today, base: "", clock: 1, ...more })));
 const days = (h) => [...h.split("gr-weeks-days")[1].matchAll(/<b>(\d+)<\/b>/g)].map((m) => +m[1]);
 const title = (h) => h.match(/<h3>(.*?)<\/h3>/)[1].replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'");
 
@@ -34,6 +34,15 @@ test("a sobre, només els bolos del mes que ve que no estan cancel·lats", () =>
   assert.equal(title(html("2026-12-29", list)), "2 bolos al proper mes");
   assert.equal(title(html("2026-12-29", list.slice(0, 1))), "1 bolo al proper mes");
   assert.equal(title(html("2026-12-29", [])), "Cap bolo al proper mes");
+});
+
+test("«per confirmar» surt si en falten, i porta al primer", () => {
+  const band = { id: "g", members: [{ name: "Ana", role: "", instruments: [] }], crew: [] }, list = [ev("b", "2101-02-02"), ev("a", "2101-01-02"), { ...ev("c", "2101-01-01"), attendance: { Ana: "yes" } }];
+  const h = html("2100-12-29", list, { band, member: "Ana" });
+  assert.match(h, /href="\/concerts\?dia=2101-01-02"[^>]*class="gr-ev-ask"|class="gr-ev-ask"[^>]*href="\/concerts\?dia=2101-01-02"/);
+  assert.match(h, /2 per confirmar/);
+  assert.doesNotMatch(html("2100-12-29", list, { band }), /per confirmar/);
+  assert.doesNotMatch(html("2100-12-29", list.slice(2), { band, member: "Ana" }), /per confirmar/);
 });
 
 test("el text de Detalls es veu sencer al formulari i s'obre amb un botó", () => {

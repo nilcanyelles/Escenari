@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import type { Band, Concert, Contact, Formation } from "@/lib/types";
 import { formatDate, statusColors, isConcertOver, formatCurrency } from "@/lib/format";
-import { showSoon } from "@/components/Soon";
+import { showFail, showSoon } from "@/components/Soon";
 import { KIND_META, KIND_ORDER } from "@/components/CalendariView";
 import { bareEvent, deleteEventText, theEvent } from "@/lib/event-kind";
 
@@ -193,7 +193,8 @@ import ImportConcertsModal from "@/components/ImportConcertsModal";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { rsIsComplete } from "@/lib/route-sheet";
 import { deleteConcertAction, setConcertStatusAction, setConcertPaidAction } from "@/app/(app)/concerts/actions";
-import { setMyAttendanceAction } from "@/app/(artist)/actions";
+import { isCalledTo } from "@/lib/event-screen";
+import { publishBackupSearchAction, setMyAttendanceAction } from "@/app/(artist)/actions";
 import EventsSwitch from "@/components/EventsSwitch";
 import ConcertModal from "@/components/ConcertModal";
 import RouteSheetModal from "@/components/RouteSheetModal";
@@ -459,6 +460,27 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
     const [statusOverride, setStatusOverride] = useState<string | undefined>(undefined);
     const [attOverride, setAttOverride] = useState<"yes" | "no" | null | undefined>(undefined);
     const [attEditingLocal, setAttEditingLocal] = useState(false);
+    const [seeking, setSeeking] = useState(!!c.noSubstitute?.[myNames?.[c.bandId] || ""]), [seekBusy, setSeekBusy] = useState(false);
+    // La resposta es veu a l'acte; si no s'ha pogut desar, torna a com era i ho diu.
+    async function answer(next: "yes" | "no") {
+      const before = attOverride;
+      setAttOverride(next);
+      setAttEditingLocal(false);
+      setAttHovering(next === "yes"); // si no pot, el que toca és «Suplent»: que no el tapi
+      if (next === "yes") setSeeking(false);
+      try { await setMyAttendanceAction(c.id, next); } catch {
+        setAttOverride(before);
+        setAttHovering(false);
+        emitAttTooltip(null);
+        showFail("No s'ha pogut desar la resposta. Torna-ho a provar.");
+      }
+    }
+    async function seekSub() {
+      setSeekBusy(true);
+      const done = await publishBackupSearchAction(c.id).catch(() => null);
+      setSeekBusy(false);
+      if (done?.ok) setSeeking(true); else showFail("No s'ha pogut publicar la cerca. Torna-ho a provar.");
+    }
     const [paidOverride, setPaidOverride] = useState<boolean | undefined>(undefined);
     const statusSaveTimerRef = useRef<number | undefined>(undefined);
     const [attHovering, setAttHovering] = useState(false);
@@ -522,7 +544,8 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
     // si la columna no existís per a tu). El tooltip de l'agregat, en canvi,
     // només llista gent convocada.
     const myIsExcluded = !isMgr && !!myName && !!attExcluded[myName];
-    const iAmConvoked = !isMgr && !!myName && !attExcluded[myName];
+    // Qui porta el grup i també hi va, respon els que encara han de venir; dels fets, en veu el recompte.
+    const iAmConvoked = isCalledTo(c, rowBand || null, myName || "", slots || undefined) && !(isMgr && isConcertOver(c.date, c.time));
     const showButtons = iAmConvoked && (!myAns || attEditingLocal);
     // Esdeveniment on no hi estàs convocat (bolo exclòs, o assaig/reunió/
     // altre amb una llista d'invitats que no t'hi inclou) — fila atenuada.
@@ -581,35 +604,17 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
           ) : myIsExcluded ? (
             myIsAdmin ? <span className="t-dim">No convocat</span> : <span className="t-dim">—</span>
           ) : showButtons ? (
-            <span className="cd-att-controls" style={{ justifyContent: "center" }} data-help="assistencia-llista">
-              <button
-                type="button" className={"cd-att-btn cd-att-icon-btn yes" + (myAns === "yes" && !attEditingLocal ? " active" : "")}
-                title="Hi seré"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  const next = attEditingLocal ? "yes" : (myAns === "yes" ? null : "yes");
-                  setAttOverride(next);
-                  setAttEditingLocal(false);
-                  setAttHovering(true);
-                  setMyAttendanceAction(c.id, next);
-                }}
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-              </button>
-              <button
-                type="button" className={"cd-att-btn cd-att-icon-btn no" + (myAns === "no" && !attEditingLocal ? " active" : "")}
-                title="No hi seré"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  const next = attEditingLocal ? "no" : (myAns === "no" ? null : "no");
-                  setAttOverride(next);
-                  setAttEditingLocal(false);
-                  setAttHovering(true);
-                  setMyAttendanceAction(c.id, next);
-                }}
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-              </button>
+            <span className="cc-ask">
+              <span className="cd-att-controls" data-help="assistencia-llista">
+                {(["yes", "no"] as const).map((v) => (
+                  <button key={v} type="button" className={"cd-att-btn cd-att-icon-btn " + v + (attEditingLocal && myAns === v ? " active" : "")}
+                    title={v === "yes" ? "Disponible" : "No disponible"} aria-label={v === "yes" ? "Disponible" : "No disponible"} onClick={() => answer(v)}>
+                    <Icon name={v === "yes" ? "check" : "x"} size={16} />
+                  </button>
+                ))}
+              </span>
+              {/* Qui porta el grup no perd de vista quants n'hi ha. */}
+              {isMgr && <span className="cc-att-count">{attYes}/{attTotal}</span>}
             </span>
           ) : attTotal > 0 ? (
             <div
@@ -634,6 +639,10 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
               <div className="cc-att-count">{attYes}/{attTotal}</div>
             </div>
           ) : <span className="t-dim">—</span>}
+          {/* Acabat de dir que no pot: des d'aquí mateix busca suplent, com dins de l'esdeveniment. */}
+          {attOverride === "no" && !showButtons && iAmConvoked && !attSubs[myName!] && (seeking
+            ? <span className="cc-sub on"><Icon name="search" size={13} />Buscant</span>
+            : <button type="button" className="cc-sub" title="Busca un suplent a Escenari" disabled={seekBusy} onClick={seekSub}><Icon name="search" size={13} />Suplent</button>)}
         </div>
         <div className="cc-c-status" onClick={(e) => e.stopPropagation()}>
           {can.events ? (
