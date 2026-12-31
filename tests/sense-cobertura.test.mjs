@@ -1,5 +1,6 @@
 // Consultar un esdeveniment sense cobertura: què es desa a l'aparell i què fa
 // /sw.js amb connexió i sense (tot amb gent i bolos inventats).
+import { existsSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
@@ -7,6 +8,7 @@ import { load } from "./support/app.mjs";
 
 const { offlineCopy, toDrop } = await load("lib/event-offline.ts");
 const { GET } = await load("app/sw.js/route.ts");
+const { splashHtml, STARTUP, startupFile } = await load("lib/splash.ts");
 
 const car = { id: "x", mode: "cotxe", driver: "Prova Ona", tickets: [{ id: "bitllet-secret", name: "Bitllet" }] };
 const event = {
@@ -41,7 +43,7 @@ test("/sw.js: amb connexió no canvia res; sense, ensenya la pàgina desada", as
   const html = `<link href="/_next/static/css/a1.css?dpl=1"><script src="/_next/static/chunks/main-b2.js"></script><script>self.__next_f.push([1,"[\\"static/chunks/app/sense-cobertura/page-c3.js\\"]"])</script>`;
   const cache = { put: async (k, v) => { saved.set(k, v); } };
   vm.runInNewContext(await (await GET()).text(), {
-    URL, Set, Promise, Error, location: { origin: "https://prova.test" },
+    URL, Set, Promise, Error, Response, location: { origin: "https://prova.test" },
     self: { addEventListener: (k, f) => { on[k] = f; }, skipWaiting: async () => {}, clients: { claim: async () => {} }, registration: {} },
     caches: { open: async () => cache, keys: async () => [], match: async (k) => saved.get(k) },
     fetch: async (r) => { const url = typeof r === "string" ? r : r.url; asked.push(url); if (!online) throw new Error("sense xarxa"); return url === "/sense-cobertura" ? new Response(html) : new Response("de la xarxa"); },
@@ -56,6 +58,21 @@ test("/sw.js: amb connexió no canvia res; sense, ensenya la pàgina desada", as
   assert.equal(await visit("/concerts/b"), html);
   assert.equal(await visit("/_next/static/css/a1.css?dpl=1", "no-cors"), "de la xarxa", "el fitxer desat");
   await assert.rejects(visit("/_next/static/css/altre.css", "no-cors"));
+  // En obrir l'app, la pantalla d'obertura a l'instant; el que ella obre i els enllaços, com sempre.
+  const open = async (url, referrer = "") => { let r; on.fetch({ request: { url: "https://prova.test" + url, mode: "navigate", method: "GET", referrer }, waitUntil() {}, respondWith: (p) => { r = p; } }); return (await r).text(); };
+  assert.equal(await open("/resum"), splashHtml());
+  online = true;
+  assert.equal(await open("/resum?obert"), "de la xarxa");
+  assert.equal(await open("/resum", "https://prova.test/concerts"), "de la xarxa");
+  online = false;
   // Dades, fitxers i enviaments no els toca mai.
   for (const [u, m, k] of [["/api/file/1", "navigate", "GET"], ["/concerts/b", "cors", "GET"], ["/concerts/b", "navigate", "POST"]]) assert.equal(await visit(u, m, k), undefined);
+});
+
+test("la pantalla d'obertura: obre l'app sola, sense baixar res, i l'iPhone té totes les imatges", () => {
+  const h = splashHtml();
+  assert.match(h, /location\.replace\("\/resum\?obert"\)/);
+  assert.doesNotMatch(h, /(src|href)=|https?:\/\/(?!www\.w3\.org)/);
+  assert.equal(new Set(STARTUP.map((s) => s.media)).size, STARTUP.length);
+  for (const s of STARTUP) for (const t of ["dark", "light"]) assert.ok(existsSync("public" + startupFile(s, t)), startupFile(s, t));
 });
