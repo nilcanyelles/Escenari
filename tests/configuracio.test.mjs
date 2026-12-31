@@ -109,6 +109,32 @@ test("treure l'últim admin tampoc es pot, ni passant-lo a suplent", async () =>
   assert.deepEqual(names((await band("propi")).members), ["Ana Prova"]);
 });
 
+test("qui és músic i crew: es treu d'una cosa i conserva el compte i els permisos; de tot, se'n va", async () => {
+  const two = async () => {
+    await db.query("delete from band_members");
+    await setTeam("propi", [P("Ana Prova", { admin: true }), P("Biel Prova", { removeMembers: true })], [{ name: "Ana Prova", role: "Tècnic de so", phone: "600" }, { name: "Cesc Prova", role: "Llums" }]);
+    await link("propi", "ana", "Ana Prova"); await link("propi", "biel", "Biel Prova");
+    actAs("biel");
+  };
+  const has = async () => { const b = await band("propi"), ana = [...b.members, ...b.crew].filter((p) => p.name === "Ana Prova"); return [names(b.members).join(), names(b.crew).join(), ana.map((p) => !!p.perms?.admin).join(), (await db.query("select 1 from band_members where member_name='Ana Prova'")).rows.length]; };
+  await two();
+  assert.equal((await removeBandPersonAction("propi", "member", "ana prova")).error, undefined);
+  assert.deepEqual(await has(), ["Biel Prova", "Ana Prova,Cesc Prova", "true", 1], "continua a la crew, i encara és admin");
+  await two();
+  assert.equal((await removeBandPersonAction("propi", "crew", "Ana Prova")).error, undefined);
+  assert.deepEqual(await has(), ["Ana Prova,Biel Prova", "Cesc Prova", "true", 1]);
+  await two();
+  const moved = await moveMemberToBackupsAction("propi", "Ana Prova");
+  assert.deepEqual([moved.error, moved.backups.map((b) => [b.name, b.instruments.join()]).join(), ...(await has())], [undefined, "Ana Prova,Veu", "Biel Prova", "Ana Prova,Cesc Prova", "true", 1]);
+  await two();
+  assert.match((await removeBandPersonAction("propi", "all", "Ana Prova")).error, /únic admin/, "de tot, no: és l'únic admin");
+  assert.equal((await has())[3], 1);
+  await setTeam("propi", [P("Ana Prova"), P("Biel Prova", { admin: true })], [{ name: "Ana Prova", role: "So" }, { name: "Cesc Prova", role: "Llums" }]);
+  assert.equal((await removeBandPersonAction("propi", "all", "Ana Prova")).error, undefined);
+  assert.deepEqual(await has(), ["Biel Prova", "Cesc Prova", "", 0]);
+  assert.deepEqual((await moveMemberToBackupsAction("propi", "Cesc Prova")).backups.map((b) => b.name + ":" + b.role).pop(), "Cesc Prova:Llums", "la crew també");
+});
+
 test("cada dada la canvia qui ja podia: descripció i caixet, qui gestiona; la comissió, també un admin", async () => {
   await setTeam("ag", [P("Ana Prova", { admin: true }), P("Biel Prova", { events: true })]);
   await link("ag", "ana", "Ana Prova"); await link("ag", "biel", "Biel Prova");

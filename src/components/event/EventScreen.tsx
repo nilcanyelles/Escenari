@@ -232,7 +232,7 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
     <div ref={root} className={"es" + (stuck ? " stuck" : "")}>
       {saved && <Offline at={saved.at} />}
       <div className="es-mini" aria-hidden={!stuck}>
-        <div data-hold={header["data-hold"]}>{back}<div className="es-mini-t"><b>{head.town}</b><span>{soon ? [soon.now || soon.next, comingLine(soon)].filter(Boolean).join(". ") : head.title || (dayPending(c) ? "Dia per decidir" : formatDateFull(c.date))}</span></div>{share(false)}</div>
+        <div data-hold={header["data-hold"]}>{back}<div className="es-mini-t"><b>{head.town}</b><span>{soon ? `${soon.phase.name}. ${comingLine(soon)}` : head.title || (dayPending(c) ? "Dia per decidir" : formatDateFull(c.date))}</span></div>{share(false)}</div>
       </div>
       <EventTop e={c} today={data.today} back={back} hold={header} tools={share((c.kind || "bolo") === "bolo")}
         pickDay={mayEdit && <Link {...edit("info/dades")} className="es-btn lilac sm es-day"><Icon name="calendar" size={17} />Tria el dia</Link>}

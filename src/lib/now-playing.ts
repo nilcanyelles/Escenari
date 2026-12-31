@@ -1,11 +1,11 @@
-import { eventMoments, momentAt, nowAndNext, type EventData, type Moment } from "./event-screen";
+import { comingUp, eventMoments, momentAt, nowAndNext, type EventData, type Moment } from "./event-screen";
 import { assignmentOf, isReturn, meetingPoint, restMinutes, type Trip, type TripConcert, type TripTransport } from "./trips";
 import { legTrips, type Leg } from "./cars";
 import { addDays } from "./format";
 import { dayPending } from "./route-sheet";
 import type { Concert } from "./types";
 
-// «Ara toca»: quan un esdeveniment és en curs, per a qui el mira. Ho fan servir
+// «Ara»: quan un esdeveniment és en curs, per a qui el mira. Ho fan servir
 // la pantalla de l'esdeveniment i l'Inici del grup, perquè diguin sempre el mateix.
 
 /** Quantes hores abans de la primera fase (o de la sortida del viatge) es comença a ensenyar. */
@@ -87,13 +87,13 @@ export function liveGig(c: Concert, data: LiveTrips | null | undefined, me: stri
 
 export const liveOfEvent = (d: EventData, moments?: Moment[]) => liveGig(d.concert, d.trips, d.me, moments);
 
-/** De tots els bolos, el que és en curs i, si n'hi ha més d'un, el que té la pròxima fase més a prop. */
-export function pickLive<T extends { live: LiveGig | null }>(gigs: T[], now: number): { gig: T; others: number } | null {
+/** De tots, el que és en curs i, si n'hi ha més d'un, el que té la pròxima fase més a prop; «others»: els altres. */
+export function pickLive<T extends { live: LiveGig | null }>(gigs: T[], now: number): { gig: T; others: T[] } | null {
   const on = gigs.flatMap((gig) => {
-    const { live, next, cur } = nowAndNext(gig.live, now);
-    if (!live || !gig.live) return [];
+    const { next, cur } = nowAndNext(gig.live, now);
+    if (!gig.live || !comingUp(gig.live, now)) return []; // no ho és, o ja no li queda res per fer
     const p = gig.live.phases[next] || gig.live.phases[cur];
     return [{ gig, wait: p ? (p.at > now ? p.at : p.until > now ? p.until : gig.live.to) - now : Infinity }];
   }).sort((a, b) => a.wait - b.wait);
-  return on.length ? { gig: on[0].gig, others: on.length - 1 } : null;
+  return on.length ? { gig: on[0].gig, others: on.slice(1).map((x) => x.gig) } : null;
 }

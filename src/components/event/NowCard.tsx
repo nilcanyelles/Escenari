@@ -1,17 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Icon from "@/components/Icon";
-import { comingLine, comingUp, placeForPhase, type EventPlace } from "@/lib/event-screen";
-import { mapsHrefFor } from "@/lib/nav-app";
+import { comingLine, comingUp, placeOfPhase, type EventPlace } from "@/lib/event-screen";
+import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
 import type { LiveGig } from "@/lib/now-playing";
 import { realNow, syncClock, toNextMinute } from "@/lib/real-time";
-import { placeLabel, placeQuery } from "@/lib/trips";
+import { placeLabel } from "@/lib/trips";
 
 // L'hora de debò (vegeu real-time.ts), al dia. "clock": una hora fixa, per fer proves.
 export function useNow(clock?: number): number | null {
   const [now, setNow] = useState<number | null>(null);
-  useEffect(() => {
+  // Abans de pintar: així no es veu un instant la pantalla sense hora.
+  useIsomorphicLayoutEffect(() => {
     if (clock) { setNow(clock); return; }
     let t = 0, gone = false;
     // Just quan canvia el minut, i no cada tants segons.
@@ -30,22 +31,23 @@ export function useNow(clock?: number): number | null {
   return now;
 }
 
-// El que toca ara d'un esdeveniment en curs: a dalt de la seva pantalla i a l'Inici del grup.
+// La llumeta de «en directe».
+export const LiveDot = () => <i className="es-live" aria-hidden="true" />;
+
+// El que toca ara d'un esdeveniment en curs, a dalt de la seva pantalla.
 export default function NowCard({ gig, places, navApp, now }: { gig: LiveGig | null; places: EventPlace[]; navApp?: string; now: number | null }) {
-  const c = now === null ? null : comingUp(gig, now), name = c && (c.now || c.next);
-  if (!c || !name) return null;
-  // Un viatge, al lloc d'on surt; la resta, on es fa.
-  const place = c.from ? { name: placeLabel(c.from), href: placeQuery(c.from) ? mapsHrefFor(navApp, placeQuery(c.from), c.from) : "" } : placeForPhase(name, places);
-  const to = place && (place.name || ("label" in place ? place.label : ""));
+  const c = now === null ? null : comingUp(gig, now);
+  if (!c) return null;
+  const { phase } = c, place = placeOfPhase(phase, places, navApp), to = `Anar-hi: ${place?.name}`;
   return (
     <section className="es-now" aria-label="Ara mateix">
       <div className="es-now-t">
-        <small>{c.now ? <><i className="es-live" aria-hidden="true" />Ara</> : "A continuació"}</small>
-        <b>{name}</b>
-        {comingLine(c) && <span className="in">{comingLine(c)}</span>}
-        {c.from && <span className="es-now-from">Surt de {placeLabel(c.from)}</span>}
+        <small><LiveDot />{c.on ? "Ara" : "A continuació"}</small>
+        <b>{phase.name}</b>
+        <span className="in">{comingLine(c)}</span>
+        {phase.from && <span className="es-now-from">Surt de {placeLabel(phase.from)}</span>}
       </div>
-      {place?.href && <a className="es-go" href={place.href} target="_blank" rel="noreferrer" aria-label={`Anar-hi: ${to}`} title={`Anar-hi: ${to}`}><Icon name="pin" size={21} /></a>}
+      {place?.href && <a className="es-go" href={place.href} target="_blank" rel="noreferrer" aria-label={to} title={to}><Icon name="pin" size={21} /></a>}
     </section>
   );
 }

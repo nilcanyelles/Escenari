@@ -311,7 +311,8 @@ const GRUP: HelpTask[] = [
     summary: "Els músics del grup surten a la convocatòria de cada bolo. Si li vols donar accés a Escenari, després passa-li el codi o l'enllaç del grup.",
     steps: [
       { text: "Prem «Equip».", help: "grup-tab-equip" },
-      { text: "A «Músics», prem «+ Músic».", help: "grup-membre-afegeix" },
+      { text: "Prem «Afegir membre» (el botó «+»).", help: "grup-membre-afegeix" },
+      { text: "Tria «Músic».", help: "grup-membre-music" },
       { text: "Escriu el nom i, si vols, el telèfon, el correu i els instruments.", help: "grup-persona-nom" },
       { text: "Prem «Afegeix».", help: "grup-persona-desa" },
     ],
@@ -326,7 +327,8 @@ const GRUP: HelpTask[] = [
     summary: "El crew (so, llums, backline…) també surt a la convocatòria i al full de ruta, separat dels músics.",
     steps: [
       { text: "Prem «Equip».", help: "grup-tab-equip" },
-      { text: "A «Crew», prem el «+» («Afegeix algú a la crew»).", help: "grup-crew-afegeix" },
+      { text: "Prem «Afegir membre» (el botó «+»).", help: "grup-membre-afegeix" },
+      { text: "Tria «Crew».", help: "grup-membre-crew" },
       { text: "Escriu el nom i què fa (so, llums…).", help: "grup-persona-nom" },
       { text: "Prem «Afegeix».", help: "grup-persona-desa" },
     ],
@@ -341,8 +343,8 @@ const GRUP: HelpTask[] = [
     summary: "Qui deixa el grup pot sortir-ne del tot o quedar com a suplent de confiança, per tornar-lo a cridar quan falti algú.",
     steps: [
       { text: "Prem «Equip».", help: "grup-tab-equip" },
-      { text: "Prem el llapis («Edita la llista»).", help: "grup-membres-edita" },
-      { text: "Prem la persona i tria «Passa a suplent de confiança» o «Elimina del grup»." },
+      { text: "Prem la persona: s'obre la seva fitxa.", help: "grup-persona" },
+      { text: "Al final de la fitxa, tria «Passa a suplent de confiança» o «Elimina del grup».", help: "grup-membre-treu" },
     ],
   },
   {
