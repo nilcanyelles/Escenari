@@ -90,6 +90,7 @@ export default async function ArtistGrupPage({ searchParams }: { searchParams: P
         caps={caps}
         editsContacts={agency}
         myName={myName}
+        member={link?.member_name || ""}
         socialPrev={socialPrev}
         liveTrips={liveTrips}
         navApp={profile.navApp}

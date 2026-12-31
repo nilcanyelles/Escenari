@@ -1,6 +1,6 @@
 import ConcertsView from "@/components/ConcertsView";
 import { getBands, getConcerts, getContacts } from "@/lib/data";
-import { MANAGES, memberEvents } from "@/lib/events-list";
+import { MANAGES, memberEvents, myNamesIn } from "@/lib/events-list";
 import { getFormationsByWorkspace } from "@/lib/formation-data";
 import { scopeHere } from "@/lib/my-groups-data";
 import { today } from "@/lib/format";
@@ -20,9 +20,9 @@ export default async function ConcertsPage({ searchParams }: { searchParams: Pro
   const profile = await requireManager(), { workspaceId } = profile;
   const { groups, bandId } = await scopeHere(profile, "manager", "/concerts");
   const only = bandId ? [] : groups.filter((g) => g.area === "artist").map((g) => g.id);
-  const [bands, concerts, contacts, formations, outside] = await Promise.all([
+  const [bands, concerts, contacts, formations, outside, myNames] = await Promise.all([
     getBands(workspaceId), getConcerts(workspaceId, monthsBack ? { monthsBack } : undefined), getContacts(workspaceId),
-    getFormationsByWorkspace(workspaceId), only.length ? memberEvents(profile, { monthsBack, only }) : null,
+    getFormationsByWorkspace(workspaceId), only.length ? memberEvents(profile, { monthsBack, only }) : null, myNamesIn(profile),
   ]);
   return (
     <ConcertsView
@@ -32,7 +32,7 @@ export default async function ConcertsPage({ searchParams }: { searchParams: Pro
       rights={{ ...Object.fromEntries(bands.map((b) => [b.id, MANAGES])), ...outside?.rights }}
       contacts={contacts}
       formations={outside ? [...formations, ...outside.formations] : formations}
-      myNames={outside?.myNames}
+      myNames={myNames}
       selectedBandId={bandId}
       today={today()}
       fullHistoryLoaded={!!full}

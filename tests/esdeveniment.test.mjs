@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { actAs, freshDb, load } from "./support/app.mjs";
 
 const { getEventData } = await load("lib/event-data.ts");
-const { comingLine, comingUp, eventHead, eventMoments, eventPlaces, eventTabs, eventTitle, nowAndNext, outOfCallup, placeForPhase } = await load("lib/event-screen.ts");
+const { comingLine, comingUp, eventHead, eventMoments, eventPlaces, eventTabs, eventTitle, nowAndNext, outOfCallup, placeForPhase, waitingFor } = await load("lib/event-screen.ts");
 const { liveGig } = await load("lib/now-playing.ts");
 const { default: EventPage } = await load("components/event/EventPage.tsx");
 const { default: ArtistForm } = await load("app/(artist)/artista/concerts/[id]/ArtistConcertDetailContent.tsx");
@@ -193,6 +193,18 @@ test("qui no hi està convocat: als bolos per la formació, a la resta pels conv
   assert.deepEqual(Object.keys(outOfCallup(concert({ kind: "assaig", invited: ["ana"] }), band)), ["Biel", "Tec"]);
   assert.deepEqual(Object.keys(outOfCallup(concert({ kind: "assaig", invited: [] }), band)), []);
   assert.deepEqual(applyCallup(band, () => undefined, { formationId: null, assignments: {}, excluded: {} }, { out: "Biel" }).excluded, { Biel: true });
+});
+
+test("per confirmar: només els que venen, on hi és i encara no ha respost", () => {
+  const band = { members: [{ name: "Ana", role: "", instruments: ["Veu"] }, { name: "Biel", role: "", instruments: ["Baix"] }], crew: [{ name: "Tec", role: "So" }] };
+  const far = (id, date, over = {}) => concert({ id, date, ...over }), forms = [{ id: "f", slots: [SLOTS[0]] }];
+  const list = [far("lluny", "2101-05-02"), far("a prop", "2101-05-01"), far("fet", "2020-05-01"), far("anul·lat", "2101-05-01", { status: "cancel·lat" }), far("dit", "2101-05-01", { attendance: { Ana: "no", Biel: "yes", Tec: "yes" } }),
+    far("formació", "2101-05-03", { formationId: "f" }), far("tret", "2101-05-04", { convocatoriaExcluded: { Ana: true } }), far("assaig", "2101-05-05", { kind: "assaig", invited: ["Biel"] })];
+  const ids = (me) => waitingFor(list, band, me, forms).map((c) => c.id).join(", ");
+  assert.equal(ids("Ana"), "a prop, lluny, formació");
+  assert.equal(ids("Biel"), "a prop, lluny, tret, assaig");
+  assert.equal(ids("Tec"), "a prop, lluny, formació, tret");
+  assert.equal(ids(""), "");
 });
 
 test("el que passa després de mitjanit va al final del dia", () => {

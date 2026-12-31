@@ -10,19 +10,25 @@ import { permsIn } from "./perms";
 export type EventRights = { area: GroupArea; events: boolean; admin: boolean };
 export const MANAGES: EventRights = { area: "manager", events: true, admin: true };
 
+// El seu nom a cada grup del qual forma part, com a músic o crew.
+export async function myNamesIn(profile: Profile): Promise<Record<string, string>> {
+  const { rows } = await db().query("select band_id, member_name from band_members where clerk_user_id=$1", [profile.clerkUserId]);
+  return Object.fromEntries(rows.map((r) => [r.band_id, r.member_name]));
+}
+
 // Els esdeveniments dels grups on es toca o s'és crew, amb el que cadascú hi pot veure
 // i fer. «only»: només els d'aquests grups.
 export async function memberEvents(profile: Profile, opts: { monthsBack?: number; only?: string[] } = {}) {
   const mine = (id: string) => !opts.only || opts.only.includes(id);
-  const [allBands, allConcerts, links] = await Promise.all([
+  const [allBands, allConcerts, names] = await Promise.all([
     getArtistBandsFull(profile.clerkUserId),
     getArtistConcertsFull(profile.clerkUserId, opts.monthsBack ? { monthsBack: opts.monthsBack } : undefined),
-    db().query("select band_id, member_name from band_members where clerk_user_id=$1", [profile.clerkUserId]).then((r) => r.rows),
+    myNamesIn(profile),
   ]);
   const bands = allBands.filter((b) => mine(b.id)), rights: Record<string, EventRights> = {}, myNames: Record<string, string> = {};
   let seeAll = false; // en algun hi veu també els esdeveniments on no està convocat
   for (const b of bands) {
-    myNames[b.id] = links.find((l) => l.band_id === b.id)?.member_name || "";
+    myNames[b.id] = names[b.id] || "";
     const can = permsIn(b, myNames[b.id]);
     rights[b.id] = { area: "artist", events: can.events, admin: can.admin };
     seeAll ||= can.seeAllEvents;

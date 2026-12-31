@@ -2425,18 +2425,6 @@ button.ev-switch-item { border: 0; background: none; font-family: inherit; curso
 /* L'instrument de la plaça que ocupa a la formació. */
 .member-instrument-chip.slot-assigned { background: oklch(0.72 0.15 155 / 0.2); color: oklch(0.8 0.14 155); border: 1px solid oklch(0.72 0.15 155 / 0.5); }
 .member-count { font-size: 11px; color: var(--text-faint); }
-/* Avís a la Convocatòria: aquest membre s'ha marcat "no disponible" al seu
-   perfil personal (vegeu src/lib/unavailability.ts) el mateix dia. */
-.cd-att-unavail-warning {
-  display: flex; align-items: center; gap: 5px; margin-top: 4px;
-  font-size: 11px; font-weight: 600; color: var(--red);
-}
-.cd-att-unavail-warning::before {
-  content: ""; width: 1.15em; height: 1.15em; flex: none; background: currentColor;
-  --alert: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z'/%3E%3Cpath d='M12 9v4'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E");
-  -webkit-mask: var(--alert) center / contain no-repeat; mask: var(--alert) center / contain no-repeat;
-}
-
 /* La cara d'algú en una fila (suplents, qui ve...). */
 .backup-photo { width: 36px; height: 36px; border-radius: 10px; }
 
@@ -2609,16 +2597,6 @@ button.ev-switch-item { border: 0; background: none; font-family: inherit; curso
 .cd-att-row > .cfm-badge.pending { background: color-mix(in oklch, var(--amber) 14%, transparent); color: var(--amber); }
 .cd-att-row.att-yes { border-color: oklch(0.72 0.15 155 / 0.35); }
 .cd-att-row.att-no { border-color: oklch(0.68 0.18 25 / 0.35); }
-.cd-att-row.att-excluded { opacity: 0.45; filter: grayscale(0.8); }
-.cd-att-row.att-excluded:hover { opacity: 0.7; }
-.cd-att-exclude-btn {
-  all: unset; cursor: pointer; box-sizing: border-box; flex: none;
-  width: 26px; height: 26px; border-radius: 7px;
-  display: flex; align-items: center; justify-content: center;
-  color: var(--text-fainter);
-}
-.att-excluded .cd-att-exclude-btn { color: var(--text-dim); }
-.att-excluded .cd-att-exclude-btn:hover { background: oklch(0.68 0.19 290 / 0.16); color: var(--accent-text); }
 .cd-att-main { flex: 1; min-width: 140px; display: flex; flex-direction: column; gap: 3px; }
 .cd-att-controls { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
 .cd-att-btn {
@@ -4334,6 +4312,15 @@ button.ev-switch-item { border: 0; background: none; font-family: inherit; curso
 .cc-att-fill { height: 100%; border-radius: 0; flex: none; transition: width 0.3s; }
 .cc-att-fill:first-child { border-radius: 999px 0 0 999px; }
 .cc-att-fill:last-child { border-radius: 0 999px 999px 0; }
+.cc-ask { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; }
+.cc-ask .cd-att-controls { margin: 0; }
+.cc-ask .cd-att-icon-btn { width: 34px; height: 34px; border-color: transparent; }
+.cc-ask .cd-att-btn.yes { background: oklch(0.72 0.15 155 / 0.16); color: oklch(var(--tag-l) 0.15 155); }
+.cc-ask .cd-att-btn.no { background: oklch(0.68 0.18 25 / 0.14); color: oklch(var(--tag-l) 0.16 25); }
+.cc-ask .cd-att-btn.active { border-color: currentColor; }
+.cc-sub { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; margin-top: 6px; padding: 0 11px; border: 0; border-radius: 999px; background: var(--es-soft-2); color: var(--text-dim); font: 600 12px 'Inter', sans-serif; white-space: nowrap; cursor: pointer; }
+.cc-sub.on { background: none; cursor: default; }
+.cc-c-att:has(> .cc-sub) { display: flex; flex-direction: column; align-items: center; }
 .cc-att-count { font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-muted); white-space: nowrap; }
 /* Tooltip amb qui ha dit sí/no/pendent, ancorat just a sota de la barra
    dins la mateixa columna d'Assistència (posicionament CSS pur — sense
@@ -7881,15 +7868,6 @@ button.te-place:hover b { color: var(--accent-text); }
 .rs-form-box .rs-add-btn { align-self: flex-start; margin-top: 2px; }
 .rs-form .rs-phase-header-inner { margin-bottom: -2px; }
 
-/* Convocatòria: files de taula dins d'una sola caixa */
-.cd-att-table { padding: 4px 16px; gap: 0; }
-.cd-att-table .cd-att-row { background: none; border: 0; border-radius: 0; border-top: 1px solid oklch(1 0 0 / 0.07); padding: 10px 0; }
-.cd-att-table .cd-att-row:first-child { border-top: 0; }
-.cd-att-tc { flex: none; }
-/* Convocatòria: rodones amb tic (hi és) i creu (no hi és), una mica més grans. */
-.cd-att-tc .rs-tick-cross { gap: 8px; }
-.cd-att-tc .rs-tick-cross-btn { width: 32px; height: 32px; }
-.cd-att-tc .rs-tick-cross-btn svg { width: 15px; height: 15px; }
 .cv-share-row { display: flex; align-items: center; gap: 11px; }
 .cv-share-row .cd-subtitle { margin: 0; min-width: 0; }
 .cv-share-row .sh-icons { margin-left: auto; flex: none; }
@@ -7930,7 +7908,6 @@ button.te-place:hover b { color: var(--accent-text); }
   .cd-money-strip > div:nth-child(n+3) { border-top: 1px solid oklch(1 0 0 / 0.08); }
   .cd-money-strip > div { padding: 12px 14px; }
   .cd-money-strip strong { font-size: 17px; }
-  .cd-att-table { padding: 2px 12px; }
   /* Hospitalitat: el nom i Inclòs/No a dalt, els detalls a tota l'amplada a sota */
   .rs-form [data-rs-section="hospitalitat"] .rs-field-row { grid-template-columns: 18px minmax(0, 1fr) 22px; row-gap: 6px; }
   .rs-form [data-rs-section="hospitalitat"] .rs-field-row > .rs-hosp-label-cell { grid-column: 2; grid-row: 1; }
@@ -8019,7 +7996,7 @@ button.te-place:hover b { color: var(--accent-text); }
 .rs-param-btn:hover { background: oklch(1 0 0 / 0.11); color: var(--text); }
 .rs-param-btn.danger:hover { background: oklch(0.68 0.18 25 / 0.16); color: var(--red); }
 .rs-param-btn:disabled { opacity: .3; cursor: default; }
-.rs-param-btn:focus-visible, .rs-tick-cross-btn:focus-visible, .cv-chip:focus-visible, .cd-att-exclude-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rs-param-btn:focus-visible, .rs-tick-cross-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .btn-save.rs-param-done, .btn-outline.rs-form-add, .btn-outline.cd-split-btn { height: 34px; padding: 0 14px; font-size: 13px; display: inline-flex; align-items: center; }
 .rs-form-box .rs-form-add { align-self: flex-start; }
 
@@ -8145,43 +8122,12 @@ button.te-place:hover b { color: var(--accent-text); }
 
 /* Convocatòria */
 .cd-fbox.cd-formation-picker { margin-bottom: 0; }
-.cd-att-table .member-photo { width: 36px; height: 36px; border-radius: 50%; }
 
-/* Cada persona de la convocatòria (CallupRow): foto, nom, instruments i resposta
-   en una línia. Prémer la fila obre el panell; el que es pot tocar va per sobre. */
-.cd-att-table .cv-row { --cv-h: 26px; position: relative; display: grid; grid-template-columns: 36px minmax(130px, 36%) minmax(0, 1fr) auto; column-gap: 12px; row-gap: 0; padding: 8px 0; }
-.cv-row > .member-photo { grid-area: 1 / 1; }
-.cv-row > .cv-name { grid-area: 1 / 2; }
-.cv-row > .cv-line { grid-area: 1 / 3; }
-.cv-row > :is(.cd-att-tc, .cd-att-exclude-btn) { grid-area: 1 / 4; justify-self: end; }
-.cv-row > .cd-att-unavail-warning { grid-column: 2 / -1; margin-top: 5px; }
-.cv-row > :is(.cv-line, .cd-att-tc, .cd-att-exclude-btn) { position: relative; z-index: 1; }
-.cv-row > .cv-line { pointer-events: none; }
-.cv-name { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 14.5px; font-weight: 600; }
-.cv-name > :is(.cd-wide-only, .cd-narrow-only) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cv-name > :not(.cd-wide-only, .cd-narrow-only) { flex: none; }
-.cv-go { color: var(--text-faint); font-weight: 500; font-size: 17px; line-height: 1; }
-.cv-open { all: unset; position: absolute; inset: 0 -6px; cursor: pointer; border-radius: 10px; -webkit-tap-highlight-color: transparent; }
-.cv-open:active { background: oklch(1 0 0 / 0.04); }
-@media (hover: hover) { .cv-open:hover { background: oklch(1 0 0 / 0.03); } button.cv-chip:hover { border-color: var(--accent); } }
-.cv-open:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
-.cv-line { position: relative; display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 12.5px; color: var(--text-faint); }
-/* Mesura quant ocupa cadascun amb nom, sense ocupar lloc. */
-.cv-probe { position: absolute; width: 0; height: 0; overflow: hidden; visibility: hidden; }
-.cv-probe > span { display: flex; gap: 4px; width: max-content; }
-.cv-icons { display: flex; gap: 4px; min-width: 0; height: var(--cv-h); overflow-x: clip; }
-.cv-icons .cv-chip { flex: none; }
+/* El panell d'una persona de la convocatòria (CallupRow). */
 .cv-chip { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 26px; max-width: 100%; height: var(--cv-h, 26px); margin: 0; font-family: inherit; padding: 0 4px; border-radius: 7px; border: 1px solid transparent; font-size: 11.5px; font-weight: 600; white-space: nowrap; color: var(--text-muted); background: oklch(1 0 0 / 0.06); }
 .cv-chip :is(img, svg) { width: 16px; height: 16px; object-fit: contain; flex: none; }
 .cv-chip > span:not(.sr-only) { overflow: hidden; text-overflow: ellipsis; }
-.cv-chip.open { background: color-mix(in oklch, var(--accent) 14%, transparent); border-color: color-mix(in oklch, var(--accent) 30%, transparent); }
-button.cv-chip { cursor: pointer; pointer-events: auto; }
 .cv-chip.named { padding: 0 8px 0 5px; }
-.cv-chip.open.named { color: var(--accent-text); }
-.cv-chip.mine { background: oklch(0.72 0.15 155 / 0.16); color: oklch(0.8 0.14 155); border-color: oklch(0.72 0.15 155 / 0.35); }
-.cv-more { flex: none; font-size: 12px; font-weight: 600; color: var(--text-muted); }
-.cv-tail { flex: none; display: flex; max-width: 62%; }
-.cv-chip.cover { color: var(--text-muted); background: none; border-color: var(--border-input); }
 /* Qui cobreix algú que no pot venir (SubstituteBox). */
 .cv-cover { display: flex; flex-direction: column; gap: 8px; }
 .cv-cover h4 { margin: 14px 0 0; font-size: 14px; }
@@ -8251,14 +8197,6 @@ button.cv-chip { cursor: pointer; pointer-events: auto; }
 
 /* Desplaçament: el mapa i els viatges directament, com a l'inici del grup */
 .concert-detail .gig-trips { margin-top: 0; }
-/* A l'escriptori, les files de la convocatòria, més baixes. */
-@media (min-width: 641px) {
-  .cd-att-table .cv-row { --cv-h: 24px; grid-template-columns: 32px minmax(130px, min(36%, 270px)) minmax(0, 1fr) auto; padding: 6px 0; }
-  .cv-row > .member-photo { width: 32px; height: 32px; }
-  .cv-row .cv-name { font-size: 14px; }
-  .cv-row .cd-att-tc .rs-tick-cross-btn { width: 30px; height: 30px; }
-  .cv-row .cd-att-tc .rs-tick-cross { gap: 4px; }
-}
 /* A l'escriptori, els viatges al 60% i centrats; el mapa, a tota l'amplada. */
 @media (min-width: 641px) {
   .concert-detail .gig-trips > :not(.trip-map-box, .trip-map-live, .trip-plan) { width: 60%; min-width: min(100%, 460px); box-sizing: border-box; align-self: center; }
@@ -8279,7 +8217,7 @@ button.cv-chip { cursor: pointer; pointer-events: auto; }
   .cd-money-strip > div { padding: 12px var(--edge); }
   .cd-money-strip > div:nth-child(3) { border-left: 1px solid oklch(1 0 0 / 0.08); }
   .cd-money-strip > div:nth-child(n+3) { border-top: 0; }
-  .concert-detail .cd-fbox.cd-att-table, .concert-detail .cd-fbox.cd-exp-list { padding-block: 2px; }
+  .concert-detail .cd-fbox.cd-exp-list { padding-block: 2px; }
   .concert-detail .trip-map-box { margin-inline: var(--bleed); }
 
   .rs-ff { grid-template-columns: minmax(0, 1fr); gap: 6px; }
@@ -8290,7 +8228,7 @@ button.cv-chip { cursor: pointer; pointer-events: auto; }
   .rs-param-fixed { height: 44px; line-height: 42px; }
   .rs-param-grip { height: 44px; }
   .rs-param-btn { width: 38px; height: 38px; }
-  .rs-form .rs-tick-cross-btn, .cd-att-tc .rs-tick-cross-btn { width: 38px; height: 38px; }
+  .rs-form .rs-tick-cross-btn { width: 38px; height: 38px; }
 
   .rs-hosp-line { grid-template-columns: 88px minmax(0, 1fr) auto; column-gap: 8px; padding: 8px 0; }
   .rs-hosp-name { line-height: 1.3; font-size: 14.5px; color: var(--text); }
@@ -8310,26 +8248,6 @@ button.cv-chip { cursor: pointer; pointer-events: auto; }
   .rs-contact-card > .cd-f:nth-child(2) { grid-column: 1; grid-row: 1; }
   .rs-contact-card > .rs-param-btn { grid-column: 2; grid-row: 1; margin-bottom: 3px; }
   .rs-contact-card + .rs-contact-card { border-top: 1px solid oklch(1 0 0 / 0.08); padding-top: 14px; }
-  /* La fila compacta: nom i resposta a dalt; els instruments, en una línia a sota. */
-  .cd-att-table .cv-row { --cv-h: 26px; grid-template-columns: 36px minmax(0, 1fr) auto; column-gap: 10px; padding: 7px 0; }
-  .cv-row > .member-photo { grid-row: 1 / span 2; }
-  .cv-row > .cv-line { grid-area: 2 / 2; }
-  /* Una plaça s'assigna tocant l'instrument: el tros que respon al dit és més
-     alt que el dibuix. */
-  .cv-row button.cv-chip { position: relative; }
-  .cv-row button.cv-chip::after { content: ""; position: absolute; inset: -6px -3px -8px; }
-  .cv-row:not(:has(> .cv-line)) > .cv-name { grid-row: 1 / span 2; align-self: center; }
-  .cv-row > :is(.cd-att-tc, .cd-att-exclude-btn) { grid-area: 1 / 3 / span 2; align-self: center; }
-  .cv-row .cv-chip { font-size: 12.5px; min-width: 30px; }
-  .cv-row .cv-chip img { width: 19px; height: 19px; }
-  /* El tros que es pot tocar és més gran que el botó. */
-  .cv-row .cd-att-tc .rs-tick-cross { gap: 8px; }
-  .cv-row .cd-att-tc .rs-tick-cross-btn { position: relative; width: 26px; height: 26px; }
-  .cv-row .cd-att-tc .rs-tick-cross-btn svg { width: 14px; height: 14px; }
-  .cv-row .cd-att-tc .rs-tick-cross-btn::after { content: ""; position: absolute; inset: -9px -10px -9px -4px; }
-  .cv-row .cd-att-tc .rs-tick-cross-btn.yes::after { inset: -9px -4px -9px -10px; }
-  #cd-assistencia .cd-fsec-head > .cd-fsec-count { margin-left: -8px; }
-  .cv-row > .cd-att-exclude-btn { width: 36px; height: 22px; }
 
   .cd-exp-add { height: 44px; justify-self: stretch; justify-content: center; }
   .cd-split-chart { max-width: 200px; }
@@ -8841,6 +8759,12 @@ html:has(.gr-photo) { overflow-anchor: none; }
 .gr-ev-now .es-now-t { min-width: 0; }
 .gr-ev-now .es-go { pointer-events: auto; }
 .gr-ev-all { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; min-height: 44px; }
+/* Els que qui mira encara no ha respost: porta a Esdeveniments. */
+.gr-ev-ask { position: relative; pointer-events: auto; display: inline-flex; align-items: center; gap: 7px; min-height: 34px; margin-top: 12px; padding: 0 13px; border-radius: 999px; background: oklch(0.8 0.15 80 / 0.15); color: oklch(var(--tag-l) 0.13 75); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.gr-ev-ask::after { content: ""; position: absolute; inset: -5px 0; } /* 44 px per tocar */
+@media (hover: hover) { .gr-ev-ask:hover { background: oklch(0.8 0.15 80 / 0.26); } }
+.gr-ev-ask:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.gr-ev-all .gr-ev-ask { margin: 0; }
 .gr-ev-more { padding-left: 6px; font-size: 13.5px; color: var(--text-dim); }
 .gr-ev-list { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-left: auto; padding: 0 18px; border-radius: 999px; background: var(--es-soft-2); color: var(--text); font-size: 14px; font-weight: 600; text-decoration: none; }
 .gr-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
@@ -8923,6 +8847,7 @@ a.gr-card:hover { color: var(--text); }
   .gr-ev-main { display: contents; }
   .gr-ev h2 { width: min-content; }
   .gr-ev-row { display: none; }
+  .gr-ev-ask { grid-column: 1 / -1; justify-self: start; margin: 0; min-height: 32px; font-size: 13.5px; }
   .gr-ev-counts { --n: 25px; display: grid; grid-template-columns: repeat(2, max-content); justify-content: end; align-items: baseline; gap: 3px 12px; }
   .gr-ev-counts > span { font-size: max(11px, calc(var(--n) * 0.58)); line-height: 1.1; white-space: nowrap; } .gr-ev-counts strong { font-size: var(--n); }
   .gr-ev-counts .assaig { --n: 21px; } .gr-ev-counts :is(.reunio, .premsa) { --n: 18px; } .gr-ev-counts .altre { --n: 15px; }
@@ -9371,7 +9296,7 @@ button.pm-who { width: 100%; padding: 8px 10px; border: 0; border-radius: inheri
 @media (hover: hover) {
   .fm-rb:hover:not(:disabled) { background: oklch(0.68 0.19 290 / 0.2); }
   .fm-rb.red:hover:not(:disabled) { background: oklch(0.68 0.18 25 / 0.24); }
-  .fm-pill:hover, .fm-add:hover, .fc-person:hover { background: oklch(0.68 0.19 290 / 0.16); }
+  .fm-pill:hover, .fm-add:hover { background: oklch(0.68 0.19 290 / 0.16); }
 }
 :is(.fm-ed, .fc) :is(button, input):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -9459,8 +9384,6 @@ button.pm-who { width: 100%; padding: 8px 10px; border: 0; border-radius: inheri
 /* Sempre a la vista, encara que n'hi hagi moltes. */
 .cd-dropdown-item.new { position: sticky; bottom: -4px; display: flex; align-items: center; gap: 7px; margin-top: 4px; padding-block: 10px; border-radius: 0 0 6px 6px; border-top: 1px solid var(--border-input); background: var(--bg-deep); color: var(--accent-text); font-weight: 600; }
 .fc-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.fc-main { display: grid; gap: 14px; }
-.fc-left { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .fc.fresh .fm-slot { transition: none; }
 .fc-wide { overflow-x: auto; scrollbar-width: none; border-radius: 18px; }
 .fc-wide::-webkit-scrollbar { display: none; }
@@ -9488,37 +9411,25 @@ button.pm-who { width: 100%; padding: 8px 10px; border: 0; border-radius: inheri
 .fc-legend svg { stroke-width: 3.4; }
 .fc-legend .st-wait svg { stroke-width: 2.6; }
 .fc-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 2px 14px; }
-.fc-item { min-width: 0; border-radius: 14px; }
-.fc-item.on { background: oklch(0.68 0.19 290 / 0.12); }
-.fc-pick { display: flex; flex-direction: column; gap: 10px; padding: 4px 10px 12px; scroll-margin: 80px 0 100px; animation: fcPick 0.18s ease-out; }
-.fc-pick-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.fc-pick-foot .fc-other { flex: 1 1 120px; width: auto; min-width: 0; }
-.fc-pick-foot > .fm-pill { min-height: 40px; }
-@keyframes fcPick { from { opacity: 0; transform: translateY(-6px); } }
 .fc-line { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 5px 8px; border: 0; border-radius: 12px; background: none; color: var(--text); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
-.fc-line:disabled { opacity: 0.35; }
+.fc-line.on { background: oklch(0.68 0.19 290 / 0.16); }
 .fc-line > span { flex: 1; min-width: 0; color: var(--text-muted); }
 .fc-line b { font-weight: 600; text-align: right; }
 .fc-line :is(img, svg) { flex: none; }
-.fc-side { min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 14px; border-radius: 16px; background: oklch(1 0 0 / 0.045); }
-.fc-side-head { display: flex; align-items: center; gap: 8px; min-height: 36px; }
-.fc-side-head h3 { flex: 1; min-width: 0; margin: 0; font-size: 15px; line-height: 1.2; }
-.fc-people { display: flex; flex-wrap: wrap; gap: 7px; }
-.fc-person { display: flex; align-items: center; gap: 9px; min-height: 44px; max-width: 100%; padding: 5px 14px 5px 11px; border: 0; border-radius: 999px; background: oklch(1 0 0 / 0.07); color: var(--text); font: inherit; text-align: left; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.fc-person[aria-pressed="true"] { background: oklch(0.68 0.19 290 / 0.24); }
-.fc-person > span { min-width: 0; display: flex; flex-direction: column; }
-.fc-person b { font-size: 13px; font-weight: 700; line-height: 1.25; }
-.fc-person small { font-size: 12px; line-height: 1.25; color: var(--text-muted); }
-.fc-person small::first-letter { text-transform: uppercase; }
-.fc-none, .fc-note { margin: 0; font-size: 13px; color: var(--text-muted); }
-.fc-note { font-weight: 600; color: var(--accent-text); }
+/* La plaça triada. Sempre ocupa el mateix, hi hagi plaça triada o no. */
+.fc-now { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px; }
+.fc-now p { flex: 1 1 90px; min-width: 0; margin: 0; font-size: 13.5px; line-height: 1.3; color: var(--text-muted); }
+.fc-now p b { color: var(--text); }
+.fc-now p.on { font-weight: 600; color: var(--accent-text); }
+.fc-now > .fm-pill { min-height: 40px; }
+.fc-now > .fc-other { flex: 1 1 170px; width: auto; max-width: 260px; min-width: 0; }
+@media (max-width: 640px) { .fc-now > .fc-other { max-width: none; } }
 .fc-other { width: 100%; display: flex; gap: 8px; align-items: center; }
 .fc-other > .fm-pill { min-height: 40px; }
 .fc-other input { flex: 1; min-width: 0; height: 40px; padding: 0 14px; border: 1px dashed var(--border-input); border-radius: 999px; background: none; color: var(--text); font: inherit; font-size: 14px; }
 .fc-other input::placeholder { color: var(--text-faint); }
 .fc-ghost { position: fixed; z-index: 90; transform: translate(-50%, -130%); padding: 7px 14px; border-radius: 999px; background: oklch(0.56 0.2 290); color: #fff; font-size: 13px; font-weight: 700; box-shadow: 0 10px 22px oklch(0 0 0 / 0.4); pointer-events: none; }
 @media (min-width: 900px) {
-  .fc-main { grid-template-columns: minmax(0, 1fr) 270px; }
   .fc .fm-stage { height: 440px; }
 }
 @media (prefers-reduced-motion: reduce) { :is(.fm-ed, .fc) * { transition: none !important; } }
@@ -9752,22 +9663,16 @@ button.pm-who { width: 100%; padding: 8px 10px; border: 0; border-radius: inheri
 
 /* ---- Convocatòria ---- */
 .es-legend .st-yes { --st: var(--es-ok); } .es-legend .st-wait { --st: var(--es-wait); } .es-legend .st-no { --st: var(--es-no); }
-.es .fc-main { grid-template-columns: minmax(0, 1fr); }
 .es .fc-slot.me .fm-disc { box-shadow: 0 0 0 3px var(--accent); }
 .es .fc-line.me { background: var(--es-lilac); }
 .es .fc :is(div).fm-slot, .es .fc :is(div).fc-line { cursor: default; }
-.es-who-b { flex: 1; display: flex; align-items: center; gap: 11px; min-height: 48px; margin: -4px 0; padding: 0; border: 0; background: none; text-align: left; line-height: 1.3; }
-button.es-who-b b::after { content: "›"; margin-left: 6px; color: var(--text-faint); font-weight: 400; }
 .es-row .t b .verified-badge { display: inline-block; vertical-align: -2px; margin-left: 5px; }
 .es-who { display: flex; gap: 6px; }
 .es-who button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--es-soft-2); color: var(--text-dim); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .es-who button[aria-pressed="true"] { background: var(--accent); color: #fff; }
 .es-who button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .es-who.small { margin-bottom: 8px; } .es-who.small button { min-height: 36px; padding: 0 14px; font-size: 13px; }
-.es-plays { display: flex; flex-wrap: wrap; gap: 4px 7px; margin-top: 3px; }
-.es-plays img { width: 22px; height: 22px; object-fit: contain; }
 .es-row .t em { display: block; font-style: normal; font-size: 12.5px; color: var(--es-wait); }
-.es-row.gone { opacity: 0.62; }
 .te-bar-btns.one { grid-template-columns: 1fr; }
 .es-lab.center { text-align: center; }
 .es-quick button[aria-pressed="true"] { background: var(--es-lilac-2); color: var(--accent-text); }
@@ -9784,16 +9689,57 @@ button.es-who-b b::after { content: "›"; margin-left: 6px; color: var(--text-f
 .es-effect small { display: block; font-size: 12.5px; color: var(--text-muted); }
 .es-in .es-opt { min-height: 48px; } .es-in .nw { white-space: nowrap; }
 .es-two .es-btn { flex-wrap: wrap; padding: 8px 10px; }
-.es-more { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 6px; padding: 0 4px; border: 0; border-top: 1px solid var(--border); background: none; color: var(--text-muted); font-size: 13.5px; font-weight: 600; text-align: left; }
-.es-more .ico { transition: transform 0.15s; }
-.es-more[aria-expanded="true"] .ico { transform: rotate(90deg); }
+/* La gent de la convocatòria, en una sola llista (components/CallupList): en verd molt suau, els convocats. */
+.cl-tabs { display: flex; gap: 4px; margin-bottom: 10px; padding: 4px; border-radius: 999px; background: var(--es-soft); }
+.cl-tabs button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 0 10px; border: 0; border-radius: 999px; background: none; color: var(--text-dim); font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background 0.2s, color 0.2s; }
+.cl-tabs button[aria-pressed="true"] { background: var(--es-lilac-2); color: var(--accent-text); }
+.cl-tabs small { font-size: 13px; font-weight: 500; opacity: 0.8; font-variant-numeric: tabular-nums; }
+.cl-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--es-clock); }
+:root { --es-clock: oklch(0.83 0.15 85); --es-on-clock: oklch(0.24 0.05 80); }
+.concert-detail .cd-fbox.cl-box, .es-box.cl-box { padding: 10px; }
+.es-box.cl-box > h2 { padding: 4px 6px 0; }
+/* En baixar-hi, la línia de la plaça triada queda a la vista. */
+.cl { position: relative; display: grid; gap: 5px; scroll-margin-top: 280px; }
+.cl-none { margin: 0; padding: 4px 8px 6px; font-size: 13.5px; color: var(--text-muted); }
+.cl-row { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 5px 8px; border-radius: 15px; transition: background 0.4s, opacity 0.3s; }
+.cl-row:is(.yes, .wait) { background: var(--es-ok-row); }
+:root { --es-ok-row: oklch(0.72 0.15 155 / 0.1); } :root[data-theme="light"] { --es-ok-row: oklch(0.62 0.15 155 / 0.1); }
+.cl-row.me { box-shadow: inset 0 0 0 1.5px var(--es-lilac-2); }
+.cl-row.out > .cl-who > * { opacity: 0.6; filter: grayscale(0.6); } .cl.picking .cl-row.out:not(.off) > .cl-who > * { opacity: 1; filter: none; }
+.cl-row.off { opacity: 0.32; }
+.cl-row.here { background: var(--es-lilac); }
+.cl-who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 46px; margin: 0; padding: 0; border: 0; border-radius: 11px; background: none; color: var(--text); font: inherit; line-height: 1.3; text-align: left; }
+button.cl-who { cursor: pointer; -webkit-tap-highlight-color: transparent; } button.cl-who:disabled { cursor: default; }
+.cl :is(button):focus-visible, .cl-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cl-ph { position: relative; flex: none; width: 40px; height: 40px; }
+.cl-ph img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.cl-ph i { position: absolute; right: -5px; bottom: -4px; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; background: var(--es-clock); color: var(--es-on-clock); box-shadow: 0 0 0 2px var(--bg-card); }
+.cl-ph i svg { stroke-width: 3; }
+.cl-t { flex: 1; min-width: 0; }
+.cl-t b { display: block; font-size: 14.5px; font-weight: 600; overflow-wrap: anywhere; }
+.cl-t .nw { white-space: nowrap; }
+.cl-t b .verified-badge { display: inline-block; vertical-align: -2px; margin-left: 5px; }
+.cl-t :is(small, em) { display: block; margin-top: 2px; font-size: 12.5px; font-style: normal; color: var(--text-muted); } .cl-t em { color: var(--es-wait); }
+.cl-does { display: flex; flex-wrap: wrap; gap: 3px; margin: 3px 0 0 -3px; }
+.cl-does > span { display: grid; place-items: center; width: 27px; height: 27px; border-radius: 9px; color: var(--text-muted); opacity: 0.62; transition: background 0.3s, opacity 0.3s; }
+.cl-does > .now { background: var(--es-lilac-2); color: var(--accent-text); opacity: 1; }
+.cl-does img { width: 21px; height: 21px; object-fit: contain; }
+.cl-plus { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--es-lilac-2); color: var(--accent-text); pointer-events: none; }
+.cl-call { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 13px; border: 0; border-radius: 999px; background: var(--es-soft-2); color: var(--text); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.cl .es-tc button { cursor: pointer; } .cl .es-tc button:disabled { cursor: default; }
+.cl .es-tc button.y[aria-pressed="true"] { background: oklch(0.72 0.15 155 / 0.22); }
+@media (hover: hover) { button.cl-who:hover:not(:disabled) b { color: var(--accent-text); } .cl-call:hover { background: var(--es-lilac); } }
+@media (min-width: 1000px) {
+  .cv-cols { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: start; gap: 24px 20px; }
+  .cv-cols > :not([data-part]) { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) { .cl-row, .cl-does > span, .cl-tabs button { transition: none; } }
 .es-legend { display: flex; flex-wrap: wrap; gap: 5px 14px; padding: 0 4px; font-size: 13px; font-weight: 600; }
 .es-legend span { display: inline-flex; align-items: center; gap: 5px; color: var(--st); }
 .es-legend svg { stroke-width: 3.2; }
 .es-tc { flex: none; display: flex; gap: 6px; }
 .es-tc button { width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--es-soft); color: var(--text-faint); }
 .es-tc button.y[aria-pressed="true"] { background: var(--es-ok-soft); color: var(--es-ok); } .es-tc button.n[aria-pressed="true"] { background: var(--es-no-soft); color: var(--es-no); }
-.es-row.me-r { margin: 0 -8px; padding-inline: 8px; border-radius: 12px; background: var(--es-lilac); border-top-color: transparent; }
 .es-input { width: 100%; min-height: 46px; padding: 0 13px; border: 1px solid var(--es-line); border-radius: 13px; background: var(--bg-card-2); font-size: 16px; }
 .es-input::placeholder { color: var(--text-faint); }
 
