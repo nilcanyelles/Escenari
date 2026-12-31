@@ -11,6 +11,7 @@ import { bandRoster } from "./roster";
 import { hotelRow, hotelThere } from "./hospitality";
 import { dietesIndex, mealOf, shownMeals } from "./meals";
 import { mapsHrefFor } from "./nav-app";
+import { placeLabel, placeQuery } from "./trips";
 import { formatDateFull, isConcertOver, today } from "./format";
 import {
   formatPhoneDisplay, gigSpot, isPlaceItem, llocColor, llocIcon, llocItemMapsHref, llocKind, normalizeRouteSheet, venuePointOf, 
@@ -141,21 +142,42 @@ export function nowAndNext(gig: { phases: Moment[]; from: number; to: number } |
   return { cur, next: list.findIndex((p) => p.at > now), live: true };
 }
 
-// El que s'ensenya a dalt: la fase que s'està fent («now») i, a sota, quant falta per a
-// la següent o, a l'última, perquè s'acabi tot. Entre dues fases, o abans de la primera,
-// «now» és buit i s'ensenya la que ve. «left» és 0 si no se sap quan s'acaba.
-// «from»: d'on surt el viatge, si el que s'ensenya n'és un.
-export type Coming = { now: string; next: string; time: string; left: number; from?: TripPlace };
+// El que s'ensenya a dalt: la fase que s'està fent («on») i quant li queda o, abans de la
+// primera i entre dues, la que ve i quant falta. Un viatge és una fase com les altres.
+export type Coming = {
+  phase: Moment; on: boolean;
+  then?: Moment; // la que ve després de la que s'ensenya
+  left: number; // el que falta, en mil·lisegons; 0 si no se sap quan s'acaba
+  since: number; // el que fa que ha començat, si no se sap quan s'acaba
+  toNext: boolean; // no se sap quan s'acaba, però sí quan comença la següent: es compta fins allà
+  pct: number; // la part que ja ha passat, de 0 a 100
+  soon: boolean; // falten 15 minuts o menys
+};
 export function comingUp(gig: { phases: Moment[]; from: number; to: number } | null, now: number): Coming | null {
   const { cur, next, live } = nowAndNext(gig, now), list = gig?.phases || [], n = list[next];
-  if (!live) return null;
-  const at = list[cur]?.until && list[cur].until <= now ? undefined : list[cur];
+  if (!live || !gig) return null;
+  // Si l'última que ha començat ja s'ha acabat, encara en pot durar una d'abans.
+  const last = list[cur], at = last && (!last.until || last.until > now) ? last : list.filter((p) => p.at <= now && p.until > now).pop();
   if (!at && !n) return null;
-  return { now: at?.name || "", next: n?.name || "", time: n?.time || at?.end || "", left: Math.max(0, (n?.at || at?.until || 0) - now), from: (at || n)?.from };
+  const phase = at || n!, end = at ? at.until || n?.at || 0 : n!.at;
+  const start = at ? at.at : Math.max(gig.from, ...list.filter((p) => p.at <= now).map((p) => p.until || p.at));
+  const left = end ? end - now : 0;
+  return {
+    phase, on: !!at, then: at ? n : list[next + 1], left, since: end ? 0 : now - phase.at, toNext: !!at && !at.until && !!n,
+    pct: end > start ? Math.min(100, Math.max(0, ((now - start) / (end - start)) * 100)) : 0, soon: !!end && left <= 15 * 60000,
+  };
 }
 // «Proves de so» → «proves de so», però «DJ» es queda com és.
 const lowerFirst = (s: string) => (/^\p{Lu}\p{Lu}/u.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));
-export const comingLine = (c: Coming) => !c.left ? "" : `D'aquí a ${untilText(c.left)}, ${c.now ? (c.next ? lowerFirst(c.next) : c.from ? "arribada" : "fi de l'esdeveniment") : `a les ${c.time}`}`;
+/** «Queden 40 min per acabar», en tres trossos: al mig, el temps, que va ressaltat. */
+export function comingParts(c: Coming): [string, string, string] {
+  if (!c.left) return c.since < 60000 ? ["Acaba de començar", "", ""] : ["Fa", untilText(c.since), "que ha començat"];
+  const time = untilText(c.left);
+  if (c.toNext) return ["D'aquí a", time + ",", lowerFirst(c.then!.name)];
+  const one = /^1 (h|min)/.test(time), trip = !!c.phase.from;
+  return c.on ? [one ? "Queda" : "Queden", time, trip ? "per arribar" : "per acabar"] : [one ? "Falta" : "Falten", time, trip ? "per sortir" : "per començar"];
+}
+export const comingLine = (c: Coming) => comingParts(c).filter(Boolean).join(" ");
 
 export function untilText(ms: number): string {
   const min = Math.max(1, Math.round(ms / 60000)), h = Math.floor(min / 60), rest = min % 60;
@@ -211,6 +233,13 @@ export function placeForPhase(name: string, places: EventPlace[]): EventPlace | 
   if (/^(arribada|descarrega|muntatge|desmuntatge|carrega)/.test(key)) return places.find((p) => llocKind(p.label) === "descarrega") || gig;
   if (/^(check|hotel|allotjament)/.test(key)) return places.find((p) => p.id === "hotel") || gig;
   return gig;
+}
+
+// On s'ha d'anar per al que s'ensenya a dalt: un viatge, al lloc d'on surt; la resta, on es fa.
+export function placeOfPhase(p: Moment, places: EventPlace[], navApp?: string): { name: string; href: string } | undefined {
+  if (p.from) return { name: placeLabel(p.from), href: placeQuery(p.from) ? mapsHrefFor(navApp, placeQuery(p.from), p.from) : "" };
+  const at = placeForPhase(p.name, places);
+  return at && { name: at.name || at.label, href: at.href };
 }
 
 // ---- Informació ----

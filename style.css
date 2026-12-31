@@ -25,7 +25,7 @@
   /* Per als colors escrits als components (etiquetes, estats, finestres de fitxa). */
   --bg-modal: oklch(0.2 0.02 258);
   --bg-hover: oklch(1 0 0 / 0.1);
-  --tag-l: 0.76;
+  --tag-l: 0.76; --ph-l: 0.7; --soon-l: 0.83;
   --tint-l: 0.32;
   --tint-c: 0.1;
   --agency-l: 0.88;
@@ -60,7 +60,7 @@
   --red: oklch(0.54 0.19 25);
   --bg-modal: oklch(1 0 0);
   --bg-hover: oklch(0.24 0.035 275 / 0.07);
-  --tag-l: 0.5;
+  --tag-l: 0.5; --ph-l: 0.56; --soon-l: 0.7;
   --tint-l: 0.88;
   --tint-c: 0.06;
   --agency-l: 0.45;
@@ -1637,7 +1637,7 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .glow-cta:active { transform: translateY(0); }
 .glow-cta:focus-visible { outline: 2px solid oklch(0.75 0.2 330); outline-offset: 2px; }
 /* «Nou esdeveniment» a Esdeveniments: rodó, i en baixar es queda a dalt a la
-   dreta (vegeu NewEventTrigger a ConcertsView). El forat (slot) li guarda lloc;
+   dreta (vegeu AddButton). El forat (slot) li guarda lloc;
    la columna (rail) va del seu lloc fins al final de la pàgina. */
 .ev-new-slot { display: inline-block; width: 38px; height: 38px; flex: none; margin-left: auto; }
 .ev-new-rail { position: absolute; bottom: 0; z-index: 15; width: var(--w); visibility: hidden; pointer-events: none; }
@@ -7937,6 +7937,7 @@ button.te-place:hover b { color: var(--accent-text); }
   .concerts-filterbar .ev-search-row { padding: 3px 4px 3px 10px; border-radius: 999px; background: oklch(1 0 0 / 0.04); border: 1px solid oklch(1 0 0 / 0.09); }
   .glow .concerts-filterbar .input.search { padding-top: 4px; padding-bottom: 4px; }
   .ev-new-slot { display: block; width: 82px; }
+  .gs-add-slot { width: 154px; }
   .ev-new-slot.in-line { display: none; }
   /* «+ Nou», a la dreta de la línia del primer títol: no ocupa cap fila. */
   .concerts-section-divider:has(.ev-new-line) { width: 100%; }
@@ -7945,7 +7946,7 @@ button.te-place:hover b { color: var(--accent-text); }
   /* De «+ Nou» (--t: 0) al rodó de la cantonada (--t: 1), tot alhora: s'estreny
      cap a la dreta mentre la paraula es plega i el «+» llisca cap al centre. */
   .glow-cta.ev-new { --word: max(0, 1 - 1.35 * var(--t, 0)); width: calc(var(--w) + (44px - var(--w)) * var(--t, 0)); height: calc(38px + 6px * var(--t, 0)); padding: 0 calc(4px * var(--word)) 0 0; font-size: 15px; }
-  .ev-new span { display: block; overflow: hidden; max-width: calc(36px * var(--word)); margin-left: calc(5px * var(--word)); opacity: var(--word); -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 60px * var(--t, 0)), transparent calc(100% + 1px)); mask-image: linear-gradient(90deg, #000 calc(100% - 60px * var(--t, 0)), transparent calc(100% + 1px)); }
+  .ev-new span { display: block; overflow: hidden; max-width: calc(var(--word-w, 36px) * var(--word)); margin-left: calc(5px * var(--word)); opacity: var(--word); -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 60px * var(--t, 0)), transparent calc(100% + 1px)); mask-image: linear-gradient(90deg, #000 calc(100% - 60px * var(--t, 0)), transparent calc(100% + 1px)); }
   /* Al mòbil, «Filtres» és una rodoneta amb només la icona. */
   .concerts-filterbar .ev-filters-btn { position: relative; width: 32px; height: 32px; padding: 0; justify-content: center; gap: 0; }
   /* La rodona es toca també pel voltant (44 px). */
@@ -8709,7 +8710,7 @@ html:has(.gr-photo) { overflow-anchor: none; }
 @media (hover: hover) { .gr-gear:hover { opacity: 1; } .gr-gear:hover svg { transform: rotate(45deg); } }
 @media (max-width: 899px) { .gr-gear { right: 12px; } }
 .gr-gear:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
-.gr-day:focus-visible, .gr-ev-list:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.gr-day:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .gr-ev { position: relative; grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 18px 40px; min-width: 0; padding: 22px 26px; border: 1px solid oklch(0.66 0.15 240 / 0.45); border-radius: 22px; --ev-1: oklch(0.66 0.15 240 / 0.3); --ev-2: oklch(0.66 0.15 240 / 0.15); background: linear-gradient(100deg, var(--ev-1), var(--ev-2)); }
 .gr-photo-on + .gr-home .gr-ev { background-image: linear-gradient(100deg, var(--ev-1), var(--ev-2)), linear-gradient(color-mix(in oklab, var(--bg) 70%, transparent) 0 0); }
 @media (hover: hover) { .gr-ev:has(> .gr-hit:hover) { border-color: oklch(0.66 0.15 240); } }
@@ -8749,24 +8750,52 @@ html:has(.gr-photo) { overflow-anchor: none; }
 @media (hover: hover) { .gr-day.on:hover { background: var(--es-soft-2); } }
 .gr-day i { position: absolute; inset: auto 3px 4px; display: flex; justify-content: center; gap: 2px; } /* si n'hi ha molts, s'empetiteixen per cabre-hi tots */
 .gr-day i u { flex: 0 1 6px; min-width: 0; aspect-ratio: 1; border-radius: 50%; }
-.gr-ev-live { flex-direction: column; align-items: stretch; gap: 14px; padding: 0; border: 0; background: none !important; }
-.gr-ev-now { position: relative; padding: 14px; border: 1px solid oklch(0.68 0.19 290 / 0.45); border-radius: 24px; background: color-mix(in oklab, var(--bg) 70%, transparent); }
-@media (hover: hover) { .gr-ev-now:has(> .gr-hit:hover) { border-color: var(--accent); } }
-.gr-ev-gig { display: flex; align-items: center; gap: 10px; padding: 0 4px; font-size: 14.5px; color: var(--text-dim); }
-.gr-ev-gig b { flex: none; font: 700 18px/1.2 "Space Grotesk", sans-serif; color: var(--text); }
-.gr-ev-gig span { flex: 1; min-width: 0; }
-.gr-ev-gig svg { flex: none; }
-.gr-ev-now .es-now-t { min-width: 0; }
-.gr-ev-now .es-go { pointer-events: auto; }
-.gr-ev-all { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; min-height: 44px; }
+/* «Ara»: una sola targeta, amb l'esdeveniment en curs a dalt i la fila que porta a Esdeveniments a baix. */
+.gr-ev-live, .gr-photo-on + .gr-home .gr-ev-live { flex-direction: column; align-items: stretch; gap: 0; padding: 0; border-color: oklch(0.68 0.19 290 / 0.42); border-radius: 24px; background: color-mix(in oklab, var(--bg) 76%, transparent); }
+@media (hover: hover) { .gr-ev-live:has(> .gr-live > .gr-hit:hover) { border-color: oklch(0.68 0.19 290 / 0.42); } .gr-live:has(> .gr-hit:hover) { background: var(--es-soft); } }
+.gr-live { --ring: oklch(var(--ph-l) 0.15 var(--hue)); position: relative; display: flex; align-items: center; gap: 22px; padding: 20px 24px; border-radius: 23px 23px 0 0; transition: background 0.15s; }
+.gr-live.soon { --ring: oklch(var(--soon-l) 0.14 80); }
+.gr-live-ring { flex: none; display: grid; place-items: center; width: 88px; height: 88px; color: oklch(var(--tag-l) 0.14 var(--hue)); }
+.gr-live-ring > * { grid-area: 1 / 1; }
+.gr-live-ring > svg:first-child { width: 100%; height: 100%; transform: rotate(-90deg); fill: none; stroke: var(--es-soft-2); stroke-width: 6; }
+.gr-live-ring circle + circle { stroke: var(--ring); stroke-linecap: round; transition: stroke-dasharray 0.9s ease, stroke 0.5s; }
+.gr-live-ring circle.open { stroke-dasharray: 0.1 6.15; } /* no se sap quan s'acaba: només punts */
+.gr-live-ring circle.none { stroke: none; }
+.gr-live-ring > .ico { width: 36px; height: 36px; stroke-width: 1.9; }
+.gr-live-ring > .ico, .gr-live h2 { animation: gr-live-in 0.45s ease-out; }
+@keyframes gr-live-in { from { opacity: 0; } }
+.gr-live-t { flex: 1; min-width: 0; }
+.gr-live-at { display: flex; align-items: baseline; gap: 6px; font-size: 15px; color: var(--text-dim); }
+.gr-live-at b, .gr-live-too b { color: var(--text); }
+.gr-live-at .es-live, .gr-live-too .es-live { width: 10px; height: 10px; }
+.gr-ev-live .gr-live h2 { margin: 3px 0 0; font-size: 30px; line-height: 1.15; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.gr-live-in { margin-top: 3px !important; font-size: 16.5px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.gr-live-in strong { white-space: nowrap; color: var(--text); transition: color 0.5s; }
+.gr-live.soon .gr-live-in strong { color: oklch(var(--tag-l) 0.13 75); }
+.gr-live-then { flex: 0 1 auto; max-width: 34%; padding: 0 0 0 22px; border-left: 1px solid var(--border); font-size: 13.5px; color: var(--text-muted); }
+.gr-live-then b { display: block; margin-top: 2px; font: 700 18px/1.25 "Space Grotesk", sans-serif; color: var(--text-dim); overflow-wrap: anywhere; }
+.gr-live-map { flex: none; display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: oklch(0.68 0.19 290 / 0.2); color: oklch(var(--tag-l) 0.14 290); }
+.gr-live > .gr-live-map { pointer-events: auto; }
+.gr-live-map svg { width: 24px; height: 24px; }
+@media (hover: hover) { .gr-live-map:hover { background: oklch(0.68 0.19 290 / 0.34); } }
+.gr-live-map:focus-visible, .gr-live-too:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.gr-live-too { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 8px 24px; border-top: 1px solid var(--border); font-size: 14.5px; color: var(--text-dim); text-decoration: none; }
+.gr-live-too span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.gr-live-too > svg, .gr-live-all > svg { flex: none; color: var(--text-muted); }
+@media (hover: hover) { .gr-live-too:hover { background: var(--es-soft); } }
+.gr-live-all { position: relative; display: flex; align-items: center; gap: 14px; min-height: 58px; padding: 8px 24px; border-top: 1px solid var(--border); border-radius: 0 0 23px 23px; background: oklch(0.66 0.15 240 / 0.09); transition: background 0.15s; }
+@media (hover: hover) { .gr-live-all:has(> .gr-hit:hover) { background: oklch(0.66 0.15 240 / 0.17); } }
+.gr-live-all > .gr-hit + svg { color: oklch(var(--tag-l) 0.12 240); }
+.gr-live-next { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; } /* si no hi cap tot, «per confirmar» passa a sota */
+.gr-live-next > div { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 18px; font-size: 15.5px; }
+.gr-live-next b { font-weight: 600; }
+.gr-live-next p { display: flex; flex-wrap: wrap; gap: 0 14px; font-weight: 600; white-space: nowrap; }
+.gr-live-all .gr-ev-ask { pointer-events: auto; margin: 0; }
 /* Els que qui mira encara no ha respost: porta a Esdeveniments. */
 .gr-ev-ask { position: relative; pointer-events: auto; display: inline-flex; align-items: center; gap: 7px; min-height: 34px; margin-top: 12px; padding: 0 13px; border-radius: 999px; background: oklch(0.8 0.15 80 / 0.15); color: oklch(var(--tag-l) 0.13 75); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; }
 .gr-ev-ask::after { content: ""; position: absolute; inset: -5px 0; } /* 44 px per tocar */
 @media (hover: hover) { .gr-ev-ask:hover { background: oklch(0.8 0.15 80 / 0.26); } }
 .gr-ev-ask:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.gr-ev-all .gr-ev-ask { margin: 0; }
-.gr-ev-more { padding-left: 6px; font-size: 13.5px; color: var(--text-dim); }
-.gr-ev-list { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-left: auto; padding: 0 18px; border-radius: 999px; background: var(--es-soft-2); color: var(--text); font-size: 14px; font-weight: 600; text-decoration: none; }
 .gr-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .gr-tiles > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 .gr-card {
@@ -8836,8 +8865,24 @@ a.gr-card:hover { color: var(--text); }
   .gr-btn span { display: none; }
   .gr-home { margin-inline: -6px; gap: 18px; }
   .gr-ev { flex-direction: column; align-items: stretch; gap: 12px; padding: 16px 12px 12px; border-radius: 18px; }
-  .gr-ev-live { gap: 18px; padding: 0; }
-  .gr-ev-now { padding: 12px 10px 10px; border-radius: 22px; }
+  .gr-ev-live, .gr-photo-on + .gr-home .gr-ev-live { gap: 0; padding: 0; border-radius: 22px; }
+  .gr-live { gap: 13px; padding: 13px 14px; border-radius: 21px 21px 0 0; }
+  .gr-live-ring { width: 62px; height: 62px; }
+  .gr-live-ring > svg:first-child { stroke-width: 7; }
+  .gr-live-ring > .ico { width: 25px; height: 25px; stroke-width: 2; }
+  .gr-live-at { gap: 4px; font-size: 12.5px; }
+  .gr-live-at .es-live, .gr-live-too .es-live { width: 9px; height: 9px; }
+  .gr-ev-live .gr-live h2 { width: auto; font-size: 19px; }
+  .gr-live-in { font-size: 13.5px; }
+  .gr-live-then { display: none; }
+  .gr-live-map { width: 46px; height: 46px; } .gr-live-map svg { width: 21px; height: 21px; }
+  .gr-live-too { min-height: 44px; padding: 7px 12px 7px 14px; font-size: 13px; }
+  .gr-live-all { gap: 8px; min-height: 54px; padding: 8px 10px 8px 14px; border-radius: 0 0 21px 21px; }
+  .gr-live-next > div { flex-direction: column; gap: 1px; font-size: 12.5px; }
+  .gr-live-next p { gap: 0 10px; }
+  .gr-live-next { gap: 6px 4px; }
+  .gr-live-all .gr-ev-ask { gap: 4px; min-height: 28px; padding: 0 7px; font-size: 11.5px; } .gr-live-all .gr-ev-ask svg { width: 14px; height: 14px; }
+  .gr-live-all .gr-ev-ask::after { inset: -8px 0; }
   .gr-ev-main { padding: 0 4px; }
   .gr-ev-counts { gap: 2px 18px; font-size: 15px; }
   .gr-ev-counts strong { font-size: 26px; }
@@ -8889,11 +8934,15 @@ a.gr-card:hover { color: var(--text); }
 /* ============ Seccions del grup: peces comunes ============ */
 /* Mateix aire que Esdeveniments: títols roses sense caixa al voltant, targetes
    amb la capa suau del seu color (--hue) i, al mòbil, els marges justos. */
-.gs { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
+.gs { position: relative; display: flex; flex-direction: column; gap: 28px; min-width: 0; }
 .gs section { min-width: 0; }
 .gs-head { display: flex; align-items: center; gap: 9px; min-height: 40px; margin: 0 0 10px; padding-left: 4px; }
 .gs-head h2 { margin: 0; min-width: 0; font-size: 13px; font-weight: 800; line-height: 1.25; letter-spacing: 0.07em; text-transform: uppercase; color: oklch(0.85 0.1 330); }
 .gs-head small { font-size: 12px; color: var(--text-muted); }
+/* Quants músics i quants de crew, cadascun amb el seu color. */
+.gs-team h2 { display: flex; flex-wrap: wrap; gap: 2px 16px; text-transform: none; letter-spacing: 0; font-size: 17px; }
+.gs-team h2 span { color: oklch(var(--tag-l) 0.14 var(--hue)); white-space: nowrap; }
+.te-modes.gs-pick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .gs-n {
   flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
   background: linear-gradient(135deg, oklch(0.66 0.25 330), oklch(0.58 0.23 295)); color: oklch(0.99 0.01 330); font-size: 11px; font-weight: 700;
@@ -8921,7 +8970,6 @@ a.gr-card:hover { color: var(--text); }
 
 .gs-empty { display: flex; align-items: center; gap: 10px; padding: 14px; border: 1px dashed oklch(0.72 0.16 var(--hue) / 0.35); border-radius: 14px; font-size: 13.5px; color: var(--text-muted); }
 .gs-empty svg { flex: none; width: 18px; height: 18px; color: oklch(var(--tag-l) 0.14 var(--hue)); }
-.gs-hint { display: inline-flex; align-items: center; gap: 7px; margin: 0 0 10px 4px; padding: 6px 12px; border-radius: 999px; background: oklch(0.72 0.16 var(--hue) / 0.14); color: oklch(var(--tag-l) 0.14 var(--hue)); font-size: 12.5px; font-weight: 600; }
 
 /* Targeta bàsica, amb nom i detall. */
 .gs-card { position: relative; min-width: 0; border-radius: 14px; border: 1px solid oklch(0.72 0.16 var(--hue) / 0.24); background: oklch(0.72 0.16 var(--hue) / 0.09); transition: background 0.15s, border-color 0.15s; }
@@ -8960,7 +9008,7 @@ a.gr-card:hover { color: var(--text); }
 .gs-face.inst img { width: 74%; height: 74%; object-fit: contain; filter: drop-shadow(0 3px 5px rgb(0 0 0 / 0.4)); }
 :root[data-theme="light"] .gs-face.inst img { filter: drop-shadow(0 3px 5px rgb(0 0 0 / 0.4)); } /* la nota blanca es queda blanca: el fons sempre és fosc */
 .gs-person > b { max-width: 100%; display: flex; justify-content: center; align-items: flex-start; gap: 4px; margin-top: 10px; font-size: 13.5px; font-weight: 650; line-height: 1.25; }
-.gs-person > b > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.gs-person > b > span { min-width: 0; overflow-wrap: anywhere; }
 .gs-person > b .verified-badge { flex: none; margin: 2px 0 0; }
 /* El que toca: la icona i el nom i, si són tres coses o més, només les icones de la resta (vegeu Does). */
 .gs-does { width: calc(100% + 12px); margin: 5px -6px 0; font-size: 12px; line-height: 20px; color: var(--text-muted); }
@@ -9009,7 +9057,7 @@ a.gr-card:hover { color: var(--text); }
 .gs-leave { display: flex; justify-content: center; }
 @media (min-width: 1180px) {
   .gs-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); gap: 28px 24px; align-items: start; }
-  .gs-cols > :is(.gs-top, .gs-leave) { grid-column: 1 / -1; }
+  .gs-cols > :is(.gs-top, .gs-team, .gs-leave) { grid-column: 1 / -1; }
   .gs-main, .gs-side { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
   .gs-side .gs-people { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
 }
@@ -9545,7 +9593,7 @@ button.pm-who { width: 100%; padding: 8px 10px; border: 0; border-radius: inheri
 /* El punt de «en directe»: s'està fent ara mateix. */
 .es-live { flex: none; width: 8px; height: 8px; margin: 0 3px 0 2px; border-radius: 50%; background: oklch(0.66 0.22 25); animation: es-live 1.6s ease-in-out infinite; }
 @keyframes es-live { 0%, 100% { opacity: 1; box-shadow: 0 0 0 0 oklch(0.66 0.22 25 / 0.5); } 50% { opacity: 0.45; box-shadow: 0 0 0 5px oklch(0.66 0.22 25 / 0); } }
-@media (prefers-reduced-motion: reduce) { .es-live { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .es-live, .gr-live-ring > .ico, .gr-live h2 { animation: none; } .gr-live * { transition: none !important; } }
 .es-now-t b { display: block; margin-top: 3px; font: 700 19px/1.2 'Space Grotesk', sans-serif; }
 .es-now-t span.in { color: var(--accent-text); font-weight: 600; font-size: 14px; }
 .es-now-t .es-now-from { display: block; margin-top: 2px; font-size: 13.5px; color: var(--text-dim); }
@@ -9978,6 +10026,14 @@ a.lib-print-round { text-decoration: none; }
 .per-yet { color: var(--text-dim); font-weight: 500; }
 .per-note { display: flex; align-items: center; gap: 9px; padding: 9px 12px; border-radius: 14px; background: var(--es-soft); color: var(--text-dim); font-size: 13.5px; text-align: left; }
 .per-note svg { flex: none; width: 17px; height: 17px; color: var(--es-wait); }
+/* Passar-lo a suplent o treure'l del grup: al final, petit i discret. */
+.per-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 6px; }
+.per-foot button { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border: 0; border-radius: 999px; background: var(--es-soft); color: var(--text-dim); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.per-foot button::after { content: ""; position: absolute; inset: -6px 0; }
+.per-foot button svg { width: 14px; height: 14px; }
+.per-foot button.out { color: var(--red); }
+.per-foot button:disabled { opacity: 0.5; }
+@media (hover: hover) { .per-foot button:hover { background: var(--es-soft-2); } }
 .per-groups { display: grid; grid-template-columns: repeat(var(--k), minmax(0, 1fr)); gap: 8px; }
 .per-group { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; gap: 6px; padding: 10px 4px 9px; border: 1px solid transparent; border-radius: 16px; background: var(--es-soft); color: var(--text); font: inherit; font-size: 13px; line-height: 1.2; text-align: center; cursor: pointer; transition: background 0.15s; }
 .per-group:hover { background: var(--es-soft-2); }
@@ -10075,7 +10131,7 @@ button.per-reach { border: 0; padding: 0; cursor: pointer; } button.per-reach:di
   .per-none b { font-size: 120px; }
   .per-top, .per-veil .per-top { inset: 14px 14px auto auto; } .per-top span { display: none; } .per-top .close { order: 5; }
   .per-info { flex: 1; min-width: 0; align-self: safe center; gap: 19px; margin: 0; padding: 26px 34px 26px 4px; text-align: left; }
-  .per-row, .per-nums, .per-groups.mini { justify-content: flex-start; }
+  .per-row, .per-nums, .per-groups.mini, .per-foot { justify-content: flex-start; }
   .per-name { padding-right: 150px; } .per-name h1 { font-size: 46px; } .per-name.long h1 { font-size: 33px; }
   .per-nums { gap: 32px; } .per-nums b { font-size: 31px; } .per-nums .big b { font-size: 72px; } .per-nums div { font-size: 14px; }
   .per-groups { grid-template-columns: repeat(var(--kd), minmax(0, 1fr)); max-width: calc(var(--kd) * 150px); } .per-groups.one { max-width: 340px; }

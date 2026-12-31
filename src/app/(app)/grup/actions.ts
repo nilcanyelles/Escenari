@@ -189,61 +189,69 @@ export async function addBandPersonAction(bandId: string, kind: "member" | "crew
   revalidatePath("/grup");
 }
 
-// Treu una persona del grup (músic o crew) — gestor, o membre amb el permís
-// "Treure gent". També se'n desfà el vincle de compte (band_members) i
-// qualsevol invitació pendent per reclamar el perfil.
-export async function removeBandPersonAction(bandId: string, kind: "member" | "crew", name: string): Promise<{ error?: string }> {
+// Com queda el grup sense algú, com a músic, com a crew o del tot. Si encara hi queda d'una
+// de les dues coses, conserva els permisos (que manen els de músic, si ho era) i el compte.
+type Team = { members?: Person[] | null; crew?: Person[] | null };
+function without(band: Team, name: string, from: "member" | "crew" | "all") {
+  const is = (p: Person) => normalize(p.name) === normalize(name), perms = [...(band.members || []), ...(band.crew || [])].find(is)?.perms;
+  const members = (band.members || []).filter((p) => from === "crew" || !is(p)), crew = (band.crew || []).filter((p) => from === "member" || !is(p));
+  const keep = (list: Person[]) => list.map((p) => (is(p) && perms ? { ...p, perms } : p));
+  return { members: keep(members), crew: keep(crew), stays: [...members, ...crew].some(is) };
+}
+async function unlinkPerson(bandId: string, name: string) {
+  await db().query("delete from band_members where band_id=$1 and lower(member_name)=lower($2)", [bandId, name.trim()]);
+}
+
+// Treu una persona del grup (de músic, de crew o de tot) — gestor, o membre
+// amb el permís "Treure gent". Si ja no hi queda, també se'n desfà el vincle de
+// compte (band_members) i qualsevol invitació pendent per reclamar el perfil.
+export async function removeBandPersonAction(bandId: string, kind: "member" | "crew" | "all", name: string): Promise<{ error?: string }> {
   const access = await requireBandAccess(bandId, "removeMembers");
   const pool = db();
   const band = (await pool.query("select id, workspace_id, members, crew from bands where id=$1", [bandId])).rows[0];
   if (!band) throw new Error("Grup no trobat");
-  if (await isLastAdmin(pool, band, name)) return { error: LAST_ADMIN };
-  const col = kind === "member" ? "members" : "crew";
-  const list = ((kind === "member" ? band.members : band.crew) || []).filter(
-    (p: { name: string }) => normalize(p.name) !== normalize(name)
-  );
-  await pool.query(`update bands set ${col}=$1 where id=$2`, [JSON.stringify(list), bandId]);
-  await pool.query("delete from band_members where band_id=$1 and lower(member_name)=lower($2)", [bandId, name.trim()]);
-  await pool.query("delete from invitations where band_id=$1 and lower(name)=lower($2) and status='pendent'", [bandId, name.trim()]);
-  // Si qui es treu és el gestor mateix: no es torna a afegir sol al
-  // carregar la pàgina (ensureManagerCrew) — segueix veient i gestionant el
-  // grup igualment, per ser del workspace, encara que no hi surti a l'equip.
-  if (normalize(name) === normalize(access.profile.name)) {
-    await pool.query("update bands set manager_hidden=true where id=$1", [bandId]);
+  const { members, crew, stays } = without(band, name, kind);
+  if (!stays && await isLastAdmin(pool, band, name)) return { error: LAST_ADMIN };
+  await pool.query("update bands set members=$1, crew=$2 where id=$3", [JSON.stringify(members), JSON.stringify(crew), bandId]);
+  if (!stays) {
+    await unlinkPerson(bandId, name);
+    await pool.query("delete from invitations where band_id=$1 and lower(name)=lower($2) and status='pendent'", [bandId, name.trim()]);
+    // Si qui es treu és el gestor mateix: no es torna a afegir sol al
+    // carregar la pàgina (ensureManagerCrew) — segueix veient i gestionant el
+    // grup igualment, per ser del workspace, encara que no hi surti a l'equip.
+    if (normalize(name) === normalize(access.profile.name)) {
+      await pool.query("update bands set manager_hidden=true where id=$1", [bandId]);
+    }
   }
   revalidateGroup();
   return {};
 }
 
-// Passa un músic del grup a la llista de suplents de confiança (mai la
-// crew): surt de la formació (i del vincle de compte, si en tenia) i entra
-// als suplents amb els seus instruments i contacte, si no hi era ja.
+// Passa algú del grup a la llista de suplents de confiança: surt del grup (i del
+// vincle de compte, si en tenia) i entra als suplents amb el que toca o el que fa
+// i el seu contacte, si no hi era ja. Si és músic i crew, passa a suplent com a
+// músic i continua a la crew.
 export async function moveMemberToBackupsAction(bandId: string, name: string): Promise<{ backups: BackupPerson[]; error?: string }> {
   await requireBandAccess(bandId, "removeMembers");
   const pool = db();
   const band = (await pool.query("select id, workspace_id, members, crew, backups from bands where id=$1", [bandId])).rows[0];
   if (!band) throw new Error("Grup no trobat");
-  if (await isLastAdmin(pool, band, name)) return { backups: band.backups || [], error: LAST_ADMIN };
-  const members: Person[] = band.members || [];
-  const crew: Person[] = band.crew || [];
-  const inMembers = members.find((p) => normalize(p.name) === normalize(name));
-  const person = inMembers || crew.find((p) => normalize(p.name) === normalize(name));
+  const is = (p: { name: string }) => normalize(p.name) === normalize(name);
+  const inMembers = ((band.members || []) as Person[]).find(is);
+  const person = inMembers || ((band.crew || []) as Person[]).find(is);
   if (!person) throw new Error("Aquesta persona no és del grup");
+  const { members, crew, stays } = without(band, name, inMembers ? "member" : "crew");
+  if (!stays && await isLastAdmin(pool, band, name)) return { backups: band.backups || [], error: LAST_ADMIN };
   const backups: BackupPerson[] = band.backups || [];
-  if (!backups.some((b) => normalize(b.name) === normalize(person.name))) {
+  if (!backups.some(is)) {
     backups.push({
       name: person.name, phone: person.phone || "", email: person.email || "",
       instruments: inMembers ? instrumentsFor(person) : [],
       role: inMembers ? undefined : person.role,
     });
   }
-  const col = inMembers ? "members" : "crew";
-  const nextList = (inMembers ? members : crew).filter((p) => p !== person);
-  await pool.query(
-    `update bands set ${col}=$1, backups=$2 where id=$3`,
-    [JSON.stringify(nextList), JSON.stringify(backups), bandId]
-  );
-  await pool.query("delete from band_members where band_id=$1 and lower(member_name)=lower($2)", [bandId, person.name]);
+  await pool.query("update bands set members=$1, crew=$2, backups=$3 where id=$4", [JSON.stringify(members), JSON.stringify(crew), JSON.stringify(backups), bandId]);
+  if (!stays) await unlinkPerson(bandId, person.name);
   revalidateGroup();
   revalidatePath("/suplents");
   return { backups };

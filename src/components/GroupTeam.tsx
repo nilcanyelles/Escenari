@@ -3,7 +3,7 @@
 import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { Band, BackupPerson, Concert, Formation, MemberPerms, Person } from "@/lib/types";
+import type { Band, BackupPerson, Concert, Formation, MemberPerms } from "@/lib/types";
 import type { BackupRequest, LinkedMember } from "@/lib/group-data";
 import { formatDate } from "@/lib/format";
 import { normalize } from "@/lib/text";
@@ -20,6 +20,7 @@ import { usePersonLayer } from "@/components/PersonLayer";
 import Icon from "@/components/Icon";
 import Sheet from "@/components/Sheet";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import AddButton from "@/components/AddButton";
 import PersonFace from "@/components/PersonFace";
 import VerifiedTick from "@/components/VerifiedTick";
 import InstrumentPicker, { InstrumentIcon } from "@/components/InstrumentPicker";
@@ -30,6 +31,7 @@ import { GsBtn, GsEmpty, GsHead, GsLink } from "@/components/GroupParts";
 type Kind = "member" | "crew" | "backup";
 const HUE = { member: 290, crew: 70, backup: 230, formation: 155, join: 330, request: 20 };
 const hue = (k: keyof typeof HUE) => ({ "--hue": HUE[k] } as React.CSSProperties);
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const ADD: Record<Kind, string> = { member: "Afegeix un músic", crew: "Afegeix algú a la crew", backup: "Afegeix un suplent" };
 const EMPTY = { name: "", instruments: [] as string[], role: "", phone: "", email: "" };
 
@@ -73,8 +75,8 @@ function Does({ list }: { list: { name: string; icon: ReactNode }[] }) {
 
 // Targeta d'una persona: la cara, el nom, què toca i, a sota, com contactar-hi.
 // Tota la targeta es clica; els botons, a part.
-function PersonCard({ name, face, linked, instruments, role, reach, onOpen, openLabel, children }: {
-  name: string; face: ReactNode; linked?: boolean; instruments: string[]; role?: string; reach?: { phone?: string; whatsapp?: string; instagram?: string };
+function PersonCard({ name, tint, face, linked, instruments, role, reach, onOpen, openLabel, children }: {
+  name: string; tint?: keyof typeof HUE; face: ReactNode; linked?: boolean; instruments: string[]; role?: string; reach?: { phone?: string; whatsapp?: string; instagram?: string };
   onOpen: () => void; openLabel: string; children?: ReactNode;
 }) {
   const does = [
@@ -84,7 +86,7 @@ function PersonCard({ name, face, linked, instruments, role, reach, onOpen, open
   const all = does.map((x) => x.name).join(" · ");
   const wa = waNumber(reach?.whatsapp || reach?.phone), ig = reach?.instagram && socialLink("instagram", reach.instagram);
   return (
-    <div className="gs-person">
+    <div className="gs-person" style={tint && hue(tint)}>
       <button type="button" className="gr-hit" aria-label={`${openLabel} (${all})`} title={all} onClick={onOpen} />
       {face}
       <b><span>{name}</span>{linked && <VerifiedTick size={12} />}</b>
@@ -103,8 +105,8 @@ function PersonCard({ name, face, linked, instruments, role, reach, onOpen, open
 
 export type JoinCode = { code: string; copied: boolean; busy: boolean; copy: () => void; generate: () => void; whatsapp: () => void };
 
-// Pestanya Equip: músics, crew, suplents i formacions, el codi per convidar
-// gent i, a dalt de tot, les cerques de suplent que esperen resposta.
+// Pestanya Equip: tots els membres en un sol bloc (primer els músics i després la
+// crew), els suplents i les formacions, el codi per convidar gent i, a dalt de tot, les cerques de suplent que esperen resposta.
 export default function GroupTeam({ band, photosByName, igByName, linkedMembers, formations: allFormations, openRequests, concerts, mostDone, can, isAdminLike, join, findSubs, onLeave }: {
   band: Band;
   photosByName: Record<string, string>;
@@ -148,11 +150,12 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
 
   // Afegir algú: el que s'ha escrit es conserva si la finestra es tanca sense
   // voler, fins que es desa.
-  const [adding, setAdding] = useState<Kind | null>(null);
+  const [adding, setAdding] = useState<Kind | "pick" | null>(null);
+  const addSlot = useRef<HTMLSpanElement>(null);
   const [form, setForm] = useState(EMPTY);
   const [formBusy, setFormBusy] = useState(false);
   async function add() {
-    if (!adding || !form.name.trim()) return;
+    if (!adding || adding === "pick" || !form.name.trim()) return;
     setFormBusy(true);
     try {
       let ok = true;
@@ -167,9 +170,11 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
   }
   const roles = splitInstruments(form.role);
 
-  // «Edita»: en tocar algú surt què fer-ne (treure'l o passar-lo a suplent).
+  // Els suplents: amb el llapis, en tocar-ne un es treu de la llista.
   const [editing, setEditing] = useState(false);
-  const [target, setTarget] = useState<{ name: string; kind: Kind; i: number; remove?: boolean } | null>(null);
+  const [target, setTarget] = useState<{ name: string; i: number } | null>(null);
+  // Treure algú del grup, des del final de la seva fitxa; si és músic i crew, primer es tria de què.
+  const [leaving, setLeaving] = useState<{ name: string; from: "member" | "crew" | "all" | "pick" } | null>(null);
   const [busy, setBusy] = useState(false);
   async function run(work: () => Promise<unknown>) {
     setBusy(true);
@@ -184,11 +189,8 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
   }
   // L'únic admin del grup no es pot treure: el servidor diu per què.
   const orStop = <T extends { error?: string }>(r: T): T => { if (r.error) throw new Error(r.error); return r; };
-  const removeTarget = (t: { name: string; kind: Kind; i: number }) =>
-    run(async () => {
-      if (t.kind === "backup") await persistBackups(backups.filter((_, j) => j !== t.i));
-      else orStop(await removeBandPersonAction(band.id, t.kind, t.name));
-    });
+  const closing = (work: () => Promise<unknown>) => run(async () => { await work(); setLeaving(null); person.close(); });
+  const toBackups = (name: string) => closing(async () => { setBackups(cleanBackups(orStop(await moveMemberToBackupsAction(band.id, name)).backups)); });
 
   // Convidar algú (per correu) a reclamar un perfil creat a mà.
   const [invite, setInvite] = useState<{ name: string; email: string; done?: string; error?: string } | null>(null);
@@ -214,36 +216,45 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
   }
   const [newCode, setNewCode] = useState(false);
 
+  // Tots els membres, primer els músics i després la crew; qui és a tots dos llocs, un sol cop.
+  const same = (a: string, b: string) => normalize(a) === normalize(b);
+  const team = [
+    ...band.members.map((m) => { const c = band.crew.find((x) => same(x.name, m.name)); return { name: m.name, member: true, crew: !!c, p: m, instruments: instrumentsFor(m), role: c ? c.role || "Crew" : instrumentsFor(m).length ? "" : "Músic", phone: m.phone || c?.phone, whatsapp: m.whatsapp || c?.whatsapp, email: m.email || c?.email }; }),
+    ...band.crew.filter((c) => !band.members.some((m) => same(m.name, c.name))).map((c) => ({ name: c.name, member: false, crew: true, p: c, instruments: [] as string[], role: c.role || "Crew", phone: c.phone, whatsapp: c.whatsapp, email: c.email })),
+  ];
+
   // La fitxa de cadascú s'obre a sobre de la llista; el que ja se'n sap surt a l'instant.
-  const person = usePersonLayer(band.id);
+  // Al final, passar-lo a suplent o treure'l, només qui ho pot fer i si és del grup.
+  const opened = useRef("");
+  const person = usePersonLayer(band.id, undefined, undefined, (card) => {
+    const who = can.removeMembers && team.find((t) => normalize(t.name) === normalize(opened.current || card.name));
+    return who && (<>
+      <button type="button" disabled={busy} onClick={() => toBackups(who.name)} data-help="grup-membre-suplent"><Icon name="swap" />{busy && !leaving ? "Un moment…" : "Passa a suplent de confiança"}</button>
+      <button type="button" className="out" disabled={busy} onClick={() => setLeaving({ name: who.name, from: who.member && who.crew ? "pick" : "all" })} data-help="grup-membre-treu"><Icon name="trash" />Elimina del grup</button>
+    </>);
+  });
   const hint = (name: string, instruments: string[], crew: string[] = [], isLinked = false) => ({
     name, linked: isLinked, photo: photosByName[normalize(name)] || "",
     does: [...instruments.map((x) => ({ name: x, crew: false })), ...crew.map((x) => ({ name: x, crew: true }))],
   });
 
-  const memberEmails = band.members.map((m) => m.email).filter(Boolean) as string[];
-  const canEditKind = (k: Kind) => (k === "backup" ? isAdminLike : can.removeMembers);
-  const editBtn = (k: Kind, n: number) => canEditKind(k) && n > 0 && (
-    <GsBtn icon={editing ? "check" : "pencil"} label={editing ? "Fet" : "Edita la llista"} data-help="grup-membres-edita" on={editing} onClick={() => setEditing(!editing)} />
-  );
-  const card = (k: Kind, p: { name: string; phone?: string; whatsapp?: string }, i: number, instruments: string[], role?: string) => {
-    const edit = editing && canEditKind(k), isLinked = k !== "backup" && linked.has(p.name);
+  const card = (p: { name: string; phone?: string; whatsapp?: string; email?: string; instruments: string[]; role?: string; member?: boolean }, i: number, spare = false) => {
+    const edit = spare && editing, isLinked = !spare && linked.has(p.name), plays = mostDone(p.name, p.instruments), runs = p.role ? mostDone(p.name, splitInstruments(p.role)) : [];
     return (
       <PersonCard
-        key={k + p.name + i} name={p.name} face={face(p.name, mostDone(p.name, instruments)[0], k !== "backup")} linked={isLinked} instruments={mostDone(p.name, instruments)} role={role && mostDone(p.name, splitInstruments(role)).join(", ")}
-        reach={edit ? undefined : { phone: p.phone, whatsapp: p.whatsapp, instagram: igByName[normalize(p.name)] }} openLabel={edit ? `Edita ${p.name}` : `Obre el perfil de ${p.name}`}
-        onOpen={() => (edit ? setTarget({ name: p.name, kind: k, i, remove: k === "backup" }) : person.open(hint(p.name, mostDone(p.name, instruments), role ? mostDone(p.name, splitInstruments(role)) : [], isLinked)))}
+        key={p.name + i} name={p.name} tint={spare || p.member ? undefined : "crew"} face={face(p.name, plays[0], !spare)} linked={isLinked} instruments={plays} role={runs.join(", ")}
+        reach={edit ? undefined : { phone: p.phone, whatsapp: p.whatsapp, instagram: igByName[normalize(p.name)] }} openLabel={edit ? `Elimina ${p.name}` : `Obre el perfil de ${p.name}`}
+        onOpen={() => { if (edit) return setTarget({ name: p.name, i }); opened.current = p.name; person.open(hint(p.name, plays, runs, isLinked)); }}
       >
         {edit
-          ? <button type="button" className="gs-corner out" title="Elimina" aria-label={`Elimina ${p.name}`} onClick={() => setTarget({ name: p.name, kind: k, i, remove: true })}><Icon name="trash" /></button>
-          : k !== "backup" && !isLinked && isAdminLike && (
+          ? <button type="button" className="gs-corner out" title="Elimina" aria-label={`Elimina ${p.name}`} onClick={() => setTarget({ name: p.name, i })}><Icon name="trash" /></button>
+          : !spare && !isLinked && isAdminLike && (
             <button type="button" className="gs-corner" title="Convida a reclamar aquest perfil" aria-label={`Convida ${p.name} a reclamar aquest perfil`}
-              onClick={() => setInvite({ name: p.name, email: (p as Person).email || "" })}><Icon name="link" /></button>
+              onClick={() => setInvite({ name: p.name, email: p.email || "" })}><Icon name="link" /></button>
           )}
       </PersonCard>
     );
   };
-  const editHint = <div className="gs-hint"><Icon name="hand" />Toca algú per treure&apos;l o passar-lo a suplents</div>;
 
   return (
     <div className="gs gs-cols">
@@ -268,7 +279,7 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
                   {r.applications.length === 0 && <small className="gs-wait"><Icon name="clock" />Encara no s&apos;hi ha apuntat ningú</small>}
                   {r.applications.map((a) => (
                     <div key={a.clerkUserId} className="gs-app">
-                      <button type="button" className="gr-hit" aria-label={`Obre el perfil de ${a.name}`} onClick={() => person.open(hint(a.name, a.instruments, [], true), () => openApplicantCardAction(r.id, a.clerkUserId))} />
+                      <button type="button" className="gr-hit" aria-label={`Obre el perfil de ${a.name}`} onClick={() => { opened.current = a.name; person.open(hint(a.name, a.instruments, [], true), () => openApplicantCardAction(r.id, a.clerkUserId)); }} />
                       {face(a.name, a.instruments[0], false)}
                       <div className="gs-t">
                         <b><span>{a.name}</span><VerifiedTick size={12} /></b>
@@ -289,21 +300,22 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
         </section>
       )}
 
-      <div className="gs-main">
-        <section style={{ ...hue("member"), order: 1 }}>
-          <GsHead title="Músics" n={band.members.length}>
-            {memberEmails.length > 0 && (
-              <GsLink icon="mail" label={`Correu a tots els músics (${memberEmails.length})`} href={`mailto:?bcc=${encodeURIComponent(memberEmails.join(","))}&subject=${encodeURIComponent(band.name)}`} />
-            )}
-            {editBtn("member", band.members.length)}
-            {can.members && <GsBtn icon="plus" label="Afegeix un músic" text="Músic" look="main" data-help="grup-membre-afegeix" onClick={() => setAdding("member")} />}
-          </GsHead>
-          {editing && can.removeMembers && editHint}
-          {band.members.length
-            ? <div className="gs-people">{band.members.map((m, i) => { const ins = instrumentsFor(m); return card("member", m, i, ins, ins.length ? undefined : "Músic"); })}</div>
-            : <GsEmpty icon="users">Encara no hi ha cap músic</GsEmpty>}
-        </section>
+      <section className="gs-team" style={hue("member")}>
+        <div className="gs-head">
+          <h2>
+            {!team.length && "Equip"}
+            {band.members.length > 0 && <span style={hue("member")}>{count(band.members.length, "músic", "músics")}</span>}
+            {band.crew.length > 0 && <span style={hue("crew")}>{band.crew.length} crew</span>}
+          </h2>
+          {can.members && <span ref={addSlot} className="ev-new-slot gs-add-slot" />}
+        </div>
+        {team.length
+          ? <div className="gs-people" data-help="grup-persona">{team.map((t, i) => card(t, i))}</div>
+          : <GsEmpty icon="users">Encara no hi ha ningú</GsEmpty>}
+      </section>
+      {can.members && <AddButton slotRef={addSlot} word="Afegir membre" wordWidth={108} label="Afegir membre" help="grup-membre-afegeix" onClick={() => setAdding("pick")} />}
 
+      <div className="gs-main">
         <section style={{ ...hue("formation"), order: 4 }}>
           <GsHead title="Formacions" n={formations.length}>
             {can.members && <GsBtn icon="plus" label="Nova formació" look="tint" data-help="grup-formacio-nova" onClick={() => setFormation({ f: null })} />}
@@ -329,23 +341,13 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
       </div>
 
       <div className="gs-side">
-        <section style={{ ...hue("crew"), order: 2 }}>
-          <GsHead title="Crew" n={band.crew.length}>
-            {editBtn("crew", band.crew.length)}
-            {can.members && <GsBtn icon="plus" label="Afegeix algú a la crew" look="tint" data-help="grup-crew-afegeix" onClick={() => setAdding("crew")} />}
-          </GsHead>
-          {band.crew.length
-            ? <div className="gs-people">{band.crew.map((m, i) => card("crew", m, i, [], m.role || "Crew"))}</div>
-            : <GsEmpty icon="headphones">Encara no hi ha ningú de so, llums…</GsEmpty>}
-        </section>
-
         <section style={{ ...hue("backup"), order: 3 }}>
           <GsHead title="Suplents de confiança" n={backups.length} busy={saving}>
-            {editBtn("backup", backups.length)}
+            {isAdminLike && backups.length > 0 && <GsBtn icon={editing ? "check" : "pencil"} label={editing ? "Fet" : "Edita els suplents"} on={editing} onClick={() => setEditing(!editing)} />}
             {isAdminLike && <GsBtn icon="plus" label="Afegeix un suplent" look="tint" data-help="grup-suplent-afegeix" onClick={() => setAdding("backup")} />}
           </GsHead>
           {backups.length
-            ? <div className="gs-people">{backups.map((b, i) => card("backup", b, i, b.instruments, b.role))}</div>
+            ? <div className="gs-people">{backups.map((b, i) => card(b, i, true))}</div>
             : <GsEmpty icon="userplus">Els primers de la llista quan algú falla en un bolo</GsEmpty>}
           {findSubs && <Link href={findSubs} className="access-chip gs-find" data-help="grup-suplents-busca"><Icon name="search" size={15} />Busca suplents</Link>}
         </section>
@@ -379,7 +381,16 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
         <div className="gs-leave"><GsBtn icon="exit" label="Surt del grup" text="Surt del grup" look="danger" data-help="grup-surt" onClick={onLeave} /></div>
       )}
 
-      {adding && (
+      {adding === "pick" && (
+        <Sheet alone title="Afegir membre" onClose={() => setAdding(null)}>
+          <div className="te-modes gs-pick">
+            {([["member", "music", "Músic", "grup-membre-music"], ["crew", "headphones", "Crew", "grup-membre-crew"]] as const).map(([k, icon, label, help]) => (
+              <button key={k} type="button" className="te-mode ne-kind" style={{ "--k": `oklch(var(--tag-l) 0.15 ${HUE[k]})`, "--k-soft": `oklch(0.7 0.15 ${HUE[k]} / 0.16)` } as React.CSSProperties} data-help={help} onClick={() => setAdding(k)}><Icon name={icon} />{label}</button>
+            ))}
+          </div>
+        </Sheet>
+      )}
+      {adding && adding !== "pick" && (
         <Sheet alone title={ADD[adding]} onClose={() => { if (!formBusy) setAdding(null); }}>
           <div className="gs-form">
             <input className="field-input" placeholder="Nom" aria-label="Nom" autoComplete="off" data-help="grup-persona-nom" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
@@ -394,24 +405,27 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
         </Sheet>
       )}
 
-      {target && !target.remove && (
-        <Sheet alone title={target.name} onClose={() => { if (!busy) setTarget(null); }}>
+      {target && (
+        <ConfirmDialog
+          title="Treure de suplents?" message={<><strong>{target.name}</strong> deixarà de ser a la llista de suplents.</>} confirmLabel="Treu" busy={busy}
+          onCancel={() => setTarget(null)} onConfirm={() => run(() => persistBackups(backups.filter((_, j) => j !== target.i)))}
+        />
+      )}
+      {leaving?.from === "pick" && (
+        <Sheet alone title="De què es treu?" sub={leaving.name} onClose={() => setLeaving(null)}>
           <div className="gs-choices">
-            <button type="button" style={hue("backup")} disabled={busy} onClick={() => run(async () => { setBackups(cleanBackups(orStop(await moveMemberToBackupsAction(band.id, target.name)).backups)); })}>
-              <span className="gr-ic"><Icon name="users" /></span>{busy ? "Un moment…" : "Passa a suplent de confiança"}
-            </button>
-            <button type="button" style={hue("request")} disabled={busy} onClick={() => setTarget({ ...target, remove: true })}>
-              <span className="gr-ic"><Icon name="trash" /></span>Elimina del grup
-            </button>
+            {([["member", "music", "De músic"], ["crew", "headphones", "De crew"], ["all", "trash", "De tot"]] as const).map(([from, icon, label]) => (
+              <button key={from} type="button" style={hue(from === "all" ? "request" : from)} onClick={() => setLeaving({ ...leaving, from })}><span className="gr-ic"><Icon name={icon} /></span>{label}</button>
+            ))}
           </div>
         </Sheet>
       )}
-      {target?.remove && (
+      {leaving && leaving.from !== "pick" && (
         <ConfirmDialog
-          title={target.kind === "backup" ? "Treure de suplents?" : "Eliminar del grup?"}
-          message={target.kind === "backup" ? <><strong>{target.name}</strong> deixarà de ser a la llista de suplents.</> : <><strong>{target.name}</strong> deixarà de veure el grup.</>}
-          confirmLabel={target.kind === "backup" ? "Treu" : "Elimina"} busy={busy}
-          onCancel={() => setTarget(null)} onConfirm={() => removeTarget(target)}
+          title={leaving.from === "all" ? "Eliminar del grup?" : leaving.from === "member" ? "Treure de músic?" : "Treure de crew?"}
+          message={<><strong>{leaving.name}</strong> {leaving.from === "all" ? "deixarà de veure el grup." : leaving.from === "member" ? "continuarà al grup, només com a crew." : "continuarà al grup, només com a músic."}</>}
+          confirmLabel={leaving.from === "all" ? "Elimina" : "Treu"} busy={busy}
+          onCancel={() => setLeaving(null)} onConfirm={() => closing(async () => { orStop(await removeBandPersonAction(band.id, leaving.from as "member" | "crew" | "all", leaving.name)); })}
         />
       )}
       {newCode && (

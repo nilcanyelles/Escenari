@@ -21,8 +21,8 @@ const hinted = (h: CardHint): PersonCardData => ({
 });
 
 type Opens = (who: { name: string } | { token: string }) => Promise<PersonCardData>;
-/** «bandId»: el grup des d'on s'obre, si n'hi ha. «opens»: com es demana la fitxa. «param»: a l'adreça, si a la mateixa pantalla n'hi pot haver dues. */
-export function usePersonLayer(bandId = "", opens: Opens = (who) => openPersonCardAction(bandId, who), param = "perfil") {
+/** «bandId»: el grup des d'on s'obre, si n'hi ha. «opens»: com es demana la fitxa. «param»: a l'adreça, si a la mateixa pantalla n'hi pot haver dues. «foot»: què s'hi pot fer, al final de la fitxa. */
+export function usePersonLayer(bandId = "", opens: Opens = (who) => openPersonCardAction(bandId, who), param = "perfil", foot?: (card: PersonCardData) => React.ReactNode) {
   const address = (token: string) => {
     const q = new URLSearchParams(window.location.search);
     if (token) q.set(param, token); else q.delete(param);
@@ -78,12 +78,12 @@ export function usePersonLayer(bandId = "", opens: Opens = (who) => openPersonCa
 
   const layer = shown && createPortal(
     <Veil onClose={close}>
-      <PersonCard card={shown.card} loading={shown.loading} here={bandId || undefined} onClose={close}
+      <PersonCard card={shown.card} loading={shown.loading} here={bandId || undefined} foot={foot?.(shown.card)} onClose={close}
         onChanged={() => { const token = shown.card.token; if (token) load(() => opens({ token }), true); }} />
     </Veil>,
     document.body
   );
-  return { open, layer };
+  return { open, close, layer };
 }
 
 function Veil({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {

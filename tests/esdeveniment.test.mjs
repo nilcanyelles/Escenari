@@ -224,18 +224,17 @@ test("el motiu de qui té el dia marcat com a no disponible", async () => {
     "Marcat com a no disponible: viatge", "Marcat com a no disponible: casament a Olot", "Marcat com a no disponible: MRI", "Marcat com a no disponible", "Marcat com a no disponible: a fora"]);
 });
 
-test("a dalt, la fase que s'està fent i quant falta per a la següent o, a l'última, per acabar", () => {
-  const day = (end = "") => liveGig(concert({ exactTime: "23:30", routeSheet: { schedule: [{ phase: "Prova de so", start: "19:00", end: "20:00" }, { phase: "Concert", start: "23:30" }, { phase: "Recollida", start: "01:30", end }] } }), null, "");
-  const say = (d, list = day("02:00")) => { const c = comingUp(list, new Date(d).getTime()); return c && [c.now, comingLine(c)]; };
-  assert.deepEqual(say("2031-05-10T18:30:00"), ["", "D'aquí a 30 min, a les 19:00"], "abans de començar, la primera");
-  assert.deepEqual(say("2031-05-10T19:15:00"), ["Prova de so", "D'aquí a 4 h 15 min, concert"]);
-  assert.deepEqual(say("2031-05-10T21:00:00"), ["", "D'aquí a 2 h 30 min, a les 23:30"], "entre dues fases, la que ve");
-  assert.deepEqual(say("2031-05-11T00:44:00"), ["Concert", "D'aquí a 46 min, recollida"]);
-  assert.deepEqual(say("2031-05-11T01:45:00"), ["Recollida", "D'aquí a 15 min, fi de l'esdeveniment"]);
+test("a dalt, la fase que s'està fent i quant li queda; entre dues, la que ve", () => {
+  const day = (end = "") => liveGig(concert({ exactTime: "23:30", routeSheet: { schedule: [{ phase: "Prova de so", start: "19:00", end: "20:00" }, { phase: "Concert", start: "23:30" }, { phase: "DJ Prova", start: "01:30", end }] } }), null, "");
+  const say = (d, list = day("02:00")) => { const c = comingUp(list, new Date(d).getTime()); return c && [c.phase.name, c.on, comingLine(c)]; };
+  assert.deepEqual(say("2031-05-10T18:30:00"), ["Prova de so", false, "Falten 30 min per començar"], "abans de començar, la primera");
+  assert.deepEqual(say("2031-05-10T19:15:00"), ["Prova de so", true, "Queden 45 min per acabar"]);
+  assert.deepEqual(say("2031-05-10T21:00:00"), ["Concert", false, "Falten 2 h 30 min per començar"], "entre dues fases, la que ve");
+  assert.deepEqual(say("2031-05-11T00:44:00"), ["Concert", true, "D'aquí a 46 min, DJ Prova"], "no se sap quan s'acaba, però sí què ve després");
+  assert.deepEqual(say("2031-05-11T01:45:00"), ["DJ Prova", true, "Queden 15 min per acabar"]);
   assert.equal(say("2031-05-11T02:10:00"), null, "ja s'ha acabat");
-  assert.deepEqual(say("2031-05-11T01:45:00", day()), ["Recollida", ""], "si no se sap quan s'acaba, no s'inventa");
+  assert.deepEqual(say("2031-05-11T01:45:00", day()), ["DJ Prova", true, "Fa 15 min que ha començat"], "si no se sap quan s'acaba, no s'inventa");
   assert.equal(say("2031-05-09T12:00:00"), null);
-  assert.equal(comingLine({ now: "Concert", next: "DJ Prova", time: "02:00", left: 600000 }), "D'aquí a 10 min, DJ Prova");
 });
 
 test("des d'un bolo, una formació es canvia sencera o només per a aquell bolo, i ningú no perd la plaça", async () => {

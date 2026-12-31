@@ -1,15 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type CSSProperties } from "react";
 import Link from "next/link";
 import { dayPending, normalizeRouteSheet, type RouteSheetDefaults } from "@/lib/route-sheet";
 import { useRouter } from "next/navigation";
 import Icon from "@/components/Icon";
-import NowCard, { useNow } from "@/components/event/NowCard";
+import { LiveDot, useNow } from "@/components/event/NowCard";
 import { openEvent } from "@/lib/event-preview";
-import { KIND_COUNT, KINDS, eventHead, eventPlaces, eventTitle, kindOfEvent, townOf, waitingFor } from "@/lib/event-screen";
+import { KIND_COUNT, KINDS, comingLine, comingParts, comingUp, eventHead, eventPlaces, eventTitle, kindOfEvent, placeOfPhase, townOf, waitingFor, type EventPlace } from "@/lib/event-screen";
 import { MONTH_ABBR, MONTH_FULL, WEEKDAY_FULL, addDays, daysBetween, isConcertOver } from "@/lib/format";
-import { liveGig, pickLive, type LiveTrips } from "@/lib/now-playing";
+import { liveGig, pickLive, type LiveGig, type LiveTrips } from "@/lib/now-playing";
+import { phaseLook } from "@/lib/phase-look";
 import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
 import { normalize } from "@/lib/text";
 import type { Band, Concert, Formation } from "@/lib/types";
@@ -51,31 +52,40 @@ export default function GroupEvents({ concerts, trips, me, navApp, today, base, 
   const wait = waitingFor(concerts, band, member, formations);
   const ask = wait.length > 0 && <Link href={`${list}?dia=${wait[0].date}`} className="gr-ev-ask" aria-label={wait.length === 1 ? "Tens 1 esdeveniment per confirmar" : `Tens ${wait.length} esdeveniments per confirmar`}><Icon name="clock" size={16} />{wait.length} per confirmar</Link>;
 
+  const live = on ? [on.gig.c, ...on.others.map((o) => o.c)] : [];
+  const active = concerts.filter((c) => c.status !== "cancel·lat");
+  const coming = active.filter((c) => !isConcertOver(c.date, c.time) && !live.includes(c)).sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+  const counts = COUNTED.map((k) => [k, coming.filter((c) => kindOfEvent(c) === k).length] as const).filter(([, n]) => n > 0);
+  const root = useSmoothSwap(on ? "ara" : "propers", now !== null);
+  const go = (c: Concert) => (e: React.MouseEvent) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); openEvent(router, `${list}/${c.id}`, c); };
+
   if (on) {
-    const { c, live } = on.gig, { town, title } = eventHead(c);
+    const { c } = on.gig;
     return (
-      <section className="gr-ev gr-ev-live" aria-label="Ara toca">
-        <div className="gr-ev-now">
-          <Link href={`${list}/${c.id}`} className="gr-hit" aria-label={`Obre l'esdeveniment: ${title || town}`} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); openEvent(router, `${list}/${c.id}`, c); }} />
-          <p className="gr-ev-gig"><b>Ara toca</b><span>{[town, title].filter(Boolean).join(" · ")}</span><Icon name="next" size={18} /></p>
-          <NowCard gig={live} places={eventPlaces(c.routeSheet ? c : { ...c, routeSheet: normalizeRouteSheet(null, c, sheet) as typeof c.routeSheet }, navApp)} navApp={navApp} now={now} />
-        </div>
-        <div className="gr-ev-all">
-          {ask}
-          {on.others > 0 && <span className="gr-ev-more">{on.others === 1 ? "Hi ha un altre esdeveniment en curs" : `Hi ha ${on.others} esdeveniments més en curs`}</span>}
-          <Link href={list} className="gr-ev-list"><Icon name="list" size={16} />Veure tots els esdeveniments</Link>
+      <section ref={root} className="gr-ev gr-ev-live" aria-label="Ara">
+        <LiveNow gig={on.gig} now={now!} navApp={navApp} href={`${list}/${c.id}`} onOpen={go(c)}
+          places={eventPlaces(c.routeSheet ? c : { ...c, routeSheet: normalizeRouteSheet(null, c, sheet) as typeof c.routeSheet }, navApp)} />
+        {on.others.map((o) => <Link key={o.c.id} href={`${list}/${o.c.id}`} className="gr-live-too" onClick={go(o.c)}><LiveDot /><span>També en curs: <b>{eventTitle(o.c).title}</b></span><Icon name="next" size={18} /></Link>)}
+        <div className="gr-live-all">
+          <Link href={list} className="gr-hit" aria-label="Obre Esdeveniments" data-help="grup-esdeveniments" />
+          <Icon name="calendar" size={20} />
+          <div className="gr-live-next">
+            <div>
+              <b>{coming.length ? "Propers esdeveniments" : "Tots els esdeveniments"}</b>
+              {coming.length > 0 && <p>{counts.map(([k, n]) => <span key={k} style={{ color: KINDS[k].color }}>{n} {KIND_COUNT[k][n === 1 ? 0 : 1]}</span>)}</p>}
+            </div>
+            {ask}
+          </div>
+          <Icon name="next" size={18} />
         </div>
       </section>
     );
   }
 
-  const active = concerts.filter((c) => c.status !== "cancel·lat");
-  const coming = active.filter((c) => !isConcertOver(c.date, c.time)).sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
-  const counts = COUNTED.map((k) => [k, coming.filter((c) => kindOfEvent(c) === k).length] as const).filter(([, n]) => n > 0);
   const next = coming.slice(0, 3), days: Record<string, Concert[]> = {};
   active.forEach((c) => (days[c.date] ||= []).push(c));
   return (
-    <section className="gr-ev" aria-label="Propers esdeveniments">
+    <section ref={root} className="gr-ev" aria-label="Propers esdeveniments">
       <Link href={list} className="gr-hit" aria-label={next.length ? "Obre Esdeveniments" : "No hi ha esdeveniments propers. Obre Esdeveniments"} data-help="grup-esdeveniments" />
       <div className="gr-ev-main">
         <div className="gr-ev-title"><span className="gr-ic"><Icon name="calendar" size={24} /></span><h2>Propers esdeveniments</h2></div>
@@ -88,6 +98,44 @@ export default function GroupEvents({ concerts, trips, me, navApp, today, base, 
       </div>
       <FiveWeeks today={today} days={days} href={list} />
     </section>
+  );
+}
+
+// Quan comença o s'acaba «Ara», la targeta creix o s'encongeix a poc a poc i la resta de l'Inici no
+// fa cap salt. La primera vegada, no: surt directament com ha de ser.
+function useSmoothSwap(what: string, ready: boolean) {
+  const ref = useRef<HTMLElement>(null), was = useRef({ what: "", height: 0 });
+  useIsomorphicLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !ready) return;
+    const height = el.offsetHeight, before = was.current;
+    was.current = { what, height };
+    if (!before.what || before.what === what || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    el.animate([{ height: before.height + "px", overflow: "hidden" }, { height: height + "px", overflow: "hidden" }], { duration: 420, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+    for (const child of el.children) child.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: "ease-out" });
+  });
+  return ref;
+}
+
+// «Ara»: la rodona amb l'anell que s'omple, la fase i el que li queda, i el botó del mapa. A l'ordinador, també la que ve.
+function LiveNow({ gig: { c: event, live }, now, places, navApp, href, onOpen }: { gig: { c: Concert; live: LiveGig | null }; now: number; places: EventPlace[]; navApp?: string; href: string; onOpen: (e: React.MouseEvent) => void }) {
+  const c = comingUp(live, now)!, { phase, then } = c, { icon, hue } = phaseLook(phase.name), { town, title } = eventHead(event);
+  const [before, time, after] = comingParts(c), place = placeOfPhase(phase, places, navApp), to = `Anar-hi: ${place?.name}`, open = !c.left;
+  return (
+    <div className={"gr-live" + (c.soon ? " soon" : "")} style={{ "--hue": hue } as CSSProperties}>
+      <Link href={href} className="gr-hit" aria-label={`Ara, ${[town, title].filter(Boolean).join(", ")}: ${phase.name}. ${comingLine(c)}. Obre l'esdeveniment`} onClick={onOpen} />
+      <span className="gr-live-ring" aria-hidden="true">
+        <svg viewBox="0 0 88 88"><circle cx="44" cy="44" r="40" /><circle cx="44" cy="44" r="40" pathLength="100" className={open ? "open" : c.pct < 0.5 ? "none" : undefined} style={open ? undefined : { strokeDasharray: `${c.pct.toFixed(1)} 100` }} /></svg>
+        <Icon key={icon} name={icon} />
+      </span>
+      <div className="gr-live-t" aria-hidden="true">
+        <p className="gr-live-at"><LiveDot /><span><b>Ara</b> · {town}</span></p>
+        <h2 key={phase.name + c.on}>{phase.name}</h2>
+        <p className="gr-live-in">{before} {time && <strong>{time}</strong>} {after}</p>
+      </div>
+      {then && <p className="gr-live-then" aria-hidden="true">Després<b>{then.name}</b>{then.time}</p>}
+      {place?.href && <a className="gr-live-map" href={place.href} target="_blank" rel="noreferrer" aria-label={to} title={to}><Icon name="pin" /></a>}
+    </div>
   );
 }
 

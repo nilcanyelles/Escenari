@@ -40,8 +40,8 @@ function Figures({ list }: { list: [number | string | null, string, boolean?][] 
   return some.length ? <div className="per-nums">{some.map(([n, label, big]) => <div key={label} className={big ? "big" : undefined}><b>{n}</b>{label}</div>)}</div> : null;
 }
 
-/** «here»: el grup des d'on s'obre, que surt ressaltat. «onClose»: si es pot tancar. «loading»: encara n'arriba la resta. */
-export default function PersonCard({ card: c, here, loading, onClose, onChanged }: { card: PersonCardData; here?: string; loading?: boolean; onClose?: () => void; onChanged: () => void }) {
+/** «here»: el grup des d'on s'obre, que surt ressaltat. «onClose»: si es pot tancar. «loading»: encara n'arriba la resta. «foot»: què s'hi pot fer, al final de tot. */
+export default function PersonCard({ card: c, here, foot, loading, onClose, onChanged }: { card: PersonCardData; here?: string; foot?: React.ReactNode; loading?: boolean; onClose?: () => void; onChanged: () => void }) {
   const router = useRouter();
   const [groupId, setGroupId] = useState(""), [sheet, setSheet] = useState<"" | "bio" | "edit" | "share">("");
   // Al teu perfil, els grups que tens amagats només surten a l'edició.
@@ -178,6 +178,7 @@ export default function PersonCard({ card: c, here, loading, onClose, onChanged 
           </div>
         )}
         {c.bio && !group && <button type="button" className="per-bio" disabled={!long} aria-label={long ? "Llegeix la bio sencera" : undefined} onClick={() => setSheet("bio")}><span ref={bio}>{c.bio}</span></button>}
+        {foot && !group && <div className="per-foot">{foot}</div>}
       </div>
 
       {sheet === "bio" && <Sheet alone title={c.name} onClose={() => setSheet("")}><p className="per-bio-all">{c.bio}</p></Sheet>}

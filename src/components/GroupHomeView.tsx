@@ -218,7 +218,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   socialPrev?: Partial<SocialStats>;
   // Admin de l'agència: pot eliminar el grup sencer (Zona de perill).
   agencyOwner?: boolean;
-  // Els esdeveniments d'aquests dies, amb els seus viatges, per a «Ara toca».
+  // Els esdeveniments d'aquests dies, amb els seus viatges, per a «Ara».
   liveTrips?: Record<string, LiveTrips>;
   navApp?: string;
   day: string; // avui
