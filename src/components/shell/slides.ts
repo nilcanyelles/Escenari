@@ -1,4 +1,5 @@
-import { Pager, WheelSwipe, type Seen } from "@/lib/pager";
+import { calm, listenSwipes, OVER, wide } from "@/components/shell/swipe";
+import { Pager, type Seen } from "@/lib/pager";
 import type { MainTab } from "@/lib/my-groups";
 
 // Lliscar entre les pestanyes de l'app, amb el dit, amb dos dits al trackpad o tocant el menú.
@@ -21,21 +22,7 @@ type Env = {
   push(href: string): void;        // anar a una altra ruta
 };
 
-const EDGE = 26; // la vora esquerra del telèfon és tornar enrere
 const PINNED = [".gr-photo", ".gr-gear", ".ev-new", ".t-head"]; // el que no segueix la pàgina: es col·loca on es veia
-const OVER = ".modal-overlay, .route-modal-overlay, .te-scrim, .trip-map-box";
-const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const wide = () => window.matchMedia("(min-width: 900px)").matches;
-
-/** Si el que hi ha sota el dit ja es mou de costat, o s'hi escriu, no és nostre. */
-function taken(from: EventTarget | null, box: HTMLElement, touch: boolean): boolean {
-  for (let el = from instanceof Element ? from : null; el && el !== box; el = el.parentElement) {
-    if (el.matches(OVER) || (touch && el.matches("input, textarea, select"))) return true;
-    const s = getComputedStyle(el);
-    if ((touch && s.touchAction === "none") || (/auto|scroll/.test(s.overflowX) && el.scrollWidth > el.clientWidth + 1)) return true;
-  }
-  return false;
-}
 
 const AWAY = 250; // fora de la pantalla, per sobre o per sota
 const NOT = "iframe, video, audio, script, .peek", PINS = PINNED.join(",");
@@ -82,7 +69,6 @@ export class TabSlides {
   private snaps = new Map<MainTab, Snap>();
   private target: MainTab | null = null;
   private ready = false;
-  private wheel: WheelSwipe;
   private paints = new Set<Paint>();
   private last: [MainTab, MainTab, number] | null = null;
   private off: (() => void)[] = [];
@@ -93,8 +79,11 @@ export class TabSlides {
     this.box.setAttribute("aria-hidden", "true");
     this.box.hidden = true;
     col.append(this.box);
-    this.wheel = new WheelSwipe({ width: () => this.box.clientWidth || window.innerWidth, open: () => this.begin(), pager: () => this.pager });
-    this.touches();
+    const width = () => this.box.clientWidth || window.innerWidth;
+    this.off.push(listenSwipes(col, {
+      box: main, width, begin: () => this.begin(), pager: () => this.pager, ready: () => !!this.env.here(),
+      mine: (e) => { const t = e.target as Node; return this.box.contains(t) || this.main.contains(t); },
+    }));
     this.listen(window, "popstate", () => this.cancel());
     this.listen(window, "resize", () => { if (this.pager && !this.pager.held && !this.pager.anim) this.pager.draw(); });
   }
@@ -102,7 +91,7 @@ export class TabSlides {
     on.addEventListener(type, fn, o);
     this.off.push(() => on.removeEventListener(type, fn, o));
   }
-  destroy() { this.off.forEach((f) => f()); this.wheel.stop(); this.cancel(); this.box.remove(); }
+  destroy() { this.off.forEach((f) => f()); this.cancel(); this.box.remove(); }
 
   get busy() { return !!this.pager; }
   /** Qui pinta el menú: la pestanya de cada costat i on s'és entre l'una i l'altra. */
@@ -272,57 +261,5 @@ export class TabSlides {
     if (i < 0) return false;
     this.pager!.go(i, wide());
     return true;
-  }
-
-  // ---- Els gestos ----
-  private touches() {
-    let x0 = 0, y0 = 0, base = 0, on: "" | "wait" | "side" = "", pts: [number, number][] = [];
-    const mine = (e: Event) => { const t = e.target as Node; return this.box.contains(t) || this.main.contains(t); };
-    this.listen(this.col, "touchstart", (e: TouchEvent) => {
-      const t = e.touches[0];
-      if (on === "side" && e.touches.length > 1) { on = ""; this.pager?.drop(0); return; }
-      on = "";
-      if (e.touches.length !== 1 || t.clientX < EDGE || !mine(e) || (!this.pager && (!this.env.here() || taken(e.target, this.main, true)))) return;
-      x0 = t.clientX; y0 = t.clientY; pts = [[e.timeStamp, x0]]; on = "wait";
-      if (this.pager?.anim) this.pager.grab(); // a mig moviment: s'atura sota el dit
-    }, { passive: true });
-    this.listen(this.col, "touchmove", (e: TouchEvent) => {
-      if (!on) return;
-      const t = e.touches[0], dx = t.clientX - x0, dy = t.clientY - y0;
-      if (on === "wait") {
-        if (Math.abs(dx) < 9 && Math.abs(dy) < 9) return;
-        // Si algú altre ja se n'ocupa (arrossegar una persona a la seva plaça), no.
-        const p = Math.abs(dx) < Math.abs(dy) * 1.5 || !e.cancelable || e.defaultPrevented ? null : this.begin();
-        if (!p) { on = ""; if (this.pager?.held) this.pager.let(); return; }
-        on = "side"; base = x0 + Math.sign(dx) * 9;
-        if (!p.held) p.grab();
-      }
-      if (e.cancelable) e.preventDefault();
-      pts.push([e.timeStamp, t.clientX]);
-      if (pts.length > 8) pts.shift();
-      this.pager?.drag((base - t.clientX) / this.box.clientWidth);
-    }, { passive: false });
-    const end = (e: TouchEvent) => {
-      const was = on, p = this.pager;
-      on = "";
-      if (!p?.held || !was) return;
-      if (was === "wait") { p.let(); return; }
-      const a = pts.find((q) => e.timeStamp - q[0] < 90) || pts[pts.length - 1], z = pts[pts.length - 1];
-      p.drop(e.type === "touchcancel" ? 0 : (a[1] - z[1]) / Math.max(1, e.timeStamp - a[0]) / this.box.clientWidth);
-    };
-    this.listen(this.col, "touchend", end);
-    this.listen(this.col, "touchcancel", end);
-
-    let lane = 0; // el gest en curs ja s'ha mirat: 1, nostre; -1, d'un altre
-    let still = 0;
-    this.listen(this.col, "wheel", (e: WheelEvent) => {
-      if (e.ctrlKey || e.shiftKey || !mine(e)) return;
-      window.clearTimeout(still);
-      still = window.setTimeout(() => { lane = 0; }, 140);
-      if (!lane) lane = this.pager || (this.env.here() && !taken(e.target, this.main, false)) ? 1 : -1;
-      if (lane < 0) return;
-      const k = e.deltaMode ? 16 : 1;
-      if (this.wheel.event(e.deltaX * k, e.deltaY * k, e.timeStamp)) e.preventDefault();
-    }, { passive: false });
   }
 }

@@ -54,13 +54,16 @@ function useMapOf(ctx: EventCtx): ReactNode {
   const [map, setMap] = useState<MapData | null>(null), [failed, setFailed] = useState(false);
   const [near, setNear] = useState(""), view = useRef<MapHandle>(null), frame = useRef<HTMLElement>(null);
   const shape = JSON.stringify([(trips?.trips || []).map((t) => [t.id, t.from, t.to, t.transports.map((x) => [x.id, x.mode, x.from, x.to])]), spots.map((p) => [p.id, p.href])]);
+  // Mentre només es veu de passada, el mapa no es demana.
+  const [seen, setSeen] = useState(!ctx.away);
+  useEffect(() => { if (!ctx.away) setSeen(true); }, [ctx.away]);
   useEffect(() => {
-    if (saved) return;
+    if (saved || !seen) return;
     let alive = true;
     fetch(`/api/trip-lines/${c.id}`).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
       .then((d) => { if (alive) { setFailed(false); setMap({ lines: d.lines || [], spot: d.spot || null, extras: d.extras || [], points: d.points || {} }); } }).catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; };
-  }, [c.id, shape, saved]);
+  }, [c.id, shape, saved, seen]);
 
   const show = (p: EventPlace) => {
     if (near === p.id) { view.current?.home(); return; }

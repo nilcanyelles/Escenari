@@ -375,3 +375,16 @@ test("una reunió també porta els seus trajectes, i el contacte principal nomé
   for (const who of [...Object.keys(PERMS), "gestor"]) if (JSON.stringify(await getting(who)).includes("Promotora Prova")) see.push(who);
   assert.deepEqual(see, ["admin", "edita", "gestor"]);
 });
+
+test("les pestanyes: una sola ratlla, al lloc de l'oberta, i cap més pestanya posada fins que es llisca", async () => {
+  const { createElement } = await import("react"), { renderToStaticMarkup } = await import("react-dom/server");
+  const { EventTabs } = await load("components/event/EventTop.tsx");
+  const tabs = eventTabs("bolo"), html = renderToStaticMarkup(createElement(EventTabs, { tabs, current: tabs[2] }));
+  assert.equal(html.match(/es-tabline/g).length, 1);
+  assert.match(html, /--at:2;--n:4/);
+  assert.deepEqual([...html.matchAll(/--a:(\d)/g)].map((m) => m[1]), ["0", "0", "1", "0"]);
+  assert.match(html, /aria-selected="true"[^>]*esdeveniment-convocatoria|esdeveniment-convocatoria[^>]*aria-selected="true"/);
+  const panes = await readFile(new URL("../src/components/event/usePanes.ts", import.meta.url), "utf8"), places = await readFile(new URL("../src/components/event/EventPlaces.tsx", import.meta.url), "utf8");
+  assert.match(panes, /\[beside, setBeside\] = useState<EventTab\[\]>\(\[\]\)/);
+  assert.match(places, /if \(saved \|\| !seen\) return;/, "el mapa no es demana si la pestanya només es veu de passada");
+});

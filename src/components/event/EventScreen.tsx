@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type MouseEvent, type MouseEventHandler } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type ComponentType, type MouseEvent, type MouseEventHandler } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import DiaTopActions from "@/components/DiaTopActions";
@@ -13,7 +13,7 @@ import EventPlaces from "@/components/event/EventPlaces";
 import NowCard, { useNow } from "@/components/event/NowCard";
 import { EventTabs, EventTop } from "@/components/event/EventTop";
 import { useHoldEdit } from "@/components/event/useHoldEdit";
-import { useSwipeTabs } from "@/components/event/useSwipeTabs";
+import { usePanes } from "@/components/event/usePanes";
 import { setPersonCallupAction } from "@/app/(app)/concerts/actions";
 import { publishBackupSearchAction, setMyAttendanceAction } from "@/app/(artist)/actions";
 import { canEditPart, isFormPart, openEvent, previewOnClick, takeNewEvent, type FormPart } from "@/lib/event-preview";
@@ -45,7 +45,9 @@ export type EventCtx = {
   holds: Map<string, (id: string) => void>;
   holdDraft: (d: Draft | null) => void; after: (go: () => void) => void; // hi ha un text a mig escriure: abans de marxar, es pregunta
   landing: FormPart | ""; // on s'ha arribat en tornar del formulari
+  away: boolean; // la pestanya només es veu de passada, mentre es llisca (usePanes): encara no demana res
 };
+const PANES: Record<EventTab, ComponentType<{ ctx: EventCtx }>> = { ubicacions: EventPlaces, informacio: EventInfo, convocatoria: EventCallup, balanc: EventMoney };
 type Draft = { save: () => Promise<boolean>; drop: () => void };
 
 /** El que porta un bloc que es pot editar mantenint-lo premut: quin apartat del formulari
@@ -156,16 +158,12 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
     go();
   };
 
-  const pick = (t: EventTab) => { if (t !== tab) after(() => show(t)); };
-  const show = (t: EventTab) => {
-    setTab(t);
-    window.history.replaceState(window.history.state, "", "#" + t);
-    // En canviar de pestanya amb la capçalera amagada, es comença pel principi.
-    if (stuck) mark.current?.scrollIntoView();
-  };
-
-  const panel = useRef<HTMLDivElement>(null), beside = (by: 1 | -1) => tabs[tabs.indexOf(tab) + by];
-  useSwipeTabs(panel, (by) => !!beside(by), (by) => pick(beside(by)));
+  // Passar de pestanya: les dues de costat, seguint el dit (usePanes).
+  const panes = usePanes({
+    tabs, tab, root, mark, stay: () => (draft.current ? ask : null),
+    onTab: (t) => { setTab(t); window.history.replaceState(window.history.state, "", "#" + t); },
+  });
+  const pick = (t: EventTab) => { if (t !== tab) after(() => panes.go(t)); };
 
   // Les respostes, totes aquí: la meva surt a dalt i també a Convocatòria.
   const [attendance, setAttendance] = useState<Record<string, string>>(c.attendance || {});
@@ -216,7 +214,7 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
     const [key, id = ""] = what.split(":"), own = holds.get(key);
     if (own) after(() => own(id)); else if (isFormPart(what)) open(what);
   }, hint);
-  const ctx: EventCtx = { data, places, moments, live, now, attendance, answer, busy, called, saved: !!saved, fail, done, edit, hint, holds, holdDraft, after, landing: landing?.to.part || "" };
+  const ctx: EventCtx = { data, places, moments, live, now, attendance, answer, busy, called, saved: !!saved, fail, done, edit, hint, holds, holdDraft, after, landing: landing?.to.part || "", away: panes.moving };
   const mayEdit = can.form && !saved, header = holdable(ctx, "info/dades");
   // S'acaba de crear: es diu un sol cop com s'edita.
   useEffect(() => { if (mayEdit && takeNewEvent(c.id)) setNote({ text: "Mantén premut per editar", bad: false, icon: "hand" }); }, [mayEdit, c.id]);
@@ -241,12 +239,12 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
         {called && c.date >= data.today && c.status !== "cancel·lat" && <MyAnswer ctx={ctx} />}
       </EventTop>
       <div ref={mark} className="es-mark" />
-      <div className="es-tabs-w"><EventTabs tabs={tabs} current={tab} onPick={pick} news={can.admin && data.claims?.some((x) => x.status === "pendent") ? { balanc: "hi ha despeses per acceptar" } : undefined} /></div>
-      <div ref={panel} className="es-body" id="es-panel" role="tabpanel" aria-labelledby={"es-tab-" + tab}>
-        {tab === "ubicacions" && <EventPlaces ctx={ctx} />}
-        {tab === "informacio" && <EventInfo ctx={ctx} />}
-        {tab === "convocatoria" && <EventCallup ctx={ctx} />}
-        {tab === "balanc" && <EventMoney ctx={ctx} />}
+      <div className="es-tabs-w"><EventTabs bar={panes.bar} tabs={tabs} current={tab} onPick={pick} news={can.admin && data.claims?.some((x) => x.status === "pendent") ? { balanc: "hi ha despeses per acceptar" } : undefined} /></div>
+      <div ref={panes.wrap} className="es-panes">
+        {panes.shown.map((t) => {
+          const Pane = PANES[t], on = t === tab;
+          return <div key={t} data-pane={t} className={"es-body" + (on ? "" : " es-side")} id={on ? "es-panel" : undefined} role={on ? "tabpanel" : undefined} aria-labelledby={on ? "es-tab-" + t : undefined} aria-hidden={!on || undefined} inert={!on}><Pane ctx={ctx} /></div>;
+        })}
       </div>
       {note && <div className="es-toast" role={note.bad ? "alert" : "status"}><Icon name={note.icon || (note.bad ? "alert" : "check")} size={18} /><span>{note.text}</span>{note.undo && <button type="button" onClick={() => { setNote(null); note.undo!(); }}><Icon name="undo" size={16} />Desfés</button>}</div>}
       {asking && <SaveChangesDialog busy={saving} onSave={() => { void settle(true); }} onDiscard={() => { void settle(false); }} onStay={() => setAsking(null)} />}
