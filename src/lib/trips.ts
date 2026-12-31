@@ -1,11 +1,12 @@
 import type { Band, FormationSlot } from "./types";
 import type { IconName } from "@/components/Icon";
+import { mainPhaseName } from "./event-hour";
 import { normalize } from "./text";
 import { calledPeople } from "./callup";
 import { MEAL_NAMES, MEALS, type MealKind } from "./meals";
 import { bandRoster } from "./roster";
 import { addDays, daysBetween } from "./format";
-import type { LlocIcon } from "./route-sheet";
+import type { LlocColor, LlocIcon } from "./route-sheet";
 
 // Viatges, rutes i gires (vegeu la migració 0073). Aquí només hi ha tipus i
 // lògica pura, compartida entre servidor i client.
@@ -163,7 +164,7 @@ export type TripInput = Omit<Trip, "id"> & { id: string | null };
 
 // Un lloc del full de ruta on es pot anar (Descàrrega, Pàrquing...), amb adreça
 // o encara sense. L'actuació no hi és: sempre es pot triar.
-export type TripSpot = { id: string; name: string; address: string; lat?: number; lon?: number; parking?: boolean; icon?: LlocIcon };
+export type TripSpot = { id: string; name: string; address: string; lat?: number; lon?: number; parking?: boolean; icon?: LlocIcon; color?: LlocColor };
 export const GIG_SPOT = "actuacio";
 
 export type TripPhase = { phase: string; start: string; end: string; highlight?: boolean; noArrival?: boolean }; // noArrival: un àpat que no compta per a l'arribada
@@ -182,7 +183,8 @@ export type TripConcert = {
   bandId: string;
   date: string;
   time: string;
-  exactTime: string;
+  exactTime: string; // la seva hora pròpia, la de «Concert»
+  hour: string; // la que es veu de l'esdeveniment (vegeu shownHour)
   venue: string;
   city: string;
   address: string;
@@ -192,8 +194,8 @@ export type TripConcert = {
   arrival: string;  // hora d'arribada del full de ruta, o ""
   // Els altres llocs del full de ruta (Descàrrega, Pàrquing, l'allotjament...),
   // per triar-los com a destí d'un viatge.
-  spots?: (TripPlace & { icon?: LlocIcon })[];
-  gig?: { name: string; icon: LlocIcon }; // el nom i la icona que té l'actuació al full de ruta ("": els de sempre)
+  spots?: (TripPlace & { icon?: LlocIcon; color?: LlocColor })[];
+  gig?: { name: string; icon: LlocIcon; color?: LlocColor }; // el nom i la icona que té l'actuació al full de ruta ("": els de sempre)
   lloc?: TripSpot[]; // els mateixos, amb identificador i també els que no tenen adreça
   hotel?: TripHotel | null; // l'allotjament del full de ruta, si n'hi ha
   meals?: TripPlace[]; // els restaurants de Dietes amb adreça, per anar-hi (només per a qui edita viatges)
@@ -703,14 +705,14 @@ export function tripWarnings(t: Trip, concerts: TripConcert[], everyone: string[
   if (e.toConcert && leaves.some((d) => d > realDate(e.toConcert!))) out.push(`El viatge surt després de l'esdeveniment de ${e.toLabel}.`);
   if (e.fromConcert && leaves.some((d) => d < e.fromConcert!.date)) out.push(`El viatge surt abans de l'esdeveniment de ${e.fromLabel}.`);
   else if (e.fromConcert?.exactTime && t.transports.some((x) => x.departTime && `${x.departDate} ${x.departTime}` < `${realDate(e.fromConcert!)} ${e.fromConcert!.exactTime}`)) {
-    out.push(`El viatge surt abans de l'hora de l'esdeveniment (${e.fromConcert.exactTime}). Si és de matinada, el dia és l'endemà.`);
+    out.push(`El viatge surt abans de ${e.fromConcert.hour === e.fromConcert.exactTime ? "l'hora de l'esdeveniment" : `«${mainPhaseName(e.fromConcert.kind)}»`} (${e.fromConcert.exactTime}). Si és de matinada, el dia és l'endemà.`);
   }
   if (e.toConcert) {
     const c = e.toConcert;
     const latest = [t.arriveTime, ...t.transports.map((x) => x.arriveTime)].filter(Boolean).sort().pop();
     const at = latest ? `${t.arriveDate} ${latest}` : "";
     const due = defaultArrival(c);
-    if (at && c.exactTime && at > `${realDate(c)} ${c.exactTime}`) out.push(`S'arriba més tard de l'hora de l'esdeveniment (${c.exactTime}).`);
+    if (at && c.hour && at > `${realDate({ ...c, exactTime: c.hour })} ${c.hour}`) out.push(`S'arriba més tard de l'hora de l'esdeveniment (${c.hour}).`);
     else if (at && c.arrival && at > `${due.date} ${due.time}`) out.push(`S'arriba més tard de l'hora d'arribada del full de ruta (${due.time}).`);
   }
   const arrive = arrivalTime(t, concerts);

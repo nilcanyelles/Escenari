@@ -55,3 +55,26 @@ test("canviar el nom de l'actuació als valors per defecte es veu als llocs del 
   assert.deepEqual(stripSectionForDefault("lloc", [{ label: "Descàrrega", value: "", icon: "load" }]), [{ label: "Descàrrega", value: "" }]);
   assert.equal(llocIcon({ label: "Porta", value: "", icon: "constructor" }), "dot");
 });
+
+test("el color d'un lloc va amb la icona a tot arreu i als valors del grup", async () => {
+  const { LLOC_COLORS, LLOC_ICONS, llocColor, llocIcon, gigSpot } = await import("../src/lib/route-sheet.ts");
+  const { routeSheetSpots, routeSheetLloc } = await import("../src/lib/trips-data.ts");
+  const { eventPlaces } = await import("../src/lib/event-screen.ts");
+  const base = normalizeRouteSheet(null, {});
+  const lloc = base.lloc.map((it, i) => (i === 0 ? { ...it, color: "rosa" } : i === 1 ? { ...it, icon: "meetup", color: "blau", address: "Carrer Major 1, Vilaclara" } : it));
+  // Els bolos nous del grup ja el porten, i un color que no existeix no compta.
+  const kept = stripSectionForDefault("lloc", lloc);
+  assert.deepEqual(kept.slice(0, 2), [{ label: "Actuació", value: "", color: "rosa" }, { label: "Descàrrega", value: "", icon: "meetup", color: "blau" }]);
+  assert.equal(defaultRouteSheet({}, { lloc: kept }).lloc[1].color, "blau");
+  assert.equal(llocColor({ color: "constructor" }), undefined);
+  assert.deepEqual(stripSectionForDefault("lloc", [{ label: "Porta", value: "", color: "negre" }]), [{ label: "Porta", value: "" }]);
+  // El mateix a la pantalla de l'esdeveniment, als viatges i a l'actuació.
+  const rs = { ...base, lloc };
+  assert.deepEqual(gigSpot(rs.lloc), { name: "", icon: "gig", color: "rosa" });
+  assert.deepEqual(eventPlaces({ kind: "bolo", venue: "Sala Prova", city: "Vilaclara", routeSheet: rs }).map((p) => [p.icon, p.color]), [["gig", "rosa"], ["meetup", "blau"]]);
+  assert.deepEqual(routeSheetSpots(rs).map((p) => [p.icon, p.color]), [["meetup", "blau"]]);
+  assert.deepEqual(routeSheetLloc(rs, null, "bolo").map((p) => p.color), ["blau", undefined]);
+  // Qui tenia la bandera la conserva, amb el seu nom, i les fletxes són el punt de trobada.
+  assert.equal(llocIcon({ label: "Porta", value: "", icon: "flag" }), "flag");
+  assert.deepEqual([LLOC_ICONS.flag, LLOC_ICONS.meetup, Object.keys(LLOC_COLORS).length], ["Bandera", "Punt de trobada", 8]);
+});

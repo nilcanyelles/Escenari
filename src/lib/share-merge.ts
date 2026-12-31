@@ -1,5 +1,6 @@
 import { dietesIndex, keepHidden, mergeMeals } from "./meals";
 import { isVehicleCount, packLloc, rsItemHasContent, type HospitalitatItem, type LlocItem, type RouteSheet, type ScheduleItem, type TecnicItem } from "./route-sheet";
+import { mainPhaseIndex } from "./event-hour";
 
 // Què pot canviar el promotor des del formulari compartit. El que hi ha desat
 // mana i, a sobre, s'hi posa només el que li toca:
@@ -26,9 +27,10 @@ export function mergePromoterSheet(current: RouteSheet, sent: Partial<RouteSheet
   if (can("contacts") && Array.isArray(sent.contacts)) out.contacts = sent.contacts;
   if (can("schedule") && Array.isArray(sent.schedule)) {
     const own = pair(current.schedule, sent.schedule, (it) => it.phase, true).to;
-    out.schedule = sent.schedule.map(({ highlight: _, notes: __, ...ph }, i): ScheduleItem => {
+    const main = mainPhaseIndex(current.schedule, {}); // si li canvia el nom, continua sent la de l'esdeveniment
+    out.schedule = sent.schedule.map(({ highlight: _, notes: __, main: ___, ...ph }, i): ScheduleItem => {
       const cur = current.schedule[own[i] ?? -1];
-      return { ...ph, ...(cur?.highlight ? { highlight: true } : {}), ...(cur?.notes ? { notes: cur.notes } : {}) };
+      return { ...ph, ...(cur?.highlight ? { highlight: true } : {}), ...(cur?.notes ? { notes: cur.notes } : {}), ...(cur && own[i] === main && (cur.main || cur.phase !== ph.phase) ? { main: true } : {}) };
     });
   }
   const named = <T extends { label: string }>(key: "hospitalitat" | "tecnic", items: T[]) =>

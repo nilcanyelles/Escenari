@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useDraftCommit } from "@/lib/draft-field";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import FoldCard from "@/components/FoldCard";
 import Icon from "@/components/Icon";
@@ -130,12 +131,13 @@ export function MealFields({ meal: m, ctx, used, onChange }: { meal: MealPlace; 
 // s'escriu, encara no se sap a quin lloc dels horaris va la fase.
 function MealTime({ name, value, suggest, onChange }: { name: string; value: string; suggest: string; onChange: (v: string) => void }) {
   const phone = usePhone();
-  const [draft, setDraft] = useState<string | null>(null);
-  if (phone) return <TimePairInput title={`Hora: ${name.toLowerCase()}`} suggest={suggest} value={value} onChange={onChange} />;
+  const [draft, setDraft] = useState<string | null>(null), box = useRef<HTMLInputElement>(null);
   const done = () => { if (draft !== null && draft !== value) onChange(draft); setDraft(null); };
+  useDraftCommit(box, done);
+  if (phone) return <TimePairInput title={`Hora: ${name.toLowerCase()}`} suggest={suggest} value={value} onChange={onChange} />;
   return (
     <div className="rs-time-pair">
-      <input type="time" className="field-input rs-time-box" title={`Hora: ${name.toLowerCase()}`} aria-label={`Hora: ${name.toLowerCase()}`} value={draft ?? value}
+      <input ref={box} data-draft="" type="time" className="field-input rs-time-box" title={`Hora: ${name.toLowerCase()}`} aria-label={`Hora: ${name.toLowerCase()}`} value={draft ?? value}
         onChange={(e) => setDraft(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === "Enter") done(); }} />
     </div>
   );

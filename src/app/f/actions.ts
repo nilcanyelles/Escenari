@@ -30,13 +30,13 @@ type LinkRow = { id: string; concert_id: string; workspace_id: string; sections?
 // El bolo tal com el veu el formulari, per saber què hi ha canviat el promotor.
 async function gigOf(link: LinkRow, ref?: ShareGig): Promise<ShareGig | null> {
   const c = (await db().query(
-    `select c.date::text as date, c.time, c.venue, c.city, c.festa_entitat, c.can_announce, c.announce_after, c.ticket_type, c.address, c.exact_time, c.route_sheet, b.default_route_sheet
+    `select c.date::text as date, c.kind, c.time, c.venue, c.city, c.festa_entitat, c.can_announce, c.announce_after, c.ticket_type, c.address, c.exact_time, c.route_sheet, b.default_route_sheet
      from concerts c left join bands b on b.id=c.band_id where c.id=$1 and c.workspace_id=$2`, [link.concert_id, link.workspace_id])).rows[0];
   if (!c) return null;
   // Els camps per defecte, amb el recinte i l'hora d'abans: que canviïn no és cap resposta.
   const at = { venue: ref ? ref.venue : c.venue, time: ref ? ref.time : c.time };
   return {
-    date: (c.date || "").slice(0, 10), time: c.time || "", venue: c.venue || "", city: c.city || "", festaEntitat: c.festa_entitat || "",
+    kind: c.kind || "bolo", date: (c.date || "").slice(0, 10), time: c.time || "", venue: c.venue || "", city: c.city || "", festaEntitat: c.festa_entitat || "",
     canAnnounce: c.can_announce || "", announceAfter: c.announce_after || "", ticketType: c.ticket_type || "", address: c.address || "", exactTime: c.exact_time || "",
     routeSheet: normalizeRouteSheet(c.route_sheet as RouteSheet | null, at, c.default_route_sheet as RouteSheetDefaults | null),
   };

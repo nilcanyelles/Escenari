@@ -7,7 +7,7 @@ import Icon from "@/components/Icon";
 type Choice = { text: string; sub: string };
 
 // Pregunta en sortir d'un formulari amb canvis: «Vols desar els canvis?».
-// Els formularis ja no tenen botó de desar a part: només el de tirar enrere
+// La majoria de formularis no tenen botó de desar a part: només el de tirar enrere
 // (o tancar), i és aquí on tries. «Sí» desa i surt; «No, sortir sense desar» se'n va i prou.
 // Tocar fora del diàleg o prémer Esc no fa ni una cosa ni l'altra: et
 // quedes al formulari, tal com estaves.

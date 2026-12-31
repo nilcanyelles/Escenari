@@ -18,8 +18,8 @@ const OPEN_GIG = { text: "Obre el bolo: prem-ne la fila a la llista." };
 // El formulari del bolo, des de la seva pantalla.
 const EDIT_GIG = [OPEN_GIG, { text: "Prem el llapis, a dalt a la dreta («Edita»).", help: "esdeveniment-edita" }];
 const SAVE_GIG = [
-  { text: "Per desar, prem la fletxa de tornar, a dalt a l'esquerra.", help: "bolo-tornar" },
-  { text: "A «Vols desar els canvis?», prem «Sí».", help: "desar-si" },
+  { text: "Prem «Desa», a dalt a la dreta. Pots continuar editant.", help: "bolo-desa" },
+  { text: "Per sortir, prem la fletxa de tornar, a dalt a l'esquerra. Si queda res per desar, t'ho pregunta.", help: "bolo-tornar" },
 ];
 
 // El perfil és el mateix a totes dues vistes; només canvia l'adreça (/perfil o /artista/perfil).
@@ -530,7 +530,7 @@ const CONCERTS: HelpTask[] = [
       { text: "A la fitxa nova, escriu el «Títol» (festa major, ajuntament…).", help: "bolo-titol" },
       { text: "Tria la «Data».", help: "bolo-data" },
       { text: "Escriu l'«Import (sense IVA)»: el caixet.", help: "bolo-import" },
-      { text: "Tria l'«Hora aproximada» o escriu l'hora exacta.", help: "bolo-hora" },
+      { text: "Tria l'«Hora aproximada». L'exacta es posa després, als «Horaris» del full de ruta.", help: "bolo-hora" },
       { text: "Al «Recinte», escriu el nom, l'adreça o enganxa un enllaç de Google Maps.", help: "bolo-recinte" },
       { text: "A dalt, tria l'«Estat» (pendent, confirmat…).", help: "bolo-estat" },
       ...SAVE_GIG,

@@ -7183,6 +7183,7 @@ button.ev-switch-item { border: 0; background: none; font-family: inherit; curso
   /* El panell de la fitxa no es desplaça ell, sinó el que el conté: sense aturar-hi
      el gest, que si no Chrome no mou res quan es comença des del mig. */
   .route-modal-panel { overflow-x: hidden; }
+  .route-modal-panel:has(> .concert-detail) { overflow-x: clip; } /* amb «hidden», la barra de dalt no s'hi podria quedar */
   .modal > *, .route-modal-panel > * { min-width: 0; max-width: 100%; }
 }
 
@@ -7191,6 +7192,7 @@ button.ev-switch-item { border: 0; background: none; font-family: inherit; curso
 .trip-map-place-dot.small > span { width: 10px; height: 10px; border-radius: 50%; background: #f0b45c; box-shadow: 0 0 0 2.5px #fff; }
 .trip-map-place-dot.meet { background: #151a24; color: #fff; }
 .trip-map-place-dot b { font-weight: 800; font-size: 13px; }
+.trip-map-place-dot.wide b { font-size: 10px; letter-spacing: -.02em; }
 /* Les icones de la llista, dins de la rodoneta com al mapa (no a tota l'amplada
    com els altres svg del mapa). */
 .trip-map-place-dot svg { display: block; width: 14px; height: 14px; }
@@ -7764,8 +7766,31 @@ button.te-place:hover b { color: var(--accent-text); }
    camps etiquetats en graella. Sense degradats ni pòster.
    ========================================================================= */
 .concert-detail { max-width: 1180px; margin-inline: auto; gap: 20px; }
-.concert-detail .cd-topbar { min-height: 24px; }
-.cd-unsaved { font-size: 12.5px; color: oklch(0.8 0.12 350); }
+/* Sempre a la vista: la fletxa i «Desa» es queden a dalt en baixar. */
+.concert-detail .cd-topbar { position: sticky; top: 0; z-index: 30; gap: 12px; margin: -10px -28px -6px; padding: 10px 28px; background: linear-gradient(var(--bg-deep) 82%, transparent); pointer-events: none; }
+@media (max-width: 640px) {
+  .concert-detail .cd-topbar { top: 0; margin: calc(-6px - env(safe-area-inset-top)) -10px -8px; padding: calc(6px + env(safe-area-inset-top)) 10px 8px; }
+}
+.concert-detail .cd-topbar > * { pointer-events: auto; }
+.btn-save.cd-save { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 86px; min-height: 40px; margin-left: auto; padding: 0 16px; border-radius: 999px; font-size: 14px; transition: background .2s, color .2s, opacity .2s; }
+.btn-save.cd-save.off { background: oklch(1 0 0 / 0.06); color: var(--text-faint); cursor: default; }
+.btn-save.cd-save.done { background: oklch(0.72 0.15 155 / 0.16); color: oklch(var(--tag-l) 0.14 155); cursor: default; }
+.btn-save.cd-save[aria-disabled="true"]:not(.off, .done) { opacity: .75; cursor: default; }
+.cd-save-error { flex: 1; min-width: 0; text-align: right; font-size: 13px; line-height: 1.3; font-weight: 600; color: var(--red); }
+
+/* El caixet, que s'escriu on es llegeix: només un fons molt suau diu que s'hi pot tocar. */
+.cd-money-strip .cd-fee, .cd-split-center .cd-fee { position: relative; display: inline-flex; align-items: baseline; gap: .28em; margin: -3px -8px; padding: 3px 8px; border-radius: 9px; background: oklch(0.68 0.19 290 / 0.12); color: inherit; cursor: text; pointer-events: auto; transition: background .2s, box-shadow .2s; }
+.cd-fee::before { content: ""; position: absolute; inset: -7px 0; } /* prou alt per al dit */
+.cd-fee:hover { background: oklch(0.68 0.19 290 / 0.2); }
+.cd-fee:focus-within { background: oklch(0.68 0.19 290 / 0.2); box-shadow: 0 0 0 1.5px var(--accent); }
+.cd-fee :is(span, b, i, input) { font: inherit !important; color: inherit !important; font-variant-numeric: tabular-nums; letter-spacing: inherit; }
+.cd-fee-box { position: relative; display: inline-grid; min-width: 1.2em; }
+.cd-fee-box > * { grid-area: 1 / 1; white-space: pre; }
+.cd-fee-box > i { visibility: hidden; }
+.cd-fee-box > input { all: unset; box-sizing: border-box; position: absolute; inset: 0; width: 100%; opacity: 0; }
+.cd-split-center .cd-fee-box > input { text-align: center; }
+.cd-fee:focus-within .cd-fee-box > input { opacity: 1; }
+.cd-fee:focus-within .cd-fee-box > b { visibility: hidden; }
 
 .cd-head { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
 .cd-head-main { flex: 1 1 320px; min-width: 0; }
@@ -7814,6 +7839,9 @@ button.te-place:hover b { color: var(--accent-text); }
 /* Tots els controls de la fitxa, de la mateixa alçada (40 px; 44 al mòbil). */
 .cd-f .field-input { box-sizing: border-box; height: 40px; padding-top: 0; padding-bottom: 0; margin-top: 0; }
 .cd-f .cd-time-bubble { box-sizing: border-box; height: 40px; margin-top: 0; }
+.rs-shown-hour { display: flex; align-items: center; gap: 7px; margin: 10px 2px 0; font-size: 12.5px; line-height: 1.4; color: var(--text-dim); }
+.rs-shown-hour svg { flex: none; color: var(--accent-text); }
+.rs-shown-hour b { color: var(--text); font-weight: 650; font-variant-numeric: tabular-nums; }
 .cd-money { position: relative; }
 .cd-money .field-input { padding-right: 30px; }
 .cd-money span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--text-faint); pointer-events: none; }
@@ -8019,7 +8047,12 @@ button.te-place:hover b { color: var(--accent-text); }
 .rs-param-row:has(> .rs-param-icons, > .rs-param-extra) { flex-wrap: wrap; }
 .rs-param-icon { all: unset; box-sizing: border-box; flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; cursor: pointer; }
 .rs-param-icon:hover, .rs-param-icon[aria-expanded="true"] { background: oklch(1 0 0 / 0.08); }
-.rs-param-icons { flex: 0 0 100%; box-sizing: border-box; display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; padding: 8px; border-radius: 14px; background: oklch(1 0 0 / 0.045); }
+.rs-param-icons { flex: 0 0 100%; box-sizing: border-box; padding: 8px; border-radius: 14px; background: oklch(1 0 0 / 0.045); }
+.rs-look-now { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 2px 8px 4px; font-size: 13px; color: var(--text-faint); }
+.rs-look-now b { font-size: 14px; font-weight: 600; color: var(--text); }
+.rs-look-colors { display: grid; grid-template-columns: repeat(8, minmax(0, 44px)); justify-content: space-between; margin-bottom: 4px; }
+.rs-look-colors i { width: 24px; height: 24px; border-radius: 50%; box-shadow: 0 0 0 2px #fff; }
+.rs-look-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; }
 .rs-param-icons button { all: unset; box-sizing: border-box; height: 44px; display: grid; place-items: center; border-radius: 12px; cursor: pointer; }
 .rs-param-icons button:hover { background: oklch(1 0 0 / 0.07); }
 .rs-param-icons button[aria-pressed="true"] { background: color-mix(in oklab, var(--accent) 20%, transparent); }

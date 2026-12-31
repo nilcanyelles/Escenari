@@ -21,6 +21,7 @@ import RouteSheetPreview from "@/components/RouteSheetPreview";
 import { KIND_META } from "@/components/CalendariView";
 import { TimePeriodIcon } from "@/components/TimePeriodBubble";
 import { SetlistButton } from "@/components/GroupHomeView";
+import { shownHour } from "@/lib/event-hour";
 
 function kindOf(c: Concert): string {
   return c.kind && KIND_META[c.kind] ? c.kind : "bolo";
@@ -373,13 +374,13 @@ export default function ConfirmView({ token, single, allFuture, band, concerts, 
         {isBolo ? (
           <>
             {c.city && <div className="cd-poster-title">{c.city.split(",")[0]}</div>}
-            <PosterDate date={c.date} time={c.time} exactTime={c.exactTime} />
+            <PosterDate date={c.date} time={c.time} exactTime={shownHour(c)} />
           </>
         ) : (
           <>
             {(c.venue || c.city) && <div className="cd-poster-title">{c.venue || c.city!.split(",")[0]}</div>}
             <div className="cd-poster-date">{dayFull}</div>
-            {(c.exactTime || c.time) && <div className="cd-poster-time">{c.exactTime || formatConcertTime(c.time)}</div>}
+            {(shownHour(c) || c.time) && <div className="cd-poster-time">{shownHour(c) || formatConcertTime(c.time)}</div>}
           </>
         )}
         <div className="bento-next-actions">
@@ -583,8 +584,8 @@ export default function ConfirmView({ token, single, allFuture, band, concerts, 
                       <div className="cfm-row-main">
                         <div className="cfm-row-date">
                           {single ? capitalize(formatDateFull(c.date)) : capitalize(rowDate(c.date))}
-                          {c.exactTime ? (
-                            <> · {c.exactTime}</>
+                          {shownHour(c) ? (
+                            <> · {shownHour(c)}</>
                           ) : c.time ? (
                             <> · <TimePeriodIcon period={timePeriodFor(c.time) || "Matinada"} /> {formatConcertTime(c.time)}</>
                           ) : null}

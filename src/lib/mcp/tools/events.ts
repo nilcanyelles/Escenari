@@ -24,6 +24,7 @@ import {
   READ, ToolMessage, WRITE_ADD, WRITE_DELETE, WRITE_SET, callAction, confirm, eventId, groupId, guard, idempotencyKey, meterRead, ok,
   writeFlow, type Issue, type ToolDomain,
 } from "./shared";
+import { liveSchedule, shownHour } from "../../event-hour";
 
 // ── Esquemes ────────────────────────────────────────────────────────────────
 
@@ -80,9 +81,10 @@ function nonEmpty(o: Record<string, unknown>): Record<string, unknown> {
 
 // El full de ruta, només amb el que té contingut (sense enllaços a fitxers).
 function routeSheetOf(e: EventRow, g: GroupAccess): Record<string, unknown> | undefined {
-  const rs = e.routeSheet as Partial<RouteSheet> | null;
-  if (!rs || typeof rs !== "object") return undefined;
-  const live = { address: e.address, exactTime: e.exactTime };
+  const own = e.routeSheet as Partial<RouteSheet> | null;
+  if (!own || typeof own !== "object") return undefined;
+  const rs = { ...own, schedule: liveSchedule(own.schedule, e) };
+  const live = e;
   const pick = <K extends keyof RouteSheet>(section: K) =>
     ((rs[section] || []) as unknown[]).filter((it) => rsItemHasContent(section, it, live)) as Record<string, unknown>[];
   const dietes = rs.hospitalitat?.[dietesIndex(rs.hospitalitat)] as unknown;
@@ -135,7 +137,7 @@ async function dateWarnings(g: GroupAccess, date: string, excludeId: string | nu
   if (away.length) warnings.push(`${away.length} member${away.length === 1 ? " is" : "s are"} marked unavailable on ${date} (see unavailable_members).`);
   return {
     warnings,
-    same_day: same.map((e) => nonEmpty({ id: e.id, kind: e.kind, time_slot: slotOf(e.time), exact_time: e.exactTime, title: e.title, venue: e.venue, city: e.city, status: e.status })),
+    same_day: same.map((e) => nonEmpty({ id: e.id, kind: e.kind, time_slot: slotOf(e.time), exact_time: shownHour(e), title: e.title, venue: e.venue, city: e.city, status: e.status })),
     unavailable: away,
   };
 }
@@ -160,7 +162,7 @@ const getArgs = z.object({ event_id: eventId });
 const createGigArgs = z.object({
   group_id: groupId,
   date: isoDate.describe("The gig's date, YYYY-MM-DD."),
-  exact_time: hhmm.optional().describe("Start time, HH:MM (24h), if known."),
+  exact_time: hhmm.optional().describe("Start time of the concert itself, HH:MM (24h), if known: it goes to the «Concert» phase of the schedule."),
   time_slot: timeSlot.optional(),
   title: z.string().max(200).optional().describe('Who books it: the festival, comissió de festes, venue or client, e.g. "Festa Major de Gràcia".'),
   venue: z.string().max(200).optional().describe("The stage or venue; left out, \"Sala per determinar\"."),
@@ -200,7 +202,7 @@ type CreateEventArgs = z.infer<typeof createEventArgs>;
 const updateArgs = z.object({
   event_id: eventId,
   date: isoDate.optional(),
-  exact_time: z.union([hhmm, z.literal("")]).optional().describe('Start time HH:MM; "" clears it.'),
+  exact_time: z.union([hhmm, z.literal("")]).optional().describe('Start time HH:MM of the concert (or rehearsal, meeting…) itself; "" clears it. Events show the first highlighted phase of the schedule instead, if there is one.'),
   time_slot: timeSlot.optional(),
   title: z.string().max(200).optional().describe("The organiser (for a gig) or the title (rehearsal, meeting)."),
   venue: z.string().max(200).optional(),

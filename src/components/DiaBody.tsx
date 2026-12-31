@@ -1,9 +1,10 @@
 import type { Concert, Band, Formation } from "@/lib/types";
-import { normalizeRouteSheet, withLiveConcertStart, type RouteSheet, formatPhoneDisplay, rsFormatDuration, llocItemMapsHref, llocKind, isParkingItem, RS_LLOC_ICONS, venuePointOf } from "@/lib/route-sheet";
+import { normalizeRouteSheet, type RouteSheet, formatPhoneDisplay, rsFormatDuration, llocItemMapsHref, llocKind, isParkingItem, RS_LLOC_ICONS, venuePointOf } from "@/lib/route-sheet";
 import { dietesIndex, shownMeals } from "@/lib/meals";
 import { mapsHrefFor } from "@/lib/nav-app";
 import DiaQuiVeCard from "@/components/DiaQuiVeCard";
 import Icon from "@/components/Icon";
+import { liveSchedule } from "@/lib/event-hour";
 
 // Cos de la vista "dia de bolo" (bombolles de mapa, horaris, contactes, qui
 // ve i allotjament/hospitalitat) — separat de la pàgina de gestor
@@ -19,8 +20,8 @@ export default function DiaBody({ concert: c, band, editable = false, linkedName
   // L'adreça és el mateix camp que "Informació general" (mai un text lliure
   // propi del full de ruta) — es fa servir sempre la del concert.
   const address = c.address || "";
-  // La del concert és sempre l'hora exacta; una fase sense nom encara no surt.
-  const phases = withLiveConcertStart(rs.schedule, c.exactTime).filter((p) => p.start && (p.phase || "").trim());
+  // Una fase sense nom encara no surt.
+  const phases = liveSchedule(rs.schedule, c).filter((p) => p.start && (p.phase || "").trim());
   const mapsQuery = [c.venue, address, c.city].filter(Boolean).join(", ");
   const descarregaHref = llocItemMapsHref(rs.lloc.find((l) => llocKind(l.label) === "descarrega"), navApp);
   const parkingHref = llocItemMapsHref(rs.lloc.find((l) => isParkingItem(l)), navApp);

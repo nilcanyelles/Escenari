@@ -4,6 +4,7 @@ import EventHead from "@/components/EventHead";
 import FoldTitle, { OnlyOpen } from "@/components/FoldTitle";
 import Icon, { type IconName } from "@/components/Icon";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import SaveChangesDialog from "@/components/SaveChangesDialog";
 import { riderWords } from "@/lib/rider-send";
 import { useLeaveQuestion } from "@/lib/leave-question";
@@ -13,6 +14,8 @@ import { CONCERT_TABS, formPlace, formTabs } from "@/lib/event-preview";
 import { showPart } from "@/lib/show-part";
 import { ALL_PERMS } from "@/lib/perms";
 import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
+import { commitDraft, isDraft } from "@/lib/draft-field";
+import { saveTouched } from "@/lib/save-touched";
 import type { Band, Concert, CompanyInfo, ClientDetails, Contact, Formation, MemberPerms } from "@/lib/types";
 import { formatCurrency, formatDate, formatDateFull, capitalize, statusColors, pad2, unavailText } from "@/lib/format";
 import { bandColor, personPhotoDataUri, instrumentsFor, splitInstruments } from "@/lib/tags";
@@ -66,9 +69,9 @@ import ContactField, { useContactForm } from "@/components/ContactField";
 import VerifiedTick from "@/components/VerifiedTick";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import BackLink from "@/components/BackLink";
-import { TimeField } from "@/components/WheelPicker";
 import DeleteButton from "@/components/DeleteButton";
 import NumberField from "@/components/NumberField";
+import FeeField from "@/components/FeeField";
 import { compactNames } from "@/lib/names";
 import { InstrumentLine, PersonSheet, type PersonInstrument } from "@/components/CallupRow";
 import SubstituteBox from "@/components/SubstituteBox";
@@ -90,7 +93,6 @@ export function infoCompletion(c: Concert, opts?: { amountFilled?: boolean; noMo
     ["Títol", !!(c.festaEntitat || "").trim()],
     ["Data", !!c.date],
     ["Hora aproximada", !!c.time],
-    ["Hora exacta", !!c.exactTime],
     ["Recinte", !!c.venue.trim() && c.venue !== "Sala per determinar"],
     // Només els bolos tenen aquests camps.
     ...(bolo ? [
@@ -117,7 +119,7 @@ export function infoCompletion(c: Concert, opts?: { amountFilled?: boolean; noMo
 // Què hi és i què falta d'UNA secció del full de ruta (la barra de dalt).
 function rsSectionTracking(c: Concert, section: RsSection): { filled: string[]; missing: string[] } {
   // El mateix criteri que el comptador de cada secció de l'editor.
-  const checks = rsSectionChecks(c.routeSheet as RouteSheet | null, section, { address: c.address, exactTime: c.exactTime });
+  const checks = rsSectionChecks(c.routeSheet as RouteSheet | null, section, c);
   return { filled: checks.filter((x) => x.done).map((x) => x.label), missing: checks.filter((x) => !x.done).map((x) => x.label) };
 }
 
@@ -336,11 +338,16 @@ export default function ConcertDetailView({
   });
   const [changed, setDirty] = useState(false);
   const touched = useRef(new Set<Extra>());
-  const touch = useCallback((what: Extra) => { touched.current.add(what); setDirty(true); }, []);
+  const ownSheet = useRef(false); // el full de ruta s'ha tocat aquí: mana el d'aquí, encara que ja s'hagi desat
+  const touch = useCallback((what: Extra) => { touched.current.add(what); if (what === "ruta") ownSheet.current = true; setDirty(true); setSaved(false); }, []);
+  // Hi ha una casella oberta amb un número que encara no compta (vegeu lib/draft-field).
+  const [drafting, setDrafting] = useState(false);
+  const [saved, setSaved] = useState(false); // «Desat», un moment
+  useEffect(() => { if (!saved) return; const t = window.setTimeout(() => setSaved(false), 2200); return () => window.clearTimeout(t); }, [saved]);
   const [expenseForm, setExpenseForm] = useState<{ title: string; amount: string; payer: ExpensePayer; thirdPartyName: string }>({ title: "", amount: "", payer: "ambdos", thirdPartyName: "" });
   // Una despesa escrita del tot i sense afegir també és un canvi.
   const expenseReady = !!expenseForm.title.trim() && numberOf(expenseForm.amount) > 0;
-  const dirty = changed || expenseReady, dirtyRef = useRef(dirty);
+  const dirty = changed || expenseReady || drafting, dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
   const [confirmBackOpen, setConfirmBackOpen] = useState(false);
   const [saveError, setSaveError] = useState("");
@@ -370,11 +377,14 @@ export default function ConcertDetailView({
   // imports i qui paga de les que ja hi eren. Un cop desats, s'esborren sols quan
   // la llista del servidor ja els porta.
   const [expenseAdds, setExpenseAdds] = useState<Transaction[]>([]);
+  const addsNow = useRef(expenseAdds);
+  addsNow.current = expenseAdds;
+  const storedAdds = useRef(new Map<string, Transaction>()); // les noves ja desades, tal com es van desar
   const [deletedExpenseIds, setDeletedExpenseIds] = useState<Set<string>>(new Set());
   useEffect(() => {
     setDeletedExpenseIds((prev) => {
       const stillThere = new Set(expenseList.map((t) => t.id));
-      const next = new Set([...prev].filter((id) => stillThere.has(id)));
+      const next = new Set([...prev].filter((id) => stillThere.has(id) || storedAdds.current.has(id)));
       return next.size === prev.size ? prev : next;
     });
   }, [expenseList]);
@@ -385,6 +395,15 @@ export default function ConcertDetailView({
       return left.length === Object.keys(prev).length ? prev : Object.fromEntries(left);
     });
   }, [expenseList]);
+  // Una de nova que ja ve del servidor és com les altres; si aquí s'ha tornat a canviar, el canvi es conserva.
+  useEffect(() => {
+    const here = expenseAdds.filter((a) => storedAdds.current.has(a.id) && expenseList.some((t) => t.id === a.id));
+    if (!here.length) return;
+    const changed = here.filter((a) => a !== storedAdds.current.get(a.id));
+    if (changed.length) setExpenseEdits((prev) => ({ ...prev, ...Object.fromEntries(changed.map((a) => [a.id, { amount: a.amount, paidBy: a.paidBy as ExpensePayer }])) }));
+    here.forEach((a) => storedAdds.current.delete(a.id));
+    setExpenseAdds((prev) => prev.filter((a) => !here.some((h) => h.id === a.id)));
+  }, [expenseList, expenseAdds]);
   const visibleExpenseList = [...expenseList, ...expenseAdds.filter((a) => !expenseList.some((t) => t.id === a.id))]
     .filter((t) => !deletedExpenseIds.has(t.id)).map((t) => (expenseEdits[t.id] ? { ...t, ...expenseEdits[t.id] } : t));
   const expenseSplit = splitExpenses(visibleExpenseList, agencyAssumesExpenses);
@@ -402,8 +421,8 @@ export default function ConcertDetailView({
     touch("despeses");
   }
   function removeExpense(id: string) {
-    if (expenseAdds.some((a) => a.id === id)) setExpenseAdds((prev) => prev.filter((a) => a.id !== id));
-    else setDeletedExpenseIds((prev) => new Set(prev).add(id));
+    setExpenseAdds((prev) => prev.filter((a) => a.id !== id));
+    if (storedAdds.current.has(id) || !expenseAdds.some((a) => a.id === id)) setDeletedExpenseIds((prev) => new Set(prev).add(id));
     touch("despeses");
   }
   function editExpense(id: string, patch: { amount?: number; paidBy?: ExpensePayer }) {
@@ -413,15 +432,26 @@ export default function ConcertDetailView({
   }
   // En sortir de la casella (o amb Retorn). Buida o a zero, torna a l'import que hi havia.
   const commitExpenseAmount = (t: Transaction, amount: number) => { if (amount > 0 && amount !== t.amount) editExpense(t.id, { amount }); };
-  async function saveExpenses() {
+  async function saveExpenses(adds: Transaction[]) {
     for (const t of expenseList) {
       const e = expenseEdits[t.id];
       if (deletedExpenseIds.has(t.id)) { await deleteTransactionAction(t.id); continue; }
       if (e?.amount !== undefined && e.amount !== t.amount) await setTransactionAmountAction(t.id, e.amount);
       if (e?.paidBy && e.paidBy !== t.paidBy) await setTransactionPayerAction(t.id, e.paidBy);
     }
-    for (const { id, receiptFileId: _, ...t } of expenseAdds) await saveTransactionAction({ ...t, id: null, newId: id });
-    if (expenseReady) { const { id, receiptFileId: _, ...t } = newExpense(); await saveTransactionAction({ ...t, id: null, newId: id }); setExpenseForm({ ...expenseForm, title: "", amount: "", thirdPartyName: "" }); }
+    // Una de nova que ja s'havia desat i encara no ha tornat del servidor.
+    for (const id of storedAdds.current.keys()) if (deletedExpenseIds.has(id) && !expenseList.some((t) => t.id === id)) { await deleteTransactionAction(id); storedAdds.current.delete(id); }
+    for (const a of adds) {
+      const old = storedAdds.current.get(a.id), { id, receiptFileId: _, ...t } = a;
+      if (!old) await saveTransactionAction({ ...t, id: null, newId: id });
+      else {
+        if (old.amount !== a.amount) await setTransactionAmountAction(id, a.amount);
+        if (a.paidBy && old.paidBy !== a.paidBy) await setTransactionPayerAction(id, a.paidBy);
+      }
+      storedAdds.current.set(id, a);
+      // L'han treta mentre es desava: toca esborrar-la.
+      if (!addsNow.current.some((x) => x.id === id)) { setDeletedExpenseIds((prev) => new Set(prev).add(id)); touch("despeses"); }
+    }
   }
 
   // El % de l'agència es guarda fix (no derivat de l'import): si canvien
@@ -533,18 +563,22 @@ export default function ConcertDetailView({
     fId = formationId, fAssign = formationAssignments, does = personRoles,
   ) {
     pendingSaveRef.current = { next, att, subs, noSubs, excl, cont, subConfirmed, fId, fAssign, does };
-    setDirty(true);
+    setDirty(true); setSaved(false);
   }
 
   // Desa tot el que s'ha tocat, i res més. Si alguna cosa falla, el que ja s'ha
-  // desat no es torna a enviar quan es torna a provar.
-  async function savePending() {
-    const p = pendingSaveRef.current, t = touched.current;
-    const saveIf = async (what: Extra, save: () => Promise<unknown>) => { if (t.has(what)) { await save(); t.delete(what); } };
-    if (!p && !t.size && !expenseReady) return;
-    if (expenseReady) t.add("despeses");
-    setSaving(true);
+  // desat no es torna a enviar quan es torna a provar. Mentrestant es pot continuar
+  // escrivint: el que es canviï entremig queda pendent per a la propera vegada.
+  async function saveOnce() {
+    const p = pendingSaveRef.current, follows = splitFollowsRef.current;
+    if (!p && !touched.current.size && !expenseReady) return;
+    // Una despesa escrita del tot i sense afegir s'afegeix ara.
+    const extra = expenseReady ? newExpense() : null, adds = extra ? [...expenseAdds, extra] : expenseAdds;
+    if (extra) { addsNow.current = adds; setExpenseAdds(adds); setExpenseForm({ ...expenseForm, title: "", amount: "", thirdPartyName: "" }); touch("despeses"); }
+    splitFollowsRef.current = false;
+    setSaving(true); setSaved(false);
     try {
+      await saveTouched(touched.current, async (saveIf, todo) => {
       await saveIf("tipus", () => setConcertKindAction(concert.id, kind as (typeof EVENT_KINDS)[number]));
       if (p) {
         await saveConcertAction({
@@ -564,30 +598,55 @@ export default function ConcertDetailView({
         });
         callupSaved.current = p;
         if (p.does !== rolesSaved.current) { await setPersonRolesAction(concert.id, p.does); rolesSaved.current = p.does; }
-        pendingSaveRef.current = null;
+        if (pendingSaveRef.current === p) pendingSaveRef.current = null;
         setContactSaved(p.cont);
       }
       await saveIf("ruta", () => saveRouteSheetAction(concert.id, liveRs));
       await saveIf("punt", async () => { if (venuePoint) await setVenuePointAction(concert.id, venuePoint); });
       await saveIf("riders", () => setConcertRidersAction(concert.id, riderIds));
       if (admin) {
-        await saveIf("despeses", saveExpenses);
+        await saveIf("despeses", () => saveExpenses(adds));
         await saveIf("comissio", () => setAgencyPctAction(concert.id, agencyPct));
         // Si ha canviat qui hi va i no hi havia cap repartiment desat, no cal: el
         // predeterminat ja surt de qui està convocat.
-        if (splitFollowsRef.current && splitSavedRef.current) t.add("repartiment");
+        if (follows && splitSavedRef.current) todo.add("repartiment");
         await saveIf("repartiment", async () => { await savePayoutsAction(concert.id, payouts); splitSavedRef.current = true; });
       }
-      splitFollowsRef.current = false;
-      setDirty(t.size > 0);
+      });
+    } catch (err) {
+      if (follows) splitFollowsRef.current = true;
+      throw err;
     } finally {
+      setDirty(touched.current.size > 0 || !!pendingSaveRef.current);
       setSaving(false);
     }
   }
+  // Un desat darrere l'altre, mai dos alhora, i sempre amb el que hi ha ara escrit.
+  const saveOnceNow = useRef(saveOnce), running = useRef<Promise<void> | null>(null);
+  saveOnceNow.current = saveOnce;
+  // El número d'una casella encara oberta també compta.
+  const settle = () => { commitDraft(); flushSync(() => setDrafting(false)); };
+  async function savePending() {
+    settle();
+    while (running.current) { await running.current.catch(() => {}); await new Promise((r) => window.setTimeout(r, 0)); }
+    const run = saveOnceNow.current();
+    running.current = run;
+    try { await run; } finally { running.current = null; }
+  }
+  const SAVE_FAILED = "No s'ha pogut desar. Torna-ho a provar.";
   async function saveNow() {
     setSaveError("");
-    try { await savePending(); } catch { setSaveError("No s'ha pogut desar. Torna-ho a provar."); return; }
+    try { await savePending(); } catch { setSaveError(SAVE_FAILED); return; }
     leave();
+  }
+  // El botó de dalt: desa i es continua editant allà mateix.
+  async function saveHere() {
+    if (saving) return;
+    setSaveError("");
+    settle();
+    if (!dirtyRef.current) return;
+    try { await savePending(); } catch { setSaveError(SAVE_FAILED); return; }
+    setSaved(true);
   }
 
   function setField<K extends keyof typeof cf>(k: K, v: string) {
@@ -595,6 +654,10 @@ export default function ConcertDetailView({
     setCf(next);
     schedulePersist(next);
   }
+
+  // El caixet, des d'Informació o del Balanç: compta en sortir de la casella, no a
+  // cada tecla. Si passés per zero mentre s'escriu, es perdria com estava repartit.
+  const setAmount = (text: string) => setField("amount", text);
 
   // Triar un recinte (des d'Informació o des del Full de ruta — el mateix
   // camp, en un sol canvi perquè no es trepitgin entre ells) actualitza
@@ -831,7 +894,7 @@ export default function ConcertDetailView({
   // Manté payouts["Agència"] sincronitzat amb l'import derivat (per a les
   // altres pantalles — artista, estadístiques — que llegeixen aquesta
   // clau directament del repartiment desat).
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (round2(payouts[AGENCY_PAYOUT_NAME] || 0) === agencyAmt) return;
     const next = { ...payouts, [AGENCY_PAYOUT_NAME]: agencyAmt };
     setPayouts(next);
@@ -854,7 +917,8 @@ export default function ConcertDetailView({
   function rememberSplit(next: Record<string, number>) {
     const old = splitWeightsRef.current;
     const sum = (o: Record<string, number>) => bandNames.reduce((t, n) => t + (o[n] || 0), 0);
-    const scale = sum(old) > 0 && sum(next) > 0 ? sum(next) / sum(old) : 1;
+    if (sum(old) > 0 && sum(next) <= 0) return; // sense res per repartir, es recorda com estava
+    const scale = sum(old) > 0 ? sum(next) / sum(old) : 1;
     splitWeightsRef.current = { ...Object.fromEntries(Object.entries(old).map(([n, v]) => [n, v * scale])), ...next };
   }
   const bandTotal = bandNames.reduce((s, n) => s + (payouts[n] || 0), 0);
@@ -909,11 +973,13 @@ export default function ConcertDetailView({
   // import o % es queda tal qual, encara que canviï el bandPool (despeses,
   // caixet o comissió de l'agència).
   const prevBandPoolRef = useRef(bandPool);
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const prevPool = prevBandPoolRef.current;
     prevBandPoolRef.current = bandPool;
     if (prevPool === bandPool || !bandNames.length) return;
-    const next = redistributeAmongFree(editedPayoutNames);
+    // Si el caixet era zero, qui tenia un import fixat a mà també el recupera.
+    const back = bandTotal > 0 ? {} : Object.fromEntries([...editedPayoutNames].map((n) => [n, round2(splitWeightsRef.current[n] || 0)]));
+    const next = redistributeAmongFree(editedPayoutNames, back);
     setPayouts(next);
     rememberSplit(next);
     followPayouts(next);
@@ -926,7 +992,7 @@ export default function ConcertDetailView({
   // reescala TOT (fins i tot els imports fixats) proporcionalment perquè
   // hi torni a cabre exactament — mantenint els % relatius de cadascú
   // entre ells, mai deixant-ho "per sobre" del pressupost.
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (prevNamesRef.current !== namesKey) return; // ja ho torna a repartir l'efecte de sota
     if (!bandNames.length || bandTotal <= bandPool + 0.01 || bandTotal <= 0) return;
     const scale = bandPool / bandTotal;
@@ -948,7 +1014,7 @@ export default function ConcertDetailView({
   // no), el repartiment el segueix: qui queda fora ja no hi té import i el
   // total es torna a repartir entre els que hi van, amb les proporcions que
   // tenien. Es desa amb la convocatòria, no abans (vegeu saveNow).
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (prevNamesRef.current === namesKey) return;
     prevNamesRef.current = namesKey;
     const fixedNames = bandNames.filter((n) => editedPayoutNames.has(n));
@@ -974,11 +1040,13 @@ export default function ConcertDetailView({
     const editedSumCents = bandNames.filter((n) => editedNames.has(n)).reduce((s, n) => s + toCents(next[n] || 0), 0);
     const remainingCents = Math.max(0, toCents(bandPool) - editedSumCents);
     if (free.length) {
-      const freeCurrentSumCents = free.reduce((s, n) => s + toCents(payouts[n] || 0), 0);
+      // Si ara no hi ha res repartit (el caixet era zero), com estava abans.
+      const had = free.some((n) => toCents(payouts[n] || 0) > 0) ? payouts : splitWeightsRef.current;
+      const freeCurrentSumCents = free.reduce((s, n) => s + toCents(had[n] || 0), 0);
       let assignedCents = 0;
       free.forEach((n, i) => {
         const isLast = i === free.length - 1;
-        const share = freeCurrentSumCents > 0 ? toCents(payouts[n] || 0) / freeCurrentSumCents : 1 / free.length;
+        const share = freeCurrentSumCents > 0 ? toCents(had[n] || 0) / freeCurrentSumCents : 1 / free.length;
         const vCents = Math.max(0, isLast ? remainingCents - assignedCents : Math.round(share * remainingCents));
         next[n] = vCents / 100;
         assignedCents += vCents;
@@ -1177,13 +1245,17 @@ export default function ConcertDetailView({
 
   return (
     <OnlyOpen.Provider value={only}>
-    <div ref={rootRef} className="glow concert-detail" style={{ ["--band-accent" as string]: accent }}>
+    <div ref={rootRef} className="glow concert-detail" style={{ ["--band-accent" as string]: accent }} onInput={(e) => { if (isDraft(e.target)) setDrafting(true); }} onBlur={(e) => { if (isDraft(e.target)) setDrafting(false); }}>
 
       {/* Capçalera */}
       <div className="cd-topbar">
         <BackLink onClick={handleBack} help="bolo-tornar" />
-        {/* Sense botó de desar: en tirar enrere amb canvis, es pregunta si es desen. */}
-        {dirty && !saving && <span className="cd-unsaved">Canvis sense desar</span>}
+        {saveError && !confirmBackOpen && <span className="cd-save-error" role="alert">{saveError}</span>}
+        {/* No agafa mai el cursor: qui estava escrivint continua on era. */}
+        <button type="button" className={"btn-save cd-save" + (saving || dirty ? "" : saved ? " done" : " off")} aria-disabled={saving || !dirty} data-help="bolo-desa" title={dirty ? "Desa i continua editant" : undefined}
+          onMouseDown={(e) => e.preventDefault()} onClick={() => { void saveHere(); }}>
+          {!saving && !dirty && saved && <Icon name="check" size={15} />}<span aria-live="polite">{saving ? "Desant…" : dirty || !saved ? "Desa" : "Desat"}</span>
+        </button>
       </div>
 
       {confirmBackOpen && (
@@ -1231,23 +1303,19 @@ export default function ConcertDetailView({
             <span className="cd-flabel">Data</span>
             <InlineDatePicker value={cf.date} onChange={(v) => setField("date", v)} today={today} />
           </div>
-          {/* L'import al costat de la data, perquè les dues hores vagin juntes (sense import, la data ocupa els dos llocs). */}
+          {/* L'import al costat de la data, (sense import, la data ocupa els dos llocs). */}
           {kind === "bolo" && admin && (
-            <div className="cd-f" data-help="bolo-import">
+            <div className="cd-f half" data-help="bolo-import">
               <label className="cd-flabel" htmlFor="cd-f-amount">Import (sense IVA)</label>
               <div className="cd-money">
-                <NumberField id="cd-f-amount" showZero className="field-input" value={cf.amount} onChange={(_, text) => setField("amount", text)} />
+                <NumberField id="cd-f-amount" showZero className="field-input" value={cf.amount} onCommit={(_, text) => setAmount(text)} />
                 <span aria-hidden="true">€</span>
               </div>
             </div>
           )}
-          <div className="cd-f half" data-help="bolo-hora">
+          <div className={"cd-f span-2" + (kind === "bolo" && admin ? " half" : "")} data-help="bolo-hora">
             <span className="cd-flabel">Hora aproximada</span>
             <TimePeriodBubble time={cf.time} onChange={(v) => setField("time", v)} />
-          </div>
-          <div className="cd-f half">
-            <label className="cd-flabel" htmlFor="cd-f-exact">Hora exacta</label>
-            <TimeField id="cd-f-exact" title="Hora exacta" suggest={cf.time} value={cf.exactTime} onChange={(v) => setField("exactTime", v)} />
           </div>
           <div className="cd-f span-2" data-help="bolo-recinte" data-part="info/lloc">
             <span className="cd-flabel">Recinte</span>
@@ -1424,7 +1492,7 @@ export default function ConcertDetailView({
       {/* Full de ruta */}
       {tab === "ruta" && (
       <div className="cd-tabbody" id="cd-ruta">
-        <CardFolds.Provider value={cardFolds}><RouteSheetEditor layout="form" canSetDefault={admin} canAddContact={perms.contacts} actuacioField={venueField} concert={liveRs && touched.current.has("ruta") ? { ...concert, routeSheet: liveRs } : concert} venue={cf.venue} city={cf.city} onVenueCityChange={commitVenue} address={cf.address} onAddressChange={(v) => setField("address", v)} exactTime={cf.exactTime} onExactTimeChange={(v) => setField("exactTime", v)} vehicles={band?.vehicles || []} bandDefaultRouteSheet={band?.defaultRouteSheet || null} contacts={contacts} onRouteSheetChange={setLiveRs} onTouched={() => touch("ruta")} /></CardFolds.Provider>
+        <CardFolds.Provider value={cardFolds}><RouteSheetEditor layout="form" canSetDefault={admin} canAddContact={perms.contacts} actuacioField={venueField} concert={liveRs && ownSheet.current ? { ...concert, routeSheet: liveRs } : concert} venue={cf.venue} city={cf.city} onVenueCityChange={commitVenue} address={cf.address} onAddressChange={(v) => setField("address", v)} kind={kind} time={cf.time} exactTime={cf.exactTime} onExactTimeChange={(v) => setField("exactTime", v)} vehicles={band?.vehicles || []} bandDefaultRouteSheet={band?.defaultRouteSheet || null} contacts={contacts} onRouteSheetChange={setLiveRs} onTouched={() => touch("ruta")} /></CardFolds.Provider>
       </div>
       )}
 
@@ -1501,7 +1569,7 @@ export default function ConcertDetailView({
       {tab === "facturacio" && admin && (
       <div className="cd-tabbody" id="cd-facturacio">
         <div className="cd-fbox cd-money-strip">
-          <div><span>Caixet</span><strong>{formatCurrency(amountNum)}</strong></div>
+          <div><span>Caixet</span><strong><FeeField value={cf.amount} onCommit={setAmount} /></strong></div>
           <div><span>Despeses</span><strong>{formatCurrency(totalExpenses)}</strong></div>
           <div><span>A repartir</span><strong className="fin-pos">{formatCurrency(splitTotal)}</strong></div>
         </div>
@@ -1588,7 +1656,7 @@ export default function ConcertDetailView({
                   ...neutral.filter((x) => x.color === LEFT_COLOR),
                 ]}
               />
-              <div className="cd-split-center"><span>Caixet</span><strong>{formatCurrency(amountNum)}</strong></div>
+              <div className="cd-split-center"><span>Caixet</span><strong><FeeField value={cf.amount} onCommit={setAmount} /></strong></div>
             </div>
             {parts.over > 0 && <p className="cd-split-over" role="alert">La suma passa del caixet: hi ha {formatCurrency(parts.over)} de més.</p>}
             <div className="cd-split-list">

@@ -6,6 +6,7 @@ import { getProfile } from "@/lib/current-user";
 import { bandPhotoDataUri } from "@/lib/tags";
 import { formatDateFull, capitalize, formatConcertTime } from "@/lib/format";
 import SubstituteApplyView from "./SubstituteApplyView";
+import { shownHour } from "@/lib/event-hour";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +33,7 @@ export default async function SubstituteLinkPage({ params }: { params: Promise<{
   const { token } = await params;
   const req = (await db().query(
     `select br.id, br.status, br.member_name, br.instruments, br.role, br.proposed_by,
-            c.id as concert_id, c.date, c.time, c.exact_time, c.city, c.venue, c.festa_entitat, c.kind,
+            c.id as concert_id, c.date, c.time, c.exact_time, c.route_sheet, c.city, c.venue, c.festa_entitat, c.kind,
             b.id as band_id, b.name as band_name, b.logo, b.color1
      from backup_requests br
      join concerts c on c.id = br.concert_id
@@ -46,7 +47,8 @@ export default async function SubstituteLinkPage({ params }: { params: Promise<{
 
   const logo = req.logo || bandPhotoDataUri({ id: req.band_id, name: req.band_name });
   const date = toDateStr(req.date);
-  const when = `${capitalize(formatDateFull(date))}${req.exact_time ? ` — ${req.exact_time}` : req.time ? ` — ${formatConcertTime(req.time)}` : ""}`;
+  const hour = shownHour({ kind: req.kind, time: req.time, exactTime: req.exact_time, routeSheet: req.route_sheet });
+  const when = `${capitalize(formatDateFull(date))}${hour ? ` — ${hour}` : req.time ? ` — ${formatConcertTime(req.time)}` : ""}`;
   const where = [req.festa_entitat, req.venue, req.city ? String(req.city).split(",")[0] : ""].filter(Boolean).join(" · ");
   const needs: string[] = req.role ? [req.role] : (req.instruments || []);
   const back = `/s/${token}`;

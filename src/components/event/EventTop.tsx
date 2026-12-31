@@ -5,17 +5,18 @@ import Icon from "@/components/Icon";
 import { EVENT_TABS, KINDS, eventHead, eventTitle, type EventTab } from "@/lib/event-screen";
 import { WEEKDAY_FULL, capitalize, daysBetween, formatConcertTimePhrase, formatDateHead, statusColors } from "@/lib/format";
 import type { Concert } from "@/lib/types";
+import { shownHour } from "@/lib/event-hour";
 
 // La capçalera de la pantalla d'un esdeveniment i les pestanyes. La mateixa
 // mentre es carrega (EventPreviewLayer), perquè res no es mogui en arribar.
 
-export type TopEvent = Pick<Concert, "bandName" | "date" | "time" | "city" | "venue" | "festaEntitat"> & { status: string; kind?: string; exactTime?: string };
+export type TopEvent = Pick<Concert, "bandName" | "date" | "time" | "city" | "venue" | "festaEntitat"> & { status: string; kind?: string; exactTime?: string; routeSheet?: unknown; hour?: string };
 
 const weekday = (date: string) => { const [y, m, d] = date.split("-").map(Number); return new Date(y, m - 1, d).getDay(); };
 
 // «Dissabte, 23:00 · Vallserena»
 export function eventLine(e: TopEvent): string {
-  const when = `${WEEKDAY_FULL[weekday(e.date)]}${e.exactTime ? `, ${e.exactTime.slice(0, 5)}` : e.time ? `, ${formatConcertTimePhrase(e.time)}` : ""}`;
+  const hour = e.hour ?? shownHour(e), when = `${WEEKDAY_FULL[weekday(e.date)]}${hour ? `, ${hour}` : e.time ? `, ${formatConcertTimePhrase(e.time)}` : ""}`;
   return [when, eventTitle(e).where].filter(Boolean).join(" · ");
 }
 
