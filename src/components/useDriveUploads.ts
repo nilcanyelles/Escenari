@@ -2,17 +2,14 @@
 
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { cancelUploadAction, finishUploadAction, startUploadAction } from "@/app/(app)/grup/drive-actions";
+import { sendDirect } from "@/lib/direct-upload";
 import { prepare } from "@/lib/drive-prepare";
 import { uploadQueue, type Job } from "@/lib/drive-upload";
 
 const NONE: Job[] = [];
-// Directe del navegador al magatzem: pel nostre servidor no hi passa el fitxer, només el permís.
 export const uploads = uploadQueue({
   prepare, start: startUploadAction, finish: finishUploadAction, cancel: cancelUploadAction,
-  async send({ path, mime, pass, file, signal, onPart }) {
-    const { put } = await import("@vercel/blob/client");
-    await put(path, file, { access: "private", token: pass, contentType: mime, abortSignal: signal, onUploadProgress: (e) => onPart(e.percentage / 100) });
-  },
+  send: sendDirect,
   preview: (b) => URL.createObjectURL(b), forget: (u) => URL.revokeObjectURL(u),
 });
 if (typeof window !== "undefined") window.addEventListener("beforeunload", (e) => { if (uploads.busy()) e.preventDefault(); });

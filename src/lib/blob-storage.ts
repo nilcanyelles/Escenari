@@ -57,10 +57,24 @@ export const uploadPass = (pathname: string, mime: string, size: number): Promis
   generateClientTokenFromReadWriteToken({ pathname, allowedContentTypes: [mime], maximumSizeInBytes: size, validUntil: Date.now() + 3600_000, addRandomSuffix: false, allowOverwrite: false });
 
 /** La mida de debò d'un fitxer que s'acaba de pujar directe, o null si no hi és. Ja queda comptat. */
-export async function uploadedSize(pathname: string): Promise<number | null> {
+export const uploadedSize = async (pathname: string): Promise<number | null> => (await uploadedBlob(pathname))?.size ?? null;
+export async function uploadedBlob(pathname: string): Promise<{ size: number; url: string } | null> {
   const b = await head(pathname).catch((e) => { if (e?.name === "BlobNotFoundError" || /does not exist/i.test(e?.message || "")) return null; throw e; });
   if (b) space.add(b.size);
-  return b ? b.size : null;
+  return b ? { size: b.size, url: b.url } : null;
+}
+
+/** Els primers bytes d'un fitxer, per saber què és de debò sense baixar-lo sencer. */
+export async function firstBytes(pathname: string, n: number): Promise<Uint8Array> {
+  const out = new Uint8Array(n), reader = (await getFileBlob(pathname, `bytes=0-${n - 1}`))?.stream?.getReader();
+  for (let at = 0; reader && at < n;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    out.set(value.subarray(0, n - at), at);
+    at += value.length;
+  }
+  await reader?.cancel().catch(() => {});
+  return out;
 }
 
 /** Una adreça per veure o baixar un fitxer, que deixa de valer al cap dels minuts que es diuen. */

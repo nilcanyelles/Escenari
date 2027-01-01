@@ -1,3 +1,5 @@
+import { linkedNames } from "./linked-people";
+import { normalize } from "./text";
 import { riderIdsOf } from "@/lib/rider-ids";
 import { db } from "./db";
 import { visibleBandIds } from "./current-user";
@@ -194,8 +196,9 @@ export async function getCompanyInfo(workspaceId: string): Promise<CompanyInfo> 
 }
 
 export async function getContacts(workspaceId: string): Promise<Contact[]> {
-  const { rows } = await db().query("select * from contacts where workspace_id=$1 order by name", [workspaceId]);
+  const [{ rows }, linked] = await Promise.all([db().query("select * from contacts where workspace_id=$1 order by name", [workspaceId]), linkedNames(workspaceId)]);
   return rows.map((r) => ({
+    ...(linked.has(normalize(r.name)) ? { linked: true } : {}),
     id: r.id,
     name: r.name,
     kinds: r.kinds,

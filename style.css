@@ -9326,6 +9326,25 @@ button.gs-tag { position: relative; pointer-events: auto; cursor: pointer; }
 .t-row.contactes-cols:not(.t-head) { padding-block: 9px; }
 .ct-name { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .ct-name img { flex: none; width: 36px; height: 36px; border-radius: 50%; }
+.ct-who { min-width: 0; display: flex; align-items: center; gap: 6px; }
+.ct-who > svg { flex: none; margin: 0; }
+.ct-extra { align-self: flex-start; }
+.ct-dots { display: none; }
+/* La fitxa d'un contacte. */
+.cc { display: flex; flex-direction: column; gap: 14px; }
+.cc-tags { display: inline-flex; gap: 5px; margin-top: 3px; }
+.cc-who { display: flex; align-items: center; gap: 12px; }
+.cc-who img { flex: none; width: 44px; height: 44px; border-radius: 50%; }
+.cc-who :is(b, small) { display: block; font-size: 15px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.cc-who small { font-size: 13.5px; font-weight: 400; color: var(--text-muted); }
+.cc-reach { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.cc-reach a { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 11px 2px 9px; border-radius: 14px; background: var(--es-lilac); color: var(--accent-text); font-size: 12.5px; font-weight: 600; text-decoration: none; }
+.cc dl { margin: 0; }
+.cc dl > div { display: flex; gap: 12px; padding: 9px 0; border-top: 1px solid var(--border); font-size: 14px; line-height: 1.4; }
+.cc dt { flex: none; width: 76px; color: var(--text-muted); }
+.cc dd { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; user-select: text; }
+.cc-edit { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; }
+.ct-kinds.phone { display: none; }
 .ct-name b { min-width: 0; font-size: 13.5px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ct-name button { min-width: 0; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 13.5px; font-weight: 650; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .ct-sub, .ct-acts { display: contents; }
@@ -9342,34 +9361,34 @@ button.gs-tag { position: relative; pointer-events: auto; cursor: pointer; }
 .ct-more { display: flex; justify-content: flex-end; }
 a.gs-ghost { text-decoration: none; }
 @media (max-width: 640px) {
-  /* Al mòbil, una targeta per contacte: qui és i, a la dreta, trucar i escriure. */
+  /* Al mòbil, una targeta per contacte: qui és i, a la dreta, els tres punts. */
   .gs-filters { flex-wrap: nowrap; margin-inline: -10px; padding-inline: 10px; overflow-x: auto; scrollbar-width: none; }
   .gs-filters::-webkit-scrollbar { display: none; }
   .gs-filters .ev-chip { flex: none; }
   .contactes-list .t-head { display: none; }
   .contactes-list .table-wrap { display: flex; flex-direction: column; gap: 7px; border: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
   .contactes-list .t-row.contactes-cols {
-    grid-template: "face name acts" auto "face sub acts" auto / 44px minmax(0, 1fr) auto; gap: 1px 11px; min-width: 0; padding: 8px 9px;
+    grid-template: "face name acts" auto "face sub acts" auto / 44px minmax(0, 1fr) auto; gap: 3px 11px; min-width: 0; padding: 10px;
     border: 1px solid oklch(0.72 0.16 var(--hue) / 0.24); background: oklch(0.72 0.16 var(--hue) / 0.09);
   }
   .contactes-list .table-wrap.no-clip > .t-row.contactes-cols { border-radius: 14px; }
   .ct-name { display: contents; }
-  .ct-name img { grid-area: face; width: 44px; height: 44px; }
-  .ct-name :is(button, b) { grid-area: name; align-self: end; font-size: 14.5px; }
-  .ct-sub { grid-area: sub; align-self: start; display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 12.5px; }
-  .ct-kinds { flex: none; flex-wrap: nowrap; gap: 4px; }
+  .ct-name img { grid-area: face; align-self: center; width: 44px; height: 44px; }
+  /* El nom i, just al costat, què és; a sota, l'empresa i la funció, senceres. */
+  .ct-who { grid-area: name; flex-wrap: wrap; align-items: center; gap: 3px 8px; }
+  .ct-who :is(button, b) { font-size: 15px; line-height: 1.3; white-space: normal; overflow-wrap: anywhere; }
+  .ct-sub { grid-area: sub; align-self: center; display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
+  .ct-kinds.phone { display: flex; flex: none; gap: 4px; }
+  .ct-kinds.desk { display: none; }
   .ct-kinds .gr-pill { padding: 2px 8px; font-size: 11px; }
-  .ct-does, .ct-place { flex: 0 1 auto; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ct-place:empty, .ct-does:empty, .ct-place.of-band, .ct-does:has(+ .ct-place:not(.of-band):not(:empty)) { display: none; }
-  .ct-acts { grid-area: acts; display: flex; align-items: center; gap: 7px; }
-  .ct-acts > div:empty { display: none; }
-  .ct-link { position: relative; justify-content: center; width: 38px; height: 38px; border-radius: 50%; background: oklch(0.72 0.16 var(--hue) / 0.18); color: oklch(var(--tag-l) 0.14 var(--hue)); }
-  .ct-link span { display: none; }
-  .ct-link svg { width: 16px; height: 16px; opacity: 1; }
-  /* Eliminar-lo és a la seva fitxa. */
-  .ct-more { margin: 0 -5px 0 -4px; }
-  .ct-more > .out { display: none; }
-  .ct-more .gs-ghost { width: 30px; }
+  .ct-does { display: block; line-height: inherit; }
+  .ct-place { order: -1; color: var(--text-dim); }
+  .ct-place:empty, .ct-does:empty, .ct-place.of-band { display: none; }
+  /* Trucar i escriure és a la fitxa; aquí, només els tres punts. */
+  .ct-acts { grid-area: acts; align-self: center; display: block; }
+  .ct-acts > div:not(.ct-dots) { display: none; }
+  .ct-dots { display: block; margin-right: -5px; }
+  .ct-dots .gs-ghost { width: 44px; height: 44px; }
 }
 
 /* ============ Permisos ============ */

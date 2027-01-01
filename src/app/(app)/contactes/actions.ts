@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import type { Contact } from "@/lib/types";
 import { requireManagerAction } from "@/lib/current-user";
 import { requireConcertAccess } from "@/lib/band-access";
+import { linkedNames } from "@/lib/linked-people";
+import { normalize } from "@/lib/text";
 // La pujada/creació de contactes viu a contacts-data.ts, compartida amb el
 // formulari públic de regidor (f/contact-actions.ts).
 import { upsertContact, createRouteContact } from "@/lib/contacts-data";
@@ -83,30 +85,32 @@ export type SaveContactInput = {
   notes: string;
 };
 
-export async function saveContactAction(data: SaveContactInput) {
+export async function saveContactAction(data: SaveContactInput): Promise<{ ok: true } | { ok: false; error: string }> {
   const { workspaceId } = await requireManagerAction();
-  const pool = db();
+  const pool = db(), no = (error: string) => ({ ok: false as const, error });
   const name = (data.name || "").trim();
-  if (!name) return;
+  if (!name) return no("Falta el nom");
+  const was = data.id ? (await pool.query("select name from contacts where id=$1 and workspace_id=$2", [data.id, workspaceId])).rows[0] : null;
+  if (data.id && !was) return no("Aquest contacte ja no hi és");
+  // Qui té compte d'Escenari porta ell mateix les seves dades.
+  const linked = await linkedNames(workspaceId);
+  if (was && linked.has(normalize(was.name))) return no(`${was.name} té compte d'Escenari: les seves dades només les pot canviar des d'allà`);
+  // I un de nou no en pot trepitjar un altre que ja es digui igual.
+  if ((await pool.query("select 1 from contacts where workspace_id=$1 and lower(name)=lower($2) and id is distinct from $3", [workspaceId, name, data.id])).rows[0]) return no("Ja hi ha un contacte que es diu així");
 
+  const values = [name, data.role.trim(), data.phone.trim(), data.email.trim(), data.company.trim(), data.cif.trim(), data.address.trim(), data.iban.trim(), data.notes.trim()];
   if (data.id) {
     await pool.query(
       `update contacts set name=$1, role=$2, phone=$3, email=$4, company=$5, cif=$6, address=$7, iban=$8, notes=$9
-       where id=$10 and workspace_id=$11`,
-      [name, data.role.trim(), data.phone.trim(), data.email.trim(), data.company.trim(), data.cif.trim(), data.address.trim(), data.iban.trim(), data.notes.trim(), data.id, workspaceId]
-    );
+       where id=$10 and workspace_id=$11`, [...values, data.id, workspaceId]);
   } else {
-    const id = "ct" + Date.now();
-    await pool.query(
-      `insert into contacts (id, name, kinds, role, phone, email, company, cif, address, iban, notes, workspace_id)
-       values ($1,$2,'[]'::jsonb,$3,$4,$5,$6,$7,$8,$9,$10,$11)
-       on conflict (workspace_id, lower(name)) do update set
-         role=excluded.role, phone=excluded.phone, email=excluded.email, company=excluded.company,
-         cif=excluded.cif, address=excluded.address, iban=excluded.iban, notes=excluded.notes`,
-      [id, name, data.role.trim(), data.phone.trim(), data.email.trim(), data.company.trim(), data.cif.trim(), data.address.trim(), data.iban.trim(), data.notes.trim(), workspaceId]
-    );
+    const { rowCount } = await pool.query(
+      `insert into contacts (name, role, phone, email, company, cif, address, iban, notes, id, workspace_id, kinds)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'[]'::jsonb) on conflict (workspace_id, lower(name)) do nothing`, [...values, "ct" + Date.now(), workspaceId]);
+    if (!rowCount) return no("Ja hi ha un contacte que es diu així");
   }
   revalidateAll();
+  return { ok: true };
 }
 
 export async function deleteContactAction(id: string) {
