@@ -10,6 +10,7 @@ import { eventTitle } from "@/lib/event-screen";
 import { MONTH_ABBR, today } from "@/lib/format";
 import { registerCustomInstruments } from "@/lib/tags";
 import { THEME_COOKIE } from "@/lib/theme";
+import { paths, eventIn } from "@/lib/paths";
 
 // Sense cobertura: l'esdeveniment que s'anava a obrir, tal com estava l'última
 // vegada, o la llista dels que s'han obert en aquest aparell. L'adreça no canvia,
@@ -25,7 +26,7 @@ export default function OfflineEvents() {
       const now = today(), late = (e: SavedEvent) => (e.data.concert.date < now ? 1 : 0), date = (e: SavedEvent) => e.data.concert.date;
       // Primer els que vénen, del més proper al més llunyà; després els passats.
       setAll(list.sort((a, b) => late(a) - late(b) || (late(a) ? date(b).localeCompare(date(a)) : date(a).localeCompare(date(b)))));
-      const id = decodeURIComponent(/\/concerts\/([^/]+)/.exec(location.pathname)?.[1] || "");
+      const id = eventIn(location.pathname);
       if (list.some((e) => e.id === id)) setOpen(id);
     });
   }, []);
@@ -33,7 +34,7 @@ export default function OfflineEvents() {
   if (!all) return null;
   const e = all.find((x) => x.id === open);
   const go = (to: SavedEvent | null) => {
-    window.history.replaceState(window.history.state, "", `${(to || e)?.data.base || ""}/concerts${to ? `/${to.id}` : ""}`);
+    window.history.replaceState(window.history.state, "", to ? paths.event(to.id) : paths.events);
     setOpen(to?.id || "");
   };
   if (e) return (

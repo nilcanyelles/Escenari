@@ -14,7 +14,7 @@ const car = { id: "x", mode: "cotxe", driver: "Prova Ona", tickets: [{ id: "bitl
 const event = {
   concert: { id: "b", date: "2030-01-01", kind: "bolo", bandName: "Grup de prova", amount: 98765, payouts: { "Prova Ona": 4321 }, agencyPct: 17.5, contract: { clauses: "clàusula secreta" }, contractToken: "contracte-secret", clientInvoiceFileId: "factura-secreta", attToken: "enllac-secret", attendance: { "Prova Ona": "yes" }, routeSheet: { horaris: [{ fase: "Prova de so", hora: "18:00" }] }, contact: { name: "Promotora Prova", phone: "600000001" } },
   band: { id: "g", name: "Grup de prova", rate: 98765, tags: [], members: [{ name: "Prova Ona", role: "", instruments: ["Veu"], phone: "600999999", email: "ona@prova.cat", perms: { admin: true } }], crew: [], backups: [{ name: "Suplent Prova", phone: "600999999" }], joinCode: "codi-secret", publicToken: "pagina-secreta" },
-  base: "", navApp: "google", today: "2030-01-01", me: "Prova Ona", who: "ona", can: { form: true, admin: true, events: true, finances: true, setlists: true, contacts: true },
+  navApp: "google", today: "2030-01-01", me: "Prova Ona", who: "ona", can: { form: true, admin: true, events: true, finances: true, setlists: true, contacts: true },
   formations: [], photos: { "prova ona": "foto-secreta" }, linked: [], unavail: { "Prova Ona": "motiu-secret" }, requests: [{ id: "peticio-secreta" }],
   riders: [{ id: "r", name: "Rider", token: "rider-secret" }], riderAnswer: "", setlist: { id: "s", name: "Setlist", songs: ["Cançó inventada"], token: "setlist-secret" }, setlists: [], shareLink: { id: "promotor-secret", code: "codi-secret" },
   trips: { canEdit: true, places: [{ address: "casa-secreta" }], vehicles: ["matricula-secreta"], vehicleSeats: { "matricula-secreta": 9 }, defaultBase: { name: "", address: "casa-secreta", city: "" }, trips: [{ id: "t", published: true, transports: [car] }, { id: "esborrany-secret", published: false, transports: [] }] },
@@ -54,9 +54,9 @@ test("/sw.js: amb connexió no canvia res; sense, ensenya la pàgina desada", as
   await work;
   assert.deepEqual([...saved.keys()].sort(), ["/_next/static/chunks/app/sense-cobertura/page-c3.js", "/_next/static/chunks/main-b2.js", "/_next/static/css/a1.css", "/sense-cobertura"]);
   const visit = async (url, mode = "navigate", method = "GET") => { let r; on.fetch({ request: { url: "https://prova.test" + url, mode, method }, respondWith: (p) => { r = p; } }); return r && (await r).text(); };
-  assert.equal(await visit("/concerts/b"), "de la xarxa");
+  assert.equal(await visit("/esdeveniments/b"), "de la xarxa");
   online = false;
-  assert.equal(await visit("/concerts/b"), html);
+  assert.equal(await visit("/esdeveniments/b"), html);
   assert.equal(await visit("/_next/static/css/a1.css?dpl=1", "no-cors"), "de la xarxa", "el fitxer desat");
   await assert.rejects(visit("/_next/static/css/altre.css", "no-cors"));
   // En obrir l'app, la pantalla d'obertura a l'instant; el que ella obre i els enllaços, com sempre.
@@ -64,10 +64,10 @@ test("/sw.js: amb connexió no canvia res; sense, ensenya la pàgina desada", as
   assert.equal(await open("/resum"), splashHtml());
   online = true;
   assert.equal(await open("/resum?obert"), "de la xarxa");
-  assert.equal(await open("/resum", "https://prova.test/concerts"), "de la xarxa");
+  assert.equal(await open("/resum", "https://prova.test/esdeveniments"), "de la xarxa");
   online = false;
   // Dades, fitxers i enviaments no els toca mai.
-  for (const [u, m, k] of [["/api/file/1", "navigate", "GET"], ["/concerts/b", "cors", "GET"], ["/concerts/b", "navigate", "POST"]]) assert.equal(await visit(u, m, k), undefined);
+  for (const [u, m, k] of [["/api/file/1", "navigate", "GET"], ["/esdeveniments/b", "cors", "GET"], ["/esdeveniments/b", "navigate", "POST"]]) assert.equal(await visit(u, m, k), undefined);
 });
 
 test("la pantalla d'obertura: obre l'app sola, sense baixar res, i l'iPhone té totes les imatges", () => {

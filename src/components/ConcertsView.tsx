@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AttTooltipBox, { type AttTooltipState } from "@/components/AttTooltipBox";
 import EventFilters, { type PaidFilter, STATUS_OPTS } from "@/components/EventFilters";
-import { useRouter, usePathname, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import type { Band, Concert, Contact, Formation } from "@/lib/types";
 import { formatDate, statusColors, isConcertOver, formatCurrency } from "@/lib/format";
 import { showFail, showSoon } from "@/components/Soon";
 import { KIND_META, KIND_ORDER } from "@/components/CalendariView";
 import { bareEvent } from "@/lib/event-kind";
+import { paths, withParams } from "@/lib/paths";
 
 
 // Plural de cada tipus, per al desglossament "Bolos X, Assajos Y..." de les
@@ -78,7 +79,7 @@ import { bandPhotoDataUri, uniqueTags } from "@/lib/tags";
 import BandLogo from "@/components/BandLogo";
 import Icon from "@/components/Icon";
 import type { EventRights } from "@/lib/events-list";
-import { baseOf, type GroupArea } from "@/lib/my-groups";
+import type { GroupArea } from "@/lib/my-groups";
 import { openEvent } from "@/lib/event-preview";
 import { normalize } from "@/lib/text";
 import { currencyOf, rsCompletionPercent } from "@/lib/route-sheet";
@@ -221,7 +222,6 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
   const inBand = !!selectedBandId; // dins d'un grup, la columna Grup s'amaga
   const colsClass = "ccols" + (inBand ? " ccols-noband" : "");
   const router = useRouter();
-  const pathname = usePathname();
   const [search, setSearch] = useState("");
   // Qui té el permís "Veure tots els esdeveniments" pot alternar entre
   // veure'ls tots o només aquells als quals estigui convocat — mateix
@@ -488,7 +488,7 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
       <div
         ref={(el) => { rowRefs.current[c.id] = el; keepLit(c.id, el); }}
         className={"t-row " + (isLit(c.id) ? "at-day " : "") + colsClass + " clickable " + (displayStatus === "cancel·lat" ? "ck-off" : "ck-" + kind) + (isSelected ? " selected" : "") + (notConvoked ? " t-row-not-convoked" : "") + (kind === "assaig" ? (c.festaEntitat ? " by-title" : c.venue ? " by-venue" : "") : "")}
-        onClick={() => openEvent(router, `${baseOf(can.area)}/concerts/${c.id}`, c)}
+        onClick={() => openEvent(router, paths.event(c.id), c)}
         onClickCapture={guardScroll}
       >
         {/* Les classes cc-c-* i ck-*: al mòbil, la fila es torna una targeta del color del tipus (vegeu style.css). */}
@@ -631,7 +631,7 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
   return (
     <div className="glow" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <div className="glow-blooms" aria-hidden="true"></div>
-      <EventsSwitch base={baseOf(area)} bands={selectedBandId ? bands.filter((b) => b.id === selectedBandId) : bands} concerts={concerts} today={today} />
+      <EventsSwitch bands={selectedBandId ? bands.filter((b) => b.id === selectedBandId) : bands} concerts={concerts} today={today} />
       <div className="filter-bar concerts-filterbar">
         <div className="ev-search-row">
           <input className="input search" type="search" placeholder="Cerca població, sala, contacte, músic…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Cerca als esdeveniments" data-help="esdeveniments-cerca" />
@@ -650,7 +650,7 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
         <NewEventButton trigger={(open) => <AddButton slotRef={newEventBtnRef} line={newLine} word="Nou" wordWidth={36} label="Nou esdeveniment" help="esdeveniment-nou" onClick={open} />}
           // Els bolos i importar-ne, només als grups on és Admin.
           onImport={(id) => setImportFor(rightsIn(id).area)}
-          bands={creatable} selectedBandId={selectedBandId} allowBolo={(id) => rightsIn(id).admin} defaultDate={today} detailBase={(id) => baseOf(rightsIn(id).area) + "/concerts"} />
+          bands={creatable} selectedBandId={selectedBandId} allowBolo={(id) => rightsIn(id).admin} defaultDate={today} />
       )}
 
       {importFor && <ImportConcertsModal bands={bands.filter((b) => rightsIn(b.id).area === importFor && (importFor === "manager" || creatable.includes(b) && rightsIn(b.id).admin))} asMember={importFor === "artist"} onClose={() => setImportFor(null)} />}
@@ -707,7 +707,7 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
             </button>
           )}
           {!fullHistoryLoaded && (
-            <button type="button" className="load-more-btn" onClick={() => router.push(`${pathname}?full=1`)}>
+            <button type="button" className="load-more-btn" onClick={() => router.push(withParams(paths.events, { full: "1" }))}>
               Només es mostren els últims 12 mesos — Carrega tot l&apos;historial
             </button>
           )}

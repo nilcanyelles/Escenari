@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import BandLogo from "@/components/BandLogo";
-import { useRouter, usePathname } from "next/navigation";
+import { useRouter } from "next/navigation";
 import type { Band } from "@/lib/types";
 import type { Song } from "@/lib/songs";
 import { normalize } from "@/lib/text";
@@ -18,15 +18,15 @@ import { useNotice } from "@/components/Notice";
 import { moved, useReorder } from "@/components/useReorder";
 import usePhone from "@/components/usePhone";
 import { cameBack, markStage, useStageReturn } from "@/lib/stage-return";
+import { paths } from "@/lib/paths";
 
 const PAGE_SIZE = 6;
 
 export default function SongsPanel({ band, songs, canEdit }: { band: Band; songs: Song[]; canEdit: boolean }) {
   const router = useRouter();
-  const pathname = usePathname();
   // Perquè l'editor de la cançó (Surt) sempre torni exactament a aquesta
   // pestanya (Cançons), sigui la del gestor o la del músic.
-  const songHref = (id: string) => `/canco/${id}?back=${encodeURIComponent(pathname + "?tab=cancons")}&backLabel=${encodeURIComponent("Cançons")}`;
+  const songHref = (id: string) => paths.song(id, paths.home("cancons"), "Cançons");
   const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);
   const [showAll, setShowAll] = useState(false);
@@ -128,7 +128,7 @@ export default function SongsPanel({ band, songs, canEdit }: { band: Band; songs
               <div
                 key={s.id} data-stage={s.id} className={"gs-card gs-song" + (order.lifted(i) ? " lifted" : "") + (tagging ? " tagging" : "")} style={order.style(i)}
               >
-                <button type="button" className="gr-hit" aria-label={`Obre ${s.title} al mode escenari`} onClick={() => router.push(markStage(`/escenari-mode/song/${s.id}`, s.id))} />
+                <button type="button" className="gr-hit" aria-label={`Obre ${s.title} al mode escenari`} onClick={() => router.push(markStage(paths.stageSong(s.id), s.id))} />
                 {reorderable && (
                   <button type="button" className="gs-grip" {...order.grip(i, s.title)}><GripIcon /></button>
                 )}

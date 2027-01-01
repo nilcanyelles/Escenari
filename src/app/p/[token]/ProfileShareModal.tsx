@@ -8,6 +8,7 @@ import { CrewRoleSvg, crewRoleIconKey } from "@/lib/crewRoles";
 import type { PersonCardData } from "@/lib/person-card";
 import { drawShareCard, SHARE_H, SHARE_W } from "@/lib/share-card";
 import { bandColor, instrumentIconFor } from "@/lib/tags";
+import { paths } from "@/lib/paths";
 
 const image = (src: string) => new Promise<HTMLImageElement | undefined>((done) => {
   if (!src) return done(undefined);
@@ -56,7 +57,7 @@ export default function ProfileShareModal({ card, onClose }: { card: PersonCardD
     tell("Imatge desada");
   }
   async function copy() {
-    try { await navigator.clipboard.writeText(`${window.location.origin}/p/${card.token}`); tell("Enllaç copiat"); }
+    try { await navigator.clipboard.writeText(window.location.origin + paths.links.person(card.token)); tell("Enllaç copiat"); }
     catch { tell("No s'ha pogut copiar"); }
   }
   const canShare = !!file && !!navigator.canShare?.({ files: [file] });

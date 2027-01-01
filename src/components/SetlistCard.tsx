@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import Icon from "@/components/Icon";
 import { GsBtn } from "@/components/GroupParts";
+import { paths } from "@/lib/paths";
 
 export const songCount = (n: number) => `${n} ${n === 1 ? "cançó" : "cançons"}`;
 
@@ -24,7 +25,7 @@ export default function SetlistCard({ id, name, cover, title, count, token, onSt
       </div>
       {onStage && (
         <div className="gs-end">
-          <button type="button" className="gs-ghost" title="Obre el PDF" aria-label={`Obre el PDF de ${name}`} onClick={() => window.open(`${window.location.origin}/m/${token}`, "_blank")}><Icon name="file" /></button>
+          <button type="button" className="gs-ghost" title="Obre el PDF" aria-label={`Obre el PDF de ${name}`} onClick={() => window.open(window.location.origin + paths.links.pdf(token), "_blank")}><Icon name="file" /></button>
           {print}
           <GsBtn icon="play" label="Mode escenari: les lletres a pantalla completa" look="tint" data-help="setlist-escenari" onClick={onStage} />
           {more}

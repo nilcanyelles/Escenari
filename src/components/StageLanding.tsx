@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import LightRays from "@/components/LightRays";
 import SpecularButton from "@/components/SpecularButton";
+import { paths } from "@/lib/paths";
 
 const MANAGER_FEATURES = [
   "Agenda i calendari de tots els grups, amb subscripció iCal",
@@ -73,19 +74,19 @@ function HeroContent({ signedIn, opacity = 1 }: { signedIn: boolean; opacity?: n
       <p className="stage-tagline">Tota la vida en directe dels teus grups, en un sol escenari.</p>
       <div className="stage-ctas">
         {signedIn ? (
-          <Link href="/resum" style={{ textDecoration: "none" }}>
+          <Link href={paths.entry} style={{ textDecoration: "none" }}>
             <SpecularButton size="lg" radius={16} tint="#8b7bff" tintOpacity={0.35} baseColor="#8b7bff" lineColor="#ffffff">
               Obre l&apos;aplicació
             </SpecularButton>
           </Link>
         ) : (
           <>
-            <Link href="/sign-up" style={{ textDecoration: "none" }}>
+            <Link href={paths.signUp()} style={{ textDecoration: "none" }}>
               <SpecularButton size="lg" radius={16} tint="#8b7bff" tintOpacity={0.35} baseColor="#8b7bff" lineColor="#ffffff">
                 Crea el teu compte
               </SpecularButton>
             </Link>
-            <Link href="/sign-in" style={{ textDecoration: "none" }}>
+            <Link href={paths.signIn()} style={{ textDecoration: "none" }}>
               <SpecularButton size="lg" radius={16} tint="#ffffff" tintOpacity={0.06} baseColor="#6a6a7a" lineColor="#e8e4ff">
                 Inicia sessió
               </SpecularButton>
@@ -155,11 +156,11 @@ export default function StageLanding({ signedIn }: { signedIn: boolean }) {
           </span>
           <div className="stage-mheader-cta">
             {signedIn ? (
-              <Link className="landing-cta-secondary sx-cta-ghost" href="/resum">Obre l&apos;app</Link>
+              <Link className="landing-cta-secondary sx-cta-ghost" href={paths.entry}>Obre l&apos;app</Link>
             ) : (
               <>
-                <Link className="landing-cta-secondary sx-cta-ghost" href="/sign-in">Inicia sessió</Link>
-                <Link className="stage-mcta-primary" href="/sign-up">Crea compte</Link>
+                <Link className="landing-cta-secondary sx-cta-ghost" href={paths.signIn()}>Inicia sessió</Link>
+                <Link className="stage-mcta-primary" href={paths.signUp()}>Crea compte</Link>
               </>
             )}
           </div>
@@ -229,9 +230,9 @@ export default function StageLanding({ signedIn }: { signedIn: boolean }) {
         </nav>
         <div className="stage-header-cta">
           {signedIn ? (
-            <Link className="landing-cta-secondary sx-cta-ghost" href="/resum">Obre l&apos;aplicació</Link>
+            <Link className="landing-cta-secondary sx-cta-ghost" href={paths.entry}>Obre l&apos;aplicació</Link>
           ) : (
-            <Link className="landing-cta-secondary sx-cta-ghost" href="/sign-in">Inicia sessió</Link>
+            <Link className="landing-cta-secondary sx-cta-ghost" href={paths.signIn()}>Inicia sessió</Link>
           )}
         </div>
       </header>

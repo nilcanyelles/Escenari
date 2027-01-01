@@ -12,6 +12,7 @@ import CrewField from "@/components/CrewField";
 import BackLink from "@/components/BackLink";
 import UsernameField from "@/components/UsernameField";
 import { completeArtistOnboardingAction, completeAgencyOnboardingAction } from "./actions";
+import { paths } from "@/lib/paths";
 
 type Step = "role" | "artist" | "agency" | "agency-done";
 
@@ -54,7 +55,7 @@ function SignInHint({ redirectUrl }: { redirectUrl: string }) {
     return (
       <p className="onboarding-signin-hint">
         Ja has entrat amb un altre compte?{" "}
-        <SignOutButton redirectUrl="/onboarding">
+        <SignOutButton redirectUrl={paths.onboarding()}>
           <button type="button">Tanca la sessió</button>
         </SignOutButton>
       </p>
@@ -84,7 +85,7 @@ export default function OnboardingFlow({ defaultName, next }: { defaultName: str
   const router = useRouter();
   // Qui arriba des d'un enllaç d'invitació a un grup (/u/CODE) ja sap que
   // hi entra com a músic/crew — no té sentit oferir-li triar "agència".
-  const forcedArtist = !!next && next.startsWith("/u/");
+  const forcedArtist = !!next && next.startsWith(paths.links.groupCode(""));
   const [step, setStep] = useState<Step>(forcedArtist ? "artist" : "role");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -128,7 +129,7 @@ export default function OnboardingFlow({ defaultName, next }: { defaultName: str
       });
       if (!result.ok) { setError(result.error); return; }
       // Si venia d'un enllaç d'invitació a un grup, hi torna per reclamar-lo.
-      router.push(next && next.startsWith("/") ? next : "/artista");
+      router.push(next && next.startsWith("/") ? next : paths.entry);
       router.refresh();
     } catch {
       setError("No s'ha pogut completar l'alta. Torna-ho a provar.");
@@ -157,7 +158,7 @@ export default function OnboardingFlow({ defaultName, next }: { defaultName: str
   }
 
   const wide = step === "role" || step === "agency" || step === "agency-done";
-  const signInRedirectUrl = next && next.startsWith("/") ? next : "/onboarding";
+  const signInRedirectUrl = next && next.startsWith("/") ? next : paths.onboarding();
 
   return (
     <div className={"onboarding-card" + (wide ? " wide" : "")}>
@@ -320,7 +321,7 @@ export default function OnboardingFlow({ defaultName, next }: { defaultName: str
           <button
             className="btn-primary"
             onClick={() => {
-              router.push("/agencia");
+              router.push(paths.agency());
               router.refresh();
             }}
           >

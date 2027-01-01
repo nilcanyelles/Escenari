@@ -18,9 +18,10 @@ import { markStage, useStageReturn } from "@/lib/stage-return";
 import PrintScoresModal from "@/components/PrintScoresModal";
 import RowMenu from "@/components/RowMenu";
 import { GsBtn, GsEmpty, GsHead, GsLink } from "@/components/GroupParts";
+import { paths } from "@/lib/paths";
 
 function publicUrl(token: string): string {
-  return `${window.location.origin}/m/${token}`;
+  return window.location.origin + paths.links.pdf(token);
 }
 
 // Obrir-ne el PDF, copiar-ne l'enllaç i enviar-lo per WhatsApp.
@@ -57,7 +58,7 @@ export function RidersPanel({ band, riders, canEdit }: {
     // rider no es desa fins que l'usuari clica "Fet". Si surt abans, no
     // queda res a la llista.
     setCreating(true);
-    router.push(`/rider/new?band=${band.id}`);
+    router.push(paths.newRider(band.id));
   }
 
   // Un "drag" intern de l'app mai porta fitxers de debò — "Files" a
@@ -139,7 +140,7 @@ export function RidersPanel({ band, riders, canEdit }: {
                 <div className="gs-tools">
                   <ShareBtns token={r.publicToken} what="Rider tècnic" bandName={band.name} />
                   {fileRider && <GsLink icon="download" label="Descarrega el PDF" href={`/api/rider-pdf/${r.publicToken}?dl=1`} download />}
-                  {canEdit && !fileRider && <GsBtn icon="pencil" label="Edita el rider" onClick={() => router.push(`/rider/${r.id}`)} />}
+                  {canEdit && !fileRider && <GsBtn icon="pencil" label="Edita el rider" onClick={() => router.push(paths.rider(r.id))} />}
                   {canEdit && <GsBtn icon="trash" label="Elimina el rider" look="danger" onClick={() => setPendingDelete(r)} />}
                 </div>
               </div>
@@ -170,7 +171,7 @@ export function SetlistsPanel({ band, setlists, canEdit, songs }: {
   const [editing, setEditing] = useState<{ setlist: Setlist | null } | null>(null);
   const [printing, setPrinting] = useState<Setlist | null>(null);
   useStageReturn();
-  const openStage = (s: Setlist) => router.push(markStage(`/escenari-mode/${s.id}`, s.id));
+  const openStage = (s: Setlist) => router.push(markStage(paths.stage(s.id), s.id));
   const [pendingDelete, setPendingDelete] = useState<Setlist | null>(null);
 
   return (

@@ -22,6 +22,7 @@ import { KIND_META } from "@/components/CalendariView";
 import { TimePeriodIcon } from "@/components/TimePeriodBubble";
 import { SetlistButton } from "@/components/GroupHomeView";
 import { shownHour } from "@/lib/event-hour";
+import { paths, withParams } from "@/lib/paths";
 
 function kindOf(c: Concert): string {
   return c.kind && KIND_META[c.kind] ? c.kind : "bolo";
@@ -195,10 +196,10 @@ export default function ConfirmView({ token, single, allFuture, band, concerts, 
     setSubError(null);
     const res = await createSubstituteLinkAction(token, concertId, memberName);
     setSubBusy(false);
-    if (!res.ok || !res.path) { setSubError(res.error || "No s'ha pogut crear l'enllaç."); return; }
-    const url = `${window.location.origin}${res.path}`;
+    if (!res.ok || !res.token) { setSubError(res.error || "No s'ha pogut crear l'enllaç."); return; }
+    const url = window.location.origin + paths.links.sub(res.token);
     setSubLink(url);
-    addLocalApplication(concertId, memberName, "", res.path.replace("/s/", ""));
+    addLocalApplication(concertId, memberName, "", res.token);
     setSubPanel({ concertId, mode: "link", phone });
   }
   // Un suplent de confiança amb compte es proposa directament; sense
@@ -223,7 +224,7 @@ export default function ConfirmView({ token, single, allFuture, band, concerts, 
   const one = single ? concerts[0] || null : null;
   // On tornar després d'entrar o crear el compte: aquí mateix, amb la
   // persona ja triada.
-  const backHere = `/conf/${token}${selected ? `?sel=${encodeURIComponent(selected)}` : ""}`;
+  const backHere = withParams(paths.links.confirm(token), { sel: selected });
 
   function gateFor(m: ConfMember): Gate {
     if (!viewer.loggedIn) return m.hasAccount ? "signin" : "signup";
@@ -284,7 +285,7 @@ export default function ConfirmView({ token, single, allFuture, band, concerts, 
     const info = subsLocal[c.id]?.[normalize(memberName)];
     const apps = info?.applications || [];
     const panelHere = subPanel?.concertId === c.id ? subPanel : null;
-    const linkUrl = info?.token ? `${window.location.origin}/s/${info.token}` : null;
+    const linkUrl = info?.token ? window.location.origin + paths.links.sub(info.token) : null;
     return (
       <div className="cfm-sub">
         {confirmedSub && <div className="cfm-sub-line yes">✓ Suplent confirmat pel gestor: <strong>{confirmedSub}</strong></div>}
@@ -363,7 +364,7 @@ export default function ConfirmView({ token, single, allFuture, band, concerts, 
     const isBolo = !c.kind || c.kind === "bolo";
     function shareText() {
       const city = (c.city || "").split(",")[0];
-      return `Tot a punt per l'actuació de ${c.bandName} a ${city}. Clica a l'enllaç per veure els detalls: ${window.location.origin}/conf/${token}`;
+      return `Tot a punt per l'actuació de ${c.bandName} a ${city}. Clica a l'enllaç per veure els detalls: ${window.location.origin}${paths.links.confirm(token)}`;
     }
     return (
       <div className="cd-poster conf-poster">
@@ -393,7 +394,7 @@ export default function ConfirmView({ token, single, allFuture, band, concerts, 
               <div className="dia-share-menu">
                 <button
                   type="button" className="dia-share-menu-item"
-                  onClick={() => { navigator.clipboard.writeText(`${window.location.origin}/conf/${token}`); setShareCopied(true); setShareOpen(false); window.setTimeout(() => setShareCopied(false), 1500); }}
+                  onClick={() => { navigator.clipboard.writeText(window.location.origin + paths.links.confirm(token)); setShareCopied(true); setShareOpen(false); window.setTimeout(() => setShareCopied(false), 1500); }}
                 >{shareCopied ? "Copiat ✓" : "Copia l'enllaç"}</button>
                 <button
                   type="button" className="dia-share-menu-item"
@@ -508,7 +509,7 @@ export default function ConfirmView({ token, single, allFuture, band, concerts, 
                   així la resposta queda lligada a tu i la veuràs també a la teva agenda.
                 </div>
                 <div className="cfm-gate-btns">
-                  <Link className="btn-primary" href={`/sign-in?redirect_url=${encodeURIComponent(backHere)}`}>Inicia sessió</Link>
+                  <Link className="btn-primary" href={paths.signIn(backHere)}>Inicia sessió</Link>
                 </div>
               </div>
             )}
@@ -521,8 +522,8 @@ export default function ConfirmView({ token, single, allFuture, band, concerts, 
                   podràs confirmar cada bolo des de la teva agenda.
                 </div>
                 <div className="cfm-gate-btns">
-                  <Link className="btn-primary" href={`/sign-up?redirect_url=${encodeURIComponent(backHere)}`}>Crea un compte</Link>
-                  <Link className="btn-outline" href={`/sign-in?redirect_url=${encodeURIComponent(backHere)}`}>Ja tinc compte</Link>
+                  <Link className="btn-primary" href={paths.signUp(backHere)}>Crea un compte</Link>
+                  <Link className="btn-outline" href={paths.signIn(backHere)}>Ja tinc compte</Link>
                 </div>
               </div>
             )}

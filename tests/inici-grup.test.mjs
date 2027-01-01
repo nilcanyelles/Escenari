@@ -10,7 +10,7 @@ const { default: GroupEvents } = await load("components/GroupEvents.tsx");
 const { default: FullPageText } = await load("components/FullPageText.tsx");
 const ev = (id, date, kind = "bolo", status = "confirmat") => ({ id, date, kind, status, time: "22:00", exactTime: "", venue: "Sala Inventada", city: "Girona", address: "", bandId: "g", bandName: "Prova", festaEntitat: "", tags: [] });
 const html = (today, concerts, more = {}) => renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: { refresh() {}, push() {}, prefetch() {} } },
-  createElement(GroupEvents, { concerts, trips: {}, me: "", today, base: "", clock: 1, ...more })));
+  createElement(GroupEvents, { concerts, trips: {}, me: "", today, clock: 1, ...more })));
 const days = (h) => [...h.split("gr-weeks-days")[1].matchAll(/<b>(\d+)<\/b>/g)].map((m) => +m[1]);
 const title = (h) => h.match(/<h3>(.*?)<\/h3>/)[1].replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'");
 
@@ -39,7 +39,7 @@ test("a sobre, només els bolos del mes que ve que no estan cancel·lats", () =>
 test("«per confirmar» surt si en falten, i porta al primer", () => {
   const band = { id: "g", members: [{ name: "Ana", role: "", instruments: [] }], crew: [] }, list = [ev("b", "2101-02-02"), ev("a", "2101-01-02"), { ...ev("c", "2101-01-01"), attendance: { Ana: "yes" } }];
   const h = html("2100-12-29", list, { band, member: "Ana" });
-  assert.match(h, /href="\/concerts\?dia=2101-01-02"[^>]*class="gr-ev-ask"|class="gr-ev-ask"[^>]*href="\/concerts\?dia=2101-01-02"/);
+  assert.match(h, /href="\/esdeveniments\?dia=2101-01-02"[^>]*class="gr-ev-ask"|class="gr-ev-ask"[^>]*href="\/esdeveniments\?dia=2101-01-02"/);
   assert.match(h, /2 per confirmar/);
   assert.match(h, /per confirmar<\/a><\/section>$/); // damunt la vora de la bombolla, fora de la graella
   assert.match(h, /class="gr-ev asks"/);
@@ -63,8 +63,8 @@ test("el primer que ve: nom, població i data, sense el lloc ni l'hora", () => {
 test("de costat, els tres primers que venen, per ordre i sense cancel·lats ni passats; cadascun obre el seu", () => {
   const list = [ev("e", "2027-02-01"), ev("b", "2027-01-05", "assaig"), ev("x", "2027-01-03", "bolo", "cancel·lat"), ev("a", "2027-01-02"), ev("p", "2026-01-02"), ev("c", "2027-01-30", "reunio")];
   const opens = (l) => [...html("2026-12-29", l).matchAll(/<a [^>]*class="gr-ev-next"[^>]*>/g)].map((m) => m[0].match(/href="([^"]*)"/)[1]);
-  assert.deepEqual(opens(list), ["/concerts/a", "/concerts/b", "/concerts/c"]);
-  assert.deepEqual(opens(list.slice(0, 1)), ["/concerts/e"]);
+  assert.deepEqual(opens(list), ["/esdeveniments/a", "/esdeveniments/b", "/esdeveniments/c"]);
+  assert.deepEqual(opens(list.slice(0, 1)), ["/esdeveniments/e"]);
   assert.deepEqual(opens([]), []);
 });
 
@@ -77,9 +77,9 @@ test("el recompte: una xifra per a cada mena d'esdeveniment que hi hagi", () => 
 
 test("tocar el calendari obre el Calendari; la resta de la fitxa, la Llista", () => {
   const h = html("2026-12-29", [ev("a", "2027-01-02")]).replace(/&amp;/g, "&"), links = [...h.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
-  assert.equal(links[0], "/concerts");
-  assert.equal(links.filter((l) => l === "/concerts?vista=calendari").length, 2); // la setmana del mòbil i les cinc de l'ordinador
-  assert.equal(links.filter((l) => l === "/concerts?vista=calendari&dia=2027-01-02").length, 2);
+  assert.equal(links[0], "/esdeveniments");
+  assert.equal(links.filter((l) => l === "/esdeveniments?vista=calendari").length, 2); // la setmana del mòbil i les cinc de l'ordinador
+  assert.equal(links.filter((l) => l === "/esdeveniments?vista=calendari&dia=2027-01-02").length, 2);
 });
 
 test("al mòbil, els set dies que venen, d'avui endavant, també quan no hi ha res", () => {

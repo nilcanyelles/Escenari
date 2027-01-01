@@ -4,6 +4,7 @@ import { useState } from "react";
 import BandLogo from "@/components/BandLogo";
 import { useRouter } from "next/navigation";
 import { claimBandInvitationAction } from "@/app/(artist)/actions";
+import { paths } from "@/lib/paths";
 
 // Botó per reclamar el perfil del grup des de l'enllaç d'invitació.
 export default function ClaimBandView({ token, bandName, logo, memberName, asCrew, roleLabel, used }: {
@@ -25,7 +26,7 @@ export default function ClaimBandView({ token, bandName, logo, memberName, asCre
     const res = await claimBandInvitationAction(token);
     setBusy(false);
     if (!res.ok) { setError(res.error); return; }
-    router.push("/els-meus-grups");
+    router.push(paths.joinGroup());
     router.refresh();
   }
 
@@ -41,7 +42,7 @@ export default function ClaimBandView({ token, bandName, logo, memberName, asCre
       {used ? (
         <>
           <p className="onboarding-sub">Aquesta invitació ja s&apos;ha fet servir.</p>
-          <button className="btn-outline" onClick={() => router.push("/els-meus-grups")}>Els meus grups</button>
+          <button className="btn-outline" onClick={() => router.push(paths.joinGroup())}>Els meus grups</button>
         </>
       ) : (
         <>

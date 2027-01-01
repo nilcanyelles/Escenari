@@ -6,12 +6,12 @@
 //
 // Les tasques del menú del compte (la teva foto, a dalt a la dreta) es poden
 // fer des de qualsevol pantalla amb capçalera: comencen a l'inici (HOME, que
-// porta el gestor al grup o a l'agenda i el músic a /artista). /compte i /ia
-// no tenen capçalera: els passos que hi passen porten la seva `route`.
+// porta a l'Inici de l'últim grup). /compte i /ia no tenen capçalera: els passos que hi passen porten la seva `route`.
 
 import type { HelpStep, HelpTask } from "./help";
+import { paths } from "./paths";
 
-const HOME = "/resum";
+const HOME = paths.entry;
 
 const MENU = { text: "Prem la teva foto o les teves inicials, a dalt a la dreta.", help: "perfil-menu" };
 const OPEN_GIG = { text: "Obre el bolo: prem-ne la fila a la llista." };
@@ -163,7 +163,7 @@ const GENERAL: HelpTask[] = [
     steps: [
       MENU,
       { text: "Prem «Connecta la IA».", help: "perfil-menu-ia" },
-      { text: "Prem «Copia» per copiar l'adreça del connector.", help: "ia-copia", route: "/ia" },
+      { text: "Prem «Copia» per copiar l'adreça del connector.", help: "ia-copia", route: paths.ai },
       { text: "A Claude: Settings → Connectors → Add custom connector, enganxa l'adreça i entra amb el teu compte d'Escenari." },
       { text: "A ChatGPT: Plugins → Add custom MCP server, enganxa l'adreça, tria OAuth i entra amb el teu compte d'Escenari." },
     ],
@@ -205,7 +205,7 @@ const AGENCIA: HelpTask[] = [
     section: "agencia",
     who: "manager",
     requires: "owner",
-    route: "/agencia?tab=membres",
+    route: paths.agency("membres"),
     summary: "Els membres de l'agència són els gestors que porten els grups amb tu. En convidar-ne un, tries si pot crear grups i quins grups veu; rep un enllaç (i un correu, si hi poses l'adreça). Cal un pla d'Agència.",
     steps: [
       MENU,
@@ -222,7 +222,7 @@ const AGENCIA: HelpTask[] = [
     section: "agencia",
     who: "manager",
     requires: "owner",
-    route: "/agencia?tab=membres",
+    route: paths.agency("membres"),
     summary: "A cada membre de l'agència li pots dir si pot crear grups, quins grups veu (tots o només els que li assignis) i si és admin de l'agència. S'aplica a l'instant.",
     steps: [
       { text: "Prem la pestanya «Membres».", help: "agencia-tab-membres" },
@@ -238,7 +238,7 @@ const AGENCIA: HelpTask[] = [
     section: "agencia",
     who: "manager",
     requires: "owner",
-    route: "/agencia",
+    route: paths.agency(),
     summary: "El nom i el logotip de l'agència surten a dalt de la barra de grups i a la pàgina de l'agència.",
     steps: [
       { text: "Prem el llapis del costat del nom («Edita el nom i el logotip»).", help: "agencia-edita" },
@@ -253,7 +253,7 @@ const AGENCIA: HelpTask[] = [
     section: "agencia",
     who: "manager",
     requires: "owner",
-    route: "/agencia",
+    route: paths.agency(),
     summary: "El pla decideix quants grups pots tenir i què s'hi inclou (factures, membres de l'agència, borsa de suplents). Es paga amb targeta, cada mes o cada any.",
     steps: [
       MENU,
@@ -270,7 +270,7 @@ const AGENCIA: HelpTask[] = [
     section: "agencia",
     who: "manager",
     requires: "owner",
-    route: "/agencia",
+    route: paths.agency(),
     summary: "La targeta, els rebuts del pla i la baixa es porten al portal de pagaments (Stripe).",
     steps: [
       { text: "Prem la pestanya «Inici».", help: "agencia-tab-inici" },
@@ -285,7 +285,7 @@ const AGENCIA: HelpTask[] = [
     section: "agencia",
     who: "manager",
     requires: "createGroups",
-    route: "/agencia?tab=grups",
+    route: paths.agency("grups"),
     summary: "Un grup té el seu nom, logotip, colors i el seu equip (músics i crew). Cada persona que hi afegeixis rep un enllaç per reclamar el seu perfil.",
     steps: [
       { text: "Prem la pestanya «Grups».", help: "agencia-tab-grups" },
@@ -306,7 +306,7 @@ const GRUP: HelpTask[] = [
     words: ["music", "musico", "membre", "miembro", "integrant", "afegir music", "nou music", "equip", "add member", "musician"],
     section: "grup",
     who: "manager",
-    route: "/grup",
+    route: paths.home(),
     summary: "Els músics del grup surten a la convocatòria de cada bolo. Si li vols donar accés a Escenari, després passa-li el codi o l'enllaç del grup.",
     steps: [
       { text: "Prem «Equip».", help: "grup-tab-equip" },
@@ -321,7 +321,7 @@ const GRUP: HelpTask[] = [
     words: ["crew", "tecnic", "tecnic de so", "llums", "backliner", "roadie", "equip tecnic", "sonido", "technician"],
     section: "grup",
     who: "manager",
-    route: "/grup",
+    route: paths.home(),
     summary: "El crew (so, llums, backline…) també surt a la convocatòria i al full de ruta, separat dels músics.",
     steps: [
       { text: "Prem «Equip».", help: "grup-tab-equip" },
@@ -337,7 +337,7 @@ const GRUP: HelpTask[] = [
     words: ["treure", "eliminar music", "esborrar membre", "fer fora", "baixa del grup", "passar a suplent", "quitar", "remove member"],
     section: "grup",
     who: "manager",
-    route: "/grup",
+    route: paths.home(),
     summary: "Qui deixa el grup pot sortir-ne del tot o quedar com a suplent de confiança, per tornar-lo a cridar quan falti algú.",
     steps: [
       { text: "Prem «Equip».", help: "grup-tab-equip" },
@@ -351,7 +351,7 @@ const GRUP: HelpTask[] = [
     words: ["suplent", "suplente", "substitut", "sustituto", "recanvi", "reserva", "backup", "substitute"],
     section: "grup",
     who: "manager",
-    route: "/grup",
+    route: paths.home(),
     summary: "Els suplents de confiança són els que pots posar en un bolo quan un músic no hi pot anar. Surten suggerits a la convocatòria.",
     steps: [
       { text: "Prem «Equip».", help: "grup-tab-equip" },
@@ -366,7 +366,7 @@ const GRUP: HelpTask[] = [
     words: ["convidar", "invitar", "codi", "codigo", "enllaç", "link", "unir-se", "donar acces", "whatsapp", "app dels musics", "invite"],
     section: "grup",
     who: "manager",
-    route: "/grup",
+    route: paths.home(),
     summary: "Amb el codi del grup, cada músic o tècnic entra a Escenari i queda vinculat al grup: veu els seus bolos i hi confirma l'assistència des del mòbil.",
     steps: [
       { text: "Prem «Equip».", help: "grup-tab-equip" },
@@ -380,7 +380,7 @@ const GRUP: HelpTask[] = [
     words: ["formacio", "formacion", "places", "quants musics", "instruments", "plantilla", "format", "line-up", "lineup"],
     section: "grup",
     who: "manager",
-    route: "/grup",
+    route: paths.home(),
     summary: "Una formació diu quines places té un bolo (dues trompetes, un baix…). En triar-la a la convocatòria, amb «Omple» les places s'omplen amb qui ha dit que sí.",
     steps: [
       { text: "Prem «Equip».", help: "grup-tab-equip" },
@@ -395,7 +395,7 @@ const GRUP: HelpTask[] = [
     words: ["logo", "logotip", "portada", "foto del grup", "colors", "nom del grup", "aparenca", "etiquetes", "imatge", "editar grup", "eliminar foto de fons", "treure la portada"],
     section: "grup",
     who: "manager",
-    route: "/grup",
+    route: paths.home(),
     summary: "L'aparença del grup (nom, logo, portada, colors i etiquetes) surt a la seva pàgina i a les imatges per compartir.",
     steps: [
       { text: "Prem l'engranatge, a dalt a la dreta.", help: "grup-edita" },
@@ -411,7 +411,7 @@ const GRUP: HelpTask[] = [
     words: ["permisos", "admin", "deixar editar", "pot crear bolos", "editar esdeveniments", "contactes", "dades economiques", "veure caixet", "despeses", "rols", "permissions"],
     section: "grup",
     who: "manager",
-    route: "/grup",
+    route: paths.home(),
     summary: "Dins d'un grup, cada músic pot tenir permisos: «Admin» ho inclou tot; d'altres deixen editar esdeveniments (el formulari sencer, menys els diners), cançons, riders, setlists o veure els contactes. Amb «Dades econòmiques» es veu el caixet, les despeses i què cobra cadascú; sense, només la part pròpia. Les pestanyes que no té permeses no li surten, i «Permisos» només surt als admins. S'aplica a l'instant.",
     steps: [
       { text: "Prem l'engranatge, a dalt a la dreta.", help: "grup-edita" },
@@ -425,7 +425,7 @@ const GRUP: HelpTask[] = [
     words: ["valors per defecte", "predeterminat", "plantilla", "full de ruta per defecte", "camps", "horaris per defecte", "hospitalitat per defecte"],
     section: "grup",
     who: "manager",
-    route: "/grup",
+    route: paths.home(),
     summary: "Cada grup pot tenir els seus llocs, fases de l'horari, hospitalitat i detalls tècnics: els bolos nous surten amb aquests camps. Els que ja tenen full de ruta no canvien.",
     steps: [
       { text: "Prem l'engranatge, a dalt a la dreta.", help: "grup-edita" },
@@ -439,7 +439,7 @@ const GRUP: HelpTask[] = [
     words: ["caixet habitual", "caixet per defecte", "tarifa", "preu del grup", "cachet habitual"],
     section: "grup",
     who: "manager",
-    route: "/grup",
+    route: paths.home(),
     summary: "És l'import que porten posat els bolos nous del grup. A cada bolo es pot canviar.",
     steps: [
       { text: "Prem l'engranatge, a dalt a la dreta.", help: "grup-edita" },
@@ -453,7 +453,7 @@ const GRUP: HelpTask[] = [
     words: ["vehicle", "furgoneta", "cotxe", "coche", "matricula", "furgo", "van", "aparcament"],
     section: "grup",
     who: "manager",
-    route: "/grup?tab=recursos",
+    route: paths.home("recursos"),
     summary: "Els vehicles del grup es trien a «Matrícules autoritzades» del full de ruta de cada bolo, sense escriure-les cada cop.",
     steps: [
       { text: "Prem «Vehicles».", help: "grup-tab-cotxes" },
@@ -473,7 +473,7 @@ const MATERIAL: HelpTask[] = [
     words: ["canco", "cancion", "tema", "repertori", "lletra", "acords", "partitura", "audio", "song", "lyrics"],
     section: "material",
     who: "manager",
-    route: "/grup?tab=cancons",
+    route: paths.home("cancons"),
     summary: "Cada cançó pot portar la lletra amb acords, partitures i àudios per instrument. Els músics la veuen a la seva biblioteca.",
     steps: [
       { text: "Prem «Cançons».", help: "grup-tab-cancons" },
@@ -487,7 +487,7 @@ const MATERIAL: HelpTask[] = [
     words: ["setlist", "llista de cancons", "repertori del bolo", "ordre", "set", "lista de canciones"],
     section: "material",
     who: "manager",
-    route: "/grup?tab=cancons",
+    route: paths.home("cancons"),
     summary: "Una setlist és l'ordre de les cançons d'un bolo o d'un assaig. Es pot assignar a un esdeveniment, imprimir i fer servir en mode escenari.",
     steps: [
       { text: "Prem «Cançons».", help: "grup-tab-cancons" },
@@ -503,7 +503,7 @@ const MATERIAL: HelpTask[] = [
     words: ["documents", "drive", "fotos", "foto", "video", "videos", "premsa", "dossier", "carpeta", "carpetes", "logo", "logos", "pujar fitxer", "galeria", "recursos"],
     section: "material",
     who: "manager",
-    route: "/grup?tab=recursos",
+    route: paths.home("recursos"),
     summary: "Documents és el drive del grup: ho veu tothom del grup i ningú més. Cadascú pot eliminar el que ha pujat; un admin, tot. Vídeos curts, de fins a 50 MB.",
     steps: [
       { text: "Prem «Carpeta nova» i posa-li nom: un bolo, logos, fotos de portada…", help: "drive-carpeta" },
@@ -517,7 +517,7 @@ const MATERIAL: HelpTask[] = [
     words: ["rider", "rider tecnic", "fitxa tecnica", "stage plot", "necessitats tecniques", "input list", "pdf"],
     section: "material",
     who: "manager",
-    route: "/grup?tab=recursos",
+    route: paths.home("recursos"),
     summary: "El rider diu què necessita el grup a l'escenari. Puja el PDF que ja tinguis i envia'l des de cada bolo. Fer-lo dins d'Escenari, ben aviat.",
     steps: [
       { text: "Obre la carpeta «Riders».", help: "grup-tab-documents" },
@@ -535,7 +535,7 @@ const CONCERTS: HelpTask[] = [
     words: ["bolo", "nou bolo", "afegir bolo", "concert", "concierto", "actuacio", "actuacion", "gig", "contractacio", "festa major", "show"],
     section: "concerts",
     who: "manager",
-    route: "/concerts",
+    route: paths.events,
     summary: "Un bolo és una actuació del grup amb data, lloc i caixet. Primer s'hi posa el més bàsic; la resta, quan vulguis, a la seva pantalla: prem qualsevol «Afegeix…» o toca dos cops el que vulguis canviar.",
     steps: [
       { text: "Prem «+ Nou» («Nou esdeveniment»).", help: "esdeveniment-nou" },
@@ -556,7 +556,7 @@ const CONCERTS: HelpTask[] = [
     words: ["assaig", "ensayo", "reunio", "reunion", "premsa", "prensa", "entrevista", "rehearsal", "meeting", "esdeveniment", "cada setmana"],
     section: "concerts",
     who: "manager",
-    route: "/concerts",
+    route: paths.events,
     summary: "Els assajos, les reunions i la premsa es creen en un sol pas: data, hora, lloc i qui hi convides. Es poden repetir cada setmana o cada mes.",
     steps: [
       { text: "Prem «+ Nou» («Nou esdeveniment»).", help: "esdeveniment-nou" },
@@ -575,7 +575,7 @@ const CONCERTS: HelpTask[] = [
     words: ["importar", "excel", "xlsx", "csv", "pujar molts", "de cop", "plantilla", "fulla de calcul", "import"],
     section: "concerts",
     who: "manager",
-    route: "/concerts",
+    route: paths.events,
     summary: "Si tens els bolos en un Excel, omple la plantilla d'Escenari (una fila per bolo) i es creen tots de cop, i també els grups que encara no hi siguin.",
     steps: [
       { text: "Prem «+ Nou» («Nou esdeveniment»).", help: "esdeveniment-nou" },
@@ -591,7 +591,7 @@ const CONCERTS: HelpTask[] = [
     words: ["estat", "estado", "confirmar bolo", "confirmat", "pendent", "reservat", "cancel·lar bolo", "anul·lar", "status"],
     section: "concerts",
     who: "manager",
-    route: "/concerts",
+    route: paths.events,
     summary: "L'estat diu en quin punt és cada bolo. A la llista, cada toc a l'etiqueta el passa al següent; dins del bolo, toca l'etiqueta i tria'l.",
     steps: [
       { text: "A la llista, prem l'etiqueta d'estat del bolo: cada toc el passa al següent.", help: "bolo-fila-estat" },
@@ -604,7 +604,7 @@ const CONCERTS: HelpTask[] = [
     words: ["ocult", "ocultar", "amagar", "esconder", "publicar", "publicat", "visible", "que no el vegin", "hide", "privat"],
     section: "concerts",
     who: "manager",
-    route: "/concerts",
+    route: paths.events,
     summary: "Un bolo ocult només el veu qui pot editar els esdeveniments del grup: els gestors, els admins i qui en té el permís. Per a la resta és com si no hi fos.",
     steps: [
       { text: "Obre el bolo i, a dalt, toca «Publicat» (al mòbil, només l'ull) per amagar-lo. Si hi diu «Ocult», o l'ull és ratllat, toca'l per tornar-lo a publicar.", help: "esdeveniment-publicat" },
@@ -616,7 +616,7 @@ const CONCERTS: HelpTask[] = [
     words: ["cobrat", "cobrado", "pagat", "pagado", "cobrament", "pendent de cobrar", "han pagat", "paid", "payment"],
     section: "concerts",
     who: "manager",
-    route: "/concerts",
+    route: paths.events,
     summary: "A la columna «Pagat» de la llista es marca si el promotor ja ha pagat el bolo. Amb el filtre «Cobrament» veus els que falten.",
     steps: [
       { text: "A la columna «Pagat» de la llista, prem la creu del bolo per marcar-lo cobrat (i un altre cop per desfer-ho).", help: "bolo-fila-cobrat" },
@@ -629,7 +629,7 @@ const CONCERTS: HelpTask[] = [
     words: ["filtre", "filtrar", "cercar bolo", "buscar concierto", "nomes bolos", "nomes assajos", "etiquetes", "poblacio", "filter"],
     section: "concerts",
     who: "manager",
-    route: "/concerts",
+    route: paths.events,
     summary: "La llista es pot cercar per població, sala, contacte o músic, i filtrar per tipus, estat, cobrament i etiquetes del grup.",
     steps: [
       { text: "Escriu a la cerca la població, la sala, el contacte o el músic.", help: "esdeveniments-cerca" },
@@ -643,7 +643,7 @@ const CONCERTS: HelpTask[] = [
     words: ["convocatoria", "convocar", "qui hi va", "assistencia", "musics del bolo", "avisar els musics", "whatsapp", "call", "llamar musicos"],
     section: "concerts",
     who: "manager",
-    route: "/concerts",
+    route: paths.events,
     summary: "La convocatòria diu qui toca en un bolo. Tries la formació, marques qui hi va i l'envies al grup per WhatsApp o amb un enllaç, on cadascú confirma.",
     steps: [
       ...EDIT_GIG,
@@ -660,7 +660,7 @@ const CONCERTS: HelpTask[] = [
     words: ["editar formacio", "nova formacio", "crear formacio", "formacio", "afegir una plaça", "treure una plaça", "places", "instruments", "formacion"],
     section: "concerts",
     who: "manager",
-    route: "/concerts",
+    route: paths.events,
     summary: "Tocant dos cops la formació en canvies les places sense sortir del bolo. En desar, tries si canvia a tots els bolos que la fan servir o només en aquest. Per fer-ne una de nova, obre el desplegable de la formació i prem «Nova formació».",
     steps: [
       OPEN_GIG,
@@ -676,7 +676,7 @@ const CONCERTS: HelpTask[] = [
     words: ["restaurant", "sopar", "dinar", "esmorzar", "menjar", "dietes", "hotel", "allotjament", "dormir", "hospitalitat", "catering"],
     section: "concerts",
     who: "manager",
-    route: "/concerts",
+    route: paths.events,
     summary: "A «Hospitalitat», dins del bolo, hi apuntes on es menja i on es dorm: el lloc, l'hora i qui ho porta. Surt al full de ruta i al mapa.",
     steps: [
       OPEN_GIG,
@@ -690,7 +690,7 @@ const CONCERTS: HelpTask[] = [
     words: ["assistencia", "asistencia", "qui pot venir", "confirmar per un music", "si o no", "disponibilitat", "attendance"],
     section: "concerts",
     who: "manager",
-    route: "/concerts",
+    route: paths.events,
     summary: "Qui té l'app confirma sol; per als altres, ho apuntes tu amb el ✓ o la ✕ al costat del seu nom.",
     steps: [
       OPEN_GIG,
@@ -704,7 +704,7 @@ const CONCERTS: HelpTask[] = [
     words: ["suplent", "suplente", "substitut", "sustituto", "no pot venir", "falta un music", "cobrir", "buscar suplent", "substitute"],
     section: "suplencies",
     who: "manager",
-    route: "/concerts",
+    route: paths.events,
     summary: "Quan algú no pot anar a un bolo, hi poses un suplent de confiança o publiques la cerca a la borsa de suplències d'Escenari, i acceptes qui s'hi presenti.",
     steps: [
       OPEN_GIG,
@@ -720,7 +720,7 @@ const CONCERTS: HelpTask[] = [
     words: ["eliminar", "esborrar", "borrar", "treure bolo", "delete", "remove"],
     section: "concerts",
     who: "manager",
-    route: "/concerts",
+    route: paths.events,
     summary: "Eliminar un esdeveniment l'esborra amb la seva convocatòria, el seu full de ruta i els seus viatges. Si només s'ha anul·lat, millor posa'l «cancel·lat»: així queda a l'historial.",
     steps: [
       ...EDIT_GIG,
@@ -734,7 +734,7 @@ const CONCERTS: HelpTask[] = [
     words: ["promotor", "organitzador", "ajuntament", "formulari", "demanar dades", "regidor", "enllaç", "contractant", "form"],
     section: "concerts",
     who: "manager",
-    route: "/concerts",
+    route: paths.events,
     summary: "El formulari del promotor és un enllaç que envies a qui contracta el bolo: hi omple els horaris, el lloc, l'hospitalitat i el contacte, i tot va a parar a la fitxa i al full de ruta.",
     steps: [
       ...EDIT_GIG,
@@ -754,7 +754,7 @@ const RUTES: HelpTask[] = [
     words: ["full de ruta", "hoja de ruta", "fdr", "horaris", "prova de so", "sopar", "hospitalitat", "camerinos", "route sheet", "itinerari"],
     section: "rutes",
     who: "manager",
-    route: "/concerts",
+    route: paths.events,
     summary: "El full de ruta té tot el que cal saber el dia del bolo: lloc, horaris, hospitalitat, detalls tècnics i contactes. En sortir, et pregunta si vols desar els canvis. Per canviar una sola cosa, toca dos cops el seu apartat a la pantalla del bolo: s'obre només aquell.",
     steps: [
       ...EDIT_GIG,
@@ -773,7 +773,7 @@ const RUTES: HelpTask[] = [
     words: ["full de ruta", "pdf", "imprimir", "descarregar", "hoja de ruta", "print", "download"],
     section: "rutes",
     who: "manager",
-    route: "/concerts",
+    route: paths.events,
     summary: "El full de ruta es pot descarregar en PDF per imprimir-lo o enviar-lo. Els músics el veuen també a l'app, al dia del bolo.",
     steps: [
       { text: "A la columna «FDR» de la llista, prem l'ull («Previsualitza el full de ruta»).", help: "bolo-fila-fdr" },
@@ -786,7 +786,7 @@ const RUTES: HelpTask[] = [
     words: ["predeterminat", "plantilla", "per defecte", "camps", "sempre igual", "full de ruta", "default"],
     section: "rutes",
     who: "manager",
-    route: "/concerts",
+    route: paths.events,
     summary: "Els camps de «Lloc», «Hospitalitat» i «Detalls tècnics» es poden canviar i desar com a predeterminats del grup: els bolos nous ja sortiran així. El que hi ha escrit no es copia.",
     steps: [
       ...EDIT_GIG,
@@ -801,7 +801,7 @@ const RUTES: HelpTask[] = [
     words: ["viatge", "desplaçament", "transport", "cotxe", "furgoneta", "qui condueix", "sortida", "viaje", "trip"],
     section: "rutes",
     who: "manager",
-    route: "/concerts",
+    route: paths.events,
     summary: "A cada bolo pots programar l'anada i la tornada: vehicles, hora de sortida, qui va a cada cotxe i el mapa del trajecte.",
     steps: [
       OPEN_GIG,
@@ -816,7 +816,7 @@ const RUTES: HelpTask[] = [
     words: ["gira", "tour", "ruta", "rutes", "diversos bolos", "cap de setmana", "gira d'estiu", "planificar", "itinerario"],
     section: "rutes",
     who: "manager",
-    route: "/rutes",
+    route: paths.trips,
     summary: "Quan hi ha diversos bolos seguits, Escenari els agrupa en una ruta o una gira i crea els viatges entre l'un i l'altre.",
     steps: [
       { text: "Prem «+ Planifica viatges».", help: "rutes-planifica" },
@@ -836,7 +836,7 @@ const AGENDA: HelpTask[] = [
     words: ["google calendar", "calendari del mobil", "iphone", "outlook", "sincronitzar", "ics", "subscriure", "calendario google", "sync"],
     section: "agenda",
     who: "manager",
-    route: "/disponibilitat",
+    route: paths.availability,
     summary: "A «La meva disponibilitat», afegeix tots els esdeveniments al teu Google Calendar: s'actualitzen sols quan canvien.",
     steps: [
       { text: "Prem «Tota l'agència» (o «Els meus bolos»).", help: "calendari-google-agencia" },
@@ -849,7 +849,7 @@ const AGENDA: HelpTask[] = [
     words: ["compartir", "story", "instagram", "imatge", "propers bolos", "cartell", "xarxes", "png", "agenda del mes", "share"],
     section: "agenda",
     who: "manager",
-    route: "/concerts",
+    route: paths.events,
     summary: "Escenari fa una imatge amb els bolos del mes (o els propers) en calendari o en mapa, per penjar-la a Instagram o enviar-la.",
     steps: [
       { text: "Prem «Comparteix el mes» (al mòbil, la icona de la imatge).", help: "agenda-comparteix" },
@@ -870,7 +870,7 @@ const DINERS: HelpTask[] = [
     words: ["estadistiques", "estadisticas", "numeros", "quants bolos", "facturat", "ingressos", "mapa", "resum de l'any", "stats"],
     section: "estadistiques",
     who: "manager",
-    route: "/estadistiques",
+    route: paths.stats,
     summary: "Les estadístiques compten els bolos per mes, dia de la setmana i població, i el que s'ha facturat. Hi ha també el mapa d'on heu tocat.",
     steps: [
       { text: "Tria l'any (o «Tots els temps»).", help: "estadistiques-any" },
@@ -883,7 +883,7 @@ const DINERS: HelpTask[] = [
     words: ["despesa", "gasto", "gasolina", "dietes", "peatges", "peaje", "hotel", "lloguer", "tiquet", "expense"],
     section: "estadistiques",
     who: "manager",
-    route: "/concerts",
+    route: paths.events,
     summary: "Les despeses d'un bolo es resten del caixet abans de repartir-lo. Per a cadascuna dius qui la paga: l'agència, el grup, tots dos o tercers. Mentre l'escrius ja veus quant quedaria per repartir.",
     steps: [
       OPEN_GIG,
@@ -901,7 +901,7 @@ const DINERS: HelpTask[] = [
     words: ["repartiment", "reparto", "repartir", "caixet", "catxet", "cache", "quant cobra cada music", "pagar als musics", "percentatge", "split", "fee"],
     section: "estadistiques",
     who: "manager",
-    route: "/concerts",
+    route: paths.events,
     summary: "El repartiment parteix el caixet (menys les despeses compartides) entre l'agència i els músics que hi van. Es pot fer a parts iguals o posar l'import o el percentatge de cadascú.",
     steps: [
       ...EDIT_GIG,
@@ -918,7 +918,7 @@ const DINERS: HelpTask[] = [
     words: ["contracte", "contrato", "contracte d'actuacio", "clausules", "signar", "pdf", "contract"],
     section: "facturacio",
     who: "manager",
-    route: "/concerts",
+    route: paths.events,
     summary: "El contracte surt amb les dades del bolo i clàusules ja redactades. Hi afegeixes les dades del client i l'envies en PDF o amb un enllaç. Està en beta i inclòs al pla Grup.",
     steps: [
       ...EDIT_GIG,
@@ -935,7 +935,7 @@ const DINERS: HelpTask[] = [
     words: ["moviment", "ingres", "ingreso", "despesa", "gasto", "comptabilitat", "caixa", "fons", "pagament a music", "income"],
     section: "estadistiques",
     who: "manager",
-    route: "/estadistiques",
+    route: paths.stats,
     summary: "Els moviments són els diners que no són d'un bolo concret (o sí): quotes, compres, pagaments als músics. Compten al balanç i als fons d'estalvi.",
     steps: [
       { text: "Prem la pestanya «Diners».", help: "estadistiques-tab-diners" },
@@ -952,7 +952,7 @@ const DINERS: HelpTask[] = [
     words: ["exportar", "excel", "csv", "gestor", "gestoria", "comptable", "descarregar", "export"],
     section: "estadistiques",
     who: "manager",
-    route: "/estadistiques",
+    route: paths.stats,
     summary: "Les factures i els moviments es descarreguen en CSV, que s'obre amb Excel, per passar-los a la gestoria.",
     steps: [
       { text: "Prem la pestanya «Diners».", help: "estadistiques-tab-diners" },
@@ -966,7 +966,7 @@ const DINERS: HelpTask[] = [
     words: ["factura", "facturar", "crear factura", "generar factura", "emetre factura", "nueva factura", "cobrar", "iva", "irpf", "invoice"],
     section: "facturacio",
     who: "manager",
-    route: "/facturacio",
+    route: paths.invoices(),
     summary: "La factura surt del bolo amb el seu import, l'IVA i l'IRPF i la numeració que toca. Abans, posa una vegada les dades de l'empresa que factura.",
     steps: [
       { text: "Omple les «Dades de l'empresa emissora» (es desen soles).", help: "factura-empresa" },
@@ -986,7 +986,7 @@ const CONTACTES: HelpTask[] = [
     words: ["contacte", "nou contacte", "contacto", "promotor", "ajuntament", "sala", "client", "telefon", "agenda de contactes", "contact"],
     section: "contactes",
     who: "manager",
-    route: "/agencia?tab=contactes",
+    route: paths.agency("contactes"),
     summary: "Els contactes són els promotors, ajuntaments, sales i proveïdors. En escriure el nom, el telèfon, l'empresa o el correu d'un contacte en un bolo, Escenari te'ls suggereix.",
     steps: [
       { text: "Prem la pestanya «Contactes».", help: "agencia-tab-contactes" },
@@ -1002,7 +1002,7 @@ const CONTACTES: HelpTask[] = [
     words: ["borsa de suplents", "bolsa", "suplent", "suplente", "trobar music", "buscar music", "substitut", "freelance"],
     section: "suplencies",
     who: "manager",
-    route: "/suplents",
+    route: paths.subs,
     summary: "S'hi va des d'«Equip», a sota dels suplents de confiança. La borsa té els músics d'Escenari que s'han declarat disponibles per fer suplències. Els pots afegir als suplents de confiança d'un grup. Inclosa als plans d'Agència.",
     steps: [
       { text: "Cerca per nom, instrument o grup.", help: "suplents-cerca" },
@@ -1020,7 +1020,7 @@ const MUSIC: HelpTask[] = [
     words: ["confirmar", "confirmar bolo", "confirm", "assistencia", "asistencia", "hi sere", "no puc", "no puedo", "anire", "voy", "attendance", "rsvp", "disponible"],
     section: "concerts",
     who: "artist",
-    route: "/artista/concerts",
+    route: paths.events,
     summary: "Quan et convoquen a un bolo o a un assaig, digues si hi seràs. Si no pots, pots proposar un suplent.",
     steps: [
       { text: "A la llista, a «Assistència», prem ✓ (disponible) o ✕ (no disponible).", help: "assistencia-llista" },
@@ -1035,7 +1035,7 @@ const MUSIC: HelpTask[] = [
     words: ["informacio", "hora", "lloc", "on es", "full de ruta", "horaris", "dia del bolo", "ubicacio", "info"],
     section: "concerts",
     who: "artist",
-    route: "/artista/concerts",
+    route: paths.events,
     summary: "A cada bolo hi ha els horaris, el lloc (amb el mapa i com anar-hi), qui hi va, els cotxes i el que et toca cobrar. El dia del bolo, a dalt surt el que toca a cada moment.",
     steps: [
       { text: "Obre el bolo: prem-ne la fila a la llista." },
@@ -1050,7 +1050,7 @@ const MUSIC: HelpTask[] = [
     words: ["cotxe", "coche", "apuntar-me", "places", "conduir", "conduce", "transport", "viatge", "furgoneta", "compartir cotxe", "car", "carpool"],
     section: "rutes",
     who: "artist",
-    route: "/artista/concerts",
+    route: paths.events,
     summary: "Si encara no tens com anar a un bolo, apunta't a un cotxe amb lloc o proposa el teu: tries els horaris, el punt de sortida i qui hi va.",
     steps: [
       { text: "Obre el bolo: prem-ne la fila a la llista." },
@@ -1065,7 +1065,7 @@ const MUSIC: HelpTask[] = [
     words: ["compartir bolo", "enllaç", "link", "instagram", "story", "whatsapp", "cartell", "anunciar", "share"],
     section: "concerts",
     who: "artist",
-    route: "/artista/concerts",
+    route: paths.events,
     summary: "L'enllaç obre l'esdeveniment a qui és del grup, amb el seu compte, i cadascú hi veu el que li toca. També se'n pot fer una imatge per a una story d'Instagram o un missatge de WhatsApp amb les dades.",
     steps: [
       { text: "Obre el bolo: prem-ne la fila a la llista." },
@@ -1079,7 +1079,7 @@ const MUSIC: HelpTask[] = [
     words: ["no disponible", "vacances", "vacaciones", "no puc", "ocupat", "indisponible", "dies lliures", "absencia", "unavailable", "holiday"],
     section: "agenda",
     who: "artist",
-    route: "/disponibilitat",
+    route: paths.availability,
     summary: "Marca els dies que no pots tocar. Si el grup et convoca en aquells dies, a qui porta el grup li surt un avís.",
     steps: [
       { text: "Prem «+ No disponible».", help: "no-disponible-obre" },
@@ -1095,7 +1095,7 @@ const MUSIC: HelpTask[] = [
     words: ["google calendar", "calendari del mobil", "iphone", "outlook", "sincronitzar", "ics", "els meus bolos", "calendario", "sync"],
     section: "agenda",
     who: "artist",
-    route: "/disponibilitat",
+    route: paths.availability,
     summary: "A «La meva disponibilitat», afegeix els teus bolos al Google Calendar: s'actualitzen sols quan canvien.",
     steps: [
       { text: "Prem «Els meus bolos».", help: "calendari-google" },
@@ -1108,7 +1108,7 @@ const MUSIC: HelpTask[] = [
     words: ["compartir", "story", "instagram", "imatge", "propers bolos", "cartell", "png", "share"],
     section: "agenda",
     who: "artist",
-    route: "/artista/concerts",
+    route: paths.events,
     summary: "Escenari fa una imatge amb els teus bolos del mes (o els propers) per penjar-la a Instagram o enviar-la.",
     steps: [
       { text: "Prem «Comparteix el mes» (al mòbil, la icona de la imatge).", help: "agenda-comparteix" },
@@ -1123,7 +1123,7 @@ const MUSIC: HelpTask[] = [
     words: ["suplencies", "suplencias", "borsa", "fer suplencies", "disponible", "sustituciones", "freelance", "cobrir bolos", "substitute"],
     section: "suplencies",
     who: "artist",
-    route: "/suplencies",
+    route: paths.subJobs,
     summary: "Si et declares disponible, els grups d'Escenari et poden trobar quan els falti algú del teu instrument. Tu tries fins a quina distància i per a quins instruments.",
     steps: [
       { text: "Marca «Disponible per a suplències».", help: "suplencies-disponible" },
@@ -1138,7 +1138,7 @@ const MUSIC: HelpTask[] = [
     words: ["suplencia", "suplent", "m'interessa", "presentar-me", "candidatura", "cobrir un bolo", "apply"],
     section: "suplencies",
     who: "artist",
-    route: "/suplencies",
+    route: paths.subJobs,
     summary: "A la borsa de suplències surten els bolos on un grup busca suplent. Si t'hi presentes, el gestor del grup accepta o no la candidatura.",
     steps: [
       { text: "Al bolo que t'interessi, prem «M'interessa».", help: "suplencia-interessa" },
@@ -1151,7 +1151,7 @@ const MUSIC: HelpTask[] = [
     words: ["unir-me", "unirme", "codi", "codigo", "entrar al grup", "afegir-me", "invitacio", "join", "code"],
     section: "grup",
     who: "artist",
-    route: "/els-meus-grups",
+    route: paths.joinGroup(),
     summary: "El gestor del grup et passa un codi de sis lletres (o un enllaç). Amb ell entres al grup com a músic o com a crew i veus els teus bolos.",
     steps: [
       { text: "Escriu el codi.", help: "unir-codi" },
@@ -1166,7 +1166,7 @@ const MUSIC: HelpTask[] = [
     words: ["invitacio", "invitacion", "acceptar", "aceptar", "m'han convidat", "unir-me", "invitation"],
     section: "grup",
     who: "artist",
-    route: "/els-meus-grups",
+    route: paths.joinGroup(),
     summary: "Si un gestor t'ha convidat amb el teu correu, la invitació surt a «Uneix-te a un grup o crea'n un».",
     steps: [
       { text: "Prem «Accepta» (o «Rebutja»).", help: "invitacio-botons" },
@@ -1178,7 +1178,7 @@ const MUSIC: HelpTask[] = [
     words: ["agencia", "crear agencia", "portar grups", "manager", "booking", "representar", "new agency", "productora"],
     section: "agencia",
     who: "artist",
-    route: "/els-meus-grups",
+    route: paths.joinGroup(),
     summary: "Si portes diversos grups, encara que no hi toquis, crea una agència: hi tens els grups, les factures i els contactes junts. Els grups on ja ets no canvien. Un compte només en pot tenir una.",
     steps: [
       { text: "Prem «+ Crea una agència».", help: "agencia-nova" },
@@ -1192,7 +1192,7 @@ const MUSIC: HelpTask[] = [
     words: ["grup", "banda", "el meu grup", "nou grup", "crear banda", "colla", "band", "new band"],
     section: "grup",
     who: "artist",
-    route: "/els-meus-grups",
+    route: paths.joinGroup(),
     summary: "Si tens el teu propi grup, el pots crear tu: n'ets el gestor i hi afegeixes la resta. Cadascú rep un enllaç per reclamar el seu perfil.",
     steps: [
       { text: "Prem «+ Crea un grup».", help: "music-grup-crea" },
@@ -1207,7 +1207,7 @@ const MUSIC: HelpTask[] = [
     words: ["canco", "cancion", "biblioteca", "repertori", "lletra", "acords", "partitura", "song"],
     section: "material",
     who: "artist",
-    route: "/artista/biblioteca",
+    route: paths.library,
     summary: "La biblioteca junta les cançons de tots els teus grups i les teves. Si el grup et deixa, també en pots crear al seu repertori.",
     steps: [
       { text: "Prem «+ Nova cançó».", help: "biblioteca-canco-nova" },
@@ -1220,7 +1220,7 @@ const MUSIC: HelpTask[] = [
     words: ["imprimir", "partitures", "partituras", "lletres", "pdf", "paper", "print", "sheet music"],
     section: "material",
     who: "artist",
-    route: "/artista/biblioteca",
+    route: paths.library,
     summary: "Imprimeix les cançons que es veuen a la llista (o les que hagis seleccionat), amb les partitures del teu instrument.",
     steps: [
       { text: "Cerca les cançons que vols, o tria-les: al mòbil, amb «Selecciona»." },
@@ -1233,7 +1233,7 @@ const MUSIC: HelpTask[] = [
     words: ["documents", "drive", "fotos", "foto", "video", "videos", "premsa", "dossier", "carpeta", "carpetes", "logo", "logos", "pujar fitxer", "galeria", "recursos"],
     section: "material",
     who: "artist",
-    route: "/artista/grup?tab=recursos",
+    route: paths.home("recursos"),
     summary: "Documents és el drive del grup: ho veu tothom del grup i ningú més. Cadascú pot eliminar el que ha pujat; un admin, tot. Vídeos curts, de fins a 50 MB.",
     steps: [
       { text: "Prem «Carpeta nova» i posa-li nom: un bolo, logos, fotos de portada…", help: "drive-carpeta" },
@@ -1247,7 +1247,7 @@ const MUSIC: HelpTask[] = [
     words: ["mode escenari", "partitures", "partituras", "veu", "metronom", "pedal", "lletres", "pantalla completa", "teleprompter", "auto-scroll", "tablet", "atril", "stage mode"],
     section: "material",
     who: "artist",
-    route: "/artista/grup?tab=cancons",
+    route: paths.home("cancons"),
     summary: "El mode escenari passa les partitures i les lletres d'una setlist a pantalla completa, per tenir-les a l'atril. S'obre amb la veu que toques i es recorda si en tries una altra.",
     steps: [
       { text: "Prem «Cançons».", help: "grup-tab-cancons" },
@@ -1261,7 +1261,7 @@ const MUSIC: HelpTask[] = [
     words: ["practica", "practicar", "estudiar", "minuts", "objectius", "practice", "estudi"],
     section: "material",
     who: "artist",
-    route: "/practica",
+    route: paths.practice,
     summary: "Apunta quant has practicat cada dia i els teus objectius; Escenari et mostra els últims set dies.",
     steps: [
       { text: "Escriu els «Minuts» (i, si vols, unes notes).", help: "practica-minuts" },
@@ -1280,7 +1280,7 @@ const QUE: HelpTask[] = [
     words: ["sense cobertura", "sense internet", "sense connexio", "sense dades", "sin cobertura", "offline"],
     section: "concerts",
     who: "all",
-    route: "/concerts",
+    route: paths.events,
     summary: "Sí: els esdeveniments que has obert en aquest aparell es poden tornar a consultar sense cobertura, tal com estaven l'última vegada: horaris, llocs, contactes, convocatòria i el teu viatge. El mapa i els diners no hi surten, i per canviar res cal connexió.",
     steps: [],
   },
@@ -1290,7 +1290,7 @@ const QUE: HelpTask[] = [
     words: ["full de ruta", "hoja de ruta", "fdr", "route sheet", "que es"],
     section: "rutes",
     who: "all",
-    route: "/concerts",
+    route: paths.events,
     summary: "El full de ruta (FDR) és el document del dia del bolo: on és i com s'hi arriba, els horaris (sortida, prova de so, actuació), l'hospitalitat, els detalls tècnics i els contactes. El percentatge de la llista diu quant n'hi ha d'omplert; els músics el veuen a l'app.",
     steps: [],
   },
@@ -1300,7 +1300,7 @@ const QUE: HelpTask[] = [
     words: ["convocatoria", "convocat", "qui hi va", "formacio", "que es"],
     section: "concerts",
     who: "all",
-    route: "/concerts",
+    route: paths.events,
     summary: "La convocatòria és qui toca en un bolo: la formació (les places de cada instrument) i les persones que l'omplen. Cada músic hi respon si hi serà; qui no pot, deixa lloc a un suplent.",
     steps: [],
   },
@@ -1310,7 +1310,7 @@ const QUE: HelpTask[] = [
     words: ["suplencia", "suplent", "borsa", "suplente", "substitut", "que es"],
     section: "suplencies",
     who: "all",
-    route: "/concerts",
+    route: paths.events,
     summary: "Una suplència és tocar en lloc d'un músic que no pot anar a un bolo. Cada grup té els seus suplents de confiança; si no n'hi ha cap, el gestor publica la cerca a la borsa d'Escenari, on els músics disponibles s'hi presenten.",
     steps: [],
   },
@@ -1320,7 +1320,7 @@ const QUE: HelpTask[] = [
     words: ["agencia", "pla", "plan", "workspace", "gestors", "quants grups", "que es"],
     section: "agencia",
     who: "manager",
-    route: "/agencia",
+    route: paths.agency(),
     summary: "L'agència és l'espai de qui porta els grups: els grups, els gestors que hi treballen i el pla. El pla decideix quants grups hi caben i què s'hi inclou (factures, membres de l'agència, borsa de suplents).",
     steps: [],
   },
@@ -1330,7 +1330,7 @@ const QUE: HelpTask[] = [
     words: ["caixet", "catxet", "cache", "import", "repartiment", "balanç", "que es", "fee"],
     section: "estadistiques",
     who: "manager",
-    route: "/concerts",
+    route: paths.events,
     summary: "El caixet és el que cobra el grup per un bolo, sense IVA. Al balanç del bolo se li resten les despeses compartides i el que queda es reparteix entre l'agència i els músics que hi van.",
     steps: [],
   },

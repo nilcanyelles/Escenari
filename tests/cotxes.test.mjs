@@ -61,7 +61,7 @@ test("proposar un cotxe crea un viatge publicat, amb qui condueix i els passatge
   assert.deepEqual([x.proposedBy, x.confirmed, x.driver, x.seats, x.departTime, x.from.address, x.riders], [ANA, undefined, ANA, 5, "17:00", CASA.address, [ANA, BIEL]]);
   assert.deepEqual([t.date.toISOString().slice(0, 10), t.depart_time, t.to_concert_id, t.from_concert_id], ["2031-05-10", "17:00", "b", null]);
   actAs("cel");
-  const seen = await getEventData("b", "/artista");
+  const seen = await getEventData("b", "artist");
   assert.equal(seen.trips.trips.length, 1, "tothom qui hi està convocat el veu de seguida");
 });
 
@@ -206,15 +206,15 @@ test("un esborrany no es fa visible ni es toca", async () => {
   assert.equal(all.length, 2);
   assert.equal(JSON.stringify(all.find((t) => t.id === "esborrany")), draft);
   actAs("cel");
-  const seen = await getEventData("b", "/artista");
+  const seen = await getEventData("b", "artist");
   assert.ok(!JSON.stringify(seen).includes("esborrany"));
   actAs("edita");
-  assert.equal((await getEventData("b", "/artista")).trips.trips.length, 2);
+  assert.equal((await getEventData("b", "artist")).trips.trips.length, 2);
 });
 
 test("d'on surt un cotxe ho veu tothom qui hi està convocat, i ningú de fora", async () => {
   ok(await propose("ana", { people: [BIEL], back: "02:00" }));
-  const what = async (who) => { actAs(who); return getEventData("b", who === "gestor" ? "" : "/artista"); };
+  const what = async (who) => { actAs(who); return getEventData("b", who === "gestor" ? "manager" : "artist"); };
   for (const who of ["ana", "biel", "cel", "edita", "gestor"]) assert.equal((await what(who)).trips.trips[0].transports[0].from.address, CASA.address, `${who} veu l'adreça`);
   assert.ok(!JSON.stringify((await what("fora")).trips.trips).includes("Amagat"), "qui no hi està convocat no rep els viatges");
   // Però casa de l'Ana no se suggereix com a punt de sortida als altres.

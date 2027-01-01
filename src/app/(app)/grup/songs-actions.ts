@@ -2,7 +2,7 @@
 
 import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
-import { revalidatePath } from "next/cache";
+import { appChanged } from "@/lib/fresh";
 import { requireBandAccess as requirePerm } from "@/lib/band-access";
 import { getProfile } from "@/lib/current-user";
 import { tracksPerSongCap } from "@/lib/billing";
@@ -66,12 +66,6 @@ async function requireSongAccess(bandId: string | null, songId?: string | null):
   return { workspaceId: null, who: profile.name, ownerId: profile.clerkUserId };
 }
 
-function revalidateSongs(bandId: string | null) {
-  revalidatePath("/grup");
-  if (bandId) revalidatePath("/material/" + bandId);
-  revalidatePath("/artista/biblioteca");
-}
-
 export type SaveSongInput = {
   id: string | null;
   bandId: string | null; // null = cançó pròpia del músic
@@ -113,7 +107,7 @@ export async function saveSongAction(input: SaveSongInput): Promise<{ id: string
         [renamed.map(([id]) => id), renamed.map(([, name]) => name.trim()), input.id, bandId]
       );
     }
-    revalidateSongs(bandId);
+    appChanged();
     return { id: input.id };
   }
   const id = "sg" + Date.now() + Math.floor(Math.random() * 1000);
@@ -127,7 +121,7 @@ export async function saveSongAction(input: SaveSongInput): Promise<{ id: string
      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
     [id, workspaceId, bandId, bandId ? null : ownerId, ...values, nextOrder]
   );
-  revalidateSongs(bandId);
+  appChanged();
   return { id };
 }
 
@@ -139,7 +133,7 @@ export async function reorderSongsAction(bandId: string, orderedIds: string[]): 
   await Promise.all(orderedIds.map((id, i) =>
     pool.query("update songs set sort_order=$1 where id=$2 and band_id=$3", [i, id, bandId])
   ));
-  revalidateSongs(bandId);
+  appChanged();
 }
 
 // ---------- Autocompletat amb APIs obertes ----------
@@ -228,7 +222,7 @@ export async function deleteSongAction(bandId: string | null, songId: string) {
   const blobs = await blobsOfSong(songId);
   await db().query("delete from songs where id=$1 and ($2::text is null or band_id=$2::text)", [songId, b]);
   await dropUnused(blobs);
-  revalidateSongs(b);
+  appChanged();
 }
 
 // Importació ràpida: una cançó per línia — "Títol; Artista; Durada; To; Tempo".
@@ -248,7 +242,7 @@ export async function importSongsAction(bandId: string, raw: string): Promise<{ 
     );
     imported++;
   }
-  revalidateSongs(bandId);
+  appChanged();
   return { imported };
 }
 
@@ -325,7 +319,7 @@ export async function finishSongFileAction(input: { bandId: string | null; songI
     "update files set workspace_id=$2, band_id=$3, song_id=$4, mime=$5, size=$6, uploaded_by=$7, blob_url=$8, created_at=now() where id=$1 and mime like $9 and size > 0",
     [id, a.workspaceId, bandId, input.songId, mime, blob.size, a.who, blob.url, PENDING + "%"]);
   if (!rowCount) return bad("No s'ha pogut pujar el fitxer");
-  revalidateSongs(bandId);
+  appChanged();
   return { ok: true };
 }
 
@@ -376,7 +370,7 @@ export async function deleteFileAction(bandId: string | null, fileId: string) {
     await db().query("delete from files where id=$1", [fileId]);
   }
   if (row?.blob_url) await deleteFileBlob(row.blob_url).catch(() => { /* orfe al blob, no bloquegem l'esborrat */ });
-  revalidateSongs(b);
+  appChanged();
 }
 
 export type BandAudioUsage = {
@@ -426,6 +420,6 @@ export async function deleteSongAudioTracksAction(bandId: string, songId: string
     "delete from files where band_id=$1 and song_id=$2 and mime like 'audio%'", [bandId, songId]
   );
   await Promise.all(rows.map((r) => r.blob_url ? deleteFileBlob(r.blob_url).catch(() => {}) : Promise.resolve()));
-  revalidateSongs(bandId);
+  appChanged();
   return { deleted: rows.length };
 }

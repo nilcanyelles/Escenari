@@ -1,7 +1,7 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { revalidatePath } from "next/cache";
+import { appChanged } from "@/lib/fresh";
 import { requireManagerAction } from "@/lib/current-user";
 import { requireBandAccess } from "@/lib/band-access";
 import { socialLink } from "@/lib/social-links";
@@ -37,8 +37,7 @@ export async function connectSocialsAction(bandId: string, input: Partial<Record
   else if (instagramFollowers !== undefined && Number.isFinite(instagramFollowers)) stats.instagramFollowers = Math.max(0, Math.round(instagramFollowers));
   await db().query("update bands set social_links=$1, social_tracking=$2, social_stats=$3 where id=$4", [JSON.stringify(links), JSON.stringify(tracking), JSON.stringify(stats), bandId]);
   const res = await refreshBandSocialStats(bandId);
-  revalidatePath("/grup");
-  revalidatePath("/grup/xarxes");
+  appChanged();
   return { unread: changed.filter((p) => links[p] && res.errors[p] && !(p === "instagram" && stats.instagramFollowers != null)) };
 }
 
@@ -54,8 +53,7 @@ export async function saveSocialSettingsAction(bandId: string, input: { socialLi
     "update bands set social_links=$1, social_tracking=$2 where id=$3",
     [JSON.stringify(links), JSON.stringify(input.tracking || {}), bandId]
   );
-  revalidatePath("/grup");
-  revalidatePath("/grup/xarxes");
+  appChanged();
 }
 
 // Xifres escrites a mà (les que cap API no dona): es fusionen amb les que
@@ -71,8 +69,7 @@ export async function saveManualSocialStatsAction(bandId: string, patch: Partial
   });
   await db().query("update bands set social_stats=$1 where id=$2", [JSON.stringify(next), bandId]);
   await saveSocialSnapshot(bandId, next);
-  revalidatePath("/grup");
-  revalidatePath("/grup/xarxes");
+  appChanged();
   return next;
 }
 
@@ -80,7 +77,7 @@ export async function refreshBandSocialsAction(bandId: string): Promise<RefreshR
   await ownBand(bandId);
   const res = await refreshBandSocialStats(bandId);
   const snapshots = await getSocialSnapshots(bandId, 13);
-  revalidatePath("/grup");
+  appChanged();
   return { ...res, snapshots };
 }
 
@@ -88,6 +85,5 @@ export async function disconnectSocialAccountAction(bandId: string, platform: So
   await ownBand(bandId);
   if (platform !== "instagram" && platform !== "tiktok") return;
   await deleteSocialAccount(bandId, platform);
-  revalidatePath("/grup");
-  revalidatePath("/grup/xarxes");
+  appChanged();
 }

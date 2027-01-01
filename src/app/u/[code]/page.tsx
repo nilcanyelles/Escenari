@@ -5,6 +5,7 @@ import { auth } from "@clerk/nextjs/server";
 import { db } from "@/lib/db";
 import { getProfile } from "@/lib/current-user";
 import { bandPhotoDataUri } from "@/lib/tags";
+import { paths } from "@/lib/paths";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +32,7 @@ export default async function JoinByLinkPage({ params }: { params: Promise<{ cod
   )).rows[0];
   if (!band) redirect("/"); // un codi que ja no val
   const logo = band.logo || bandPhotoDataUri({ id: band.id, name: band.name });
-  const back = `/u/${cleaned}`;
+  const back = paths.links.groupCode(cleaned);
 
   const { userId } = await auth();
   if (!userId) {
@@ -42,8 +43,8 @@ export default async function JoinByLinkPage({ params }: { params: Promise<{ cod
           <div className="pf-brand" style={{ margin: 0 }}>ESCENARI</div>
           <h1 className="onboarding-title" style={{ marginTop: 6 }}>T&apos;han convidat al grup {band.name}</h1>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center", marginTop: 20 }}>
-            <Link className="btn-primary" style={{ textDecoration: "none", width: "auto" }} href={`/sign-up?redirect_url=${encodeURIComponent(back)}`}>Crea el teu perfil</Link>
-            <Link className="btn-outline" style={{ textDecoration: "none" }} href={`/sign-in?redirect_url=${encodeURIComponent(back)}`}>Ja tinc compte</Link>
+            <Link className="btn-primary" style={{ textDecoration: "none", width: "auto" }} href={paths.signUp(back)}>Crea el teu perfil</Link>
+            <Link className="btn-outline" style={{ textDecoration: "none" }} href={paths.signIn(back)}>Ja tinc compte</Link>
           </div>
         </div>
       </Screen>
@@ -52,8 +53,8 @@ export default async function JoinByLinkPage({ params }: { params: Promise<{ cod
 
   const profile = await getProfile();
   // Sense perfil encara: primer l'alta com a artista, i torna aquí.
-  if (!profile) redirect(`/onboarding?next=${encodeURIComponent(back)}`);
-  const target = `/els-meus-grups?code=${encodeURIComponent(cleaned)}`;
+  if (!profile) redirect(paths.onboarding(back));
+  const target = paths.joinGroup(cleaned);
   // Compte ja fet, de músic o de gestor: mateixa pàgina que si hagués escrit el codi a
   // mà a "Els meus grups", amb el codi ja introduït.
   redirect(target);

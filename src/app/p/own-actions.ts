@@ -1,7 +1,7 @@
 "use server";
 
 import { cookies } from "next/headers";
-import { revalidatePath } from "next/cache";
+import { appChanged } from "@/lib/fresh";
 import { db } from "@/lib/db";
 import { getProfile } from "@/lib/current-user";
 import { getSelectedBandId } from "@/lib/band-scope";
@@ -14,7 +14,6 @@ import { inTransaction, renameProfile } from "@/lib/rename-person";
 // El que és del compte i no de cap grup: l'app de navegació i, mentre no s'és a cap grup, tot
 // el perfil. En entrar en un grup, passa a la fitxa que hi té (vegeu linkPersonProfile).
 
-const again = () => { revalidatePath("/perfil"); revalidatePath("/artista/perfil"); };
 /** El teu perfil, per obrir-lo a sobre de la pantalla on ets. */
 export async function openOwnCardAction(): Promise<PersonCardData> {
   const me = await getProfile();
@@ -30,7 +29,7 @@ export async function setNavAppAction(app: string): Promise<{ ok: boolean; error
   await db().query("update profiles set nav_app=$1 where clerk_user_id=$2", [app, me.clerkUserId]);
   // El navegador la llegeix directament on s'obren les ubicacions.
   (await cookies()).set(NAV_APP_COOKIE, app, { path: "/", maxAge: 31536000, sameSite: "lax" });
-  again();
+  appChanged();
   return { ok: true };
 }
 
@@ -48,7 +47,7 @@ export async function saveSoloProfileAction(input: { name: string; bio: string; 
     await q("update person_profiles set bio=$2, ig_handle=$3, phone=$4, instruments=$5::jsonb || (select coalesce(jsonb_agg(x), '[]'::jsonb) from jsonb_array_elements_text(instruments) x where x like 'crew:%') where clerk_user_id=$1", args);
     await q("update profiles set bio=$2, ig_handle=$3, phone=$4, instruments=$5, name=$6 where clerk_user_id=$1", [...args, name]);
   });
-  if (res.ok) again();
+  if (res.ok) appChanged();
   return res;
 }
 
@@ -69,6 +68,6 @@ export async function uploadSoloPhotoAction(formData: FormData): Promise<{ ok: b
     [id, file.name || "foto", file.type, file.size, me.name, blobUrl]);
   await db().query("update profiles set photo_file_id=$1 where clerk_user_id=$2", [id, me.clerkUserId]);
   await db().query("update person_profiles set photo_file_id=$1 where clerk_user_id=$2", [id, me.clerkUserId]);
-  again();
+  appChanged();
   return { ok: true };
 }

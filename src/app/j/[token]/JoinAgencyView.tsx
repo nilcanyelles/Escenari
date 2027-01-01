@@ -4,6 +4,7 @@ import { useState } from "react";
 import BandLogo from "@/components/BandLogo";
 import { useRouter } from "next/navigation";
 import { acceptAgencyInvitationAction } from "../actions";
+import { paths } from "@/lib/paths";
 
 // Últim pas per entrar a l'agència: confirmar nom i càrrec.
 export default function JoinAgencyView({ token, workspaceName, workspaceLogo, invitedBy, defaultName, defaultRole }: {
@@ -26,7 +27,7 @@ export default function JoinAgencyView({ token, workspaceName, workspaceLogo, in
     const res = await acceptAgencyInvitationAction(token, { name, roleLabel: role });
     setBusy(false);
     if (!res.ok) { setError(res.error || "No s'ha pogut entrar a l'agència."); return; }
-    router.push("/resum");
+    router.push(paths.entry);
     router.refresh();
   }
 

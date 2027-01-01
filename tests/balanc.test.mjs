@@ -148,7 +148,7 @@ test("«He pagat jo»: rebutjar, treure la pròpia i qui en pot enviar", async (
   assert.equal((await claims()).length, 0);
 });
 
-const screen = (who, id = "c") => as(who, getEventData, id, who === "gestor" ? "" : "/artista");
+const screen = (who, id = "c") => as(who, getEventData, id, who === "gestor" ? "manager" : "artist");
 
 test("a la pantalla, cadascú hi rep només el que pot veure", async () => {
   ok(await as("diners", addExpenseAction, "c", { ...X, title: "Despesa inventada" }));

@@ -2,6 +2,7 @@
 
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
+import { appChanged } from "@/lib/fresh";
 import { getProfile } from "@/lib/current-user";
 import { contactsWorkspace, permsByBand, requireBandAccess } from "@/lib/band-access";
 import { bandsOf, getOrCreatePersonProfile, joinKnown, splitKnown } from "@/lib/person-profile";
@@ -12,6 +13,7 @@ import type { Person } from "@/lib/types";
 import { normalize } from "@/lib/text";
 import { spaceProblem, uploadFileBlob } from "@/lib/blob-storage";
 import { slugifyUsername, isValidUsername } from "@/lib/username";
+import { paths } from "@/lib/paths";
 
 // Canvia el nom d'usuari (@...) del propi compte — des de "El teu perfil" o
 // des de la pantalla d'actualització que es mostra a qui encara no en té
@@ -29,9 +31,7 @@ export async function updateUsernameAction(username: string): Promise<{ ok: bool
   )).rows[0];
   if (taken) return { ok: false, error: "Aquest nom d'usuari ja no està disponible." };
   await pool.query("update profiles set username=$1, updated_at=now() where clerk_user_id=$2", [normalized, me.clerkUserId]);
-  revalidatePath("/artista/perfil");
-  revalidatePath("/perfil");
-  revalidatePath("/escull-usuari");
+  appChanged();
   return { ok: true };
 }
 
@@ -135,9 +135,8 @@ export async function updateBandInstrumentsAction(token: string, bandId: string,
   });
   if (!changed) return { ok: false, error: "No ets músic d'aquest grup" };
   await pool.query("update bands set members=$1 where id=$2", [JSON.stringify(members), bandId]);
-  revalidatePath("/p/" + token);
-  revalidatePath("/artista/perfil");
-  revalidatePath("/perfil");
+  revalidatePath(paths.links.person(token));
+  appChanged();
   return { ok: true };
 }
 
@@ -152,7 +151,7 @@ export async function updateBandCrewAction(token: string, bandId: string, role: 
   const crew: Person[] = (await pool.query("select crew from bands where id=$1", [bandId])).rows[0].crew || [];
   if (!crew.some(is)) return { ok: false, error: "No és de l'equip tècnic d'aquest grup" };
   await pool.query("update bands set crew=$1 where id=$2", [JSON.stringify(crew.map((m) => (is(m) ? { ...m, role: role.trim() } : m))), bandId]);
-  revalidatePath("/p/" + token);
+  revalidatePath(paths.links.person(token));
   return { ok: true };
 }
 
@@ -194,7 +193,7 @@ export async function updateProfileInfoAction(token: string, patch: { bio?: stri
       hidden ? JSON.stringify(hidden) : null,
       patch.hiddenSongs ? JSON.stringify(patch.hiddenSongs) : null, token]
   );
-  revalidatePath(`/p/${token}`);
+  revalidatePath(paths.links.person(token));
 }
 
 // Foto de perfil (pujada pel músic o pel gestor).
@@ -215,7 +214,7 @@ export async function uploadProfilePhotoAction(formData: FormData): Promise<{ ok
     [id, row.workspace_id, file.name || "foto", file.type, file.size, String(row.person_name), blobUrl]
   );
   await db().query("update person_profiles set photo_file_id=$1 where id=$2", [id, token]);
-  revalidatePath(`/p/${token}`);
+  revalidatePath(paths.links.person(token));
   return { ok: true };
 }
 
@@ -285,8 +284,7 @@ export async function updatePersonAction(token: string, input: { name: string; i
   });
   if (!res.ok) return res;
 
-  revalidatePath(`/p/${token}`);
-  revalidatePath("/grup");
-  revalidatePath("/artista");
+  revalidatePath(paths.links.person(token));
+  appChanged();
   return { ok: true };
 }

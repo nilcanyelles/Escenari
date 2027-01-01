@@ -19,16 +19,21 @@ import GroupPicker, { OPEN_PICKER } from "@/components/shell/GroupPicker";
 import TabBar from "@/components/shell/TabBar";
 import { TabSlides, slides as shared } from "@/components/shell/slides";
 import { usePullRefresh } from "@/components/shell/usePullRefresh";
+import { eventIn, isIn, paths, sameScreen } from "@/lib/paths";
+import { titleOf, windowTitle } from "@/lib/titles";
+
+// Les pantalles del compte que són de qui toca, encara que el grup obert sigui d'un que porta.
+const OF_MUSICIAN = [paths.library, paths.practice, paths.availability, paths.subJobs, paths.joinGroup(), paths.newAgency];
 
 // L'esquelet de l'app, igual per a tothom: a dalt, el logo del grup triat, el
 // d'Escenari i la cerca, l'ajuda i el compte; les pestanyes del grup, a sota de
 // tot al mòbil i sota la capçalera a l'escriptori.
-export default function AppShell({ user, groups, current, all, area, access, children }: {
+export default function AppShell({ user, groups, current, all, area: ofGroup, access: ofAccess, children }: {
   user: ProfileMenuUser;
   groups: MyGroup[];  // tots els seus, a l'agència i a fora
   current: string;    // el triat; "" = tots
   all: GroupArea;     // amb quines pantalles veu «Tots els grups»
-  area: GroupArea;    // l'àrea de la pantalla que hi ha oberta
+  area: GroupArea;    // amb quines pantalles s'entra al grup triat
   // Què pot fer qui ha entrat (vista i permisos d'agència): l'ajuda «?» i el
   // cercador només n'ensenyen el que li toca. Es calcula al servidor (layout).
   access: HelpAccess;
@@ -39,8 +44,13 @@ export default function AppShell({ user, groups, current, all, area, access, chi
   // La fitxa d'un esdeveniment s'obre per sobre de la pantalla on ets: la de
   // sota no s'ha de tornar a construir (ni animar) en obrir-la o tancar-la,
   // i així conserva els filtres i el lloc on eres.
+  // Ni en passar d'una pestanya del grup a una altra, que són la mateixa pantalla.
   const pageKeyRef = useRef(pathname);
-  if (!/^(\/artista)?\/concerts\//.test(pathname)) pageKeyRef.current = pathname;
+  if (!eventIn(pathname) && !sameScreen(pageKeyRef.current, pathname)) pageKeyRef.current = pathname;
+  const musician = OF_MUSICIAN.some((at) => isIn(pathname, at)), area: GroupArea = musician ? "artist" : ofGroup;
+  const access: HelpAccess = musician ? { view: "artist", owner: false, createGroups: false } : ofAccess;
+  // El títol de la finestra, en canviar de pestanya sense demanar res al servidor. El d'un esdeveniment ve amb ell.
+  useEffect(() => { if (!eventIn(pathname)) document.title = windowTitle(titleOf(pathname)); }, [pathname]);
   const [changing, startTransition] = useTransition(), [opening, setOpening] = useState<{ name: string } | null>(null);
   // Selecció optimista: la cookie triga un refresh a arribar al servidor.
   const [picked, setPicked] = useState<string | null>(null);
@@ -50,7 +60,7 @@ export default function AppShell({ user, groups, current, all, area, access, chi
   // Desa a l'aparell la pantalla d'obertura i la de sense cobertura (/sw.js).
   useEffect(() => { if (process.env.NODE_ENV === "production") navigator.serviceWorker?.register("/sw.js").catch(() => {}); }, []);
 
-  // La cerca, l'ajuda i el compte, que són fora de les dues àrees, segueixen la que hi ha oberta.
+  // La cerca mira el que toca a la pantalla que hi ha oberta.
   useEffect(() => { document.cookie = `escenari_view=${area}; path=/; max-age=31536000; samesite=lax`; }, [area]);
 
   function choose(id: string, href?: string) {
@@ -61,7 +71,7 @@ export default function AppShell({ user, groups, current, all, area, access, chi
     setPicked(id);
     chooseBand(id);
     startTransition(() => {
-      router.push(href || hrefIn(to, all, tabAt(pathname, new URLSearchParams(location.search).get("tab"))));
+      router.push(href || hrefIn(to, tabAt(pathname)));
       router.refresh();
     });
   }
@@ -75,13 +85,13 @@ export default function AppShell({ user, groups, current, all, area, access, chi
 
   // Passar d'una pestanya a l'altra lliscant, amb el trackpad o tocant el menú: shell/slides.ts.
   const main = useRef<HTMLElement>(null), place = useRef<{ here: MainTab | null; within: MainTab | null }>({ here: null, within: null });
-  const env = useRef({ group, all, router });
-  env.current = { group, all, router };
+  const env = useRef({ group, router });
+  env.current = { group, router };
   const [slides, setSlides] = useState<TabSlides | null>(null), hasTabs = groups.length > 0;
   useEffect(() => {
     if (!hasTabs) return;
     const s = new TabSlides(main.current!.parentElement!, main.current!, {
-      tabs: () => mainTabs(env.current.group, env.current.all).filter((t) => !t.soon),
+      tabs: () => mainTabs(env.current.group).filter((t) => !t.soon),
       here: () => place.current.here, within: () => place.current.within,
       push: (href) => env.current.router.push(href),
     });
@@ -96,16 +106,16 @@ export default function AppShell({ user, groups, current, all, area, access, chi
   // anar-hi ja hi és. Si llavors ja fa estona que es va demanar, s'actualitza per darrere.
   const asked = useRef(new Map<string, number>());
   useEffect(() => {
-    const tabs = mainTabs(env.current.group, env.current.all).filter((t) => !t.soon), i = tabs.findIndex((t) => t.key === place.current.here);
-    const old = asked.current.get(pathname), age = old ? Date.now() - old : 0;
+    const tabs = mainTabs(env.current.group).filter((t) => !t.soon), i = tabs.findIndex((t) => t.key === place.current.here);
+    const same = [...asked.current].find(([p]) => sameScreen(p, pathname)), age = same ? Date.now() - same[1] : 0;
     if (age > 60000 && age < 300000) env.current.router.refresh();
-    asked.current.delete(pathname);
+    if (same) asked.current.delete(same[0]);
     if (i < 0 || !slides) return;
     const net = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
     if (net?.saveData || /2g|3g/.test(net?.effectiveType || "")) return;
     const t = window.setTimeout(() => [tabs[i - 1], tabs[i + 1]].forEach((x) => {
       const path = x && new URL(x.href, location.href).pathname;
-      if (!x || path === location.pathname || Date.now() - (asked.current.get(path!) || 0) < 300000) return;
+      if (!x || sameScreen(path!, location.pathname) || [...asked.current].some(([p, t]) => sameScreen(p, path!) && Date.now() - t < 300000)) return;
       asked.current.set(path!, Date.now());
       env.current.router.prefetch(x.href, { kind: "full" as PrefetchKind });
     }), 1500);
@@ -128,9 +138,9 @@ export default function AppShell({ user, groups, current, all, area, access, chi
           <div className="app-head-row">
             <span className="app-head-logo"><img src="/logo-mark.png" alt="" draggable={false} /><b>ESCENARI</b></span>
             <div className="app-head-side">
-              <GroupPicker groups={groups} group={group} all={all} onChoose={choose} />
+              <GroupPicker groups={groups} group={group} onChoose={choose} />
             </div>
-            {groups.length > 0 && <Suspense><TabBar group={group} all={all} slides={slides} onPlace={(here, within) => { place.current = { here, within }; }} /></Suspense>}
+            {groups.length > 0 && <Suspense><TabBar group={group} slides={slides} onPlace={(here, within) => { place.current = { here, within }; }} /></Suspense>}
             <div className="head-tools">
               <SearchButton />
               <HelpButton />

@@ -5,11 +5,12 @@ import { getProfile } from "@/lib/current-user";
 import BackLink from "@/components/BackLink";
 import { MCP_PATH } from "@/lib/mcp/core";
 import CopyUrl from "./CopyUrl";
+import { paths } from "@/lib/paths";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Escenari a Claude i ChatGPT",
+  title: { absolute: "Escenari a Claude i ChatGPT" },
   description: "Com connectar el teu compte d'Escenari a Claude o ChatGPT.",
 };
 
@@ -77,7 +78,7 @@ const IconShield = () => (
 
 export default async function ConnectAiPage() {
   const [url, profile] = await Promise.all([connectorUrl(), getProfile()]);
-  const back = !profile ? null : profile.role === "manager" && profile.workspaceId ? "/perfil" : "/artista/perfil";
+  const back = profile ? paths.profile : null;
 
   return (
     <div className="pf-screen ia-page">
@@ -167,7 +168,7 @@ export default async function ConnectAiPage() {
 
         {!profile && (
           <p className="ia-footer">
-            Encara no tens compte? <Link href="/sign-up">Crea&apos;l a Escenari</Link>.
+            Encara no tens compte? <Link href={paths.signUp()}>Crea&apos;l a Escenari</Link>.
           </p>
         )}
       </div>

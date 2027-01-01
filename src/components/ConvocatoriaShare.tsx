@@ -7,6 +7,7 @@ import { createAttendanceLinkAction, listAttendanceLinkConcertsAction, type Atte
 import { formatDateFull } from "@/lib/format";
 import { copyText, openUrl } from "@/lib/share-out";
 import type { Concert } from "@/lib/types";
+import { paths } from "@/lib/paths";
 
 const HELP: InfoRow[] = [
   { icon: "users", text: "Un sol enllaç per a tot el grup: cada músic es marca i confirma si hi serà." },
@@ -42,7 +43,7 @@ export default function ConvocatoriaShare({ concert }: { concert: Concert }) {
   useEffect(() => { load().catch(() => {}); }, [concert.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function send(intent: AttendanceLinkIntent, link: string | Promise<string>, multi: boolean) {
-    const urlOf = (t: string) => `${window.location.origin}/conf/${t}`;
+    const urlOf = (t: string) => window.location.origin + paths.links.confirm(t);
     if (intent === "wa") {
       const wa = (t: string) => `https://wa.me/?text=${encodeURIComponent(message(concert, urlOf(t), multi))}`;
       await openUrl(typeof link === "string" ? wa(link) : link.then(wa));

@@ -7,6 +7,7 @@ import { formatDateFull, capitalize } from "@/lib/format";
 import { approveRiderPublicAction, submitCounterPublicAction } from "../actions";
 import RiderStudio from "@/components/RiderStudio";
 import SpecularButton from "@/components/SpecularButton";
+import { paths } from "@/lib/paths";
 
 export default function ApprovalView({ token, status, recipientName, counterNote, bandId, bandName, riderName, publicToken, concert, content }: {
   token: string;
@@ -40,7 +41,7 @@ export default function ApprovalView({ token, status, recipientName, counterNote
         initialName={riderName + " (contraproposta)"}
         initialContent={content}
         mode="counter"
-        backHref={`/a/${token}`}
+        backHref={paths.links.approve(token)}
         counterNoteInit={counterNote}
         onSubmitCounter={async (c, note) => {
           await submitCounterPublicAction(token, c, note);
@@ -67,7 +68,7 @@ export default function ApprovalView({ token, status, recipientName, counterNote
             <div className="pf-done-icon">✓</div>
             <h2>Rider aprovat</h2>
             <p>Gràcies{recipientName ? `, ${recipientName}` : ""}! El grup ja veu la teva aprovació.</p>
-            <a className="pf-btn-secondary" style={{ alignSelf: "center", textDecoration: "none" }} href={`/m/${publicToken}`} target="_blank" rel="noreferrer">
+            <a className="pf-btn-secondary" style={{ alignSelf: "center", textDecoration: "none" }} href={paths.links.pdf(publicToken)} target="_blank" rel="noreferrer">
               Torna a veure el rider (PDF)
             </a>
           </div>
@@ -89,7 +90,7 @@ export default function ApprovalView({ token, status, recipientName, counterNote
               Hola{recipientName ? ` ${recipientName}` : ""}! <Icon name="hand" /> El grup us envia el seu rider tècnic perquè el reviseu.
               Podeu aprovar-lo tal com està o proposar-hi canvis — el grup veurà la vostra versió i la podrà acceptar.
             </p>
-            <a className="approval-doc-link" href={`/m/${publicToken}`} target="_blank" rel="noreferrer">
+            <a className="approval-doc-link" href={paths.links.pdf(publicToken)} target="_blank" rel="noreferrer">
               <Icon name="file" /> Obre el rider complet (PDF)
             </a>
             <div className="approval-actions">

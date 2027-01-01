@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { appChanged } from "@/lib/fresh";
 import { db } from "@/lib/db";
 import { requireBandAccess } from "@/lib/band-access";
 import { requireManagerAction } from "@/lib/current-user";
@@ -12,17 +12,13 @@ import { CURRENCIES } from "@/lib/format";
 // grup des de l'agència; la comissió, també els admins (com a cada bolo).
 type Saved = { ok: boolean; error?: string };
 
-function revalidateBand() {
-  for (const p of ["/grup", "/artista/grup", "/concerts", "/base-de-dades"]) revalidatePath(p);
-}
-
 export async function saveBandAboutAction(bandId: string, input: { bio: string; activeSince: string }): Promise<Saved> {
   const { isManager, workspaceId } = await requireBandAccess(bandId, "admin");
   if (!isManager) return { ok: false, error: "Només ho pot canviar qui gestiona el grup" };
   const since = (input.activeSince || "").trim();
   if (since && !/^\d{4}$/.test(since)) return { ok: false, error: "L'any ha de tenir quatre xifres" };
   await db().query("update bands set bio=$1, active_since=$2 where id=$3 and workspace_id=$4", [(input.bio || "").trim().slice(0, 2000), since, bandId, workspaceId]);
-  revalidateBand();
+  appChanged();
   return { ok: true };
 }
 
@@ -31,7 +27,7 @@ export async function saveBandRateAction(bandId: string, rate: number): Promise<
   if (!isManager) return { ok: false, error: "Només ho pot canviar qui gestiona el grup" };
   if (!Number.isFinite(rate) || rate < 0 || rate > 10_000_000) return { ok: false, error: "Aquest import no val" };
   await db().query("update bands set rate=$1 where id=$2 and workspace_id=$3", [Math.round(rate), bandId, workspaceId]);
-  revalidateBand();
+  appChanged();
   return { ok: true };
 }
 
@@ -41,7 +37,7 @@ export async function saveBandCurrencyAction(bandId: string, currency: string): 
   if (!isManager) return { ok: false, error: "Només ho pot canviar qui gestiona el grup" };
   if (!Object.hasOwn(CURRENCIES, currency)) return { ok: false, error: "Aquesta moneda no val" };
   await db().query("update bands set default_route_sheet = coalesce(default_route_sheet, '{}'::jsonb) || jsonb_build_object('currency', $1::text) where id=$2 and workspace_id=$3", [currency, bandId, workspaceId]);
-  revalidateBand();
+  appChanged();
   return { ok: true };
 }
 
@@ -50,7 +46,7 @@ export async function saveBandPctAction(bandId: string, pct: number): Promise<Sa
   if (!Number.isFinite(pct) || pct < 0 || pct > 100) return { ok: false, error: "Ha de ser un percentatge entre 0 i 100" };
   if (!(await groupPctReady())) return { ok: false, error: "Encara no es pot desar la comissió del grup" };
   await db().query("update bands set agency_pct=$1 where id=$2 and workspace_id=$3", [pct, bandId, workspaceId]);
-  revalidateBand();
+  appChanged();
   return { ok: true };
 }
 

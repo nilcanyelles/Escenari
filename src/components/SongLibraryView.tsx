@@ -4,7 +4,7 @@ import Icon from "@/components/Icon";
 import BandLogo from "@/components/BandLogo";
 import Link from "next/link";
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { useRouter } from "next/navigation";
 import type { Song } from "@/lib/songs";
 import type { Setlist } from "@/lib/material-types";
 import { normalize } from "@/lib/text";
@@ -17,6 +17,7 @@ import PrintScoresModal from "@/components/PrintScoresModal";
 import SetlistEditor from "@/components/SetlistEditor";
 import RowMenu, { type RowMenuItem } from "@/components/RowMenu";
 import { useMedia } from "@/components/usePhone";
+import { paths } from "@/lib/paths";
 
 export type LibraryItem = { song: Song; bandId: string | null; bandName: string; bandColor: string; bandLogo: string; canEdit: boolean };
 export type SetlistItem = { setlist: Setlist; bandId: string | null; bandName: string; bandColor: string; bandLogo: string; canEdit: boolean };
@@ -43,9 +44,8 @@ function WaveformIcon() {
 // filtres (grup i cercador).
 export default function SongLibraryView({ items, setlistItems, bands }: { items: LibraryItem[]; setlistItems: SetlistItem[]; bands: BandOpt[] }) {
   const router = useRouter();
-  const pathname = usePathname();
   // Perquè l'editor de la cançó (Surt) sempre torni exactament aquí.
-  const songHref = (id: string) => `/canco/${id}?back=${encodeURIComponent(pathname)}&backLabel=${encodeURIComponent("Biblioteca de cançons")}`;
+  const songHref = (id: string) => paths.song(id, paths.library, "Biblioteca de cançons");
   const [view, setView] = useState<"songs" | "setlists">("songs");
   const [expandedSetlistId, setExpandedSetlistId] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -158,8 +158,8 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
     setSelected((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   }
   function openSelection() {
-    if (selectedItems.length === 1) openStage(`/escenari-mode/song/${selectedItems[0].song.id}`, selectedItems[0].song.id);
-    else openStage(`/escenari-mode/multi?ids=${selectedItems.map((x) => x.song.id).join(",")}`, selectedItems[0].song.id);
+    if (selectedItems.length === 1) openStage(paths.stageSong(selectedItems[0].song.id), selectedItems[0].song.id);
+    else openStage(paths.stageSongs(selectedItems.map((x) => x.song.id)), selectedItems[0].song.id);
   }
   function songMenu(it: LibraryItem): RowMenuItem[] {
     return it.canEdit ? [
@@ -205,7 +205,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
         </div>
         {view === "songs" && (
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <Link href="/practica" className="lib-print-round" aria-label="La meva pràctica" title="La meva pràctica" data-help="biblioteca-practica"><Icon name="metronome" size={16} /></Link>
+            <Link href={paths.practice} className="lib-print-round" aria-label="La meva pràctica" title="La meva pràctica" data-help="biblioteca-practica"><Icon name="metronome" size={16} /></Link>
             <button
               type="button" className="lib-print-round" disabled={list.length === 0 && selectedItems.length === 0} data-help="biblioteca-imprimeix"
               title={selectedItems.length > 0 ? "Imprimeix les cançons sel·leccionades" : "Imprimeix les cançons que es veuen ara a la llista"}
@@ -286,7 +286,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
             return (
               <div
                 key={s.id} data-stage={s.id} className={"sp-row clickable" + (isSelected ? " lib-row-selected" : "")}
-                onClick={() => (touch && !choosing ? openStage(`/escenari-mode/song/${s.id}`, s.id) : toggle(s.id))}
+                onClick={() => (touch && !choosing ? openStage(paths.stageSong(s.id), s.id) : toggle(s.id))}
               >
                 <span className="sp-idx">
                   <span className={"lib-select-check" + (isSelected ? " on" : "")}>{isSelected ? "✓" : choosing ? "" : i + 1}</span>
@@ -359,7 +359,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
                   <button
                     type="button" className="sp-play"
                     title={isSelected && selectedItems.length > 1 ? "Obre el mode escenari de la sel·lecció" : "Obre el mode escenari"}
-                    onClick={() => (isSelected && selectedItems.length > 1 ? openSelection() : openStage(`/escenari-mode/song/${s.id}`, s.id))}
+                    onClick={() => (isSelected && selectedItems.length > 1 ? openSelection() : openStage(paths.stageSong(s.id), s.id))}
                   >
                     <Icon name="play" />
                   </button>
@@ -403,7 +403,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
             const expanded = expandedSetlistId === sl.id;
             return (
               <Fragment key={sl.id}>
-                <div data-stage={sl.id} className="sp-row clickable" onClick={() => openStage(`/escenari-mode/${sl.id}`, sl.id)}>
+                <div data-stage={sl.id} className="sp-row clickable" onClick={() => openStage(paths.stage(sl.id), sl.id)}>
                   <span className="sp-idx"><span className="sp-num">{i + 1}</span></span>
                   {sl.coverUrl || bandLogo ? (
                     <BandLogo className="sp-cover sp-cover-img" cover={sl.coverUrl} src={bandLogo} alt="" loading="lazy" />

@@ -16,6 +16,7 @@ import type { Band } from "@/lib/types";
 import { songDurationSecs, formatTotalDuration, type Setlist, type Song } from "@/lib/material-types";
 import type { Song as LibrarySong } from "@/lib/songs";
 import { deleteSetlistAction, saveSetlistAction, uploadSetlistCoverAction } from "@/app/(app)/grup/material-actions";
+import { paths, placeIn } from "@/lib/paths";
 
 type EditorBand = Pick<Band, "id" | "name" | "color1" | "logo">;
 type Saved = "saved" | "saving" | "error" | "";
@@ -129,9 +130,9 @@ export default function SetlistEditor({ band, setlist, librarySongs = [], onClos
     const id = await flush();
     if (!id || pending.current) return say("No s'ha pogut desar. Torna-ho a provar.");
     if (onStage && !(await onStage(id).then(() => true, () => false))) return say("No s'ha pogut desar. Torna-ho a provar.");
-    const here = window.location, from = here.pathname.endsWith("/grup") ? here.pathname + "?tab=cancons" : here.pathname + here.search;
-    const n = i < 0 ? "" : `&song=${songs.slice(0, i).filter((s) => s.title.trim()).length}`;
-    router.push(markStage(`/escenari-mode/${id}?back=${encodeURIComponent(from)}${n}`, id, { fresh: true }));
+    const here = window.location, from = placeIn(here.pathname) ? paths.home("cancons") : here.pathname + here.search;
+    const song = i < 0 ? "" : String(songs.slice(0, i).filter((s) => s.title.trim()).length);
+    router.push(markStage(paths.stage(id, { back: from, song }), id, { fresh: true }));
   }
 
   async function changeCover(e: React.ChangeEvent<HTMLInputElement>) {

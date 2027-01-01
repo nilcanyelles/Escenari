@@ -8,6 +8,7 @@ import { emptyContract, defaultContractClauses, type ContractClient } from "@/li
 import { today } from "@/lib/format";
 import ContractDoc from "@/components/ContractDoc";
 import { saveContractAction, ensureContractTokenAction, sendContractEmailAction } from "@/app/(app)/concerts/contract-actions";
+import { paths } from "@/lib/paths";
 
 // Contracte del concert dins la pestanya de facturació: text editable (amb
 // les dades del concert ja posades), vista prèvia/PDF i enviament per
@@ -22,7 +23,7 @@ export default function ContractPanel({ concert, companyInfo, client, emailReady
   const [data, setData] = useState<ContractData>(() => concert.contract || emptyContract(concert, companyInfo));
   const [saving, setSaving] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
-  const [url, setUrl] = useState<string>(concert.contractToken && typeof window !== "undefined" ? `${window.location.origin}/ct/${concert.contractToken}` : "");
+  const [url, setUrl] = useState<string>(concert.contractToken && typeof window !== "undefined" ? window.location.origin + paths.links.contract(concert.contractToken) : "");
   const [copied, setCopied] = useState(false);
   const [email, setEmail] = useState("");
   const [emailStatus, setEmailStatus] = useState<string | null>(null);

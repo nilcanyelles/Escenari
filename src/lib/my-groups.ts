@@ -6,6 +6,8 @@ import { SOON } from "./soon";
 import { isConcertOver } from "./format";
 import { kindOfEvent } from "./event-screen";
 import type { IconName } from "@/components/Icon";
+import { isIn, paths, placeIn, type GroupPlace } from "./paths";
+import { PLACE_NAME } from "./titles";
 
 // Tots els grups d'un compte, tant si els gestiona (són de la seva agència) com
 // si hi toca o en és crew, i les pestanyes que hi té a cadascun. Lògica pura:
@@ -33,8 +35,6 @@ export function sumComing(groups: MyGroup[]): Record<string, number> {
   for (const g of groups) for (const [k, n] of Object.entries(g.coming || {})) out[k] = (out[k] || 0) + n;
   return out;
 }
-
-export const baseOf = (area: GroupArea) => (area === "manager" ? "" : "/artista");
 
 // El que hi fa una persona, o null si no en forma part. A qui porta l'agència se'l
 // posa sol a la crew de tots els grups com a mànager (ensureManagerCrew): això no
@@ -69,43 +69,41 @@ export function entryGroup(groups: MyGroup[], cookie: string, last: string): MyG
 
 export type MainTab = "inici" | "esdeveniments" | "cancons" | "equip" | "recursos" | "estadistiques";
 export type TabLink = { key: MainTab; label: string; icon: IconName; href: string; soon?: boolean };
-/** Les parts de «Documents» (?tab=…): totes juntes, els riders, els cotxes i els contactes. */
-export type ResourceTab = "recursos" | "documents" | "cotxes" | "contactes";
-const RESOURCE_TABS = ["recursos", "documents", "cotxes", "contactes"];
+/** De quina pestanya penja cada pantalla del grup: les que no hi són, d'Inici. */
+const TAB_OF: Partial<Record<GroupPlace, MainTab>> = { cancons: "cancons", equip: "equip", recursos: "recursos", documents: "recursos", cotxes: "recursos", contactes: "recursos" };
 /** Les seccions del grup que van dins de cada pestanya. */
 export const TAB_SECTIONS: Partial<Record<MainTab, GroupTab[]>> = { cancons: ["cancons"], equip: ["equip"], recursos: ["documents", "contactes"] };
 
 const section = (group: MyGroup, tab: MainTab) => TAB_SECTIONS[tab]?.find((s) => group.sections.includes(s));
 
 /** Les pestanyes d'un grup, o les de «Tots els grups» (null). Les que no pot veure no hi surten. */
-export function mainTabs(group: MyGroup | null, all: GroupArea): TabLink[] {
-  const base = baseOf(group ? group.area : all), out: TabLink[] = [];
-  if (group) out.push({ key: "inici", label: "Inici", icon: "home", href: base + "/grup" });
-  out.push({ key: "esdeveniments", label: "Esdeveniments", icon: "calendar", href: base + "/concerts" });
-  if (group) for (const [key, label, icon] of [["cancons", "Cançons", "music"], ["equip", "Equip", "users"], ["recursos", "Documents", "file"]] as [MainTab, string, IconName][]) {
-    const s = section(group, key);
-    if (s || key === "recursos") out.push({ key, label, icon, href: `${base}/grup?tab=${key === "recursos" ? key : s}` }); // Documents, el drive, el veu tothom
+export function mainTabs(group: MyGroup | null): TabLink[] {
+  const out: TabLink[] = [], place = (key: "inici" | "cancons" | "equip" | "recursos", icon: IconName) => out.push({ key, label: PLACE_NAME[key], icon, href: paths.home(key) });
+  if (group) place("inici", "home");
+  out.push({ key: "esdeveniments", label: "Esdeveniments", icon: "calendar", href: paths.events });
+  if (group) {
+    if (section(group, "cancons")) place("cancons", "music");
+    if (section(group, "equip")) place("equip", "users");
+    place("recursos", "file"); // Documents, el drive, el veu tothom
   }
-  out.push({ key: "estadistiques", label: "Estadístiques", icon: "pie", href: base + "/estadistiques", soon: SOON.stats });
+  out.push({ key: "estadistiques", label: "Estadístiques", icon: "pie", href: paths.stats, soon: SOON.stats });
   return out;
 }
 
 /** La pestanya on s'és, o null en una pantalla personal (perfil, biblioteca, agència…). */
-export function tabAt(path: string, tab: string | null): MainTab | null {
-  const p = path.replace(/^\/artista(?=\/|$)/, ""), at = (href: string) => p === href || p.startsWith(href + "/");
-  if (at("/concerts") || at("/rutes")) return "esdeveniments";
-  if (at("/estadistiques")) return "estadistiques";
-  if (p === "/grup" && RESOURCE_TABS.includes(tab || "")) return "recursos";
-  if (p === "/grup") return (Object.keys(TAB_SECTIONS) as MainTab[]).find((k) => TAB_SECTIONS[k]!.includes(tab as GroupTab)) || "inici";
-  return at("/grup") ? "inici" : null;
+export function tabAt(path: string): MainTab | null {
+  const at = (root: string) => isIn(path, root), place = placeIn(path);
+  if (at(paths.events) || at(paths.trips)) return "esdeveniments";
+  if (at(paths.stats)) return "estadistiques";
+  if (place) return TAB_OF[place] || "inici";
+  return at(paths.socials) ? "inici" : at(paths.subs) ? "equip" : at(paths.contacts()) ? "recursos" : null;
 }
 
 /** La pestanya de la qual s'és a la portada (no en una pantalla de dins). */
-export const rootTab = (tabs: TabLink[], path: string, tab: string | null): TabLink | undefined =>
-  tabs.find((t) => !t.soon && t.href === path + (tab ? "?tab=" + tab : ""));
+export const rootTab = (tabs: TabLink[], path: string): TabLink | undefined => tabs.find((t) => !t.soon && t.href === path);
 
 /** On es va en canviar de grup: a la mateixa pestanya, si hi és; si no, a la primera. */
-export function hrefIn(group: MyGroup | null, all: GroupArea, tab: MainTab | null): string {
-  const tabs = mainTabs(group, all);
+export function hrefIn(group: MyGroup | null, tab: MainTab | null): string {
+  const tabs = mainTabs(group);
   return (tabs.find((t) => t.key === tab && !t.soon) || tabs[0]).href;
 }

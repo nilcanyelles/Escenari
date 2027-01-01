@@ -3,7 +3,7 @@
 // que en depenen (RouteSheetPreviewDoc, que es fa servir des de molts
 // llocs de l'app) no hagin d'anar-la a buscar amb una consulta pròpia,
 // també en una cookie llegible pel navegador — es posa a l'instant de
-// desar-la des de /artista/perfil (vegeu standalone-actions.ts).
+// desar-la des del perfil (vegeu p/own-actions.ts).
 export type NavApp = "google" | "waze" | "apple";
 export const NAV_APP_COOKIE = "escenari_nav_app";
 export const NAV_APP_OPTIONS: { value: NavApp; label: string }[] = [

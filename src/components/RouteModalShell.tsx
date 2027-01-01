@@ -6,7 +6,7 @@ import { takeCancelledEvent } from "@/lib/event-preview";
 import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
 import { canLeave } from "@/lib/leave-guard";
 
-// Embolcall per a una ruta interceptada (/concerts/[id], o el seu formulari,
+// Embolcall per a una ruta interceptada (/esdeveniments/[id], o el seu formulari,
 // obert des d'una altra pantalla de l'app): surt per sobre de la que hi havia,
 // a tota la pantalla. Tancar-la (Esc, o el seu propi «Torna») és tirar enrere: la
 // de sota queda tal com estava, sense recarregar-la. at: l'adreça de la finestra.

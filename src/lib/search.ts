@@ -6,6 +6,7 @@ import { permsByBand } from "./band-access";
 import { bareEvent } from "./event-kind";
 import { shownSql } from "./hidden-events";
 import { capitalize, formatDate, formatDateWeekdayAbbr } from "./format";
+import { paths } from "./paths";
 
 // La cerca general de la capçalera (Ctrl+K, /api/cerca): una sola consulta de
 // només lectura quan algú escriu, i només el que aquell usuari pot veure a
@@ -56,7 +57,7 @@ export async function currentSearchWho(): Promise<SearchWho | null> {
   // Els permisos del músic a cada grup, els mateixos que decideixen quines
   // pestanyes hi veu: "Veure tots els esdeveniments", "Cançons" i "Contactes".
   const groups = Object.entries(await permsByBand(profile.clerkUserId)).map(([id, g]) => ({ id, ...g }));
-  // Els contactes, com /artista/contactes: els de l'agència del grup on té el
+  // Els contactes, com a la pantalla de tots els contactes: els de l'agència del grup on té el
   // permís (mai els d'una altra on també toqui); si també és gestor, els seus.
   return {
     view: "artist",
@@ -243,7 +244,7 @@ export async function searchAll(q: string, who: SearchWho): Promise<Found[]> {
     : await db().query(ARTIST_SQL, [words, FOLD_FROM, FOLD_TO, who.clerkUserId, who.seeAllBandIds, who.contactsWorkspaceId, who.songsBandIds, who.editsBandIds]);
   return (rows as Row[])
     .sort((x, y) => ORDER.indexOf(x.kind) - ORDER.indexOf(y.kind) || Number(x.n) - Number(y.n))
-    .map((r) => toFound(r, who.view));
+    .map((r) => toFound(r));
 }
 
 // ── Com es mostra cada cosa ───────────────────────────────────────────────
@@ -257,9 +258,7 @@ const INVOICE_STATUS: Record<string, { text: string; tone: "ok" | "bad" | "plain
   "vençuda": { text: "Vençuda", tone: "bad" },
 };
 
-function toFound(r: Row, view: SearchWho["view"]): Found {
-  const mgr = view === "manager";
-  const base = mgr ? "" : "/artista";
+function toFound(r: Row): Found {
   const id = r.id;
   switch (r.kind) {
     case "bolo": {
@@ -279,7 +278,7 @@ function toFound(r: Row, view: SearchWho["view"]): Found {
           r.band_name,
           join([venue, town].filter((p) => p !== title), ", "),
         ]),
-        href: `${base}/concerts/${encodeURIComponent(id)}`,
+        href: paths.event(id),
         status: r.state ? { text: capitalize(r.state), tone: EVENT_STATUS[r.state] || "plain" } : undefined,
       };
     }
@@ -290,20 +289,20 @@ function toFound(r: Row, view: SearchWho["view"]): Found {
         id,
         title: r.title || "",
         detail: join([r.b, count ? `${count} ${count === 1 ? "músic" : "músics"}` : ""]),
-        href: `${base}/grup`,
+        href: paths.home(),
         bandId: id,
       };
     }
     case "persona":
       // El cercador n'obre la fitxa a sobre de la pantalla on ets, des d'aquest grup.
-      return { kind: "persona", id, title: r.title || "", detail: join([r.sub, r.band_name]), href: `${base}/grup?tab=equip`, bandId: r.band_id || undefined };
+      return { kind: "persona", id, title: r.title || "", detail: join([r.sub, r.band_name]), href: paths.home("equip"), bandId: r.band_id || undefined };
     case "contacte":
       return {
         kind: "contacte",
         id,
         title: r.title || "",
         detail: join([r.sub, r.a, r.b]),
-        href: `${base}/contactes?contacte=${encodeURIComponent(id)}`,
+        href: paths.contacts(id),
       };
     case "canco":
       return {
@@ -311,7 +310,7 @@ function toFound(r: Row, view: SearchWho["view"]): Found {
         id,
         title: r.title || "",
         detail: join([r.sub, r.band_id ? r.band_name : "Les meves cançons"]),
-        href: `/canco/${encodeURIComponent(id)}`,
+        href: paths.song(id),
         bandId: r.band_id || undefined,
       };
     case "factura":
@@ -320,7 +319,7 @@ function toFound(r: Row, view: SearchWho["view"]): Found {
         id,
         title: `Factura ${id}`,
         detail: join([r.sub, r.band_name, r.day ? formatDate(r.day) : ""]),
-        href: `/facturacio?factura=${encodeURIComponent(id)}`,
+        href: paths.invoices(id),
         status: r.state ? INVOICE_STATUS[r.state] : undefined,
       };
   }

@@ -7,6 +7,7 @@ import { entryGroup, hrefIn } from "@/lib/my-groups";
 import { allArea, getMyGroups } from "@/lib/my-groups-data";
 import { OPENED, splashHtml } from "@/lib/splash";
 import { BAND_COOKIE, BAND_YEAR, LAST_BAND_COOKIE } from "@/lib/band-cookie";
+import { paths } from "@/lib/paths";
 
 export const dynamic = "force-dynamic";
 
@@ -21,11 +22,11 @@ export async function GET(req: NextRequest) {
   to.delete(OPENED);
   const query = to.size ? "?" + to : "";
   const profile = await getProfile();
-  if (!profile) redirect("/onboarding");
-  if (!profile.username) redirect("/escull-usuari");
+  if (!profile) redirect(paths.onboarding());
+  if (!profile.username) redirect(paths.username);
   const store = await cookies(), all = allArea(profile);
   const group = entryGroup(await getMyGroups(profile), await getSelectedBandId(), store.get(LAST_BAND_COOKIE)?.value || "");
-  if (!group) redirect((all === "manager" ? "/agencia" : "/els-meus-grups") + query);
+  if (!group) redirect((all === "manager" ? paths.agency() : paths.joinGroup()) + query);
   store.set(BAND_COOKIE, group.id, { path: "/", maxAge: BAND_YEAR, sameSite: "lax" });
-  redirect(hrefIn(group, all, "inici") + query);
+  redirect(hrefIn(group, "inici") + query);
 }

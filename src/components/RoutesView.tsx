@@ -20,6 +20,7 @@ import {
   compareConcerts, concertShortName, concertsOfTrips, findConcert, LEVEL_LABELS, levelFor, realDate, routeName, splitIntoRoutes,
   type BandTrips, type Tour, type Trip, type TripInput, type TripPlace, type TripRoute,
 } from "@/lib/trips";
+import { paths } from "@/lib/paths";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -161,9 +162,8 @@ type Pending = { kind: "ruta" | "gira"; id: string; name: string; trips: number 
 // Pàgina "Rutes i gires": gires (amb les seves rutes), rutes soltes i viatges
 // solts de cada grup. La mateixa per al gestor i per als músics; el servidor
 // ja ha filtrat què pot veure cadascú.
-export default function RoutesView({ bands, today, base = "", outside = [], navApp }: {
-  bands: BandTrips[]; today: string; base?: string; navApp?: string;
-  outside?: string[]; // els grups que s'obren amb les pantalles de músic
+export default function RoutesView({ bands, today, navApp }: {
+  bands: BandTrips[]; today: string; navApp?: string;
 }) {
   const router = useRouter();
   const [creating, setCreating] = useState(false);
@@ -198,8 +198,8 @@ export default function RoutesView({ bands, today, base = "", outside = [], navA
     const gigs = concertsOfTrips(trips, data.concerts);
     return gigs.length > 0 && (
       <div className="route-stops">
-        {gigs.map((c) => <Link key={c.id} href={`${outside.includes(data.bandId) ? "/artista" : base}/concerts/${c.id}`} className="route-stop"
-          onClick={previewOnClick(`${outside.includes(data.bandId) ? "/artista" : base}/concerts/${c.id}`, { ...c, bandName: data.bandName, festaEntitat: c.title })}><span className="t-dim">{formatDateShort(c.date)}</span> {concertShortName(c)}</Link>)}
+        {gigs.map((c) => <Link key={c.id} href={paths.event(c.id)} className="route-stop"
+          onClick={previewOnClick(paths.event(c.id), { ...c, bandName: data.bandName, festaEntitat: c.title })}><span className="t-dim">{formatDateShort(c.date)}</span> {concertShortName(c)}</Link>)}
       </div>
     );
   }
@@ -293,7 +293,7 @@ export default function RoutesView({ bands, today, base = "", outside = [], navA
     <div className="glow routes-view">
       <div className="glow-blooms" aria-hidden="true"></div>
       <div className="routes-top">
-        <BackLink href={`${base}/concerts`} className="icon-only"><span className="sr-only">Torna a Esdeveniments</span></BackLink>
+        <BackLink href={paths.events} className="icon-only"><span className="sr-only">Torna a Esdeveniments</span></BackLink>
         <h1 className="routes-title">Rutes i gires</h1>
         <span className="spacer"></span>
         {anyPast && <button type="button" className={"btn-outline" + (showPast ? " active" : "")} onClick={() => setShowPast((v) => !v)}>{showPast ? "Amaga les passades" : "Mostra les passades"}</button>}

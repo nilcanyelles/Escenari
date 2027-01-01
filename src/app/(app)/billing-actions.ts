@@ -1,11 +1,12 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { revalidatePath } from "next/cache";
+import { appChanged } from "@/lib/fresh";
 import { requireManagerAction } from "@/lib/current-user";
 import { appBaseUrl } from "@/lib/social-oauth";
 import { getStripe, stripeConfigured, priceIdFor, founderPriceId, type Interval } from "@/lib/stripe";
 import { PLANS, type PlanKey } from "@/lib/plans";
+import { paths } from "@/lib/paths";
 
 // Pagaments: Checkout de Stripe per contractar un pla, portal del client per
 // gestionar-lo. Només qui mana a l'agència.
@@ -41,8 +42,8 @@ export async function createCheckoutSessionAction(plan: PlanKey, interval: Inter
     client_reference_id: p.workspaceId,
     subscription_data: { metadata: { workspaceId: p.workspaceId, plan } },
     allow_promotion_codes: true,
-    success_url: `${appBaseUrl()}/agencia?billing=ok&session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${appBaseUrl()}/agencia?billing=cancel`,
+    success_url: `${appBaseUrl()}${paths.agency()}?billing=ok&session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${appBaseUrl()}${paths.agency()}?billing=cancel`,
     locale: "es",
   });
   return { url: session.url || undefined };
@@ -62,8 +63,8 @@ export async function createFounderCheckoutAction(): Promise<{ url?: string; err
     client_reference_id: p.workspaceId,
     metadata: { workspaceId: p.workspaceId, founder: "1" },
     allow_promotion_codes: true,
-    success_url: `${appBaseUrl()}/agencia?billing=ok&session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${appBaseUrl()}/agencia?billing=cancel`,
+    success_url: `${appBaseUrl()}${paths.agency()}?billing=ok&session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${appBaseUrl()}${paths.agency()}?billing=cancel`,
     locale: "es",
   });
   return { url: session.url || undefined };
@@ -76,8 +77,8 @@ export async function createPortalSessionAction(): Promise<{ url?: string; error
   if (!ws?.stripe_customer_id) return { error: "Encara no hi ha cap subscripció." };
   const session = await getStripe().billingPortal.sessions.create({
     customer: ws.stripe_customer_id,
-    return_url: `${appBaseUrl()}/agencia`,
+    return_url: appBaseUrl() + paths.agency(),
   });
-  revalidatePath("/agencia");
+  appChanged();
   return { url: session.url };
 }

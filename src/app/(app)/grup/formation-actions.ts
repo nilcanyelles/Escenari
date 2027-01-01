@@ -1,16 +1,10 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { revalidatePath } from "next/cache";
+import { appChanged } from "@/lib/fresh";
 import { requireBandAccess, requireConcertAccess } from "@/lib/band-access";
 import { applyCallup, type CallupState } from "@/lib/callup";
 import { gigFormationId, gigOf, type FormationDraft } from "@/lib/formations";
-
-function revalidateFormations() {
-  revalidatePath("/grup");
-  revalidatePath("/concerts");
-  revalidatePath("/artista");
-}
 
 // «gig»: només per a aquell bolo. Si encara no n'és, se'n fa una còpia i la del grup
 // es queda com estava; la que ja era d'un bolo ho continua sent.
@@ -30,7 +24,7 @@ export async function saveFormationAction({ gig = "", ...input }: FormationDraft
      where formations.band_id = excluded.band_id`,
     [id, workspaceId, input.bandId, (input.name || "Formació").trim(), input.preferred, JSON.stringify(input.slots || [])]
   );
-  revalidateFormations();
+  appChanged();
   return { id };
 }
 
@@ -54,7 +48,7 @@ export async function saveGigFormationAction(concertId: string, f: FormationDraf
          and coalesce(formation_assignments, '{}'::jsonb) = $7::jsonb and coalesce(convocatoria_excluded, '{}'::jsonb) = $8::jsonb`,
       [next.formationId, JSON.stringify(next.assignments), JSON.stringify(next.excluded), concertId, workspaceId, now.formationId, JSON.stringify(now.assignments), JSON.stringify(now.excluded)]
     );
-    if (saved.rowCount) { revalidateFormations(); revalidatePath("/calendari"); revalidatePath("/inici"); return { id, callup: next }; }
+    if (saved.rowCount) { appChanged(); return { id, callup: next }; }
   }
   return { id, error: "La formació s'ha desat, però la convocatòria s'està canviant ara mateix. Torna-la a triar." };
 }
@@ -62,5 +56,5 @@ export async function saveGigFormationAction(concertId: string, f: FormationDraf
 export async function deleteFormationAction(bandId: string, formationId: string) {
   await requireBandAccess(bandId, "members");
   await db().query("delete from formations where id=$1 and band_id=$2", [formationId, bandId]);
-  revalidateFormations();
+  appChanged();
 }

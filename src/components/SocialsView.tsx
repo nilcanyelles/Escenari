@@ -13,6 +13,7 @@ import { InstagramIcon, YoutubeIcon, TiktokIcon, SpotifyIcon } from "@/component
 import PlanLock from "@/components/PlanLock";
 import type { BillingInfo } from "@/lib/plans";
 import NumberField from "@/components/NumberField";
+import { paths } from "@/lib/paths";
 
 // Pàgina de xarxes socials del grup: per a cada plataforma, l'enllaç, si
 // se'n fa seguiment i les xifres (llegides soles de la pàgina pública de
@@ -200,7 +201,7 @@ export default function SocialsView({ band, snapshots: initialSnapshots, today, 
   return (
     <div className="sx">
       <div className="sx-top">
-        <BackLink href="/grup">{band.name}</BackLink>
+        <BackLink href={paths.home()}>{band.name}</BackLink>
         <h1 className="sx-title">Xarxes socials</h1>
         <div className="spacer"></div>
         <span className="t-dim" style={{ fontSize: 12 }}>

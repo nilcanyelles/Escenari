@@ -6,12 +6,14 @@ import { actAs, freshDb, load } from "./support/app.mjs";
 
 const { getArtistBandsFull, getArtistConcertsFull } = await load("lib/artist-data.ts");
 const { default: EventPage } = await load("components/event/EventPage.tsx");
-const { default: ArtistForm } = await load("app/(artist)/artista/concerts/[id]/ArtistConcertDetailContent.tsx");
+const { default: MemberForm } = await load("components/event/MemberEventForm.tsx");
 const { infoCompletion } = await load("components/ConcertDetailView.tsx");
 const { createRouteSheetContactAction } = await load("app/(app)/contactes/actions.ts");
-const { default: LlistaPage } = await load("app/(artist)/artista/concerts/page.tsx");
-const { default: GrupPage } = await load("app/(artist)/artista/grup/page.tsx");
-const { default: ContactesPage } = await load("app/(artist)/artista/contactes/page.tsx");
+const { default: LlistaPage } = await load("app/(app)/esdeveniments/page.tsx");
+const { default: GrupPage } = await load("app/(app)/(grup)/MemberGroup.tsx");
+const { default: ContactesAll } = await load("app/(app)/documents/contactes/tots/page.tsx");
+// Una pàgina que tria la versió de gestor o de músic: el que torna la que toca.
+const chosen = async (page) => { const view = await page; return view.type(view.props); }, ContactesPage = () => chosen(ContactesAll());
 const { eventLine, eventFor } = await load("lib/mcp/access.ts");
 const { getProfile } = await load("lib/current-user.ts");
 const finance = await load("app/(app)/estadistiques/finance-actions.ts");
@@ -58,9 +60,9 @@ beforeEach(async () => {
 const sent = (el) => JSON.stringify(el, (k, v) => (typeof v === "function" ? undefined : v));
 async function page(who, run) { actAs(who); return sent(await run()); }
 const PAGES = {
-  "la llista": () => LlistaPage({ searchParams: Promise.resolve({}) }),
-  "el grup": () => GrupPage({ searchParams: Promise.resolve({}) }),
-  "la fitxa": () => EventPage({ id: "c", base: "/artista" }),
+  "la llista": () => chosen(LlistaPage({ searchParams: Promise.resolve({}) })),
+  "el grup": () => GrupPage({ bandId: "g" }),
+  "la fitxa": () => EventPage({ id: "c" }),
 };
 
 test("sense «Dades econòmiques», a cap pàgina no hi arriba res més que la part pròpia", async () => {
@@ -90,7 +92,7 @@ test("qui edita sense ser admin obre el formulari, i no hi arriba cap diner, ni 
   for (const more of [{}, { finances: true }]) {
     await db.query("update bands set members = (select jsonb_agg(case when m->>'name' = 'Prova edita' then jsonb_set(m, '{perms}', (m->'perms') || $1::jsonb) else m end) from jsonb_array_elements(members) m) where id='g'", [JSON.stringify(more)]);
     actAs("edita");
-    const el = await ArtistForm({ id: "c" }), got = sent(el);
+    const el = await MemberForm({ id: "c" }), got = sent(el);
     assert.ok(got.includes("Vilaprova"), "hi ha el bolo");
     for (const [what, n] of Object.entries({ caixet: CAIXET, predeterminat: PREDETERMINAT, agència: AGENCIA, despesa: DESPESA, ...COBRA })) assert.ok(!got.includes(String(n)), "hi arriba: " + what);
     for (const no of ["secret-contracte", "Benzina inventada", "Promotor de prova", "agencyPct"]) assert.ok(!got.includes(no), no);

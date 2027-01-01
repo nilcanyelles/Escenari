@@ -15,30 +15,28 @@ import { logoBounds, logoPlate, logoRatio, type LogoPlate } from "@/lib/logo";
 import { bandColor, bandPhotoDataUri, instrumentsFor, splitInstruments } from "@/lib/tags";
 import { FOLLOWERS_KEY, PLATFORM_META, SOCIAL_PLATFORMS, formatCompact, formatHeroNumber, formatNumber, isTracked } from "@/lib/social-history";
 import { normalize } from "@/lib/text";
-import type { GroupTab } from "@/lib/perms";
-import type { ResourceTab } from "@/lib/my-groups";
+import type { GroupPlace } from "@/lib/paths";
+import { PLACE_NAME } from "@/lib/titles";
 import type { Band, SocialPlatform, SocialStats } from "@/lib/types";
 
 // La primera pantalla de la pestanya Grup: la capçalera de cartell (portada de
 // banda a banda i el logo gran al mig), una fitxa per secció i les xarxes.
 
-/** Les pantalles de la configuració (GroupSettings); els permisos també en són una. */
-export type SettingsTab = "config" | "dades" | "valors" | "diners";
-/** El que es pot obrir dins del grup: les seccions i les parts de «Documents». */
-export type HomeTab = GroupTab | ResourceTab | SettingsTab;
+/** El que es pot obrir dins del grup: les pestanyes i les pantalles de dins de «Documents» i de la configuració. */
+export type HomeTab = GroupPlace;
 export const GROUP_TABS: Record<HomeTab, { label: string; icon: IconName; hue: number }> = {
-  inici: { label: "Inici", icon: "home", hue: 330 },
-  equip: { label: "Equip", icon: "users", hue: 290 },
-  cancons: { label: "Cançons", icon: "music", hue: 155 },
-  recursos: { label: "Documents", icon: "file", hue: 75 },
-  documents: { label: "Riders", icon: "file", hue: 75 },
-  cotxes: { label: "Vehicles", icon: "van", hue: 155 },
-  contactes: { label: "Contactes", icon: "phone", hue: 230 },
-  config: { label: "Configuració del grup", icon: "settings", hue: 290 },
-  dades: { label: "Dades del grup", icon: "image", hue: 330 },
-  permisos: { label: "Membres i permisos", icon: "lock", hue: 290 },
-  valors: { label: "Valors per defecte", icon: "file", hue: 230 },
-  diners: { label: "Caixet i comissió", icon: "euro", hue: 155 },
+  inici: { label: PLACE_NAME.inici, icon: "home", hue: 330 },
+  equip: { label: PLACE_NAME.equip, icon: "users", hue: 290 },
+  cancons: { label: PLACE_NAME.cancons, icon: "music", hue: 155 },
+  recursos: { label: PLACE_NAME.recursos, icon: "file", hue: 75 },
+  documents: { label: PLACE_NAME.documents, icon: "file", hue: 75 },
+  cotxes: { label: PLACE_NAME.cotxes, icon: "van", hue: 155 },
+  contactes: { label: PLACE_NAME.contactes, icon: "phone", hue: 230 },
+  config: { label: PLACE_NAME.config, icon: "settings", hue: 290 },
+  dades: { label: PLACE_NAME.dades, icon: "image", hue: 330 },
+  permisos: { label: PLACE_NAME.permisos, icon: "lock", hue: 290 },
+  valors: { label: PLACE_NAME.valors, icon: "file", hue: 230 },
+  diners: { label: PLACE_NAME.diners, icon: "euro", hue: 155 },
 };
 /** La marca de l'ajuda «?» (src/lib/help-tasks.ts) de cada secció: a la seva targeta d'Inici i a la barra. */
 export const helpMark: Record<HomeTab, string> = { config: "grup-config", dades: "grup-config-dades", valors: "grup-config-valors", diners: "grup-config-diners", recursos: "grup-tab-recursos", cotxes: "grup-tab-cotxes", inici: "grup-tab-inici", equip: "grup-tab-equip", cancons: "grup-tab-cancons", documents: "grup-tab-documents", contactes: "grup-tab-contactes", permisos: "grup-tab-permisos" };

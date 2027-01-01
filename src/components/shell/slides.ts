@@ -2,6 +2,7 @@ import { leaveHeld } from "@/lib/leave-guard";
 import { calm, listenSwipes, OVER, wide } from "@/components/shell/swipe";
 import { Pager, type Seen } from "@/lib/pager";
 import type { MainTab } from "@/lib/my-groups";
+import { sameScreen } from "@/lib/paths";
 
 // Lliscar entre les pestanyes de l'app, amb el dit, amb dos dits al trackpad o tocant el menú.
 //
@@ -113,7 +114,7 @@ export class TabSlides {
   wants(): MainTab | null {
     const tabs = this.env.tabs(), at = tabs.findIndex((t) => t.key === this.env.here());
     if (at < 0 || this.busy) return null;
-    return [tabs[at + 1], tabs[at - 1]].find((t) => t && t.key !== "inici" && !this.snaps.has(t.key) && new URL(t.href, location.href).pathname === location.pathname)?.key ?? null;
+    return [tabs[at + 1], tabs[at - 1]].find((t) => t && t.key !== "inici" && !this.snaps.has(t.key) && sameScreen(new URL(t.href, location.href).pathname, location.pathname))?.key ?? null;
   }
   /** Una pestanya del grup que ja té les dades però encara no s'ha obert (GroupHomeView). */
   peek(key: MainTab, node: HTMLElement) {
@@ -202,7 +203,7 @@ export class TabSlides {
       if (url.pathname + url.search !== location.pathname + location.search) window.history.pushState(null, "", to.href);
       else this.env.push(to.href);
       this.arrived();
-    } else if (url.pathname === location.pathname) {
+    } else if (sameScreen(url.pathname, location.pathname)) {
       // Dins del grup ja hi és tot carregat. Es comença a dalt, i en arribar es torna on s'era.
       window.history.pushState(null, "", to.href);
       window.scrollTo(0, 0);

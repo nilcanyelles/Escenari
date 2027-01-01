@@ -7,6 +7,7 @@ import { deleteBlobs, spaceProblem, uploadFileBlob, uploadPass, uploadedSize } f
 import { db } from "@/lib/db";
 import { ALL_BYTES } from "@/lib/drive-data";
 import { plainName, renamed, typeOf, uploadProblem } from "@/lib/drive";
+import { appChanged } from "@/lib/fresh";
 
 // «Documents», el drive del grup. Ho veu tothom del grup; pujar-hi i fer carpetes, qui té el permís;
 // canviar o eliminar una cosa, qui l'ha pujada i els admins (el gestor també).
@@ -107,6 +108,7 @@ export async function editDriveFileAction(bandId: string, id: string, next: { na
   if (!row) return no(GONE);
   if (!isAdmin(a) && row.uploaded_by !== a.profile.clerkUserId) return no("Només ho pot canviar qui l'ha pujat o un admin");
   await db().query("update drive_files set name=$3, folder_id=$4 where id=$1 and band_id=$2", [id, bandId, renamed(row.name, String(next.name || "")), await ownFolder(bandId, next.folderId)]);
+  appChanged();
   return { ok: true };
 }
 
@@ -117,6 +119,7 @@ export async function deleteDriveFileAction(bandId: string, id: string): Promise
     "delete from drive_files where id=$1 and band_id=$2 and ready and ($3 or uploaded_by=$4) returning path, thumb_path", [id, bandId, isAdmin(a), a.profile.clerkUserId]);
   if (!rows[0]) return no("Només ho pot eliminar qui l'ha pujat o un admin");
   await deleteBlobs([rows[0].path, rows[0].thumb_path].filter(Boolean));
+  appChanged();
   return { ok: true };
 }
 
@@ -128,7 +131,9 @@ export async function saveDriveFolderAction(bandId: string, id: string | null, r
   if ((await db().query("select 1 from drive_folders where band_id=$1 and lower(name)=lower($2) and id is distinct from $3", [bandId, name, id])).rows[0]) return no("Ja hi ha una carpeta amb aquest nom");
   if (id) {
     const { rowCount } = await db().query("update drive_folders set name=$3 where id=$1 and band_id=$2 and ($4 or created_by=$5)", [id, bandId, name, isAdmin(a), a.profile.clerkUserId]);
-    return rowCount ? { ok: true, id } : no("Només la pot canviar qui l'ha fet o un admin");
+    if (!rowCount) return no("Només la pot canviar qui l'ha fet o un admin");
+    appChanged();
+    return { ok: true, id };
   }
   const fresh = "df" + randomUUID().replace(/-/g, "");
   await db().query("insert into drive_folders (id, band_id, name, created_by) values ($1,$2,$3,$4)", [fresh, bandId, name, a.profile.clerkUserId]);

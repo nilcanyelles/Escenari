@@ -2,7 +2,7 @@
 
 import { randomBytes } from "node:crypto";
 import { db } from "@/lib/db";
-import { revalidatePath } from "next/cache";
+import { appChanged } from "@/lib/fresh";
 import { getProfile } from "@/lib/current-user";
 import { requireConcertAccess } from "@/lib/band-access";
 import { activeLinksForConcert } from "@/lib/billing";
@@ -11,6 +11,7 @@ import { formatDateLong, capitalize } from "@/lib/format";
 import { assemblePublicShareData, type PublicShareFormData } from "@/lib/public-share-data";
 import { ALL_SHARE_SECTIONS, shareSectionsLabel } from "@/lib/share-sections";
 import { recipientOf, sameEmail } from "@/lib/share-recipient";
+import { paths } from "@/lib/paths";
 
 function newToken(): string {
   return randomBytes(18).toString("base64url");
@@ -89,7 +90,7 @@ export async function createDefaultShareLinkAction(concertId: string): Promise<{
     const date = typeof c.date === "string" ? c.date.slice(0, 10) : c.date.toISOString().slice(0, 10);
     await autoCreateShareLinkForConcert({ concertId, workspaceId, date, recipientName: c.contact?.name, recipientEmail: c.contact?.email });
   }
-  revalidatePath(`/concerts/${concertId}`);
+  appChanged();
   return {};
 }
 
@@ -121,7 +122,7 @@ export async function setShareLinkCodeAction(linkId: string, validity: CodeValid
      where id=$3 and workspace_id=$4 returning code_expires_at`,
     [code, String(days), linkId, workspaceId]
   )).rows[0];
-  revalidatePath(`/concerts/${link.concert_id}`);
+  appChanged();
   return { code, codeExpiresAt: row.code_expires_at };
 }
 
@@ -136,7 +137,7 @@ export async function clearShareLinkCodeAction(linkId: string): Promise<void> {
     [linkId, workspaceId]
   )).rows[0];
   if (!link) throw new Error("Enllaç no trobat");
-  revalidatePath(`/concerts/${link.concert_id}`);
+  appChanged();
 }
 
 // Canvia el destinatari d'un enllaç. Si es deixa buit, torna a ser el contacte
@@ -150,7 +151,7 @@ export async function updateShareLinkRecipientAction(linkId: string, name: strin
     [name.trim(), email.trim(), linkId, workspaceId]
   )).rows[0];
   if (!link) throw new Error("Enllaç no trobat");
-  revalidatePath(`/concerts/${link.concert_id}`);
+  appChanged();
 }
 
 // Pública (sense sessió): valida el codi introduït a la pantalla d'avís i,
@@ -182,7 +183,7 @@ export async function revokeShareLinkAction(id: string) {
   if (!pre) throw new Error("Enllaç no trobat");
   const { workspaceId } = await requireConcertAccess(pre.concert_id, "admin");
   await db().query("update share_links set revoked=true where id=$1 and workspace_id=$2", [id, workspaceId]);
-  revalidatePath("/concerts");
+  appChanged();
 }
 
 export async function isEmailConfiguredAction(): Promise<boolean> {
@@ -210,7 +211,7 @@ export async function sendShareLinkEmailAction(id: string, expected: string): Pr
   if (!sameEmail(to.email, expected)) return { ok: false, error: `El destinatari ha canviat: ara és ${to.email}. No s'ha enviat res.` };
 
   const dateStr = typeof row.date === "string" ? row.date.slice(0, 10) : row.date.toISOString().slice(0, 10);
-  const url = `${baseUrl()}/f/${row.id}`;
+  const url = baseUrl() + paths.links.form(row.id);
   const rowSections: string[] = Array.isArray(row.sections) ? row.sections : ALL_SHARE_SECTIONS;
   const scopeLabel = shareSectionsLabel(rowSections) === "Tot" ? "la informació i el full de ruta" : shareSectionsLabel(rowSections);
   const hasCode = !!row.access_code && row.code_expires_at && new Date(row.code_expires_at).getTime() > Date.now();
@@ -238,7 +239,7 @@ export async function sendShareLinkEmailAction(id: string, expected: string): Pr
   });
   if (result.ok) {
     await db().query("update share_links set email_sent_at=now() where id=$1", [id]);
-    revalidatePath(`/concerts/${row.concert_id}`);
+    appChanged();
   }
   return result;
 }

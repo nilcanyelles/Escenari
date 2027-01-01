@@ -1,4 +1,5 @@
 import { formatDateFull } from "./format";
+import { paths } from "./paths";
 
 // Enviar els riders d'un bolo per WhatsApp o per correu: les mateixes paraules al
 // formulari i a la pantalla de l'esdeveniment.
@@ -10,6 +11,6 @@ export function riderWords(many: boolean, c: { bandName: string; city: string; d
   };
 }
 export const riderText = (message: string, riders: { name: string; token: string }[]) =>
-  `${message}\n\n${riders.map((r) => `${r.name}: ${window.location.origin}/m/${r.token}`).join("\n")}`;
+  `${message}\n\n${riders.map((r) => `${r.name}: ${window.location.origin}${paths.links.pdf(r.token)}`).join("\n")}`;
 export const whatsAppUrl = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`;
 export const mailUrl = (to: string, subject: string, text: string) => `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;

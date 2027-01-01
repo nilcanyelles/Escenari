@@ -22,9 +22,11 @@ import { forgetLeft, landingOf, leaveEvent, leftFrom, type Landing, type Left } 
 import { useDraftQuestion } from "@/lib/leave-question";
 import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
 import { MONTH_ABBR, daysBetween, formatDateFull, today } from "@/lib/format";
-import { eventHead, eventMoments, eventPlaces, eventTabs, comingLine, comingUp, isCalledTo, type EventData, type EventPlace, type EventTab, type Moment } from "@/lib/event-screen";
+import { eventHead, eventMoments, eventTitle, eventPlaces, eventTabs, comingLine, comingUp, isCalledTo, type EventData, type EventPlace, type EventTab, type Moment } from "@/lib/event-screen";
 import { dayPending } from "@/lib/route-sheet";
 import { liveOfEvent, type LiveGig } from "@/lib/now-playing";
+import { paths } from "@/lib/paths";
+import { windowTitle } from "@/lib/titles";
 
 // La pantalla per consultar un esdeveniment: la mateixa per a tothom, amb el
 // que cadascú pot veure i fer (event-data.ts). Tocant dos cops un bloc s'edita: el
@@ -107,7 +109,9 @@ function settleAt(page: Element, root: Element, was: Left, to: Landing) {
 
 // «saved»: sense cobertura, la còpia que hi ha desada en aquest aparell (app/sense-cobertura).
 export default function EventScreen({ data, modal = false, clock, saved }: { data: EventData; modal?: boolean; clock?: number; saved?: { at: number; back: () => void } }) {
-  const { concert: c, base, can, me } = data;
+  const { concert: c, can, me } = data;
+  // El títol de la finestra: oberta per sobre d'una altra pantalla, Next no posa el de la pàgina.
+  useEffect(() => { document.title = windowTitle(eventTitle(c).title); }, [c]);
   const router = useRouter();
   const tabs = eventTabs(c.kind).filter((t) => !saved || t !== "balanc");
   // En tornar del formulari, la pestanya on toca ja des del primer moment.
@@ -117,7 +121,7 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
   const root = useRef<HTMLDivElement>(null), mark = useRef<HTMLDivElement>(null), page = () => mark.current?.closest(".route-modal-overlay");
   // Si s'hi havia entrat per un enllaç, aquesta pantalla no s'ha tret mai de sota: se sap que
   // s'hi torna perquè torna a ser la seva adreça.
-  const here = usePathname() === `${base}/concerts/${c.id}`;
+  const here = usePathname() === paths.event(c.id);
   const [landing, setLanding] = useState<{ was: Left; to: Landing } | null>(null);
   useIsomorphicLayoutEffect(() => {
     if (!here) return;
@@ -200,7 +204,7 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
   const moments = useMemo(() => eventMoments(c), [c]);
   const live = useMemo(() => liveOfEvent(data, moments), [data, moments]);
   const called = isCalled(data);
-  const list = `${base}/concerts`, form = `${list}/${c.id}/editar`, opening = { ...c, noMoney: !can.admin };
+  const list = paths.events, form = paths.eventForm(c.id), opening = { ...c, noMoney: !can.admin };
   const leave = () => leaveEvent({ id: c.id, tab, y: page()?.scrollTop || 0 });
   const open = (to: string) => after(() => { leave(); openEvent(router, `${form}#${to}`, opening); });
   const edit = (at: FormPart) => {
@@ -227,7 +231,7 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
   const back = modal || saved
     ? <button type="button" className="es-round" aria-label="Torna" title="Torna" onClick={goBack} data-help="esdeveniment-tornar"><Icon name="back" size={20} /></button>
     : <Link href={list} className="es-round" aria-label="Torna als esdeveniments" title="Torna als esdeveniments" onClick={(e) => { if (draft.current) { e.preventDefault(); after(() => router.push(list)); } }}><Icon name="back" size={20} /></Link>;
-  const share = (sheet: boolean) => !saved && <DiaTopActions concert={c} band={data.band} iconBtnClass="es-round" link={`/concerts/${c.id}${tab === tabs[0] ? "" : "#" + tab}`} showRouteSheet={sheet} canWhatsApp={can.admin} onEdit={can.form ? () => open("ruta") : undefined} />;
+  const share = (sheet: boolean) => !saved && <DiaTopActions concert={c} band={data.band} iconBtnClass="es-round" link={paths.event(c.id) + (tab === tabs[0] ? "" : "#" + tab)} showRouteSheet={sheet} canWhatsApp={can.admin} onEdit={can.form ? () => open("ruta") : undefined} />;
   const head = eventHead(c), soon = now === null ? null : comingUp(live, now);
 
   return (

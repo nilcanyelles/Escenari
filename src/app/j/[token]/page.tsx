@@ -4,6 +4,7 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import { getAgencyInvitation } from "@/lib/agency";
 import { getProfile } from "@/lib/current-user";
 import JoinAgencyView from "./JoinAgencyView";
+import { paths } from "@/lib/paths";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +28,7 @@ export default async function JoinAgencyPage({ params }: { params: Promise<{ tok
   }
 
   const { userId } = await auth();
-  const back = `/j/${token}`;
+  const back = paths.links.agencyInvite(token);
   if (!userId) {
     return (
       <Screen>
@@ -43,8 +44,8 @@ export default async function JoinAgencyPage({ params }: { params: Promise<{ tok
           Entra o crea un compte i quedaràs dins de l&apos;agència directament.
         </p>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          <Link className="btn-primary" style={{ textDecoration: "none", width: "auto" }} href={`/sign-up?redirect_url=${encodeURIComponent(back)}`}>Crea un compte</Link>
-          <Link className="btn-outline" style={{ textDecoration: "none" }} href={`/sign-in?redirect_url=${encodeURIComponent(back)}`}>Ja tinc compte</Link>
+          <Link className="btn-primary" style={{ textDecoration: "none", width: "auto" }} href={paths.signUp(back)}>Crea un compte</Link>
+          <Link className="btn-outline" style={{ textDecoration: "none" }} href={paths.signIn(back)}>Ja tinc compte</Link>
         </div>
       </Screen>
     );
@@ -55,7 +56,7 @@ export default async function JoinAgencyPage({ params }: { params: Promise<{ tok
     return (
       <Screen>
         <h1 className="onboarding-title">Ja formes part de {inv.workspaceName}</h1>
-        <Link className="btn-primary" style={{ textDecoration: "none", width: "auto" }} href="/resum">Entra a Escenari</Link>
+        <Link className="btn-primary" style={{ textDecoration: "none", width: "auto" }} href={paths.entry}>Entra a Escenari</Link>
       </Screen>
     );
   }
@@ -68,7 +69,7 @@ export default async function JoinAgencyPage({ params }: { params: Promise<{ tok
             ? "Aquest compte és de músic. Per entrar a l'agència, tanca la sessió i entra amb un altre compte (o un altre correu)."
             : "Aquest compte ja pertany a una altra agència."}
         </p>
-        <Link className="btn-outline" style={{ textDecoration: "none" }} href={profile.role === "artist" ? "/artista" : "/resum"}>Torna a l&apos;app</Link>
+        <Link className="btn-outline" style={{ textDecoration: "none" }} href={profile.role === "artist" ? paths.entry : paths.entry}>Torna a l&apos;app</Link>
       </Screen>
     );
   }

@@ -12,6 +12,7 @@ import { formatDate } from "@/lib/format";
 import { addTrustedBackupAction } from "@/app/(app)/grup/actions";
 import PlanLock from "@/components/PlanLock";
 import type { BillingInfo } from "@/lib/plans";
+import { paths } from "@/lib/paths";
 
 type BandOpt = { id: string; name: string; backups: string[] };
 
@@ -56,7 +57,7 @@ export default function SubsBoardView({ candidates, bands, today, billing, canUp
     <div className="glow" style={{ display: "flex", flexDirection: "column", gap: 18 }}>
       <div className="glow-blooms" aria-hidden="true"></div>
       <div>
-        {bandId && <BackLink href="/grup?tab=equip">Equip</BackLink>}
+        {bandId && <BackLink href={paths.home("equip")}>Equip</BackLink>}
         <h1 className="routes-title" style={{ marginTop: bandId ? 12 : 0 }}>Busca suplents</h1>
         <div className="t-dim" style={{ fontSize: 13, marginTop: 4 }}>
           Músics d&apos;Escenari que s&apos;han declarat disponibles per fer suplències. Afegeix-los als suplents de confiança d&apos;un grup per poder-los triar quan algú no pugui anar a un bolo.
@@ -129,7 +130,7 @@ export default function SubsBoardView({ candidates, bands, today, billing, canUp
                   )}
                 </div>
                 <div className="subs-actions">
-                  <a className="btn-outline" href={`/p/${c.profileId}`} target="_blank" rel="noreferrer">Veure perfil</a>
+                  <a className="btn-outline" href={paths.links.person(c.profileId)} target="_blank" rel="noreferrer">Veure perfil</a>
                   <button type="button" className="btn-save" disabled={!band || already || busy === c.profileId} onClick={() => add(c)} data-help="suplents-afegeix">
                     {already ? `✓ Suplent de ${band?.name}` : busy === c.profileId ? "Afegint…" : `Afegeix a ${band?.name || "un grup"}`}
                   </button>

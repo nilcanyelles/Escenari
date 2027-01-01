@@ -8,6 +8,7 @@ import { DOUBLE_TAP } from "@/components/event/useDoubleTapEdit";
 import Icon from "@/components/Icon";
 import { HELP_SECTIONS, OPEN_PROFILE_MENU, searchTasks, taskVisible, type HelpAccess, type HelpSection, type HelpTask } from "@/lib/help";
 import { goTo } from "@/lib/use-url-param";
+import { placeIn, sameScreen } from "@/lib/paths";
 
 // L'ajuda d'Escenari: el botó «?» de la capçalera (cercar una tasca i llegir-ne
 // els passos) i la guia que l'ensenya a la pantalla, pas a pas, rodejant el que
@@ -37,7 +38,7 @@ export function startGuide(t: HelpTask, router: ReturnType<typeof useRouter>, gu
   // les pantalles: si ja s'hi veu, no cal canviar de pantalla, i «Només
   // porta-m'hi» obre el menú.
   const menu = t.steps[0]?.help === "perfil-menu" && [...document.querySelectorAll('[data-help="perfil-menu"]')].some((el) => el.getClientRects().length > 0);
-  // Amb ?tab=… (una pestanya de la pantalla), cal anar-hi encara que ja siguis a la
+  // Amb un paràmetre (?tab=…, una pestanya de la pantalla), cal anar-hi encara que ja siguis a la
   // pantalla; goTo ho diu a la pantalla si ja és a l'adreça exacta.
   if (!menu) {
     if (t.route.includes("?")) goTo(router, t.route);
@@ -382,10 +383,10 @@ export function HelpGuide() {
   // Si el que falta és una opció del menú del compte, és que el menú és tancat.
   const headerMark = !!p.help && (p.help.startsWith("perfil-menu") || p.help === "cerca-obrir" || p.help === "ajuda-boto");
   const headerHere = lost && headerMark && [...document.querySelectorAll('[data-help="perfil-menu"]')].some((el) => el.getClientRects().length > 0);
-  // Qui té «Tots els grups» triat no té pàgina de grup (/grup porta als esdeveniments):
+  // Qui té «Tots els grups» triat no té Inici (porta als esdeveniments):
   // «Vés-hi» hi tornaria. Primer ha de triar el grup a dalt, i la guia segueix sola.
-  const pickGroup = lost && !headerMark && target.endsWith("/grup") && path !== target && !!document.querySelector(".gpick[data-all]");
-  const elsewhere = lost && !pickGroup && (headerMark ? !headerHere : path !== target);
+  const pickGroup = lost && !headerMark && !!placeIn(target) && !placeIn(path) && !!document.querySelector(".gpick[data-all]");
+  const elsewhere = lost && !pickGroup && (headerMark ? !headerHere : !sameScreen(path, target));
   const menuClosed = lost && headerHere && !!p.help?.startsWith("perfil-menu-");
 
   return createPortal(

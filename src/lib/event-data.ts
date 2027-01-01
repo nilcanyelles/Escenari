@@ -1,10 +1,11 @@
+import { cache } from "react";
 import { ensureShareLinkForConcert } from "@/app/(app)/concerts/share-actions";
 import { getArtistBandsFull, getArtistConcertsFull } from "./artist-data";
 import { requireConcertAccess } from "./band-access";
-import { requireArtist, requireManager } from "./current-user";
+import { requireAccount, requireArtist, requireManager } from "./current-user";
 import { getBands, getConcertById } from "./data";
 import { db } from "./db";
-import type { EventData } from "./event-screen";
+import { eventTitle, type EventData } from "./event-screen";
 import { getClaims, moneyReady } from "./event-money";
 import { getTransactions } from "./finance";
 import { today } from "./format";
@@ -22,13 +23,15 @@ import { getShareLinks } from "./share-data";
 import { carStarts, getBandTrips } from "./trips-data";
 import { tripsOf } from "./cars";
 import { getUnavailabilityTitlesOnDate } from "./unavailability";
+import { eventArea } from "./my-groups-data";
+import type { GroupArea } from "./my-groups";
 
 // Tot el que ensenya la pantalla d'un esdeveniment, per a qui la mira. La
-// mateixa per al gestor («base» buida) i per a l'àrea de músic: el que canvia
+// mateixa per a qui porta el grup i per a qui hi toca (eventArea): el que canvia
 // són els permisos, i el que cadascú no pot veure no surt d'aquí. Torna null si
 // l'esdeveniment no hi és, o si no és dels que veu.
-export async function getEventData(id: string, base: "" | "/artista"): Promise<EventData | null> {
-  const profile = await (base ? requireArtist() : requireManager());
+export const getEventData = cache(async (id: string, area: GroupArea): Promise<EventData | null> => {
+  const member = area === "artist", profile = await (member ? requireArtist() : requireManager());
   const link = (await db().query(
     "select m.member_name from band_members m join concerts c on c.band_id = m.band_id where c.id=$1 and m.clerk_user_id=$2",
     [id, profile.clerkUserId]
@@ -36,13 +39,13 @@ export async function getEventData(id: string, base: "" | "/artista"): Promise<E
   const me: string = link?.member_name || "";
 
   // El músic, només els esdeveniments que ja veu a la seva llista.
-  const seen = base ? (await getArtistConcertsFull(profile.clerkUserId, { id }))[0] : await getConcertById(profile.workspaceId!, id);
+  const seen = member ? (await getArtistConcertsFull(profile.clerkUserId, { id }))[0] : await getConcertById(profile.workspaceId!, id);
   if (!seen) return null;
-  const workspaceId: string = base ? (await db().query("select workspace_id from bands where id=$1", [seen.bandId])).rows[0]?.workspace_id : profile.workspaceId;
-  const full = (await (base ? getArtistBandsFull(profile.clerkUserId) : getBands(workspaceId))).find((b) => b.id === seen.bandId) || null;
-  const perms = base ? permsIn(full, me) : { ...ALL_PERMS };
+  const workspaceId: string = member ? (await db().query("select workspace_id from bands where id=$1", [seen.bandId])).rows[0]?.workspace_id : profile.workspaceId;
+  const full = (await (member ? getArtistBandsFull(profile.clerkUserId) : getBands(workspaceId))).find((b) => b.id === seen.bandId) || null;
+  const perms = member ? permsIn(full, me) : { ...ALL_PERMS };
   // Un admin del grup hi veu el mateix que el gestor.
-  const whole = base && perms.admin ? await getConcertById(workspaceId, id) || seen : seen;
+  const whole = member && perms.admin ? await getConcertById(workspaceId, id) || seen : seen;
   // El contacte principal, només a qui el pot veure a Contactes o al formulari.
   const mine = concertFor(whole, perms, me), concert = perms.contacts || perms.events ? mine : { ...mine, contact: { email: "", name: "", phone: "", company: "" } }, band = full && bandFor(full, perms);
   const bolo = (concert.kind || "bolo") === "bolo", regidor = perms.events && !perms.admin && bolo;
@@ -88,7 +91,7 @@ export async function getEventData(id: string, base: "" | "/artista"): Promise<E
 
   const setlist = setlists.find((s) => s.id === concert.setlistId), regidorLink = links.find((l) => l.isDefault && !l.revoked) || links[0];
   return {
-    concert, band, base, navApp: profile.navApp, today: today(), me, who: profile.clerkUserId,
+    concert, band, navApp: profile.navApp, today: today(), me, who: profile.clerkUserId,
     can: { form: perms.events, admin: perms.admin, events: perms.events, finances: perms.finances, setlists: perms.setlists, riders: perms.riders, members: perms.members, contacts: perms.contacts },
     formations, photos: team.photosByName, linked: linked.map((m) => m.memberName), unavail, requests,
     riders: riders.filter((r) => concert.riderIds?.includes(r.id)).map((r) => ({ id: r.id, name: r.name, token: r.publicToken })),
@@ -104,4 +107,9 @@ export async function getEventData(id: string, base: "" | "/artista"): Promise<E
     })) : [],
     claims: ready?.claims ? await getClaims(id, profile.clerkUserId, perms.finances) : null,
   };
-}
+});
+
+/** El que mira qui ha entrat, amb la seva versió. */
+export const getOwnEvent = async (id: string) => getEventData(id, await eventArea(await requireAccount(), id));
+/** El nom que porta la finestra del navegador: el de l'esdeveniment, si el pot veure. */
+export const eventWindow = async (id: string) => { const d = await getOwnEvent(id); return d ? eventTitle(d.concert).title : "Esdeveniment"; };

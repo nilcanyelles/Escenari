@@ -2,7 +2,7 @@
 
 import { createHash } from "node:crypto";
 import { db } from "@/lib/db";
-import { revalidatePath } from "next/cache";
+import { appChanged } from "@/lib/fresh";
 import { today, addDays, formatDate, formatCurrency } from "@/lib/format";
 import { requireManagerAction } from "@/lib/current-user";
 import { requireConcertAccess } from "@/lib/band-access";
@@ -78,10 +78,7 @@ export async function generateInvoiceAction(concertId: string) {
     client.release();
   }
 
-  revalidatePath("/facturacio");
-  revalidatePath("/concerts");
-  revalidatePath("/estadistiques");
-  revalidatePath("/contactes");
+  appChanged();
 }
 
 // Edició d'una factura generada: base, tipus, dates, client i bestreta.
@@ -115,9 +112,7 @@ export async function editInvoiceAction(input: {
     [input.client, input.issueDate, input.dueDate, base, input.ivaRate, input.irpfRate, total,
       Math.max(0, Math.round(input.depositAmount) || 0), input.depositPaid, hash, input.id, workspaceId]
   );
-  revalidatePath("/facturacio");
-  revalidatePath("/concerts");
-  revalidatePath("/estadistiques");
+  appChanged();
 }
 
 // Recordatori de cobrament amb el detall de la factura, per correu.
@@ -166,5 +161,5 @@ export async function saveCompanyInfoAction(data: { nom: string; cif: string; ad
     "update company_info set nom=$1, cif=$2, address=$3, iban=$4, iva_rate=coalesce($5, iva_rate), irpf_rate=coalesce($6, irpf_rate) where workspace_id=$7",
     [data.nom, data.cif, data.address, data.iban, data.ivaRate ?? null, data.irpfRate ?? null, workspaceId]
   );
-  revalidatePath("/facturacio");
+  appChanged();
 }

@@ -3,6 +3,7 @@
 import { linkPersonProfile } from "@/lib/person-profile";
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { appChanged } from "@/lib/fresh";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { db } from "@/lib/db";
 import { requireConcertAccess } from "@/lib/band-access";
@@ -11,6 +12,7 @@ import { today } from "@/lib/format";
 import { resolveAttendanceLink, type ResolvedAttendanceLink } from "@/lib/attendance-link";
 import { instrumentsFor } from "@/lib/tags";
 import type { Person } from "@/lib/types";
+import { paths } from "@/lib/paths";
 
 function toDateStr(d: Date | string): string {
   if (typeof d === "string") return d.slice(0, 10);
@@ -64,7 +66,7 @@ export async function createAttendanceLinkAction(concertId: string, opts?: Creat
     if (row.att_token) return { token: row.att_token };
     const token = "at_" + randomBytes(10).toString("base64url");
     await pool.query("update concerts set att_token=$1 where id=$2", [token, concertId]);
-    revalidatePath(`/concerts/${concertId}`);
+    appChanged();
     return { token };
   }
 
@@ -183,9 +185,8 @@ export async function respondConfAction(
       [member.name, concertId, band.id]
     );
   }
-  revalidatePath(`/conf/${token}`);
-  revalidatePath(`/concerts/${concertId}`);
-  revalidatePath("/artista");
+  revalidatePath(paths.links.confirm(token));
+  appChanged();
   return { ok: true };
 }
 
@@ -320,14 +321,13 @@ export async function proposeSubstituteAction(token: string, concertId: string, 
      on conflict (request_id, clerk_user_id) do nothing`,
     [req.id, cand.clerk_user_id, `Proposat per ${ctx.member.name} des de l'enllaç de confirmació`]
   );
-  revalidatePath(`/concerts/${concertId}`);
-  revalidatePath(`/conf/${token}`);
-  revalidatePath("/grup");
-  revalidatePath("/suplencies");
+  appChanged();
+  revalidatePath(paths.links.confirm(token));
+  appChanged();
   return { ok: true, name: cand.name };
 }
 
-export async function createSubstituteLinkAction(token: string, concertId: string, memberName: string): Promise<{ ok: boolean; error?: string; path?: string }> {
+export async function createSubstituteLinkAction(token: string, concertId: string, memberName: string): Promise<{ ok: boolean; error?: string; token?: string }> {
   const ctx = await requireConfMember(token, concertId, memberName);
   if ("error" in ctx) return { ok: false, error: ctx.error };
   const req = await getOrCreateOpenRequest(ctx.link, concertId, ctx.member, ctx.isCrew);
@@ -336,7 +336,7 @@ export async function createSubstituteLinkAction(token: string, concertId: strin
     t = "s_" + randomBytes(10).toString("base64url");
     await db().query("update backup_requests set token=$1 where id=$2", [t, req.id]);
   }
-  revalidatePath(`/concerts/${concertId}`);
-  revalidatePath(`/conf/${token}`);
-  return { ok: true, path: `/s/${t}` };
+  appChanged();
+  revalidatePath(paths.links.confirm(token));
+  return { ok: true, token: t };
 }

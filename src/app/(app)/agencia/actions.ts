@@ -1,7 +1,7 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { revalidatePath } from "next/cache";
+import { appChanged } from "@/lib/fresh";
 import { requireManagerAction } from "@/lib/current-user";
 import { requireFeature, groupCap } from "@/lib/billing";
 import { createAgencyInvitations, type AgencyInviteInput } from "@/lib/agency";
@@ -16,14 +16,6 @@ async function requireOwner() {
   const p = await requireManagerAction();
   if (!p.agencyOwner) throw new Error("Només un admin de l'agència pot fer això");
   return p;
-}
-
-function revalidateAll() {
-  revalidatePath("/agencia");
-  revalidatePath("/grup");
-  revalidatePath("/agenda");
-  revalidatePath("/concerts");
-  revalidatePath("/resum");
 }
 
 // Nom i logotip de l'agència — abans es desaven des del perfil personal del
@@ -50,7 +42,7 @@ export async function saveAgencyInfoAction(formData: FormData): Promise<{ ok: bo
     );
     await pool.query("update workspaces set logo=$1 where id=$2", [`/api/file/${id}`, p.workspaceId]);
   }
-  revalidateAll();
+  appChanged();
   return { ok: true };
 }
 
@@ -58,14 +50,14 @@ export async function inviteAgencyMembersAction(list: AgencyInviteInput[]): Prom
   const p = await requireOwner();
   await requireFeature(p.workspaceId, "agency");
   const out = await createAgencyInvitations(p.workspaceId, p.name, list);
-  revalidatePath("/agencia");
+  appChanged();
   return out;
 }
 
 export async function revokeAgencyInvitationAction(id: string) {
   const p = await requireOwner();
   await db().query("update agency_invitations set status='revocada' where id=$1 and workspace_id=$2", [id, p.workspaceId]);
-  revalidatePath("/agencia");
+  appChanged();
 }
 
 export type AgencyMemberPatch = {
@@ -101,7 +93,7 @@ export async function setAgencyMemberAction(clerkUserId: string, patch: AgencyMe
     [patch.agencyRole ?? null, patch.agencyOwner ?? null, patch.canCreateGroups ?? null, patch.viewAllGroups ?? null,
       patch.assignedBandIds ? JSON.stringify(patch.assignedBandIds) : null, clerkUserId, p.workspaceId]
   );
-  revalidateAll();
+  appChanged();
 }
 
 // Treu un membre de l'agència: el seu compte torna a l'alta (no es pot
@@ -113,7 +105,7 @@ export async function removeAgencyMemberAction(clerkUserId: string) {
     "delete from profiles where clerk_user_id=$1 and workspace_id=$2 and role='manager' and not agency_owner",
     [clerkUserId, p.workspaceId]
   );
-  revalidateAll();
+  appChanged();
 }
 
 // ---------- Alta d'un grup amb el seu equip ----------
@@ -143,8 +135,6 @@ export async function createGroupAction(input: CreateGroupInput, self?: { instru
     );
   }
   await syncBandPeopleToContacts(p.workspaceId, res.members.concat(res.crew));
-  revalidateAll();
-  revalidatePath("/contactes");
-  revalidatePath("/artista");
+  appChanged();
   return { bandId: res.bandId, invites: res.invites };
 }

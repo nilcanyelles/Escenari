@@ -8,6 +8,7 @@ import { bandPhotoDataUri } from "@/lib/tags";
 import { formatDateFull, capitalize, formatConcertTime } from "@/lib/format";
 import SubstituteApplyView from "./SubstituteApplyView";
 import { shownHour } from "@/lib/event-hour";
+import { paths } from "@/lib/paths";
 
 export const dynamic = "force-dynamic";
 
@@ -52,7 +53,7 @@ export default async function SubstituteLinkPage({ params }: { params: Promise<{
   const when = `${capitalize(formatDateFull(date))}${hour ? ` — ${hour}` : req.time ? ` — ${formatConcertTime(req.time)}` : ""}`;
   const where = [req.festa_entitat, req.venue, req.city ? String(req.city).split(",")[0] : ""].filter(Boolean).join(" · ");
   const needs: string[] = req.role ? [req.role] : (req.instruments || []);
-  const back = `/s/${token}`;
+  const back = paths.links.sub(token);
   const head = (
     <div className="join-head">
       <BandLogo className="join-logo" src={logo} alt="" />
@@ -88,8 +89,8 @@ export default async function SubstituteLinkPage({ params }: { params: Promise<{
           el gestor del grup ho confirmarà i ho veuràs a la teva agenda.
         </p>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          <Link className="btn-primary" style={{ textDecoration: "none", width: "auto" }} href={`/sign-up?redirect_url=${encodeURIComponent(back)}`}>Crea un compte</Link>
-          <Link className="btn-outline" style={{ textDecoration: "none" }} href={`/sign-in?redirect_url=${encodeURIComponent(back)}`}>Ja tinc compte</Link>
+          <Link className="btn-primary" style={{ textDecoration: "none", width: "auto" }} href={paths.signUp(back)}>Crea un compte</Link>
+          <Link className="btn-outline" style={{ textDecoration: "none" }} href={paths.signIn(back)}>Ja tinc compte</Link>
         </div>
       </Screen>
     );

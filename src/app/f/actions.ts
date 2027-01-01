@@ -1,7 +1,7 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { revalidatePath } from "next/cache";
+import { appChanged } from "@/lib/fresh";
 import { cleanVenuePoint, keepHotelStay, normalizeRouteSheet, type RouteSheet, type RouteSheetDefaults, type VenuePoint } from "@/lib/route-sheet";
 import { cleanAnswers, nextAnswers, shareFields, type ShareGig } from "@/lib/share-answers";
 import { mergePromoterSheet } from "@/lib/share-merge";
@@ -109,7 +109,7 @@ export async function submitShareFormAction(token: string, payload: {
     const contacts = payload.routeSheet.contacts;
     if (contacts && contacts.length) {
       await syncRouteSheetContactsToContacts(link.workspace_id, contacts);
-      revalidatePath("/contactes");
+      appChanged();
     }
   }
   // "Adreça" i l'hora exacta són camps compartits (Informació general ↔
@@ -128,7 +128,7 @@ export async function submitShareFormAction(token: string, payload: {
   }
   // El que ha escrit ja és desat: si l'apunt fallés, que no li digui que no.
   try { await noteAnswers(link, before); } catch (err) { console.error("noteAnswers:", err); }
-  revalidatePath(`/concerts/${link.concert_id}`);
+  appChanged();
   return { ok: true };
 }
 

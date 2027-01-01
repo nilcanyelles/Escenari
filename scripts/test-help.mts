@@ -10,8 +10,13 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { HELP_SECTIONS, helpLink, searchTasks, taskVisible, type HelpAccess, type HelpTask } from "../src/lib/help.ts";
-import { TASKS } from "../src/lib/help-tasks.ts";
+import { registerHooks } from "node:module";
+import type { HelpAccess, HelpTask } from "../src/lib/help.ts";
+
+// Els fitxers de l'app s'importen entre ells sense extensió («./paths»); Node la vol.
+registerHooks({ resolve: (spec, ctx, next) => next(/^\.\/[\w-]+$/.test(spec) ? spec + ".ts" : spec, ctx) });
+const { HELP_SECTIONS, helpLink, searchTasks, taskVisible } = await import("../src/lib/help.ts");
+const { TASKS } = await import("../src/lib/help-tasks.ts");
 
 const root = path.resolve(import.meta.dirname, "..");
 

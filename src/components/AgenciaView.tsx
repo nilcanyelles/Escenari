@@ -26,6 +26,7 @@ import type { Contact, Band } from "@/lib/types";
 import type { ContactInteraction } from "@/lib/contacts-data";
 import { logoBox } from "@/lib/logo";
 import { useSaveQuestion } from "@/components/useSaveQuestion";
+import { paths } from "@/lib/paths";
 
 type BandOpt = { id: string; name: string; city: string; logo: string; logoAspect: string; color1: string; color2: string; memberCount: number };
 
@@ -343,7 +344,7 @@ function AgencyGroupCard({ b }: { b: BandOpt }) {
   const c1 = b.color1 || "#8b7bff";
   const c2 = b.color2 || "#3b3358";
   return (
-    <button type="button" className="artist-band-card clickable" onClick={() => goGroup(b.id, "/grup")}>
+    <button type="button" className="artist-band-card clickable" onClick={() => goGroup(b.id, paths.home())}>
       <div className="artist-band-banner" style={{ background: `linear-gradient(120deg, ${c1}, ${c2})` }}></div>
       <div className="artist-band-body">
         <BandLogo className="artist-band-logo" style={logoBox(b.logoAspect, 52)} src={b.logo || bandPhotoDataUri({ id: b.id, name: b.name })} alt="" />
@@ -421,10 +422,10 @@ export default function AgenciaView({ agency, me, members, invitations, bands, b
       {tab === "inici" && (
         <>
           <nav className="ag-links" aria-label="Apartats de l'agència">
-            <Link href="/facturacio" className="gs-card ag-link" style={{ "--hue": 155 } as React.CSSProperties}>
+            <Link href={paths.invoices()} className="gs-card ag-link" style={{ "--hue": 155 } as React.CSSProperties}>
               <span className="gr-ic"><Icon name="receipt" size={18} /></span><span><b>Facturació</b><small>{formatCurrency(month.amount)} previstos {monthWithPrep(month.name)}, IVA inclòs</small></span>
             </Link>
-            <Link href="/base-de-dades" className="gs-card ag-link" style={{ "--hue": 230 } as React.CSSProperties}>
+            <Link href={paths.people} className="gs-card ag-link" style={{ "--hue": 230 } as React.CSSProperties}>
               <span className="gr-ic"><Icon name="users" size={18} /></span><span><b>Base de dades</b><small>Tota la gent dels grups</small></span>
             </Link>
           </nav>

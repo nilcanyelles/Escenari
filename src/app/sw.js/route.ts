@@ -7,12 +7,13 @@
 // codi que només faci «self.registration.unregister()».
 // En obrir l'app, dona a l'instant la pantalla d'obertura (src/lib/splash.ts), també sense cobertura.
 import { splashHtml } from "@/lib/splash";
+import { paths } from "@/lib/paths";
 
 export const dynamic = "force-static";
 const VERSION = process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_GIT_COMMIT_SHA || String(Date.now());
 
 const CODE = `
-const CACHE = "escenari-${VERSION}", PAGE = "/sense-cobertura", SPLASH = ${JSON.stringify(splashHtml()).replace(/</g, "\\u003c")};
+const CACHE = "escenari-${VERSION}", PAGE = "${paths.offline}", SPLASH = ${JSON.stringify(splashHtml()).replace(/</g, "\\u003c")};
 async function save() {
   const page = await fetch(PAGE, { credentials: "omit", cache: "no-store" });
   if (!page.ok || page.redirected) throw new Error("La pàgina no hi és");
@@ -37,7 +38,7 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET" || u.origin !== location.origin || u.pathname.startsWith("/api/")) return;
-  if (e.request.mode === "navigate" && u.pathname === "/resum" && !u.search && !e.request.referrer) {
+  if (e.request.mode === "navigate" && u.pathname === "${paths.entry}" && !u.search && !e.request.referrer) {
     e.waitUntil(Promise.resolve(e.preloadResponse).catch(() => {}));
     e.respondWith(new Response(SPLASH, { headers: { "Content-Type": "text/html; charset=utf-8" } }));
   } else if (e.request.mode === "navigate") e.respondWith(visit(e));

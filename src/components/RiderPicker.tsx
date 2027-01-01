@@ -5,6 +5,7 @@ import Icon from "@/components/Icon";
 import { openMail } from "@/lib/leave-question";
 import { mailUrl, riderText, whatsAppUrl } from "@/lib/rider-send";
 import type { Rider } from "@/lib/material-types";
+import { paths } from "@/lib/paths";
 
 // Riders del bolo: un desplegable amb tots els del grup (se'n pot triar més
 // d'un: tècnic, hospitality…) i, al costat, obrir-los i enviar-los.
@@ -31,7 +32,7 @@ export default function RiderPicker({ riders, value, onChange, message, subject,
   const chosen = value.map((id) => riders.find((r) => r.id === id)).filter((r): r is Rider => !!r);
   const none = chosen.length === 0;
   const text = () => riderText(message, chosen.map((r) => ({ name: r.name, token: r.publicToken })));
-  const openPdf = (r: Rider) => { window.open(`/m/${r.publicToken}`, "_blank"); setOpen(""); };
+  const openPdf = (r: Rider) => { window.open(paths.links.pdf(r.publicToken), "_blank"); setOpen(""); };
 
   function toggle(id: string) {
     const now = chosen.map((r) => r.id);

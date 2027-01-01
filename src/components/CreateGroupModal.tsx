@@ -15,6 +15,7 @@ import type { CreateGroupPerson, CreateGroupResult } from "@/lib/group-create";
 import { createGroupAction } from "@/app/(app)/agencia/actions";
 import { createGroupAsMusicianAction } from "@/app/(artist)/actions";
 import { useSaveQuestion } from "@/components/useSaveQuestion";
+import { paths } from "@/lib/paths";
 
 const DEFAULT_COLOR1 = "#8b7bff";
 const DEFAULT_COLOR2 = "#e86bd0";
@@ -90,7 +91,7 @@ export default function CreateGroupModal({ onClose, mode = "agency", selfName = 
   function openGroup() {
     if (!result) return;
     chooseBand(result.bandId);
-    router.push(mode === "musician" ? "/artista/grup" : "/grup");
+    router.push(paths.home());
     router.refresh();
   }
 

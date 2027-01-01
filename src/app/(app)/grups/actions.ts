@@ -1,7 +1,7 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { revalidatePath } from "next/cache";
+import { appChanged } from "@/lib/fresh";
 import { requireBandAccess } from "@/lib/band-access";
 
 // Sense caràcters ambigus (0/O, 1/I/L).
@@ -24,8 +24,6 @@ export async function generateJoinCodeAction(bandId: string): Promise<string | n
   }
   const { rowCount } = await pool.query("update bands set join_code=$1, join_code_active=true where id=$2 and workspace_id=$3", [joinCode, bandId, workspaceId]);
   if (!rowCount) return null;
-  revalidatePath("/grups");
-  revalidatePath("/grup");
-  revalidatePath("/artista/grup");
+  appChanged();
   return joinCode;
 }

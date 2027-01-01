@@ -4,8 +4,10 @@ import { getProfile } from "@/lib/current-user";
 import { getSong, getSongs, getPersonalSongs } from "@/lib/songs";
 import { uniqueTags } from "@/lib/tags";
 import SongStudio from "./SongStudio";
+import { paths } from "@/lib/paths";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Cançó" };
 
 // Editor de cançó a pàgina completa: lletra i acords a l'esquerra, dades,
 // instruments i partitures a la dreta. Serveix per a les cançons d'un grup
@@ -17,13 +19,13 @@ export default async function SongStudioPage({ params, searchParams }: {
   const { songId } = await params;
   const sp = await searchParams;
   const profile = await getProfile();
-  if (!profile) redirect("/onboarding");
+  if (!profile) redirect(paths.onboarding());
 
   const song = await getSong(songId);
   if (!song) notFound();
 
   let allowed = false;
-  let backHref = "/grup?tab=cancons";
+  let backHref = paths.home("cancons");
   let backLabel = "Cançons";
   let bandName = "Les meves cançons";
   let bandLogo = "";
@@ -43,7 +45,7 @@ export default async function SongStudioPage({ params, searchParams }: {
       const member = (await db().query(
         "select 1 from band_members where band_id=$1 and clerk_user_id=$2", [song.bandId, profile.clerkUserId]
       )).rows[0];
-      if (member) { allowed = true; backHref = "/artista/grup?tab=cancons"; }
+      if (member) allowed = true;
     }
     // Instruments del grup, per proposar-los com a xips.
     const seen: Record<string, boolean> = {};
@@ -55,7 +57,7 @@ export default async function SongStudioPage({ params, searchParams }: {
     // Cançó pròpia: només el seu propietari; els instruments proposats són
     // els seus.
     allowed = song.ownerClerkUserId === profile.clerkUserId;
-    backHref = "/artista/biblioteca";
+    backHref = paths.library;
     backLabel = "Biblioteca de cançons";
     bandInstruments.push(...profile.instruments);
   }

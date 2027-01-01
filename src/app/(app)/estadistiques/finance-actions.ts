@@ -1,7 +1,7 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { revalidatePath } from "next/cache";
+import { appChanged } from "@/lib/fresh";
 import { requireManagerAction } from "@/lib/current-user";
 import { requireConcertAccess } from "@/lib/band-access";
 import { spaceProblem, uploadFileBlob } from "@/lib/blob-storage";
@@ -57,9 +57,7 @@ export async function saveTransactionAction(input: SaveTransactionInput): Promis
        where id=$9 and workspace_id=$10`,
       [input.kind, input.category, amount, input.date, input.concertId, input.member || "", input.fund || "", input.notes || "", input.id, workspaceId, cleanPayer(input.paidBy), (input.payerThirdParty || "").trim()]
     );
-    revalidatePath("/estadistiques");
-    revalidatePath("/concerts");
-    revalidatePath("/artista");
+    appChanged();
     return { id: input.id };
   }
   // Una despesa nova d'un bolo també la pot apuntar qui hi té «Dades
@@ -78,9 +76,7 @@ export async function saveTransactionAction(input: SaveTransactionInput): Promis
      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) on conflict (id) do nothing`,
     [id, workspaceId, kind, category, amount, input.date, input.concertId, input.member || "", input.fund || "", input.notes || "", cleanPayer(input.paidBy), (input.payerThirdParty || "").trim()]
   );
-  revalidatePath("/estadistiques");
-  revalidatePath("/concerts");
-  revalidatePath("/artista");
+  appChanged();
   return { id };
 }
 
@@ -92,8 +88,7 @@ export async function setTransactionPayerAction(id: string, paidBy: string) {
   const v = cleanPayer(paidBy);
   if (!v) throw new Error("Valor no vàlid");
   await db().query("update transactions set paid_by=$1 where id=$2 and workspace_id=$3", [v, id, workspaceId]);
-  revalidatePath("/estadistiques");
-  revalidatePath("/concerts");
+  appChanged();
 }
 
 // Canvia l'import d'una despesa ja desada (fitxa del concert).
@@ -104,9 +99,7 @@ export async function setTransactionAmountAction(id: string, amount: number) {
   const v = storable(amount, (await moneyReady()).cents);
   if (!(v > 0)) throw new Error("L'import ha de ser més gran que zero");
   await db().query("update transactions set amount=$1 where id=$2 and workspace_id=$3", [v, id, workspaceId]);
-  revalidatePath("/estadistiques");
-  revalidatePath("/concerts");
-  revalidatePath("/artista");
+  appChanged();
 }
 
 export async function deleteTransactionAction(id: string) {
@@ -114,7 +107,7 @@ export async function deleteTransactionAction(id: string) {
   if (!existing) return;
   const workspaceId = await resolveTransactionWorkspace(existing.concert_id);
   await db().query("delete from transactions where id=$1 and workspace_id=$2", [id, workspaceId]);
-  revalidatePath("/estadistiques");
+  appChanged();
 }
 
 // Rebut (foto del tiquet, PDF) adjunt a un moviment.
@@ -139,6 +132,6 @@ export async function uploadReceiptAction(formData: FormData): Promise<{ ok: boo
     [id, workspaceId, file.name || "rebut", mime, file.size, profile?.name || "", blobUrl]
   );
   await db().query("update transactions set receipt_file_id=$1 where id=$2", [id, transactionId]);
-  revalidatePath("/estadistiques");
+  appChanged();
   return { ok: true };
 }

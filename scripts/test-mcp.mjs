@@ -246,12 +246,14 @@ test("getProfile prefers the acting user; getViewMode ignores cookies inside it"
   assert.match(read("src/lib/view-mode.ts"), /if \(isActingUser\(\)\) return null;/);
 });
 
-test("the endpoint demands a token, and the middleware lets the connector through", () => {
+test("the endpoint demands a token, and the middleware lets the connector through", async () => {
   const route = read("src/app/api/mcp/route.ts");
   assert.equal((route.match(/required: true/g) ?? []).length, 2);
   assert.match(route, /acceptsToken: "oauth_token"/);
-  const mw = read("src/middleware.ts");
-  for (const p of ['"/api/mcp"', '"/api/mcp/(.*)"', '"/.well-known/(.*)"']) assert.ok(mw.includes(p), `middleware lists ${p}`);
+  // La llista del que s'obre sense compte és a lib/paths.ts.
+  const { PUBLIC } = await import("../src/lib/paths.ts");
+  assert.match(read("src/middleware.ts"), /createRouteMatcher\(PUBLIC\)/);
+  for (const p of ["/api/mcp", "/api/mcp/(.*)", "/.well-known/(.*)"]) assert.ok(PUBLIC.includes(p), `PUBLIC lists ${p}`);
 });
 
 for (const [name, fn] of tests) {

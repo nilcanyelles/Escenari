@@ -7,6 +7,7 @@
 // guia el rodeja i, en prémer-lo, passa al següent. Les tasques són a
 // help-tasks.ts. És l'ajuda d'ACTO portada a Escenari (vegeu
 // docs/ayuda-guiada.md a LLM Manager).
+import { paths, withParams } from "./paths";
 
 export type HelpStep = {
   text: string;
@@ -153,4 +154,4 @@ export function searchTasks<T extends HelpTask>(tasks: readonly T[], text: strin
 /** L'adreça que obre la tasca a la web i comença la guia. Les tasques de l'inici ("/resum", les del
  * menú del compte) passen per /ajuda, que tria l'inici de la vista de qui l'obre sense perdre el ?ajuda=. */
 export const helpLink = (t: Pick<HelpTask, "id" | "route">) =>
-  t.route === "/resum" ? `/ajuda?tasca=${encodeURIComponent(t.id)}` : `${t.route}${t.route.includes("?") ? "&" : "?"}ajuda=${encodeURIComponent(t.id)}`;
+  t.route === paths.entry ? paths.help(t.id) : withParams(t.route, { ajuda: t.id });

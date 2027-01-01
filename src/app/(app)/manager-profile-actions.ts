@@ -1,7 +1,7 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { revalidatePath } from "next/cache";
+import { appChanged } from "@/lib/fresh";
 import { requireManagerAction } from "@/lib/current-user";
 import { getOrCreatePersonProfile } from "@/lib/person-profile";
 import { normalize } from "@/lib/text";
@@ -68,8 +68,7 @@ export async function saveManagerProfileAction(formData: FormData): Promise<{ ok
     return pool.query("update bands set members=$1, crew=$2 where id=$3", [JSON.stringify(members), JSON.stringify(crew), b.id]);
   }));
 
-  revalidatePath("/grup");
-  revalidatePath("/agenda");
+  appChanged();
   return { ok: true };
 }
 
@@ -90,7 +89,6 @@ export async function saveManagerRoleAction(role: string): Promise<{ ok: boolean
     .filter((b) => (b.crew || []).some(mine));
   await Promise.all(bands.map((b) => pool.query("update bands set crew=$1 where id=$2 and workspace_id=$3",
     [JSON.stringify(b.crew.map((m: { name: string; role?: string }) => (mine(m) ? { ...m, role: next } : m))), b.id, profile.workspaceId])));
-  revalidatePath("/grup");
-  revalidatePath("/perfil");
+  appChanged();
   return { ok: true };
 }

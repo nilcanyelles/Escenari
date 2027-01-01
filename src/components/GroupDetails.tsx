@@ -16,7 +16,7 @@ import SaveInBar, { type LeaveAsk } from "@/components/SaveInBar";
 // «Dades del grup», a la configuració: la mateixa capçalera que l'Inici, amb la foto oberta, i
 // cada cosa es canvia allà on es veu: la portada (amb «Enquadra» es tria què en surt), el logo,
 // el nom i les etiquetes. A sota, els colors i, per a qui gestiona el grup, la descripció i
-// l'any en actiu. Les xarxes tenen la seva pàgina (/grup/xarxes).
+// l'any en actiu. Les xarxes tenen la seva pàgina (/xarxes).
 export default function GroupDetails({ band, about, leaving }: { band: Band; about: boolean; leaving: LeaveAsk }) {
   const router = useRouter();
   const [name, setName] = useState(band.name);

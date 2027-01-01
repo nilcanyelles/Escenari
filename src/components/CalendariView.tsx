@@ -16,6 +16,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import { TimePeriodIcon } from "@/components/TimePeriodBubble";
 import { setDayAvailabilityAction, deleteUnavailabilityAction } from "@/app/(artist)/actions";
 import type { UnavailabilityEvent } from "@/lib/unavailability";
+import { paths } from "@/lib/paths";
 
 // Tipus d'esdeveniment amb el seu color (la "Legend" del calendari).
 export const KIND_META: Record<string, { label: string; color: string; bg: string }> = {
@@ -53,12 +54,11 @@ function groupByDate(list: Concert[]) {
 // disponibilitat per a suplències es marca aquí mateix, dia a dia — un
 // botonet a cada cel·la que fa cicle lliure → disponible → no disponible.
 // Els dies amb bolo (busyDays) surten sols en vermell.
-export default function CalendariView({ bands, concerts, selectedBandId = "", icsToken = "", canCreate = true, allowBolo = true, detailBase = "/concerts", contacts = [], availability, busyDays = {}, unavailability, today }: {
-  bands: Band[]; concerts: Concert[]; selectedBandId?: string; icsToken?: string; canCreate?: boolean; allowBolo?: boolean; detailBase?: string; contacts?: Contact[];
+export default function CalendariView({ bands, concerts, selectedBandId = "", icsToken = "", canCreate = true, allowBolo = true, contacts = [], availability, busyDays = {}, unavailability, today }: {
+  bands: Band[]; concerts: Concert[]; selectedBandId?: string; icsToken?: string; canCreate?: boolean; allowBolo?: boolean; contacts?: Contact[];
   availability?: Record<string, boolean>; busyDays?: Record<string, string>;
-  // Esdeveniments personals de "no disponible" (vacances, etc.) — només al
-  // calendari del propi perfil (vegeu (artist)/artista/agenda/page.tsx);
-  // el gestor mai els passa, així que ni el botó "+ No disponible" ni els
+  // Esdeveniments personals de "no disponible" (vacances, etc.), només al
+  // calendari del propi perfil; el gestor mai els passa, així que ni el botó "+ No disponible" ni els
   // blocs vermells surten al calendari de grup.
   unavailability?: UnavailabilityEvent[];
   today: string;
@@ -195,7 +195,7 @@ export default function CalendariView({ bands, concerts, selectedBandId = "", ic
                 className="calx-ev"
                 style={{ background: ec.bg, color: ec.color, ["--calx-bar" as string]: ec.color }}
                 title={`${c.bandName} · ${c.city || c.venue || "—"}${c.time ? ` · ${c.time}h` : ""}`}
-                onClick={(e) => { e.stopPropagation(); openEvent(router, `${detailBase}/${c.id}`, c); }}
+                onClick={(e) => { e.stopPropagation(); openEvent(router, paths.event(c.id), c); }}
               >
                 <span className="calx-ev-text">
                   {kindOf(c) === "reunio"
@@ -269,7 +269,7 @@ export default function CalendariView({ bands, concerts, selectedBandId = "", ic
           <div className="upcoming-day-card-concerts">
             {(byDate[date] || []).map((c) => {
               return (
-                <div key={c.id} className="upcoming-concert-row clickable" onClick={() => openEvent(router, `${detailBase}/${c.id}`, c)}>
+                <div key={c.id} className="upcoming-concert-row clickable" onClick={() => openEvent(router, paths.event(c.id), c)}>
                   <div className="upcoming-concert-text">
                     <span className="upcoming-concert-band">
                       <span className="cal-day-dot" style={{ background: colorOf(c).color, marginRight: 6, display: "inline-block" }}></span>
@@ -361,7 +361,7 @@ export default function CalendariView({ bands, concerts, selectedBandId = "", ic
         </div>
         <div className="cal-view-pills-right">
           {canMarkUnavailable && <UnavailabilityButton defaultDate={calSelectedDate || today} />}
-          {canCreate && <NewEventButton bands={bands} selectedBandId={selectedBandId} allowBolo={() => allowBolo} defaultDate={calSelectedDate || today} dayChosen={!!calSelectedDate} detailBase={() => detailBase} />}
+          {canCreate && <NewEventButton bands={bands} selectedBandId={selectedBandId} allowBolo={() => allowBolo} defaultDate={calSelectedDate || today} dayChosen={!!calSelectedDate} />}
         </div>
       </div>
 

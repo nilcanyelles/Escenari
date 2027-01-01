@@ -1,7 +1,7 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { revalidatePath } from "next/cache";
+import { appChanged } from "@/lib/fresh";
 import { db } from "@/lib/db";
 import { requireConcertAccess } from "@/lib/band-access";
 import { today, addDays } from "@/lib/format";
@@ -54,7 +54,7 @@ async function change(c: Ctx, run: (w: Work) => Promise<void>): Promise<void> {
 
 async function act(run: () => Promise<void>): Promise<Result> {
   const r = await attempt(run);
-  if (!r.error) for (const p of ["/rutes", "/artista/rutes", "/grup", "/artista"]) revalidatePath(p);
+  if (!r.error) appChanged();
   return r;
 }
 

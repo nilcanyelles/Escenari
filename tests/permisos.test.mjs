@@ -13,9 +13,10 @@ const songs = await load("app/(app)/grup/songs-actions.ts");
 const social = await load("app/(app)/grup/social-actions.ts");
 const contacts = await load("app/(app)/contactes/actions.ts");
 const { currentSearchWho, searchAll } = await load("lib/search.ts");
-const { default: GrupPage } = await load("app/(artist)/artista/grup/page.tsx");
-const { default: ContactesPage } = await load("app/(artist)/artista/contactes/page.tsx");
-const { default: MaterialPage } = await load("app/(artist)/material/[bandId]/page.tsx");
+const { default: GrupPage } = await load("app/(app)/(grup)/MemberGroup.tsx");
+const { default: ContactesAll } = await load("app/(app)/documents/contactes/tots/page.tsx");
+const ContactesPage = async () => { const view = await ContactesAll(); return view.type(view.props); }; // la versió que toca a qui mira
+const { default: MaterialPage } = await load("app/(app)/material/[bandId]/page.tsx");
 
 // Cada persona, amb els permisos que té donats i les pestanyes que ha de veure.
 const NONE = { songs: false, riders: false, setlists: false };
@@ -124,7 +125,7 @@ test("qui s'afegeix és músic, crew o totes dues coses segons el que s'hi posa"
 });
 
 // El que rep la pàgina de Grup de cadascú: del que no veu, no n'hi ha d'arribar res.
-async function grup(who) { actAs(who); return (await GrupPage({ searchParams: Promise.resolve({}) })).props.children.find((c) => c.props.caps).props; }
+async function grup(who) { actAs(who); return (await GrupPage({ bandId: "g" })).props.children.find((c) => c.props.caps).props; }
 test("a la pàgina de Grup no hi arriba res de les seccions que no es poden veure", async () => {
   for (const [id, [, tabs]] of Object.entries(ALL)) {
     const p = await grup(id), has = (t) => tabs.split(" ").includes(t);
@@ -143,11 +144,11 @@ test("les pàgines de contactes i de material segueixen els mateixos permisos", 
   assert.equal(await seen("contactes"), "c");
   assert.equal(await seen("tothom"), "no");
   // Els enllaços antics de material porten a la pestanya del grup que cadascú pot veure.
-  const mat = async (who) => { actAs(who); try { await MaterialPage({ params: Promise.resolve({ bandId: "g" }) }); } catch (e) { return e.message.replace("redirect /artista/grup?grup=g", ""); } };
-  assert.equal(await mat("tothom"), "&tab=cancons");
-  assert.equal(await mat("riders"), "&tab=recursos");
-  assert.equal(await mat("setlists"), "&tab=cancons");
-  assert.equal(await mat("res"), "");
+  const mat = async (who) => { actAs(who); try { await MaterialPage({ params: Promise.resolve({ bandId: "g" }) }); } catch (e) { return e.message.replace("redirect ", ""); } };
+  assert.equal(await mat("tothom"), "/cancons?grup=g");
+  assert.equal(await mat("riders"), "/documents?grup=g");
+  assert.equal(await mat("setlists"), "/cancons?grup=g");
+  assert.equal(await mat("res"), "/inici?grup=g");
   assert.equal(await mat("fora"), "notFound");
 });
 

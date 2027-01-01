@@ -9,7 +9,8 @@ import InstrumentRegistry from "@/components/InstrumentRegistry";
 import Motion from "@/components/Motion";
 import NoPageZoom from "@/components/NoPageZoom";
 import ThemeSync from "@/components/ThemeSync";
-import { ALWAYS_DARK, BAR_COLOR, THEME_COOKIE, type Theme } from "@/lib/theme";
+import { BAR_COLOR, THEME_COOKIE, type Theme } from "@/lib/theme";
+import { ALWAYS_DARK } from "@/lib/paths";
 import { STARTUP, startupFile } from "@/lib/splash";
 import "../../style.css";
 
@@ -20,7 +21,7 @@ const savedTheme = async (): Promise<Theme> => ((await cookies()).get(THEME_COOK
 export async function generateMetadata(): Promise<Metadata> {
   const theme = await savedTheme();
   return {
-    title: "Escenari",
+    title: { default: "Escenari", template: "%s · Escenari" }, // el nom de cada pantalla: lib/titles.ts
     description: "Gestió d'actuacions musicals",
     appleWebApp: { capable: true, title: "Escenari", statusBarStyle: theme === "light" ? "default" : "black", startupImage: STARTUP.map((s) => ({ url: startupFile(s, theme), media: s.media })) },
     other: { "apple-mobile-web-app-capable": "yes" },
