@@ -5,9 +5,12 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Band, Contact, ContactKind } from "@/lib/types";
 import { deleteContactAction } from "@/app/(app)/contactes/actions";
+import VerifiedTick from "@/components/VerifiedTick";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { personPhotoDataUri, splitInstruments } from "@/lib/tags";
+import ContactCard from "@/components/ContactCard";
 import ContactModal from "@/components/ContactModal";
+import RowMenu from "@/components/RowMenu";
 import { usePersonLayer } from "@/components/PersonLayer";
 import { openContactCardAction } from "@/app/p/profile-actions";
 import ContactFollowups from "@/components/ContactFollowups";
@@ -90,13 +93,12 @@ function profileContactFor(name: string, allBands: Band[]): { phone: string; ema
 export default function ContactesView({ contacts, allBands, photosByName = {}, bandId, interactions = [], hiddenBandsByName = {}, embedded = false, canEdit = true }: { contacts: Contact[]; allBands: Band[]; photosByName?: Record<string, string>; bandId?: string; interactions?: ContactInteraction[]; hiddenBandsByName?: Record<string, string[]>; embedded?: boolean; canEdit?: boolean }) {
   const [search, setSearch] = useState("");
   const [kindFilter, setKindFilter] = useState<"tots" | ContactKind>("tots");
-  const [openId, setOpenId] = useState<string | null>(null);
-  // ?contacte=<id> (el cercador de la capçalera) obre directament aquell
-  // contacte; a qui només els pot consultar, el deixa sol a la llista.
+  const [openId, setOpenId] = useState<string | null>(null), [cardId, setCardId] = useState<string | null>(null); // el que s'edita, i la fitxa oberta
+  // ?contacte=<id> (el cercador de la capçalera) obre directament la fitxa d'aquell contacte.
   // La fitxa d'algú dels grups pren el seu lloc a l'adreça: enrere no el torna a obrir.
   useUrlParam("contacte", (id) => {
     const c = contacts.find((x) => x.id === id), q = new URLSearchParams(window.location.search);
-    if (!c || !inBands(c)) return canEdit ? setOpenId(id) : setSearch(c?.name || "");
+    if (!c || !inBands(c)) return setCardId(id);
     if (!q.has("contacte")) return;
     q.delete("contacte");
     window.history.replaceState(null, "", window.location.pathname + (q.size ? "?" + q : ""));
@@ -143,7 +145,7 @@ export default function ContactesView({ contacts, allBands, photosByName = {}, b
 
   const openContact = openId ? contacts.find((c) => c.id === openId) || null : null;
 
-  // En tocar algú del grup surt la seva fitxa; els altres, la del contacte per editar.
+  // En tocar algú del grup surt la seva fitxa; els altres, la del contacte.
   const photoOf = (c: Contact) => (c.kinds.includes("grup") && photosByName[normalize(c.name)]) || "";
   function inBands(c: Contact) { return c.kinds.includes("grup") && !!badgesByName[c.name]?.inBands; }
   function openCard(c: Contact) {
@@ -153,7 +155,13 @@ export default function ContactesView({ contacts, allBands, photosByName = {}, b
       does: [...info.instruments.map((name) => ({ name, crew: false })), ...info.functions.map((name) => ({ name, crew: true }))],
     });
   }
-  const opens = (c: Contact) => (inBands(c) ? () => openCard(c) : canEdit ? () => setOpenId(c.id) : undefined);
+  const tagsOf = (c: Contact) => {
+    const info = badgesByName[c.name];
+    return !c.kinds.includes("grup") ? c.kinds.map((k) => KIND_META[k] || { label: k, hue: 258 })
+      : [...(info?.isMusician || !info?.isCrew ? [KIND_META.grup] : []), ...(info?.isCrew ? [{ label: "Crew", hue: 70 }] : [])];
+  };
+  const pills = (c: Contact) => tagsOf(c).map((k) => <span key={k.label} className="gr-pill" style={{ "--hue": k.hue } as React.CSSProperties}>{k.label}</span>);
+  const shownCard = cardId ? contacts.find((c) => c.id === cardId) || null : null;
 
   const followups = <ContactFollowups contacts={contacts} interactions={interactions} canEdit={canEdit} />;
   const filters = FILTERS.map((f) => ({ ...f, n: f.kind === "tots" ? contacts.length : contacts.filter((c) => c.kinds.includes(f.kind as ContactKind)).length })).filter((f) => f.n > 0);
@@ -190,15 +198,16 @@ export default function ContactesView({ contacts, allBands, photosByName = {}, b
             <div className="table-wrap no-clip">
               {list.slice(0, visible).map((c) => {
                 const info = badgesByName[c.name], person = c.kinds.includes("grup"), profile = person ? profileContactFor(c.name, allBands) : null;
-                const phone = c.phone || profile?.phone || "", email = c.email || profile?.email || "";
-                const kinds = !person ? c.kinds.map((k) => KIND_META[k] || { label: k, hue: 258 })
-                  : [...(info?.isMusician || !info?.isCrew ? [KIND_META.grup] : []), ...(info?.isCrew ? [{ label: "Crew", hue: 70 }] : [])];
-                const place = person ? info?.bandNames.join(", ") : c.company, open = opens(c);
+                // Qui té compte d'Escenari: el que hi ha posat ell mana, i aquí no es pot editar.
+                const own = !!c.linked && !!info?.inBands, phone = (own && profile?.phone) || c.phone || profile?.phone || "", email = (own && profile?.email) || c.email || profile?.email || "";
+                const place = person ? info?.bandNames.join(", ") : c.company, open = () => (inBands(c) ? openCard(c) : setCardId(c.id));
+                // Al mòbil, l'etiqueta va al costat del nom; a l'ordinador té la seva columna.
+                const tags = (where: string) => <div className={"ct-kinds " + where}>{pills(c)}</div>;
                 return (
-                  <div key={c.id} className={"t-row contactes-cols" + (open ? " clickable" : "")} style={{ "--hue": kinds[0]?.hue ?? 258 } as React.CSSProperties} onClick={open}>
-                    <div className="ct-name"><img src={photoOf(c) ? `/api/file/${photoOf(c)}` : personPhotoDataUri(c.name)} alt="" loading="lazy" />{open ? <button type="button">{c.name}</button> : <b>{c.name}</b>}</div>
+                  <div key={c.id} className={"t-row contactes-cols clickable"} style={{ "--hue": tagsOf(c)[0]?.hue ?? 258 } as React.CSSProperties} onClick={open}>
+                    <div className="ct-name"><img src={photoOf(c) ? `/api/file/${photoOf(c)}` : personPhotoDataUri(c.name)} alt="" loading="lazy" /><div className="ct-who"><button type="button">{c.name}</button>{own && <VerifiedTick size={14} title="Té compte d'Escenari: les dades són les del seu compte" />}{tags("phone")}</div></div>
                     <div className="ct-sub">
-                      <div className="ct-kinds">{kinds.map((k) => <span key={k.label} className="gr-pill" style={{ "--hue": k.hue } as React.CSSProperties}>{k.label}</span>)}</div>
+                      {tags("desk")}
                       <div className="ct-does" title={[...(info?.instruments || []), ...(info?.functions || [])].join(" · ") || undefined}>
                         {[...(info?.instruments || []), ...(info?.functions || [])].map((x) => <span key={x} className="ct-it">{x}</span>)}
                         {!info?.instruments.length && !info?.functions.length && c.role}
@@ -210,9 +219,14 @@ export default function ContactesView({ contacts, allBands, photosByName = {}, b
                       <div>{email && <a className="ct-link" href={`mailto:${email}`} title={`Escriu a ${email}`} aria-label={`Escriu a ${c.name}: ${email}`}><Icon name="mail" /><span>{email}</span></a>}</div>
                       <div className="ct-more">
                         {c.address && <a className="gs-ghost" title={`Mapa: ${c.address}`} aria-label={`${c.name} al mapa`} href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.address)}`} target="_blank" rel="noreferrer"><Icon name="pin" /></a>}
-                        {canEdit && person && info?.inBands && <button type="button" className="gs-ghost" title="Edita'n el telèfon, el correu…" aria-label={`Edita el contacte de ${c.name}`} onClick={() => setOpenId(c.id)}><Icon name="pencil" /></button>}
-                        {canEdit && <button type="button" className="gs-ghost out" title="Elimina el contacte" aria-label={`Elimina el contacte de ${c.name}`} onClick={() => setRemoving(c)}><Icon name="trash" /></button>}
+                        {canEdit && !own && <button type="button" className="gs-ghost" title="Edita el contacte" aria-label={`Edita el contacte de ${c.name}`} onClick={() => setOpenId(c.id)}><Icon name="pencil" /></button>}
+                        {canEdit && <button type="button" className="gs-ghost" title="Elimina el contacte" aria-label={`Elimina el contacte de ${c.name}`} onClick={() => setRemoving(c)}><Icon name="trash" /></button>}
                       </div>
+                      {/* Al mòbil, només els tres punts: trucar i escriure és a la fitxa. */}
+                      {canEdit && <div className="ct-dots"><RowMenu name={c.name} className="gs-ghost" items={[
+                        ...(own ? [] : [{ icon: "pencil" as const, label: "Edita", onClick: () => setOpenId(c.id) }]),
+                        { icon: "trash", label: "Elimina", danger: true, onClick: () => setRemoving(c) },
+                      ]} /></div>}
                     </div>
                   </div>
                 );
@@ -242,6 +256,10 @@ export default function ContactesView({ contacts, allBands, photosByName = {}, b
         />
       )}
       {person.layer}
+      {shownCard && (
+        <ContactCard contact={shownCard} tags={<span className="cc-tags">{pills(shownCard)}</span>} onClose={() => setCardId(null)}
+          onEdit={canEdit && !shownCard.linked ? () => { setCardId(null); setOpenId(shownCard.id); } : undefined} />
+      )}
       {openContact && (
         <ContactModal
           key={openContact.id} contact={openContact} onClose={() => setOpenId(null)}

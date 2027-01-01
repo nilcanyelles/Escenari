@@ -1,9 +1,10 @@
 "use client";
 
 import { audioProblem, isMp3, ONLY_MP3 } from "@/lib/audio-file";
+import { sendDirect } from "@/lib/direct-upload";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { deleteFileAction, lookupSongAction, saveSongAction, uploadSongCoverAction } from "@/app/(app)/grup/songs-actions";
+import { cancelSongFileAction, deleteFileAction, finishSongFileAction, lookupSongAction, saveSongAction, startSongFileAction, uploadSongCoverAction } from "@/app/(app)/grup/songs-actions";
 import PerformView from "@/app/escenari-mode/[setlistId]/PerformView";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import DeleteFileDialog from "@/components/DeleteFileDialog";
@@ -135,25 +136,21 @@ export default function SongStudio({ song, bandId, bandName, bandLogo, bandColor
   }
 
   // ---- Fitxers: es pugen d'un en un, amb el progrés.
-  function send(file: File, instrument: string, onPercent: (n: number) => void): Promise<{ ok: boolean; error?: string }> {
-    return new Promise((resolve) => {
-      // Els bytes se'n van de seguida i el que triga és desar-los: el progrés puja de pressa
-      // fins al 95% i després a poc a poc, i no arriba al final fins que el servidor respon.
-      const xhr = new XMLHttpRequest(), start = performance.now();
-      let shown = 0;
-      const timer = window.setInterval(() => {
-        const ms = performance.now() - start;
-        shown = ms < 3000 ? (ms / 3000) * 95 : shown + (99 - shown) * 0.035;
-        onPercent(Math.round(shown));
-      }, 100);
-      const end = (res: { ok: boolean; error?: string }) => { window.clearInterval(timer); resolve(res); };
-      xhr.onload = () => { try { end(JSON.parse(xhr.responseText)); } catch { end({ ok: xhr.status >= 200 && xhr.status < 300, error: "No s'ha pogut pujar el fitxer" }); } };
-      xhr.onerror = () => end({ ok: false, error: "No s'ha pogut pujar: comprova la connexió" });
-      const fd = new FormData();
-      fd.set("bandId", bandId); fd.set("songId", song.id); fd.set("instrument", instrument); fd.set("file", file);
-      xhr.open("POST", "/api/songs/upload");
-      xhr.send(fd);
-    });
+  async function send(file: File, instrument: string, onPercent: (n: number) => void): Promise<{ ok: boolean; error?: string }> {
+    const at = { bandId: bandId || null, songId: song.id };
+    let id = "";
+    try {
+      const problem = audioProblem(file, new Uint8Array(await file.slice(0, 4).arrayBuffer()));
+      if (problem) return { ok: false, error: problem };
+      const go = await startSongFileAction({ ...at, name: file.name, type: file.type, size: file.size, instrument });
+      if (!go.ok) return go;
+      id = go.id;
+      await sendDirect({ path: go.path, mime: go.mime, pass: go.pass, file, onPart: (part) => onPercent(Math.min(99, Math.round(part * 100))) });
+      return await finishSongFileAction({ ...at, id });
+    } catch {
+      if (id) cancelSongFileAction(id).catch(() => {});
+      return { ok: false, error: "No s'ha pogut pujar: comprova la connexió i torna-ho a provar" };
+    }
   }
   async function upload(picked: File[], instrument: string) {
     if (!picked.length || uploading) return;

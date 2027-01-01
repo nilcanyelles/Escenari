@@ -982,8 +982,8 @@ const CONTACTES: HelpTask[] = [
     steps: [
       { text: "Prem la pestanya «Contactes».", help: "agencia-tab-contactes" },
       { text: "Prem «+ Contacte».", help: "contacte-nou" },
-      { text: "Escriu el nom i les dades (càrrec, empresa, telèfon, correu…).", help: "contacte-nom" },
-      { text: "Prem la ✕ per tancar.", help: "contacte-tanca" },
+      { text: "Escriu el nom i les dades (empresa, funció, telèfon, correu…).", help: "contacte-nom" },
+      { text: "Prem «Desa».", help: "contacte-desa" },
       { text: "A «Vols desar els canvis?», prem «Sí».", help: "desar-si" },
     ],
   },

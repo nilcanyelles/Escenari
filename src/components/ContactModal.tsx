@@ -1,169 +1,84 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import SaveChangesDialog from "@/components/SaveChangesDialog";
+import { useRouter } from "next/navigation";
 import type { Contact } from "@/lib/types";
-import { personPhotoDataUri, personColorHue } from "@/lib/tags";
 import { saveContactAction, deleteContactAction } from "@/app/(app)/contactes/actions";
-import DeleteButton from "@/components/DeleteButton";
-
-const KIND_META: Record<string, { label: string; hue: number }> = {
-  grup: { label: "Artista", hue: 290 },
-  ruta: { label: "Full de ruta", hue: 220 },
-  empresa: { label: "Empresa", hue: 155 },
-};
+import ConfirmDialog from "@/components/ConfirmDialog";
+import Icon from "@/components/Icon";
+import SaveChangesDialog from "@/components/SaveChangesDialog";
+import Sheet from "@/components/Sheet";
 
 type Cf = { name: string; role: string; phone: string; email: string; company: string; cif: string; address: string; iban: string; notes: string };
 
-// "defaults": per a contactes vinculats a músics/crew d'un grup, el telèfon
-// i correu del seu perfil, per omplir-los quan el contacte encara no en té
-// (mai es desen al perfil — només aquí, al contacte mateix, si es confirmen).
+// Crear o editar un contacte. Qui té compte d'Escenari no arriba mai aquí: les seves dades les porta ell.
+// "defaults": per a la gent d'un grup sense compte, el telèfon i el correu que té al grup, per omplir-los
+// quan el contacte encara no en té (mai es desen al grup, només al contacte, si es confirmen).
 export default function ContactModal({ contact, onClose, defaults }: { contact: Contact | null; onClose: () => void; defaults?: { phone: string; email: string } }) {
   const router = useRouter();
-  const isNew = !contact;
   const [cf, setCf] = useState<Cf>({
     name: contact?.name || "", role: contact?.role || "", phone: contact?.phone || defaults?.phone || "", email: contact?.email || defaults?.email || "",
     company: contact?.company || "", cif: contact?.cif || "", address: contact?.address || "", iban: contact?.iban || "",
     notes: contact?.notes || "",
   });
-  const [isEditing, setIsEditing] = useState(isNew);
-  const [saving, setSaving] = useState(false);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  // Sense botó de desar: en tancar amb canvis es pregunta si es desen.
-  const savedRef = useRef(cf);
-  const [askSave, setAskSave] = useState(false);
-  const dirty = isEditing && JSON.stringify(cf) !== JSON.stringify(savedRef.current);
-  function requestClose() {
-    if (saving) return;
-    if (dirty) setAskSave(true);
-    else onClose();
-  }
+  const first = useRef(cf);
+  const [more, setMore] = useState(!!(cf.cif || cf.iban || cf.address || cf.notes));
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [removing, setRemoving] = useState(false), [asking, setAsking] = useState(false);
+  const dirty = JSON.stringify(cf) !== JSON.stringify(first.current);
+  const close = () => { if (!busy) { if (dirty) setAsking(true); else onClose(); } };
 
-  async function handleSave(): Promise<boolean> {
-    if (!cf.name.trim()) return false;
-    setSaving(true);
-    await saveContactAction({ id: contact?.id || null, ...cf });
+  async function save() {
+    setBusy(true); setError("");
+    const res = await saveContactAction({ id: contact?.id || null, ...cf }).catch(() => ({ ok: false as const, error: "No s'ha pogut desar. Torna-ho a provar." }));
+    setBusy(false); setAsking(false);
+    if (!res.ok) return setError(res.error);
     router.refresh();
-    savedRef.current = cf;
-    setSaving(false);
-    return true;
-  }
-
-  async function handleDelete() {
-    if (!contact) return;
-    setShowDeleteConfirm(false);
-    setSaving(true);
-    await deleteContactAction(contact.id);
-    router.refresh();
-    setSaving(false);
     onClose();
   }
-
-  const hue = personColorHue(cf.name || "?");
-  const modalStyle = { background: `linear-gradient(160deg, oklch(var(--tint-l) var(--tint-c) ${hue} / 0.5) 0%, var(--bg-modal) 55%), var(--bg-modal)` };
+  async function remove() {
+    if (!contact) return;
+    setBusy(true);
+    try { await deleteContactAction(contact.id); router.refresh(); onClose(); }
+    catch { setRemoving(false); setError("No s'ha pogut eliminar. Torna-ho a provar."); }
+    setBusy(false);
+  }
+  const field = (k: keyof Cf, label: string, x: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <div>
+      <label className="form-label" htmlFor={"ct-" + k}>{label}</label>
+      <input id={"ct-" + k} className="field-input" autoComplete="off" value={cf[k]} onChange={(e) => setCf((p) => ({ ...p, [k]: e.target.value }))} {...x} />
+    </div>
+  );
 
   return (
-    <div className="modal-overlay" onClick={requestClose}>
-      <div className="modal member-profile-modal" style={modalStyle} onClick={(e) => e.stopPropagation()}>
-        <div style={{ display: "flex", alignItems: "flex-start", gap: 18, marginBottom: 24 }}>
-          {!isNew && <img className="member-avatar" src={personPhotoDataUri(cf.name || contact!.name)} alt="" />}
-          <div style={{ flex: 1, minWidth: 0, paddingTop: isNew ? 0 : 6 }}>
-            {isEditing ? (
-              <input className="field-input" style={{ fontFamily: "'Space Grotesk',sans-serif", fontSize: 20, fontWeight: 700, background: "var(--bg-hover)", borderColor: "transparent", color: "var(--text)" }}
-                type="text" placeholder="Nom del contacte" data-help="contacte-nom" value={cf.name} onChange={(e) => setCf((p) => ({ ...p, name: e.target.value }))} autoFocus={isNew} />
-            ) : (
-              <div className="band-modal-name">{cf.name}</div>
-            )}
-            {!isNew && contact!.kinds.length > 0 && (
-              <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginTop: 8 }}>
-                {contact!.kinds.map((k) => {
-                  const meta = KIND_META[k] || { label: k, hue: 258 };
-                  return <span key={k} className="badge" style={{ background: `oklch(0.72 0.14 ${meta.hue} / 0.16)`, color: `oklch(var(--tag-l) 0.14 ${meta.hue})` }}>{meta.label}</span>;
-                })}
-              </div>
-            )}
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 6, flex: "none" }}>
-            {!isEditing && (
-              <button type="button" className="modal-close" title="Editar" aria-label="Editar" onClick={() => { savedRef.current = cf; setIsEditing(true); }}>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
-              </button>
-            )}
-            <button className="modal-close" title="Tanca" aria-label="Tanca" onClick={requestClose} data-help="contacte-tanca">✕</button>
-          </div>
-        </div>
-
-        {isEditing ? (
-          <>
-            <div className="form-row" style={{ marginBottom: 12 }}>
-              <div><label className="form-label">Rol / càrrec</label><input className="field-input form-field" type="text" value={cf.role} onChange={(e) => setCf((p) => ({ ...p, role: e.target.value }))} /></div>
-              <div><label className="form-label">Empresa</label><input className="field-input form-field" type="text" value={cf.company} onChange={(e) => setCf((p) => ({ ...p, company: e.target.value }))} /></div>
+    <>
+      {!removing && !asking && (
+        <Sheet alone title={contact ? "Edita el contacte" : "Nou contacte"} onClose={close}>
+          <form className="gs-form" onSubmit={(e) => { e.preventDefault(); if (cf.name.trim() && !busy) save(); }}>
+            {field("name", "Nom", { autoFocus: !contact, ...({ "data-help": "contacte-nom" }) })}
+            <div className="gv-two">{field("company", "Empresa")}{field("role", "Funció")}</div>
+            <div className="gv-two">{field("phone", "Telèfon", { type: "tel", inputMode: "tel" })}{field("email", "Correu", { type: "email", inputMode: "email" })}</div>
+            {more ? (
+              <>
+                <div className="gv-two">{field("cif", "CIF o NIF")}{field("iban", "IBAN")}</div>
+                {field("address", "Adreça")}
+                <div>
+                  <label className="form-label" htmlFor="ct-notes">Notes</label>
+                  <textarea id="ct-notes" className="field-input" rows={2} value={cf.notes} onChange={(e) => setCf((p) => ({ ...p, notes: e.target.value }))} />
+                </div>
+              </>
+            ) : <button type="button" className="ev-chip ct-extra" onClick={() => setMore(true)}><Icon name="plus" />CIF, IBAN, adreça i notes</button>}
+            {error && <p className="sh-error" role="alert">{error}</p>}
+            <div className={"te-sheet-foot" + (contact ? " two" : "")}>
+              {contact && <button type="button" className="btn-danger-outline" disabled={busy} onClick={() => setRemoving(true)}>Elimina</button>}
+              <button type="submit" className="btn-save" data-help="contacte-desa" disabled={busy || !cf.name.trim()}>{busy ? "Desant…" : "Desa"}</button>
             </div>
-            <div className="form-row" style={{ marginBottom: 12 }}>
-              <div><label className="form-label">Telèfon</label><input className="field-input form-field" type="text" value={cf.phone} onChange={(e) => setCf((p) => ({ ...p, phone: e.target.value }))} /></div>
-              <div><label className="form-label">Correu electrònic</label><input className="field-input form-field" type="text" value={cf.email} onChange={(e) => setCf((p) => ({ ...p, email: e.target.value }))} /></div>
-            </div>
-            <div className="form-row" style={{ marginBottom: 12 }}>
-              <div><label className="form-label">CIF/NIF</label><input className="field-input form-field" type="text" value={cf.cif} onChange={(e) => setCf((p) => ({ ...p, cif: e.target.value }))} /></div>
-              <div><label className="form-label">IBAN</label><input className="field-input form-field" type="text" value={cf.iban} onChange={(e) => setCf((p) => ({ ...p, iban: e.target.value }))} /></div>
-            </div>
-            <div style={{ marginBottom: 12 }}>
-              <label className="form-label">Adreça</label>
-              <input className="field-input form-field" type="text" value={cf.address} onChange={(e) => setCf((p) => ({ ...p, address: e.target.value }))} />
-            </div>
-            <div style={{ marginBottom: 16 }}>
-              <label className="form-label">Notes</label>
-              <input className="field-input form-field" type="text" value={cf.notes} onChange={(e) => setCf((p) => ({ ...p, notes: e.target.value }))} />
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="cf-view-grid" style={{ marginBottom: 16 }}>
-              <div><span className="form-label">Rol / càrrec</span><div className="cf-view-value">{cf.role || "—"}</div></div>
-              <div><span className="form-label">Empresa</span><div className="cf-view-value">{cf.company || "—"}</div></div>
-              <div><span className="form-label">Telèfon</span><div className="cf-view-value">{cf.phone || "—"}</div></div>
-              <div><span className="form-label">Correu electrònic</span><div className="cf-view-value">{cf.email || "—"}</div></div>
-              <div><span className="form-label">CIF/NIF</span><div className="cf-view-value">{cf.cif || "—"}</div></div>
-              <div><span className="form-label">IBAN</span><div className="cf-view-value">{cf.iban || "—"}</div></div>
-            </div>
-            <div style={{ marginBottom: 16 }}>
-              <span className="form-label">Adreça</span>
-              <div className="cf-view-value">{cf.address || "—"}</div>
-            </div>
-            {cf.notes && (
-              <div style={{ marginBottom: 16 }}>
-                <span className="form-label">Notes</span>
-                <div className="cf-view-value">{cf.notes}</div>
-              </div>
-            )}
-          </>
-        )}
-
-        {!isNew && (
-          <DeleteButton disabled={saving} onClick={() => setShowDeleteConfirm(true)}>Eliminar contacte</DeleteButton>
-        )}
-      </div>
-
-      {showDeleteConfirm && (
-        <div className="modal-overlay cf-confirm-overlay" onClick={(e) => { e.stopPropagation(); setShowDeleteConfirm(false); }}>
-          <div className="modal cf-confirm-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="cf-confirm-message">Estàs segur que vols eliminar aquest contacte?</div>
-            <div className="modal-actions cf-confirm-actions">
-              <button type="button" className="btn-danger-outline" disabled={saving} onClick={handleDelete}>Eliminar el contacte</button>
-              <button type="button" className="btn-outline" onClick={() => setShowDeleteConfirm(false)}>Torna enrere</button>
-            </div>
-          </div>
-        </div>
+          </form>
+        </Sheet>
       )}
-      {askSave && (
-        <SaveChangesDialog
-          busy={saving}
-          onStay={() => setAskSave(false)}
-          onDiscard={() => { setAskSave(false); onClose(); }}
-          onSave={async () => { if (await handleSave()) { setAskSave(false); onClose(); } else setAskSave(false); }}
-        />
+      {removing && contact && (
+        <ConfirmDialog title="Eliminar el contacte?" message={<>S&apos;eliminarà <strong>{contact.name}</strong> dels contactes.</>} busy={busy} onCancel={() => setRemoving(false)} onConfirm={remove} />
       )}
-    </div>
+      {asking && <SaveChangesDialog busy={busy} onStay={() => setAsking(false)} onDiscard={onClose} onSave={() => (cf.name.trim() ? save() : (setAsking(false), setError("Falta el nom")))} />}
+    </>
   );
 }

@@ -236,4 +236,5 @@ export type Contact = {
   address: string;
   iban: string;
   notes: string;
+  linked?: boolean; // té compte d'Escenari: les seves dades les porta ella mateixa
 };

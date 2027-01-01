@@ -1,12 +1,15 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { requireBandAccess as requirePerm } from "@/lib/band-access";
 import { getProfile } from "@/lib/current-user";
 import { tracksPerSongCap } from "@/lib/billing";
-import { spaceProblem, uploadFileBlob, deleteFileBlob } from "@/lib/blob-storage";
-import { audioProblem, isSound } from "@/lib/audio-file";
+import { NO_SPACE, SPACE_LIMIT } from "@/lib/blob-space";
+import { deleteBlobs, deleteFileBlob, firstBytes, spaceProblem, uploadFileBlob, uploadPass, uploadedBlob } from "@/lib/blob-storage";
+import { audioProblem, isSound, mp3Bytes, ONLY_MP3 } from "@/lib/audio-file";
+import { ALL_BYTES } from "@/lib/drive-data";
 import { blobsOfSong, dropUnused } from "@/lib/file-cleanup";
 
 const MAX_FILE_BYTES = 100 * 1024 * 1024; // 100 MB per fitxer
@@ -249,36 +252,88 @@ export async function importSongsAction(bandId: string, raw: string): Promise<{ 
   return { imported };
 }
 
-// Pujada de fitxers (gravacions, documents, vídeos, memos de veu) via FormData.
-// El binari va a Vercel Blob, no a Postgres — així no consumeix la quota de
-// transferència de la base de dades.
-export async function uploadFileAction(formData: FormData): Promise<{ ok: boolean; error?: string }> {
-  const bandId = String(formData.get("bandId") || "") || null;
-  const songId = String(formData.get("songId") || "") || null;
-  const instrument = String(formData.get("instrument") || "");
-  const file = formData.get("file") as File | null;
-  if ((!bandId && !songId) || !file) return { ok: false, error: "Falta el fitxer" };
-  const { workspaceId, who } = await requireSongAccess(bandId, songId);
-  if (file.size > MAX_FILE_BYTES) return { ok: false, error: "Màxim 100 MB per fitxer" };
-  const sound = isSound(file), mime = sound ? "audio/mpeg" : file.type || "application/octet-stream";
-  if (sound) {
-    const problem = audioProblem(file, new Uint8Array(await file.slice(0, 4).arrayBuffer()));
-    if (problem) return { ok: false, error: problem };
-    const limitError = await checkTrackLimits(bandId, songId);
-    if (limitError) return { ok: false, error: limitError };
-  }
-  const full = await spaceProblem(file.size);
-  if (full) return { ok: false, error: full };
-  const buf = Buffer.from(await file.arrayBuffer());
-  const id = "fl" + Date.now() + Math.floor(Math.random() * 1000);
-  const blobUrl = await uploadFileBlob("files/" + id, buf, mime);
-  await db().query(
-    `insert into files (id, workspace_id, band_id, song_id, name, mime, size, data, uploaded_by, instrument, blob_url)
-     values ($1,$2,$3,$4,$5,$6,$7,null,$8,$9,$10)`,
-    [id, workspaceId, bandId, songId, file.name || "fitxer", mime, file.size, who, instrument, blobUrl]
-  );
+// ---- Àudios i partitures: directe del navegador al magatzem ----
+// Com a «Documents»: es reserva el lloc, el fitxer hi va sense passar pel nostre servidor (Vercel
+// només hi deixa passar 4,5 MB) i s'acaba. Mentre es puja, la fitxa és «pendent»: no té grup ni
+// cançó, o sigui que no surt enlloc, però la mida ja compta per al límit.
+type Sent = { ok: true } | { ok: false; error: string };
+const bad = (error: string) => ({ ok: false as const, error });
+const PENDING = "pendent:", pathOf = (id: string) => "files/" + id;
+
+/** Qui hi puja, si pot, i si la cançó és de debò d'aquest grup. */
+async function songAccess(bandId: string | null, songId: string): Promise<Awaited<ReturnType<typeof requireSongAccess>> | string> {
+  if (!songId) return "Falta la cançó";
+  try {
+    const a = await requireSongAccess(bandId, songId);
+    if (bandId && !(await db().query("select 1 from songs where id=$1 and band_id=$2", [songId, bandId])).rows[0]) return "Aquesta cançó ja no hi és";
+    return a;
+  } catch (e) { return e instanceof Error ? e.message : "No autoritzat"; }
+}
+
+// Les que es van quedar a mitges: el permís per pujar ja no val, o sigui que no n'hi pot arribar cap més.
+async function sweepPending() {
+  const { rows } = await db().query("delete from files where mime like $1 and created_at < now() - interval '2 hours' returning id", [PENDING + "%"]);
+  await deleteBlobs(rows.map((r) => pathOf(r.id)));
+}
+// Sense pes; l'escombra de dalt la treu quan el permís caduca, per si el fitxer arribava just ara.
+async function dropPending(id: string) {
+  await db().query("update files set size=0 where id=$1 and mime like $2", [id, PENDING + "%"]);
+  await deleteBlobs([pathOf(id)]);
+}
+
+export async function startSongFileAction(input: { bandId: string | null; songId: string; name: string; type: string; size: number; instrument: string }): Promise<{ ok: true; id: string; path: string; mime: string; pass: string } | { ok: false; error: string }> {
+  const bandId = input.bandId || null, a = await songAccess(bandId, input.songId);
+  if (typeof a === "string") return bad(a);
+  const name = String(input.name || "fitxer").slice(-200), type = String(input.type || ""), size = Number(input.size), sound = isSound({ name, type });
+  if (!Number.isInteger(size) || size <= 0) return bad("El fitxer és buit");
+  if (size > MAX_FILE_BYTES) return bad("Màxim 100 MB per fitxer");
+  const mime = sound ? "audio/mpeg" : /^[\w.+-]+\/[\w.+-]+$/.test(type) ? type : "application/octet-stream";
+  const problem = audioProblem({ name, type }) || (sound && (await checkTrackLimits(bandId, input.songId)));
+  if (problem) return bad(problem);
+  await sweepPending();
+  const full = await spaceProblem(size); // el que hi ha de debò al magatzem
+  if (full) return bad(full);
+  const id = "fl" + randomUUID().replace(/-/g, "");
+  // I el que s'està pujant ara, aquí i a «Documents»: d'un en un, perquè dues persones alhora no passin del límit.
+  const client = await db().connect();
+  let fits = false;
+  try {
+    await client.query("begin");
+    await client.query("select pg_advisory_xact_lock(820082)");
+    fits = Number((await client.query(`select ${ALL_BYTES} as n`)).rows[0].n) + size <= SPACE_LIMIT;
+    if (fits) await client.query(
+      "insert into files (id, workspace_id, band_id, song_id, name, mime, size, data, uploaded_by, instrument) values ($1,null,null,null,$2,$3,$4,null,$5,$6)",
+      [id, name, PENDING + mime, size, a.ownerId, String(input.instrument || "")]);
+    await client.query("commit");
+  } catch (e) { await client.query("rollback").catch(() => {}); throw e; } finally { client.release(); }
+  if (!fits) return bad(NO_SPACE);
+  return { ok: true, id, path: pathOf(id), mime, pass: await uploadPass(pathOf(id), mime, size) };
+}
+
+/** El fitxer ja és al magatzem: se'n mira la mida i, si és un àudio, que sigui un MP3 de debò. */
+export async function finishSongFileAction(input: { bandId: string | null; songId: string; id: string }): Promise<Sent> {
+  const bandId = input.bandId || null, id = String(input.id), a = await songAccess(bandId, input.songId);
+  if (typeof a === "string") return bad(a);
+  const row = (await db().query("select mime, size from files where id=$1 and uploaded_by=$2 and mime like $3 and size > 0", [id, a.ownerId, PENDING + "%"])).rows[0];
+  if (!row) return bad("No s'ha pogut pujar el fitxer");
+  const mime = String(row.mime).slice(PENDING.length), sound = mime === "audio/mpeg", blob = await uploadedBlob(pathOf(id));
+  if (!blob) return bad("No s'ha acabat de pujar. Torna-ho a provar.");
+  const problem = blob.size > row.size ? "El fitxer no és el que s'havia triat"
+    : sound ? (!mp3Bytes(await firstBytes(pathOf(id), 4)) ? ONLY_MP3 : await checkTrackLimits(bandId, input.songId)) : "";
+  if (problem) { await dropPending(id); return bad(problem); }
+  const { rowCount } = await db().query(
+    "update files set workspace_id=$2, band_id=$3, song_id=$4, mime=$5, size=$6, uploaded_by=$7, blob_url=$8, created_at=now() where id=$1 and mime like $9 and size > 0",
+    [id, a.workspaceId, bandId, input.songId, mime, blob.size, a.who, blob.url, PENDING + "%"]);
+  if (!rowCount) return bad("No s'ha pogut pujar el fitxer");
   revalidateSongs(bandId);
   return { ok: true };
+}
+
+/** S'ha tallat: allibera el lloc reservat. */
+export async function cancelSongFileAction(id: string): Promise<void> {
+  const profile = await getProfile();
+  if (!profile) return;
+  if ((await db().query("select 1 from files where id=$1 and uploaded_by=$2 and mime like $3", [String(id), profile.clerkUserId, PENDING + "%"])).rows[0]) await dropPending(String(id));
 }
 
 // La portada d'una cançó: puja la foto i en torna l'adreça. Queda posada quan es desa la cançó.
