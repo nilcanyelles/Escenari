@@ -2,6 +2,7 @@
 
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Icon, { type IconName } from "@/components/Icon";
+import ContactField, { useContactForm } from "@/components/ContactField";
 import InlineDatePicker from "@/components/InlineDatePicker";
 import NumberField from "@/components/NumberField";
 import PersonFace from "@/components/PersonFace";
@@ -12,6 +13,7 @@ import type { VenuePick } from "@/components/VenueSearchField";
 import VerifiedTick from "@/components/VerifiedTick";
 import { TimeField } from "@/components/WheelPicker";
 import type { createEventAction } from "@/app/(app)/concerts/actions";
+import type { SavedContact } from "@/lib/contact-search";
 import { KINDS } from "@/lib/event-screen";
 import { CURRENCIES, formatDate, TIME_PERIOD_REPRESENTATIVE, TIME_PERIODS, timePeriodFor } from "@/lib/format";
 import { mapsLinkIn } from "@/lib/maps-url";
@@ -24,7 +26,8 @@ import { useSaveQuestion } from "@/components/useSaveQuestion";
 
 export type QuickKind = "assaig" | "reunio" | "premsa" | "altre";
 // El més bàsic d'un bolo. Sense «date», el dia queda per decidir.
-export type NewGig = { title: string; date: string; time: string; amount: number; venue: string; city: string; address: string; venuePoint: VenuePoint | null };
+export type NewGig = { title: string; date: string; time: string; amount: number; venue: string; city: string; address: string; venuePoint: VenuePoint | null; contact: GigContact };
+type GigContact = { name: string; phone: string; email: string; company: string };
 type Kind = "bolo" | QuickKind;
 type Input = Parameters<typeof createEventAction>[0];
 
@@ -45,9 +48,9 @@ const Card = ({ icon, title, end, help, children }: { icon: IconName; title: str
 
 // Crear un bolo, un assaig, una reunió, un acte de premsa o el que sigui, en una sola pantalla: el
 // tipus (que es pot canviar sense perdre res), quan, on i qui hi va. D'un bolo, només el més bàsic:
-// amb l'import i sense «Qui hi va»; la resta s'omple després, a la seva pantalla o al formulari.
-export default function QuickEvent({ band, bolo: mayBolo, date: day, dayChosen = false, today, sub, linked, onCreate, onCreateBolo, onImport, onClose }: {
-  band: Band; bolo: boolean; date: string; dayChosen?: boolean; today: string; sub?: ReactNode; linked: Set<string>;
+// amb l'import i el contacte principal, i sense «Qui hi va»; la resta s'omple després, a la seva pantalla o al formulari.
+export default function QuickEvent({ band, bolo: mayBolo, date: day, dayChosen = false, today, sub, linked, contacts = [], onCreate, onCreateBolo, onImport, onClose }: {
+  band: Band; bolo: boolean; date: string; dayChosen?: boolean; today: string; sub?: ReactNode; linked: Set<string>; contacts?: SavedContact[];
   onCreate: (input: Input) => Promise<void>; onCreateBolo: (b: NewGig) => Promise<void>; onImport?: () => void; onClose: () => void;
 }) {
   const [kind, setKind] = useState<Kind>(mayBolo ? "bolo" : "assaig"), [title, setTitle] = useState(""), bolo = kind === "bolo";
@@ -56,6 +59,8 @@ export default function QuickEvent({ band, bolo: mayBolo, date: day, dayChosen =
   const date = bolo ? picked ?? (dayChosen ? day : "") : picked || day, time = pickedTime ?? (bolo ? "" : "20:00");
   const [amount, setAmount] = useState(band.rate || 0), sending = useRef(false);
   const [place, setPlace] = useState({ venue: "", city: "", address: "" }), [point, setPoint] = useState<VenuePoint | null>(null);
+  const [contact, setContact] = useState<GigContact>({ name: "", phone: "", email: "", company: "" });
+  const contactForm = useContactForm({ fields: contact, contacts, onChange: (patch) => setContact((c) => ({ ...c, ...patch })) });
   const [repeat, setRepeat] = useState<Repeat>({ freq: "cap", count: 4 });
   const [invited, setInvited] = useState<Set<string>>(() => new Set(band.members.map((m) => m.name))); // per defecte, tots els músics
   const [side, setSide] = useState<"members" | "crew">("members");
@@ -70,7 +75,7 @@ export default function QuickEvent({ band, bolo: mayBolo, date: day, dayChosen =
     setPoint(v.address && v.lat != null && v.lon != null ? { address: v.address, lat: v.lat, lon: v.lon, placeId: v.placeId } : null);
   }
   // Res de posat encara: se'n pot sortir sense preguntar.
-  const now = JSON.stringify([title.trim(), picked, pickedTime, exact, amount, place, repeat, [...invited].sort()]), [first] = useState(now);
+  const now = JSON.stringify([title.trim(), picked, pickedTime, exact, amount, place, contact, repeat, [...invited].sort()]), [first] = useState(now);
   const where = { ...place, venue: mapsLinkIn(place.venue) ? "" : place.venue.trim() }; // un enllaç que no s'ha pogut llegir no és cap nom
   async function create(): Promise<boolean> {
     if (sending.current) return false;
@@ -78,7 +83,7 @@ export default function QuickEvent({ band, bolo: mayBolo, date: day, dayChosen =
     sending.current = true; setBusy(true); setError("");
     try {
       await free();
-      if (kind === "bolo") await onCreateBolo({ title, date, time: period ? TIME_PERIOD_REPRESENTATIVE[period] : "", amount, ...where, venuePoint: point });
+      if (kind === "bolo") await onCreateBolo({ title, date, time: period ? TIME_PERIOD_REPRESENTATIVE[period] : "", amount, ...where, venuePoint: point, contact });
       else await onCreate({ bandId: band.id, kind, title, date, time: exact || time, exactTime: exact, ...where, venuePoint: point, invited: [...invited], repeat });
       return true;
     } catch { sending.current = false; setError("No s'ha pogut crear. Torna-ho a provar."); setBusy(false); return false; }
@@ -117,9 +122,19 @@ export default function QuickEvent({ band, bolo: mayBolo, date: day, dayChosen =
           )}
         </Card>
 
+        {bolo && <p className="qe-later"><Icon name="info" size={19} />Els horaris i la resta d&apos;informació s&apos;omplen més endavant.</p>}
         <Card icon="pin" title="On" help="bolo-recinte">
           <VenueField {...place} at={point} onText={(venue) => { setPlace({ venue, city: "", address: "" }); setPoint(null); }} onPick={commit} />
         </Card>
+
+        {bolo && (
+          <Card icon="phone" title="Contacte principal" help="esdeveniment-contacte">
+            <div className="qe-contact">
+              <ContactField form={contactForm} field="name" label="Nom del contacte" placeholder="Nom" /><ContactField form={contactForm} field="phone" label="Telèfon del contacte" placeholder="Telèfon" />
+              <ContactField form={contactForm} field="email" label="Correu del contacte" placeholder="Correu" /><ContactField form={contactForm} field="company" label="Empresa del contacte" placeholder="Empresa" />
+            </div>
+          </Card>
+        )}
 
         {!bolo && <Card icon="users" title="Qui hi va" help="esdeveniment-convidats" end={people.length > 1 && <button type="button" className="qe-all" onClick={() => flip(people.map((p) => p.name), !all)}>{all ? "Ningú" : "Tothom"}</button>}>
           {crew.length > 0 && (

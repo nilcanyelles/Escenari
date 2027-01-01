@@ -8,7 +8,7 @@ import type { Band, Concert, Contact, Formation } from "@/lib/types";
 import { formatDate, statusColors, isConcertOver, formatCurrency } from "@/lib/format";
 import { showFail, showSoon } from "@/components/Soon";
 import { KIND_META, KIND_ORDER } from "@/components/CalendariView";
-import { bareEvent, deleteEventText, theEvent } from "@/lib/event-kind";
+import { bareEvent } from "@/lib/event-kind";
 
 
 // Plural de cada tipus, per al desglossament "Bolos X, Assajos Y..." de les
@@ -88,7 +88,7 @@ import { bandRoster } from "@/lib/roster";
 import AddButton from "@/components/AddButton";
 import NewEventButton from "@/components/NewEventButton";
 import ImportConcertsModal from "@/components/ImportConcertsModal";
-import ConfirmDialog from "@/components/ConfirmDialog";
+import DeleteEventDialog from "@/components/DeleteEventDialog";
 import { rsIsComplete } from "@/lib/route-sheet";
 import { deleteConcertAction, setConcertStatusAction, setConcertPaidAction } from "@/app/(app)/concerts/actions";
 import { isCalledTo, waitingFor } from "@/lib/event-screen";
@@ -170,10 +170,7 @@ export function DeleteConcertBtn({ id, label, kind, onDeleted }: { id: string; l
         </svg>
       </button>
       {open && (
-        <ConfirmDialog
-          title={`Eliminar ${theEvent(kind)}`}
-          message={<>{label && <><strong>{label}</strong><br /></>}{deleteEventText(kind)}</>}
-          confirmLabel={`Eliminar ${theEvent(kind)}`} busy={busy}
+        <DeleteEventDialog kind={kind} name={label} busy={busy}
           onCancel={() => setOpen(false)}
           onConfirm={async () => {
             setBusy(true);

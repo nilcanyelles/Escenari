@@ -45,7 +45,7 @@ export function ShownPill({ ctx }: { ctx: EventCtx }) {
   const flip = async (v: boolean) => { if (await put(v)) ctx.done(v ? "Ocult: el grup no el veu, només qui el pot editar." : "Publicat: el grup ja el veu."); };
   return (
     <button type="button" className={"es-pill es-shown" + (hidden ? "" : " ok")} data-noedit="" data-help="esdeveniment-publicat" disabled={busy} title={hidden ? "Publica'l: el veurà tot el grup" : "Amaga'l a la resta del grup"} onClick={() => void flip(!hidden)}>
-      <Icon name={hidden ? "eyeoff" : "eye"} size={14} />{hidden ? "Ocult" : "Publicat"}
+      <Icon name={hidden ? "eyeoff" : "eye"} size={14} /><span>{hidden ? "Ocult" : "Publicat"}</span>
     </button>
   );
 }

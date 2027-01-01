@@ -3,7 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Band, Concert, Person } from "@/lib/types";
-import { bareEvent, deleteEventText, theEvent } from "@/lib/event-kind";
+import { bareEvent } from "@/lib/event-kind";
+import DeleteEventDialog from "@/components/DeleteEventDialog";
+import { eventName } from "@/lib/event-screen";
 import { MONTH_FULL, WEEKDAY_SHORT, pad2, capitalize, formatDateLong, statusColors, today } from "@/lib/format";
 import { saveConcertAction, deleteConcertAction, searchCitiesAction, searchVenuesAction } from "@/app/(app)/concerts/actions";
 import { rsIsComplete, rsCompletionPercent } from "@/lib/route-sheet";
@@ -622,17 +624,8 @@ export default function ConcertModal({
           </div>
         </div>
       )}
-      {showDeleteConfirm && (
-        <div className="modal-overlay cf-confirm-overlay" onClick={(e) => { e.stopPropagation(); setShowDeleteConfirm(false); }}>
-          <div className="modal cf-confirm-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="cf-confirm-title">Eliminar {theEvent(concert?.kind)}</div>
-            <div className="cf-confirm-message">{deleteEventText(concert?.kind)}</div>
-            <div className="modal-actions cf-confirm-actions">
-              <button type="button" className="btn-danger-outline" disabled={saving} onClick={confirmDelete}>Eliminar {theEvent(concert?.kind)}</button>
-              <button type="button" className="btn-outline" onClick={() => setShowDeleteConfirm(false)}>Torna enrere</button>
-            </div>
-          </div>
-        </div>
+      {showDeleteConfirm && concert && (
+        <DeleteEventDialog kind={concert.kind} name={eventName(concert)} busy={saving} onConfirm={confirmDelete} onCancel={() => setShowDeleteConfirm(false)} />
       )}
       {pendingNavDir && (
         <div className="modal-overlay cf-confirm-overlay" onClick={(e) => { e.stopPropagation(); setPendingNavDir(null); }}>

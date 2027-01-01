@@ -91,6 +91,9 @@ export function eventHead(c: Parameters<typeof eventTitle>[0]): { town: string; 
   return { town, title: normalize(own) === normalize(town) ? "" : own };
 }
 
+// El mateix nom en una sola línia: «Vic · Festa Major».
+export const eventName = (c: Parameters<typeof eventTitle>[0]) => { const { town, title } = eventHead(c); return [town, title].filter(Boolean).join(" · "); };
+
 // Qui no hi està convocat: als bolos, segons la formació i a qui s'ha tret; a la
 // resta, també qui no és dels convidats, si se n'han triat.
 export function outOfCallup(c: Pick<Concert, "kind" | "invited" | "convocatoriaExcluded" | "formationAssignments">, band: Band | null, slots?: Formation["slots"]): Record<string, boolean> {

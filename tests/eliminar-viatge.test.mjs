@@ -122,12 +122,31 @@ test("qui no pot editar esdeveniments no pot eliminar ni el viatge ni el bolo", 
   assert.ok(await row("concerts", "bolo1"));
 });
 
-test("eliminar un bolo només elimina aquell, i els seus viatges queden solts", async () => {
+test("eliminar un bolo n'elimina els viatges i els bitllets, i no toca res de cap altre", async () => {
   await reset();
+  // Un que va del bolo 1 al bolo 2, amb el mateix bitllet que la tornada: l'altre bolo encara el necessita.
+  const amb = (...tickets) => JSON.stringify([{ ...cotxe("v2", ""), mode: "tren", tickets: tickets.map((id) => ({ id, name: id + ".pdf" })) }]);
+  for (const id of ["tk1", "tk2"]) await db.query("insert into files (id, workspace_id, band_id, name, mime, size) values ($1, 'ws', 'g', 'bitllet.pdf', 'application/pdf', 1) on conflict do nothing", [id]);
+  await db.query("update trips set transports=$1 where id='tornada'", [amb("tk1", "tk2")]);
+  await db.query("insert into trips (id, workspace_id, band_id, date, from_concert_id, to_concert_id, from_place, transports, published) values ('entre', 'ws', 'g', '2031-06-20', 'bolo1', 'bolo2', $1, $2, true)", [JSON.stringify(LLOC), amb("tk2")]);
+  const bolo2 = await row("concerts", "bolo2"), deruta = await row("trips", "deruta"), entre = await row("trips", "entre");
   await bolos.deleteConcertAction("bolo1");
-  assert.deepEqual(await ids("concerts"), ["bolo2"]);
+  assert.deepEqual([await ids("concerts"), await ids("trips"), await ids("routes"), await ids("invoices")], [["bolo2"], ["deruta", "entre"], ["ruta"], []]);
+  assert.deepEqual((await ids("files")).filter((id) => id.startsWith("tk")), ["tk2"], "el bitllet que encara es fa servir es queda");
+  const ara = await row("trips", "entre");
+  assert.deepEqual([ara.from_concert_id, ara.to_concert_id, ara.from_place, ara.transports], [null, "bolo2", entre.from_place, entre.transports], "surt del mateix lloc, ara sense bolo");
+  assert.deepEqual([await row("concerts", "bolo2"), await row("trips", "deruta")], [bolo2, deruta]);
+});
+
+test("si eliminar un bolo falla a mig fer, no se'n perd res", async () => {
+  await reset();
+  const abans = await lentorn();
+  await db.query("create function no() returns trigger language plpgsql as $$ begin raise exception 'prova'; end $$");
+  await db.query("create trigger no before delete on concerts for each row execute function no()");
+  await assert.rejects(bolos.deleteConcertAction("bolo1"));
+  await db.query("drop trigger no on concerts"); await db.query("drop function no()");
+  assert.deepEqual(await lentorn(), abans);
   assert.deepEqual(await ids("trips"), ["anada", "deruta", "tornada"]);
-  assert.equal((await row("trips", "anada")).to_concert_id, null);
 });
 
 test("cap pantalla de viatges no té a mà l'acció d'eliminar esdeveniments", () => {

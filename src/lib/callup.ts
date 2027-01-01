@@ -262,3 +262,16 @@ export function timesAttended(events: { date: string; status?: string; attendanc
   }
   return n;
 }
+
+/** Fins on baixa la pantalla en tocar una plaça: la gent que hi pot anar («people»: fins a baix de les
+ * primeres files) surt a sota, amb tota la formació a la vista a dalt. Tot, en píxels de la pantalla.
+ * «stage»: el requadre; «first» i «last»: de la plaça de més amunt a la de més avall;
+ * «list»: on comença la llista; «top» i «bottom»: el tros de pantalla que no tapa res. El que torna és
+ * quant s'ha de moure (0: ja es veu tot). */
+export function stageMove(at: { stage: number; first: number; last: number; list: number; people: number; top: number; bottom: number }): number {
+  // Si la formació i algú de la llista no hi caben alhora (un mòbil de costat), es queda a dalt la línia que diu quina plaça s'ha triat.
+  const fits = at.last - at.first <= at.bottom - at.top - 130;
+  const most = (fits ? Math.min(at.first - 12, at.list) : at.list - 62) - at.top, whole = Math.min(at.stage - 10 - at.top, most), need = (fits ? Math.max(at.people, at.last) : at.people) - at.bottom;
+  if (need <= 0 && most >= 0) return 0;
+  return Math.round(Math.min(Math.max(need, whole), most));
+}

@@ -6,7 +6,7 @@ import Icon from "@/components/Icon";
 import VerifiedTick from "@/components/VerifiedTick";
 import { CrewRoleSvg, crewRoleIconKey } from "@/lib/crewRoles";
 import { useShorterNames } from "@/components/useShorterNames";
-import { doesThere, isChosen, slotPeople } from "@/lib/callup";
+import { doesThere, isChosen, slotPeople, stageMove } from "@/lib/callup";
 import { unavailText } from "@/lib/format";
 import { slotLabel } from "@/lib/formation-layout";
 import { instrumentIconFor, instrumentsFor, personPhotoDataUri, splitInstruments } from "@/lib/tags";
@@ -27,6 +27,7 @@ export type CallupPerson = {
   photo?: string | null; linked?: string; me?: boolean; // linked: què diu la marca de qui té usuari
   cover?: string; warn?: string; // qui el cobreix, o si se'n busca suplent; si no està disponible aquell dia
   guest?: string; // no és del grup: què hi fa
+  covers?: string; // a qui cobreix: el seu panell és on es confirma o es treu el suplent
 };
 export type CallupPick = { slot: string; instrument: string; label: string; person: string; seated: string[] }; // person: qui hi ha ara; seated: tots els que ja tenen plaça
 
@@ -43,6 +44,7 @@ export function callupPeople({ members, crew, slots, assignments, excluded, atte
   photos: Record<string, string>; account: (name: string) => string | undefined; me?: string; // account: què diu la marca de qui té usuari
 }): Record<CallupSide, CallupPerson[]> {
   const placed = slotPeople(slots, assignments), has = (name: string) => placed.filter((p) => same(p.name, name)).map((p) => p.instrument);
+  const ours = (name: string) => [...members, ...crew].some((m) => same(m.name, name)) || placed.some((p) => same(p.name, name)); // ja hi té la seva fila
   const entry = (m: Person, crew: boolean): CallupPerson => {
     const name = m.name, out = isOut(name), all = crew ? splitInstruments(m.role) : instrumentsFor(m), now = out ? [] : doesThere(m, crew, slots, assignments, roles);
     const said = attendance[name], away = !out && said === "no", sub = away ? substitutes[name] : "", asked = away ? requests.find((r) => r.memberName === name && r.status === "oberta") : undefined, n = asked?.applications.length || 0;
@@ -50,14 +52,26 @@ export function callupPeople({ members, crew, slots, assignments, excluded, atte
       name, crew, said: out ? "out" : said === "yes" || said === "no" ? said : "wait", chosen: !out && (crew || isChosen(name, excluded, slots, assignments)),
       does: [...now.map((x) => ({ name: x, now: true })), ...all.filter((x) => !now.some((y) => same(x, y))).map((x) => ({ name: x, now: false }))],
       photo: photos[normalize(name)], linked: account(name), me: !!me && same(name, me),
-      cover: sub ? `Hi va ${sub}${confirmed[name] ? "" : ", per confirmar"}` : asked ? (n ? `Suplent: ${n} ${n === 1 ? "candidatura" : "candidatures"}` : "Se'n busca suplent") : undefined,
+      cover: sub && ours(sub) ? `Hi va ${sub}${confirmed[name] ? "" : ", per confirmar"}` : asked && !sub ? (n ? `Suplent: ${n} ${n === 1 ? "candidatura" : "candidatures"}` : "Se'n busca suplent") : undefined,
       warn: !out && unavail[name] ? unavailText(unavail[name]) : undefined,
     };
   };
   const at = (p: CallupPerson) => { const i = placed.findIndex((x) => same(x.name, p.name)); return p.said === "out" ? 2000 : i < 0 ? 999 : i; };
   // Qui té plaça sense ser del grup.
   const guests = [...new Set(placed.map((p) => p.name).filter((name) => ![...members, ...crew].some((m) => same(m.name, name))))].map((name): CallupPerson => ({ name, said: "yes", chosen: true, guest: "Suplent", does: [...new Set(has(name))].map((x) => ({ name: x, now: true })) }));
-  const sort = (list: CallupPerson[]) => list.sort((a, b) => at(a) - at(b));
+  // Cada suplent de fora del grup, just a sota de qui cobreix; si en cobreix més d'un, un sol cop.
+  const covered = (list: CallupPerson[]) => {
+    const subs = new Map<string, CallupPerson>();
+    return list.flatMap((p) => {
+      const name = p.said === "no" && !p.guest ? (substitutes[p.name] || "").trim() : "", seen = subs.get(normalize(name)), does = p.does.filter((x) => x.now);
+      if (!name || ours(name)) return [p];
+      if (seen) { seen.guest += `, ${p.name}`; seen.does.push(...does.filter((x) => !seen.does.some((y) => same(x.name, y.name)))); return [p]; }
+      const sub: CallupPerson = { name, crew: p.crew, said: confirmed[p.name] ? "yes" : "wait", chosen: true, does: [...does], photo: photos[normalize(name)], guest: `Suplent de ${p.name}`, covers: p.name };
+      subs.set(normalize(name), sub);
+      return [p, sub];
+    });
+  };
+  const sort = (list: CallupPerson[]) => covered(list.sort((a, b) => at(a) - at(b)));
   return { music: sort([...members.map((m) => entry(m, false)), ...guests]), crew: sort(crew.filter((c) => !members.some((m) => same(m.name, c.name))).map((c) => entry(c, true))) };
 }
 /** Quina pestanya es veu: la triada, si a totes dues hi ha algú. */
@@ -89,7 +103,7 @@ export function CallupRows({ people, pick, grab, busy = false, mayAnswer, onAnsw
   mayAnswer: (name: string) => boolean; onAnswer: (name: string, value: "yes" | "no" | null) => void;
   onOpen?: (name: string) => void; onBack?: (name: string) => void; help?: string; // sense «onOpen», només es mira
 }) {
-  const list = useRef<HTMLDivElement>(null), rows = useRef(new Map<string, HTMLDivElement>()), was = useRef<{ order: string; at: Map<string, number> } | null>(null), from = useRef<{ box: Element; top: number } | null>(null);
+  const list = useRef<HTMLDivElement>(null), rows = useRef(new Map<string, HTMLDivElement>()), was = useRef<{ order: string; at: Map<string, number> } | null>(null);
   const fits = (p: CallupPerson) => !!pick && !p.guest && !p.crew && p.does.some((x) => same(x.name, pick.instrument));
   const rank = (p: CallupPerson) => (!fits(p) ? 99 : same(p.name, pick!.person) ? 0 : RANK[p.said] + (pick!.seated.some((n) => same(n, p.name)) ? 4 : 0));
   const shown = pick ? [...people].sort((a, b) => rank(a) - rank(b)) : people, order = shown.map((p) => p.name).join("|");
@@ -117,24 +131,30 @@ export function CallupRows({ people, pick, grab, busy = false, mayAnswer, onAnsw
       if (Math.abs(dy) > 1) el.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 340, easing: "cubic-bezier(.2,.8,.2,1)" });
     });
   });
-  // En triar una plaça, la pantalla baixa fins aquí si encara no es veu; un cop triat algú, torna on era.
+  // En triar una plaça, la pantalla es mou sola: tota la formació a dalt i, a sota, qui hi pot anar. Un cop triat algú, s'hi queda, per seguir amb la següent.
   const slot = pick?.slot, since = useRef(0);
   useLayoutEffect(() => {
     since.current = performance.now();
-    const el = list.current;
-    if (!slot || !el || el.getBoundingClientRect().top + 130 < window.innerHeight - 80) return;
+    const el = list.current, stage = grab?.current?.stage();
+    if (!slot || !el?.offsetHeight || !stage) return; // al formulari, la llista pot estar plegada
     let box: Element | null = el.parentElement;
     while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
     box ||= document.scrollingElement!;
-    from.current = { box, top: box.scrollTop };
-    el.scrollIntoView({ block: "start", behavior: calm() ? "instant" : "smooth" });
-  }, [slot]);
+    // El que queda enganxat a dalt: les pestanyes de l'esdeveniment o la barra del formulari.
+    const bar = el.closest(".es")?.querySelector<HTMLElement>(".es-tabs-w") || el.closest(".concert-detail")?.querySelector<HTMLElement>(".cd-topbar");
+    const page = box === document.scrollingElement ? 0 : box.getBoundingClientRect().top, y = (x: Element | null | undefined) => x?.getBoundingClientRect().top || 0;
+    const spots = [...stage.querySelectorAll(".fc-slot, .fc-line")], tops = spots.map(y), last = spots[tops.indexOf(Math.max(...tops))];
+    const row = [...el.children].slice(0, Math.min(3, Math.max(1, shown.filter(fits).length))).pop() as HTMLElement | undefined;
+    const by = stageMove({
+      stage: y(stage.querySelector(".fc-wide, .fc-list")), first: Math.min(...tops), last: last ? last.getBoundingClientRect().bottom + 34 : 0,
+      list: y(el) - 68, people: y(el) + (row ? row.offsetTop + row.offsetHeight : 0) + 12,
+      top: page + (bar ? (parseFloat(getComputedStyle(bar).top) || 0) + bar.offsetHeight : 0), bottom: page + box.clientHeight,
+    });
+    if (by) box.scrollBy({ top: by, behavior: calm() ? "instant" : "smooth" });
+  }, [slot]); // eslint-disable-line react-hooks/exhaustive-deps
   function take(name: string) {
     if (performance.now() - since.current < 350) return; // dos tocs seguits a la plaça: el segon no ha de triar ningú
     grab?.current?.put(pick!.slot, name);
-    const back = from.current;
-    from.current = null;
-    back?.box.scrollTo({ top: back.top, behavior: calm() ? "instant" : "smooth" });
   }
 
   // Amb el ratolí, algú de la llista també es pot arrossegar fins a la seva plaça.
@@ -166,12 +186,12 @@ export function CallupRows({ people, pick, grab, busy = false, mayAnswer, onAnsw
             {p.warn && <em>{p.warn}</em>}
           </span>
         </>);
-        const about = [name, says, does].filter(Boolean).join(", ");
+        const about = [name, p.covers && p.guest, says, does].filter(Boolean).join(", ");
         return (
           <div key={name} ref={(el) => { if (el) rows.current.set(name, el); else rows.current.delete(name); }} className={`cl-row ${said}${p.chosen ? " set" : ""}${p.me ? " me" : ""}${off ? " off" : ""}${here ? " here" : ""}`}>
-            {onOpen && !p.guest
+            {onOpen && (!p.guest || p.covers)
               ? <button type="button" className="cl-who" data-through="right" aria-haspopup={pick ? undefined : "dialog"} aria-pressed={can ? here : undefined} disabled={off} aria-label={can ? `Posa ${about}, a ${pick!.label}` : `${about}, més opcions`}
-                  {...(grab && !p.crew ? hand(name) : {})} onClick={() => { if (grab?.current?.dropped()) return; if (can) take(name); else onOpen(name); }}>{who}</button>
+                  {...(grab && !p.crew && !p.guest ? hand(name) : {})} onClick={() => { if (grab?.current?.dropped()) return; if (can) take(name); else onOpen(p.covers || name); }}>{who}</button>
               : <div className="cl-who">{who}<span className="sr-only">, {says}</span></div>}
             {can ? <span className="cl-plus" aria-hidden="true"><Icon name={here ? "check" : "plus"} size={18} /></span>
               : p.guest ? null

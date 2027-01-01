@@ -27,7 +27,7 @@ type Spot = { id: string; what: string; label: string; person: string; name: str
 type Live = { name: string; x: number; y: number; over: string | null };
 // El que en fa servir la llista de gent: posar algú a la plaça triada, o agafar-lo i deixar-lo en una.
 type Hold = Partial<Record<"onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel", (e: React.PointerEvent) => void>>;
-export type StageGrab = { put: (slot: string, name: string) => void; hold: (name: string) => Hold; dropped: () => boolean };
+export type StageGrab = { stage: () => HTMLElement | null; put: (slot: string, name: string) => void; hold: (name: string) => Hold; dropped: () => boolean };
 
 // Escriure hi filtra la llista de confiança del grup; també s'hi pot posar
 // qualsevol altre nom, però només en confirmar-lo (mai en tocar fora).
@@ -161,7 +161,7 @@ export default function FormationCallup({ head, formation, assignments, members,
     onContextMenu: (e: React.MouseEvent) => { if (drag.current?.touch) e.preventDefault(); },
   });
   const dropped = () => { const was = dragged.current; dragged.current = false; return was; };
-  useEffect(() => { if (grab) grab.current = { put, hold: (name) => hold(name, null), dropped }; });
+  useEffect(() => { if (grab) grab.current = { stage: () => root.current, put, hold: (name) => hold(name, null), dropped }; });
   const chosen = readOnly ? undefined : spots.find((s) => s.id === pick);
   // La tecla d'esborrar treu qui hi ha a la plaça triada, com «Buida la plaça». Mai
   // mentre s'escriu, ni amb una altra finestra a sobre.

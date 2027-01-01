@@ -61,16 +61,16 @@ import ContractPanel from "@/components/ContractPanel";
 import PlanLock from "@/components/PlanLock";
 import type { BillingInfo } from "@/lib/plans";
 import InlineDatePicker from "@/components/InlineDatePicker";
-import { EVENT_STATUSES } from "@/lib/event-screen";
+import { EVENT_STATUSES, eventName } from "@/lib/event-screen";
 import VenueField from "@/components/VenueField";
 import { resolvePlaceToVenueFields, type VenuePick } from "@/components/VenueSearchField";
 import { KIND_META } from "@/components/CalendariView";
-import { bareEvent, deleteEventText, theEvent } from "@/lib/event-kind";
+import { bareEvent } from "@/lib/event-kind";
 import TimePeriodBubble from "@/components/TimePeriodBubble";
 import { CardFolds } from "@/components/FoldCard";
 import ContactField, { useContactForm } from "@/components/ContactField";
 import VerifiedTick from "@/components/VerifiedTick";
-import ConfirmDialog from "@/components/ConfirmDialog";
+import DeleteEventDialog from "@/components/DeleteEventDialog";
 import BackLink from "@/components/BackLink";
 import DeleteButton from "@/components/DeleteButton";
 import NumberField from "@/components/NumberField";
@@ -1372,7 +1372,7 @@ export default function ConcertDetailView({
           </section>
         )}
 
-        {band && formationEdit && <FormationEditor band={band} formation={formationEdit.f} onSave={async (f, only) => { const { id } = await saveFormationAction({ ...f, bandId: band.id, gig: only ? concert.id : undefined }); formationSaved({ ...f, id, bandId: band.id, preferred: f.preferred && !only }); return id; }} onClose={() => { setFormationEdit(null); router.refresh(); }} />}
+        {band && formationEdit && <FormationEditor band={band} formation={formationEdit.f} date={concert.date} onSave={async (f, only) => { const { id } = await saveFormationAction({ ...f, bandId: band.id, gig: only ? concert.id : undefined }); formationSaved({ ...f, id, bandId: band.id, preferred: f.preferred && !only }); return id; }} onClose={() => { setFormationEdit(null); router.refresh(); }} />}
 
         <section className="cd-fsec cv-people" data-part={shownSide === "crew" ? "assistencia/crew" : "assistencia/musics"}>
           <div className="cd-fsec-head"><FoldTitle>Qui hi va</FoldTitle></div>
@@ -1692,10 +1692,7 @@ export default function ConcertDetailView({
         <DeleteButton className="cd-delete-event" onClick={() => setDeleteOpen(true)} help="bolo-eliminar">Eliminar {bareEvent(kind)}</DeleteButton>
       )}
       {deleteOpen && (
-        <ConfirmDialog
-          title={`Eliminar ${theEvent(kind)}`}
-          message={deleteEventText(kind)}
-          confirmLabel={`Eliminar ${theEvent(kind)}`} busy={deleting}
+        <DeleteEventDialog kind={kind} name={eventName(concert)} busy={deleting}
           onCancel={() => setDeleteOpen(false)}
           onConfirm={async () => {
             setDeleting(true);

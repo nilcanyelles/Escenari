@@ -6,7 +6,8 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import type { Band } from "@/lib/types";
-import { saveConcertAction, createEventAction } from "@/app/(app)/concerts/actions";
+import { contactsForNewGigAction, saveConcertAction, createEventAction } from "@/app/(app)/concerts/actions";
+import type { SavedContact } from "@/lib/contact-search";
 import { bandPhotoDataUri } from "@/lib/tags";
 import { normalize } from "@/lib/text";
 import { markNewEvent, openEvent } from "@/lib/event-preview";
@@ -51,12 +52,21 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
     return () => { alive = false; };
   }, [bandId, step]);
   const linkedSet = new Set(linkedNames.map(normalize));
+  // Els contactes desats, per triar el contacte principal d'un bolo.
+  const [contacts, setContacts] = useState<SavedContact[]>([]), gigs = step === "quick" && !!bandId && allowBolo(bandId);
+  useEffect(() => {
+    if (!gigs) return;
+    let alive = true;
+    setContacts([]);
+    contactsForNewGigAction(bandId).then((list) => { if (alive) setContacts(list); }).catch(() => {});
+    return () => { alive = false; };
+  }, [bandId, gigs]);
 
   // Un cop creat, s'obre la pantalla del bolo.
   async function createBolo(b: NewGig) {
     const created = await saveConcertAction({
       id: null, bandId: band?.id, bandName: band?.name || "", date: b.date || todayStr, dayPending: !b.date,
-      time: b.time, venue: b.venue, city: b.city, address: b.address, venuePoint: b.venuePoint, festaEntitat: b.title, amount: b.amount, status: "pendent",
+      time: b.time, venue: b.venue, city: b.city, address: b.address, venuePoint: b.venuePoint, festaEntitat: b.title, amount: b.amount, contact: b.contact, status: "pendent",
       attendance: {}, substitutes: {}, noSubstitute: {}, skipDefaults: true,
     });
     if (!created) throw new Error("No s'ha creat");
@@ -97,7 +107,7 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
       )}
 
       {step === "quick" && band && (
-        <QuickEvent band={band} bolo={allowBolo(bandId)} date={date} dayChosen={dayChosen} today={todayStr} sub={!selectedBandId && forBand} linked={linkedSet} onClose={() => setStep("closed")}
+        <QuickEvent band={band} bolo={allowBolo(bandId)} date={date} dayChosen={dayChosen} today={todayStr} sub={!selectedBandId && forBand} linked={linkedSet} contacts={contacts} onClose={() => setStep("closed")}
           onCreate={async (input) => { await createEventAction(input); setStep("closed"); router.refresh(); }}
           onCreateBolo={createBolo} onImport={onImport && allowBolo(bandId) ? () => { setStep("closed"); onImport(bandId); } : undefined} />
       )}

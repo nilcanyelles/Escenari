@@ -90,13 +90,13 @@ export default function GroupEvents({ concerts, trips, me, navApp, today, base, 
       <div className="gr-ev-main">
         <div className="gr-ev-title"><span className="gr-ic"><Icon name="calendar" size={24} /></span><h2>Propers esdeveniments</h2></div>
         {next.length ? (<>
-          <p className="gr-ev-counts">{counts.map(([k, n]) => <span key={k} className={k} style={{ color: KINDS[k].color }}><strong>{n}</strong> {KIND_COUNT[k][n === 1 ? 0 : 1]}</span>)}</p>
+          <div className="gr-ev-line"><p className="gr-ev-counts">{counts.map(([k, n]) => <span key={k} className={k} style={{ color: KINDS[k].color }}><strong>{n}</strong> {KIND_COUNT[k][n === 1 ? 0 : 1]}</span>)}</p>{ask}</div>
           <OneWeek today={today} days={days} href={list} />
           <div className="gr-ev-row">{next.map((c) => <NextUp key={c.id} event={c} today={today} href={`${list}/${c.id}`} />)}</div>
         </>) : <><p className="gr-ev-none">Encara no n'hi ha cap</p><OneWeek today={today} days={days} href={list} /></>}
       </div>
       <FiveWeeks today={today} days={days} href={list} />
-      {/* Damunt la vora de dalt; a «Ara», a la fila de baix. */}
+      {/* Al mòbil, damunt la vora de dalt; a l'ordinador, el del costat del recompte. A «Ara», a la fila de baix. */}
       {ask}
     </section>
   );

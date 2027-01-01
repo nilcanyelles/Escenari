@@ -18,6 +18,10 @@ import { geocodeCitiesCached, normalizeForMatch } from "@/lib/geocode";
 import { autoCreateShareLinkForConcert } from "@/app/(app)/concerts/share-actions";
 import { moveRecipientsWithContact } from "@/lib/share-data";
 import { spaceProblem, uploadFileBlob } from "@/lib/blob-storage";
+import { contactsForForm } from "@/lib/contacts-data";
+import type { SavedContact } from "@/lib/contact-search";
+import { deleteUnusedTickets, ticketIds } from "@/lib/trip-tickets";
+import type { TripTransport } from "@/lib/trips";
 import { bandRoster } from "@/lib/roster";
 import { applyCallup, type CallupChange } from "@/lib/callup";
 import { normalize } from "@/lib/text";
@@ -95,6 +99,12 @@ function generateJoinCode(): string {
   let code = "";
   for (let i = 0; i < 6; i++) code += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
   return code;
+}
+
+// Els contactes desats, per triar-ne un en crear un bolo: només per a qui en pot crear, i si pot veure Contactes.
+export async function contactsForNewGigAction(bandId: string): Promise<SavedContact[]> {
+  const { workspaceId, perms } = await requireBandAccess(bandId, "admin");
+  return perms.contacts ? contactsForForm(workspaceId, bandId, false) : [];
 }
 
 export async function saveConcertAction(data: SaveConcertInput) {
@@ -640,12 +650,31 @@ export async function setConcertPaidAction(id: string, paid: boolean) {
 export async function deleteConcertAction(id: string) {
   // Gestor, o membre del grup amb el permís "Esdeveniments" (igual que per
   // crear-ne un) — no cal ser admin del grup per eliminar-lo.
-  const { workspaceId } = await requireConcertAccess(id, "events");
-  const pool = db();
-  await pool.query("delete from invoices where concert_id=$1 and workspace_id=$2", [id, workspaceId]);
-  await pool.query("delete from concerts where id=$1 and workspace_id=$2", [id, workspaceId]);
-  await pool.query("delete from formations where workspace_id=$1 and starts_with(id, $2)", [workspaceId, `bolo:${id}:`]); // la que només era d'aquest bolo
+  const { workspaceId, bandId } = await requireConcertAccess(id, "events");
+  const client = await db().connect();
+  let trips: { transports: TripTransport[] }[] = [];
+  // O s'elimina tot o res; amb el bolo bloquejat, ningú no hi proposa cap cotxe mentrestant.
+  try {
+    await client.query("begin");
+    await client.query("select 1 from concerts where id=$1 and workspace_id=$2 for update", [id, workspaceId]);
+    await client.query("delete from invoices where concert_id=$1 and workspace_id=$2", [id, workspaceId]);
+    // Els seus viatges també. El que va d'aquest esdeveniment a un altre, no: l'altre es quedaria sense.
+    trips = (await client.query(
+      `delete from trips where band_id=$2 and (to_concert_id=$1 or from_concert_id=$1)
+         and coalesce(nullif(from_concert_id, $1), nullif(to_concert_id, $1)) is null returning transports`, [id, bandId])).rows;
+    await client.query("delete from concerts where id=$1 and workspace_id=$2", [id, workspaceId]);
+    await client.query("delete from formations where workspace_id=$1 and starts_with(id, $2)", [workspaceId, `bolo:${id}:`]); // la que només era d'aquest bolo
+    await client.query("commit");
+  } catch (err) {
+    await client.query("rollback").catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+  await deleteUnusedTickets(bandId, ticketIds(trips.flatMap((t) => t.transports || [])));
   revalidateAll();
+  revalidatePath("/rutes");
+  revalidatePath("/artista/rutes");
 }
 
 // Cerca de poblacions reals de tot el món via Photon (photon.komoot.io), una

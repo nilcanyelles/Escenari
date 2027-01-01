@@ -129,7 +129,7 @@ export default function EventCallup({ ctx }: { ctx: EventCtx }) {
     requests: edit ? data.requests : [], unavail: edit ? data.unavail : {}, photos: data.photos, account: (name) => (linked.has(normalize(name)) ? "Té compte d'Escenari vinculat" : undefined), me });
   // Qui no està convocat només el veu qui el pot convocar.
   const seen = (list: CallupPerson[]) => (edit ? list : list.filter((p) => p.said !== "out")), people = { music: seen(all.music), crew: seen(all.crew) };
-  const count = callupCount(band, attendance, bolo ? state.excluded : out, slots, assignments), every = [...people.music.filter((p) => !p.guest), ...people.crew];
+  const count = callupCount(band, attendance, bolo ? state.excluded : out, slots, assignments), every = [...people.music, ...people.crew].filter((p) => !p.guest);
   const legend = ["yes", "wait", "no"].map((k) => ({ k, n: every.filter((p) => p.said === k).length })).filter((x) => x.n);
   const split = people.music.length > 0 && people.crew.length > 0, on = callupSide(people, side);
   const look = (k: CallupSide) => { setSlot(null); setSide(k); };
@@ -174,7 +174,7 @@ export default function EventCallup({ ctx }: { ctx: EventCtx }) {
         )}
       </div>
     </div>
-    {editing && band && <FormationEditor band={band} formation={editing.f} onSave={saveFormation} onClose={() => setEditing(null)} />}
+    {editing && band && <FormationEditor band={band} formation={editing.f} date={c.date} onSave={saveFormation} onClose={() => setEditing(null)} />}
     {person && (
       <PersonSheet name={person.name} role={does(person)} out={isOut(person.name)} instruments={spots} formation={!isCrew && formation ? formation.name : undefined}
         onInstrument={seat} onToggleOut={() => void change(isOut(person.name) ? { back: person.name } : { out: person.name })} onClose={() => setOpen(null)}>
