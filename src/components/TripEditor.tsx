@@ -7,6 +7,9 @@ import RoadInfo from "@/components/RoadInfo";
 import TripTickets from "@/components/TripTickets";
 import WheelPicker from "@/components/WheelPicker";
 import PlaceInputs from "@/components/PlaceInputs";
+import { useDraftQuestion } from "@/lib/leave-question";
+import SaveButton from "@/components/SaveButton";
+import SaveChangesDialog from "@/components/SaveChangesDialog";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import PlaceDot, { type PlaceIcon } from "@/components/PlaceDot";
 import EventHead, { EventPills } from "@/components/EventHead";
@@ -202,7 +205,8 @@ export type Propose = {
 };
 
 export default function TripEditor({ data, initial: saved, propose, onClose, onSaved }: {
-  data: BandTrips; initial: TripInput; propose?: Propose; onClose: () => void; onSaved: (trip: Trip | null) => void;
+  data: BandTrips; initial: TripInput; propose?: Propose; onClose: () => void;
+  onSaved: (trip: Trip | null, stay?: boolean) => void; // «stay»: s'ha desat i es continua editant
 }) {
   // Sense hora pròpia, s'hi veu la del full de ruta, que és la que val.
   // En una tornada, cada vehicle porta sempre escrit el seu punt d'arribada.
@@ -469,7 +473,8 @@ export default function TripEditor({ data, initial: saved, propose, onClose, onS
   function discardUnused() {
     if (uploadedRef.current.length) discardTicketsAction(data.bandId, uploadedRef.current).catch(() => { /* només és neteja */ });
   }
-  function close() { discardUnused(); onClose(); }
+  const release = useDraftQuestion(dirty, () => tryClose());
+  function close() { discardUnused(); void release().then(onClose); }
   function tryClose() { if (busy || uploading) return; if (dirty) setConfirm("close"); else close(); }
   const closeRef = useRef(tryClose);
   closeRef.current = tryClose;
@@ -494,9 +499,10 @@ export default function TripEditor({ data, initial: saved, propose, onClose, onS
 
   // Es desen l'anada i la tornada que han canviat. "publish": totes dues
   // queden publicades (true) o en esborrany (false); si no, cadascuna com era.
-  async function save(publish?: boolean) {
+  // «stay»: es desa i es continua editant; el que es canvia mentrestant queda pendent.
+  async function save(publish?: boolean, stay = false) {
     setBusy(true); setError("");
-    let last: Trip | null = null, any = false;
+    let last: Trip | null = null, any = false, empty = false; // «empty»: s'hi ha escrit, però encara no hi ha vehicle ni ningú
     try {
       if (propose) {
         const items = order.flatMap((k): CarItem[] => {
@@ -504,14 +510,15 @@ export default function TripEditor({ data, initial: saved, propose, onClose, onS
           return v && x ? [{ leg: k === "back" ? "tornada" : "anada", car: x, riders: names(v), ...(base[k]?.transports.some((y) => y.id === x.id) ? { was: names(base[k]) } : {}) }] : [];
         });
         const r = items.length ? await propose.save(items) : { error: "Afegeix primer el vehicle." };
-        if (r.error) setError(r.error); else onSaved(null);
+        if (r.error) setError(r.error); else { await release(); onSaved(null); }
         return;
       }
       for (const id of removed) { await deleteTripAction(id); any = true; }
-      if (removed.length) setRemoved([]);
+      if (removed.length) setRemoved((l) => l.filter((id) => !removed.includes(id)));
       for (const k of order) {
         const v = pair[k];
-        if (!v || !worth(v)) continue;
+        if (!v) continue;
+        if (!worth(v)) { empty ||= changed(k); continue; }
         const pub = publish ?? v.published;
         if (v.id && !changed(k) && pub === v.published) continue;
         // La tornada es desa encara que no tingui hora: l'hora es pot posar més endavant.
@@ -521,19 +528,22 @@ export default function TripEditor({ data, initial: saved, propose, onClose, onS
         if (r.trip) {
           // Si l'altra falla, aquesta ja consta com a desada (i no es duplica).
           const p = prep(r.trip);
-          setPair((x) => ({ ...x, [k]: p })); setBase((x) => ({ ...x, [k]: p }));
+          setPair((x) => (!x[k] ? x : { ...x, [k]: x[k] === v || edits(x[k]!) === edits(v) ? p : { ...x[k]!, id: p.id, published: p.published } })); setBase((x) => ({ ...x, [k]: p }));
+          const has = JSON.stringify(r.trip); // els bitllets que ja són al viatge desat no s'esborren mai
+          uploadedRef.current = uploadedRef.current.filter((x) => !has.includes(x));
           last = r.trip;
         }
       }
+      if (!any && empty) { setError("Afegeix-hi abans un vehicle o algú que hi vagi."); return; }
       if (!any && !dirty) { close(); return; }
-      discardUnused();
-      onSaved(last);
+      if (!stay) { discardUnused(); await release(); }
+      onSaved(last, stay);
     } catch { setError("No s'ha pogut desar. Torna-ho a provar."); } finally { setBusy(false); }
   }
   async function remove() {
     if (!t.id) return;
     setBusy(true);
-    try { await deleteTripAction(t.id); discardUnused(); onSaved(null); }
+    try { await deleteTripAction(t.id); discardUnused(); await release(); onSaved(null); }
     catch { setError("No s'ha pogut eliminar. Torna-ho a provar."); setConfirm(""); }
     finally { setBusy(false); }
   }
@@ -1428,8 +1438,9 @@ export default function TripEditor({ data, initial: saved, propose, onClose, onS
     <div className="modal-overlay trip-overlay" onClick={(e) => e.stopPropagation()}>
       <div className="modal trip-modal te" role="dialog" aria-modal="true" aria-label={title} onScroll={() => { if (tipRef.current) setTip(null); }}>
         <div className="te-top">
-          <span className="te-round-gap" aria-hidden="true" />
-          <h2>{title}</h2>
+          {propose && <span className="te-round-gap" aria-hidden="true" />}
+          <h2 className={propose ? "" : "side"}>{title}</h2>
+          {!propose && <SaveButton dirty={dirty || order.some((k) => !!pair[k] && !pair[k]!.id && worth(pair[k]!))} saving={busy} failed={!!error} fresh={!order.some((k) => pair[k]?.id)} wait={uploading > 0 || calculating} help="viatge-desa" onSave={() => void save(undefined, true)} />}
           <button type="button" className="te-round" aria-label="Tanca" onClick={tryClose}><Icon name="x" /></button>
         </div>
 
@@ -1513,7 +1524,7 @@ export default function TripEditor({ data, initial: saved, propose, onClose, onS
         )}
 
         <div className="trip-credits">Adreces i rutes: ICGC · OSRM (FOSSGIS) · CartoCiudad CC-BY 4.0 scne.es · © OpenStreetMap</div>
-        {error && <div className="trip-error" role="alert">{error}</div>}
+        {error && propose && <div className="trip-error" role="alert">{error}</div>}
 
         {propose && (
           <div className="te-bar">
@@ -1524,10 +1535,10 @@ export default function TripEditor({ data, initial: saved, propose, onClose, onS
           </div>
         )}
         {!propose && <div className="te-bar">
-          <div className="te-bar-btns">
-            <button type="button" className="btn-outline" disabled={busy || uploading > 0 || calculating} onClick={() => save(pub ? false : undefined)}>{pub ? "Despublica" : "Desa esborrany"}</button>
-            <button type="button" className="btn-save" disabled={busy || uploading > 0 || calculating} onClick={() => save(pub ? undefined : true)}>
-              {busy ? "Desant…" : uploading ? "Pujant bitllets…" : calculating ? "Calculant km…" : pub ? "Desa" : "Publica"}
+          {error && <div className="trip-error" role="alert">{error}</div>}
+          <div className="te-bar-btns one">
+            <button type="button" className={pub ? "btn-outline" : "btn-save"} disabled={busy || uploading > 0 || calculating} onClick={() => save(!pub)}>
+              {uploading ? "Pujant bitllets…" : calculating ? "Calculant km…" : pub ? "Despublica" : "Publica"}
             </button>
           </div>
           <div className="te-state">{pub ? "Publicat: el veuen els que fan el viatge." : "Encara no està publicat: els músics no el veuen."}</div>
@@ -1546,7 +1557,8 @@ export default function TripEditor({ data, initial: saved, propose, onClose, onS
           setT((p) => ({ ...p, transports: p.transports.map((y) => ({ ...y, ...(y.stops ? { stops: y.stops.filter((v) => (all ? rootOf(v.id) !== sid : v.id !== sid)) } : {}) })) }));
           setDropStop(null);
         }} onCancel={() => setDropStop(null)} />}
-      {confirm === "close" && <ConfirmDialog message="Els canvis no es desaran." confirmLabel="Surt sense desar" cancelLabel="Cancel·la" onConfirm={close} onCancel={() => setConfirm("")} />}
+      {confirm === "close" && !propose && <SaveChangesDialog busy={busy} onSave={() => { setConfirm(""); void save(); }} onDiscard={close} onStay={() => setConfirm("")} />}
+      {confirm === "close" && propose && <ConfirmDialog message="Els canvis no es desaran." confirmLabel="Surt sense desar" cancelLabel="Cancel·la" onConfirm={close} onCancel={() => setConfirm("")} />}
       {confirm === "leg" && <ConfirmDialog title="Eliminar el tram" message={(pair[tab]?.id ? "S'eliminarà quan desis. " : "") + "Els altres trams del viatge es queden com estan."} confirmLabel="Eliminar el tram" onConfirm={() => { setConfirm(""); removeLeg(tab); }} onCancel={() => setConfirm("")} />}
     </div>,
     document.body

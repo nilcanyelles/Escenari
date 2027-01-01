@@ -136,10 +136,10 @@ export default function GroupDrive({ bandId, drive, tiles, onOpen }: { bandId: s
       {open && <DriveViewer files={media} at={drive.files.find((f) => f.id === open.id) || open} onMove={setOpen} onClose={() => setOpen(null)} onEdit={setEditing} />}
       {editing && (
         <FileSheet bandId={bandId} file={editing} folders={drive.folders} onClose={() => setEditing(null)}
-          onDone={() => { setEditing(null); setOpen(null); router.refresh(); }} />
+          onSaved={() => router.refresh()} onDone={() => { setEditing(null); setOpen(null); router.refresh(); }} />
       )}
       {naming && (
-        <FolderSheet bandId={bandId} folder={naming === "nova" ? null : naming} onClose={() => setNaming(null)}
+        <FolderSheet bandId={bandId} folder={naming === "nova" ? null : naming} onClose={() => setNaming(null)} onSaved={() => router.refresh()}
           onDone={(id, name) => { setNaming(null); if (!id) { setFresh(null); leave(); } else if (naming === "nova") { setFresh({ id, name, mine: true }); enter(id); } router.refresh(); }} />
       )}
     </div>

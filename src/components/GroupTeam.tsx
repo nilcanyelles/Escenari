@@ -27,12 +27,13 @@ import InstrumentPicker, { InstrumentIcon } from "@/components/InstrumentPicker"
 import FormationEditor, { formationSummary } from "@/components/FormationEditor";
 import { formationsFor } from "@/lib/formations";
 import { GsBtn, GsEmpty, GsHead, GsLink } from "@/components/GroupParts";
+import { useSaveQuestion } from "@/components/useSaveQuestion";
 
-type Kind = "member" | "crew" | "backup";
+type Kind = "member" | "backup";
 const HUE = { member: 290, crew: 70, backup: 230, formation: 155, join: 330, request: 20 };
 const hue = (k: keyof typeof HUE) => ({ "--hue": HUE[k] } as React.CSSProperties);
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-const ADD: Record<Kind, string> = { member: "Afegeix un músic", crew: "Afegeix algú a la crew", backup: "Afegeix un suplent" };
+const ADD: Record<Kind, string> = { member: "Afegir membre", backup: "Afegeix un suplent" };
 const EMPTY = { name: "", instruments: [] as string[], role: "", phone: "", email: "" };
 
 // Tal com es desen al grup, amb tots els camps: el càrrec també, que si no es
@@ -148,26 +149,28 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
     return ok;
   }
 
-  // Afegir algú: el que s'ha escrit es conserva si la finestra es tanca sense
-  // voler, fins que es desa.
-  const [adding, setAdding] = useState<Kind | "pick" | null>(null);
+  // Afegir algú. Si la finestra es tanca amb alguna cosa escrita, es pregunta.
+  const [adding, setAdding] = useState<Kind | null>(null);
   const addSlot = useRef<HTMLSpanElement>(null);
   const [form, setForm] = useState(EMPTY);
   const [formBusy, setFormBusy] = useState(false);
-  async function add() {
-    if (!adding || adding === "pick" || !form.name.trim()) return;
+  async function add(): Promise<boolean> {
+    if (!adding || !form.name.trim() || formBusy) return false;
     setFormBusy(true);
+    let ok = true;
     try {
-      let ok = true;
       if (adding === "backup") ok = await persistBackups(backups.concat(cleanBackups([{ ...form, name: form.name.trim() }])));
-      else await addBandPersonAction(band.id, adding, form);
+      else await addBandPersonAction(band.id, form);
       if (ok) { setForm(EMPTY); setAdding(null); }
       router.refresh();
     } catch (err) {
+      ok = false;
       alert(errorText(err));
     }
     setFormBusy(false);
+    return ok;
   }
+  const adder = useSaveQuestion({ dirty: !!adding && JSON.stringify(form) !== JSON.stringify(EMPTY), saving: formBusy, onSave: add, close: () => { setForm(EMPTY); setAdding(null); } });
   const roles = splitInstruments(form.role);
 
   // Els suplents: amb el llapis, en tocar-ne un es treu de la llista.
@@ -313,7 +316,7 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
           ? <div className="gs-people" data-help="grup-persona">{team.map((t, i) => card(t, i))}</div>
           : <GsEmpty icon="users">Encara no hi ha ningú</GsEmpty>}
       </section>
-      {can.members && <AddButton slotRef={addSlot} word="Afegir membre" wordWidth={108} label="Afegir membre" help="grup-membre-afegeix" onClick={() => setAdding("pick")} />}
+      {can.members && <AddButton slotRef={addSlot} word="Afegir membre" wordWidth={108} label="Afegir membre" help="grup-membre-afegeix" onClick={() => setAdding("member")} />}
 
       <div className="gs-main">
         <section style={{ ...hue("formation"), order: 4 }}>
@@ -381,26 +384,17 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
         <div className="gs-leave"><GsBtn icon="exit" label="Surt del grup" text="Surt del grup" look="danger" data-help="grup-surt" onClick={onLeave} /></div>
       )}
 
-      {adding === "pick" && (
-        <Sheet alone title="Afegir membre" onClose={() => setAdding(null)}>
-          <div className="te-modes gs-pick">
-            {([["member", "music", "Músic", "grup-membre-music"], ["crew", "headphones", "Crew", "grup-membre-crew"]] as const).map(([k, icon, label, help]) => (
-              <button key={k} type="button" className="te-mode ne-kind" style={{ "--k": `oklch(var(--tag-l) 0.15 ${HUE[k]})`, "--k-soft": `oklch(0.7 0.15 ${HUE[k]} / 0.16)` } as React.CSSProperties} data-help={help} onClick={() => setAdding(k)}><Icon name={icon} />{label}</button>
-            ))}
-          </div>
-        </Sheet>
-      )}
-      {adding && adding !== "pick" && (
-        <Sheet alone title={ADD[adding]} onClose={() => { if (!formBusy) setAdding(null); }}>
+      {adding && (
+        <Sheet alone title={ADD[adding]} onClose={() => adder.leave()}>
           <div className="gs-form">
             <input className="field-input" placeholder="Nom" aria-label="Nom" autoComplete="off" data-help="grup-persona-nom" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             <div className="gs-form-two">
               <input className="field-input" type="tel" placeholder="Telèfon" aria-label="Telèfon" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
               {adding !== "backup" && <input className="field-input" type="email" placeholder="Correu" aria-label="Correu" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />}
             </div>
-            {adding !== "crew" && <InstrumentPicker value={form.instruments} onChange={(instruments) => setForm({ ...form, instruments })} />}
-            {adding !== "member" && <CrewField value={roles} onChange={(next) => setForm({ ...form, role: next.join(", ") })} />}
-            <div className="te-sheet-foot"><button type="button" className="btn-save" disabled={formBusy || !form.name.trim()} onClick={add} data-help="grup-persona-desa">{formBusy ? "Desant…" : "Afegeix"}</button></div>
+            <InstrumentPicker value={form.instruments} onChange={(instruments) => setForm({ ...form, instruments })} />
+            <CrewField value={roles} onChange={(next) => setForm({ ...form, role: next.join(", ") })} help="grup-persona-funcio" />
+            <div className="te-sheet-foot"><button type="button" className="btn-save" disabled={formBusy || !form.name.trim()} onClick={() => void add()} data-help="grup-persona-desa">{formBusy ? "Desant…" : "Afegeix"}</button></div>
           </div>
         </Sheet>
       )}
@@ -449,6 +443,7 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
         </Sheet>
       )}
 
+      {adder.dialog}
       {formation && <FormationEditor band={band} formation={formation.f} onClose={() => { setFormation(null); router.refresh(); }} />}
       {person.layer}
     </div>

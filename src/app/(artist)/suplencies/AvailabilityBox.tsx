@@ -6,6 +6,8 @@ import Link from "next/link";
 import { setSubsAvailabilityAction, setSubsPrefsAction } from "../actions";
 import InstrumentPicker from "@/components/InstrumentPicker";
 import Dropdown from "@/components/Dropdown";
+import SaveButton from "@/components/SaveButton";
+import { useSaveQuestion } from "@/components/useSaveQuestion";
 
 export type SubsPrefs = { maxKm: number; homeCity: string; anyInstrument: boolean; instruments: string[] };
 const KM_OPTIONS = [0, 25, 50, 100, 150, 250];
@@ -23,7 +25,8 @@ export default function AvailabilityBox({ open, visible, prefs: initialPrefs, pr
   const [state, setState] = useState({ open, visible });
   const [prefs, setPrefs] = useState<SubsPrefs>(initialPrefs);
   const [savingPrefs, setSavingPrefs] = useState(false);
-  const [savedPrefs, setSavedPrefs] = useState(false);
+  const [was, setWas] = useState(initialPrefs), [failed, setFailed] = useState(false); // el que hi ha desat
+  const dirty = JSON.stringify(prefs) !== JSON.stringify(was);
 
   async function toggle(key: "open" | "visible") {
     const next = { ...state, [key]: !state[key] };
@@ -32,14 +35,16 @@ export default function AvailabilityBox({ open, visible, prefs: initialPrefs, pr
     router.refresh();
   }
 
-  async function savePrefs() {
-    setSavingPrefs(true);
-    await setSubsPrefsAction(prefs);
+  async function savePrefs(): Promise<boolean> {
+    if (savingPrefs) return false;
+    setSavingPrefs(true); setFailed(false);
+    try { await setSubsPrefsAction(prefs); } catch { setSavingPrefs(false); setFailed(true); return false; }
     setSavingPrefs(false);
-    setSavedPrefs(true);
-    window.setTimeout(() => setSavedPrefs(false), 1800);
+    setWas(prefs);
     router.refresh();
+    return true;
   }
+  const { dialog } = useSaveQuestion({ dirty, saving: savingPrefs, onSave: savePrefs });
 
   return (
     <div className="panel" style={{ marginBottom: 18 }}>
@@ -100,8 +105,8 @@ export default function AvailabilityBox({ open, visible, prefs: initialPrefs, pr
         </div>
 
         <div className="subs-prefs-actions">
-          <button type="button" className="btn-save" disabled={savingPrefs} onClick={savePrefs} data-help="suplencies-desa">{savingPrefs ? "Desant…" : "Desa les preferències"}</button>
-          {savedPrefs && <span className="t-dim" style={{ fontSize: 12.5 }}>Desat ✓</span>}
+          <SaveButton dirty={dirty} saving={savingPrefs} failed={failed} help="suplencies-desa" onSave={() => void savePrefs()} />
+          {dialog}
           <span className="t-dim" style={{ fontSize: 12.5 }}>
             <Link href="/disponibilitat" className="access-chip">La meva disponibilitat</Link>
           </span>

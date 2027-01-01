@@ -89,5 +89,5 @@ export function useGigTripList({ concertId, data: all, locked = false, car, foot
       {foot}
     </div>
   );
-  return { trips, list, editor: editing && <editing.View data={editing.data} initial={editing.trip} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); refresh(); }} />, edit, plan, opening };
+  return { trips, list, editor: editing && <editing.View data={editing.data} initial={editing.trip} onClose={() => setEditing(null)} onSaved={(_, stay) => { if (!stay) setEditing(null); refresh(); }} />, edit, plan, opening };
 }

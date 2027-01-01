@@ -44,3 +44,16 @@ export function coverY(steps: CoverStep[], at: number) {
   const a = steps[i - 1], b = steps[i];
   return a.y + ((b.y - a.y) * (at - a.at)) / (b.at - a.at);
 }
+
+/** Què es pot moure enquadrant la portada, i entre quins punts (0–100). */
+export type Framing = { axis: "x" | "y"; spare: number; min: number; max: number };
+/** L'Inici només fa servir l'alçada triada; en una panoràmica, que hi surt retallada pels
+ *  costats, l'amplada. `spare`, els píxels que en queden fora. null: no hi ha res per triar. */
+export function framing({ width, ratio, closed, open }: { width: number; ratio: number; closed: number; open: number }): Framing | null {
+  const tall = width * ratio, up = tall - closed, side = closed / ratio - width;
+  if (up >= MIN_OPEN) {
+    const min = ((0.2 * open) / up) * 100, max = 100 - ((0.4 * open) / up) * 100; // els mateixos topalls que coverMotion
+    return max - min > 1 ? { axis: "y", spare: up, min, max } : null;
+  }
+  return side >= MIN_OPEN ? { axis: "x", spare: side, min: 0, max: 100 } : null;
+}

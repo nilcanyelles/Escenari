@@ -47,6 +47,7 @@ export type SaveConcertInput = {
   address?: string;
   festaEntitat: string;
   dayPending?: boolean; // en crear-lo: ningú no n'ha triat el dia (vegeu RouteSheet.dayPending)
+  venuePoint?: VenuePoint | null; // en crear-lo: el punt del recinte, si surt d'un enllaç
   dayChosen?: boolean; // en desar-lo: ara sí, encara que sigui el mateix que ja portava
   // El caixet i la convocatòria, si no s'hi envien, es queden com estan.
   amount?: number;
@@ -192,6 +193,8 @@ export async function saveConcertAction(data: SaveConcertInput) {
     ]
   );
 
+  const point = data.id ? null : cleanVenuePoint(data.venuePoint);
+  if (point) await pool.query("update concerts set route_sheet = coalesce(route_sheet, '{}'::jsonb) || jsonb_build_object('venuePoint', $1::jsonb) where id=$2 and workspace_id=$3", [JSON.stringify(point), id, workspaceId]);
   if (!data.id && data.dayPending) await pool.query("update concerts set route_sheet = coalesce(route_sheet, '{}'::jsonb) || '{\"dayPending\":true}'::jsonb where id=$1 and workspace_id=$2", [id, workspaceId]);
 
   revalidateAll();

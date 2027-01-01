@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { Band, Formation, FormationSlot } from "@/lib/types";
 import { instrumentsFor } from "@/lib/tags";
@@ -8,6 +9,8 @@ import { arc, freeSize, guessRows, layRows, MAX_ROWS, moveTo, nearestRow, placeL
 import { InstrumentIcon, InstrumentsSheet } from "@/components/InstrumentPicker";
 import { saveFormationAction, deleteFormationAction } from "@/app/(app)/grup/formation-actions";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { useDraftQuestion } from "@/lib/leave-question";
+import SaveButton from "@/components/SaveButton";
 import SaveChangesDialog from "@/components/SaveChangesDialog";
 import { gigOf, type FormationDraft } from "@/lib/formations";
 import Icon, { type IconName } from "@/components/Icon";
@@ -65,8 +68,10 @@ function Round({ icon, label, onClick, look = "", ...rest }: { icon: IconName; l
 // files (com una orquestra, cada una més o menys corbada) o lliure. Al mòbil es
 // pot girar per veure'l més gran; no cal que el telèfon tingui el gir activat.
 // Des d'un bolo (onSave) es pot canviar però no eliminar, perquè la fan servir tots; i en
-// desar-la es pregunta si es canvia sencera o només per a aquell bolo («only»).
-export default function FormationEditor({ band, formation, onSave, onClose }: { band: Band; formation: Formation | null; onSave?: (f: FormationDraft, only: boolean) => Promise<void>; onClose: () => void }) {
+// desar-la es pregunta si es canvia sencera o només per a aquell bolo («only»). «onSave» torna l'id amb què s'ha desat.
+export default function FormationEditor({ band, formation, onSave, onClose: shut }: { band: Band; formation: Formation | null; onSave?: (f: FormationDraft, only: boolean) => Promise<string>; onClose: () => void }) {
+  const router = useRouter();
+  const [id, setId] = useState(formation?.id || ""); // un cop desada, la mateixa: desar-la més cops no n'ha de crear cap altra
   const [name, setName] = useState(formation?.name || "");
   const [preferred, setPreferred] = useState(formation?.preferred || false);
   const [st, setSt] = useState<State>(() => begin(formation));
@@ -78,13 +83,15 @@ export default function FormationEditor({ band, formation, onSave, onClose }: { 
   const [asking, setAsking] = useState<"" | "leave" | "delete" | "whole">("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [touched, setTouched] = useState(false);
+  const [edits, setEdits] = useState(0), [savedAt, setSavedAt] = useState(0), touched = edits !== savedAt; // el que es canvia mentre desa queda pendent
+  const touch = () => setEdits((n) => n + 1);
+  const [pick, setPick] = useState<boolean | null>(null), going = useRef(false); // per a qui es desa, un cop triat, i si en acabar se'n surt
   const stage = useRef<HTMLDivElement>(null), grab = useRef<(Point & { sx: number; sy: number }) | null>(null), held = useRef<Drag | null>(null), pull = useRef<{ y: number; bend: number } | null>(null);
   const box = useStageBox(stage);
   const { rows, spots, free } = st;
-  const own = !!formation && !!gigOf(formation.id), chooses = !!onSave && !own; // «own»: ja només és d'aquest bolo
+  const own = !!gigOf(id), chooses = !!onSave && !own && pick === null; // «own»: ja només és d'aquest bolo
 
-  const change = (next: Partial<State>) => { setSt((s) => ({ ...s, ...next })); setTouched(true); };
+  const change = (next: Partial<State>) => { setSt((s) => ({ ...s, ...next })); touch(); };
 
   // Si el telèfon es gira de veritat, ja no cal girar-ho nosaltres.
   useEffect(() => {
@@ -200,7 +207,8 @@ export default function FormationEditor({ band, formation, onSave, onClose }: { 
   }
 
   const count = items.length, same = rows.every((r) => Math.abs(r.bend - rows[row].bend) < 0.005), widest = Math.max(...rows.map((r) => r.items.length));
-  const leave = () => (touched && !saving ? setAsking(chooses ? "whole" : "leave") : onClose());
+  const leave = () => { going.current = true; if (touched && !saving) setAsking(chooses ? "whole" : "leave"); else if (!saving) onClose(); };
+  const release = useDraftQuestion(touched, () => { if (!saving) leave(); }), onClose = () => void release().then(shut);
   // Esc tanca només el que hi ha a sobre, mai la finestra del bolo de sota (per això, en captura).
   const back = useRef(leave);
   back.current = () => { if (saving) return; if (asking) setAsking(""); else if (picking) setPicking(false); else leave(); };
@@ -210,22 +218,25 @@ export default function FormationEditor({ band, formation, onSave, onClose }: { 
     return () => window.removeEventListener("keydown", key, true);
   }, []);
 
-  // «Desa»: des d'un bolo, primer es tria per a qui. Si no s'hi ha tocat res, no cal.
-  const done = () => (!chooses ? void save(own) : touched || !formation ? setAsking("whole") : onClose());
+  // «Desa» desa i es continua editant. Des d'un bolo, el primer cop es tria per a qui; els altres, igual.
+  const done = () => { going.current = false; if (chooses) setAsking("whole"); else void save(own || !!pick); };
   async function save(only: boolean) {
+    const at = edits;
     setSaving(true);
     setError("");
     const slots: FormationSlot[] = free ? items.map((i) => ({ ...i, x: Math.round(spots[i.id].x * 10) / 10, y: Math.round(spots[i.id].y * 10) / 10 })) : slotsFromRows(rows);
     try {
-      const f = { id: formation?.id || null, name: name.trim() || "Formació", preferred, slots };
-      if (onSave) await onSave(f, only); else await saveFormationAction({ ...f, bandId: band.id });
-      onClose();
+      const f = { id: id || null, name: name.trim() || "Formació", preferred: preferred && !only, slots };
+      setId(onSave ? await onSave(f, only) : (await saveFormationAction({ ...f, bandId: band.id })).id);
+      if (onSave) setPick(only); else router.refresh();
+      setSavedAt(at); setAsking(""); setSaving(false);
+      if (going.current) onClose();
     } catch { setError("No s'ha pogut desar. Torna-ho a provar."); setSaving(false); setAsking(""); }
   }
   async function remove() {
-    if (!formation) return;
+    if (!id) return;
     setSaving(true);
-    try { await deleteFormationAction(band.id, formation.id); onClose(); } catch { setError("No s'ha pogut eliminar. Torna-ho a provar."); setSaving(false); setAsking(""); }
+    try { await deleteFormationAction(band.id, id); onClose(); } catch { setError("No s'ha pogut eliminar. Torna-ho a provar."); setSaving(false); setAsking(""); }
   }
 
   const line = lay.rows[row];
@@ -235,17 +246,17 @@ export default function FormationEditor({ band, formation, onSave, onClose }: { 
         <div className="fm-in">
           <header className="fm-top">
             <Round icon="x" label="Tanca" onClick={leave} look="fm-close" />
-            <input className="fm-name" value={name} onChange={(e) => { setName(e.target.value); setTouched(true); }} placeholder="Posa-hi un nom" aria-label="Nom de la formació" />
+            <input className="fm-name" value={name} onChange={(e) => { setName(e.target.value); touch(); }} placeholder="Posa-hi un nom" aria-label="Nom de la formació" />
             <div className="fm-bar">
               <div className="fm-seg" role="group" aria-label="Manera de col·locar">
                 <button type="button" aria-pressed={!free} onClick={() => setFree(false)}><Icon name="rows" size={17} />Files</button>
                 <button type="button" aria-pressed={free} onClick={() => setFree(true)}><Icon name="dots" size={17} />Lliure</button>
               </div>
               <span className="fm-count">{count} {count === 1 ? "músic" : "músics"}</span>
-              {formation && !onSave && <Round icon="trash" label="Elimina la formació" look="red" onClick={() => setAsking("delete")} disabled={saving} />}
+              {id && !onSave && <Round icon="trash" label="Elimina la formació" look="red" onClick={() => setAsking("delete")} disabled={saving} />}
             </div>
-            {!own && <Round icon="star" label="Formació de preferència" look={preferred ? "fav" : ""} aria-pressed={preferred} onClick={() => { setPreferred(!preferred); setTouched(true); }} />}
-            <button type="button" className="fm-save" disabled={saving} onClick={done} data-help="formacio-desa">{saving ? "Desant…" : "Desa"}</button>
+            {!own && <Round icon="star" label="Formació de preferència" look={preferred ? "fav" : ""} aria-pressed={preferred} onClick={() => { setPreferred(!preferred); touch(); }} />}
+            <SaveButton dirty={touched} saving={saving} failed={!!error} fresh={!id} help="formacio-desa" onSave={done} />
           </header>
 
           <div className="fm-stage" ref={stage} onClick={(e) => { if (e.target !== e.currentTarget) return; setSel(null); if (!free) setCur(nearestRow(lay, point(e))); }}>
@@ -318,11 +329,11 @@ export default function FormationEditor({ band, formation, onSave, onClose }: { 
           {picking && <InstrumentsSheet title="Altres instruments" value={palette} onChange={setPalette} onClose={() => setPicking(false)} />}
         </div>
       </div>
-      {asking === "leave" && <SaveChangesDialog busy={saving} onSave={() => void save(own)} onDiscard={onClose} onStay={() => setAsking("")} />}
+      {asking === "leave" && <SaveChangesDialog busy={saving} onSave={() => void save(own || !!pick)} onDiscard={onClose} onStay={() => setAsking("")} />}
       {asking === "whole" && <SaveChangesDialog busy={saving} onSave={() => void save(false)} onDiscard={onClose} onStay={() => setAsking("")}
         yes={formation ? { text: "Canvia la formació sencera", sub: "A tots els bolos que la fan servir" } : { text: "Desa-la per al grup", sub: "La podreu triar a qualsevol bolo" }}
         also={{ text: "Només per a aquest bolo", sub: formation ? "La del grup es queda com estava" : "No sortirà a la llista del grup", onClick: () => void save(true) }} />}
-      {asking === "delete" && <ConfirmDialog title={`Vols eliminar «${formation?.name}»?`} message="Els bolos que la fan servir es quedaran sense formació." confirmLabel="Elimina" busy={saving} onConfirm={remove} onCancel={() => setAsking("")} />}
+      {asking === "delete" && <ConfirmDialog title={`Vols eliminar «${name.trim() || "Formació"}»?`} message="Els bolos que la fan servir es quedaran sense formació." confirmLabel="Elimina" busy={saving} onConfirm={remove} onCancel={() => setAsking("")} />}
     </div>
   );
 }

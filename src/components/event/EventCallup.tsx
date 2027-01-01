@@ -98,13 +98,14 @@ export default function EventCallup({ ctx }: { ctx: EventCtx }) {
     try { await setPersonCallupAction(c.id, name, { substitute, confirmed }); router.refresh(); } catch { setCover(before); fail("No s'ha pogut desar el suplent. Torna-ho a provar."); }
   }
 
-  async function saveFormation(f: FormationDraft, only: boolean) {
+  async function saveFormation(f: FormationDraft, only: boolean): Promise<string> {
     const r = await saveGigFormationAction(c.id, f, only);
-    if ("error" in r) { fail(r.error); router.refresh(); return; }
+    if ("error" in r) { fail(r.error); router.refresh(); return r.id; } // la formació sí que s'ha desat
     setJustSaved({ ...f, id: r.id, bandId: c.bandId, preferred: f.preferred && !only });
     setState(r.callup);
     done(only ? "Desada només per a aquest bolo." : "Formació desada.");
     router.refresh();
+    return r.id;
   }
 
   const crewDoes = (m: Person) => markedOf(m.name, splitInstruments(m.role), c.personRoles).join(", ") || m.role || "";

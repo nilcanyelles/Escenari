@@ -80,11 +80,19 @@ export function useDraftQuestion(dirty: boolean, ask: (go: () => void) => void):
   useEffect(() => { if (dirty) { if (!held.current) hold(); } else void free.current(); }, [dirty]);
   useEffect(() => {
     if (!dirty) return;
-    const guard = () => { if (!now.current.dirty) return true; now.current.ask(() => router.back()); return false; };
+    const guard = (go?: () => void) => { if (!now.current.dirty) return true; now.current.ask(go || (() => router.back())); return false; };
     const onUnload = (e: BeforeUnloadEvent) => { if (now.current.dirty && Date.now() - mailAt > 1000) e.preventDefault(); };
+    // Un enllaç a una altra pantalla de l'app: primer es pregunta, i després s'hi va.
+    const onLink = (e: MouseEvent) => {
+      const a = e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey ? null : (e.target as Element).closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!a || (a.target && a.target !== "_self") || a.hasAttribute("download") || a.origin !== location.origin || a.pathname + a.search === location.pathname + location.search || !now.current.dirty) return;
+      e.preventDefault(); e.stopPropagation();
+      now.current.ask(() => router.push(a.pathname + a.search + a.hash));
+    };
     setLeaveGuard(guard);
     window.addEventListener("beforeunload", onUnload);
-    return () => { clearLeaveGuard(guard); window.removeEventListener("beforeunload", onUnload); };
+    window.addEventListener("click", onLink, true);
+    return () => { clearLeaveGuard(guard); window.removeEventListener("beforeunload", onUnload); window.removeEventListener("click", onLink, true); };
   }, [dirty, router]);
   useEffect(() => {
     const onPop = () => {

@@ -60,8 +60,8 @@ export function useDragToClose(onClose?: () => void) {
 // Un panell que puja des de baix (al mòbil; a l'ordinador, una caixa al centre)
 // amb una sola cosa per fer o per llegir. "alone": quan no s'obre des de dins
 // d'un altre editor, va per sobre de tota la pàgina i es tanca amb Esc.
-export default function Sheet({ title, sub, step, tall, alone, onClose, children }: {
-  title: string; sub?: ReactNode; step?: ReactNode; tall?: boolean; alone?: boolean; onClose: () => void; children: ReactNode;
+export default function Sheet({ title, sub, step, tall, alone, action, onClose, children }: {
+  title: string; sub?: ReactNode; step?: ReactNode; tall?: boolean; alone?: boolean; action?: ReactNode; onClose: () => void; children: ReactNode;
 }) {
   const drag = useDragToClose(onClose);
   const scrim = useRef<HTMLDivElement>(null);
@@ -85,7 +85,8 @@ export default function Sheet({ title, sub, step, tall, alone, onClose, children
         {step}
         <div className="te-sheet-head">
           <div><h3>{title}</h3>{sub && <p className="te-sub">{sub}</p>}</div>
-          <button type="button" className="cf-head-close" aria-label="Tanca" onClick={onClose}>✕</button>
+          {action ? <div className="te-sheet-act">{action}<button type="button" className="cf-head-close" aria-label="Tanca" onClick={onClose}>✕</button></div>
+            : <button type="button" className="cf-head-close" aria-label="Tanca" onClick={onClose}>✕</button>}
         </div>
         {children}
       </div>

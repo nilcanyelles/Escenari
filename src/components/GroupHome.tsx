@@ -6,6 +6,7 @@ import BackLink from "@/components/BackLink";
 import Icon, { type IconName } from "@/components/Icon";
 import SocialConnect from "@/components/SocialConnect";
 import PeopleLine from "@/components/PeopleLine";
+import { SAVE_SLOT } from "@/components/SaveInBar";
 import GroupCover from "@/components/GroupCover";
 import { InfoButton, type InfoRow } from "@/components/ShareBits";
 import { fitOf, useDark } from "@/components/BandLogo";
@@ -93,18 +94,21 @@ export function GroupLogo({ logo }: { logo?: Logo }) {
 }
 
 // ---------- Capçalera ----------
+/** La portada d'un grup sense foto: els seus colors, apagats, i el logo gran al fons. */
+export function GroupPlain({ colors: [c1, c2], logo }: { colors: [string, string]; logo?: Logo }) {
+  return (
+    <div className="gr-cover plain" style={{ "--c1": c1, "--c2": c2 } as CSSProperties}>
+      {logo && logo.plate !== "plena" && <i style={{ WebkitMaskImage: `url(${logo.src})`, maskImage: `url(${logo.src})` }} />}
+    </div>
+  );
+}
 export function GroupHero({ band, onEdit }: { band: Band; onEdit?: () => void }) {
   const c1 = band.color1 || "#8b7bff", c2 = band.color2 || "#3b3358", logo = useLogo(band);
   return (
     <header className={"gr-hero" + (band.coverUrl ? " gr-photo-on" : "")}>
       {band.coverUrl
         ? <GroupCover src={band.coverUrl} pos={band.coverPos} />
-        : (
-          // Sense foto: els colors del grup, apagats, i el logo gran al fons.
-          <div className="gr-cover plain" style={{ "--c1": c1, "--c2": c2 } as CSSProperties}>
-            {logo && logo.plate !== "plena" && <i style={{ WebkitMaskImage: `url(${logo.src})`, maskImage: `url(${logo.src})` }} />}
-          </div>
-        )}
+        : <GroupPlain colors={[c1, c2]} logo={logo} />}
       <div className="gr-id">
         <GroupLogo logo={logo} />
         <h1 className="gr-name">{band.name}</h1>
@@ -118,6 +122,16 @@ export function GroupHero({ band, onEdit }: { band: Band; onEdit?: () => void })
 // El títol d'una secció. Les parts de «Documents» i les de la configuració el porten a la vista, amb el botó per tornar-hi.
 export function GroupBar({ name, tab, back, info, onBack }: { name: string; tab: HomeTab; info?: InfoRow[]; back?: HomeTab; onBack?: () => void }) {
   if (!onBack) return <h1 className="sr-only">{GROUP_TABS[tab].label} · {name}</h1>;
+  if (tab === "dades" || tab === "valors") return ( // sempre a la vista, amb el botó de desar (SaveInBar)
+    <div className="gr-back saves">
+      <div className="gr-back-l">
+        <BackLink onClick={onBack} className="icon-only"><span className="sr-only">Torna a {GROUP_TABS[back || "inici"].label}</span></BackLink>
+        <h1>{GROUP_TABS[tab].label}<span className="sr-only"> · {name}</span></h1>
+        {info && <InfoButton title={GROUP_TABS[tab].label} rows={info} />}
+      </div>
+      <span id={SAVE_SLOT} className="gr-back-r" />
+    </div>
+  );
   return (
     <div className="gr-back">
       <BackLink onClick={onBack} className="icon-only"><span className="sr-only">Torna a {GROUP_TABS[back || "inici"].label}</span></BackLink>

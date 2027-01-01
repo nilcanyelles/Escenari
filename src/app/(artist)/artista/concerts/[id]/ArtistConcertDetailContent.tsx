@@ -18,6 +18,7 @@ import { getWorkspaceBilling, activeLinksForConcert } from "@/lib/billing";
 import { ensureShareLinkForConcert } from "@/app/(app)/concerts/share-actions";
 import { getUnavailabilityTitlesOnDate } from "@/lib/unavailability";
 import { db } from "@/lib/db";
+import { dayPending } from "@/lib/route-sheet";
 
 // El formulari d'un esdeveniment a l'àrea de músic. Qui és admin del grup hi pot
 // fer exactament el mateix que el gestor. Qui té «Editar esdeveniments» sense ser-ho
@@ -53,7 +54,7 @@ export default async function ArtistConcertDetailContent({ id }: { id: string })
   linkedMembers.forEach((lm) => { if (unavailTitles[lm.clerkUserId]) unavailByMember[lm.memberName] = unavailTitles[lm.clerkUserId]; });
 
   const clashes: string[] = [];
-  if (perms.seeAllEvents && concert.status !== "cancel·lat") {
+  if (perms.seeAllEvents && concert.status !== "cancel·lat" && !dayPending(concert)) {
     const sameDay = await getConcertsOnDate(workspaceId, concert.date, id);
     sameDay.forEach((o) => {
       if (o.bandId !== concert.bandId || o.time !== concert.time) return;

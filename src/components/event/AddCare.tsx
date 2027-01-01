@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import SaveChangesDialog from "@/components/SaveChangesDialog";
 import Sheet from "@/components/Sheet";
 import { MealFields } from "@/components/MealBlocks";
 import { HotelFields } from "@/components/RouteSheetFields";
@@ -14,6 +13,7 @@ import { mealTime, newMeal, withMealPhases, withMealTime, dietesIndex, type Meal
 import type { HospitalitatItem } from "@/lib/route-sheet";
 import { normalize } from "@/lib/text";
 import { isTime } from "@/lib/wheel";
+import { useSaveQuestion } from "@/components/useSaveQuestion";
 
 // Afegir un restaurant o l'allotjament sense sortir de la pantalla: els mateixos
 // camps que a Hospitalitat, al formulari, i es desa de seguida.
@@ -26,26 +26,25 @@ export default function AddCare({ ctx, what, onClose }: { ctx: EventCtx; what: "
     return { rs, used: there.flatMap((m) => (m.meal ? [m.meal] : [])), draft: { meal: newMeal(rs.schedule, there), schedule: rs.schedule, timed: undefined as MealKind | undefined, hotel } };
   });
   const [draft, setDraft] = useState(first.draft), { meal, schedule, hotel } = draft;
-  const [asking, setAsking] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const isMeal = what === "meal", ok = !!(isMeal ? meal.value : hotel.value).trim(), changed = JSON.stringify(draft) !== JSON.stringify(first.draft);
 
-  async function save() {
-    if (busy) return;
-    if (!ok) { setAsking(false); setError(isMeal ? "Falta dir on es menja." : "Falta dir on es dorm."); return; }
+  async function save(): Promise<boolean> {
+    if (busy) return false;
+    if (!ok) { setError(isMeal ? "Falta dir on es menja." : "Falta dir on es dorm."); return false; }
     setBusy(true); setError("");
     const r = await addHospitalityAction(c.id, isMeal ? { meal, ...(meal.meal && draft.timed === meal.meal ? { time: mealTime(schedule, meal.meal) } : {}) } : { hotel }).catch(() => ({ error: "No s'ha pogut desar. Torna-ho a provar." }));
-    setBusy(false); setAsking(false);
-    if (r.error) { setError(r.error); return; }
+    setBusy(false);
+    if (r.error) { setError(r.error); return false; }
     done(isMeal ? "Restaurant afegit." : "Allotjament afegit.");
     router.refresh();
-    onClose();
+    return true;
   }
-  // Esc amb la pregunta oberta és quedar-s'hi.
-  const close = () => { if (busy) return; if (asking) setAsking(false); else if (changed) setAsking(true); else onClose(); };
+  const { leave, done: shut, dialog } = useSaveQuestion({ dirty: changed, saving: busy, onSave: save, close: onClose });
   const search = { addressSearchAction: searchVenuesAction, mapsLinkAction: addressFromMapsLinkAction };
   return (
-    <Sheet alone tall title={isMeal ? "Afegir restaurant" : "Afegir allotjament"} onClose={close}>
-      <form className="es-in es-care rs-meal" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+    <Sheet alone tall title={isMeal ? "Afegir restaurant" : "Afegir allotjament"} onClose={() => leave()}>
+      <form className="es-in es-care rs-meal" onSubmit={async (e) => { e.preventDefault(); if (await save()) shut(); }}>
         {isMeal ? (
           <MealFields meal={meal} used={first.used} onChange={(patch) => setDraft((d) => { const next = { ...d.meal, ...patch }; return { ...d, meal: next, schedule: withMealPhases(d.schedule, [d.meal], [next], exact) }; })} ctx={{
             ...search, schedule, onTime: (k, time) => setDraft((d) => ({ ...d, timed: k, schedule: withMealTime(d.schedule, k, time, exact) })),
@@ -53,9 +52,9 @@ export default function AddCare({ ctx, what, onClose }: { ctx: EventCtx; what: "
           }} />
         ) : <HotelFields {...search} item={hotel} vehicles={band?.vehicles || []} onUpdate={(patch) => setDraft((d) => ({ ...d, hotel: { ...d.hotel, ...patch } }))} />}
         {error && <div className="sh-error" role="alert">{error}</div>}
-        <div className="es-foot"><button type="button" className="es-btn" disabled={busy} onClick={close}>Cancel·la</button><button type="submit" className="es-btn main" disabled={!ok || busy}>{busy ? "Desant…" : "Desa"}</button></div>
+        <div className="es-foot"><button type="button" className="es-btn" disabled={busy} onClick={() => leave()}>Cancel·la</button><button type="submit" className="es-btn main" disabled={!ok || busy}>{busy ? "Desant…" : "Desa"}</button></div>
       </form>
-      {asking && <SaveChangesDialog busy={busy} onSave={save} onDiscard={onClose} onStay={() => setAsking(false)} />}
+      {dialog}
     </Sheet>
   );
 }

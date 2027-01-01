@@ -15,6 +15,7 @@ import { getWorkspaceBilling, activeLinksForConcert } from "@/lib/billing";
 import { contactsForForm } from "@/lib/contacts-data";
 import { ensureShareLinkForConcert } from "@/app/(app)/concerts/share-actions";
 import { getUnavailabilityTitlesOnDate } from "@/lib/unavailability";
+import { dayPending } from "@/lib/route-sheet";
 
 // Tota la càrrega de dades i el render de la fitxa d'un concert pel
 // gestor — la mateixa, tant si s'hi arriba per la pàgina sencera
@@ -40,7 +41,7 @@ export default async function ConcertDetailContent({ id }: { id: string }) {
     band ? getFormations(band.id) : Promise.resolve([]),
     getRiderApprovals(workspaceId, id),
     getTransactions(workspaceId),
-    concert.status !== "cancel·lat" ? getConcertsOnDate(workspaceId, concert.date, id) : Promise.resolve([]),
+    concert.status !== "cancel·lat" && !dayPending(concert) ? getConcertsOnDate(workspaceId, concert.date, id) : Promise.resolve([]),
     getClientHistory(workspaceId, concert.contact?.company || "", id),
     band ? getTeamPhotosAndIg(workspaceId, [band.id]) : Promise.resolve({ photosByName: {}, igByName: {} }),
     contactsForForm(workspaceId, concert.bandId, true),

@@ -19,6 +19,7 @@ import { GroupBar, GroupCards, GroupHero, type SectionCard, GROUP_TABS, type Hom
 import { songDurationSecs, formatTotalDuration, isFileRider } from "@/lib/material-types";
 import GroupDrive from "@/components/GroupDrive";
 import type { DriveData } from "@/lib/drive";
+import type { LeaveAsk } from "@/components/SaveInBar";
 import GroupDetails from "@/components/GroupDetails";
 import GroupDefaults, { DEFAULTS_HELP } from "@/components/GroupDefaults";
 import { GroupDanger, GroupMoney, LeaveDialog, SETTINGS, SettingsList } from "@/components/GroupSettings";
@@ -236,6 +237,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   const isMgr = viewer === "manager";
   const base = isMgr ? "" : "/artista"; // rutes de l'àrea d'artista
   const [leaveOpen, setLeaveOpen] = useState(false);
+  const leaving: LeaveAsk = useRef(null); // «Dades del grup» i «Valors per defecte», amb canvis sense desar
   const can: MemberPerms = isMgr ? { ...ALL_PERMS } : (caps || { ...DEFAULT_PERMS });
   // Què fa més cadascú, segons les convocatòries de l'últim any i les que vindran.
   const byMost = useMemo(() => mostDone(band, concerts.filter((c) => c.date >= addDays(today(), -365)), formations), [band, concerts, formations]);
@@ -369,7 +371,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
             socialPrev={socialPrev} socialsHref={isMgr ? "/grup/xarxes" : undefined} editsSocials={isAdminLike}
           />
         </>
-      ) : <GroupBar name={band.name} tab={tab} back={parent} info={tab === "valors" ? DEFAULTS_HELP : undefined} onBack={parent && (() => openTab(parent))} />}
+      ) : <GroupBar name={band.name} tab={tab} back={parent} info={tab === "valors" ? DEFAULTS_HELP : undefined} onBack={parent && (() => { const go = () => openTab(parent); if (leaving.current) leaving.current(go); else go(); })} />}
 
       {tab === "documents" && (
         <div className="gs"><RidersPanel band={band} riders={riders} canEdit /></div>
@@ -380,8 +382,8 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
       )}
 
       {tab === "config" && <SettingsList band={band} canDelete={isMgr && agencyOwner} onOpen={openTab} />}
-      {tab === "dades" && <GroupDetails band={band} about={isMgr} />}
-      {tab === "valors" && <GroupDefaults band={band} />}
+      {tab === "dades" && <GroupDetails band={band} about={isMgr} leaving={leaving} />}
+      {tab === "valors" && <GroupDefaults band={band} leaving={leaving} />}
       {tab === "diners" && <GroupMoney band={band} isManager={isMgr} />}
       {tab === "perill" && <GroupDanger band={band} inTeam={inTeam} manages={isMgr} canDelete={isMgr && agencyOwner} onPerms={() => openTab("permisos")} />}
       {tab === "permisos" && (

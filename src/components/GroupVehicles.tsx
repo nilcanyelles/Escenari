@@ -12,6 +12,8 @@ import Icon from "@/components/Icon";
 import Sheet from "@/components/Sheet";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { GsBtn, GsEmpty, GsHead } from "@/components/GroupParts";
+import SaveButton from "@/components/SaveButton";
+import { useSaveQuestion } from "@/components/useSaveQuestion";
 
 const EMPTY: Vehicle = { type: "", brand: "", color: "", owner: "", plate: "" };
 const GROUP = "Del grup", RENT = "De lloguer", OTHER = "*altre"; // «*altre» no es desa mai: obre el camp per escriure'l
@@ -21,41 +23,51 @@ const GROUP = "Del grup", RENT = "De lloguer", OTHER = "*altre"; // «*altre» n
 export default function GroupVehicles({ band, canEdit, me }: { band: Band; canEdit: boolean; me?: string }) {
   const router = useRouter();
   const [vehicles, setVehicles] = useState<Vehicle[]>(() => (band.vehicles || []).map((v) => ({ type: v.type || "", brand: v.brand || "", color: v.color || "", owner: v.owner || "", plate: v.plate || "", seats: cleanSeats(v.seats) })));
-  const [draft, setDraft] = useState<{ v: Vehicle; i: number | null; other?: boolean } | null>(null);
+  const [draft, setDraft] = useState<{ v: Vehicle; was: Vehicle; i: number | null; other?: boolean } | null>(null);
   const [removing, setRemoving] = useState<number | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState(false), [error, setError] = useState("");
   const people = [...new Map([...band.members, ...band.crew].map((p) => [normalize(p.name), p.name])).values()];
   const shown = (n: string) => n + (me && normalize(n) === normalize(me) ? " (tu)" : "");
-  async function persist(next: Vehicle[]) {
+  async function persist(next: Vehicle[]): Promise<boolean> {
     const before = vehicles;
-    setSaving(true);
+    let ok = true;
+    setSaving(true); setError("");
     setVehicles(next);
     try {
       await saveBandVehiclesAction(band.id, next);
-      setDraft(null);
       router.refresh();
-    } catch (err) {
+    } catch {
+      ok = false;
       setVehicles(before);
-      alert(String(err instanceof Error ? err.message : err));
+      setError("No s'ha pogut desar. Torna-ho a provar.");
     }
     setRemoving(null);
     setSaving(false);
+    return ok;
   }
   const put = (p: Partial<Vehicle>) => setDraft((d) => d && { ...d, v: { ...d.v, ...p } });
   // Els d'abans tenien el color a part: en editar-los, tot va al mateix camp.
-  const edit = (v: Vehicle, i: number) => setDraft({ v: { ...v, brand: vehicleName(v) === "Vehicle" ? "" : vehicleName(v), color: "" }, i });
+  const begin = (v: Vehicle, i: number | null) => { setError(""); setDraft({ v, was: v, i }); };
+  const edit = (v: Vehicle, i: number) => begin({ ...v, brand: vehicleName(v) === "Vehicle" ? "" : vehicleName(v), color: "" }, i);
   const owners = [GROUP, ...people, RENT];
   const seats = draft?.v.seats;
-  function save() {
-    if (!draft) return;
+  // Un que ja hi era es desa i es continua editant; un de nou s'afegeix i es tanca.
+  async function save(): Promise<boolean> {
+    if (!draft || saving) return false;
+    if (!(draft.v.brand.trim() || draft.v.plate.trim())) { setError("Escriu el model o la matrícula."); return false; }
+    const sent = draft.v;
     const v = { ...draft.v, brand: draft.v.brand.trim(), owner: draft.v.owner.trim(), plate: draft.v.plate.replace(/[,;\s]+/g, " ").trim() };
-    persist(draft.i === null ? vehicles.concat([v]) : vehicles.map((x, j) => (j === draft.i ? v : x)));
+    if (!(await persist(draft.i === null ? vehicles.concat([v]) : vehicles.map((x, j) => (j === draft.i ? v : x))))) return false;
+    setDraft((d) => d && { ...d, v: d.v === sent ? v : d.v, was: v });
+    return true;
   }
+  const dirty = !!draft && JSON.stringify(draft.v) !== JSON.stringify(draft.was);
+  const { leave, done, dialog } = useSaveQuestion({ dirty, saving, onSave: save, close: () => setDraft(null) });
 
   return (
     <section style={{ "--hue": 230 } as React.CSSProperties}>
       <GsHead title="Vehicles" n={vehicles.length} busy={saving && !draft}>
-        {canEdit && <GsBtn icon="plus" label="Afegeix un vehicle" look="tint" data-help="grup-vehicle-afegeix" onClick={() => setDraft({ v: EMPTY, i: null })} />}
+        {canEdit && <GsBtn icon="plus" label="Afegeix un vehicle" look="tint" data-help="grup-vehicle-afegeix" onClick={() => begin(EMPTY, null)} />}
       </GsHead>
       {vehicles.length ? (
         <div className="gs-vehicles">
@@ -79,7 +91,8 @@ export default function GroupVehicles({ band, canEdit, me }: { band: Band; canEd
       ) : <GsEmpty icon="van">Guarda&apos;ls aquí i les matrícules ja sortiran al full de ruta</GsEmpty>}
 
       {draft && removing === null && (
-        <Sheet alone title={draft.i === null ? "Afegeix un vehicle" : "Edita el vehicle"} onClose={() => { if (!saving) setDraft(null); }}>
+        <Sheet alone title={draft.i === null ? "Afegeix un vehicle" : "Edita el vehicle"} onClose={() => leave()}
+          action={draft.i !== null && <SaveButton dirty={dirty} saving={saving} failed={!!error} help="grup-vehicle-desa" onSave={() => void save()} />}>
           <div className="gs-form">
             <div>
               <label className="form-label" htmlFor="gv-name">Model i color</label>
@@ -109,17 +122,19 @@ export default function GroupVehicles({ band, canEdit, me }: { band: Band; canEd
                 </div>
               </div>
             </div>
-            <div className={"te-sheet-foot" + (draft.i === null ? "" : " two")}>
-              {draft.i !== null && <button type="button" className="btn-danger-outline" disabled={saving} onClick={() => setRemoving(draft.i)}>Elimina</button>}
-              <button type="button" className="btn-save" data-help="grup-vehicle-desa" disabled={saving || !(draft.v.brand.trim() || draft.v.plate.trim())} onClick={save}>{saving ? "Desant…" : "Desa"}</button>
+            {error && <p className="sh-error" role="alert">{error}</p>}
+            <div className="te-sheet-foot">
+              {draft.i !== null ? <button type="button" className="btn-danger-outline" disabled={saving} onClick={() => setRemoving(draft.i)}>Elimina</button>
+              : <button type="button" className="btn-save" data-help="grup-vehicle-desa" disabled={saving || !(draft.v.brand.trim() || draft.v.plate.trim())} onClick={async () => { if (await save()) done(); }}>{saving ? "Desant…" : "Desa"}</button>}
             </div>
           </div>
         </Sheet>
       )}
       {removing !== null && (
         <ConfirmDialog title="Eliminar el vehicle?" message={<>S&apos;eliminarà <strong>{vehicleName(vehicles[removing])} {vehicles[removing].plate}</strong> de la llista del grup.</>} busy={saving}
-          onCancel={() => setRemoving(null)} onConfirm={() => persist(vehicles.filter((_, j) => j !== removing))} />
+          onCancel={() => setRemoving(null)} onConfirm={async () => { if (await persist(vehicles.filter((_, j) => j !== removing))) done(); }} />
       )}
+      {dialog}
     </section>
   );
 }

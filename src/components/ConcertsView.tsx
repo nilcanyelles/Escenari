@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AttTooltipBox, { type AttTooltipState } from "@/components/AttTooltipBox";
 import EventFilters, { type PaidFilter, STATUS_OPTS } from "@/components/EventFilters";
-import { createPortal } from "react-dom";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import type { Band, Concert, Contact, Formation } from "@/lib/types";
 import { formatDate, statusColors, isConcertOver, formatCurrency } from "@/lib/format";
@@ -36,42 +35,6 @@ function AttTooltipPortal() {
   const close = useCallback(() => { stateRef.current?.onClosed?.(); setState(null); }, []);
   if (!state) return null;
   return <AttTooltipBox state={state} onClose={close} />;
-}
-// Quan el grup encara no té cap esdeveniment: tota la pàgina queda a les fosques
-// menys el botó "+ Nou esdeveniment" (mesurat amb getBoundingClientRect, perquè
-// la llum hi caigui de veres sigui quina sigui la mida de la finestra). No tapa
-// res: tot es pot clicar, i al primer clic o tecla la pàgina s'il·lumina.
-const SPOT_MARGIN = 14;
-function EmptySpotlight({ targetRef }: { targetRef: React.RefObject<HTMLElement | null> }) {
-  const [box, setBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
-  const [lit, setLit] = useState(false);
-  useEffect(() => {
-    const el = targetRef.current;
-    if (!el) return;
-    function measure() {
-      const r = el!.getBoundingClientRect();
-      setBox(r.width ? { left: r.left - SPOT_MARGIN, top: r.top - SPOT_MARGIN, width: r.width + 2 * SPOT_MARGIN, height: r.height + 2 * SPOT_MARGIN } : null);
-    }
-    const light = () => setLit(true);
-    measure();
-    // El botó també es pot moure sense canviar la finestra (tipografia, avisos).
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    ro.observe(document.body);
-    window.addEventListener("resize", measure);
-    window.addEventListener("scroll", measure, true);
-    window.addEventListener("pointerdown", light, true);
-    window.addEventListener("keydown", light, true);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener("resize", measure);
-      window.removeEventListener("scroll", measure, true);
-      window.removeEventListener("pointerdown", light, true);
-      window.removeEventListener("keydown", light, true);
-    };
-  }, [targetRef]);
-  if (!box) return null;
-  return createPortal(<div className={"empty-spotlight" + (lit ? " lit" : "")} style={box} aria-hidden="true" />, document.body);
 }
 // Tot el text d'un esdeveniment, per al cercador: qualsevol cosa que hi
 // hagis escrit (lloc, adreça, títol, contacte, músics, suplents, full de
@@ -678,7 +641,6 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
           />
         </div>
         {canCreate && <span ref={newEventBtnRef} className={"ev-new-slot" + (newLine ? " in-line" : "")} />}
-        {canCreate && concerts.length === 0 && <EmptySpotlight targetRef={newEventBtnRef} />}
       </div>
       {canCreate && (
         <NewEventButton trigger={(open) => <AddButton slotRef={newEventBtnRef} line={newLine} word="Nou" wordWidth={36} label="Nou esdeveniment" help="esdeveniment-nou" onClick={open} />}
