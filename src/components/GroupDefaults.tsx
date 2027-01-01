@@ -121,7 +121,7 @@ export default function GroupDefaults({ band }: { band: Band }) {
                 <div className="gc-foot">
                   <GsBtn icon="plus" label={add} text={add} onClick={() => change(key, [...list, rsBlankItem(key as keyof RouteSheet) as Item])} />
                   <GsBtn icon="refresh" label={factory ? "Ja hi ha els valors de sèrie" : "Torna als valors de sèrie"} text="Valors de sèrie" disabled={busy || factory} onClick={() => reset(key)} />
-                  <button type="button" className="btn-save" disabled={busy || !touched.includes(key)} onClick={() => save(key)}>{busy ? "Desant…" : saved === key ? "Desat ✓" : "Desa"}</button>
+                  <button type="button" className={"btn-save" + (saved === key ? " done" : "")} disabled={busy || !touched.includes(key)} onClick={() => save(key)}>{saved === key && !busy && <Icon name="check" size={15} />}{busy ? "Desant…" : saved === key ? "Desat" : "Desa"}</button>
                 </div>
               </div>
             )}

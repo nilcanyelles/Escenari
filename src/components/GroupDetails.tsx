@@ -35,6 +35,7 @@ export default function GroupDetails({ band, about }: { band: Band; about: boole
   const [bio, setBio] = useState(band.bio || "");
   const [since, setSince] = useState(band.activeSince || "");
   const [saving, setSaving] = useState(false);
+  const [kept, setKept] = useState(false); // s'acaba de desar
   const [error, setError] = useState("");
   const [logoAspect, setLogoAspect] = useState(band.logoAspect || "1:1");
   const [coverPos, setCoverPos] = useState(band.coverPos || "50% 50%");
@@ -100,7 +101,7 @@ export default function GroupDetails({ band, about }: { band: Band; about: boole
         if (!res.ok) { setError(res.error || "No s'ha pogut desar."); setSaving(false); return; }
       }
       await saveBandAppearanceAction(band.id, { name, color1, color2, tags: now.tags, coverPos });
-      setBase(now);
+      setBase(now); setKept(true);
       router.refresh();
     } catch {
       setError("No s'ha pogut desar. Torna-ho a provar.");
@@ -187,7 +188,7 @@ export default function GroupDetails({ band, about }: { band: Band; about: boole
 
       <div className="gd-foot">
         {error && <p className="gs-error" role="alert">{error}</p>}
-        <button type="button" className="btn-save" disabled={saving || !dirty || !name.trim()} data-help="grup-aparenca-desa" onClick={save}>{saving ? "Desant…" : dirty ? "Desa" : "Desat"}</button>
+        <button type="button" className={"btn-save" + (kept && !dirty && !saving ? " done" : "")} disabled={saving || !dirty || !name.trim()} data-help="grup-aparenca-desa" onClick={save}>{kept && !dirty && !saving && <Icon name="check" size={15} />}{saving ? "Desant…" : dirty ? "Desa" : "Desat"}</button>
       </div>
       {(coverOut === "ask" || coverOut === "busy") && (
         <ConfirmDialog

@@ -17,7 +17,7 @@ const HOLD = ".cmdk-body";
 export const LEAVING = "data-leaving";
 const ARRIVING = "data-arriving";
 /** Aquí no s'hi mou res de nou: el mode escenari i les partitures. */
-const STILL = ".stg, .perform, .me-viewer";
+export const STILL = ".stg, .perform, .me-viewer";
 
 export type Look = "sheet" | "full" | "box";
 /** Quina mena de finestra és, per com queda a la pantalla: un full enganxat a baix, tota la pantalla o una caixa. */
@@ -46,13 +46,50 @@ export const toMs = (v: string): number => (parseFloat(v) || 0) * (/[\d.]\s*s\s*
 
 const now = () => performance.now();
 
+/** Les durades i les corbes, tal com són als estils. */
+export function motionTimes() {
+  const css = getComputedStyle(document.documentElement), ms = (name: string) => toMs(css.getPropertyValue(name));
+  return { screen: ms("--t-screen"), out: ms("--t-out"), small: ms("--t-small"), tap: ms("--t-tap"), ease: css.getPropertyValue("--ease").trim() || "ease-out", easeOut: css.getPropertyValue("--ease-out").trim() || "ease-in" };
+}
+
+/** El que s'ha tornat a posar a la pàgina només per veure'l marxar. */
+export const ghosts = new WeakSet<Node>();
+/** Torna a posar al seu lloc una cosa que s'ha tret, sense vida: ni es toca, ni sona, ni carrega res. */
+export function bringBack(el: HTMLElement, parent: Node, next: Node | null, wrap?: HTMLElement): HTMLElement {
+  el.setAttribute(LEAVING, "");
+  el.inert = true;
+  for (const x of [el, ...el.getElementsByTagName("*")]) for (const name of ["data-help", "aria-modal", "autofocus", "data-part"]) x.removeAttribute(name);
+  el.querySelectorAll("iframe").forEach((f) => { const gap = document.createElement("div"); gap.className = f.className; gap.style.cssText = f.style.cssText; f.replaceWith(gap); });
+  el.querySelectorAll<HTMLMediaElement>("video, audio").forEach((m) => { m.autoplay = false; m.pause(); });
+  if (wrap) wrap.append(el);
+  const top = wrap || el;
+  ghosts.add(top); ghosts.add(el);
+  parent.insertBefore(top, next && next.parentNode === parent ? next : null);
+  return top;
+}
+
+// Tornar enrere: «system» si ho fa el telèfon o el navegador, i no un botó de l'app.
+let popped = -1e9, system = false;
+
+/** Una pantalla de dins: entra curta des de la dreta i, tornant enrere, des de l'esquerra. */
+export function screenIn(box: HTMLElement, back: boolean): void {
+  if (system && now() - popped < 3000) return;
+  const T = motionTimes(), calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches, o = { duration: calm ? T.tap : T.out, easing: T.ease };
+  for (const el of box.children) {
+    if (!(el instanceof HTMLElement) || el.matches("[aria-hidden='true'], [data-leaving]")) continue;
+    // Moure una peça descol·locaria el que hi ha fix a dins: aquella només s'esvaeix.
+    const pinned = calm || el.matches(FIXED) || !!el.querySelector(FIXED);
+    el.animate([{ opacity: 0, ...(pinned ? {} : { translate: `${back ? -28 : 28}px 0` }), offset: 0 }], o);
+  }
+}
+const FIXED = ".gr-photo, .gr-gear, .ev-new, .lib-bar";
+
 /** Comença a mirar la pàgina. Torna com deixar-ho estar. */
 export function startMotion(): () => void {
-  const css = getComputedStyle(document.documentElement), ms = (name: string) => toMs(css.getPropertyValue(name));
-  const T = { screen: ms("--t-screen"), out: ms("--t-out"), small: ms("--t-small"), tap: ms("--t-tap") }, IN = css.getPropertyValue("--ease").trim() || "ease-out", OUT = css.getPropertyValue("--ease-out").trim() || "ease-in";
+  const T = motionTimes(), IN = T.ease, OUT = T.easeOut;
   const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let asked = -1e9, popped = -1e9, system = false, arrived = -1e9, at = { x: 0, y: 0 }, keyed = false, pageFrom = -1e9;
-  const ghosts = new WeakSet<Node>(), scrolls = new WeakMap<Element, Map<Element, [number, number]>>();
+  let asked = -1e9, arrived = -1e9, at = { x: 0, y: 0 }, keyed = false, pageFrom = -1e9;
+  const scrolls = new WeakMap<Element, Map<Element, [number, number]>>();
 
   const origin = (el: HTMLElement) => {
     const r = el.getBoundingClientRect(), b = keyed ? document.activeElement?.getBoundingClientRect() : null;
@@ -74,17 +111,10 @@ export function startMotion(): () => void {
   }
   /** Torna a posar el que s'ha tret, sense vida, i el treu quan acaba de sortir. */
   function ghost(el: HTMLElement, parent: Node, next: Node | null, run: (el: HTMLElement) => Animation[]) {
-    const wrap = el.matches(PAGE) ? document.createElement("div") : null, all = el.getElementsByTagName("*");
-    el.setAttribute(LEAVING, "");
-    el.inert = true;
-    for (const x of [el, ...all]) { x.removeAttribute("data-help"); x.removeAttribute("aria-modal"); x.removeAttribute("autofocus"); x.removeAttribute("data-part"); }
-    el.querySelectorAll("iframe").forEach((f) => { const gap = document.createElement("div"); gap.className = f.className; gap.style.cssText = f.style.cssText; f.replaceWith(gap); });
-    el.querySelectorAll<HTMLMediaElement>("video, audio").forEach((m) => { m.autoplay = false; m.pause(); });
     // Una pantalla sencera va dins d'una capsa: així el que hi és fix es mou amb ella.
-    if (wrap) { wrap.className = "page-leaving"; wrap.append(el); }
-    const top = wrap || el;
-    ghosts.add(top); ghosts.add(el);
-    parent.insertBefore(top, next && next.parentNode === parent ? next : null);
+    const wrap = el.matches(PAGE) ? document.createElement("div") : undefined;
+    if (wrap) wrap.className = "page-leaving";
+    const top = bringBack(el, parent, next, wrap);
     scrolls.get(el)?.forEach(([x, y], box) => { box.scrollLeft = x; box.scrollTop = y; });
     const gone = () => top.remove();
     Promise.all(run(top).map((a) => a.finished)).then(gone, gone);
