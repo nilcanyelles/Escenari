@@ -17,6 +17,7 @@ export const DEFAULT_PERMS: MemberPerms = {
   admin: false,
   contacts: false,
   finances: false,
+  drive: true,
 };
 
 // Tot permès — el gestor del workspace, i qualsevol membre marcat "Admin".
@@ -32,12 +33,14 @@ export const ALL_PERMS: MemberPerms = {
   admin: true,
   contacts: true,
   finances: true,
+  drive: true,
 };
 
 export const PERM_LABELS: { key: keyof MemberPerms; label: string }[] = [
   { key: "songs", label: "Cançons" },
   { key: "riders", label: "Riders" },
   { key: "setlists", label: "Setlists" },
+  { key: "drive", label: "Pujar a Documents" },
   { key: "members", label: "Afegir gent" },
   { key: "removeMembers", label: "Treure gent" },
   { key: "events", label: "Editar esdeveniments" },

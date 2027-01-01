@@ -14,7 +14,7 @@ import { GsEmpty, GsHead } from "@/components/GroupParts";
 
 type Key = keyof MemberPerms;
 const LOOK: Partial<Record<Key, { icon: IconName; help?: string }>> = {
-  songs: { icon: "music" }, riders: { icon: "sliders" }, setlists: { icon: "mic" }, members: { icon: "userplus" }, removeMembers: { icon: "exit" },
+  songs: { icon: "music" }, riders: { icon: "sliders" }, setlists: { icon: "mic" }, drive: { icon: "image", help: "Puja fitxers i fa carpetes. Veure-ho, ho veu tothom" }, members: { icon: "userplus" }, removeMembers: { icon: "exit" },
   events: { icon: "calendar", help: "Obre el formulari dels esdeveniments i ho canvia tot, menys els diners" }, seeAllEvents: { icon: "eye" }, contacts: { icon: "phone" }, finances: { icon: "euro", help: "Veu el caixet, les despeses i què cobra cadascú, i hi pot apuntar despeses" },
   admin: { icon: "star", help: "Ho pot fer tot, també canviar els permisos" },
 };

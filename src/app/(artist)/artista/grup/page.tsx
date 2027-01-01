@@ -60,7 +60,7 @@ export default async function ArtistGrupPage({ searchParams }: { searchParams: P
     getFormations(bandId),
     caps.contacts && workspaceId ? getContacts(workspaceId) : [],
     caps.contacts && workspaceId ? getContactInteractions(workspaceId) : [],
-    caps.riders || caps.contacts ? getDrive(bandId) : undefined, // qui no hi pot entrar no en rep res
+    getDrive(bandId, { id: profile.clerkUserId, admin: caps.admin, canAdd: caps.drive }), // ho veu tothom del grup
   ]);
 
   const [{ photosByName, igByName }, hiddenBandsByName, liveTrips] = await Promise.all([

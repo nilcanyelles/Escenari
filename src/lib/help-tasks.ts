@@ -460,7 +460,7 @@ const GRUP: HelpTask[] = [
     steps: [
       { text: "Prem «Vehicles».", help: "grup-tab-cotxes" },
       { text: "Prem el «+» («Afegeix un vehicle»).", help: "grup-vehicle-afegeix" },
-      { text: "Tria el tipus i escriu la marca, el color, de qui és i la matrícula." },
+      { text: "Escriu el model i el color, tria de qui és i posa-hi la matrícula i les places." },
       { text: "Prem «Desa».", help: "grup-vehicle-desa" },
     ],
   },
@@ -500,6 +500,20 @@ const MATERIAL: HelpTask[] = [
     ],
   },
   {
+    id: "documents-puja",
+    title: "Fer carpetes i pujar fitxers del grup (Documents)",
+    words: ["documents", "drive", "fotos", "foto", "video", "videos", "premsa", "dossier", "carpeta", "carpetes", "logo", "logos", "pujar fitxer", "galeria", "recursos"],
+    section: "material",
+    who: "manager",
+    route: "/grup?tab=recursos",
+    summary: "Documents és el drive del grup: ho veu tothom del grup i ningú més. Cadascú pot eliminar el que ha pujat; un admin, tot. Vídeos curts, de fins a 50 MB.",
+    steps: [
+      { text: "Prem «Carpeta nova» i posa-li nom: un bolo, logos, fotos de portada…", help: "drive-carpeta" },
+      { text: "Entra a la carpeta i prem «Puja fitxers» (al mòbil, la fletxa). En pots triar uns quants alhora o, a l'ordinador, arrossegar-los a la pantalla.", help: "drive-puja" },
+      { text: "Toca una foto per veure-la gran. El llapis en canvia el nom, la mou a una carpeta o l'elimina." },
+    ],
+  },
+  {
     id: "rider-nou",
     title: "Pujar un rider tècnic",
     words: ["rider", "rider tecnic", "fitxa tecnica", "stage plot", "necessitats tecniques", "input list", "pdf"],
@@ -508,7 +522,7 @@ const MATERIAL: HelpTask[] = [
     route: "/grup?tab=recursos",
     summary: "El rider diu què necessita el grup a l'escenari. Puja el PDF que ja tinguis i envia'l des de cada bolo. Fer-lo dins d'Escenari, ben aviat.",
     steps: [
-      { text: "Prem «Riders».", help: "grup-tab-documents" },
+      { text: "Obre la carpeta «Riders».", help: "grup-tab-documents" },
       { text: "Prem la fletxa («Puja un rider ja fet (PDF)») i tria el PDF.", help: "grup-rider-puja" },
     ],
   },
@@ -1202,6 +1216,20 @@ const MUSIC: HelpTask[] = [
     steps: [
       { text: "Cerca les cançons que vols, o tria-les: al mòbil, amb «Selecciona»." },
       { text: "Prem la impressora.", help: "biblioteca-imprimeix" },
+    ],
+  },
+  {
+    id: "documents-puja-music",
+    title: "Fer carpetes i pujar fitxers del grup (Documents)",
+    words: ["documents", "drive", "fotos", "foto", "video", "videos", "premsa", "dossier", "carpeta", "carpetes", "logo", "logos", "pujar fitxer", "galeria", "recursos"],
+    section: "material",
+    who: "artist",
+    route: "/artista/grup?tab=recursos",
+    summary: "Documents és el drive del grup: ho veu tothom del grup i ningú més. Cadascú pot eliminar el que ha pujat; un admin, tot. Vídeos curts, de fins a 50 MB.",
+    steps: [
+      { text: "Prem «Carpeta nova» i posa-li nom: un bolo, logos, fotos de portada…", help: "drive-carpeta" },
+      { text: "Entra a la carpeta i prem «Puja fitxers» (al mòbil, la fletxa). En pots triar uns quants alhora o, a l'ordinador, arrossegar-los a la pantalla.", help: "drive-puja" },
+      { text: "Toca una foto per veure-la gran. El llapis en canvia el nom, la mou a una carpeta o l'elimina." },
     ],
   },
   {

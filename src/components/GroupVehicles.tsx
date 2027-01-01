@@ -4,25 +4,28 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Band, Vehicle } from "@/lib/types";
 import { normalize } from "@/lib/text";
+import { MAX_SEATS } from "@/lib/trips";
+import { cleanSeats, vehicleIcon, vehicleName } from "@/lib/vehicles";
 import { saveBandVehiclesAction } from "@/app/(app)/grup/actions";
-import Icon, { type IconName } from "@/components/Icon";
+import Dropdown from "@/components/Dropdown";
+import Icon from "@/components/Icon";
 import Sheet from "@/components/Sheet";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { GsBtn, GsEmpty, GsHead } from "@/components/GroupParts";
 
 const EMPTY: Vehicle = { type: "", brand: "", color: "", owner: "", plate: "" };
-const TYPES: [string, IconName][] = [["Furgoneta", "van"], ["Cotxe", "car"], ["Autobús", "bus"]];
-// El tipus s'escriu lliurement: la icona surt del que hi digui.
-const vehicleIcon = (type: string): IconName => (/bus|autocar/.test(normalize(type)) ? "bus" : /cotxe|turisme|coche/.test(normalize(type)) ? "car" : "van");
+const GROUP = "Del grup", RENT = "De lloguer", OTHER = "*altre"; // «*altre» no es desa mai: obre el camp per escriure'l
 
 // Vehicles del grup: es trien a «Matrícules autoritzades» del full de ruta
-// en lloc d'escriure-les a mà cada cop.
-export default function GroupVehicles({ band, canEdit }: { band: Band; canEdit: boolean }) {
+// en lloc d'escriure-les a mà cada cop, i les places van als viatges.
+export default function GroupVehicles({ band, canEdit, me }: { band: Band; canEdit: boolean; me?: string }) {
   const router = useRouter();
-  const [vehicles, setVehicles] = useState<Vehicle[]>(() => (band.vehicles || []).map((v) => ({ type: v.type || "", brand: v.brand || "", color: v.color || "", owner: v.owner || "", plate: v.plate || "" })));
-  const [draft, setDraft] = useState<{ v: Vehicle; i: number | null } | null>(null);
+  const [vehicles, setVehicles] = useState<Vehicle[]>(() => (band.vehicles || []).map((v) => ({ type: v.type || "", brand: v.brand || "", color: v.color || "", owner: v.owner || "", plate: v.plate || "", seats: cleanSeats(v.seats) })));
+  const [draft, setDraft] = useState<{ v: Vehicle; i: number | null; other?: boolean } | null>(null);
   const [removing, setRemoving] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
+  const people = [...new Map([...band.members, ...band.crew].map((p) => [normalize(p.name), p.name])).values()];
+  const shown = (n: string) => n + (me && normalize(n) === normalize(me) ? " (tu)" : "");
   async function persist(next: Vehicle[]) {
     const before = vehicles;
     setSaving(true);
@@ -38,8 +41,16 @@ export default function GroupVehicles({ band, canEdit }: { band: Band; canEdit: 
     setRemoving(null);
     setSaving(false);
   }
-  const what = (v: Vehicle) => [v.type, v.brand].filter(Boolean).join(" · ") || "Vehicle";
-  const set = (k: keyof Vehicle) => (e: { target: { value: string } }) => draft && setDraft({ ...draft, v: { ...draft.v, [k]: e.target.value } });
+  const put = (p: Partial<Vehicle>) => setDraft((d) => d && { ...d, v: { ...d.v, ...p } });
+  // Els d'abans tenien el color a part: en editar-los, tot va al mateix camp.
+  const edit = (v: Vehicle, i: number) => setDraft({ v: { ...v, brand: vehicleName(v) === "Vehicle" ? "" : vehicleName(v), color: "" }, i });
+  const owners = [GROUP, ...people, RENT];
+  const seats = draft?.v.seats;
+  function save() {
+    if (!draft) return;
+    const v = { ...draft.v, brand: draft.v.brand.trim(), owner: draft.v.owner.trim(), plate: draft.v.plate.replace(/[,;\s]+/g, " ").trim() };
+    persist(draft.i === null ? vehicles.concat([v]) : vehicles.map((x, j) => (j === draft.i ? v : x)));
+  }
 
   return (
     <section style={{ "--hue": 230 } as React.CSSProperties}>
@@ -50,13 +61,18 @@ export default function GroupVehicles({ band, canEdit }: { band: Band; canEdit: 
         <div className="gs-vehicles">
           {vehicles.map((v, i) => (
             <div key={i} className="gs-card gs-vehicle">
-              {canEdit && <button type="button" className="gr-hit" aria-label={`Edita ${what(v)} ${v.plate}`} onClick={() => setDraft({ v, i })} />}
-              <Icon name={vehicleIcon(v.type)} />
-              <div className="gs-t">
-                <b><span>{what(v)}</span></b>
-                <small>{[v.color, v.owner].filter(Boolean).join(" · ")}</small>
+              {canEdit && <button type="button" className="gr-hit" aria-label={`Edita ${vehicleName(v)} ${v.plate}`} onClick={() => edit(v, i)} />}
+              <span className="gr-ic"><Icon name={vehicleIcon(v)} size={20} /></span>
+              <div className="gv-t">
+                <b>{vehicleName(v)}</b>
+                {v.owner && <small>{shown(v.owner)}</small>}
+                {(v.plate || v.seats) && (
+                  <p>
+                    {v.plate && <span className="gv-plate"><span className="sr-only">Matrícula </span>{v.plate}</span>}
+                    {v.seats && <span className="gv-seats"><Icon name="users" size={14} />{v.seats}<span className="sr-only"> places</span></span>}
+                  </p>
+                )}
               </div>
-              {v.plate && <span className="gs-plate">{v.plate}</span>}
             </div>
           ))}
         </div>
@@ -65,29 +81,43 @@ export default function GroupVehicles({ band, canEdit }: { band: Band; canEdit: 
       {draft && removing === null && (
         <Sheet alone title={draft.i === null ? "Afegeix un vehicle" : "Edita el vehicle"} onClose={() => { if (!saving) setDraft(null); }}>
           <div className="gs-form">
-            <div className="gs-chips">
-              {TYPES.map(([t, icon]) => {
-                const on = normalize(draft.v.type) === normalize(t);
-                return <button key={t} type="button" className={"ev-chip" + (on ? " on" : "")} aria-pressed={on} onClick={() => setDraft({ ...draft, v: { ...draft.v, type: on ? "" : t } })}><Icon name={icon} />{t}</button>;
-              })}
+            <div>
+              <label className="form-label" htmlFor="gv-name">Model i color</label>
+              <input id="gv-name" className="field-input" placeholder="Renault Trafic blanca" value={draft.v.brand} onChange={(e) => put({ brand: e.target.value })} />
             </div>
-            <div className="gs-form-two">
-              <input className="field-input" placeholder="Tipus" aria-label="Tipus de vehicle" value={draft.v.type} onChange={set("type")} />
-              <input className="field-input" placeholder="Marca i model" aria-label="Marca i model" value={draft.v.brand} onChange={set("brand")} />
-              <input className="field-input" placeholder="Color" aria-label="Color" value={draft.v.color} onChange={set("color")} />
-              <input className="field-input" placeholder="De qui és" aria-label="De qui és" value={draft.v.owner} onChange={set("owner")} />
+            <div>
+              <span className="form-label">Propietari</span>
+              <Dropdown className="field-input" title="Propietari" reveal value={draft.other ? OTHER : draft.v.owner} label={draft.other ? "Algú altre" : draft.v.owner ? shown(draft.v.owner) : "Tria de qui és"}
+                onChange={(e) => { const to = e.target.value; setDraft({ ...draft, other: to === OTHER, v: { ...draft.v, owner: to === OTHER ? "" : to } }); }}>
+                {owners.map((n) => <option key={n} value={n}>{shown(n)}</option>)}
+                {draft.v.owner && !draft.other && !owners.includes(draft.v.owner) && <option value={draft.v.owner}>{draft.v.owner}</option>}
+                <option value={OTHER}>Algú altre…</option>
+              </Dropdown>
+              {draft.other && <input className="field-input gv-other" autoFocus placeholder="Nom" aria-label="Nom del propietari" value={draft.v.owner} onChange={(e) => put({ owner: e.target.value })} />}
             </div>
-            <input className="field-input" placeholder="Matrícula" aria-label="Matrícula" autoCapitalize="characters" value={draft.v.plate} onChange={set("plate")} />
+            <div className="gv-two">
+              <div>
+                <label className="form-label" htmlFor="gv-plate">Matrícula</label>
+                <input id="gv-plate" className="field-input" placeholder="1234 ABC" autoCapitalize="characters" autoComplete="off" value={draft.v.plate} onChange={(e) => put({ plate: e.target.value.toUpperCase() })} />
+              </div>
+              <div>
+                <span className="form-label">Places</span>
+                <div className="gv-step">
+                  <button type="button" aria-label="Una plaça menys" disabled={seats === 1} onClick={() => put({ seats: seats ? seats - 1 : 5 })}>−</button>
+                  <output aria-live="polite">{seats ?? "—"}</output>
+                  <button type="button" aria-label="Una plaça més" disabled={seats === MAX_SEATS} onClick={() => put({ seats: seats ? seats + 1 : 5 })}>+</button>
+                </div>
+              </div>
+            </div>
             <div className={"te-sheet-foot" + (draft.i === null ? "" : " two")}>
               {draft.i !== null && <button type="button" className="btn-danger-outline" disabled={saving} onClick={() => setRemoving(draft.i)}>Elimina</button>}
-              <button type="button" className="btn-save" data-help="grup-vehicle-desa" disabled={saving || !Object.values(draft.v).some((x) => x.trim())}
-                onClick={() => persist(draft.i === null ? vehicles.concat([draft.v]) : vehicles.map((v, j) => (j === draft.i ? draft.v : v)))}>{saving ? "Desant…" : "Desa"}</button>
+              <button type="button" className="btn-save" data-help="grup-vehicle-desa" disabled={saving || !(draft.v.brand.trim() || draft.v.plate.trim())} onClick={save}>{saving ? "Desant…" : "Desa"}</button>
             </div>
           </div>
         </Sheet>
       )}
       {removing !== null && (
-        <ConfirmDialog title="Eliminar el vehicle?" message={<>S&apos;eliminarà <strong>{what(vehicles[removing])} {vehicles[removing].plate}</strong> de la llista del grup.</>} busy={saving}
+        <ConfirmDialog title="Eliminar el vehicle?" message={<>S&apos;eliminarà <strong>{vehicleName(vehicles[removing])} {vehicles[removing].plate}</strong> de la llista del grup.</>} busy={saving}
           onCancel={() => setRemoving(null)} onConfirm={() => persist(vehicles.filter((_, j) => j !== removing))} />
       )}
     </section>

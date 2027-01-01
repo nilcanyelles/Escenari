@@ -29,7 +29,7 @@ export function offlineCopy(d: EventData): EventData {
     band: band && { id: band.id, name: band.name, city: "", rate: 0, contact: "", phone: "", tags: band.tags, members: band.members.map(plain), crew: band.crew.map(plain) },
     setlist: d.setlist && { ...d.setlist, cover: undefined, token: "" },
     trips: d.trips && {
-      ...d.trips, canEdit: false, places: [], vehicles: [], defaultBase: EMPTY_PLACE, photos: {},
+      ...d.trips, canEdit: false, places: [], vehicles: [], vehicleSeats: {}, defaultBase: EMPTY_PLACE, photos: {},
       trips: d.trips.trips.filter((t) => t.published).map((t) => ({ ...t, transports: t.transports.map((x) => ({ ...x, tickets: [] })) })),
     },
   };

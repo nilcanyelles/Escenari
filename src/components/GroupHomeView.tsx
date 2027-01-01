@@ -25,6 +25,7 @@ import { GroupDanger, GroupMoney, LeaveDialog, SETTINGS, SettingsList } from "@/
 import GroupPerms from "@/components/GroupPerms";
 import GroupTeam from "@/components/GroupTeam";
 import GroupVehicles from "@/components/GroupVehicles";
+import { vehicleName } from "@/lib/vehicles";
 import { RidersPanel, SetlistsPanel } from "@/components/MaterialPanels";
 import SetlistEditor from "@/components/SetlistEditor";
 import { setConcertMaterialAction } from "@/app/(app)/grup/material-actions";
@@ -172,7 +173,7 @@ function sectionCards({ band, can, songs, setlists, riders, vehicles, contacts }
     cotxes: {
       short: vehicles.length ? n(vehicles.length, "vehicle", "vehicles") : "Cap encara",
       pills: some([vehicles.length, "vehicle", "vehicles"]),
-      rows: vehicles.slice(0, 2).map((v) => ({ t: [v.type, v.brand].filter(Boolean).join(" · ") || "Vehicle", s: v.plate })),
+      rows: vehicles.slice(0, 2).map((v) => ({ t: vehicleName(v), s: v.plate })),
       empty: "Encara no hi ha cap vehicle.",
     },
     contactes: {
@@ -185,11 +186,11 @@ function sectionCards({ band, can, songs, setlists, riders, vehicles, contacts }
   // Riders, cotxes i contactes, amb una fitxa cadascun, són dins de «Documents»; a l'Inici hi van en una de sola.
   const sections = groupTabs(can), pick = (tabs: HomeTab[]) => tabs.flatMap((tab) => (all[tab] ? [{ tab, ...all[tab]! }] : []));
   const resources = pick([...(sections.includes("documents") ? ["documents", "cotxes"] as const : []), ...(sections.includes("contactes") ? ["contactes"] as const : [])]);
-  if (resources.length) all.recursos = {
-    short: resources.map((r) => GROUP_TABS[r.tab].label).join(", ").replace(/, ([^,]*)$/, " i $1"),
+  all.recursos = { // les carpetes, les veu tothom del grup
+    short: ["Carpetes", ...resources.map((r) => GROUP_TABS[r.tab].label.toLowerCase())].join(", ").replace(/, ([^,]*)$/, " i $1"),
     pills: resources.flatMap((r) => r.pills),
     rows: resources.flatMap((r) => r.rows.slice(0, 1)),
-    empty: "Riders, vehicles i contactes del grup.",
+    empty: "Les carpetes del grup: fotos, logos, premsa…",
   };
   return { home: pick([...sections.filter((t) => t !== "documents" && t !== "contactes" && t !== "permisos"), "recursos"]), resources };
 }
@@ -227,7 +228,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   // Els esdeveniments d'aquests dies, amb els seus viatges, per a «Ara».
   liveTrips?: Record<string, LiveTrips>;
   navApp?: string;
-  drive?: DriveData; // «Documents»: fotos, vídeos i premsa, i l'espai ocupat
+  drive?: DriveData; // «Documents»: les carpetes, els fitxers i l'espai ocupat
   day: string; // avui
 }) {
   const router = useRouter();
@@ -269,7 +270,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   const asked = searchParams.get("tab");
   const inConfig = asked === "config" || (SETTINGS as readonly (string | null)[]).includes(asked); // l'engranatge
   const tab: HomeTab = inConfig ? (isAdminLike ? asked as HomeTab : "inici")
-    : tabs.find((t) => t === asked) || (asked === "cotxes" && tabs.includes("documents") ? asked : asked === "recursos" && tabs.some((t) => t === "documents" || t === "contactes") ? asked : "inici");
+    : tabs.find((t) => t === asked) || (asked === "cotxes" && tabs.includes("documents") ? asked : asked === "recursos" ? asked : "inici");
   // On es torna des d'una pantalla de dins d'una altra.
   const parent: HomeTab | undefined = tab === "config" ? "inici" : inConfig && tab !== "inici" ? "config" : tab === "documents" || tab === "cotxes" || tab === "contactes" ? "recursos" : undefined;
   function openTab(t: HomeTab) {
@@ -336,7 +337,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
 
   // Les pestanyes que també es preparen per endavant (vegeu «peek», a sota).
   const part = (t: HomeTab): ReactNode => t === "recursos" ? (
-        <GroupDrive drive={drive} tiles={cards!.resources} onOpen={openTab} />
+        <GroupDrive bandId={band.id} drive={drive} tiles={cards!.resources} onOpen={openTab} />
   ) : t === "cancons" ? (
         <div className="gs gs-cols">
           {can.songs && <SongsPanel band={band} songs={songs} canEdit />}
@@ -375,7 +376,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
       )}
 
       {tab === "cotxes" && (
-        <div className="gs"><GroupVehicles band={band} canEdit={isAdminLike} /></div>
+        <div className="gs"><GroupVehicles band={band} canEdit={isAdminLike} me={teamName} /></div>
       )}
 
       {tab === "config" && <SettingsList band={band} canDelete={isMgr && agencyOwner} onOpen={openTab} />}

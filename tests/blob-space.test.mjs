@@ -41,7 +41,14 @@ test("tot el que puja fitxers mira abans si hi caben, i ningú no se salta el l�
   for (const f of files) {
     const s = readFileSync(f, "utf8");
     if (f.endsWith("blob-storage.ts")) continue;
+    // Del navegador al magatzem només hi va la cua de Documents, i amb el permís que dona el servidor.
+    if (f.endsWith("useDriveUploads.ts")) { assert.deepEqual(s.match(/@vercel\/blob[\w/]*/g), ["@vercel/blob/client"]); assert.match(s, /token: pass\b/); continue; }
     assert.ok(!s.includes("@vercel/blob"), f);
     assert.equal((s.match(/await spaceProblem\(/g) || []).length, (s.match(/await uploadFileBlob\(/g) || []).length, f);
   }
+  // I el permís només es dona en un lloc, després de mirar l'espai i de reservar-lo.
+  const pass = execSync("grep -rl 'uploadPass(' src --include='*.ts' --include='*.tsx'").toString().trim().split("\n").filter((f) => !f.endsWith("blob-storage.ts"));
+  assert.deepEqual(pass, ["src/app/(app)/grup/drive-actions.ts"]);
+  const s = readFileSync(pass[0], "utf8"), at = ["await spaceProblem(size)", "pg_advisory_xact_lock", "<= SPACE_LIMIT", "if (!fits) return", "await uploadPass("].map((x) => s.indexOf(x));
+  assert.ok(at.every((n, i) => n > (i ? at[i - 1] : 0)), at.join());
 });

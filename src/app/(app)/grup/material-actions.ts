@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { getProfile } from "@/lib/current-user";
 import { requireBandAccess as requireBandPerm, requireConcertAccess } from "@/lib/band-access";
 import { spaceProblem, uploadFileBlob } from "@/lib/blob-storage";
+import { dropRiderFiles } from "@/lib/file-cleanup";
 import type { RiderContent, Song } from "@/lib/material-types";
 import { getSongs, type Song as LibrarySong } from "@/lib/songs";
 
@@ -70,7 +71,8 @@ export async function saveRiderAction(input: { id: string | null; bandId: string
 
 export async function deleteRiderAction(bandId: string, riderId: string) {
   await requireMaterialAccess(bandId, "riders");
-  await db().query("delete from riders where id=$1 and band_id=$2", [riderId, bandId]);
+  const { rows } = await db().query("delete from riders where id=$1 and band_id=$2 returning content", [riderId, bandId]);
+  if (rows[0]) await dropRiderFiles(bandId, rows[0].content);
   revalidateMaterial(bandId);
 }
 

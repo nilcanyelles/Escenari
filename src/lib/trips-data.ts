@@ -1,3 +1,5 @@
+import { cleanSeats, vehicleLine } from "@/lib/vehicles";
+import type { Vehicle } from "@/lib/types";
 import { createHash } from "node:crypto";
 import { db } from "./db";
 import type { BandAccess } from "./band-access";
@@ -169,11 +171,11 @@ export async function getBandTrips(bandId: string, access: BandAccess): Promise<
   }
   const lastBase = [...all].reverse().filter((t) => !t.fromConcertId)
     .flatMap((t) => t.transports.filter((x) => isOwnVehicle(x.mode) && x.from && isVerified(x.from)))[0];
-  const vehicles: string[] = ((band?.vehicles || []) as { type?: string; brand?: string; color?: string; plate?: string }[])
-    .map((v) => [v.brand || v.type, v.color, v.plate].filter(Boolean).join(" · ")).filter(Boolean);
+  const cars = (band?.vehicles || []) as Partial<Vehicle>[], vehicles: string[] = cars.map(vehicleLine).filter(Boolean);
+  const vehicleSeats = Object.fromEntries(cars.flatMap((v) => (vehicleLine(v) && cleanSeats(v.seats) ? [[vehicleLine(v), v.seats!]] : [])));
   return {
     bandId, bandName: band?.name || "", ...(band?.color1 ? { colors: [band.color1, band.color2 || band.color1] as [string, string] } : {}), canEdit, myName: access.memberName, people,
-    vehicles: canEdit ? vehicles : [],
+    vehicles: canEdit ? vehicles : [], ...(canEdit ? { vehicleSeats } : {}),
     defaultBase: canEdit ? lastBase?.from || EMPTY_PLACE : EMPTY_PLACE, places: canEdit ? places.slice(0, 30) : [],
     concerts: visibleConcerts, trips, routes, tours,
     // La foto de perfil de cada persona del grup, per a les bombolles.

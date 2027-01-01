@@ -64,7 +64,7 @@ test("ser-hi com a mànager automàtic no és formar-ne part; vinculat, sí", ()
 test("les pestanyes són les dels permisos de cada grup", async () => {
   const groups = await mine("gemma"), keys = (id) => mainTabs(groups.find((g) => g.id === id), "manager").map((t) => t.key).join(" ");
   assert.equal(keys("toca"), "inici esdeveniments cancons equip recursos estadistiques");
-  assert.equal(keys("fora"), "inici esdeveniments equip estadistiques");
+  assert.equal(keys("fora"), "inici esdeveniments equip recursos estadistiques");
   assert.equal(mainTabs(null, "manager").map((t) => t.key).join(" "), "esdeveniments estadistiques");
   assert.equal(mainTabs(groups.find((g) => g.id === "fora"), "manager")[1].href, "/artista/concerts");
 });
