@@ -52,7 +52,7 @@ export default function PersonCard({ card: c, here, foot, loading, onClose, onCh
 
   const keys = useRef<() => boolean>(() => false);
   keys.current = () => {
-    if (sheet || plays || document.querySelector(".te-scrim, .modal-overlay")) return false;
+    if (sheet || plays || document.querySelector(":is(.te-scrim, .modal-overlay):not([data-leaving])")) return false;
     if (group) setGroupId(""); else if (onClose) onClose(); else return false;
     return true;
   };

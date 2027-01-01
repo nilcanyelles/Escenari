@@ -5,7 +5,7 @@ import { WheelSwipe, type Pager } from "@/lib/pager";
 
 const EDGE = 26; // la vora esquerra del telèfon és tornar enrere
 /** El que, si és obert, tapa la pantalla: a sobre no es llisca. */
-export const OVER = ".modal-overlay, .route-modal-overlay, .te-scrim, .trip-map-box";
+export const OVER = ":is(.modal-overlay, .route-modal-overlay, .te-scrim):not([data-leaving]), .trip-map-box";
 export const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 export const wide = () => window.matchMedia("(min-width: 900px)").matches;
 

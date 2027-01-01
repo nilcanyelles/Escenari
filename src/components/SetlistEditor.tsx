@@ -168,7 +168,7 @@ export default function SetlistEditor({ band, setlist, librarySongs = [], onClos
   const shut = useRef(close);
   shut.current = close;
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector(".te-scrim.alone, .cf-confirm-overlay")) shut.current(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector(":is(.te-scrim.alone, .cf-confirm-overlay):not([data-leaving])")) shut.current(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);

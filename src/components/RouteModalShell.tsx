@@ -53,7 +53,7 @@ export default function RouteModalShell({ at, children }: { at: string; children
     function onKey(e: KeyboardEvent) {
       // Si hi ha res obert a sobre (el mapa ampliat, una pregunta, el menú de
       // compartir…), Esc és per a allò, no per a l'esdeveniment.
-      if (e.key === "Escape" && !document.querySelector(".modal-overlay, .te-scrim, .trip-map-box.big, .dia-share-menu")) close();
+      if (e.key === "Escape" && !document.querySelector(":is(.modal-overlay, .te-scrim, .trip-map-box.big, .dia-share-menu):not([data-leaving])")) close();
     }
     window.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";

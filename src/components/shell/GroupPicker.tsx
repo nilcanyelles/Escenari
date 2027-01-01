@@ -55,7 +55,7 @@ export default function GroupPicker({ groups, group, all, onChoose }: { groups: 
 
   // El primer cop que se'n té més d'un, un avís curt de com es canvia.
   useEffect(() => {
-    if (!many || document.querySelector(".route-modal-overlay")) return;
+    if (!many || document.querySelector(".route-modal-overlay:not([data-leaving])")) return;
     try { if (localStorage.getItem(SEEN)) return; localStorage.setItem(SEEN, "1"); } catch { return; }
     setHint(true);
     const t = window.setTimeout(() => setHint(false), 7000);
