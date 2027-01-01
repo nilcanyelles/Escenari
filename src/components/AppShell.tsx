@@ -12,6 +12,7 @@ import ProfileMenu, { type ProfileMenuUser } from "@/components/ProfileMenu";
 import { HelpButton, HelpDialog, HelpGuide } from "@/components/Help";
 import { SearchButton, SearchDialog } from "@/components/SearchDialog";
 import { SoonToast } from "@/components/Soon";
+import { OwnLayer } from "@/components/PersonLayer";
 import { refreshed } from "@/components/GroupCover";
 import GroupSplash from "@/components/shell/GroupSplash";
 import GroupPicker, { OPEN_PICKER } from "@/components/shell/GroupPicker";
@@ -145,6 +146,7 @@ export default function AppShell({ user, groups, current, all, area, access, chi
         <EventPreviewLayer bands={groups} isArtist={area === "artist"} />
       </div>
 
+      <Suspense><OwnLayer name={user.name} photoUrl={user.photoUrl} /></Suspense>
       <SearchDialog access={access} />
       <HelpDialog access={access} />
       <HelpGuide />

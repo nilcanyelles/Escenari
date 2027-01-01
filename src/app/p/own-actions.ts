@@ -4,6 +4,9 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { getProfile } from "@/lib/current-user";
+import { getSelectedBandId } from "@/lib/band-scope";
+import { ownCard } from "@/lib/own-card";
+import type { PersonCardData } from "@/lib/person-card";
 import { spaceProblem, uploadFileBlob } from "@/lib/blob-storage";
 import { isNavApp, NAV_APP_COOKIE } from "@/lib/nav-app";
 import { inTransaction, renameProfile } from "@/lib/rename-person";
@@ -12,6 +15,12 @@ import { inTransaction, renameProfile } from "@/lib/rename-person";
 // el perfil. En entrar en un grup, passa a la fitxa que hi té (vegeu linkPersonProfile).
 
 const again = () => { revalidatePath("/perfil"); revalidatePath("/artista/perfil"); };
+/** El teu perfil, per obrir-lo a sobre de la pantalla on ets. */
+export async function openOwnCardAction(): Promise<PersonCardData> {
+  const me = await getProfile();
+  if (!me) throw new Error("Sessió no vàlida");
+  return ownCard(me, await getSelectedBandId());
+}
 const inSomeGroup = async (id: string) => (await db().query("select 1 from band_members where clerk_user_id=$1 limit 1", [id])).rows.length > 0;
 
 export async function setNavAppAction(app: string): Promise<{ ok: boolean; error?: string }> {

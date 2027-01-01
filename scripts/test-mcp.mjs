@@ -211,7 +211,7 @@ test("ajuda: the «?» help by role, linked on the connector's own address", asy
   // La bessona de la seva vista no és «un altre rol».
   const prof = answerHelp("editar perfil", music, "");
   assert.equal(prof.data.another_role, undefined);
-  assert.equal(prof.data.tasks[0].link, "/artista/perfil?ajuda=music-perfil-editar");
+  assert.equal(prof.data.tasks[0].link, "/ajuda?tasca=music-perfil-editar");
   // Un gestor que també toca: les de músic hi són, marcades.
   const off = answerHelp("vacances", { ...owner, alsoMusician: true }, "");
   assert.equal(off.data.tasks[0].link, "/disponibilitat?ajuda=no-disponible");

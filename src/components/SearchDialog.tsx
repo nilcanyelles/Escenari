@@ -8,7 +8,7 @@ import { showSoon } from "@/components/Soon";
 import { SOON } from "@/lib/soon";
 import { flat, searchTasks, taskVisible, type HelpAccess, type HelpTask } from "@/lib/help";
 import { loadTasks, startGuide } from "@/components/Help";
-import { usePersonLayer } from "@/components/PersonLayer";
+import { openOwnProfile, usePersonLayer } from "@/components/PersonLayer";
 import { openCardAction, openPersonCardAction } from "@/app/p/profile-actions";
 import type { Found, FoundKind } from "@/lib/search";
 import { canLeave } from "@/lib/leave-guard";
@@ -210,6 +210,7 @@ export function SearchDialog({ access }: { access: HelpAccess }) {
     if (!r) return;
     close();
     if (r.soon) showSoon(r.title);
+    else if (/^(\/artista)?\/perfil$/.test(r.href) && !r.task) openOwnProfile();
     else if (!canLeave()) return; // el formulari obert té canvis sense desar: ho pregunta ell
     else if (r.kind === "persona" && r.bandId) person.open(r.title, r.bandId);
     else if (r.task) startGuide(r.task, router, r.task.steps.some((p) => p.help));

@@ -23,7 +23,7 @@ import type { Band, SocialPlatform, SocialStats } from "@/lib/types";
 // banda a banda i el logo gran al mig), una fitxa per secció i les xarxes.
 
 /** Les pantalles de la configuració (GroupSettings); els permisos també en són una. */
-export type SettingsTab = "config" | "dades" | "valors" | "diners" | "perill";
+export type SettingsTab = "config" | "dades" | "valors" | "diners";
 /** El que es pot obrir dins del grup: les seccions i les parts de «Documents». */
 export type HomeTab = GroupTab | ResourceTab | SettingsTab;
 export const GROUP_TABS: Record<HomeTab, { label: string; icon: IconName; hue: number }> = {
@@ -39,10 +39,9 @@ export const GROUP_TABS: Record<HomeTab, { label: string; icon: IconName; hue: n
   permisos: { label: "Membres i permisos", icon: "lock", hue: 290 },
   valors: { label: "Valors per defecte", icon: "file", hue: 230 },
   diners: { label: "Caixet i comissió", icon: "euro", hue: 155 },
-  perill: { label: "Zona de perill", icon: "alert", hue: 25 },
 };
 /** La marca de l'ajuda «?» (src/lib/help-tasks.ts) de cada secció: a la seva targeta d'Inici i a la barra. */
-export const helpMark: Record<HomeTab, string> = { config: "grup-config", dades: "grup-config-dades", valors: "grup-config-valors", diners: "grup-config-diners", perill: "grup-config-perill", recursos: "grup-tab-recursos", cotxes: "grup-tab-cotxes", inici: "grup-tab-inici", equip: "grup-tab-equip", cancons: "grup-tab-cancons", documents: "grup-tab-documents", contactes: "grup-tab-contactes", permisos: "grup-tab-permisos" };
+export const helpMark: Record<HomeTab, string> = { config: "grup-config", dades: "grup-config-dades", valors: "grup-config-valors", diners: "grup-config-diners", recursos: "grup-tab-recursos", cotxes: "grup-tab-cotxes", inici: "grup-tab-inici", equip: "grup-tab-equip", cancons: "grup-tab-cancons", documents: "grup-tab-documents", contactes: "grup-tab-contactes", permisos: "grup-tab-permisos" };
 const hue = (h: number) => ({ "--hue": h }) as CSSProperties;
 
 // ---------- Logo ----------

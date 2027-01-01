@@ -22,7 +22,7 @@ import type { DriveData } from "@/lib/drive";
 import type { LeaveAsk } from "@/components/SaveInBar";
 import GroupDetails from "@/components/GroupDetails";
 import GroupDefaults, { DEFAULTS_HELP } from "@/components/GroupDefaults";
-import { GroupDanger, GroupMoney, LeaveDialog, SETTINGS, SettingsList } from "@/components/GroupSettings";
+import { GroupExits, GroupMoney, LeaveDialog, SETTINGS, SettingsList } from "@/components/GroupSettings";
 import GroupPerms, { PERMS_HELP } from "@/components/GroupPerms";
 import GroupTeam from "@/components/GroupTeam";
 import GroupVehicles from "@/components/GroupVehicles";
@@ -224,7 +224,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   myFullName?: string; // el nom del compte de qui mira
   // Xifres de xarxes del mes passat (per als "+123 aquest mes" d'Inici).
   socialPrev?: Partial<SocialStats>;
-  // Admin de l'agència: pot eliminar el grup sencer (Zona de perill).
+  // Admin de l'agència: pot eliminar el grup sencer.
   agencyOwner?: boolean;
   // Els esdeveniments d'aquests dies, amb els seus viatges, per a «Ara».
   liveTrips?: Record<string, LiveTrips>;
@@ -269,7 +269,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   // mòbil torna a l'Inici i s'hi arriba des de l'editor d'una cançó. Una secció
   // que qui mira no pot veure es queda a l'Inici.
   const tabs = groupTabs(can);
-  const asked = searchParams.get("tab");
+  const at = searchParams.get("tab"), asked = at === "perill" ? "config" : at; // «perill»: l'adreça d'abans per sortir-ne o eliminar-lo
   const inConfig = asked === "config" || (SETTINGS as readonly (string | null)[]).includes(asked); // l'engranatge
   const tab: HomeTab = inConfig ? (isAdminLike ? asked as HomeTab : "inici")
     : tabs.find((t) => t === asked) || (asked === "cotxes" && tabs.includes("documents") ? asked : asked === "recursos" ? asked : "inici");
@@ -381,11 +381,14 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
         <div className="gs"><GroupVehicles band={band} canEdit={isAdminLike} me={teamName} /></div>
       )}
 
-      {tab === "config" && <SettingsList band={band} canDelete={isMgr && agencyOwner} onOpen={openTab} />}
+      {tab === "config" && (
+        <SettingsList band={band} onOpen={openTab}>
+          {(inTeam || (isMgr && agencyOwner)) && <GroupExits band={band} inTeam={inTeam} manages={isMgr} canDelete={isMgr && agencyOwner} photosByName={photosByName} onInvite={() => openTab("equip")} />}
+        </SettingsList>
+      )}
       {tab === "dades" && <GroupDetails band={band} about={isMgr} leaving={leaving} />}
       {tab === "valors" && <GroupDefaults band={band} isManager={isMgr} leaving={leaving} />}
       {tab === "diners" && <GroupMoney band={band} isManager={isMgr} />}
-      {tab === "perill" && <GroupDanger band={band} inTeam={inTeam} manages={isMgr} canDelete={isMgr && agencyOwner} onPerms={() => openTab("permisos")} />}
       {tab === "permisos" && (
         <GroupPerms band={band} photosByName={photosByName} linkedNames={linkedNameSet} isManager={isMgr} myName={myName} />
       )}

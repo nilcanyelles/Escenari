@@ -4,7 +4,7 @@ import test, { before, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
 import { actAs, freshDb, load } from "./support/app.mjs";
 
-const { leaveBandAction } = await load("app/(artist)/actions.ts");
+const { leaveBandAction, leaveChoicesAction } = await load("app/(artist)/actions.ts");
 const { removeBandPersonAction, moveMemberToBackupsAction, saveDefaultRouteSheetSectionAction, setMemberPermAction } = await load("app/(app)/grup/actions.ts");
 const { bandContentsAction, saveBandAboutAction, saveBandCurrencyAction, saveBandPctAction, saveBandRateAction } = await load("app/(app)/grup/settings-actions.ts");
 const { repeatConcertAction, saveConcertAction, setConcertHiddenAction } = await load("app/(app)/concerts/actions.ts");
@@ -95,6 +95,50 @@ test("qui gestiona surt de l'equip, no s'hi torna a posar sol i continua gestion
   await setTeam("ag", [], [{ name: "Gemma Prova", role: "Mànager" }]);
   assert.equal((await leaveBandAction("ag")).ok, true);
   assert.equal((await leaveBandAction("ag")).ok, false);
+});
+
+test("un admin que marxa tria successor, i les dues coses es fan alhora", async () => {
+  const team = () => setTeam("propi", [P("Ana Prova", { admin: true }), P("Biel Prova", { songs: false }), P("Sense Compte")], [{ name: "Biel Prova", role: "So" }]);
+  await team();
+  await link("propi", "ana", "Ana Prova"); await link("propi", "biel", "Biel Prova");
+  actAs("ana");
+  assert.deepEqual(await leaveChoicesAction("propi"), { ask: true, stuck: false, people: [{ name: "Biel Prova", account: true, admin: false }, { name: "Sense Compte", account: false, admin: false }] });
+  for (const who of ["Sense Compte", "Ningú Prova", "Ana Prova"]) { // ni sense compte, ni de fora, ni un mateix
+    assert.equal((await leaveBandAction("propi", who)).ok, false, who);
+    assert.equal((await band("propi")).members.length, 3);
+  }
+  assert.deepEqual(await leaveBandAction("propi", "Biel Prova"), { ok: true, stillManages: false });
+  const b = await band("propi");
+  assert.deepEqual(names(b.members), ["Biel Prova", "Sense Compte"]);
+  assert.deepEqual([b.members[0].perms, b.crew[0].perms.admin, b.members[1].perms], [{ songs: false, admin: true }, true, undefined]);
+  // Si el successor ha marxat mentre es confirmava, no es fa res.
+  await team(); await link("propi", "ana", "Ana Prova"); await db.query("delete from band_members where clerk_user_id='biel'");
+  actAs("ana");
+  const late = await leaveBandAction("propi", "Biel Prova");
+  assert.equal(late.ok, false); assert.match(late.error, /Tria algú altre/);
+  assert.equal((await band("propi")).members.length, 3);
+  // Ningú més no té compte: no pot sortir.
+  const stuck = await leaveChoicesAction("propi");
+  assert.deepEqual([stuck.ask, stuck.stuck], [false, true]);
+});
+
+test("qui no és admin no pot fer admin ningú en marxar, i a qui porta l'agència no se li demana", async () => {
+  await setTeam("propi", [P("Ana Prova", { admin: true }), P("Biel Prova"), P("Cesc Prova")]);
+  await link("propi", "ana", "Ana Prova"); await link("propi", "biel", "Biel Prova");
+  await db.query("insert into profiles (clerk_user_id, role, name, username) values ('cesc', 'artist', 'Cesc Prova', 'cesc')");
+  await link("propi", "cesc", "Cesc Prova");
+  actAs("biel");
+  assert.equal((await leaveChoicesAction("propi")).ask, false);
+  assert.equal((await leaveBandAction("propi", "Cesc Prova")).ok, true);
+  assert.equal((await band("propi")).members[1].perms, undefined);
+  // A l'agència: el gestor no tria, i a la llista d'un músic admin no hi surt qui la porta sense compte al grup.
+  await setTeam("ag", [P("Gemma Prova", { admin: true }), P("Ana Prova", { admin: true })], [{ name: "Gemma Prova", role: "Mànager" }]);
+  await link("ag", "ana", "Ana Prova");
+  actAs("gestora");
+  assert.deepEqual(await leaveChoicesAction("ag"), { ask: false, stuck: false, people: [] });
+  actAs("ana");
+  assert.deepEqual(await leaveChoicesAction("ag"), { ask: false, stuck: false, people: [] });
+  assert.deepEqual(await leaveChoicesAction("no-hi-es"), { ask: false, stuck: false, people: [] });
 });
 
 test("treure l'últim admin tampoc es pot, ni passant-lo a suplent", async () => {

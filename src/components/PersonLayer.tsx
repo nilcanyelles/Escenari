@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import PersonCard from "@/components/PersonCard";
+import { openOwnCardAction } from "@/app/p/own-actions";
 import { openPersonCardAction } from "@/app/p/profile-actions";
 import type { PersonCardData } from "@/lib/person-card";
 
@@ -22,6 +23,7 @@ const hinted = (h: CardHint): PersonCardData => ({
 
 type Opens = (who: { name: string } | { token: string }) => Promise<PersonCardData>;
 /** «bandId»: el grup des d'on s'obre, si n'hi ha. «opens»: com es demana la fitxa. «param»: a l'adreça, si a la mateixa pantalla n'hi pot haver dues. «foot»: què s'hi pot fer, al final de la fitxa. */
+const OWN = "jo"; // el teu perfil: a l'adreça no hi va cap codi
 export function usePersonLayer(bandId = "", opens: Opens = (who) => openPersonCardAction(bandId, who), param = "perfil", foot?: (card: PersonCardData) => React.ReactNode) {
   const address = (token: string) => {
     const q = new URLSearchParams(window.location.search);
@@ -30,6 +32,7 @@ export function usePersonLayer(bandId = "", opens: Opens = (who) => openPersonCa
   };
   const at = useSearchParams().get(param) || "";
   const [shown, setShown] = useState<{ card: PersonCardData; loading: boolean } | null>(null);
+  const router = useRouter(), own = param === OWN;
   const turn = useRef(0), now = useRef(""), opener = useRef<HTMLElement | null>(null);
 
   function close() {
@@ -49,9 +52,10 @@ export function usePersonLayer(bandId = "", opens: Opens = (who) => openPersonCa
     try {
       const card = await work();
       if (turn.current !== mine) return;
-      now.current = card.token;
+      const key = own ? "1" : card.token;
+      now.current = key;
       setShown({ card, loading: false });
-      if (new URLSearchParams(window.location.search).get(param) !== card.token) window.history.replaceState({ [param]: window.history.state?.[param] }, "", address(card.token));
+      if (new URLSearchParams(window.location.search).get(param) !== key) window.history.replaceState({ [param]: window.history.state?.[param] }, "", address(key));
     } catch (err) {
       if (turn.current !== mine) return;
       if (!quiet) close();
@@ -79,14 +83,29 @@ export function usePersonLayer(bandId = "", opens: Opens = (who) => openPersonCa
   const layer = shown && createPortal(
     <Veil onClose={close}>
       <PersonCard card={shown.card} loading={shown.loading} here={bandId || undefined} foot={foot?.(shown.card)} onClose={close}
-        onChanged={() => { const token = shown.card.token; if (token) load(() => opens({ token }), true); }} />
+        onChanged={() => { const token = shown.card.token; if (token || own) load(() => opens({ token }), true); if (own) router.refresh(); }} />
     </Veil>,
     document.body
   );
   return { open, close, layer };
 }
 
-function Veil({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
+const OPEN_OWN = "escenari:el-meu-perfil";
+/** Obre el teu perfil a sobre de la pantalla on ets, si té la capçalera de l'app. */
+export const openOwnProfile = () => window.dispatchEvent(new Event(OPEN_OWN));
+/** El teu perfil a sobre de qualsevol pantalla (AppShell). */
+export function OwnLayer({ name, photoUrl = "" }: { name: string; photoUrl?: string }) {
+  const own = usePersonLayer("", () => openOwnCardAction(), OWN), show = useRef(() => {});
+  show.current = () => own.open({ name, photo: photoUrl.replace("/api/file/", "") }, () => openOwnCardAction());
+  useEffect(() => {
+    const on = () => show.current();
+    window.addEventListener(OPEN_OWN, on);
+    return () => window.removeEventListener(OPEN_OWN, on);
+  }, []);
+  return own.layer;
+}
+
+export function Veil({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = box.current!;

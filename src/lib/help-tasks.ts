@@ -22,7 +22,7 @@ const SAVE_GIG = [
   { text: "Per sortir, prem la fletxa de tornar, a dalt a l'esquerra. Si queda res per desar, t'ho pregunta.", help: "bolo-tornar" },
 ];
 
-// El perfil és el mateix a totes dues vistes; només canvia l'adreça (/perfil o /artista/perfil).
+// El perfil és el mateix a totes dues vistes, i s'obre a sobre de la pantalla on ets.
 // Tot s'edita amb el llapis, també la foto i el rol de qui porta una agència.
 const PROFILE_WORDS = ["perfil", "foto", "canviar foto", "cambiar foto", "fotografia", "avatar", "telefon", "whatsapp", "instagram", "bio", "instruments", "crew", "funcions", "les meves dades", "mis datos", "profile", "editar perfil"];
 const PROFILE_SUMMARY = "El teu perfil personal: foto, telèfon, Instagram, bio, instruments, funcions de crew i l'app de mapes que obre les ubicacions dels bolos. Els grups el veuen a la teva fitxa.";
@@ -80,7 +80,7 @@ const GENERAL: HelpTask[] = [
     words: PROFILE_WORDS,
     section: "perfil",
     who: "manager",
-    route: "/perfil",
+    route: HOME,
     summary: PROFILE_SUMMARY,
     steps: profileSteps,
   },
@@ -90,7 +90,7 @@ const GENERAL: HelpTask[] = [
     words: PROFILE_WORDS,
     section: "perfil",
     who: "artist",
-    route: "/artista/perfil",
+    route: HOME,
     summary: PROFILE_SUMMARY,
     steps: profileSteps,
   },
@@ -100,7 +100,7 @@ const GENERAL: HelpTask[] = [
     words: ["rol", "carrec", "manager", "com surto a l'equip", "gestio", "el meu rol"],
     section: "perfil",
     who: "manager",
-    route: "/perfil",
+    route: HOME,
     summary: "És el que surt al costat del teu nom a l'equip dels grups de l'agència. On ja hi tens un altre càrrec, no canvia.",
     steps: [MENU, { text: "Prem «Perfil personal».", help: "perfil-menu-perfil" }, EDIT_PROFILE, { text: "Escriu el teu rol.", help: "perfil-rol" }, { text: "Prem «Desa», a dalt a la dreta.", help: "perfil-desa" }],
   },
@@ -110,7 +110,7 @@ const GENERAL: HelpTask[] = [
     words: SHARE_PROFILE_WORDS,
     section: "perfil",
     who: "manager",
-    route: "/perfil",
+    route: HOME,
     summary: SHARE_PROFILE_SUMMARY,
     steps: shareProfileSteps,
   },
@@ -120,7 +120,7 @@ const GENERAL: HelpTask[] = [
     words: SHARE_PROFILE_WORDS,
     section: "perfil",
     who: "artist",
-    route: "/artista/perfil",
+    route: HOME,
     summary: SHARE_PROFILE_SUMMARY,
     steps: shareProfileSteps,
   },
@@ -175,10 +175,9 @@ const GENERAL: HelpTask[] = [
     section: "perfil",
     who: "all",
     route: HOME,
-    summary: "Ja no hi ha una vista de gestor i una de músic: en obrir cada grup hi veus el que hi pots fer. La llista separa els grups on toques o ets crew dels que només són de la teva agència. També la pots obrir mantenint apretat un segon el logo del grup, a dalt de tot. Només surt si tens més d'un grup.",
+    summary: "Ja no hi ha una vista de gestor i una de músic: en obrir cada grup hi veus el que hi pots fer. La llista separa els grups on toques o ets crew dels que només són de la teva agència. Només surt si tens més d'un grup.",
     steps: [
-      MENU,
-      { text: "Prem «Canvia de grup» i tria'l a la llista.", help: "perfil-menu-vista" },
+      { text: "Toca el logo del grup, a dalt de tot, i tria'l a la llista. També hi ha «Canvia de grup» al menú del teu compte.", help: "grup-logo" },
     ],
   },
   {

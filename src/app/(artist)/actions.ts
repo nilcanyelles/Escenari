@@ -425,10 +425,31 @@ export async function deleteUnavailabilityAction(id: string) {
   revalidateArtist();
 }
 
+export type LeaveChoices = { ask: boolean; stuck: boolean; people: { name: string; account: boolean; admin: boolean }[] };
+/** Abans de sortir d'un grup: si cal triar qui en serà admin («ask»), entre qui, i si no en pot sortir perquè ningú més hi té compte («stuck»). */
+export async function leaveChoicesAction(bandId: string): Promise<LeaveChoices> {
+  const none: LeaveChoices = { ask: false, stuck: false, people: [] };
+  const profile = await requireArtistAction(), pool = db();
+  const band = (await pool.query("select id, workspace_id, members, crew from bands where id=$1", [bandId])).rows[0];
+  const links = (await pool.query("select member_name, clerk_user_id from band_members where band_id=$1", [bandId])).rows;
+  const mine = links.find((l) => l.clerk_user_id === profile.clerkUserId);
+  if (!band || !mine || !permsIn(band, mine.member_name).admin) return none;
+  if (profile.role === "manager" && profile.workspaceId === band.workspace_id && (profile.viewAllGroups || profile.assignedBandIds.includes(bandId))) return none;
+  // A qui porta l'agència se'l posa sol a l'equip: no cal fer-lo admin, que ja ho mana tot.
+  const runs = new Set((await pool.query("select name from profiles where workspace_id=$1 and role='manager'", [band.workspace_id])).rows.map((r) => normalize(r.name || "")));
+  const linked = new Set(links.filter((l) => l !== mine).map((l) => normalize(l.member_name)));
+  const people = [...new Map(([...(band.members || []), ...(band.crew || [])] as Person[]).map((p) => [normalize(p.name), p.name])).entries()]
+    .filter(([key]) => key !== normalize(mine.member_name) && (linked.has(key) || !runs.has(key)))
+    .map(([key, name]) => ({ name, account: linked.has(key), admin: linked.has(key) && permsIn(band, name).admin }));
+  if (people.some((p) => p.account)) return { ask: true, stuck: false, people };
+  return { ...none, stuck: await isLastAdmin(pool, band, mine.member_name), people };
+}
+
 // Sortir d'un grup. Cadascú es pot treure a si mateix sense cap permís; l'únic que
-// no pot és qui n'és l'últim admin. Qui gestiona el grup des de l'agència deixa de
+// no pot és qui n'és l'últim admin, si no tria qui ho serà («successor»: algú del grup
+// que hi tingui el compte vinculat). Qui gestiona el grup des de l'agència deixa de
 // ser a l'equip, però el continua gestionant.
-export async function leaveBandAction(bandId: string): Promise<{ ok: boolean; error?: string; stillManages?: boolean }> {
+export async function leaveBandAction(bandId: string, successor = ""): Promise<{ ok: boolean; error?: string; stillManages?: boolean }> {
   const profile = await requireArtistAction();
   const client = await db().connect();
   try {
@@ -438,10 +459,19 @@ export async function leaveBandAction(bandId: string): Promise<{ ok: boolean; er
     const manages = !!band && profile.role === "manager" && profile.workspaceId === band.workspace_id && (profile.viewAllGroups || profile.assignedBandIds.includes(bandId));
     const key = normalize(link?.member_name || (manages ? profile.name : ""));
     const not = (p: { name: string }) => normalize(p.name) !== key;
-    const members = (band?.members || []).filter(not), crew = (band?.crew || []).filter(not);
+    let members: Person[] = (band?.members || []).filter(not), crew: Person[] = (band?.crew || []).filter(not);
     const inTeam = !!key && members.length + crew.length < (band?.members || []).length + (band?.crew || []).length;
     if (!band || (!link && !inTeam)) { await client.query("rollback"); return { ok: false, error: "No ets a l'equip d'aquest grup" }; }
-    if (!manages && await isLastAdmin(client, band, link.member_name)) {
+    if (!manages && successor && permsIn(band, link.member_name).admin) { // només un admin en pot fer un altre
+      const next = normalize(successor), is = (p: { name: string }) => normalize(p.name) === next;
+      const linked = (await client.query("select member_name from band_members where band_id=$1 and clerk_user_id<>$2", [bandId, profile.clerkUserId])).rows;
+      if (![...members, ...crew].some(is) || !linked.some((r) => normalize(r.member_name) === next)) {
+        await client.query("rollback");
+        return { ok: false, error: `${successor} ja no pot ser admin del grup. Tria algú altre.` };
+      }
+      const raise = (p: Person) => (is(p) ? { ...p, perms: { ...(p.perms || {}), admin: true } } : p);
+      members = members.map(raise); crew = crew.map(raise);
+    } else if (!manages && await isLastAdmin(client, band, link.member_name)) {
       await client.query("rollback");
       return { ok: false, error: "Ets l'únic admin del grup. Abans de sortir-ne, fes admin algú altre que ja tingui compte." };
     }
