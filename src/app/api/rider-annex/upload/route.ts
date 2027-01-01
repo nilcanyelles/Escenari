@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireBandAccess } from "@/lib/band-access";
-import { uploadFileBlob } from "@/lib/blob-storage";
+import { spaceProblem, uploadFileBlob } from "@/lib/blob-storage";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +24,8 @@ export async function POST(req: Request) {
 
   if (file.size > MAX_FILE_BYTES) return NextResponse.json({ ok: false, error: "Màxim 40 MB" }, { status: 400 });
 
+  const full = await spaceProblem(file.size);
+  if (full) return NextResponse.json({ ok: false, error: full }, { status: 400 });
   const buf = Buffer.from(await file.arrayBuffer());
   const mime = file.type || "application/octet-stream";
   const id = "fl" + Date.now() + Math.floor(Math.random() * 1000);

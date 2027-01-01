@@ -54,7 +54,7 @@ export default function SongAudios({ tracks, ownerOf, progress, bandId, onUpload
       </ul>
       {progress ? (
         <div className="cs-up" role="status"><b>Pujant {progress.at} de {progress.of}</b><i><s style={{ width: `${progress.percent}%` }} /></i><span>{progress.percent}%</span></div>
-      ) : <button type="button" className="me-btn soft wide" onClick={onUpload}><Icon name="plus" size={18} />Pistes</button>}
+      ) : <button type="button" className="me-btn soft wide" onClick={onUpload}><Icon name="plus" size={18} />Pistes en MP3</button>}
       {bandId && (
         <button type="button" className="cs-space" onClick={onSpace}>
           <Icon name="sliders" size={20} /><span><b>Espai del grup</b><i><s style={{ width: `${space ? Math.min(100, (space.used / space.max) * 100) : 0}%` }} /></i></span>

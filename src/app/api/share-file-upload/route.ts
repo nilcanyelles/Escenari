@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { uploadFileBlob } from "@/lib/blob-storage";
+import { spaceProblem, uploadFileBlob } from "@/lib/blob-storage";
 import { validShareLink } from "@/lib/share-link";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +25,8 @@ export async function POST(req: Request) {
   const concert = (await db().query("select band_id from concerts where id=$1 and workspace_id=$2", [link.concert_id, link.workspace_id])).rows[0];
   if (!concert) return NextResponse.json({ ok: false, error: "Concert no trobat" }, { status: 404 });
 
+  const full = await spaceProblem(file.size);
+  if (full) return NextResponse.json({ ok: false, error: full }, { status: 400 });
   const buf = Buffer.from(await file.arrayBuffer());
   const mime = file.type || "application/octet-stream";
   const id = "fl" + Date.now() + Math.floor(Math.random() * 1000);

@@ -5,9 +5,10 @@ import { revalidatePath } from "next/cache";
 import { requireBandAccess as requirePerm } from "@/lib/band-access";
 import { getProfile } from "@/lib/current-user";
 import { tracksPerSongCap } from "@/lib/billing";
-import { uploadFileBlob, deleteFileBlob } from "@/lib/blob-storage";
+import { spaceProblem, uploadFileBlob, deleteFileBlob } from "@/lib/blob-storage";
+import { audioProblem, isSound } from "@/lib/audio-file";
 
-const MAX_FILE_BYTES = 100 * 1024 * 1024; // 100 MB per fitxer (backing tracks en WAV poden pesar bastant)
+const MAX_FILE_BYTES = 100 * 1024 * 1024; // 100 MB per fitxer
 const MAX_TRACKS_PER_SONG = 10;
 const MAX_TRACKS_PER_BAND = 150;
 
@@ -256,11 +257,15 @@ export async function uploadFileAction(formData: FormData): Promise<{ ok: boolea
   if ((!bandId && !songId) || !file) return { ok: false, error: "Falta el fitxer" };
   const { workspaceId, who } = await requireSongAccess(bandId, songId);
   if (file.size > MAX_FILE_BYTES) return { ok: false, error: "Màxim 100 MB per fitxer" };
-  const mime = file.type || "application/octet-stream";
-  if (mime.startsWith("audio")) {
+  const sound = isSound(file), mime = sound ? "audio/mpeg" : file.type || "application/octet-stream";
+  if (sound) {
+    const problem = audioProblem(file, new Uint8Array(await file.slice(0, 4).arrayBuffer()));
+    if (problem) return { ok: false, error: problem };
     const limitError = await checkTrackLimits(bandId, songId);
     if (limitError) return { ok: false, error: limitError };
   }
+  const full = await spaceProblem(file.size);
+  if (full) return { ok: false, error: full };
   const buf = Buffer.from(await file.arrayBuffer());
   const id = "fl" + Date.now() + Math.floor(Math.random() * 1000);
   const blobUrl = await uploadFileBlob("files/" + id, buf, mime);
@@ -282,6 +287,8 @@ export async function uploadSongCoverAction(formData: FormData): Promise<{ ok: b
   if (!file.type.startsWith("image/")) return { ok: false, error: "Ha de ser una imatge" };
   if (file.size > 8 * 1024 * 1024) return { ok: false, error: "Màxim 8 MB" };
   const { workspaceId, ownerId } = await requireSongAccess(bandId, songId);
+  const full = await spaceProblem(file.size);
+  if (full) return { ok: false, error: full };
   const id = "fl" + Date.now() + Math.floor(Math.random() * 1000);
   const blobUrl = await uploadFileBlob("files/" + id, Buffer.from(await file.arrayBuffer()), file.type);
   // Sense song_id: si en tingués, sortiria entre les partitures.

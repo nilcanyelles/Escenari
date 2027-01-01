@@ -168,10 +168,10 @@ function sectionCards({ band, can, songs, setlists, riders, vehicles, contacts }
       empty: "Encara no hi ha cap rider.",
     },
     cotxes: {
-      short: vehicles.length ? n(vehicles.length, "cotxe", "cotxes") : "Cap encara",
-      pills: some([vehicles.length, "cotxe", "cotxes"]),
+      short: vehicles.length ? n(vehicles.length, "vehicle", "vehicles") : "Cap encara",
+      pills: some([vehicles.length, "vehicle", "vehicles"]),
       rows: vehicles.slice(0, 2).map((v) => ({ t: [v.type, v.brand].filter(Boolean).join(" · ") || "Vehicle", s: v.plate })),
-      empty: "Encara no hi ha cap cotxe.",
+      empty: "Encara no hi ha cap vehicle.",
     },
     contactes: {
       short: contacts.length ? n(contacts.length, "persona", "persones") : "Cap encara",
@@ -180,14 +180,14 @@ function sectionCards({ band, can, songs, setlists, riders, vehicles, contacts }
       empty: "Encara no hi ha cap contacte.",
     },
   };
-  // Riders, cotxes i contactes, amb una fitxa cadascun, són dins de «Recursos»; a l'Inici hi van en una de sola.
+  // Riders, cotxes i contactes, amb una fitxa cadascun, són dins de «Documents»; a l'Inici hi van en una de sola.
   const sections = groupTabs(can), pick = (tabs: HomeTab[]) => tabs.flatMap((tab) => (all[tab] ? [{ tab, ...all[tab]! }] : []));
   const resources = pick([...(sections.includes("documents") ? ["documents", "cotxes"] as const : []), ...(sections.includes("contactes") ? ["contactes"] as const : [])]);
   if (resources.length) all.recursos = {
     short: resources.map((r) => GROUP_TABS[r.tab].label).join(", ").replace(/, ([^,]*)$/, " i $1"),
     pills: resources.flatMap((r) => r.pills),
     rows: resources.flatMap((r) => r.rows.slice(0, 1)),
-    empty: "Riders, cotxes i contactes del grup.",
+    empty: "Riders, vehicles i contactes del grup.",
   };
   return { home: pick([...sections.filter((t) => t !== "documents" && t !== "contactes" && t !== "permisos"), "recursos"]), resources };
 }

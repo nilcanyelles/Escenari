@@ -3,7 +3,8 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireBandAccess } from "@/lib/band-access";
 import { getProfile } from "@/lib/current-user";
-import { uploadFileBlob } from "@/lib/blob-storage";
+import { spaceProblem, uploadFileBlob } from "@/lib/blob-storage";
+import { audioProblem, isSound } from "@/lib/audio-file";
 import { checkTrackLimits } from "@/app/(app)/grup/songs-actions";
 
 export const dynamic = "force-dynamic";
@@ -41,12 +42,16 @@ export async function POST(req: Request) {
 
   if (file.size > MAX_FILE_BYTES) return NextResponse.json({ ok: false, error: "Màxim 100 MB per fitxer" }, { status: 400 });
 
-  const mime = file.type || "application/octet-stream";
-  if (mime.startsWith("audio")) {
+  const sound = isSound(file), mime = sound ? "audio/mpeg" : file.type || "application/octet-stream";
+  if (sound) {
+    const problem = audioProblem(file, new Uint8Array(await file.slice(0, 4).arrayBuffer()));
+    if (problem) return NextResponse.json({ ok: false, error: problem }, { status: 400 });
     const limitError = await checkTrackLimits(bandId, songId);
     if (limitError) return NextResponse.json({ ok: false, error: limitError }, { status: 400 });
   }
 
+  const full = await spaceProblem(file.size);
+  if (full) return NextResponse.json({ ok: false, error: full }, { status: 400 });
   const buf = Buffer.from(await file.arrayBuffer());
   const id = "fl" + Date.now() + Math.floor(Math.random() * 1000);
   const blobUrl = await uploadFileBlob("files/" + id, buf, mime);

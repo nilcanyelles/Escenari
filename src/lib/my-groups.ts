@@ -69,7 +69,7 @@ export function entryGroup(groups: MyGroup[], cookie: string, last: string): MyG
 
 export type MainTab = "inici" | "esdeveniments" | "cancons" | "equip" | "recursos" | "estadistiques";
 export type TabLink = { key: MainTab; label: string; icon: IconName; href: string; soon?: boolean };
-/** Les parts de «Recursos» (?tab=…): totes juntes, els riders, els cotxes i els contactes. */
+/** Les parts de «Documents» (?tab=…): totes juntes, els riders, els cotxes i els contactes. */
 export type ResourceTab = "recursos" | "documents" | "cotxes" | "contactes";
 const RESOURCE_TABS = ["recursos", "documents", "cotxes", "contactes"];
 /** Les seccions del grup que van dins de cada pestanya. */
@@ -82,7 +82,7 @@ export function mainTabs(group: MyGroup | null, all: GroupArea): TabLink[] {
   const base = baseOf(group ? group.area : all), out: TabLink[] = [];
   if (group) out.push({ key: "inici", label: "Inici", icon: "home", href: base + "/grup" });
   out.push({ key: "esdeveniments", label: "Esdeveniments", icon: "calendar", href: base + "/concerts" });
-  if (group) for (const [key, label, icon] of [["cancons", "Cançons", "music"], ["equip", "Equip", "users"], ["recursos", "Recursos", "file"]] as [MainTab, string, IconName][]) {
+  if (group) for (const [key, label, icon] of [["cancons", "Cançons", "music"], ["equip", "Equip", "users"], ["recursos", "Documents", "file"]] as [MainTab, string, IconName][]) {
     const s = section(group, key);
     if (s) out.push({ key, label, icon, href: `${base}/grup?tab=${key === "recursos" ? key : s}` });
   }

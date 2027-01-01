@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireManagerAction } from "@/lib/current-user";
 import { getOrCreatePersonProfile } from "@/lib/person-profile";
 import { normalize } from "@/lib/text";
-import { uploadFileBlob } from "@/lib/blob-storage";
+import { spaceProblem, uploadFileBlob } from "@/lib/blob-storage";
 
 const DEFAULT_ROLE = "Mànager";
 
@@ -31,6 +31,8 @@ export async function saveManagerProfileAction(formData: FormData): Promise<{ ok
   if (file && file.size > 0) {
     if (file.size > 8 * 1024 * 1024) return { ok: false, error: "La foto pot fer 8 MB com a màxim" };
     if (!file.type.startsWith("image/")) return { ok: false, error: "La foto ha de ser una imatge" };
+    const full = await spaceProblem(file.size);
+    if (full) return { ok: false, error: full };
     const buf = Buffer.from(await file.arrayBuffer());
     const id = "fl" + Date.now() + Math.floor(Math.random() * 1000);
     const blobUrl = await uploadFileBlob("files/" + id, buf, file.type);

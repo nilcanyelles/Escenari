@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { getProfile } from "@/lib/current-user";
 import { requireBandAccess as requireBandPerm, requireConcertAccess } from "@/lib/band-access";
-import { uploadFileBlob } from "@/lib/blob-storage";
+import { spaceProblem, uploadFileBlob } from "@/lib/blob-storage";
 import type { RiderContent, Song } from "@/lib/material-types";
 import { getSongs, type Song as LibrarySong } from "@/lib/songs";
 
@@ -124,11 +124,16 @@ export async function uploadSetlistCoverAction(formData: FormData): Promise<{ ok
   if (!setlistId || !file) return { ok: false, error: "Falta el fitxer" };
   if (!file.type.startsWith("image/")) return { ok: false, error: "Ha de ser una imatge" };
   if (file.size > 8 * 1024 * 1024) return { ok: false, error: "Màxim 8 MB" };
+  // El permís, abans de pujar res: si no, qualsevol podria anar omplint el magatzem.
+  const own = bandId ? null : await requirePersonalSetlistAccess(setlistId);
+  const access = bandId ? await requireMaterialAccess(bandId, "setlists") : null;
+  const full = await spaceProblem(file.size);
+  if (full) return { ok: false, error: full };
   const buf = Buffer.from(await file.arrayBuffer());
   const id = "fl" + Date.now() + Math.floor(Math.random() * 1000);
   const blobUrl = await uploadFileBlob("files/" + id, buf, file.type);
-  if (!bandId) {
-    const { ownerId } = await requirePersonalSetlistAccess(setlistId);
+  if (own) {
+    const { ownerId } = own;
     await db().query(
       "insert into files (id, band_id, song_id, name, mime, size, data, uploaded_by, blob_url) values ($1,null,null,$2,$3,$4,null,$5,$6)",
       [id, file.name || "cover", file.type, file.size, ownerId, blobUrl]
@@ -138,7 +143,7 @@ export async function uploadSetlistCoverAction(formData: FormData): Promise<{ ok
     revalidateMaterial(null);
     return { ok: true, url };
   }
-  const { workspaceId } = await requireMaterialAccess(bandId, "setlists");
+  const { workspaceId } = access!;
   await db().query(
     "insert into files (id, workspace_id, band_id, song_id, name, mime, size, data, uploaded_by, blob_url) values ($1,$2,$3,null,$4,$5,$6,null,'',$7)",
     [id, workspaceId, bandId, file.name || "cover", file.type, file.size, blobUrl]
