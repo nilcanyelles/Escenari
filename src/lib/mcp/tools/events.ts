@@ -515,8 +515,8 @@ function register(server: McpServer): void {
 
   server.registerTool("delete_event", {
     title: "Delete an event",
-    description: "Delete one event (gig, rehearsal, meeting) for good, with its attendance and route sheet; a gig's invoice is " +
-      "deleted too. To keep a record of a gig that fell through, set its status to cancel·lat with update_event instead. Needs the " +
+    description: "Delete one event (gig, rehearsal, meeting) for good, with its attendance, route sheet and trips (a trip between " +
+      "two events is kept for the other one); a gig's invoice is deleted too. To keep a record of a gig that fell through, set its status to cancel·lat with update_event instead. Needs the " +
       "manager or the \"Editar esdeveniments\" permission.",
     inputSchema: deleteArgs,
     annotations: WRITE_DELETE,
@@ -527,12 +527,14 @@ function register(server: McpServer): void {
       const { event: e, group: g } = await eventFor(profile, a.event_id);
       const errors: string[] = [];
       if (!can.editEvents(g)) errors.push(`Deleting events in ${g.name} needs the manager or the "Editar esdeveniments" permission.`);
-      const [{ rows: inv }, { rows: tx }] = await Promise.all([
+      const [{ rows: inv }, { rows: tx }, { rows: tr }] = await Promise.all([
         db().query("select count(*)::int as n from invoices where concert_id=$1", [e.id]),
         db().query("select count(*)::int as n from transactions where concert_id=$1", [e.id]),
+        db().query("select count(*)::int as n from trips where (to_concert_id=$1 or from_concert_id=$1) and coalesce(nullif(from_concert_id, $1), nullif(to_concert_id, $1)) is null", [e.id]),
       ]);
       const warnings = ["Deleting cannot be undone."];
       if (inv[0]?.n) warnings.push("Its invoice will be deleted too.");
+      if (tr[0]?.n) warnings.push(`Its ${tr[0].n} trip${tr[0].n === 1 ? "" : "s"} will be deleted too.`);
       if (tx[0]?.n) warnings.push(`Its ${tx[0].n} expense/income line${tx[0].n === 1 ? "" : "s"} will stay in the books without an event.`);
       if (e.kind === "bolo" && e.status !== "cancel·lat") warnings.push("If the gig fell through, setting its status to cancel·lat keeps a record instead.");
       return { preview: { event: eventLine(e, g) }, payload: { e, g }, errors, warnings };

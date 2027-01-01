@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { actAs, freshDb, load } from "./support/app.mjs";
 
-const { calledPeople, callupCount, callupSize, isChosen, confirmedPeople, excludedAfterFormation, excludedNames, leftOut, mostDone, noOneLeft, playsAt, seatPerson } = await load("lib/callup.ts");
+const { calledPeople, callupCount, callupSize, stageMove, isChosen, confirmedPeople, excludedAfterFormation, excludedNames, leftOut, mostDone, noOneLeft, playsAt, seatPerson } = await load("lib/callup.ts");
 // Dos cantants, dos baixistes, un que toca bateria i teclat, i dos que no toquen res de la formació.
 const plays = { Ana: ["Veu"], Biel: ["veu", "Tuba"], Carla: ["Baix"], "Dídac": ["Baix"], Elna: ["Bateria", "Teclat"], Ferran: ["Guitarra"], Gina: ["Trompeta"], Hug: [] };
 const names = Object.keys(plays);
@@ -310,6 +310,37 @@ test("qui té plaça sense ser del grup també hi surt, i el dia no disponible n
   assert.equal(music[0].name + music[0].guest, "Suplent InventatSuplent");
   assert.match(music.find((p) => p.name === "Biel").warn, /viatge/);
   assert.equal(listed().music.find((p) => p.name === "Biel").warn, undefined);
+});
+test("el suplent de qui no pot venir surt just a sota seu, a la crew i als músics", () => {
+  const crew = [{ name: "Tec", role: "So" }, { name: "Llum", role: "Llums" }], rows = (over, side = "crew") => listed({ crew, attendance: { Tec: "no", Llum: "no", Carla: "no" }, ...over })[side].map((p) => [p.name, p.guest || "", p.said, p.cover || ""].join("|"));
+  const over = { substitutes: { Tec: "Pau Inventat" } };
+  assert.deepEqual(rows(over), ["Tec||no|", "Pau Inventat|Suplent de Tec|wait|", "Llum||no|"]);
+  assert.equal(rows({ ...over, confirmed: { Tec: true } })[1], "Pau Inventat|Suplent de Tec|yes|");
+  const pau = listed({ crew, attendance: { Tec: "no" }, ...over }).crew[1];
+  assert.deepEqual([pau.does, pau.covers, pau.chosen], [[{ name: "So", now: true }], "Tec", true]);
+  assert.equal(rows({ substitutes: { Carla: "Mar Inventada" } }, "music").slice(0, 3).join(" "), "Ana||wait| Carla||no| Mar Inventada|Suplent de Carla|wait|");
+  // El mateix per a dos, un sol cop; algú que ja surt a la llista, sense repetir-lo.
+  const both = listed({ crew, attendance: { Tec: "no", Llum: "no" }, substitutes: { Tec: "Pau Inventat", Llum: "pau inventat" } }).crew;
+  assert.deepEqual([both.length, both[1].guest, both[1].does.length], [3, "Suplent de Tec, Llum", 2]);
+  assert.deepEqual(rows({ attendance: { Tec: "no" }, substitutes: { Tec: "Llum" } }), ["Tec||no|Hi va Llum, per confirmar", "Llum||wait|"]);
+  // Si qui no podia ara diu que sí, el suplent ja no hi és.
+  assert.equal(rows({ ...over, attendance: { Tec: "yes" } }).length, 2);
+});
+test("en tocar una plaça, tota la formació queda a dalt i la gent a sota", () => {
+  // Un mòbil: 106 px de capçalera; l'escenari fa 370 i la primera fila d'instruments en comença 120 més avall.
+  const at = { stage: 450, first: 570, last: 760, list: 900, people: 1190, top: 106, bottom: 720 };
+  const by = stageMove(at);
+  assert.equal(at.first - by, 106 + 12, "fins on es pot sense tapar cap instrument");
+  // Amb una pantalla prou alta, tot l'escenari sencer; i si ja es veu tot, no es mou.
+  assert.equal(at.stage - stageMove({ ...at, bottom: 1000 }), 116);
+  assert.equal(stageMove({ ...at, last: 690, people: 700 }), 0);
+  // Si la formació ha quedat amagada a dalt, torna a baixar-hi.
+  assert.ok(stageMove({ ...at, stage: 0, first: 60, last: 250, list: 400, people: 600 }) < 0);
+  // Un mòbil de costat, on no cap tot: la línia de la plaça triada i, a sota, la gent.
+  assert.equal(at.list - stageMove({ ...at, bottom: 375 }), 106 + 62);
+  // A l'ordinador la llista és al costat: tampoc no s'amaga.
+  assert.equal(stageMove({ ...at, stage: 250, first: 370, last: 560, list: 130, people: 800 }), 24);
+  assert.equal(stageMove({ ...at, stage: 250, first: 370, last: 735, list: 200, people: 400 }), 94, "i si la formació surt tallada per baix, s'hi baixa");
 });
 test("la plaça triada diu qui hi ha ara, o res si ja no existeix", () => {
   assert.equal(callupPick(slots, { s1: "Carla" }, "s1").person, "Carla");

@@ -3,15 +3,17 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { Band, Formation, FormationSlot } from "@/lib/types";
+import { formatDateShort } from "@/lib/format";
 import { instrumentsFor } from "@/lib/tags";
 import { instrumentIconKey } from "@/lib/instruments";
-import { arc, freeSize, guessRows, layRows, MAX_ROWS, moveTo, nearestRow, placeLabels, rowsOf, slotLabel, slotsFromRows, snapRows, SMALL_STAGE, START_BEND, type StageBox, type StageItem, type StageRow } from "@/lib/formation-layout";
+import { arc, freeSize, guessRows, layFormation, layRows, MAX_ROWS, moveTo, nearestRow, placeLabels, rowsOf, slotLabel, slotsFromRows, snapRows, SMALL_STAGE, START_BEND, type StageBox, type StageItem, type StageRow } from "@/lib/formation-layout";
 import { InstrumentIcon, InstrumentsSheet } from "@/components/InstrumentPicker";
 import { saveFormationAction, deleteFormationAction } from "@/app/(app)/grup/formation-actions";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { useDraftQuestion } from "@/lib/leave-question";
 import SaveButton from "@/components/SaveButton";
 import SaveChangesDialog from "@/components/SaveChangesDialog";
+import FormationSaveWhere from "@/components/FormationSaveWhere";
 import { gigOf, type FormationDraft } from "@/lib/formations";
 import Icon, { type IconName } from "@/components/Icon";
 
@@ -69,7 +71,7 @@ function Round({ icon, label, onClick, look = "", ...rest }: { icon: IconName; l
 // pot girar per veure'l més gran; no cal que el telèfon tingui el gir activat.
 // Des d'un bolo (onSave) es pot canviar però no eliminar, perquè la fan servir tots; i en
 // desar-la es pregunta si es canvia sencera o només per a aquell bolo («only»). «onSave» torna l'id amb què s'ha desat.
-export default function FormationEditor({ band, formation, onSave, onClose: shut }: { band: Band; formation: Formation | null; onSave?: (f: FormationDraft, only: boolean) => Promise<string>; onClose: () => void }) {
+export default function FormationEditor({ band, formation, date = "", onSave, onClose: shut }: { band: Band; formation: Formation | null; date?: string; onSave?: (f: FormationDraft, only: boolean) => Promise<string>; onClose: () => void }) {
   const router = useRouter();
   const [id, setId] = useState(formation?.id || ""); // un cop desada, la mateixa: desar-la més cops no n'ha de crear cap altra
   const [name, setName] = useState(formation?.name || "");
@@ -330,9 +332,8 @@ export default function FormationEditor({ band, formation, onSave, onClose: shut
         </div>
       </div>
       {asking === "leave" && <SaveChangesDialog busy={saving} onSave={() => void save(own || !!pick)} onDiscard={onClose} onStay={() => setAsking("")} />}
-      {asking === "whole" && <SaveChangesDialog busy={saving} onSave={() => void save(false)} onDiscard={onClose} onStay={() => setAsking("")}
-        yes={formation ? { text: "Canvia la formació sencera", sub: "A tots els bolos que la fan servir" } : { text: "Desa-la per al grup", sub: "La podreu triar a qualsevol bolo" }}
-        also={{ text: "Només per a aquest bolo", sub: formation ? "La del grup es queda com estava" : "No sortirà a la llista del grup", onClick: () => void save(true) }} />}
+      {asking === "whole" && <SaveChangesDialog busy={saving} onDiscard={onClose} onStay={() => setAsking("")} where={{ ask: formation ? "On la vols canviar?" : "On la vols fer servir?", choose:
+        <FormationSaveWhere now={items.map((i) => at(i.id))} was={formation && Object.values(layFormation(formation.slots, box).at)} day={date && formatDateShort(date)} busy={saving} onSave={(only) => void save(only)} /> }} />}
       {asking === "delete" && <ConfirmDialog title={`Vols eliminar «${name.trim() || "Formació"}»?`} message="Els bolos que la fan servir es quedaran sense formació." confirmLabel="Elimina" busy={saving} onConfirm={remove} onCancel={() => setAsking("")} />}
     </div>
   );

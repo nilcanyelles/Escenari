@@ -1111,13 +1111,30 @@ body:has(.event-preview) { overflow: hidden; }
 /* «Vols desar els canvis?»: la finestra fa just el que ocupen les lletres i els botons. */
 .modal.cf-confirm-modal:has(> .cf-confirm-save) { flex: none; width: fit-content !important; min-width: 0; max-width: calc(100vw - 20px) !important; padding: 14px !important; }
 .modal .cf-confirm-title:has(+ .cf-confirm-save) { margin-bottom: 12px; }
-.cf-confirm-save:not(.choice) { flex-wrap: nowrap; gap: 8px; }
-.cf-confirm-save:not(.choice) > button { width: auto; flex: none; white-space: nowrap; }
+.cf-confirm-save { flex-wrap: nowrap; gap: 8px; }
+.cf-confirm-save > button { width: auto; flex: none; white-space: nowrap; }
 .cf-confirm-save .btn-save { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
-/* Quan hi ha més d'una manera de desar-ho: una a sota de l'altra, amb què vol dir cadascuna. */
-.cf-confirm-save.choice { flex-direction: column; align-items: stretch; gap: 8px; }
-.cf-confirm-save.choice > button { width: 100%; min-height: 48px; justify-content: center; text-align: center; }
-.cf-confirm-save.choice b { display: block; font-weight: 600; } .cf-confirm-save.choice small { display: block; margin-top: 1px; font-size: 12px; font-weight: 400; opacity: 0.78; }
+/* On es desa una formació canviada des d'un bolo (components/FormationSaveWhere): dos dibuixos, tots els fulls encesos o només el d'aquell dia. */
+.modal.cf-confirm-modal:has(> .fw) { width: 360px !important; max-width: calc(100vw - 20px) !important; padding: 16px 14px 12px !important; }
+.fw { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0 10px; }
+.fw-tile { display: grid; justify-items: center; align-content: start; gap: 8px; min-width: 0; padding: 12px 6px 13px; border: 1.5px solid transparent; border-radius: 20px; background: color-mix(in oklab, var(--accent) 9%, transparent); color: var(--text); font: inherit; cursor: pointer; transition: background var(--t-small), border-color var(--t-small), scale var(--t-small); }
+.fw-tile:active { scale: 0.97; } .fw-tile:disabled { cursor: default; opacity: 0.6; }
+.fw-tile:focus-visible, .fw-out:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fw-tile svg:not(.ico) { width: 100%; max-width: 150px; height: auto; overflow: visible; }
+.fw-tile b { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 650; line-height: 1.25; }
+.fw-page { transform-origin: 66px 84px; } .fw-page.left { transform: translate(-22px, 3px) rotate(-9deg); } .fw-page.right { transform: translate(22px, 3px) rotate(9deg); }
+.fw-page:not(.front) { animation: fw-open 0.38s cubic-bezier(.2,.8,.2,1) backwards; } @keyframes fw-open { from { transform: none; } }
+.fw-page .paper { fill: color-mix(in oklab, var(--text) 7%, var(--bg-modal)); stroke: color-mix(in oklab, var(--text) 20%, var(--bg-modal)); stroke-width: 1.5; }
+.fw-page .top { fill: color-mix(in oklab, var(--text) 20%, var(--bg-modal)); } .fw-page .ring { fill: var(--bg-modal); } .fw-page .dot { fill: color-mix(in oklab, var(--text) 30%, var(--bg-modal)); }
+.fw-page.on .paper { fill: color-mix(in oklab, var(--accent) 24%, var(--bg-modal)); stroke: var(--accent); } .fw-page.on .top { fill: var(--accent); } .fw-page.on .dot { fill: var(--accent-text); }
+.fw-page text { fill: var(--bg-deep); font: 700 9.5px 'Inter', sans-serif; }
+.fw-out { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: none; color: var(--text-muted); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+@media (hover: hover) { .fw-tile:hover:not(:disabled) { background: color-mix(in oklab, var(--accent) 16%, transparent); border-color: color-mix(in oklab, var(--accent) 45%, transparent); } .fw-out:hover { color: var(--text); background: color-mix(in oklab, var(--text) 7%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .fw-page { animation: none !important; } .fw-tile { transition: none; } }
+/* Eliminar un esdeveniment: quin és i els dos botons. */
+.de { font-size: 13.5px; line-height: 1.45; color: var(--text-dim); } .de strong { display: block; margin: 10px 0 6px; color: var(--text); font-size: 15.5px; line-height: 1.3; text-wrap: balance; overflow-wrap: anywhere; }
+.cf-confirm-message:has(> .de) + .cf-confirm-actions { gap: 8px; } .cf-confirm-message:has(> .de) + .cf-confirm-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 6px 14px; border-radius: 999px; }
+.cf-confirm-message:has(> .de) + .cf-confirm-actions .btn-danger-outline { flex: 1; min-width: 0; border-color: transparent; background: color-mix(in oklab, var(--red) 15%, transparent); } .cf-confirm-message:has(> .de) + .cf-confirm-actions .ico { flex: none; }
 .modal.narrow { width: 400px; }
 .modal.edit-profile-modal { width: 640px; max-width: 95vw; }
 .modal.join-claim-modal { width: 720px; max-width: 95vw; max-height: 92vh; }
@@ -5480,6 +5497,8 @@ button.ev-switch-item { border: 0; background: none; font-family: inherit; curso
 .qe-face i { position: absolute; right: -4px; bottom: -2px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--k); color: var(--bg); box-shadow: 0 0 0 2.5px var(--bg-card); }
 .qe-face i svg { stroke-width: 3.4; }
 .qe-people [aria-pressed="true"] { color: var(--text); } .qe-people [aria-pressed="true"] .gs-face { opacity: 1; filter: none; }
+.qe-contact { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.qe-later { display: flex; align-items: center; gap: 10px; margin: 0; padding: 11px 14px; border-radius: 16px; background: color-mix(in oklab, var(--k) 9%, transparent); color: var(--text-dim); font-size: 13.5px; line-height: 1.35; } .qe-later .ico { flex: none; color: var(--k); }
 .qe-foot { position: sticky; bottom: 0; z-index: 3; }
 .qe-foot .es-btn { min-height: 50px; border-radius: 999px; background: var(--k); color: var(--bg); font-size: 15px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.3); }
 .qe-kinds.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -8781,6 +8800,9 @@ html:has(.gr-photo) { overflow-anchor: none; }
 .gr-ev > .gr-ev-ask { --ask: color-mix(in oklab, oklch(0.8 0.15 80) 20%, var(--bg)); position: absolute; z-index: 2; top: -0.5px; right: 24px; translate: 0 -50%; min-height: 30px; padding: 0 12px; background: var(--ask); font-size: 13.5px; }
 .gr-ev > .gr-ev-ask::after { inset: -7px -4px; }
 .gr-ev.asks { margin-top: 8px; }
+/* A l'ordinador, al costat del recompte. */
+.gr-ev-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; } .gr-ev-line > .gr-ev-ask { display: none; }
+@media (min-width: 641px) { .gr-ev.asks { margin-top: 0; } .gr-ev > .gr-ev-ask { display: none; } .gr-ev-line > .gr-ev-ask { display: inline-flex; } }
 @media (hover: hover) { .gr-ev-ask:hover { background: oklch(0.8 0.15 80 / 0.26); } .gr-ev > .gr-ev-ask:hover { background: color-mix(in oklab, oklch(0.8 0.15 80) 32%, var(--bg)); } }
 .gr-ev-ask:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .gr-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
@@ -8876,7 +8898,7 @@ a.gr-card:hover { color: var(--text); }
   .gr-ev-title { gap: 10px; margin: 0; } .gr-ev-title .gr-ic { width: 36px; height: 36px; border-radius: 12px; } .gr-ev-title svg { width: 18px; height: 18px; }
   .gr-ev h2 { font-size: 15.5px; line-height: 1.2; letter-spacing: 0; } /* com les fitxes de sota */
   .gr-ev:not(.gr-ev-live) { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 10px 12px; padding: 12px; }
-  .gr-ev-main { display: contents; }
+  .gr-ev-main, .gr-ev-line { display: contents; }
   .gr-ev h2 { width: min-content; }
   .gr-ev-row { display: none; }
   .gr-ev.asks:not(.gr-ev-live) { padding-top: 21px; }
@@ -9519,8 +9541,9 @@ button.pm-who { width: 100%; padding: 8px 10px; border: 0; border-radius: inheri
 }
 /* El mòbil de costat. */
 @container fm (min-width: 540px) and (max-height: 520px) {
-  .fm-in { padding: 8px 14px 10px max(14px, env(safe-area-inset-left)); gap: 8px 12px; grid-template: "top top" auto "stage tools" auto "stage pal" minmax(0, 1fr) / minmax(0, 1fr) 226px; }
+  .fm-in { padding: 8px 14px 10px max(14px, env(safe-area-inset-left)); gap: 8px 12px; grid-template: "top tools" auto "stage tools" auto "stage pal" minmax(0, 1fr) / minmax(0, 1fr) 226px; } /* la capçalera, només sobre l'escenari: les files i els instruments arrenquen de dalt de tot */
   .fm-top { flex-wrap: nowrap; gap: 8px; }
+  .fm-name { flex: 1 1 0; }
   .fm-bar { order: 0; flex: none; gap: 8px; }
   .fm-count { display: none; }
   .fm-rows { flex-wrap: wrap; margin: 0; padding: 0; gap: 5px; }
@@ -9534,6 +9557,9 @@ button.pm-who { width: 100%; padding: 8px 10px; border: 0; border-radius: inheri
   .fm-pal { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .fm-add { padding-inline: 1px; font-size: 11.5px; letter-spacing: -0.01em; }
 }
+/* De costat en un mòbil, «Files» i «Lliure» són només la icona: el nom hi cap sencer. */
+@container fm (min-width: 540px) and (max-width: 900px) and (max-height: 520px) { .fm-top .fm-seg button { gap: 0; width: 44px; padding: 0; justify-content: center; font-size: 0; } }
+@container fm (min-width: 540px) and (max-width: 740px) and (max-height: 520px) { .fm-top { gap: 6px; } .fm-name { padding: 0 4px; font-size: 15px; } }
 @media (max-width: 700px), (max-height: 520px) {
   .fm-overlay { padding: 0; }
   .fm-ed { max-width: none; border: 0; border-radius: 0; }
@@ -9878,8 +9904,7 @@ button.pm-who { width: 100%; padding: 8px 10px; border: 0; border-radius: inheri
 :root { --es-clock: oklch(0.83 0.15 85); --es-on-clock: oklch(0.24 0.05 80); }
 .concert-detail .cd-fbox.cl-box, .es-box.cl-box { padding: 10px; }
 .es-box.cl-box > h2 { padding: 4px 6px 0; }
-/* En baixar-hi, la línia de la plaça triada queda a la vista. */
-.cl { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; scroll-margin-top: 280px; }
+.cl { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
 .cl-none { margin: 0; padding: 4px 8px 6px; font-size: 13.5px; color: var(--text-muted); }
 .cl-row { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 5px 8px; border-radius: 15px; transition: background 0.4s, opacity var(--t-screen); }
 .cl-row.set:is(.yes, .wait) { background: var(--es-ok-row); }
@@ -10007,6 +10032,10 @@ button.cl-who { cursor: pointer; -webkit-tap-highlight-color: transparent; } but
   .es-narrow { max-width: 620px; margin: 0 auto; width: 100%; }
 }
 @media (max-width: 899px) {
+  /* «Publicat» o «Ocult»: al mòbil, només l'ull; el text queda per a qui fa servir un lector de pantalla. */
+  .es .es-pills button.es-shown { justify-content: center; width: 35px; padding: 0; } .es-shown svg { width: 17px; height: 17px; } .es-shown::after { inset: -8px -4px; }
+  .es-pills { gap: 6px 5px; } .es-pills .es-pill { padding-inline: 9px; } /* que hi càpiguen en una sola fila */
+  .es-shown span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .es-cols, .es-cols > .es-stack { display: contents; }
   .es-o1 { order: 1; } .es-o2 { order: 2; } .es-o3 { order: 3; } .es-o4 { order: 4; } .es-o5 { order: 5; }
   .es-masonry { display: grid; gap: 14px; }

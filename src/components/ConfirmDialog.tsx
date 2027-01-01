@@ -9,7 +9,7 @@ import { createPortal } from "react-dom";
 export default function ConfirmDialog({ title, message, confirmLabel = "Elimina", cancelLabel = "Cancel·la", danger = true, busy = false, blocked = false, also, onConfirm, onCancel }: {
   title?: string;
   message: React.ReactNode;
-  confirmLabel?: string;
+  confirmLabel?: React.ReactNode;
   cancelLabel?: string;
   danger?: boolean;
   busy?: boolean;

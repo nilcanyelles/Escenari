@@ -546,6 +546,7 @@ const CONCERTS: HelpTask[] = [
       { text: "L'import, sense IVA, ja hi surt (el dels valors per defecte del grup). Canvia'l si cal.", help: "bolo-import" },
       { text: "Tria el moment del dia. L'hora exacta es posa després, als «Horaris» del full de ruta.", help: "bolo-hora" },
       { text: "A «On», enganxa l'enllaç de Google Maps del recinte o escriu-ne el nom i tria'l de la llista.", help: "bolo-recinte" },
+      { text: "A «Contacte principal», posa-hi amb qui parles. Si ja el tens a Contactes, comença a escriure'n el nom i tria'l.", help: "esdeveniment-contacte" },
       { text: "Prem «Crea el bolo».", help: "esdeveniment-crea" },
     ],
   },
@@ -606,7 +607,7 @@ const CONCERTS: HelpTask[] = [
     route: "/concerts",
     summary: "Un bolo ocult només el veu qui pot editar els esdeveniments del grup: els gestors, els admins i qui en té el permís. Per a la resta és com si no hi fos.",
     steps: [
-      { text: "Obre el bolo i, a dalt, toca «Publicat» per amagar-lo, o «Ocult» per tornar-lo a publicar.", help: "esdeveniment-publicat" },
+      { text: "Obre el bolo i, a dalt, toca «Publicat» (al mòbil, només l'ull) per amagar-lo. Si hi diu «Ocult», o l'ull és ratllat, toca'l per tornar-lo a publicar.", help: "esdeveniment-publicat" },
     ],
   },
   {
@@ -660,13 +661,13 @@ const CONCERTS: HelpTask[] = [
     section: "concerts",
     who: "manager",
     route: "/concerts",
-    summary: "Tocant dos cops la formació en canvies les places sense sortir del bolo. En desar, tries si es canvia la formació sencera (a tots els bolos que la fan servir) o només per a aquest bolo. Per fer-ne una de nova, obre el desplegable de la formació i prem «Nova formació».",
+    summary: "Tocant dos cops la formació en canvies les places sense sortir del bolo. En desar, tries si canvia a tots els bolos que la fan servir o només en aquest. Per fer-ne una de nova, obre el desplegable de la formació i prem «Nova formació».",
     steps: [
       OPEN_GIG,
       { text: "Prem la pestanya «Convocatòria», la de la gent.", help: "esdeveniment-convocatoria" },
       { text: "Toca dos cops la formació, fora de les persones.", help: "bolo-formacio-edita" },
       { text: "Afegeix, mou o treu instruments i prem «Desa».", help: "formacio-desa" },
-      { text: "Tria «Canvia la formació sencera» o «Només per a aquest bolo».", help: "desar-si" },
+      { text: "Tria «Tots els bolos» o «Només aquest».", help: "desar-si" },
     ],
   },
   {
@@ -720,7 +721,7 @@ const CONCERTS: HelpTask[] = [
     section: "concerts",
     who: "manager",
     route: "/concerts",
-    summary: "Eliminar un esdeveniment l'esborra amb la seva convocatòria i el seu full de ruta. Si només s'ha anul·lat, millor posa'l «cancel·lat»: així queda a l'historial.",
+    summary: "Eliminar un esdeveniment l'esborra amb la seva convocatòria, el seu full de ruta i els seus viatges. Si només s'ha anul·lat, millor posa'l «cancel·lat»: així queda a l'historial.",
     steps: [
       ...EDIT_GIG,
       { text: "A la pestanya «Informació», a baix de tot, prem «Eliminar bolo».", help: "bolo-eliminar" },
@@ -982,7 +983,7 @@ const CONTACTES: HelpTask[] = [
   {
     id: "contacte-nou",
     title: "Afegir un contacte (promotor, ajuntament, sala)",
-    words: ["contacte", "contacto", "promotor", "ajuntament", "sala", "client", "telefon", "agenda de contactes", "contact"],
+    words: ["contacte", "nou contacte", "contacto", "promotor", "ajuntament", "sala", "client", "telefon", "agenda de contactes", "contact"],
     section: "contactes",
     who: "manager",
     route: "/agencia?tab=contactes",

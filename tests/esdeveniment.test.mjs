@@ -13,7 +13,7 @@ const { default: ArtistForm } = await load("app/(artist)/artista/concerts/[id]/A
 const { CONCERT_TABS, EVENT_TAB, FORM_PARTS, canEditPart, cancelEventPreview, formPlace, formTabs, getEventPreview, showEventPreview, takeCancelledEvent } = await load("lib/event-preview.ts");
 const { forgetLeft, landingOf, leaveEvent, leftFrom, noteEdit, noteFormTab } = await load("lib/event-return.ts");
 const { applyCallup } = await load("lib/callup.ts");
-const { addHospitalityAction, changeCallupAction, deleteConcertAction, saveConcertAction, saveNotesAction, saveRouteSheetAction } = await load("app/(app)/concerts/actions.ts");
+const { addHospitalityAction, changeCallupAction, contactsForNewGigAction, deleteConcertAction, saveConcertAction, saveNotesAction, saveRouteSheetAction } = await load("app/(app)/concerts/actions.ts");
 const { saveFormationAction, saveGigFormationAction } = await load("app/(app)/grup/formation-actions.ts");
 const { formationsFor, gigOf } = await load("lib/formations.ts");
 
@@ -270,6 +270,22 @@ test("des d'un bolo, una formació es canvia sencera o només per a aquell bolo,
   await assert.rejects(() => saveFormationAction({ ...more, bandId: "g", gig: "no-hi-es" }));
   await deleteConcertAction("b");
   assert.deepEqual((await list()).map((f) => gigOf(f.id)).filter(Boolean), []);
+});
+
+test("un bolo nou es crea amb el seu contacte principal, i els desats només els rep qui en pot crear", async () => {
+  await db.query("delete from contacts");
+  await db.query("insert into contacts (id, name, kinds, phone, iban, notes, workspace_id) values ('k', 'Marta Inventada', '[]', '600000001', 'ES00', 'Privat', 'ws'), ('k2', 'Un Altre', '[]', '600000002', '', '', 'ws2')");
+  for (const who of ["res", "edita", "diners", "fora", "gestor2"]) { actAs(who); await assert.rejects(() => contactsForNewGigAction("g"), who); }
+  for (const who of ["admin", "gestor"]) {
+    actAs(who);
+    const list = await contactsForNewGigAction("g");
+    assert.deepEqual(list.map((c) => [c.name, c.phone, c.iban, c.notes]), [["Marta Inventada", "600000001", "", ""]], who);
+  }
+  const contact = { name: "Joan Inventat", phone: "600000003", email: "joan@prova.test", company: "Ajuntament inventat" };
+  const made = await saveConcertAction({ id: null, bandId: "g", bandName: "Grup de prova", date: "2031-07-01", time: "", venue: "", city: "", festaEntitat: "Festa inventada", amount: 500, status: "pendent", skipDefaults: true, contact });
+  assert.deepEqual((await row(made.id)).contact, contact);
+  assert.equal((await getting("gestor", made.id)).concert.contact.name, "Joan Inventat");
+  assert.equal((await db.query("select count(*)::int as n from contacts where name='Joan Inventat' and workspace_id='ws'")).rows[0].n, 1);
 });
 
 test("un restaurant o l'allotjament s'afegeixen des de la pantalla, sobre el que hi ha desat", async () => {
