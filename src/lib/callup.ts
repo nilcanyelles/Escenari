@@ -34,6 +34,20 @@ export function playsAt(m: Person, slots: Slots, assignments: Assignments, marks
   return here.length ? here : all;
 }
 
+// El que se sap del cert que algú farà en un bolo, per ensenyar-ho amb el nom. Amb una
+// formació, les seves places (i, si no en té cap, res); sense, el que s'hi ha marcat o, si
+// només sap fer una cosa, aquella. El crew no va per places.
+export function doesThere(m: Person, crew: boolean, slots: Slots, assignments: Assignments, marks: Marks): string[] {
+  if (!crew && slots?.length) return [...new Set(slotPeople(slots, assignments).filter((s) => same(s.name, m.name)).map((s) => s.instrument))];
+  const all = crew ? splitInstruments(m.role) : instrumentsFor(m), marked = markedOf(m.name, all, marks);
+  return marked.length || all.length !== 1 ? marked : all;
+}
+// Si un músic convocat ja ha estat triat per anar-hi. Amb una formació, si hi té plaça o se
+// l'ha convocat a mà encara que no en tingui; els altres encara podrien ocupar-ne una.
+export function isChosen(name: string, excluded: Excluded | null | undefined, slots: Slots, assignments: Assignments): boolean {
+  return !slots?.length || slotPeople(slots, assignments).some((s) => same(s.name, name)) || (excluded || {})[name] === false;
+}
+
 // Qui ocupa cada plaça (només les plenes, i només places que encara existeixen).
 export function slotPeople(slots: Slots, assignments: Assignments): { name: string; instrument: string }[] {
   return (slots || []).map((s) => ({ name: ((assignments || {})[s.id] || "").trim(), instrument: s.instrument })).filter((s) => s.name);
@@ -137,8 +151,7 @@ export function callupSize(team: Team, excluded: Excluded | null | undefined, sl
   const outsiders = new Set(inSlots.filter((s) => !roster.some((p) => same(p.name, s.name))).map((s) => normalize(s.name))).size;
   const crew = roster.slice(members.length).filter((p) => !out[p.name]).length;
   const places = (slots || []).length;
-  const placed = (p: Person) => inSlots.some((s) => same(s.name, p.name));
-  const called = members.filter((p) => !out[p.name] && (!places || placed(p) || (excluded || {})[p.name] === false)).length;
+  const called = members.filter((p) => !out[p.name] && isChosen(p.name, excluded, slots, assignments)).length;
   const music = called + outsiders + (places - inSlots.length);
   return { music, crew, total: music + crew };
 }

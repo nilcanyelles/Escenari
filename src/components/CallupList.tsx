@@ -5,7 +5,8 @@ import type { StageGrab } from "@/components/FormationCallup";
 import Icon from "@/components/Icon";
 import VerifiedTick from "@/components/VerifiedTick";
 import { CrewRoleSvg, crewRoleIconKey } from "@/lib/crewRoles";
-import { markedOf, slotPeople } from "@/lib/callup";
+import { useShorterNames } from "@/components/useShorterNames";
+import { doesThere, isChosen, slotPeople } from "@/lib/callup";
 import { unavailText } from "@/lib/format";
 import { slotLabel } from "@/lib/formation-layout";
 import { instrumentIconFor, instrumentsFor, personPhotoDataUri, splitInstruments } from "@/lib/tags";
@@ -21,7 +22,8 @@ export type CallupSide = "music" | "crew";
 export type CallupSaid = "yes" | "wait" | "no" | "out"; // out: no convocat
 export type CallupPerson = {
   name: string; said: CallupSaid;
-  does: { name: string; now: boolean }[]; crew?: boolean; // tot el que toca (o fa); now: el que hi fa aquell dia
+  chosen: boolean; // ja s'ha triat que hi vagi: té plaça a la formació, o se l'ha convocat a mà
+  does: { name: string; now: boolean }[]; crew?: boolean; // tot el que toca (o fa), primer el que hi fa aquell dia (now)
   photo?: string | null; linked?: string; me?: boolean; // linked: què diu la marca de qui té usuari
   cover?: string; warn?: string; // qui el cobreix, o si se'n busca suplent; si no està disponible aquell dia
   guest?: string; // no és del grup: què hi fa
@@ -34,18 +36,19 @@ const same = (a: string, b: string) => normalize(a) === normalize(b);
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** La gent d'un esdeveniment, per pestanyes: primer els convocats, per l'ordre de les places que tenen, i al final els que no ho estan. */
-export function callupPeople({ members, crew, slots, assignments, attendance, roles, isOut, substitutes, confirmed, requests = [], unavail = {}, photos, account, me }: {
-  members: Person[]; crew: Person[]; slots: FormationSlot[] | null | undefined; assignments: Record<string, string>;
+export function callupPeople({ members, crew, slots, assignments, excluded, attendance, roles, isOut, substitutes, confirmed, requests = [], unavail = {}, photos, account, me }: {
+  members: Person[]; crew: Person[]; slots: FormationSlot[] | null | undefined; assignments: Record<string, string>; excluded: Record<string, boolean>;
   attendance: Record<string, string>; roles: Concert["personRoles"]; isOut: (name: string) => boolean; substitutes: Record<string, string>; confirmed: Record<string, boolean>;
   requests?: { memberName: string; status: string; applications: unknown[] }[]; unavail?: Record<string, string>; // només per a qui ho pot veure
   photos: Record<string, string>; account: (name: string) => string | undefined; me?: string; // account: què diu la marca de qui té usuari
 }): Record<CallupSide, CallupPerson[]> {
   const placed = slotPeople(slots, assignments), has = (name: string) => placed.filter((p) => same(p.name, name)).map((p) => p.instrument);
   const entry = (m: Person, crew: boolean): CallupPerson => {
-    const name = m.name, all = crew ? splitInstruments(m.role) : instrumentsFor(m), marked = markedOf(name, all, roles), now = crew ? (marked.length ? marked : all) : slots?.length ? has(name) : marked;
-    const out = isOut(name), said = attendance[name], away = !out && said === "no", sub = away ? substitutes[name] : "", asked = away ? requests.find((r) => r.memberName === name && r.status === "oberta") : undefined, n = asked?.applications.length || 0;
+    const name = m.name, out = isOut(name), all = crew ? splitInstruments(m.role) : instrumentsFor(m), now = out ? [] : doesThere(m, crew, slots, assignments, roles);
+    const said = attendance[name], away = !out && said === "no", sub = away ? substitutes[name] : "", asked = away ? requests.find((r) => r.memberName === name && r.status === "oberta") : undefined, n = asked?.applications.length || 0;
     return {
-      name, crew, said: out ? "out" : said === "yes" || said === "no" ? said : "wait", does: all.map((x) => ({ name: x, now: !out && now.some((y) => same(x, y)) })),
+      name, crew, said: out ? "out" : said === "yes" || said === "no" ? said : "wait", chosen: !out && (crew || isChosen(name, excluded, slots, assignments)),
+      does: [...now.map((x) => ({ name: x, now: true })), ...all.filter((x) => !now.some((y) => same(x, y))).map((x) => ({ name: x, now: false }))],
       photo: photos[normalize(name)], linked: account(name), me: !!me && same(name, me),
       cover: sub ? `Hi va ${sub}${confirmed[name] ? "" : ", per confirmar"}` : asked ? (n ? `Suplent: ${n} ${n === 1 ? "candidatura" : "candidatures"}` : "Se'n busca suplent") : undefined,
       warn: !out && unavail[name] ? unavailText(unavail[name]) : undefined,
@@ -53,7 +56,7 @@ export function callupPeople({ members, crew, slots, assignments, attendance, ro
   };
   const at = (p: CallupPerson) => { const i = placed.findIndex((x) => same(x.name, p.name)); return p.said === "out" ? 2000 : i < 0 ? 999 : i; };
   // Qui té plaça sense ser del grup.
-  const guests = [...new Set(placed.map((p) => p.name).filter((name) => ![...members, ...crew].some((m) => same(m.name, name))))].map((name): CallupPerson => ({ name, said: "yes", guest: "Suplent", does: [...new Set(has(name))].map((x) => ({ name: x, now: true })) }));
+  const guests = [...new Set(placed.map((p) => p.name).filter((name) => ![...members, ...crew].some((m) => same(m.name, name))))].map((name): CallupPerson => ({ name, said: "yes", chosen: true, guest: "Suplent", does: [...new Set(has(name))].map((x) => ({ name: x, now: true })) }));
   const sort = (list: CallupPerson[]) => list.sort((a, b) => at(a) - at(b));
   return { music: sort([...members.map((m) => entry(m, false)), ...guests]), crew: sort(crew.filter((c) => !members.some((m) => same(m.name, c.name))).map((c) => entry(c, true))) };
 }
@@ -92,6 +95,19 @@ export function CallupRows({ people, pick, grab, busy = false, mayAnswer, onAnsw
   const shown = pick ? [...people].sort((a, b) => rank(a) - rank(b)) : people, order = shown.map((p) => p.name).join("|");
 
   // Quan algú canvia de lloc, hi va davant dels ulls.
+  const doing = JSON.stringify(Object.fromEntries(shown.map((p) => [p.name, p.does.filter((x) => x.now).map((x) => x.name)]))), did = useRef(doing);
+  useLayoutEffect(() => {
+    if (did.current === doing) return;
+    const before = JSON.parse(did.current) as Record<string, string[]>;
+    did.current = doing;
+    if (calm()) return;
+    // El que algú passa a fer: el nom surt a poc a poc al costat de la icona.
+    shown.forEach((p) => rows.current.get(p.name)?.querySelectorAll<HTMLElement>(".cl-does > .now").forEach((el, i) => {
+      if (!before[p.name] || before[p.name].includes(p.does[i].name)) return;
+      el.animate([{ maxWidth: "27px", overflow: "hidden" }, { maxWidth: el.offsetWidth + "px", overflow: "hidden" }], { duration: 260, easing: "ease-out" });
+      el.querySelector("span")!.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: "ease-out" });
+    }));
+  });
   useLayoutEffect(() => {
     const at = new Map([...rows.current].map(([name, el]) => [name, el.offsetTop])), old = was.current;
     was.current = { order, at };
@@ -102,8 +118,9 @@ export function CallupRows({ people, pick, grab, busy = false, mayAnswer, onAnsw
     });
   });
   // En triar una plaça, la pantalla baixa fins aquí si encara no es veu; un cop triat algú, torna on era.
-  const slot = pick?.slot;
+  const slot = pick?.slot, since = useRef(0);
   useLayoutEffect(() => {
+    since.current = performance.now();
     const el = list.current;
     if (!slot || !el || el.getBoundingClientRect().top + 130 < window.innerHeight - 80) return;
     let box: Element | null = el.parentElement;
@@ -113,6 +130,7 @@ export function CallupRows({ people, pick, grab, busy = false, mayAnswer, onAnsw
     el.scrollIntoView({ block: "start", behavior: calm() ? "instant" : "smooth" });
   }, [slot]);
   function take(name: string) {
+    if (performance.now() - since.current < 350) return; // dos tocs seguits a la plaça: el segon no ha de triar ningú
     grab?.current?.put(pick!.slot, name);
     const back = from.current;
     from.current = null;
@@ -130,7 +148,9 @@ export function CallupRows({ people, pick, grab, busy = false, mayAnswer, onAnsw
       {pick && !shown.some(fits) && <p className="cl-none" role="status">Ningú del grup el toca</p>}
       {shown.map((p) => {
         const { name, said } = p, can = fits(p), here = can && same(name, pick!.person), off = !!pick && !can, now = p.does.filter((x) => x.now);
-        const does = (now.length ? now : p.does).map((x) => x.name).join(", ");
+        // Qui va amb lector de pantalla sent el que hi fa; si encara no se sap, el que podria fer.
+        const does = now.length ? now.map((x) => x.name).join(", ") : p.does.length ? "pot fer " + p.does.map((x) => x.name).join(", ") : "";
+        const says = SAYS[said] + (!p.chosen && (said === "yes" || said === "wait") ? ", encara sense plaça" : "");
         const full = name + (p.me ? " (tu)" : ""), last = full.lastIndexOf(" ") + 1; // la marca, sempre al costat de l'última paraula
         const who = (<>
           <span className="cl-ph">
@@ -139,22 +159,20 @@ export function CallupRows({ people, pick, grab, busy = false, mayAnswer, onAnsw
           </span>
           <span className="cl-t">
             <b>{full.slice(0, last)}<span className="nw">{full.slice(last)}{p.linked && <VerifiedTick size={13} title={p.linked} />}</span></b>
-            {p.does.length > 0 && <span className="cl-does">{p.does.map((x) => (
-              <span key={x.name} className={x.now ? "now" : undefined} title={x.name}>{p.crew ? <CrewRoleSvg icon={crewRoleIconKey(x.name)} size={17} /> : <img src={instrumentIconFor(x.name)} alt="" draggable={false} />}</span>
-            ))}</span>}
+            {p.does.length > 0 && <Does list={p.does} crew={p.crew} />}
             {p.guest && <small>{p.guest}</small>}
             {said === "out" && <small>No convocat</small>}
             {p.cover && <em>{p.cover}</em>}
             {p.warn && <em>{p.warn}</em>}
           </span>
         </>);
-        const about = [name, SAYS[said], does].filter(Boolean).join(", ");
+        const about = [name, says, does].filter(Boolean).join(", ");
         return (
-          <div key={name} ref={(el) => { if (el) rows.current.set(name, el); else rows.current.delete(name); }} className={`cl-row ${said}${p.me ? " me" : ""}${off ? " off" : ""}${here ? " here" : ""}`}>
+          <div key={name} ref={(el) => { if (el) rows.current.set(name, el); else rows.current.delete(name); }} className={`cl-row ${said}${p.chosen ? " set" : ""}${p.me ? " me" : ""}${off ? " off" : ""}${here ? " here" : ""}`}>
             {onOpen && !p.guest
-              ? <button type="button" className="cl-who" data-through="" aria-haspopup={pick ? undefined : "dialog"} aria-pressed={can ? here : undefined} disabled={off} aria-label={can ? `Posa ${about}, a ${pick!.label}` : `${about}, més opcions`}
+              ? <button type="button" className="cl-who" data-through="right" aria-haspopup={pick ? undefined : "dialog"} aria-pressed={can ? here : undefined} disabled={off} aria-label={can ? `Posa ${about}, a ${pick!.label}` : `${about}, més opcions`}
                   {...(grab && !p.crew ? hand(name) : {})} onClick={() => { if (grab?.current?.dropped()) return; if (can) take(name); else onOpen(name); }}>{who}</button>
-              : <div className="cl-who">{who}<span className="sr-only">, {SAYS[said]}, {does}</span></div>}
+              : <div className="cl-who">{who}<span className="sr-only">, {says}</span></div>}
             {can ? <span className="cl-plus" aria-hidden="true"><Icon name={here ? "check" : "plus"} size={18} /></span>
               : p.guest ? null
               : said === "out" ? onBack && <button type="button" className="cl-call" disabled={off} aria-label={`Convoca ${name}`} onClick={() => onBack(name)}><Icon name="plus" size={15} />Convoca</button>
@@ -168,5 +186,18 @@ export function CallupRows({ people, pick, grab, busy = false, mayAnswer, onAnsw
         );
       })}
     </div>
+  );
+}
+
+// El que algú hi fa aquell dia, amb el nom; el que també sap fer, només amb la icona.
+function Does({ list, crew }: { list: CallupPerson["does"]; crew?: boolean }) {
+  const box = useRef<HTMLSpanElement>(null), now = list.filter((x) => x.now);
+  useShorterNames(box, ".now", now.map((x) => x.name).join("\n"));
+  return (
+    <span className="cl-does" ref={box}>{list.map((x) => {
+      const icon = crew ? <CrewRoleSvg icon={crewRoleIconKey(x.name)} size={17} /> : <img src={instrumentIconFor(x.name)} alt="" draggable={false} />;
+      return x.now ? <span key={x.name} className="now" title={x.name}>{icon}<span>{x.name}</span></span>
+        : <span key={x.name} role="img" aria-label={now.length ? `També fa ${x.name}` : x.name} title={x.name}>{icon}</span>;
+    })}</span>
   );
 }

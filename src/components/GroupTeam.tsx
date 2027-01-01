@@ -1,13 +1,13 @@
 "use client";
 
-import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Band, BackupPerson, Concert, Formation, MemberPerms } from "@/lib/types";
 import type { BackupRequest, LinkedMember } from "@/lib/group-data";
 import { formatDate } from "@/lib/format";
 import { normalize } from "@/lib/text";
-import { shorterInstrument } from "@/lib/names";
+import { useShorterNames } from "@/components/useShorterNames";
 import { waNumber } from "@/lib/phone";
 import { socialLink } from "@/lib/social-links";
 import { bandColor, instrumentIconFor, instrumentsFor, splitInstruments } from "@/lib/tags";
@@ -47,24 +47,8 @@ const errorText = (err: unknown) => String(err instanceof Error ? err.message : 
 // i, a sota, les icones de les altres. El nom només s'escurça si sencer no hi cap;
 // si n'hi ha una de sola, continua a la línia de sota.
 function Does({ list }: { list: { name: string; icon: ReactNode }[] }) {
-  const box = useRef<HTMLSpanElement>(null), names = list.map((x) => x.name).join("\n");
-  useLayoutEffect(() => {
-    const el = box.current, all = names.split("\n");
-    if (!el || all.length < 2) return;
-    const place = () => el.querySelectorAll(".gs-do").forEach((row, i) => {
-      const text = row.querySelector("span")!;
-      for (const n of [all[i], ...shorterInstrument(all[i], all)]) {
-        text.textContent = n;
-        if (row.scrollWidth <= row.clientWidth) break;
-      }
-    });
-    place();
-    let here = true, last = el.clientWidth;
-    document.fonts?.ready.then(() => { if (here) place(); });
-    const ro = new ResizeObserver(() => { if (el.clientWidth !== last) { last = el.clientWidth; place(); } });
-    ro.observe(el);
-    return () => { here = false; ro.disconnect(); };
-  }, [names]);
+  const box = useRef<HTMLSpanElement>(null);
+  useShorterNames(box, ".gs-do", list.length > 1 ? list.map((x) => x.name).join("\n") : "");
   const named = list.length > 2 ? 1 : 2;
   return (
     <span className="gs-does" ref={box} aria-hidden="true">

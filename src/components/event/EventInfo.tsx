@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Icon, { type IconName } from "@/components/Icon";
 import PlaceDot from "@/components/PlaceDot";
-import { holdable, useHoldAction, type EventCtx } from "@/components/event/EventScreen";
+import { editable, useEditAction, type EventCtx } from "@/components/event/EventScreen";
 import EventNotes, { hasNotesDraft } from "@/components/event/EventNotes";
 import { useEventSetlist } from "@/components/event/EventSetlist";
 import { clearShareLinkCodeAction, setShareLinkCodeAction } from "@/app/(app)/concerts/share-actions";
@@ -21,15 +21,15 @@ import type AddCare from "@/components/event/AddCare";
 // Informació: els horaris, els contactes, l'hospitalitat i la resta del que se sap de
 // l'esdeveniment, en aquest ordre i cada apartat només si té contingut. A qui el pot
 // omplir, els que són buits hi surten com un accés discret al formulari; quan ja hi ha
-// alguna cosa, els restaurants i l'allotjament s'afegeixen des d'aquí mateix. Mantenint premut
+// alguna cosa, els restaurants i l'allotjament s'afegeixen des d'aquí mateix. Tocant dos cops
 // un apartat s'obre el formulari just on es canvia; els detalls s'escriuen aquí.
 
 const isLink = (v: string) => /^https?:\/\/\S+$/i.test(v);
 const pad = (n: number) => String(n).padStart(2, "0");
 
-// «hold»: el que surt de holdable(), si l'apartat es pot editar mantenint-lo premut; «keyEdit», el mateix amb el teclat.
-export function Box({ icon, title, end, hold, keyEdit, className = "", children }: { icon: IconName; title: string; end?: ReactNode; hold?: object; keyEdit?: ReactNode; className?: string; children: ReactNode }) {
-  return <section className={("es-box " + className).trim()} {...hold}><h2><Icon name={icon} size={19} />{title}{end && <span className="end">{end}</span>}{keyEdit}</h2>{children}</section>;
+// «zone»: el que surt d'editable(), si l'apartat es pot editar tocant-lo dos cops; «keyEdit», el mateix amb el teclat.
+export function Box({ icon, title, end, zone, keyEdit, className = "", children }: { icon: IconName; title: string; end?: ReactNode; zone?: object; keyEdit?: ReactNode; className?: string; children: ReactNode }) {
+  return <section className={("es-box " + className).trim()} {...zone}><h2><Icon name={icon} size={19} />{title}{end && <span className="end">{end}</span>}{keyEdit}</h2>{children}</section>;
 }
 
 // L'enllaç per editar un apartat amb el teclat o un lector de pantalla: només es veu quan hi ha
@@ -45,12 +45,12 @@ export function GoTo({ place }: { place: Pick<EventPlace, "label" | "name" | "hr
 }
 
 // Un lloc: què s'hi fa i, a sota, on és. Amb «onShow», tocar-lo l'ensenya al mapa.
-export function PlaceRow({ place: p, on = false, onShow, hold }: { place: EventPlace; on?: boolean; onShow?: () => void; hold?: string }) {
+export function PlaceRow({ place: p, on = false, onShow, zone }: { place: EventPlace; on?: boolean; onShow?: () => void; zone?: string }) {
   // Si del lloc només se'n sap el poble, l'adreça diu més.
   const where = p.name && !p.address.toLowerCase().includes(p.name.toLowerCase()) ? p.name : p.address || p.name;
   const text = <><PlaceDot icon={p.icon} gig={p.id === "actuacio"} color={p.color} /><span className="t"><b>{p.label}</b>{where && <small>{where}</small>}</span></>;
   return (
-    <div className={"es-row" + (on ? " on" : "")} data-place={p.id} data-hold={hold}>
+    <div className={"es-row" + (on ? " on" : "")} data-place={p.id} data-edit={zone}>
       {onShow ? <button type="button" className="es-spot" data-through="" aria-pressed={on} title={on ? "Torna a veure tot el mapa" : "Mostra-ho al mapa"} onClick={onShow}>{text}</button> : <div className="es-spot">{text}</div>}
       {p.href && <GoTo place={p} />}
     </div>
@@ -76,7 +76,7 @@ const State = ({ s }: { s?: { pill: string; text: string; icon: IconName } }) =>
 export default function EventInfo({ ctx }: { ctx: EventCtx }) {
   const { data, moments, edit, saved, fail } = ctx, { concert: c, can } = data, kind = c.kind || "bolo", bolo = kind === "bolo";
   const info = eventInfo(c, data.navApp, data.today);
-  const box = (at: FormPart | FormPart[], what: string, how?: string) => ({ hold: holdable(ctx, at, how), keyEdit: <KeyEdit ctx={ctx} at={Array.isArray(at) ? at[0] : at} what={what} /> });
+  const box = (at: FormPart | FormPart[], what: string, how?: string) => ({ zone: editable(ctx, at, how), keyEdit: <KeyEdit ctx={ctx} at={Array.isArray(at) ? at[0] : at} what={what} /> });
   const fill = (text: string, where: FormPart, also = "") => !saved && canEditPart(can, where)
     ? <Link key={text} {...edit(where)} className="es-fill" data-part={(where + " " + also).trim()}><Icon name="plus" size={17} />{text}</Link> : null;
   // Afegir un restaurant o l'allotjament, sense sortir d'aquí.
@@ -96,9 +96,9 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
   const [writing, setWriting] = useState(false), [kept, setKept] = useState<{ over: typeof c; text: string } | null>(null);
   useEffect(() => { if (canNote && !ctx.away && hasNotesDraft(c.id)) setWriting(true); }, [canNote, c.id, ctx.away]);
   const notes = kept?.over === c ? kept.text : info.notes, write = () => flushSync(() => setWriting(true));
-  useHoldAction(ctx, "detalls", canNote ? write : null);
+  useEditAction(ctx, "detalls", canNote ? write : null);
   const notesBox = writing && <EventNotes ctx={ctx} text={notes} what={agenda} onDone={(text) => { if (text !== undefined) setKept({ over: c, text }); setWriting(false); }} />;
-  const noteHold = holdable(ctx, "ruta/detalls", "detalls"), noteKey = canNote && !writing && <button type="button" className="es-key" onClick={write}>{`Edita: ${agenda}`}</button>;
+  const noteZone = editable(ctx, "ruta/detalls", "detalls"), noteKey = canNote && !writing && <button type="button" className="es-key" onClick={write}>{`Edita: ${agenda}`}</button>;
 
   // El contacte principal, el primer; els del full de ruta, a sota.
   const main = (can.contacts || saved) && (c.contact?.name || "").trim() ? { name: c.contact!.name.trim(), role: (c.contact!.company || "").trim() || "Contacte principal", phone: phoneLinks(c.contact!.phone), email: (c.contact!.email || "").trim() } : null;
@@ -117,7 +117,7 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
   );
   // El que hi falta s'afegeix des d'aquí dins; si no hi ha res, un sol accés com els altres.
   const more = (text: string, at: FormPart) => !saved && canEditPart(can, at) && <div className="es-adds" data-part={at}><Link {...edit(at)} className="rs-meal-add"><span aria-hidden="true">+</span> {text}</Link></div>;
-  const newsHold = box("info/anunci", "l'anunci i l'entrada");
+  const newsZone = box("info/anunci", "l'anunci i l'entrada");
 
   // Tots els apartats, en el seu ordre.
   const blocks = [
@@ -129,7 +129,7 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
     people.length ? (
       <Box key="contactes" icon="phone" title="Contactes" {...box(info.contacts.length || !main ? ["ruta/contactes", ...(main ? [] : ["info/contacte" as const])] : ["info/contacte", "ruta/contactes"], "els contactes")}>
         {people.map((x, i) => (
-          <div key={i} className="es-row" {...(main && !i ? holdable(ctx, "info/contacte") : {})}><div className="t"><b>{x.name}</b>{x.role && <small>{x.role}</small>}</div><Phone who={x.name} phone={x.phone} />
+          <div key={i} className="es-row" {...(main && !i ? editable(ctx, "info/contacte") : {})}><div className="t"><b>{x.name}</b>{x.role && <small>{x.role}</small>}</div><Phone who={x.name} phone={x.phone} />
             {x.email && <button type="button" className="es-act" aria-label={`Escriu un correu a ${x.name}`} title={x.email} onClick={() => openMail("mailto:" + x.email)}><Icon name="mail" size={19} /></button>}</div>
         ))}
       </Box>
@@ -179,14 +179,14 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
     songs.card || ((bolo || kind === "assaig") && songs.empty),
 
     news || notes ? (
-      <Box key="detalls" icon="list" title={agenda} hold={notes || !news ? noteHold : newsHold.hold} keyEdit={<>{news && newsHold.keyEdit}{notes && noteKey}</>}>
-        {news && <div className={notes || writing ? "es-part" : undefined} {...newsHold.hold}>{news}</div>}
+      <Box key="detalls" icon="list" title={agenda} zone={notes || !news ? noteZone : newsZone.zone} keyEdit={<>{news && newsZone.keyEdit}{notes && noteKey}</>}>
+        {news && <div className={notes || writing ? "es-part" : undefined} {...newsZone.zone}>{news}</div>}
         {notesBox ? <div className={news ? "es-part" : undefined} data-part="ruta/detalls">{notesBox}</div>
-          : notes ? <div className={news ? "es-part" : undefined} {...noteHold}><Words text={notes} /></div>
+          : notes ? <div className={news ? "es-part" : undefined} {...noteZone}><Words text={notes} /></div>
           : canNote && <div className="es-adds" data-part="ruta/detalls"><button type="button" className="rs-meal-add" data-help="esdeveniment-detalls" onClick={write}><span aria-hidden="true">+</span> Afegir detalls</button></div>}
         {bolo && !news && more("Afegir anunci i entrada", "info/anunci")}
       </Box>
-    ) : notesBox ? <Box key="detalls" icon="list" title={agenda} className="es-fillbox" hold={{ "data-part": "ruta/detalls" }}>{notesBox}</Box>
+    ) : notesBox ? <Box key="detalls" icon="list" title={agenda} className="es-fillbox" zone={{ "data-part": "ruta/detalls" }}>{notesBox}</Box>
       : canNote && <button key="detalls" type="button" className="es-fill" data-part="ruta/detalls info/anunci" data-help="esdeveniment-detalls" onClick={write}><Icon name="plus" size={17} />{kind === "reunio" ? "Afegeix l'ordre del dia" : "Afegeix detalls"}</button>,
 
     data.shareLink && <Regidor key="regidor" ctx={ctx} />,
@@ -216,7 +216,7 @@ function Hours({ ctx }: { ctx: EventCtx }) {
   const cur = live ? moments.indexOf(all[on]) : -1, passed = !live || now === null ? 0 : cur >= 0 ? cur : moments.filter((p) => p.at <= now).length;
   const at = now === null ? null : new Date(now);
   return (
-    <Box icon="clock" title="Horaris" className="es-stay" end={live && at && `Són les ${pad(at.getHours())}:${pad(at.getMinutes())}`} hold={holdable(ctx, "ruta/horaris")} keyEdit={<KeyEdit ctx={ctx} at="ruta/horaris" what="els horaris" />}>
+    <Box icon="clock" title="Horaris" className="es-stay" end={live && at && `Són les ${pad(at.getHours())}:${pad(at.getMinutes())}`} zone={editable(ctx, "ruta/horaris")} keyEdit={<KeyEdit ctx={ctx} at="ruta/horaris" what="els horaris" />}>
       <ol className="es-line">
         {moments.map((p, i) => {
           const next = moments[i + 1], here = live && i === cur, stop = p.until || next?.at || 0;

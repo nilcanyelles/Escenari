@@ -41,6 +41,8 @@ test("«per confirmar» surt si en falten, i porta al primer", () => {
   const h = html("2100-12-29", list, { band, member: "Ana" });
   assert.match(h, /href="\/concerts\?dia=2101-01-02"[^>]*class="gr-ev-ask"|class="gr-ev-ask"[^>]*href="\/concerts\?dia=2101-01-02"/);
   assert.match(h, /2 per confirmar/);
+  assert.match(h, /per confirmar<\/a><\/section>$/); // damunt la vora de la bombolla, fora de la graella
+  assert.match(h, /class="gr-ev asks"/);
   assert.doesNotMatch(html("2100-12-29", list, { band }), /per confirmar/);
   assert.doesNotMatch(html("2100-12-29", list.slice(2), { band, member: "Ana" }), /per confirmar/);
 });

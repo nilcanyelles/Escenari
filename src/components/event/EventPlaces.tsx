@@ -9,7 +9,7 @@ import Sheet from "@/components/Sheet";
 import type { CarExtras } from "@/components/TripCard";
 import TripMap, { type MapHandle } from "@/components/TripMap";
 import { Box, KeyEdit, PlaceRow } from "@/components/event/EventInfo";
-import { holdable, useHoldAction, type EventCtx } from "@/components/event/EventScreen";
+import { editable, useEditAction, type EventCtx } from "@/components/event/EventScreen";
 import { confirmCarAction, joinCarAction, leaveCarAction, removeCarAction, saveCarAction } from "@/app/(app)/rutes/car-actions";
 import { calledTo, carName, holdsCars, isCar, legOf, legTrips, noRide, passengersOf, rideOf, ridersOf, type Leg } from "@/lib/cars";
 import type { EventPlace } from "@/lib/event-screen";
@@ -21,7 +21,7 @@ import type { MapSpot, TripLine } from "@/lib/trips-data";
 
 // Ubicacions: el mapa, amb tots els llocs enganxats a sota (també on es menja i on es
 // dorm), i els trajectes. Qualsevol persona convocada hi pot proposar un cotxe o agafar una
-// plaça lliure; qui edita esdeveniments hi confirma els cotxes i, mantenint premut un viatge,
+// plaça lliure; qui edita esdeveniments hi confirma els cotxes i, tocant dos cops un viatge,
 // obre l'editor de sempre. Fora dels bolos, sense cap viatge, només ho veu qui en pot programar.
 
 const same = (a: string, b: string) => normalize(a) === normalize(b);
@@ -74,13 +74,13 @@ function useMapOf(ctx: EventCtx): ReactNode {
     if (el && el.getBoundingClientRect().top < 40) el.scrollIntoView({ behavior: "smooth", block: "start" });
   };
   const row = (p: EventPlace) => <PlaceRow key={p.id} place={p} on={near === p.id} onShow={map?.points[p.id] && !saved ? () => show(p) : undefined}
-    hold={p.icon === "meal" || p.id === "hotel" ? holdable(ctx, "ruta/hospitalitat")["data-hold"] : undefined} />;
+    zone={p.icon === "meal" || p.id === "hotel" ? editable(ctx, "ruta/hospitalitat")["data-edit"] : undefined} />;
   const rows = <div className="es-map-places">{spots.map(row)}</div>;
-  const hold = holdable(ctx, c.kind === "reunio" ? ["info/lloc", "ruta/lloc"] : ["ruta/lloc", "info/lloc"]), key = <KeyEdit ctx={ctx} at={c.kind === "reunio" ? "info/lloc" : "ruta/lloc"} what={spots.length > 1 ? "els llocs" : "el lloc"} />;
+  const zone = editable(ctx, c.kind === "reunio" ? ["info/lloc", "ruta/lloc"] : ["ruta/lloc", "info/lloc"]), key = <KeyEdit ctx={ctx} at={c.kind === "reunio" ? "info/lloc" : "ruta/lloc"} what={spots.length > 1 ? "els llocs" : "el lloc"} />;
   const empty = !!map && !map.lines.length && !map.spot && !map.extras.length;
-  if (saved || (failed && !map) || empty) return spots.length > 0 && <Box icon="pin" title={spots.length > 1 ? "Llocs" : "Lloc"} className="es-o2" hold={hold} keyEdit={key}>{rows}</Box>;
+  if (saved || (failed && !map) || empty) return spots.length > 0 && <Box icon="pin" title={spots.length > 1 ? "Llocs" : "Lloc"} className="es-o2" zone={zone} keyEdit={key}>{rows}</Box>;
   return (
-    <section ref={frame} className="es-map es-o2" aria-label="Mapa i llocs" {...(spots.length ? hold : {})}>
+    <section ref={frame} className="es-map es-o2" aria-label="Mapa i llocs" {...(spots.length ? zone : {})}>
       {map ? <TripMap lines={map.lines} trips={trips?.trips || []} concerts={trips?.concerts || []} spot={map.spot} extras={map.extras} handle={view} onAway={() => setNear("")} />
         : <div className="trip-map-box trip-map-wait">Dibuixant el mapa…</div>}
       {spots.length > 0 && key}
@@ -170,7 +170,7 @@ function Trajectes({ ctx, all, mine }: { ctx: EventCtx; all: BandTrips; mine: bo
     concertId: c.id, data: all, locked: saved, car,
     foot: act && !can.events && <button type="button" className="es-btn wide main" data-help="cotxe-proposa" disabled={!!busy} onClick={() => openProposal()}><Icon name="plus" size={18} />{busy === "editor" ? "Obrint…" : "Proposa un cotxe"}</button>,
   });
-  useHoldAction(ctx, "viatge", can.events && !saved ? edit : null);
+  useEditAction(ctx, "viatge", can.events && !saved ? edit : null);
   const left = drop ? passengersOf(drop.trip, drop.car).filter((n) => !same(n, me)).map(short) : [];
 
   return (<>

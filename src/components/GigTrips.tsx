@@ -12,7 +12,7 @@ import { type BandTrips, type Trip, type TripInput } from "@/lib/trips";
 
 // Els trajectes d'un esdeveniment («list»), i l'editor que s'hi obre a sobre
 // («editor»), a la pestanya Ubicacions de la seva pantalla, que hi afegeix el que es pot fer
-// amb cada vehicle («car») i proposar-ne un («foot»). Mantenint premut un viatge s'edita.
+// amb cada vehicle («car») i proposar-ne un («foot»). Tocant dos cops un viatge s'edita.
 export function useGigTripList({ concertId, data: all, locked = false, car, foot }: {
   concertId: string; data: BandTrips;
   locked?: boolean; // només per mirar
@@ -79,7 +79,7 @@ export function useGigTripList({ concertId, data: all, locked = false, car, foot
             {opening === "+anada" ? "Obrint…" : "Programa el viatge"}
           </button>
         : <div className="t-dim trip-none">No hi ha cap viatge programat.</div>)}
-      <TripList trips={trips} data={shown} navApp={navApp} onEdit={canEdit ? (t) => edit(t.id) : undefined} opening={opening} hold={canEdit} fold onAssign={canEdit ? assign : undefined}
+      <TripList trips={trips} data={shown} navApp={navApp} onEdit={canEdit ? (t) => edit(t.id) : undefined} opening={opening} tapEdit={canEdit} fold onAssign={canEdit ? assign : undefined}
         car={car} gigId={concertId} onStay={canEdit ? (_, on) => changeStay(on) : undefined} />
       {canEdit && hotel && !staying && (
         <div className="trip-add-modes">

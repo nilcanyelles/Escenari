@@ -10,7 +10,7 @@ import Icon, { type IconName } from "@/components/Icon";
 import SubstituteBox from "@/components/SubstituteBox";
 import { PersonSheet, type PersonInstrument } from "@/components/CallupRow";
 import { Box, KeyEdit } from "@/components/event/EventInfo";
-import { holdable, useHoldAction, type EventCtx } from "@/components/event/EventScreen";
+import { editable, useEditAction, type EventCtx } from "@/components/event/EventScreen";
 import { changeCallupAction, setPersonCallupAction } from "@/app/(app)/concerts/actions";
 import { saveGigFormationAction } from "@/app/(app)/grup/formation-actions";
 import { publishBackupRequestAction, setBackupRequestStatusAction } from "@/app/(app)/grup/actions";
@@ -58,7 +58,7 @@ export default function EventCallup({ ctx }: { ctx: EventCtx }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { setJustSaved(null); setState(saved); setCover({ substitutes: c.substitutes || {}, confirmed: c.substituteConfirmed || {} }); setInvited(c.invited || []); }, [c]);
 
-  useHoldAction(ctx, "formacio", makes ? () => { const f = formations.find((x) => x.id === state.formationId); if (f) setEditing({ f }); } : null);
+  useEditAction(ctx, "formacio", makes ? () => { const f = formations.find((x) => x.id === state.formationId); if (f) setEditing({ f }); } : null);
   const slotsOf = (id: string) => formations.find((f) => f.id === id)?.slots;
   const formation = formations.find((f) => f.id === state.formationId) || null, slots = formation?.slots, assignments = state.assignments;
   const out = outOfCallup({ ...c, invited, convocatoriaExcluded: state.excluded, formationAssignments: assignments }, band, slots), isOut = (name: string) => !!out[name];
@@ -125,7 +125,7 @@ export default function EventCallup({ ctx }: { ctx: EventCtx }) {
     );
   }
 
-  const all = callupPeople({ members, crew, slots, assignments, attendance, roles: c.personRoles, isOut, substitutes: cover.substitutes, confirmed: cover.confirmed,
+  const all = callupPeople({ members, crew, slots, assignments, excluded: state.excluded, attendance, roles: c.personRoles, isOut, substitutes: cover.substitutes, confirmed: cover.confirmed,
     requests: edit ? data.requests : [], unavail: edit ? data.unavail : {}, photos: data.photos, account: (name) => (linked.has(normalize(name)) ? "Té compte d'Escenari vinculat" : undefined), me });
   // Qui no està convocat només el veu qui el pot convocar.
   const seen = (list: CallupPerson[]) => (edit ? list : list.filter((p) => p.said !== "out")), people = { music: seen(all.music), crew: seen(all.crew) };
@@ -149,21 +149,21 @@ export default function EventCallup({ ctx }: { ctx: EventCtx }) {
   if (!members.length && !crew.length) return <p className="es-note">Aquest grup encara no té ningú a l&apos;equip.</p>;
   const choose = <FormationSelect value={state.formationId || ""} formations={formations} onChange={(id) => { if ((id || null) !== state.formationId) void change({ formation: id || null }); }} onNew={makes ? () => setEditing({ f: null }) : undefined} />;
   const stage: ReactNode = bolo && (formation ? (
-    <FormationCallup head={choose} holdEdit onEdit={makes ? () => setEditing({ f: formation }) : undefined} formation={formation} assignments={assignments} members={members} crew={crew.map((m) => ({ ...m, role: crewDoes(m) }))} backups={backups}
+    <FormationCallup head={choose} tapEdit onEdit={makes ? () => setEditing({ f: formation }) : undefined} formation={formation} assignments={assignments} members={members} crew={crew.map((m) => ({ ...m, role: crewDoes(m) }))} backups={backups}
       attendance={attendance} substitutes={cover.substitutes} substituteConfirmed={cover.confirmed} shortName={shortName} readOnly={!edit} me={me} pick={slot} onPick={(id) => { setSlot(id); if (id) setSide("music"); }} grab={grab}
       onAssign={put} onFill={fill} onCover={(name, sub) => void setSub(name, sub)}
       cover={(name) => { const m = members.find((x) => same(x.name, name)); return m && attendance[m.name] === "no" ? coverBox(m.name, false) : null; }} />
-  ) : edit && formations.length > 0 ? <Box icon="rows" title="Formació" hold={holdable(ctx, "assistencia/formacio")}><p className="es-text">Tria&apos;n una i assigna qui ocupa cada plaça.</p>{choose}</Box>
+  ) : edit && formations.length > 0 ? <Box icon="rows" title="Formació" zone={editable(ctx, "assistencia/formacio")}><p className="es-text">Tria&apos;n una i assigna qui ocupa cada plaça.</p>{choose}</Box>
     : makes ? <button type="button" className="es-fill" data-help="bolo-formacio-crea" onClick={() => setEditing({ f: null })}><Icon name="plus" size={17} />Crea una formació</button> : null);
 
   return (<>
     <div className={stage ? "es-cols conv" : "es-stack"}>
-      {stage && <div className={"es-stack" + (edit ? "" : " es-stay")}><div data-part="assistencia/formacio" data-hold={formation ? holdable(ctx, "assistencia/formacio", makes ? "formacio" : undefined)["data-hold"] : undefined}>{stage}</div></div>}
+      {stage && <div className={"es-stack" + (edit ? "" : " es-stay")}><div data-part="assistencia/formacio" data-edit={formation ? editable(ctx, "assistencia/formacio", makes ? "formacio" : undefined)["data-edit"] : undefined}>{stage}</div></div>}
       <div className="es-stack">
         {split && !bolo && <CallupTabs hang side={on} onSide={look} count={count} people={people} help="esdeveniment-crew" />}
         {!formation && legend.length > 0 && <div className="es-legend">{legend.map(({ k, n }) => <span key={k} className={"st-" + k}><Icon name={SAYS[k].icon} size={14} />{n} {n === 1 ? SAYS[k].text : SAYS[k].many}</span>)}</div>}
         {people[on].length > 0 && (
-          <section className="es-box cl-box" aria-label={on === "crew" ? "Crew" : "Músics"} {...holdable(ctx, on === "crew" ? "assistencia/crew" : "assistencia/musics")}>
+          <section className="es-box cl-box" aria-label={on === "crew" ? "Crew" : "Músics"} {...editable(ctx, on === "crew" ? "assistencia/crew" : "assistencia/musics")}>
             <KeyEdit ctx={ctx} at={on === "crew" ? "assistencia/crew" : "assistencia/musics"} what={on === "crew" ? "la crew" : "els músics"} />
             {!split ? <h2><Icon name={on === "crew" ? "headphones" : "music"} size={19} />{on === "crew" ? "Crew" : "Músics"}<span className="end">{count[on].yes}/{count[on].total}</span></h2>
               : bolo && <CallupTabs side={on} onSide={look} count={count} people={people} help="esdeveniment-crew" />}

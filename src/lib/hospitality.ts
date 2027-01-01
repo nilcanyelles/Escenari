@@ -42,7 +42,7 @@ export function addHotel(rs: RouteSheet, raw: unknown): RouteSheet | { error: st
   if (it.arrangedBy === "grup" || it.arrangedBy === "promotor") said.arrangedBy = it.arrangedBy;
   const name = String(said.value || "").trim();
   if (!name) return { error: "Falta dir on es dorm." };
-  if (now && hotelThere(now) && now.value.trim() !== name) return { error: `Ja hi ha un allotjament: ${now.value.trim() || now.location}. Per canviar-lo, mantén premut l'apartat Hospitalitat.` };
+  if (now && hotelThere(now) && now.value.trim() !== name) return { error: `Ja hi ha un allotjament: ${now.value.trim() || now.location}. Per canviar-lo, toca dos cops l'apartat Hospitalitat.` };
   // El que no arriba és que s'ha buidat; la resta de la fila es conserva.
   const kept = Object.fromEntries(Object.entries(now || { label: "Allotjament" }).filter(([k]) => ![...TEXTS, ...YES_NO, "lat", "lon", "arrangedBy"].includes(k as never)));
   const next = { ...kept, value: name, ...said, included: true } as HospitalitatItem;

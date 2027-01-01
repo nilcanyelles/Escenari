@@ -1669,8 +1669,11 @@ button.ev-switch-item { border: 0; background: none; font-family: inherit; curso
 .ev-top-btn:focus-visible, .ev-switch-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 760px) { .ev-top-btn { width: 44px; padding: 0; } .ev-top-btn span { display: none; } }
 @media (max-width: 379px) { .ev-top .ev-switch-item { padding-inline: 11px; font-size: 13px; } }
-.t-row.at-day { animation: at-day 2.6s ease-out; }
-@keyframes at-day { 0%, 45% { box-shadow: 0 0 0 2px var(--accent); } 100% { box-shadow: 0 0 0 2px transparent; } }
+/* La fila on porta «per confirmar» o un dia del calendari: el fons s'encén amb el color del tipus i s'apaga a poc a poc (--lit: on va). */
+.ck-bolo { --ck: 0.6 0.2 290; } .ck-assaig { --ck: 0.62 0.14 155; } .ck-reunio { --ck: 0.72 0.14 80; } .ck-premsa { --ck: 0.58 0.19 12; } .ck-altre { --ck: 0.6 0.13 240; } .ck-off { --ck: 0.6 0.02 290; }
+.t-row.at-day { animation: at-day 2.6s ease-in-out var(--lit, 0ms); }
+@keyframes at-day { 6%, 42% { background-color: oklch(var(--ck) / 0.32); } }
+@media (prefers-reduced-motion: reduce) { .t-row.at-day { animation-name: at-day-still; } @keyframes at-day-still { 0%, 100% { background-color: oklch(var(--ck) / 0.32); } } }
 .ev-switch-item.on { color: oklch(0.99 0.01 330); background: linear-gradient(135deg, oklch(0.66 0.25 330), oklch(0.58 0.23 295)); }
 /* «Importa Excel» al menú del «+»: com les altres fitxes, però vora puntejada. */
 .te-mode:disabled { opacity: 0.5; cursor: default; }
@@ -4319,9 +4322,6 @@ button.ev-switch-item { border: 0; background: none; font-family: inherit; curso
 .cc-ask .cd-att-btn.yes { background: oklch(0.72 0.15 155 / 0.16); color: oklch(var(--tag-l) 0.15 155); }
 .cc-ask .cd-att-btn.no { background: oklch(0.68 0.18 25 / 0.14); color: oklch(var(--tag-l) 0.16 25); }
 .cc-ask .cd-att-btn.active { border-color: currentColor; }
-.cc-sub { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; margin-top: 6px; padding: 0 11px; border: 0; border-radius: 999px; background: var(--es-soft-2); color: var(--text-dim); font: 600 12px 'Inter', sans-serif; white-space: nowrap; cursor: pointer; }
-.cc-sub.on { background: none; cursor: default; }
-.cc-c-att:has(> .cc-sub) { display: flex; flex-direction: column; align-items: center; }
 .cc-att-count { font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-muted); white-space: nowrap; }
 /* Tooltip amb qui ha dit sí/no/pendent, ancorat just a sota de la barra
    dins la mateixa columna d'Assistència (posicionament CSS pur — sense
@@ -7636,11 +7636,6 @@ button.te-place:hover b { color: var(--accent-text); }
    són els de KIND_META (CalendariView). Les cancel·lades no en tenen: així
    Premsa no es confon amb un esdeveniment cancel·lat ni amb un error. */
 @media (max-width: 640px) {
-  .ck-bolo { --ck: 0.6 0.2 290; }
-  .ck-assaig { --ck: 0.62 0.14 155; }
-  .ck-reunio { --ck: 0.72 0.14 80; }
-  .ck-premsa { --ck: 0.58 0.19 12; }
-  .ck-altre { --ck: 0.6 0.13 240; }
   .concerts-list .t-row.ccols:is(.ck-bolo, .ck-assaig, .ck-reunio, .ck-premsa, .ck-altre) { background: oklch(var(--ck) / 0.13); border-color: oklch(var(--ck) / 0.3); }
   .concerts-list .t-row.ccols.ck-off { background: none; border-style: dashed; }
   .concerts-list .t-row.ccols { --text-faint: var(--text-muted); }
@@ -8778,11 +8773,15 @@ html:has(.gr-photo) { overflow-anchor: none; }
 .gr-live-next > div { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 18px; font-size: 15.5px; }
 .gr-live-next b { font-weight: 600; }
 .gr-live-next p { display: flex; flex-wrap: wrap; gap: 0 14px; font-weight: 600; white-space: nowrap; }
-.gr-live-all .gr-ev-ask { pointer-events: auto; margin: 0; }
+.gr-live-all .gr-ev-ask { pointer-events: auto; }
 /* Els que qui mira encara no ha respost: porta a Esdeveniments. */
-.gr-ev-ask { position: relative; pointer-events: auto; display: inline-flex; align-items: center; gap: 7px; min-height: 34px; margin-top: 12px; padding: 0 13px; border-radius: 999px; background: oklch(0.8 0.15 80 / 0.15); color: oklch(var(--tag-l) 0.13 75); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.gr-ev-ask { position: relative; pointer-events: auto; display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 13px; border-radius: 999px; background: oklch(0.8 0.15 80 / 0.15); color: oklch(var(--tag-l) 0.13 75); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; }
 .gr-ev-ask::after { content: ""; position: absolute; inset: -5px 0; } /* 44 px per tocar */
-@media (hover: hover) { .gr-ev-ask:hover { background: oklch(0.8 0.15 80 / 0.26); } }
+/* Als que venen, damunt la vora de dalt: mig a fora i mig a dins, sense transparència. */
+.gr-ev > .gr-ev-ask { --ask: color-mix(in oklab, oklch(0.8 0.15 80) 20%, var(--bg)); position: absolute; z-index: 2; top: -0.5px; right: 24px; translate: 0 -50%; min-height: 30px; padding: 0 12px; background: var(--ask); font-size: 13.5px; }
+.gr-ev > .gr-ev-ask::after { inset: -7px -4px; }
+.gr-ev.asks { margin-top: 8px; }
+@media (hover: hover) { .gr-ev-ask:hover { background: oklch(0.8 0.15 80 / 0.26); } .gr-ev > .gr-ev-ask:hover { background: color-mix(in oklab, oklch(0.8 0.15 80) 32%, var(--bg)); } }
 .gr-ev-ask:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .gr-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .gr-tiles > :last-child:nth-child(odd) { grid-column: 1 / -1; }
@@ -8880,7 +8879,8 @@ a.gr-card:hover { color: var(--text); }
   .gr-ev-main { display: contents; }
   .gr-ev h2 { width: min-content; }
   .gr-ev-row { display: none; }
-  .gr-ev-ask { grid-column: 1 / -1; justify-self: start; margin: 0; min-height: 32px; font-size: 13.5px; }
+  .gr-ev.asks:not(.gr-ev-live) { padding-top: 21px; }
+  .gr-ev > .gr-ev-ask { right: 18px; min-height: 28px; gap: 6px; padding: 0 11px; font-size: 13px; } .gr-ev > .gr-ev-ask::after { inset: -8px -4px; }
   .gr-ev-counts { --n: 25px; display: grid; grid-template-columns: repeat(2, max-content); justify-content: end; align-items: baseline; gap: 3px 12px; }
   .gr-ev-counts > span { font-size: max(11px, calc(var(--n) * 0.58)); line-height: 1.1; white-space: nowrap; } .gr-ev-counts strong { font-size: var(--n); }
   .gr-ev-counts .assaig { --n: 21px; } .gr-ev-counts :is(.reunio, .premsa) { --n: 18px; } .gr-ev-counts .altre { --n: 15px; }
@@ -9666,17 +9666,10 @@ button.pm-who { width: 100%; padding: 8px 10px; border: 0; border-radius: inheri
 .es-saved-row .es-date { width: 52px; padding: 6px 0 7px; border-radius: 13px; } .es-saved-row .es-date strong { font-size: 22px; }
 .es-saved-row .t { flex: 1; min-width: 0; display: grid; gap: 1px; } .es-saved-row b { font-size: 15.5px; } .es-saved-row small { font-size: 13px; color: var(--text-dim); }
 .es-saved-row > .ico { color: var(--text-dim); }
-/* Mantenir premut un bloc per editar-lo (event/useHoldEdit.ts): mentre es prem, s'encongeix una mica. */
-[data-hold] { transition: scale var(--t-small) ease-out, opacity var(--t-small) ease-out; }
-[data-hold][data-pressing] { scale: 0.985; opacity: 0.8; transition: scale var(--t-screen) ease-out, opacity var(--t-screen) ease-out; }
-.es-top[data-pressing], .es-mini [data-pressing], .es-box:has(.es-fab)[data-pressing] { scale: none; }
-[data-hold][aria-busy="true"] { opacity: 0.55; }
-@media (prefers-reduced-motion: reduce) { [data-hold][data-pressing] { scale: none; } }
-/* Amb el dit, res de seleccionar text ni del menú del telèfon. */
-@media (pointer: coarse) {
-  [data-hold], [data-hold] * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-  [data-hold] :is(input, textarea) { -webkit-user-select: text; user-select: text; }
-}
+/* Dos tocs en un bloc per editar-lo (event/useDoubleTapEdit.ts): no han de fer gran la pàgina. Amb dos dits, sí. */
+[data-edit], [data-edit] :is(a, button, summary) { touch-action: manipulation; }
+[data-edit] { transition: opacity var(--t-small) ease-out; }
+[data-edit][aria-busy="true"] { opacity: 0.55; }
 /* Editar amb el teclat o amb un lector de pantalla: només es veu quan té el focus. */
 .es-key { position: absolute; z-index: 5; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .es-key:focus-visible { width: auto; height: auto; margin: 0; padding: 8px 14px; clip-path: none; border-radius: 999px; background: var(--accent); color: var(--es-on-accent); font: 600 13px 'Inter', sans-serif; }
@@ -9821,7 +9814,7 @@ button.pm-who { width: 100%; padding: 8px 10px; border: 0; border-radius: inheri
 .es-facts b { display: block; font-size: 15px; color: var(--text); }
 .es-list li { display: flex; gap: 9px; padding: 4px 0; font-size: 14px; color: var(--text-dim); }
 .es-list li::before { content: ""; flex: none; width: 5px; height: 5px; margin-top: 8px; border-radius: 50%; background: var(--accent); }
-/* La setlist: tocar-la en mostra les cançons; mantenint-la premuda, el menú surt a sota. */
+/* La setlist: tocar-la en mostra les cançons; amb dos tocs, el menú surt a sota. */
 .es-setlist .gs-setlist { border-radius: 18px; padding: 12px 14px; }
 .es-setlist .gs-setlist > .gr-ic { align-self: center; }
 .es-setlist, .es-fill-pick { position: relative; }
@@ -9876,7 +9869,7 @@ button.pm-who { width: 100%; padding: 8px 10px; border: 0; border-radius: inheri
 .es-effect small { display: block; font-size: 12.5px; color: var(--text-muted); }
 .es-in .es-opt { min-height: 48px; } .es-in .nw { white-space: nowrap; }
 .es-two .es-btn { flex-wrap: wrap; padding: 8px 10px; }
-/* La gent de la convocatòria, en una sola llista (components/CallupList): en verd molt suau, els convocats. */
+/* La gent de la convocatòria, en una sola llista (components/CallupList): en verd molt suau, els que ja s'han triat. */
 .cl-tabs { display: flex; gap: 4px; margin-bottom: 10px; padding: 4px; border-radius: 999px; background: var(--es-soft); }
 .cl-tabs button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 0 10px; border: 0; border-radius: 999px; background: none; color: var(--text-dim); font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background var(--t-small), color var(--t-small); }
 .cl-tabs button[aria-pressed="true"] { background: var(--es-lilac-2); color: var(--accent-text); }
@@ -9886,10 +9879,10 @@ button.pm-who { width: 100%; padding: 8px 10px; border: 0; border-radius: inheri
 .concert-detail .cd-fbox.cl-box, .es-box.cl-box { padding: 10px; }
 .es-box.cl-box > h2 { padding: 4px 6px 0; }
 /* En baixar-hi, la línia de la plaça triada queda a la vista. */
-.cl { position: relative; display: grid; gap: 5px; scroll-margin-top: 280px; }
+.cl { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; scroll-margin-top: 280px; }
 .cl-none { margin: 0; padding: 4px 8px 6px; font-size: 13.5px; color: var(--text-muted); }
 .cl-row { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 5px 8px; border-radius: 15px; transition: background 0.4s, opacity var(--t-screen); }
-.cl-row:is(.yes, .wait) { background: var(--es-ok-row); }
+.cl-row.set:is(.yes, .wait) { background: var(--es-ok-row); }
 :root { --es-ok-row: oklch(0.72 0.15 155 / 0.1); } :root[data-theme="light"] { --es-ok-row: oklch(0.62 0.15 155 / 0.1); }
 .cl-row.me { box-shadow: inset 0 0 0 1.5px var(--es-lilac-2); }
 .cl-row.out > .cl-who > * { opacity: 0.6; filter: grayscale(0.6); } .cl.picking .cl-row.out:not(.off) > .cl-who > * { opacity: 1; filter: none; }
@@ -9907,9 +9900,10 @@ button.cl-who { cursor: pointer; -webkit-tap-highlight-color: transparent; } but
 .cl-t .nw { white-space: nowrap; }
 .cl-t b .verified-badge { display: inline-block; vertical-align: -2px; margin-left: 5px; }
 .cl-t :is(small, em) { display: block; margin-top: 2px; font-size: 12.5px; font-style: normal; color: var(--text-muted); } .cl-t em { color: var(--es-wait); }
-.cl-does { display: flex; flex-wrap: wrap; gap: 3px; margin: 3px 0 0 -3px; }
-.cl-does > span { display: grid; place-items: center; width: 27px; height: 27px; border-radius: 9px; color: var(--text-muted); opacity: 0.62; transition: background var(--t-screen), opacity var(--t-screen); }
-.cl-does > .now { background: var(--es-lilac-2); color: var(--accent-text); opacity: 1; }
+.cl-does { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; margin: 3px 0 0 -3px; }
+.cl-does > span { box-sizing: border-box; display: grid; place-items: center; width: 27px; height: 27px; border-radius: 9px; color: var(--text-muted); opacity: 0.62; transition: background var(--t-screen), opacity var(--t-screen); }
+.cl-does > .now { display: inline-flex; gap: 5px; width: auto; max-width: 100%; padding: 0 9px 0 4px; background: var(--es-lilac-2); color: var(--accent-text); font-size: 12.5px; font-weight: 600; line-height: 1; white-space: nowrap; opacity: 1; }
+.cl-does > .now > :is(img, svg) { flex: none; }
 .cl-does img { width: 21px; height: 21px; object-fit: contain; }
 .cl-plus { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--es-lilac-2); color: var(--accent-text); pointer-events: none; }
 .cl-call { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 13px; border: 0; border-radius: 999px; background: var(--es-soft-2); color: var(--text); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }

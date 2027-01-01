@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { actAs, freshDb, load } from "./support/app.mjs";
 
-const { calledPeople, callupCount, callupSize, confirmedPeople, excludedAfterFormation, excludedNames, leftOut, mostDone, noOneLeft, playsAt, seatPerson } = await load("lib/callup.ts");
+const { calledPeople, callupCount, callupSize, isChosen, confirmedPeople, excludedAfterFormation, excludedNames, leftOut, mostDone, noOneLeft, playsAt, seatPerson } = await load("lib/callup.ts");
 // Dos cantants, dos baixistes, un que toca bateria i teclat, i dos que no toquen res de la formació.
 const plays = { Ana: ["Veu"], Biel: ["veu", "Tuba"], Carla: ["Baix"], "Dídac": ["Baix"], Elna: ["Bateria", "Teclat"], Ferran: ["Guitarra"], Gina: ["Trompeta"], Hug: [] };
 const names = Object.keys(plays);
@@ -265,7 +265,7 @@ test("en posar algú en una plaça, qui hi havia va a la que ell deixa, si la to
 });
 
 const { callupPeople, callupPick } = await load("components/CallupList.tsx");
-const listed = (over = {}) => callupPeople({ members: band.members, crew: band.crew, slots, assignments: { s1: "Carla", s0: "Ana" }, attendance: { Ana: "yes", Carla: "no" }, roles: {}, isOut: (n) => ["Gina", "Hug"].includes(n), substitutes: {}, confirmed: {}, photos: {}, account: () => undefined, ...over });
+const listed = (over = {}) => callupPeople({ members: band.members, crew: band.crew, slots, assignments: { s1: "Carla", s0: "Ana" }, excluded: {}, attendance: { Ana: "yes", Carla: "no" }, roles: {}, isOut: (n) => ["Gina", "Hug"].includes(n), substitutes: {}, confirmed: {}, photos: {}, account: () => undefined, ...over });
 test("la llista: per l'ordre de les places, cadascú amb el que ha dit, i al final els no convocats", () => {
   const { music, crew } = listed();
   assert.equal(music.map((p) => p.name).join(" "), "Ana Carla Biel Dídac Elna Ferran Gina Hug");
@@ -275,6 +275,35 @@ test("la llista: per l'ordre de les places, cadascú amb el que ha dit, i al fin
 test("a la llista hi ha tots els instruments, i més marcat el d'aquell dia", () => {
   const elna = listed({ assignments: { s2: "Elna" } }).music.find((p) => p.name === "Elna");
   assert.deepEqual(elna.does, [{ name: "Bateria", now: true }, { name: "Teclat", now: false }]);
+});
+test("amb el nom, només el que se sap que farà aquell dia", () => {
+  const now = (over, name, side = "music") => listed({ isOut: () => false, assignments: {}, ...over })[side].find((p) => p.name === name).does.filter((x) => x.now).map((x) => x.name);
+  // Amb una formació: les places que té; sense cap, només icones, encara que només sàpiga una cosa.
+  assert.deepEqual(now({ assignments: { s1: "Carla" } }, "Carla"), ["Baix"]);
+  assert.deepEqual(now({}, "Carla"), []);
+  const two = [{ id: "a", instrument: "Teclat" }, { id: "b", instrument: "Bateria" }];
+  assert.deepEqual(now({ slots: two, assignments: { a: "Elna", b: "Elna" } }, "Elna"), ["Teclat", "Bateria"]);
+  // Sense formació: el que s'ha marcat; si no s'ha dit i només sap una cosa, aquella; si en sap més, cap.
+  const free = { slots: null };
+  assert.deepEqual(now({ ...free, roles: { Elna: ["Teclat"] } }, "Elna"), ["Teclat"]);
+  assert.deepEqual(now(free, "Elna"), []);
+  assert.deepEqual(now(free, "Carla"), ["Baix"]);
+  // El crew no va per places; i qui no està convocat, només icones.
+  const crew = [{ name: "Tres", role: "So, Llums, Càrrega" }, { name: "Una", role: "So" }];
+  assert.deepEqual(now({ crew, roles: { Tres: ["So", "Llums"] } }, "Tres", "crew"), ["So", "Llums"]);
+  assert.deepEqual(now({ crew }, "Tres", "crew"), []);
+  assert.deepEqual(now({ crew }, "Una", "crew"), ["So"]);
+  assert.deepEqual(now({ ...free, isOut: () => true }, "Carla"), []);
+});
+test("triat és qui té plaça o s'ha convocat a mà, el mateix que compta la convocatòria", () => {
+  const chosen = (over) => listed({ isOut: () => false, ...over }).music.filter((p) => p.chosen).map((p) => p.name).join(" ");
+  assert.equal(chosen({}), "Ana Carla"); // qui ha dit que no també hi té la plaça; els altres encara podrien anar-hi
+  assert.equal(chosen({ excluded: { Gina: false } }), "Ana Carla Gina");
+  assert.equal(chosen({ slots: null }).split(" ").length, band.members.length);
+  assert.equal(chosen({ slots: null, isOut: (n) => n === "Gina" }).includes("Gina"), false);
+  const asg = { s1: "Carla", s0: "Ana" }, n = callupSize(band, { Gina: false }, slots, asg).music;
+  assert.equal(n, slots.length + 1);
+  assert.equal(band.members.filter((m) => isChosen(m.name, { Gina: false }, slots, asg)).length, 3);
 });
 test("qui té plaça sense ser del grup també hi surt, i el dia no disponible només si es passa", () => {
   const { music } = listed({ assignments: { s4: "Suplent Inventat" }, unavail: { Biel: "viatge" } });

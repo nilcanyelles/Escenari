@@ -51,7 +51,7 @@ export function OtherName({ backups, suggest, onCommit }: { backups: BackupPerso
   );
 }
 
-export default function FormationCallup({ head, formation, assignments, members, crew, backups, attendance, substitutes, substituteConfirmed, shortName, pick, onPick, grab, onAssign, onFill, onEdit, holdEdit = false, cover, onCover, readOnly = false, me }: {
+export default function FormationCallup({ head, formation, assignments, members, crew, backups, attendance, substitutes, substituteConfirmed, shortName, pick, onPick, grab, onAssign, onFill, onEdit, tapEdit = false, cover, onCover, readOnly = false, me }: {
   head?: ReactNode; formation: Formation; assignments: Record<string, string>;
   members: Person[]; crew: Person[]; backups: BackupPerson[];
   attendance: Record<string, string>; substitutes: Record<string, string>; substituteConfirmed: Record<string, boolean>;
@@ -59,7 +59,7 @@ export default function FormationCallup({ head, formation, assignments, members,
   pick: string | null; onPick: (slot: string | null) => void; // la plaça triada: la llista de gent ensenya qui hi pot anar
   grab?: MutableRefObject<StageGrab | null>;
   onAssign?: (next: Record<string, string>) => void; onFill?: () => number; onEdit?: () => void;
-  holdEdit?: boolean; // sense llapis: s'edita mantenint premut el bloc, o amb el teclat
+  tapEdit?: boolean; // sense llapis: s'edita tocant dos cops el bloc, o amb el teclat
   onCover?: (person: string, sub: string) => void; // qui cobreix algú que no pot venir, sense treure'l de la plaça
   cover?: (person: string) => ReactNode; // de qui té una plaça i no pot venir: la cerca de suplent
   readOnly?: boolean; me?: string;
@@ -187,10 +187,10 @@ export default function FormationCallup({ head, formation, assignments, members,
   const aria = (s: Spot) => `${s.label}: ${s.state === "free" ? SAYS.free : `${s.name}, ${SAYS[s.state]}`}`;
 
   return (
-    <div className={"fc" + (settled ? "" : " fresh")} ref={root} data-help={holdEdit && onEdit ? "bolo-formacio-edita" : undefined}>
+    <div className={"fc" + (settled ? "" : " fresh")} ref={root} data-help={tapEdit && onEdit ? "bolo-formacio-edita" : undefined}>
       {!readOnly && <div className="fc-head">
         {head}
-        {onEdit && <button type="button" className={holdEdit ? "es-key" : "fm-rb"} aria-label={`Edita la formació ${formation.name}`} title="Edita la formació" data-help={holdEdit ? undefined : "bolo-formacio-edita"} onClick={onEdit}>{holdEdit ? "Edita la formació" : <Icon name="pencil" size={18} />}</button>}
+        {onEdit && <button type="button" className={tapEdit ? "es-key" : "fm-rb"} aria-label={`Edita la formació ${formation.name}`} title="Edita la formació" data-help={tapEdit ? undefined : "bolo-formacio-edita"} onClick={onEdit}>{tapEdit ? "Edita la formació" : <Icon name="pencil" size={18} />}</button>}
         <button type="button" className="fm-pill" aria-pressed="true" title="Omple les places buides amb qui ha dit que sí" onClick={() => { onPick(null); const n = onFill?.() || 0; setNote(n ? `${n} ${n === 1 ? "plaça omplerta" : "places omplertes"}` : "No hi ha ningú confirmat per a les places buides"); }}><Icon name="sparkles" size={16} />Omple</button>
       </div>}
       <div className="fc-bar">

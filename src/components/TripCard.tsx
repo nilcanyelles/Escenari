@@ -91,7 +91,7 @@ export type CarExtras = (t: Trip, x: TripTransport) => { now?: ReactNode; more?:
 // vehicles (d'on i quan surten i qui hi va) i, a sota, on s'arriba i a quina
 // hora, amb els horaris del full de ruta plegats. Una tornada va al revés: a
 // dalt, d'on surt tothom, i a cada vehicle, on arriba. La mateixa a la fitxa del bolo, al "dia de bolo" i a Rutes.
-export default function TripCard({ trip: t, concerts, everyone, myName = "", canEdit = false, navApp, allTrips, actions, onEdit, hold = false, onAssign, opening = false, hideGig = false, own: ownEnd, hideDate = false, fold = false, car, photos }: {
+export default function TripCard({ trip: t, concerts, everyone, myName = "", canEdit = false, navApp, allTrips, actions, onEdit, tapEdit = false, onAssign, opening = false, hideGig = false, own: ownEnd, hideDate = false, fold = false, car, photos }: {
   trip: Trip;
   photos?: Record<string, string>; // nom → fitxer de la foto de perfil
   concerts: TripConcert[];
@@ -102,7 +102,7 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
   allTrips?: Trip[];
   actions?: ReactNode;
   onEdit?: () => void; // llapis al costat de l'estat
-  hold?: boolean; // sense llapis: s'edita mantenint premut el viatge (event/useHoldEdit) o amb el teclat
+  tapEdit?: boolean; // sense llapis: s'edita tocant dos cops el viatge (event/useDoubleTapEdit) o amb el teclat
   onAssign?: AssignTransport; // per donar transport a qui no en té, sense obrir l'editor
   opening?: boolean;
   hideGig?: boolean; // el bolo ja surt a fora, entre les anades i les tornades (TripList)
@@ -271,7 +271,7 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
     const time = leave;
     const timeLabel = back ? "Sortida de tornada: " : "Sortida: ";
     // El llapis per editar el viatge, dins del primer vehicle.
-    const editBtn = first && onEdit && !hold ? (
+    const editBtn = first && onEdit && !tapEdit ? (
       <button type="button" className="trip-edit-btn trip-edit-in" title="Edita el viatge" aria-label={`Edita el viatge ${back ? "de tornada" : "d'anada"}`} aria-busy={opening}
         onClick={(ev) => { ev.preventDefault(); ev.stopPropagation(); onEdit(); }}><Icon name="pencil" /></button>
     ) : null;
@@ -314,10 +314,10 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
   // editar, l'estat (un rellotge si encara no s'ha publicat, un tic verd si sí)
   // i el llapis.
   return (
-    <div className="trip-block" data-hold={hold && onEdit ? "viatge:" + t.id : undefined} aria-busy={hold && opening ? true : undefined}>
-      {hold && onEdit && <button type="button" className="es-key" onClick={onEdit}>{`Edita el viatge ${back ? "de tornada" : "d'anada"}`}</button>}
+    <div className="trip-block" data-edit={tapEdit && onEdit ? "viatge:" + t.id : undefined} aria-busy={tapEdit && opening ? true : undefined}>
+      {tapEdit && onEdit && <button type="button" className="es-key" onClick={onEdit}>{`Edita el viatge ${back ? "de tornada" : "d'anada"}`}</button>}
       {/* Sense data ni res a dir a la dreta, no hi ha capçalera: tot més junt. */}
-      {(!hideDate || (canEdit && (!t.published || (onEdit && !hold && !t.transports.length)))) && (
+      {(!hideDate || (canEdit && (!t.published || (onEdit && !tapEdit && !t.transports.length)))) && (
       <div className="trip-head">
         <div className="trip-date">{hideDate ? "" : capitalize(formatDateFull(baseDate))}</div>
         {canEdit && (
@@ -326,7 +326,7 @@ export default function TripCard({ trip: t, concerts, everyone, myName = "", can
             {!t.published && (
               <span className="trip-state" title="Pendent de publicar"><Icon name="clock" /><span className="sr-only">Pendent de publicar</span></span>
             )}
-            {onEdit && !hold && !t.transports.length && <button type="button" className="trip-edit-btn" title="Edita el viatge" aria-label={`Edita el viatge ${back ? "de tornada" : "d'anada"}`} aria-busy={opening} onClick={onEdit}><Icon name="pencil" /></button>}
+            {onEdit && !tapEdit && !t.transports.length && <button type="button" className="trip-edit-btn" title="Edita el viatge" aria-label={`Edita el viatge ${back ? "de tornada" : "d'anada"}`} aria-busy={opening} onClick={onEdit}><Icon name="pencil" /></button>}
           </div>
         )}
       </div>

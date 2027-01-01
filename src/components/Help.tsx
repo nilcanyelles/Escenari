@@ -4,7 +4,7 @@ import { OPEN_PICKER } from "@/components/shell/GroupPicker";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
-import { HELD } from "@/components/event/useHoldEdit";
+import { DOUBLE_TAP } from "@/components/event/useDoubleTapEdit";
 import Icon from "@/components/Icon";
 import { HELP_SECTIONS, OPEN_PROFILE_MENU, searchTasks, taskVisible, type HelpAccess, type HelpSection, type HelpTask } from "@/lib/help";
 import { goTo } from "@/lib/use-url-param";
@@ -356,18 +356,18 @@ export function HelpGuide() {
       if (e.step + 1 < e.task.steps.length) setTimeout(() => save({ task: e.task, step: e.step + 1 }), 0);
       else setTimeout(() => save(null), 0);
     };
-    // El mateix, si el que cal és mantenir premut un bloc.
-    const held = (ev: Event) => {
+    // El mateix, si el que cal és tocar dos cops un bloc.
+    const twice = (ev: Event) => {
       const e = stateRef.current, el = e && findElement(e.task.steps[e.step].help), on = ev.target instanceof Element ? ev.target : null;
       if (!e || !el || !on || !(on.contains(el) || el.contains(on))) return;
       setTimeout(() => save(e.step + 1 < e.task.steps.length ? { task: e.task, step: e.step + 1 } : null), 0);
     };
     document.addEventListener("click", advance, true);
-    document.addEventListener(HELD, held, true);
+    document.addEventListener(DOUBLE_TAP, twice, true);
     document.addEventListener("change", advance, true);
     return () => {
       document.removeEventListener("click", advance, true);
-      document.removeEventListener(HELD, held, true);
+      document.removeEventListener(DOUBLE_TAP, twice, true);
       document.removeEventListener("change", advance, true);
     };
   }, [state, save]);

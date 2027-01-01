@@ -85,18 +85,19 @@ export default function GroupEvents({ concerts, trips, me, navApp, today, base, 
   const next = coming.slice(0, 3), days: Record<string, Concert[]> = {};
   active.forEach((c) => (days[c.date] ||= []).push(c));
   return (
-    <section ref={root} className="gr-ev" aria-label="Propers esdeveniments">
+    <section ref={root} className={"gr-ev" + (ask ? " asks" : "")} aria-label="Propers esdeveniments">
       <Link href={list} className="gr-hit" aria-label={next.length ? "Obre Esdeveniments" : "No hi ha esdeveniments propers. Obre Esdeveniments"} data-help="grup-esdeveniments" />
       <div className="gr-ev-main">
         <div className="gr-ev-title"><span className="gr-ic"><Icon name="calendar" size={24} /></span><h2>Propers esdeveniments</h2></div>
         {next.length ? (<>
           <p className="gr-ev-counts">{counts.map(([k, n]) => <span key={k} className={k} style={{ color: KINDS[k].color }}><strong>{n}</strong> {KIND_COUNT[k][n === 1 ? 0 : 1]}</span>)}</p>
-          {ask}
           <OneWeek today={today} days={days} href={list} />
           <div className="gr-ev-row">{next.map((c) => <NextUp key={c.id} event={c} today={today} href={`${list}/${c.id}`} />)}</div>
         </>) : <><p className="gr-ev-none">Encara no n'hi ha cap</p><OneWeek today={today} days={days} href={list} /></>}
       </div>
       <FiveWeeks today={today} days={days} href={list} />
+      {/* Damunt la vora de dalt; a «Ara», a la fila de baix. */}
+      {ask}
     </section>
   );
 }
@@ -111,7 +112,8 @@ function useSmoothSwap(what: string, ready: boolean) {
     const height = el.offsetHeight, before = was.current;
     was.current = { what, height };
     if (!before.what || before.what === what || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    el.animate([{ height: before.height + "px", overflow: "hidden" }, { height: height + "px", overflow: "hidden" }], { duration: 420, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+    const clipPath = "inset(-24px 0 0 0 round 0 0 20px 20px)"; // per dalt no: hi surt la píndola de «per confirmar»
+    el.animate([{ height: before.height + "px", clipPath }, { height: height + "px", clipPath }], { duration: 420, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
     for (const child of el.children) child.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: "ease-out" });
   });
   return ref;
