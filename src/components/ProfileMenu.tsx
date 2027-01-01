@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { SignOutButton } from "@clerk/nextjs";
 import Icon, { type IconName } from "@/components/Icon";
+import { openOwnProfile } from "@/components/PersonLayer";
 import ThemeSwitch from "@/components/ThemeSwitch";
 import { initialsOf } from "@/lib/nav";
 import { OPEN_PROFILE_MENU } from "@/lib/help";
@@ -100,7 +101,11 @@ export default function ProfileMenu({ user, agency, onSwitchGroup }: { user: Pro
                   <button type="button" className="pmenu-item" onClick={() => { setOpen(false); onSwitchGroup(); }} data-help="perfil-menu-vista"><Icon name="users" /> Canvia de grup</button>
                 )}
                 {part.map((e) => (
-                  <Link key={e.href} href={e.href} prefetch={false} className="pmenu-item" data-help={e.help} onClick={(ev) => { setOpen(false); if (openHere(e.href)) ev.preventDefault(); }}
+                  <Link key={e.href} href={e.href} prefetch={false} className="pmenu-item" data-help={e.help} onClick={(ev) => {
+                    setOpen(false);
+                    if (ev.metaKey || ev.ctrlKey || ev.shiftKey) return; // en una altra pestanya del navegador
+                    if (e.help === "perfil-menu-perfil") { ev.preventDefault(); openOwnProfile(); } else if (openHere(e.href)) ev.preventDefault();
+                  }}
                     aria-current={path === e.href.split("?")[0] && !e.href.includes("?") ? "page" : undefined}>
                     <Icon name={e.icon} /> {e.label}
                   </Link>

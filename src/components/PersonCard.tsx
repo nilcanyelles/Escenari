@@ -63,20 +63,22 @@ export default function PersonCard({ card: c, here, foot, loading, onClose, onCh
   }, []);
   useEffect(() => { if (groupId) detail.current?.scrollIntoView({ block: "nearest" }); }, [groupId]);
 
-  // Tot en una sola pantalla: si no hi cap, s'estreny pas a pas («data-tight»).
+  // Tot en una sola pantalla, sense res per baixar: si no hi cap, s'estreny pas a pas («data-tight»).
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
+    const info = el.querySelector<HTMLElement>(".per-info")!, fits = () => el.scrollHeight <= el.clientHeight + 1;
+    const size = (z: number) => { info.style.zoom = z === 1 ? "" : String(z); info.style.setProperty("--z", String(z)); };
     const fit = () => {
-      el.dataset.tight = "";
-      for (const step of ["1", "1 2", "1 2 3"]) {
-        if (el.scrollHeight <= el.clientHeight + 1) return;
-        el.dataset.tight = step;
-      }
+      size(1); el.dataset.tight = "";
+      for (const step of ["1", "1 2", "1 2 3"]) { if (fits()) return; el.dataset.tight = step; }
+      // Encara no: una mica més petit i, si ni així, dels grups només el logo (en tocar-lo surt la resta).
+      for (const [step, sizes] of [["1 2 3", [0.94, 0.88]], ["1 2 3 4", [1, 0.92, 0.84, 0.76, 0.68, 0.6, 0.52]]] as const)
+        for (const z of sizes) { if (fits()) return; el.dataset.tight = step; size(z); }
     };
     fit();
     const ro = new ResizeObserver(fit);
-    ro.observe(el);
+    ro.observe(el); ro.observe(info);
     document.fonts?.ready.then(fit);
     return () => ro.disconnect();
   }, [c, groupId, loading, root]);

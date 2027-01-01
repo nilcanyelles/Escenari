@@ -1,18 +1,18 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import type { Band } from "@/lib/types";
 import { memberPerms } from "@/lib/perms";
 import { normalize } from "@/lib/text";
+import { bandColor, personPhotoDataUriColored } from "@/lib/tags";
 import { CURRENCIES, formatCurrency } from "@/lib/format";
 import { currencyOf } from "@/lib/route-sheet";
 import { AGENCY_DEFAULT_PCT } from "@/lib/payouts";
-import { leaveBandAction } from "@/app/(artist)/actions";
+import { leaveBandAction, leaveChoicesAction, type LeaveChoices } from "@/app/(artist)/actions";
 import { deleteBandAction } from "@/app/(app)/grup/actions";
 import { bandContentsAction, saveBandPctAction, saveBandRateAction, type BandContents } from "@/app/(app)/grup/settings-actions";
 import ConfirmDialog from "@/components/ConfirmDialog";
-import DeleteButton from "@/components/DeleteButton";
 import Icon from "@/components/Icon";
 import NumberField from "@/components/NumberField";
 import { GROUP_TABS, helpMark, type HomeTab } from "@/components/GroupHome";
@@ -20,11 +20,11 @@ import { GsBtn } from "@/components/GroupParts";
 
 // La configuració del grup, que s'obre amb l'engranatge de l'Inici: una llista de
 // seccions, cadascuna amb la seva pantalla. Només hi entra qui administra el grup.
-export const SETTINGS = ["dades", "permisos", "valors", "diners", "perill"] as const;
+export const SETTINGS = ["dades", "permisos", "valors", "diners"] as const;
 const hue = (h: number) => ({ "--hue": h }) as CSSProperties;
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-export function SettingsList({ band, canDelete, onOpen }: { band: Band; canDelete: boolean; onOpen: (t: HomeTab) => void }) {
+export function SettingsList({ band, onOpen, children }: { band: Band; children?: ReactNode; onOpen: (t: HomeTab) => void }) {
   const people = [...new Map([...band.members, ...band.crew].map((p) => [normalize(p.name), p])).values()];
   const admins = people.filter((p) => memberPerms(p).admin).length, own = Object.values(band.defaultRouteSheet || {}).some((v) => Array.isArray(v) && v.length);
   const pct = band.agencyPct === undefined ? "" : ` · ${band.agencyPct ?? AGENCY_DEFAULT_PCT} % de comissió`;
@@ -33,18 +33,18 @@ export function SettingsList({ band, canDelete, onOpen }: { band: Band; canDelet
     permisos: `${count(people.length, "persona", "persones")} · ${admins ? count(admins, "admin", "admins") : "cap admin"}`,
     valors: own ? "Els camps propis del grup" : "Els camps d'Escenari",
     diners: (band.rate ? formatCurrency(band.rate, currencyOf({ routeSheet: band.defaultRouteSheet })) : "Sense caixet fixat") + pct,
-    perill: canDelete ? "Sortir del grup o eliminar-lo" : "Sortir del grup",
   };
   return (
     <div className="gc-page gs-list">
       {SETTINGS.map((t) => (
-        <div key={t} className={"gs-card gc-row" + (t === "perill" ? " last" : "")} style={hue(GROUP_TABS[t].hue)}>
+        <div key={t} className="gs-card gc-row" style={hue(GROUP_TABS[t].hue)}>
           <button type="button" className="gr-hit" aria-label={"Obre " + GROUP_TABS[t].label} data-help={helpMark[t]} onClick={() => onOpen(t)} />
           <span className="gr-ic"><Icon name={GROUP_TABS[t].icon} size={18} /></span>
           <div className="gs-t"><b>{GROUP_TABS[t].label}</b><small>{says[t]}</small></div>
           <svg className="gc-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
         </div>
       ))}
+      {children}
     </div>
   );
 }
@@ -81,27 +81,54 @@ export function GroupMoney({ band, isManager }: { band: Band; isManager: boolean
   );
 }
 
-/** Sortir d'un grup, preguntant-ho. Si és l'únic admin no pot, i se li diu què ha de fer abans. */
-export function LeaveDialog({ band, manages, onPerms, onClose }: { band: Band; manages: boolean; onPerms?: () => void; onClose: () => void }) {
+/** Sortir d'un grup, preguntant-ho. Un admin hi tria qui ho serà quan marxi, entre qui hi té compte. */
+export function LeaveDialog({ band, manages, photosByName = {}, onInvite, onClose }: { band: Band; manages: boolean; photosByName?: Record<string, string>; onInvite?: () => void; onClose: () => void }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const [who, setWho] = useState<LeaveChoices | null>(manages ? { ask: false, stuck: false, people: [] } : null), [next, setNext] = useState(""), [turn, setTurn] = useState(0);
+  useEffect(() => {
+    if (manages) return;
+    let on = true;
+    leaveChoicesAction(band.id).then((c) => { if (on) { setWho(c); setNext((n) => (c.people.some((p) => p.account && p.name === n) ? n : c.people.find((p) => p.admin)?.name || "")); } })
+      .catch(() => { if (on) setError("No s'ha pogut carregar l'equip. Torna-ho a provar."); });
+    return () => { on = false; };
+  }, [band.id, manages, turn]);
+  const c1 = band.color1 || bandColor(band.id).color, c2 = band.color2 || bandColor(band.id + "x").color;
   return (
     <ConfirmDialog
       title={`Vols sortir de ${band.name}?`}
       message={<>
-        {manages
+        {who?.stuck ? <>Ets l&apos;únic admin i ningú més del grup no té compte a Escenari. Primer has de convidar algú.</>
+          : manages
           ? <>Deixaràs de ser a l&apos;equip i a les convocatòries. Com que el portes des de l&apos;agència, <strong>el continuaràs gestionant</strong>.</>
           : <>Deixaràs de veure&apos;n els esdeveniments, les cançons i la resta. Només hi tornaràs a entrar si et conviden.</>}
+        {who?.ask && (
+          <div className="gl-next" role="radiogroup" aria-label="Qui serà admin quan marxis?">
+            <b>Qui serà admin quan marxis?</b>
+            <div>
+              {[...who.people].sort((a, b) => Number(b.account) - Number(a.account)).map((p) => {
+                const photo = photosByName[normalize(p.name)];
+                return (
+                  <button key={p.name} type="button" role="radio" aria-checked={next === p.name} disabled={!p.account || busy} onClick={() => { setNext(p.name); setError(""); }}>
+                    <img src={photo ? `/api/file/${photo}` : personPhotoDataUriColored(p.name, c1, c2)} alt="" />
+                    <span>{p.name}{!p.account ? <small>Encara no té compte</small> : p.admin && <small>Ja n&apos;és admin</small>}</span>
+                    <i>{next === p.name && <Icon name="check" size={14} />}</i>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
         {error && <div className="fin-neg" role="alert" style={{ fontSize: 13.5, marginTop: 10 }}>{error}</div>}
       </>}
-      confirmLabel="Surt del grup" busy={busy}
-      also={error && onPerms ? { label: "Obre els permisos", onClick: onPerms } : undefined}
+      confirmLabel={who?.stuck ? "Convida algú" : "Surt del grup"} danger={!who?.stuck} busy={busy} blocked={!who || (who.ask && !next)}
       onCancel={onClose}
       onConfirm={async () => {
+        if (who?.stuck) { onClose(); onInvite?.(); return; }
         setBusy(true); setError("");
-        const res = await leaveBandAction(band.id).catch(() => ({ ok: false, error: "", stillManages: false }));
+        const res = await leaveBandAction(band.id, who?.ask ? next : "").catch(() => ({ ok: false, error: "", stillManages: false }));
         setBusy(false);
-        if (!res.ok) return setError(res.error || "No s'ha pogut fer. Torna-ho a provar.");
+        if (!res.ok) { setError(res.error || "No s'ha pogut fer. Torna-ho a provar."); setTurn((t) => t + 1); return; }
         onClose();
         if (!res.stillManages) window.location.assign("/resum"); // l'entrada de l'app: obre un altre dels seus grups
         else router.refresh();
@@ -117,7 +144,8 @@ export const lossOf = (c: BandContents): string[] =>
 
 const ALL = ["Tots els esdeveniments", "Les factures", "Les cançons, les setlists i els riders"]; // si no s'han pogut comptar
 
-export function GroupDanger({ band, inTeam, manages, canDelete, onPerms }: { band: Band; inTeam: boolean; manages: boolean; canDelete: boolean; onPerms: () => void }) {
+/** Sortir del grup i eliminar-lo: dos botons al final de la configuració. Cadascú hi veu el que pot fer. */
+export function GroupExits({ band, inTeam, manages, canDelete, photosByName, onInvite }: { band: Band; inTeam: boolean; manages: boolean; canDelete: boolean; photosByName: Record<string, string>; onInvite: () => void }) {
   const router = useRouter();
   const [ask, setAsk] = useState<"" | "leave" | "delete">("");
   const [loss, setLoss] = useState<string[] | null>(null);
@@ -135,20 +163,10 @@ export function GroupDanger({ band, inTeam, manages, canDelete, onPerms }: { ban
     router.refresh();
   }
   return (
-    <div className="gc-page gs-list">
-      <div className="gs-card gc-row gc-act" style={hue(25)}>
-        <span className="gr-ic"><Icon name="exit" size={18} /></span>
-        <div className="gs-t"><b>Sortir del grup</b><small>{!inTeam ? "No ets a l'equip: el portes des de l'agència" : manages ? "Deixes l'equip, però el continues gestionant" : "El grup continua sense tu"}</small></div>
-        {inTeam && <GsBtn icon="exit" label="Surt del grup" text="Surt del grup" look="danger" data-help="grup-surt" onClick={() => setAsk("leave")} />}
-      </div>
-      {canDelete && (
-        <div className="gs-card gc-row gc-act" style={hue(25)}>
-          <span className="gr-ic"><Icon name="trash" size={18} /></span>
-          <div className="gs-t"><b>Eliminar el grup</b><small>Per a tothom i per sempre</small></div>
-          <DeleteButton help="grup-elimina" onClick={openDelete}>Eliminar grup</DeleteButton>
-        </div>
-      )}
-      {ask === "leave" && <LeaveDialog band={band} manages={manages} onPerms={onPerms} onClose={() => setAsk("")} />}
+    <div className="gc-exits">
+      {inTeam && <GsBtn icon="exit" label="Surt del grup" text="Surt del grup" look="danger" data-help="grup-surt" onClick={() => setAsk("leave")} />}
+      {canDelete && <GsBtn icon="trash" label="Eliminar grup" text="Eliminar grup" look="danger" data-help="grup-elimina" onClick={openDelete} />}
+      {ask === "leave" && <LeaveDialog band={band} manages={manages} photosByName={photosByName} onInvite={onInvite} onClose={() => setAsk("")} />}
       {ask === "delete" && (
         <ConfirmDialog
           title={`Vols eliminar ${band.name}?`}

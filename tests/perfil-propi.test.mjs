@@ -6,7 +6,7 @@ import { actAs, freshDb, load } from "./support/app.mjs";
 const { ownCard } = await load("lib/own-card.ts");
 const { personCard } = await load("lib/person-card.ts");
 const { getProfile } = await load("lib/current-user.ts");
-const { saveSoloProfileAction, setNavAppAction } = await load("app/p/own-actions.ts");
+const { openOwnCardAction, saveSoloProfileAction, setNavAppAction } = await load("app/p/own-actions.ts");
 const { joinByCodeAction, createGroupAsMusicianAction, createAgencyAction } = await load("app/(artist)/actions.ts");
 const J = JSON.stringify;
 let db;
@@ -39,6 +39,13 @@ test("amb grups: tots els teus, i a la imatge només el que veu algú de fora", 
   assert.deepEqual([c.share.done, c.share.rehearsals, c.share.since, c.share.does], [out.done, out.rehearsals, out.since, out.does]);
   assert.equal(out.share, null); assert.equal(out.full, null);
   assert.equal((await mine("ana", "G3")).token, "p_ana2"); // el grup triat mana
+});
+
+test("el que s'obre des del menú és la teva fitxa, i sense sessió no n'hi ha cap", async () => {
+  const c = await mine("gemma");
+  assert.deepEqual(await openOwnCardAction(), c);
+  actAs(null);
+  await assert.rejects(openOwnCardAction());
 });
 
 test("qui porta una agència hi té la mateixa fitxa, amb el seu rol", async () => {

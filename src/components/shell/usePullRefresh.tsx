@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState, type RefObject } from "react";
-import Icon from "@/components/Icon";
 
 // Lliscar per pujar quan ja s'és a dalt de tot, amb el dit o amb dos dits al trackpad, actualitza
 // la pàgina. Mentre arriba, el que hi havia es continua veient. Només compta un gest que comença
@@ -110,7 +109,7 @@ export function usePullRefresh(main: RefObject<HTMLElement | null>, { can, refre
       <div ref={box} className={"ptr" + (state === "load" ? " on" : "")} aria-hidden="true">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><circle cx="12" cy="12" r="9" /></svg>
       </div>
-      <div className="ptr-say" role="status">{state === "done" ? <span><Icon name="check" size={15} />Actualitzat</span> : state === "off" ? <span>Sense connexió</span> : state === "load" ? <span className="sr-only">S&apos;està actualitzant</span> : null}</div>
+      <div className="ptr-say" role="status">{state === "done" ? <span className="sr-only">Actualitzat</span> : state === "off" ? <span>Sense connexió</span> : state === "load" ? <span className="sr-only">S&apos;està actualitzant</span> : null}</div>
     </>
   );
 }
