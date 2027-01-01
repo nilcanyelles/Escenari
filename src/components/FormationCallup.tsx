@@ -172,7 +172,7 @@ export default function FormationCallup({ head, formation, assignments, members,
       if ((e.key !== "Backspace" && e.key !== "Delete") || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !erase.current) return;
       const at = e.target as HTMLElement, me = root.current;
       if (at.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName)) return;
-      if (!me || [...document.querySelectorAll('.route-modal-overlay, .modal-overlay, [aria-modal="true"]')].some((d) => me.compareDocumentPosition(d) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
+      if (!me || [...document.querySelectorAll(':is(.route-modal-overlay, .modal-overlay):not([data-leaving]), [aria-modal="true"]')].some((d) => me.compareDocumentPosition(d) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
       e.preventDefault();
       erase.current();
     };

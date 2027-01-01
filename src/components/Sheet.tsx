@@ -38,11 +38,10 @@ export function useDragToClose(onClose?: () => void) {
       if (y0 < 0) return;
       const fast = dy > 40 && dy / Math.max(1, Date.now() - t0) > 0.6;
       if (dy > Math.min(140, el.offsetHeight * 0.3) || fast) {
-        el.style.transition = "transform 0.16s ease-in";
-        el.style.transform = `translateY(${el.offsetHeight}px)`;
-        // Si en lloc de tancar-se pregunta alguna cosa, torna al seu lloc.
-        window.setTimeout(() => { close.current?.(); window.setTimeout(() => { if (el.isConnected) reset(true); }, 60); }, 150);
+        // Es tanca i, des d'on és, acaba de baixar (lib/motion.ts). Si en lloc de tancar-se pregunta alguna cosa, torna al seu lloc.
         y0 = -1;
+        close.current?.();
+        window.setTimeout(() => { if (el.isConnected && !el.closest("[data-leaving]")) reset(true); }, 60);
       } else reset(true);
     };
     el.addEventListener("touchstart", start, { passive: true });
@@ -72,7 +71,7 @@ export default function Sheet({ title, sub, step, tall, alone, onClose, children
     if (!alone) return;
     // Amb un panell obert des d'un altre, Esc tanca només el de sobre.
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || [...document.querySelectorAll(".te-scrim.alone")].pop() !== scrim.current) return;
+      if (e.key !== "Escape" || [...document.querySelectorAll(".te-scrim.alone:not([data-leaving])")].pop() !== scrim.current) return;
       e.stopImmediatePropagation();
       close.current();
     };

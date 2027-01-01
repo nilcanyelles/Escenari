@@ -6,6 +6,7 @@ import { caES } from "@clerk/localizations";
 import { getCustomInstruments } from "@/lib/custom-instruments";
 import { resetCustomInstruments } from "@/lib/tags";
 import InstrumentRegistry from "@/components/InstrumentRegistry";
+import Motion from "@/components/Motion";
 import NoPageZoom from "@/components/NoPageZoom";
 import ThemeSync from "@/components/ThemeSync";
 import { ALWAYS_DARK, BAR_COLOR, THEME_COOKIE, type Theme } from "@/lib/theme";
@@ -61,6 +62,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </head>
         <body>
           <NoPageZoom />
+          <Motion />
           <ThemeSync theme={theme} />
           <InstrumentRegistry items={customInstruments} />
           {children}
