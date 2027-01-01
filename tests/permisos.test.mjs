@@ -111,7 +111,16 @@ test("el servidor només deixa entrar a cada secció qui en té el permís", asy
   assert.equal(await whoCan(() => team.saveBandVehiclesAction("g", [])), "admin crewadmin gestor");
   assert.equal(await whoCan(() => team.saveBandBackupsAction("g", [])), "admin crewadmin gestor");
   let n = 0;
-  assert.equal(await whoCan(() => team.addBandPersonAction("g", "crew", { name: "Nou " + n++, role: "", instruments: [], phone: "", email: "" })), "admin gent crewadmin gestor");
+  assert.equal(await whoCan(() => team.addBandPersonAction("g", { name: "Nou " + n++, role: "So", instruments: [], phone: "", email: "" })), "admin gent crewadmin gestor");
+});
+
+test("qui s'afegeix és músic, crew o totes dues coses segons el que s'hi posa", async () => {
+  actAs("gestor");
+  const add = (name, instruments, role) => team.addBandPersonAction("g", { name, role, instruments, phone: "", email: "" });
+  const where = async (name) => { const b = (await db.query("select members, crew from bands where id='g'")).rows[0]; return ["members", "crew"].filter((k) => b[k].some((p) => p.name === name)).join(" "); };
+  await add("Toca", ["Guitarra"], ""); await add("Fa so", [], "So"); await add("Tot", ["Veu"], "So"); await add("Res", [], "");
+  assert.deepEqual([await where("Toca"), await where("Fa so"), await where("Tot"), await where("Res")], ["members", "crew", "members crew", "members"]);
+  await assert.rejects(add("tot", [], "Llums"), /aquest nom/);
 });
 
 // El que rep la pàgina de Grup de cadascú: del que no veu, no n'hi ha d'arribar res.

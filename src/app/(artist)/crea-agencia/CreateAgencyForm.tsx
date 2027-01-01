@@ -5,6 +5,7 @@ import BackLink from "@/components/BackLink";
 import BandLogo from "@/components/BandLogo";
 import Icon, { type IconName } from "@/components/Icon";
 import { readImage } from "@/lib/read-image";
+import { useSaveQuestion } from "@/components/useSaveQuestion";
 import { createAgencyAction } from "../actions";
 
 const GETS: [IconName, string][] = [["users", "Els grups que portes, junts"], ["receipt", "Factures i contactes"], ["check", "Els teus grups d'ara segueixen igual"]];
@@ -12,15 +13,18 @@ const GETS: [IconName, string][] = [["users", "Els grups que portes, junts"], ["
 export default function CreateAgencyForm() {
   const [name, setName] = useState(""), [role, setRole] = useState(""), [logo, setLogo] = useState("");
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), file = useRef<HTMLInputElement>(null);
-  async function create() {
-    if (busy || !name.trim()) return;
+  async function create(): Promise<boolean> {
+    if (busy) return false;
+    if (!name.trim()) { setError("Escriu el nom de l'agència."); return false; }
     setBusy(true);
     setError("");
     const res = await createAgencyAction({ name, role, logo }).catch(() => ({ ok: false as const, error: "No s'ha pogut crear. Torna-ho a provar." }));
-    if (res.ok) return window.location.assign("/agencia"); // de cap i de nou: canvia tot el que es pot fer
+    if (res.ok) { await free(); window.location.assign("/agencia"); return new Promise(() => {}); } // de cap i de nou: canvia tot el que es pot fer
     setBusy(false);
     setError(res.error);
+    return false;
   }
+  const { free, dialog } = useSaveQuestion({ dirty: !!(name.trim() || role.trim() || logo), saving: busy, onSave: create, make: { ask: "Crear l'agència?", yes: "Crea-la" } });
   return (
     <div className="ca">
       <BackLink href="/els-meus-grups">Torna enrere</BackLink>
@@ -35,7 +39,8 @@ export default function CreateAgencyForm() {
       <label className="field-group"><span className="field-label">El teu càrrec</span>
         <input className="field-input" value={role} onChange={(e) => setRole(e.target.value)} placeholder="Mànager, booking, producció…" /></label>
       {error && <div className="onboarding-error" role="alert">{error}</div>}
-      <button type="button" className="btn-primary" disabled={busy || !name.trim()} onClick={create} data-help="agencia-nova-crea">{busy ? "Creant l'agència…" : "Crea l'agència"}</button>
+      <button type="button" className="btn-primary" disabled={busy || !name.trim()} onClick={() => void create()} data-help="agencia-nova-crea">{busy ? "Creant l'agència…" : "Crea l'agència"}</button>
+      {dialog}
     </div>
   );
 }

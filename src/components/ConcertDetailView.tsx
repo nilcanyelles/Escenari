@@ -5,6 +5,7 @@ import FoldTitle, { OnlyOpen } from "@/components/FoldTitle";
 import Icon, { type IconName } from "@/components/Icon";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import SaveButton from "@/components/SaveButton";
 import SaveChangesDialog from "@/components/SaveChangesDialog";
 import { riderWords } from "@/lib/rider-send";
 import { useLeaveQuestion } from "@/lib/leave-question";
@@ -357,11 +358,9 @@ export default function ConcertDetailView({
   const [changed, setDirty] = useState(false);
   const touched = useRef(new Set<Extra>());
   const ownSheet = useRef(false); // el full de ruta s'ha tocat aquí: mana el d'aquí, encara que ja s'hagi desat
-  const touch = useCallback((what: Extra) => { touched.current.add(what); if (what === "ruta") ownSheet.current = true; edited(); setDirty(true); setSaved(false); }, [edited]);
+  const touch = useCallback((what: Extra) => { touched.current.add(what); if (what === "ruta") ownSheet.current = true; edited(); setDirty(true); }, [edited]);
   // Hi ha una casella oberta amb un número que encara no compta (vegeu lib/draft-field).
   const [drafting, setDrafting] = useState(false);
-  const [saved, setSaved] = useState(false); // «Desat», un moment
-  useEffect(() => { if (!saved) return; const t = window.setTimeout(() => setSaved(false), 2200); return () => window.clearTimeout(t); }, [saved]);
   const [expenseForm, setExpenseForm] = useState<{ title: string; amount: string; payer: ExpensePayer; thirdPartyName: string }>({ title: "", amount: "", payer: "ambdos", thirdPartyName: "" });
   // Una despesa escrita del tot i sense afegir també és un canvi.
   const expenseReady = !!expenseForm.title.trim() && numberOf(expenseForm.amount) > 0;
@@ -573,7 +572,7 @@ export default function ConcertDetailView({
   ) {
     pendingSaveRef.current = { next, att, subs, noSubs, excl, cont, subConfirmed, fId, fAssign, does };
     edited();
-    setDirty(true); setSaved(false);
+    setDirty(true);
   }
 
   // Desa tot el que s'ha tocat, i res més. Si alguna cosa falla, el que ja s'ha
@@ -586,7 +585,7 @@ export default function ConcertDetailView({
     const extra = expenseReady ? newExpense() : null, adds = extra ? [...expenseAdds, extra] : expenseAdds;
     if (extra) { addsNow.current = adds; setExpenseAdds(adds); setExpenseForm({ ...expenseForm, title: "", amount: "", thirdPartyName: "" }); touch("despeses"); }
     splitFollowsRef.current = false;
-    setSaving(true); setSaved(false);
+    setSaving(true);
     try {
       await saveTouched(touched.current, async (saveIf, todo) => {
       await saveIf("tipus", () => setConcertKindAction(concert.id, kind as (typeof EVENT_KINDS)[number]));
@@ -656,7 +655,6 @@ export default function ConcertDetailView({
     settle();
     if (!dirtyRef.current) return;
     try { await savePending(); } catch { setSaveError(SAVE_FAILED); return; }
-    setSaved(true);
   }
 
   function setField<K extends keyof typeof cf>(k: K, v: string) {
@@ -1226,12 +1224,7 @@ export default function ConcertDetailView({
       {/* Capçalera */}
       <div className="cd-topbar">
         <BackLink onClick={handleBack} help="bolo-tornar" />
-        {saveError && !confirmBackOpen && <span className="cd-save-error" role="alert">{saveError}</span>}
-        {/* No agafa mai el cursor: qui estava escrivint continua on era. */}
-        <button type="button" className={"btn-save cd-save" + (saving || dirty ? "" : saved ? " done" : " off")} aria-disabled={saving || !dirty} data-help="bolo-desa" title={dirty ? "Desa i continua editant" : undefined}
-          onMouseDown={(e) => e.preventDefault()} onClick={() => { void saveHere(); }}>
-          {!saving && !dirty && saved && <Icon name="check" size={15} />}<span aria-live="polite">{saving ? "Desant…" : dirty || !saved ? "Desa" : "Desat"}</span>
-        </button>
+        <SaveButton className="cd-save" dirty={dirty} saving={saving} failed={!!saveError} help="bolo-desa" onSave={() => { void saveHere(); }} />
       </div>
 
       {confirmBackOpen && (
@@ -1412,7 +1405,7 @@ export default function ConcertDetailView({
           </section>
         )}
 
-        {band && formationEdit && <FormationEditor band={band} formation={formationEdit.f} onSave={async (f, only) => { const { id } = await saveFormationAction({ ...f, bandId: band.id, gig: only ? concert.id : undefined }); formationSaved({ ...f, id, bandId: band.id, preferred: f.preferred && !only }); }} onClose={() => { setFormationEdit(null); router.refresh(); }} />}
+        {band && formationEdit && <FormationEditor band={band} formation={formationEdit.f} onSave={async (f, only) => { const { id } = await saveFormationAction({ ...f, bandId: band.id, gig: only ? concert.id : undefined }); formationSaved({ ...f, id, bandId: band.id, preferred: f.preferred && !only }); return id; }} onClose={() => { setFormationEdit(null); router.refresh(); }} />}
 
         <section className="cd-fsec cv-people" data-part={shownSide === "crew" ? "assistencia/crew" : "assistencia/musics"}>
           <div className="cd-fsec-head"><FoldTitle>Qui hi va</FoldTitle></div>

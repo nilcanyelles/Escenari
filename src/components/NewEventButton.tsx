@@ -1,10 +1,8 @@
 "use client";
 
-import Icon from "@/components/Icon";
-import QuickEvent, { KIND_ICON } from "@/components/QuickEvent";
-import { KINDS } from "@/lib/event-screen";
+import QuickEvent, { type NewGig } from "@/components/QuickEvent";
 import BandLogo from "@/components/BandLogo";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import type { Band } from "@/lib/types";
@@ -14,16 +12,11 @@ import { normalize } from "@/lib/text";
 import { markNewEvent, openEvent } from "@/lib/event-preview";
 import { listLinkedMemberNamesAction } from "@/app/(app)/grup/actions";
 
-const ORDER = ["bolo", "assaig", "reunio", "premsa", "altre"] as const;
-// Les marques de l'ajuda guiada (data-help) de cada tipus.
-const helpOf: Record<string, string> = { bolo: "esdeveniment-tipus-bolo", assaig: "esdeveniment-tipus-assaig", reunio: "esdeveniment-tipus-reunio", premsa: "esdeveniment-tipus-premsa", altre: "esdeveniment-tipus-altre" };
-
 // "+ Nou esdeveniment": si es miren tots els grups, primer es tria
-// de quin és; després, el tipus. Un bolo es crea de seguida i s'obre
-// la seva pantalla, on s'omple el que falta; la resta es crea en un moment des de QuickEvent.
+// de quin és. Després, una sola finestra (QuickEvent) per a tots els tipus, amb el més bàsic.
 export default function NewEventButton({ bands, selectedBandId = "", allowBolo = () => true, defaultDate, dayChosen = false, detailBase = () => "/concerts", trigger, onImport }: {
   bands: Band[];
-  onImport?: (bandId: string) => void; // afegeix «Importa Excel» al final del menú, on es poden crear bolos
+  onImport?: (bandId: string) => void; // afegeix «Importa Excel» a dalt de la finestra, on es poden crear bolos
   trigger?: (open: () => void) => React.ReactNode; // un altre botó per obrir-lo (pestanya Esdeveniments)
   selectedBandId?: string;
   allowBolo?: (bandId: string) => boolean; // els músics amb permís creen assajos/reunions, no bolos
@@ -33,15 +26,13 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
 }) {
   const router = useRouter();
   const todayStr = new Date().toISOString().slice(0, 10);
-  const [step, setStep] = useState<"closed" | "band" | "kind" | "quick">("closed");
-  const [kind, setKind] = useState<"assaig" | "reunio" | "altre" | "premsa">("assaig");
+  const [step, setStep] = useState<"closed" | "band" | "quick">("closed");
   const [bandId, setBandId] = useState(selectedBandId || bands[0]?.id || "");
   // Aquest botó viu muntat tota l'estona (no es refà en canviar de dia al
   // calendari), així que l'inicial de "defaultDate" només serveix per al
   // primer cop — es torna a agafar el dia sel·leccionat cada vegada que
   // s'obre el flux (vegeu el onClick del botó "+ Nou esdeveniment").
   const [date, setDate] = useState(defaultDate || todayStr);
-  const [busy, setBusy] = useState(false);
   // Els popups es pengen de <body> via portal: el botó viu dins la barra de
   // filtres (que té backdrop-filter), i un overlay "fixed" a dins seu
   // quedava atrapat i sortia per sota de la pàgina.
@@ -61,39 +52,31 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
   }, [bandId, step]);
   const linkedSet = new Set(linkedNames.map(normalize));
 
-  async function createBolo() {
-    setBusy(true);
+  // «then»: què s'obre després, la pantalla del bolo o, a sobre, el seu formulari.
+  async function createBolo(b: NewGig, then: "hint" | "edit") {
     const created = await saveConcertAction({
-      id: null, bandId: band?.id, bandName: band?.name || "", date: date || defaultDate || todayStr,
-      time: "", venue: "", city: "", festaEntitat: "", amount: 0, status: "pendent",
-      attendance: {}, substitutes: {}, noSubstitute: {}, skipDefaults: true, dayPending: !dayChosen,
+      id: null, bandId: band?.id, bandName: band?.name || "", date: b.date || todayStr, dayPending: !b.date,
+      time: b.time, venue: b.venue, city: b.city, address: b.address, venuePoint: b.venuePoint, festaEntitat: b.title, amount: b.amount, status: "pendent",
+      attendance: {}, substitutes: {}, noSubstitute: {}, skipDefaults: true,
     });
-    setBusy(false);
+    if (!created) throw new Error("No s'ha creat");
     setStep("closed");
-    if (created) { markNewEvent(created.id); openEvent(router, `${detailBase(bandId)}/${created.id}`, created); }
+    markNewEvent(created.id, then);
+    openEvent(router, `${detailBase(bandId)}/${created.id}`, { ...created, dayPending: !b.date });
   }
 
   const many = !selectedBandId && bands.length > 1;
-  function openKinds() {
+  function start() {
     setDate(defaultDate || todayStr);
     if (!many) setBandId(selectedBandId || bands[0]?.id || "");
-    setStep(many ? "band" : "kind");
-  }
-
-  async function chooseKind(k: "bolo" | "assaig" | "reunio" | "altre" | "premsa") {
-    if (k === "bolo") {
-      await createBolo();
-      return;
-    }
-    setKind(k);
-    setStep("quick");
+    setStep(many ? "band" : "quick");
   }
 
   const forBand = band && <span className="cc-band"><BandLogo src={band.logo || bandPhotoDataUri(band)} alt="" />{band.name}</span>;
 
   return (
     <>
-      {trigger ? trigger(openKinds) : <button className="glow-cta" onClick={openKinds} data-help="esdeveniment-nou">+ Nou esdeveniment</button>}
+      {trigger ? trigger(start) : <button className="glow-cta" onClick={start} data-help="esdeveniment-nou">+ Nou esdeveniment</button>}
 
       {step === "band" && portal(
         <div className="te-scrim" onClick={(e) => { if (e.target === e.currentTarget) setStep("closed"); }}>
@@ -104,7 +87,7 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
             </div>
             <div className="ne-groups" data-help="esdeveniment-grup">
               {bands.map((b) => (
-                <button key={b.id} type="button" onClick={() => { setBandId(b.id); setStep("kind"); }}>
+                <button key={b.id} type="button" onClick={() => { setBandId(b.id); setStep("quick"); }}>
                   <BandLogo src={b.logo || bandPhotoDataUri(b)} alt="" />{b.name}
                 </button>
               ))}
@@ -113,35 +96,10 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
         </div>
       )}
 
-      {/* «Nou esdeveniment»: mateix format que triar el transport d'un
-          vehicle nou a una ruta — fitxes amb icona i nom, sense explicacions. */}
-      {step === "kind" && portal(
-        <div className="te-scrim" onClick={(e) => { if (e.target === e.currentTarget) setStep("closed"); }}>
-          <div className="te-sheet" role="dialog" aria-modal="true" aria-label="Nou esdeveniment">
-            <div className="te-sheet-head">
-              {many && <button type="button" className="cf-head-close" aria-label="Torna a triar el grup" title="Torna a triar el grup" onClick={() => setStep("band")}><Icon name="back" size={16} /></button>}
-              <div><h3>Nou esdeveniment</h3>{!selectedBandId && forBand}</div>
-              <button type="button" className="cf-head-close" aria-label="Tanca" onClick={() => setStep("closed")}>✕</button>
-            </div>
-            <div className="te-modes">
-              {ORDER.filter((k) => allowBolo(bandId) || k !== "bolo").map((k) => (
-                <button key={k} type="button" className="te-mode ne-kind" style={{ "--k": KINDS[k].color, "--k-soft": KINDS[k].soft } as CSSProperties} disabled={busy} onClick={() => chooseKind(k)} data-help={helpOf[k]}>
-                  <Icon name={KIND_ICON[k]} />{KINDS[k].label}
-                </button>
-              ))}
-              {onImport && allowBolo(bandId) && (
-                <button type="button" className="te-mode ne-import" onClick={() => { setStep("closed"); onImport(bandId); }} data-help="esdeveniment-importa">
-                  <Icon name="upload" />Importa Excel
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
       {step === "quick" && band && (
-        <QuickEvent band={band} start={kind} date={date} today={todayStr} sub={!selectedBandId && forBand} linked={linkedSet} onClose={() => setStep("closed")}
-          onCreate={async (input) => { await createEventAction(input); setStep("closed"); router.refresh(); }} />
+        <QuickEvent band={band} bolo={allowBolo(bandId)} date={date} dayChosen={dayChosen} today={todayStr} sub={!selectedBandId && forBand} linked={linkedSet} onClose={() => setStep("closed")}
+          onCreate={async (input) => { await createEventAction(input); setStep("closed"); router.refresh(); }}
+          onCreateBolo={createBolo} onImport={onImport && allowBolo(bandId) ? () => { setStep("closed"); onImport(bandId); } : undefined} />
       )}
     </>
   );

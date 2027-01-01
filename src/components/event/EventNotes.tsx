@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import Icon from "@/components/Icon";
 import type { EventCtx } from "@/components/event/EventScreen";
 import { saveNotesAction } from "@/app/(app)/concerts/actions";
 import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
+import SaveButton from "@/components/SaveButton";
 
 // Escriure els detalls (o l'ordre del dia) allà mateix, sense obrir el formulari. El que
 // s'ha escrit i no s'ha desat es guarda aquí mentre l'app és oberta: si s'hi torna, hi és.
@@ -13,33 +13,33 @@ const drafts = new Map<string, string>();
 export const hasNotesDraft = (id: string) => drafts.has(id);
 
 export default function EventNotes({ ctx, text: first, what, onDone }: { ctx: EventCtx; text: string; what: string; onDone: (saved?: string) => void }) {
-  const { data: { concert: c }, done, holdDraft } = ctx, router = useRouter();
-  const [text, setText] = useState(() => drafts.get(c.id) ?? first), [was, setWas] = useState(first);
+  const { data: { concert: c }, holdDraft } = ctx, router = useRouter();
+  const [text, setText] = useState(() => drafts.get(c.id) ?? first), [was, setWas] = useState(first), kept = useRef<string | undefined>(undefined); // el que s'ha desat des d'aquí
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const box = useRef<HTMLDivElement>(null), field = useRef<HTMLTextAreaElement>(null);
   const changed = text.trim() !== was.trim();
   useEffect(() => { if (changed) drafts.set(c.id, text); else drafts.delete(c.id); }, [changed, text, c.id]);
 
+  // Es desa i es continua escrivint.
   async function save(): Promise<boolean> {
     if (busy) return false;
-    if (!changed) { onDone(); return true; }
+    if (!changed) return true;
     setBusy(true); setError("");
     const r = await saveNotesAction(c.id, text, was).catch(() => ({ error: "No s'ha pogut desar. El text continua aquí: torna-ho a provar.", now: undefined }));
     setBusy(false);
     if (r.error) { setError(r.error); if (r.now !== undefined) setWas(r.now); return false; }
     drafts.delete(c.id);
-    done("Desat.");
-    onDone(text.trim());
+    setWas(text); kept.current = text.trim();
     router.refresh();
     return true;
   }
-  const drop = () => { drafts.delete(c.id); onDone(); };
+  const drop = () => { drafts.delete(c.id); onDone(kept.current); };
 
   // Mentre hi ha canvis, la pantalla pregunta abans de marxar d'aquí (EventScreen).
   const now = useRef({ save, drop });
   now.current = { save, drop };
   useIsomorphicLayoutEffect(() => {
-    holdDraft(changed ? { save: () => now.current.save(), drop: () => now.current.drop() } : null);
+    holdDraft(changed ? { save: async () => { const ok = await now.current.save(); if (ok) now.current.drop(); return ok; }, drop: () => now.current.drop() } : null);
     return () => holdDraft(null);
   }, [changed, holdDraft]);
 
@@ -79,8 +79,8 @@ export default function EventNotes({ ctx, text: first, what, onDone }: { ctx: Ev
         }} />
       {error && <div className="sh-error" role="alert">{error}</div>}
       <div className="es-notes-b">
-        <button type="button" className="es-btn sm" disabled={busy} onClick={drop}>Cancel·la</button>
-        <button type="button" className="es-btn main sm" disabled={busy || !changed} data-help="esdeveniment-detalls-desa" onClick={() => { void save(); }}><Icon name="check" size={16} />{busy ? "Desant…" : "Desa"}</button>
+        <button type="button" className="es-btn sm" disabled={busy} onClick={drop}>{changed ? "Cancel·la" : "Tanca"}</button>
+        <SaveButton dirty={changed} saving={busy} failed={!!error} help="esdeveniment-detalls-desa" onSave={() => void save()} />
       </div>
     </div>
   );

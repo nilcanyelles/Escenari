@@ -14,6 +14,7 @@ import { instrumentIconFor, splitInstruments } from "@/lib/tags";
 import type { CreateGroupPerson, CreateGroupResult } from "@/lib/group-create";
 import { createGroupAction } from "@/app/(app)/agencia/actions";
 import { createGroupAsMusicianAction } from "@/app/(artist)/actions";
+import { useSaveQuestion } from "@/components/useSaveQuestion";
 
 const DEFAULT_COLOR1 = "#8b7bff";
 const DEFAULT_COLOR2 = "#e86bd0";
@@ -82,6 +83,9 @@ export default function CreateGroupModal({ onClose, mode = "agency", selfName = 
     }
     setBusy(false);
   }
+  // Un cop creat, la finestra es queda amb els enllaços per convidar la gent.
+  const dirty = !result && !!(name.trim() !== initialName.trim() || city.trim() || logo || tags.trim() || people.some((p) => p.name.trim() || p.email.trim()));
+  const { leave, dialog } = useSaveQuestion({ dirty, saving: busy, onSave: async () => { await create(); return false; }, close: onClose, make: { ask: "Crear el grup?", yes: "Crea'l" } });
 
   function openGroup() {
     if (!result) return;
@@ -91,11 +95,11 @@ export default function CreateGroupModal({ onClose, mode = "agency", selfName = 
   }
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div className="modal-overlay" onClick={() => leave()}>
       <div className="modal wide cg-modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
           <div className="modal-title">{result ? `${name} creat` : mode === "musician" ? "Crea el teu grup" : "Nou grup"}</div>
-          <button className="cf-head-close" onClick={onClose}>✕</button>
+          <button className="cf-head-close" onClick={() => leave()}>✕</button>
         </div>
 
         {result ? (
@@ -127,7 +131,7 @@ export default function CreateGroupModal({ onClose, mode = "agency", selfName = 
             )}
             <div className="modal-actions">
               <div className="spacer"></div>
-              <button className="btn-outline" onClick={onClose}>Tanca</button>
+              <button className="btn-outline" onClick={() => leave()}>Tanca</button>
               <button className="btn-save" onClick={openGroup}>Obre el grup</button>
             </div>
           </div>
@@ -233,12 +237,13 @@ export default function CreateGroupModal({ onClose, mode = "agency", selfName = 
             {error && <div className="fin-neg" style={{ fontSize: 13 }}>{error}</div>}
             <div className="modal-actions">
               <div className="spacer"></div>
-              <button className="btn-outline" onClick={onClose}>Cancel·la</button>
+              <button className="btn-outline" onClick={() => leave()}>Cancel·la</button>
               <button className="btn-save" disabled={busy || !name.trim()} onClick={create} data-help="grup-nou-crea">{busy ? "Creant…" : "Crea el grup"}</button>
             </div>
           </div>
         )}
       </div>
+      {dialog}
     </div>
   );
 }

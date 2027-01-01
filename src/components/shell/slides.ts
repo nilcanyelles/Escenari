@@ -1,3 +1,4 @@
+import { leaveHeld } from "@/lib/leave-guard";
 import { calm, listenSwipes, OVER, wide } from "@/components/shell/swipe";
 import { Pager, type Seen } from "@/lib/pager";
 import type { MainTab } from "@/lib/my-groups";
@@ -81,7 +82,7 @@ export class TabSlides {
     col.append(this.box);
     const width = () => this.box.clientWidth || window.innerWidth;
     this.off.push(listenSwipes(col, {
-      box: main, width, begin: () => this.begin(), pager: () => this.pager, ready: () => !!this.env.here(),
+      box: main, width, begin: () => this.begin(), pager: () => this.pager, ready: () => !!this.env.here() && !leaveHeld(),
       mine: (e) => { const t = e.target as Node; return this.box.contains(t) || this.main.contains(t); },
     }));
     this.listen(window, "popstate", () => this.cancel());

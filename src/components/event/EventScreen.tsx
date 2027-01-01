@@ -216,8 +216,11 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
   }, hint);
   const ctx: EventCtx = { data, places, moments, live, now, attendance, answer, busy, called, saved: !!saved, fail, done, edit, hint, holds, holdDraft, after, landing: landing?.to.part || "", away: panes.moving };
   const mayEdit = can.form && !saved, header = holdable(ctx, "info/dades");
-  // S'acaba de crear: es diu un sol cop com s'edita.
-  useEffect(() => { if (mayEdit && takeNewEvent(c.id)) setNote({ text: "Mantén premut per editar", bad: false, icon: "hand" }); }, [mayEdit, c.id]);
+  // S'acaba de crear: es diu un sol cop com s'edita, o se n'obre el formulari. En sortir-ne, es torna aquí.
+  useEffect(() => {
+    const then = mayEdit && takeNewEvent(c.id);
+    if (then === "edit") openEvent(router, `${form}#info/dades`, opening); else if (then) setNote({ text: "Mantén premut per editar", bad: false, icon: "hand" });
+  }, [mayEdit, c.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const goBack = () => after(() => (saved ? saved.back() : router.back()));
   const back = modal || saved

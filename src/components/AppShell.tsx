@@ -1,5 +1,6 @@
 "use client";
 
+import { canLeave } from "@/lib/leave-guard";
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, useTransition } from "react";
 import type { PrefetchKind } from "next/dist/client/components/router-reducer/router-reducer-types";
@@ -51,6 +52,7 @@ export default function AppShell({ user, groups, current, all, area, access, chi
   useEffect(() => { document.cookie = `escenari_view=${area}; path=/; max-age=31536000; samesite=lax`; }, [area]);
 
   function choose(id: string, href?: string) {
+    if (!canLeave(() => choose(id, href))) return; // hi ha canvis sense desar: ho pregunta la pantalla
     shared.now?.cancel();
     const to = groups.find((g) => g.id === id) || null;
     if (id !== (picked ?? current)) setOpening({ name: to?.name || "tots els grups" });

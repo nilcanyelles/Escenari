@@ -8,6 +8,7 @@ import { addPracticeGoalAction, deletePracticeGoalAction, logPracticeAction, del
 import BackLink from "@/components/BackLink";
 import Dropdown from "@/components/Dropdown";
 import { DateField } from "@/components/WheelPicker";
+import { useSaveQuestion } from "@/components/useSaveQuestion";
 
 function fmtMin(min: number): string {
   if (min >= 60) return Math.floor(min / 60) + "h " + String(min % 60).padStart(2, "0") + "'";
@@ -19,7 +20,18 @@ export default function PracticeView({ goals, entries, today }: { goals: Practic
   const router = useRouter();
   const [newGoal, setNewGoal] = useState("");
   const [log, setLog] = useState({ goalId: "", date: today, minutes: "30", notes: "" });
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState(false), [failed, setFailed] = useState(false);
+  async function register(): Promise<boolean> {
+    if (saving || !parseInt(log.minutes, 10)) return false;
+    setSaving(true); setFailed(false);
+    try { await logPracticeAction({ goalId: log.goalId || null, date: log.date, minutes: parseInt(log.minutes, 10) || 0, notes: log.notes }); }
+    catch { setSaving(false); setFailed(true); return false; }
+    setLog((p) => ({ ...p, notes: "" }));
+    router.refresh();
+    setSaving(false);
+    return true;
+  }
+  const { dialog } = useSaveQuestion({ dirty: !!log.notes.trim(), saving, onSave: register });
 
   const goalById: Record<string, string> = {};
   goals.forEach((g) => { goalById[g.id] = g.name; });
@@ -65,13 +77,9 @@ export default function PracticeView({ goals, entries, today }: { goals: Practic
           <input className="field-input compact-field" placeholder="Notes" value={log.notes} onChange={(e) => setLog({ ...log, notes: e.target.value })} />
         </div>
         <button type="button" className="btn-save" style={{ marginTop: 10 }} disabled={saving || !parseInt(log.minutes, 10)} data-help="practica-registra"
-          onClick={async () => {
-            setSaving(true);
-            await logPracticeAction({ goalId: log.goalId || null, date: log.date, minutes: parseInt(log.minutes, 10) || 0, notes: log.notes });
-            setLog((p) => ({ ...p, notes: "" }));
-            router.refresh();
-            setSaving(false);
-          }}>{saving ? "Desant…" : "Registra"}</button>
+          onClick={() => void register()}>{saving ? "Desant…" : "Registra"}</button>
+        {failed && <p className="sh-error" role="alert">No s&apos;ha pogut desar. Torna-ho a provar.</p>}
+        {dialog}
       </div>
 
       {/* Gràfica setmanal */}

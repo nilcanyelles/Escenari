@@ -36,7 +36,7 @@ export async function saveFormationAction({ gig = "", ...input }: FormationDraft
 
 // Desa una formació des de la pantalla d'un bolo, i el bolo es queda amb ella. Qui hi
 // tenia una plaça que encara hi és, la conserva; per a la resta es torna a mirar qui hi cap.
-export async function saveGigFormationAction(concertId: string, f: FormationDraft, only: boolean): Promise<{ id: string; callup: CallupState } | { error: string }> {
+export async function saveGigFormationAction(concertId: string, f: FormationDraft, only: boolean): Promise<{ id: string; callup: CallupState } | { id: string; error: string }> {
   const { workspaceId, bandId } = await requireConcertAccess(concertId, "events"), pool = db();
   await requireBandAccess(bandId, "members");
   const band = (await pool.query("select members, crew from bands where id=$1", [bandId])).rows[0];
@@ -44,10 +44,10 @@ export async function saveGigFormationAction(concertId: string, f: FormationDraf
   const { id } = await saveFormationAction({ ...f, bandId, gig: only ? concertId : undefined });
   for (let i = 0; i < 4; i++) {
     const c = (await pool.query("select formation_id, formation_assignments, convocatoria_excluded from concerts where id=$1 and workspace_id=$2", [concertId, workspaceId])).rows[0];
-    if (!c) return { error: "Aquest esdeveniment ja no hi és." };
+    if (!c) return { id, error: "Aquest esdeveniment ja no hi és." };
     const now = { formationId: c.formation_id || null, assignments: c.formation_assignments || {}, excluded: c.convocatoria_excluded || {} };
     const next = applyCallup(band, (x) => before.get(x), now, { formation: id, slots: f.slots });
-    if ("error" in next) return next;
+    if ("error" in next) return { id, error: next.error };
     const saved = await pool.query(
       `update concerts set formation_id=$1, formation_assignments=$2, convocatoria_excluded=$3
        where id=$4 and workspace_id=$5 and formation_id is not distinct from $6
@@ -56,7 +56,7 @@ export async function saveGigFormationAction(concertId: string, f: FormationDraf
     );
     if (saved.rowCount) { revalidateFormations(); revalidatePath("/calendari"); revalidatePath("/inici"); return { id, callup: next }; }
   }
-  return { error: "La formació s'ha desat, però la convocatòria s'està canviant ara mateix. Torna-la a triar." };
+  return { id, error: "La formació s'ha desat, però la convocatòria s'està canviant ara mateix. Torna-la a triar." };
 }
 
 export async function deleteFormationAction(bandId: string, formationId: string) {

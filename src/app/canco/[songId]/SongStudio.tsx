@@ -11,6 +11,7 @@ import DeleteFileDialog from "@/components/DeleteFileDialog";
 import Icon, { type IconName } from "@/components/Icon";
 import InstrumentSheet from "@/components/InstrumentSheet";
 import { useNotice } from "@/components/Notice";
+import SaveButton from "@/components/SaveButton";
 import SaveChangesDialog from "@/components/SaveChangesDialog";
 import StorageManagerModal from "@/components/StorageManagerModal";
 import { useMedia } from "@/components/usePhone";
@@ -64,11 +65,13 @@ export default function SongStudio({ song, bandId, bandName, bandLogo, bandColor
   const scoreInput = useRef<HTMLInputElement>(null), trackInput = useRef<HTMLInputElement>(null), target = useRef(ALL_VOICES);
 
   const now = JSON.stringify([form, tags, tagText.trim(), instruments, moved, gone]);
-  const [before] = useState(now), dirty = now !== before;
+  const [before, setBefore] = useState(now), dirty = now !== before;
   // L'«enrere» del navegador, amb una partitura oberta, només la tanca.
   const leave = useLeaveQuestion(dirty || !!viewing, () => (viewing ? setViewing(null) : setAsking(true)), backHref);
 
-  const files = song.files.filter((f) => !gone.includes(f.id));
+  // Els que ja s'han eliminat en desar no tornen a sortir, encara que la llista no s'hagi refrescat.
+  const erased = useRef<string[]>([]);
+  const files = song.files.filter((f) => !gone.includes(f.id) && !erased.current.includes(f.id));
   const at = filesByInstrument(instruments, files, moved), of = (ins: string) => files.filter((f) => at[f.id] === ins);
   const scores = files.filter((f) => !isTrack(f)), tracks = files.filter(isTrack);
   const strays = strayInstruments(instruments, scores, moved);
@@ -78,9 +81,11 @@ export default function SongStudio({ song, bandId, bandName, bandLogo, bandColor
   function go(to: Tab) { setTab(to); setTyping(false); if (body.current) body.current.scrollTop = 0; }
 
   // ---- Desar
-  const erased = useRef<string[]>([]); // els que ja s'han eliminat, si s'ha de tornar a provar
-  async function save() {
-    if (saving) return;
+  // Es desa i es continua editant. El que s'escriu mentrestant queda pendent: «sent» és el que
+  // s'ha enviat. Torna si ha anat bé.
+  async function save(): Promise<boolean> {
+    if (saving) return false;
+    const sent = now;
     setSaving(true); setFailed(false);
     try {
       await saveSongAction({
@@ -88,9 +93,12 @@ export default function SongStudio({ song, bandId, bandName, bandLogo, bandColor
         notes: form.notes, lyrics: form.lyrics, coverUrl: form.coverUrl, instruments, tags: withTag(tags, tagText), fileInstruments: filesToRename(instruments, files, moved),
       });
       for (const id of gone) if (!erased.current.includes(id)) { await deleteFileAction(bandId || null, id); erased.current.push(id); }
-    } catch { setSaving(false); setFailed(true); return; }
-    leave();
+    } catch { setSaving(false); setFailed(true); return false; }
+    setBefore(sent); setSaving(false);
+    router.refresh();
+    return true;
   }
+  const saveAndLeave = async () => { if (await save()) leave(); };
   const exit = () => (dirty ? setAsking(true) : leave());
 
   // ---- Dades
@@ -181,9 +189,9 @@ export default function SongStudio({ song, bandId, bandName, bandLogo, bandColor
         <button type="button" className="me-round" aria-label={`Torna: ${backLabel}`} title={backLabel} onClick={exit}><Icon name="back" size={21} /></button>
         <div className="me-title">
           <h1>{form.title.trim() || "Sense títol"}</h1>
-          <p><span className="me-of">{bandName}</span>{failed ? <span className="me-bad"><Icon name="alert" size={14} />No s&apos;ha desat</span> : dirty ? <span>Canvis sense desar</span> : <span className="me-saved"><Icon name="check" size={14} />Desat</span>}</p>
+          <p><span className="me-of">{bandName}</span></p>
         </div>
-        <button type="button" className="me-btn main" disabled={saving} data-help="canco-desa" onClick={save}>{saving ? <span className="me-spin" /> : <Icon name="check" size={18} />}{failed ? "Torna-hi" : "Desa"}</button>
+        <SaveButton dirty={dirty} saving={saving} failed={failed} help="canco-desa" onSave={() => void save()} />
       </header>
       <nav className="cs-tabs" role="tablist" aria-label="Apartats de la cançó">
         {tabs.map(([k, icon, name]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => go(k)}><Icon name={icon} size={21} /><span>{name}</span></button>)}
@@ -216,6 +224,6 @@ export default function SongStudio({ song, bandId, bandName, bandLogo, bandColor
           message={one ? "Té un fitxer. Què en fem? Si l'elimines, no es podrà recuperar un cop desis la cançó." : `Té ${some} fitxers. Què en fem? Si els elimines, no es podran recuperar un cop desis la cançó.`}
           also={{ label: `${one ? "Passa'l" : "Passa'ls"} a «${ALL_VOICES}»`, onClick: () => remove(removing, true) }} onConfirm={() => remove(removing, false)} onCancel={() => setRemoving(null)} />
       )}
-      {asking && <SaveChangesDialog busy={saving} error={failed ? "No s'ha pogut desar. Comprova la connexió i torna-ho a provar." : ""} onSave={save} onDiscard={leave} onStay={() => setAsking(false)} />}
+      {asking && <SaveChangesDialog busy={saving} error={failed ? "No s'ha pogut desar. Comprova la connexió i torna-ho a provar." : ""} onSave={() => void saveAndLeave()} onDiscard={leave} onStay={() => setAsking(false)} />}
   </>);
 }

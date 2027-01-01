@@ -11,6 +11,7 @@ import { numberOf } from "@/lib/number-text";
 import { INCOME_CATEGORIES, EXPENSE_CATEGORIES, type Transaction } from "@/lib/finance";
 import { saveTransactionAction, deleteTransactionAction, uploadReceiptAction } from "@/app/(app)/estadistiques/finance-actions";
 import { DateField } from "@/components/WheelPicker";
+import { useSaveQuestion } from "@/components/useSaveQuestion";
 
 // CSV per al gestor/comptable, amb BOM perquè l'Excel l'obri bé.
 function downloadCsv(name: string, headers: string[], rows: (string | number)[][]) {
@@ -38,7 +39,7 @@ export default function FinancePanel({ transactions, bands, concerts, invoices =
     fund: "",
     notes: "",
   });
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState(false), [error, setError] = useState("");
   const [visible, setVisible] = useState(15);
   const receiptInput = useRef<HTMLInputElement>(null);
   const receiptForRef = useRef<string | null>(null);
@@ -93,9 +94,11 @@ export default function FinancePanel({ transactions, bands, concerts, invoices =
     return Object.entries(map).map(([nom, saldo]) => ({ nom, saldo }));
   }, [transactions]);
 
-  async function handleSave() {
-    setSaving(true);
-    await saveTransactionAction({
+  async function handleSave(): Promise<boolean> {
+    if (saving) return false;
+    if (!form.amount) { setError("Falta l'import."); return false; }
+    setSaving(true); setError("");
+    try { await saveTransactionAction({
       id: null,
       kind: form.kind,
       category: form.category,
@@ -105,12 +108,12 @@ export default function FinancePanel({ transactions, bands, concerts, invoices =
       member: form.member,
       fund: form.fund,
       notes: form.notes,
-    });
-    setForm((p) => ({ ...p, amount: "", notes: "" }));
-    setFormOpen(false);
+    }); } catch { setError("No s'ha pogut desar. Torna-ho a provar."); setSaving(false); return false; }
     router.refresh();
     setSaving(false);
+    return true;
   }
+  const { leave, done, dialog } = useSaveQuestion({ dirty: formOpen && !!(form.amount || form.notes.trim()), saving, onSave: handleSave, close: () => { setForm((p) => ({ ...p, amount: "", notes: "" })); setFormOpen(false); setError(""); } });
 
   const cats = form.kind === "ingres" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
   const concertsById: Record<string, Concert> = {};
@@ -176,9 +179,11 @@ export default function FinancePanel({ transactions, bands, concerts, invoices =
               <input className="field-input compact-field" placeholder="Fons (opcional): Disc nou…" value={form.fund} onChange={(e) => setForm({ ...form, fund: e.target.value })} />
               <input className="field-input compact-field" placeholder="Notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
             </div>
+            {error && <p className="sh-error" role="alert">{error}</p>}
+            {dialog}
             <div style={{ display: "flex", gap: 8 }}>
-              <button type="button" className="btn-outline" onClick={() => setFormOpen(false)}>Cancel·la</button>
-              <button type="button" className="btn-save" disabled={saving || !form.amount} onClick={handleSave} data-help="moviment-desa">{saving ? "Desant…" : "Desa"}</button>
+              <button type="button" className="btn-outline" disabled={saving} onClick={() => leave()}>Cancel·la</button>
+              <button type="button" className="btn-save" disabled={saving || !form.amount} onClick={async () => { if (await handleSave()) done(); }} data-help="moviment-desa">{saving ? "Desant…" : "Desa"}</button>
             </div>
           </div>
         )}

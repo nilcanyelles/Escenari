@@ -5,6 +5,7 @@ import { db } from "./db";
 import { visibleBandIds } from "./current-user";
 import type { Band, Concert, Invoice, CompanyInfo, ClientDetails, Contact } from "./types";
 import { normalizeContact } from "./types";
+import { dayPending } from "@/lib/route-sheet";
 
 function toDateStr(d: Date | string): string {
   if (typeof d === "string") return d.slice(0, 10);
@@ -132,14 +133,15 @@ export async function getConcertById(workspaceId: string, id: string): Promise<C
 }
 
 // Altres esdeveniments del mateix dia i hora (per detectar coincidències de
-// convocatòria) — consulta acotada a aquella data, no tot l'historial.
+// convocatòria) — consulta acotada a aquella data, no tot l'historial. Els que
+// encara no tenen el dia decidit no hi compten: la data que porten és provisional.
 export async function getConcertsOnDate(workspaceId: string, date: string, excludeId: string): Promise<Concert[]> {
   const [{ rows: allRows }, scope] = await Promise.all([
     db().query("select * from concerts where workspace_id=$1 and date=$2 and id<>$3 and status<>'cancel·lat'", [workspaceId, date, excludeId]),
     visibleBandIds(),
   ]);
   const rows = scope ? allRows.filter((r) => scope.has(r.band_id)) : allRows;
-  return rows.map(mapConcertRow);
+  return rows.map(mapConcertRow).filter((c) => !dayPending(c));
 }
 
 // Historial d'un recinte concret (per a la fitxa del concert) — acotat pel

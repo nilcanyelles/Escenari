@@ -110,7 +110,8 @@ export function openEvent(router: { push: (href: string) => void }, href: string
   router.push(href);
 }
 
-// Un bolo que s'acaba de crear: la seva pantalla, el primer cop, diu com s'edita.
-let made = "";
-export const markNewEvent = (id: string) => { made = id; };
-export function takeNewEvent(id: string): boolean { if (made !== id) return false; made = ""; return true; }
+// Un bolo que s'acaba de crear: la seva pantalla, el primer cop, diu com s'edita («hint») o, si
+// s'ha demanat de continuar editant-lo, n'obre de seguida el formulari («edit»).
+let made: { id: string; then: "hint" | "edit" } | null = null;
+export const markNewEvent = (id: string, then: "hint" | "edit" = "hint") => { made = { id, then }; };
+export function takeNewEvent(id: string): "hint" | "edit" | null { if (made?.id !== id) return null; const { then } = made; made = null; return then; }

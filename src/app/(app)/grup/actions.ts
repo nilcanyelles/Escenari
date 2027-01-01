@@ -173,25 +173,25 @@ export async function saveBandAppearanceAction(bandId: string, input: { name: st
 
 // ---------- Alta de membres i tècnics des de la pàgina del grup ----------
 
-export async function addBandPersonAction(bandId: string, kind: "member" | "crew", person: { name: string; role: string; instruments: string[]; phone: string; email: string }) {
+// Segons el que hi hagi: amb instruments és músic, amb funcions és crew, i amb les
+// dues coses, totes dues. Sense res, músic.
+export async function addBandPersonAction(bandId: string, person: { name: string; role: string; instruments: string[]; phone: string; email: string }) {
   // Gestor, o membre amb el permís "Afegir gent".
   await requireBandAccess(bandId, "members");
   const band = (await db().query("select members, crew from bands where id=$1", [bandId])).rows[0];
   if (!band) throw new Error("Grup no trobat");
-  const entry = {
-    name: person.name.trim(),
-    role: kind === "member" ? person.instruments.join(", ") : person.role.trim(),
-    instruments: kind === "member" ? person.instruments : undefined,
-    phone: person.phone.trim() || undefined,
-    email: person.email.trim() || undefined,
-  };
-  if (!entry.name) throw new Error("Falta el nom");
-  const col = kind === "member" ? "members" : "crew";
-  const list = (kind === "member" ? band.members : band.crew) || [];
-  if (list.some((p: { name: string }) => p.name.trim().toLowerCase() === entry.name.toLowerCase())) {
-    throw new Error("Ja hi ha algú amb aquest nom");
-  }
-  await db().query(`update bands set ${col}=$1 where id=$2`, [JSON.stringify(list.concat([entry])), bandId]);
+  const name = person.name.trim(), role = person.role.trim();
+  if (!name) throw new Error("Falta el nom");
+  const contact = { phone: person.phone.trim() || undefined, email: person.email.trim() || undefined };
+  const members: Person[] = band.members || [], crew: Person[] = band.crew || [];
+  const taken = (list: Person[]) => list.some((p) => p.name.trim().toLowerCase() === name.toLowerCase());
+  const plays = person.instruments.length > 0 || !role;
+  if ((plays && taken(members)) || (role && taken(crew))) throw new Error("Ja hi ha algú amb aquest nom");
+  await db().query("update bands set members=$1, crew=$2 where id=$3", [
+    JSON.stringify(plays ? members.concat([{ name, role: person.instruments.join(", "), instruments: person.instruments, ...contact }]) : members),
+    JSON.stringify(role ? crew.concat([{ name, role, ...contact }]) : crew),
+    bandId,
+  ]);
   revalidatePath("/grup");
 }
 

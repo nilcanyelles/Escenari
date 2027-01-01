@@ -857,19 +857,6 @@ button, a, summary, [role="button"], .clickable { -webkit-tap-highlight-color: t
 
 /* ---------- FILTER BARS ---------- */
 .filter-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-/* Quan el grup encara no té cap esdeveniment, només queda il·luminat el botó
-   "+ Nou esdeveniment" (vegeu EmptySpotlight a ConcertsView.tsx): la foscor és
-   l'ombra, enorme, d'un requadre invisible a sobre del botó. Va per damunt de
-   la navegació i per sota de les finestres (z-index 40). */
-.empty-spotlight {
-  --dark: oklch(0.08 0.01 270 / 0.82);
-  position: fixed; z-index: 39; pointer-events: none; border-radius: 999px;
-  box-shadow: 0 0 0 200vmax var(--dark), inset 0 0 12px 4px var(--dark);
-  animation: empty-spotlight-in 0.5s ease-out; transition: opacity var(--t-screen);
-}
-.empty-spotlight.lit { opacity: 0; }
-@keyframes empty-spotlight-in { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .empty-spotlight { animation: none; transition: none; } }
 .concerts-list, .contactes-list { display: flex; flex-direction: column; gap: 16px; }
 .t-head.concerts-cols, .t-head.contactes-cols, .t-head.ccols {
   position: sticky; top: var(--head); z-index: 2; background: var(--bg-card);
@@ -1124,7 +1111,11 @@ body:has(.event-preview) { overflow: hidden; }
 .cf-confirm-message { font-size: 14px; color: var(--text); margin-bottom: 18px; }
 .cf-confirm-file { display: block; margin-bottom: 6px; font-weight: 600; overflow-wrap: anywhere; }
 .cf-confirm-actions { justify-content: center; margin-top: 0; }
-.modal .cf-confirm-title:has(+ .cf-confirm-save) { margin-bottom: 18px; }
+/* «Vols desar els canvis?»: la finestra fa just el que ocupen les lletres i els botons. */
+.modal.cf-confirm-modal:has(> .cf-confirm-save) { flex: none; width: fit-content !important; min-width: 0; max-width: calc(100vw - 20px) !important; padding: 14px !important; }
+.modal .cf-confirm-title:has(+ .cf-confirm-save) { margin-bottom: 12px; }
+.cf-confirm-save:not(.choice) { flex-wrap: nowrap; gap: 8px; }
+.cf-confirm-save:not(.choice) > button { width: auto; flex: none; white-space: nowrap; }
 .cf-confirm-save .btn-save { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
 /* Quan hi ha més d'una manera de desar-ho: una a sota de l'altra, amb què vol dir cadascuna. */
 .cf-confirm-save.choice { flex-direction: column; align-items: stretch; gap: 8px; }
@@ -1685,7 +1676,6 @@ button.ev-switch-item { border: 0; background: none; font-family: inherit; curso
 @keyframes at-day { 0%, 45% { box-shadow: 0 0 0 2px var(--accent); } 100% { box-shadow: 0 0 0 2px transparent; } }
 .ev-switch-item.on { color: oklch(0.99 0.01 330); background: linear-gradient(135deg, oklch(0.66 0.25 330), oklch(0.58 0.23 295)); }
 /* «Importa Excel» al menú del «+»: com les altres fitxes, però vora puntejada. */
-.te-mode.ne-import { border-style: dashed; color: var(--text-dim); }
 .te-mode:disabled { opacity: 0.5; cursor: default; }
 
 .glow .table-wrap {
@@ -3750,7 +3740,6 @@ button.ev-switch-item { border: 0; background: none; font-family: inherit; curso
 .me-top { flex: none; display: flex; align-items: center; gap: 10px; padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(8px, env(safe-area-inset-left)); border-bottom: 1px solid var(--border-soft); }
 .me-title { flex: 1; min-width: 0; }
 .me-title p { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; color: var(--text-muted); font-size: 13px; line-height: 19px; font-variant-numeric: tabular-nums; }
-.me-saved { display: inline-flex; align-items: center; gap: 4px; }
 .me .me-retry { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding: 0 10px; border: 0; border-radius: 99px; background: oklch(0.68 0.18 25 / 0.14); color: var(--red); font-size: 13px; font-weight: 600; }
 .me-name { display: block; width: calc(100% + 8px); margin: 0 -4px; padding: 1px 4px; border: 0; border-radius: 7px; background: none; color: var(--text); resize: none; overflow: hidden; font: 700 17px/21px "Space Grotesk", sans-serif; }
 .me-name::placeholder { color: var(--text-fainter); }
@@ -3863,7 +3852,6 @@ button.ev-switch-item { border: 0; background: none; font-family: inherit; curso
 .me-page { position: fixed; left: 0; right: 0; top: var(--me-y, 0); height: var(--me-h, 100dvh); display: flex; flex-direction: column; overflow: hidden; background: var(--bg); }
 .me-title h1 { font: 700 17px/21px "Space Grotesk", sans-serif; overflow-wrap: anywhere; }
 .me-page .me-btn.main { flex: none; }
-.me-bad { display: inline-flex; align-items: center; gap: 4px; color: var(--red); }
 .me .me-error { margin-bottom: 12px; padding: 11px 14px; border-radius: 13px; background: oklch(0.68 0.18 25 / 0.12); color: var(--red); font-size: 14px; }
 .me-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; padding: 3px; border-radius: 13px; background: var(--me-fill); }
 .me .me-seg button { min-height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: var(--text-muted); font-size: 14px; font-weight: 600; }
@@ -5469,8 +5457,6 @@ button.ev-switch-item { border: 0; background: none; font-family: inherit; curso
 
 /* ============ Nou esdeveniment (selector de tipus + popup ràpid) ============ */
 
-.ne-kind svg { color: var(--k); }
-.ne-kind:hover { border-color: var(--k); background: var(--k-soft); }
 /* Crear un assaig, una reunió, premsa o altre (QuickEvent). «--k»: el color del tipus. */
 .qe { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .qe-kinds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
@@ -5489,6 +5475,7 @@ button.ev-switch-item { border: 0; background: none; font-family: inherit; curso
 .qe-times .es-act { border: 0; cursor: pointer; } .qe-times .es-act:disabled { opacity: 0.4; cursor: default; }
 .qe-times b { display: block; font-size: 15px; } .qe-times small { font-size: 13px; color: var(--text-muted); }
 .qe-place { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.qe-found { padding: 0 4px; font-size: 13px; color: var(--text-dim); overflow-wrap: anywhere; }
 .qe-all { min-height: 34px; margin: -6px 0; padding: 0 13px; border: 0; border-radius: 999px; background: var(--es-soft-2); color: var(--text-dim); font: 600 12.5px 'Inter', sans-serif; letter-spacing: 0; cursor: pointer; }
 .qe-seg { width: fit-content; margin-bottom: 10px; }
 .qe-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px 2px; }
@@ -5500,6 +5487,10 @@ button.ev-switch-item { border: 0; background: none; font-family: inherit; curso
 .qe-people [aria-pressed="true"] { color: var(--text); } .qe-people [aria-pressed="true"] .gs-face { opacity: 1; filter: none; }
 .qe-foot { position: sticky; bottom: 0; z-index: 3; }
 .qe-foot .es-btn { min-height: 50px; border-radius: 999px; background: var(--k); color: var(--bg); font-size: 15px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.3); }
+.qe-kinds.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.qe-foot:has(.more) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .qe-foot .gs-error { grid-column: 1 / -1; }
+.qe-foot .es-btn.more { background: color-mix(in oklab, var(--k) 22%, var(--bg-card)); color: var(--text); }
+.qe-import { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 13px; border: 0; border-radius: 999px; background: var(--es-soft, oklch(0.7 0.02 258 / 0.14)); color: var(--text-dim); font: 600 13px 'Inter', sans-serif; white-space: nowrap; cursor: pointer; }
 .qe-foot .es-btn:disabled { opacity: 0.7; }
 .qe :is(button):focus-visible { outline: 2px solid var(--k); outline-offset: 2px; }
 
@@ -7768,11 +7759,6 @@ button.te-place:hover b { color: var(--accent-text); }
   .concert-detail .cd-topbar { top: 0; margin: calc(-6px - env(safe-area-inset-top)) -10px -8px; padding: calc(6px + env(safe-area-inset-top)) 10px 8px; }
 }
 .concert-detail .cd-topbar > * { pointer-events: auto; }
-.btn-save.cd-save { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 86px; min-height: 40px; margin-left: auto; padding: 0 16px; border-radius: 999px; font-size: 14px; transition: background var(--t-small), color var(--t-small), opacity var(--t-small); }
-.btn-save.cd-save.off { background: oklch(1 0 0 / 0.06); color: var(--text-faint); cursor: default; }
-.btn-save.cd-save.done { background: oklch(0.72 0.15 155 / 0.16); color: oklch(var(--tag-l) 0.14 155); cursor: default; }
-.btn-save.cd-save[aria-disabled="true"]:not(.off, .done) { opacity: .75; cursor: default; }
-.cd-save-error { flex: 1; min-width: 0; text-align: right; font-size: 13px; line-height: 1.3; font-weight: 600; color: var(--red); }
 
 /* El caixet, que s'escriu on es llegeix: només un fons molt suau diu que s'hi pot tocar. */
 .cd-money-strip .cd-fee, .cd-split-center .cd-fee { position: relative; display: inline-flex; align-items: baseline; gap: .28em; margin: -3px -8px; padding: 3px 8px; border-radius: 9px; background: oklch(0.68 0.19 290 / 0.12); color: inherit; cursor: text; pointer-events: auto; transition: background var(--t-small), box-shadow var(--t-small); }
@@ -8951,7 +8937,6 @@ a.gr-card:hover { color: var(--text); }
 /* Quants músics i quants de crew, cadascun amb el seu color. */
 .gs-team h2 { display: flex; flex-wrap: wrap; gap: 2px 16px; text-transform: none; letter-spacing: 0; font-size: 17px; }
 .gs-team h2 span { color: oklch(var(--tag-l) 0.14 var(--hue)); white-space: nowrap; }
-.te-modes.gs-pick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .gs-n {
   flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
   background: linear-gradient(135deg, oklch(0.66 0.25 330), oklch(0.58 0.23 295)); color: oklch(0.99 0.01 330); font-size: 11px; font-weight: 700;
@@ -9484,8 +9469,6 @@ button.pm-who { width: 100%; padding: 8px 10px; border: 0; border-radius: inheri
 .fm-rb.fav { background: oklch(0.8 0.15 90 / 0.16); color: oklch(0.8 0.15 90); }
 .fm-rb.fav svg { fill: currentColor; }
 .fm-rb:disabled { opacity: 0.4; cursor: default; }
-.fm-save { flex: none; height: 40px; padding: 0 18px; border: 0; border-radius: 999px; background: oklch(0.56 0.2 290); color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
-.fm-save:disabled { opacity: 0.6; }
 .fm-pill { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; min-height: 36px; padding: 0 13px; border: 0; border-radius: 999px; background: oklch(1 0 0 / 0.07); color: var(--text-dim); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .fm-pill[aria-pressed="true"] { background: oklch(0.68 0.19 290 / 0.2); color: var(--accent-text); }
 .fm-pill small { min-width: 20px; padding: 2px 5px; margin-right: -5px; border-radius: 999px; background: oklch(1 0 0 / 0.09); font-size: 11.5px; line-height: 16px; text-align: center; }
@@ -10118,7 +10101,6 @@ a.lib-print-round { text-decoration: none; }
 .gc-note svg { flex: none; }
 .gc-bio { width: 100%; box-sizing: border-box; resize: vertical; line-height: 1.5; }
 .gc-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.gc-foot .btn-save { margin-left: auto; min-height: 40px; }
 .gc-open { display: flex; flex-direction: column; gap: 14px; padding: 4px 12px 14px; }
 .gc-loss { --hue: 25; display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; }
 .pm-roles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; max-width: 720px; }
@@ -10139,7 +10121,6 @@ a.lib-print-round { text-decoration: none; }
   .pm-roles { gap: 7px; }
   .pm-roles .gs-card { flex-direction: column; align-items: flex-start; gap: 8px; }
 }
-.gc-foot .btn-save:disabled { opacity: 0.45; cursor: default; }
 .gc-act .delete-btn { height: 38px; padding: 0 14px; border-color: transparent; border-radius: 999px; }
 .pm-who .gs-t b > span { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
 
@@ -10270,7 +10251,6 @@ button.per-reach { border: 0; padding: 0; cursor: pointer; } button.per-reach:di
 .ped-see small { display: inline-flex; align-items: center; gap: 6px; color: var(--accent-text); font-size: 13.5px; font-weight: 600; } .ped-see small svg { width: 17px; height: 17px; }
 .ped-see[aria-pressed="false"] small { color: var(--text-muted); } .ped-see[aria-pressed="false"] .per-logo { opacity: 0.5; }
 .ped > .sh-error { margin: 0; font-size: 14px; }
-.ped-foot { position: sticky; bottom: -16px; z-index: 2; display: grid; margin-bottom: -16px; padding: 10px 0 16px; background: inherit; } .ped-foot .btn-save { min-height: 48px; justify-content: center; border-radius: 14px; font-weight: 700; } .ped-foot .btn-save:disabled { opacity: 1; background: var(--es-soft-2); color: var(--text-muted); }
 /* La imatge per compartir */
 .psh { display: grid; justify-items: center; gap: 14px; }
 .psh canvas { display: block; width: auto; height: min(58dvh, 560px); border-radius: 22px; box-shadow: 0 0 0 1px var(--border); }
@@ -10303,22 +10283,24 @@ button.per-reach { border: 0; padding: 0; cursor: pointer; } button.per-reach:di
 
 /* ============ Dades del grup (GroupDetails) ============ */
 /* La capçalera de l'Inici, dins d'una fitxa: cada cosa es canvia allà on es veu. */
-.gd { width: 100%; max-width: 980px; display: flex; flex-direction: column; gap: 14px; }
-.gd-hero { --side: 24px; position: relative; padding-bottom: 26px; border: 1px solid var(--border); border-radius: 22px; overflow: hidden; background: var(--bg-card); }
-.gd-cover { /* sempre-fosc */ height: 290px; background: linear-gradient(115deg, color-mix(in oklab, var(--c1) 64%, #10141f), color-mix(in oklab, var(--c2) 64%, #10141f)); background-size: cover; background-repeat: no-repeat; -webkit-mask-image: linear-gradient(#000 45%, transparent); mask-image: linear-gradient(#000 45%, transparent); }
-.gd-cover.draggable { cursor: grab; touch-action: none; user-select: none; }
-.gd-cover.draggable:active { cursor: grabbing; }
-.gd-hint, .gd-tools button { /* sempre-fosc */ display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 0; border-radius: 999px; background: rgb(8 8 16 / 0.6); color: #fff; font: inherit; font-weight: 600; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
-.gd-hint { position: absolute; top: 14px; left: 14px; height: 30px; padding: 0 12px; font-size: 12px; pointer-events: none; }
-.gd-tools { position: absolute; top: 10px; right: 10px; display: flex; gap: 8px; }
+.gd { width: 100%; }
+.gd .gr-hero { margin-top: calc(-1 * var(--up) - 64px); } /* fins a dalt de tot, per darrere de la fletxa i el botó de desar */
+.gd-hero .gr-cover { transition: height 0.45s var(--ease); }
+.gd-hero .gr-photo { transition: height 0.45s var(--ease), transform 0.45s var(--ease); }
+.gd-hero.pulling .gr-photo { transition: none; }
+.gd-hero.framing .gr-cover { cursor: grab; touch-action: none; user-select: none; }
+.gd-hero.pulling .gr-cover { cursor: grabbing; }
+.gd-tools button { /* sempre-fosc */ display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 0; border-radius: 999px; background: rgb(8 8 16 / 0.6); color: #fff; font: inherit; font-weight: 600; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.gd-tools { position: absolute; z-index: 2; top: calc(var(--up) + 54px); right: var(--side); display: flex; gap: 8px; }
 .gd-tools button { width: 44px; height: 44px; padding: 0; font-size: 13.5px; cursor: pointer; }
 .gd-tools button.wide { width: auto; padding: 0 16px; }
+.gd-tools button.on { background: var(--accent); color: var(--bg-deep); }
+.gd-tools.framing button:not(.on) { display: none; }
 .gd-tools button:disabled { opacity: 0.6; cursor: default; }
-.gd-id { position: relative; margin-top: -132px; padding: 0 var(--side); display: flex; flex-direction: column; align-items: center; text-align: center; pointer-events: none; }
+.gd-id { pointer-events: none; }
 .gd-id > * { pointer-events: auto; }
 .gd-logo { position: relative; max-width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
 .gd-logo i { /* sempre-fosc */ position: absolute; right: -10px; bottom: -8px; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: #fff; font-style: normal; box-shadow: 0 4px 12px rgb(0 0 0 / 0.35); }
-.gd-logo .gr-logo.wide { margin-top: 34px; }
 /* Un camp que creix amb el text: el de sota (data-v) marca la mida. */
 .gd-grow { display: inline-grid; max-width: 100%; }
 .gd-grow::after { content: attr(data-v) " "; visibility: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -10334,8 +10316,9 @@ button.per-reach { border: 0; padding: 0; cursor: pointer; } button.per-reach:di
 .gd-tag button::after { content: ""; position: absolute; inset: -7px -4px; }
 .gd-add { position: relative; border: 1px dashed color-mix(in oklab, var(--text) 35%, transparent); font-family: inherit; cursor: pointer; }
 .gd-add::after { content: ""; position: absolute; inset: -5px 0; }
-.gd-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.gd-about { grid-column: 1 / -1; }
+.gd-body { max-width: 760px; margin: 34px auto 0; display: grid; gap: 36px; }
+.gd-body h2 { margin: 0 0 12px; font: 700 20px/1.2 "Space Grotesk", sans-serif; text-align: left; }
+.gd-body .bc { margin-top: 0; }
 /* Els colors del grup (BandColors): com queden junts, els mandos i les parelles fetes. */
 .bc { display: grid; gap: 14px; margin-top: 14px; }
 .bc-now { position: relative; display: flex; align-items: center; justify-content: space-between; height: 92px; padding: 0 20px; border-radius: 20px; background: linear-gradient(100deg, var(--a), var(--b)); }
@@ -10355,20 +10338,43 @@ button.per-reach { border: 0; padding: 0; cursor: pointer; } button.per-reach:di
 .bc-pair[aria-pressed="true"] { border-color: var(--accent); }
 @media (hover: hover) { .bc-pair:hover i { transform: scale(1.08); } }
 :is(.bc-dot, .bc-swap, .bc-pair, .bc-fine input):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.gd-since { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; font-size: 13px; color: var(--text-muted); }
-.gd-since .field-input { width: 74px; height: 44px; text-align: center; font-size: 16px; }
-.gd-about .gc-bio { margin-top: 12px; font-size: 16px; }
-.gd-foot { position: sticky; z-index: 5; bottom: calc(var(--bar) + 12px); display: flex; align-items: center; justify-content: flex-end; gap: 12px; pointer-events: none; }
-.gd-foot > * { pointer-events: auto; }
-.gd-foot .btn-save { min-height: 44px; padding: 0 26px; border-radius: 999px; }
-.gd-foot .btn-save:disabled { opacity: 0.55; cursor: default; }
+.field-input.gd-since { width: 110px; height: 48px; font-size: 16px; }
+.gd-body .gc-bio { font-size: 16px; }
 @media (max-width: 640px) {
-  .gd-hero { --side: 14px; padding-bottom: 20px; border-radius: 18px; }
-  .gd-cover { height: 190px; }
-  .gd-id { margin-top: -78px; }
-  .gd-id .gr-logo { --h: 100px; --p: 12px; }
-  .gd-id .gr-logo.wide { --h: 84px; --p: 12px; margin-top: 16px; }
-  .gd-id .gr-name { margin-top: 14px; font-size: 30px; }
-  .gd-tag input { font-size: 16px; } .gd-tag { font-size: 16px; }
-  .gd-cards { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .gd-tag, .gd-tag input { font-size: 16px; }
+  .gd .gr-id { margin-top: -42px; } /* el logo, per sota dels botons de la foto */
 }
+/* La capçalera de «Dades del grup» i «Valors per defecte»: sempre a la vista, amb «Desa» a la dreta. */
+.gr-back.saves { position: sticky; top: calc(var(--head) + 8px); z-index: 6; justify-content: space-between; min-height: 44px; pointer-events: none; }
+.gr-back.saves > * { pointer-events: auto; border-radius: 999px; background: color-mix(in oklab, var(--bg) 84%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.gr-back-l { display: flex; align-items: center; min-height: 44px; padding-right: 15px; }
+.gr-back-l .back-btn { margin: 0; border: 0; background: none; box-shadow: none; }
+.gr-back-l h1 { margin: 0; font: 600 15.5px/1.2 "Space Grotesk", sans-serif; white-space: nowrap; }
+.gr-back-l:has(h1 + *) { padding-right: 4px; }
+.gr-back-r { display: flex; }
+.gr-back.saves + :not(.gd) { margin-top: 14px; }
+/* «Valors per defecte», tot del mateix gris. */
+.gs-card.gc-def { border-color: var(--border-input); background: color-mix(in oklab, var(--text) 5%, transparent); }
+.gc-def .gr-ic { background: color-mix(in oklab, var(--text) 9%, transparent); color: var(--text-muted); }
+@media (hover: hover) { .gs-card.gc-def:hover { border-color: color-mix(in oklab, var(--text) 22%, transparent); background: color-mix(in oklab, var(--text) 8%, transparent); } }
+
+/* ============ El botó de desar (SaveButton) ============ */
+.sv-btn { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 7px; width: 118px; height: 40px; padding: 0; border: 0; border-radius: 999px; font: 600 14px/1 inherit; font-family: inherit; white-space: nowrap; cursor: pointer; transition: background var(--t-small), color var(--t-small), opacity var(--t-small); }
+.sv-btn::after { content: ""; position: absolute; inset: -2px 0; } /* 44 px per tocar */
+.sv-btn .ico { flex: none; }
+.sv-btn.dirty { background: var(--accent); color: var(--bg-deep); }
+.sv-btn.saving { background: color-mix(in oklab, var(--accent) 24%, transparent); color: var(--accent-text); cursor: default; }
+.sv-btn.saving .ico { animation: sv-turn 0.8s linear infinite; }
+.sv-btn.done { background: oklch(0.72 0.15 155 / 0.18); color: oklch(var(--tag-l) 0.14 155); cursor: default; }
+.sv-btn.done polyline { stroke-dasharray: 24; animation: sv-tick 0.4s ease-out both; }
+.sv-btn:is(.saved, .new) { background: none; color: var(--text-muted); cursor: default; }
+.sv-btn.failed { background: oklch(0.68 0.18 25 / 0.18); color: var(--red); }
+.sv-btn.dirty[aria-disabled="true"] { opacity: 0.55; cursor: default; }
+@media (hover: hover) { .sv-btn.dirty:not([aria-disabled="true"]):hover { background: var(--accent-hover); } }
+.sv-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sv-btn.cd-save { margin-left: auto; }
+@keyframes sv-turn { to { rotate: 360deg; } }
+@keyframes sv-tick { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .sv-btn, .sv-btn *, .gd-hero * { animation: none !important; transition: none !important; } }
+.te-sheet-act { flex: none; display: flex; align-items: center; gap: 8px; }
+.te-top h2.side { text-align: left; }

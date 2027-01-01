@@ -1,13 +1,14 @@
 "use client";
 
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import AddressInput from "@/components/AddressInput";
 import Icon, { type IconName } from "@/components/Icon";
 import InlineDatePicker from "@/components/InlineDatePicker";
+import NumberField from "@/components/NumberField";
 import PersonFace from "@/components/PersonFace";
 import Sheet from "@/components/Sheet";
 import { TimePeriodIcon } from "@/components/TimePeriodBubble";
-import VenueSearchField, { linkToVenue, type VenuePick } from "@/components/VenueSearchField";
+import { linkToVenue, type VenuePick } from "@/components/VenueSearchField";
 import VerifiedTick from "@/components/VerifiedTick";
 import { TimeField } from "@/components/WheelPicker";
 import type { createEventAction } from "@/app/(app)/concerts/actions";
@@ -18,15 +19,22 @@ import type { VenuePoint } from "@/lib/route-sheet";
 import { instrumentsFor } from "@/lib/tags";
 import { normalize } from "@/lib/text";
 import type { Band } from "@/lib/types";
+import { useSaveQuestion } from "@/components/useSaveQuestion";
 
 export type QuickKind = "assaig" | "reunio" | "premsa" | "altre";
+// El més bàsic d'un bolo. Sense «date», el dia queda per decidir.
+export type NewGig = { title: string; date: string; time: string; amount: number; venue: string; city: string; address: string; venuePoint: VenuePoint | null };
+type Kind = "bolo" | QuickKind;
 type Input = Parameters<typeof createEventAction>[0];
 
-export const KIND_ICON: Record<"bolo" | QuickKind, IconName> = { bolo: "mic", assaig: "drum", reunio: "calendar", premsa: "camera", altre: "sparkles" };
-const ORDER: QuickKind[] = ["assaig", "reunio", "premsa", "altre"];
-const NAMES: Record<QuickKind, { title: string; hint: string; make: string }> = {
-  assaig: { title: "Nou assaig", hint: "Assaig general", make: "Crea l'assaig" }, reunio: { title: "Nova reunió", hint: "De què es parlarà", make: "Crea la reunió" },
-  premsa: { title: "Nou acte de premsa", hint: "Entrevista, sessió de fotos…", make: "Crea l'acte de premsa" }, altre: { title: "Nou esdeveniment", hint: "Què és", make: "Crea l'esdeveniment" },
+export const KIND_ICON: Record<Kind, IconName> = { bolo: "mic", assaig: "drum", reunio: "calendar", premsa: "camera", altre: "sparkles" };
+const ORDER: Kind[] = ["bolo", "assaig", "reunio", "premsa", "altre"];
+// Les marques de l'ajuda guiada (data-help) de cada tipus.
+const helpOf: Record<Kind, string> = { bolo: "esdeveniment-tipus-bolo", assaig: "esdeveniment-tipus-assaig", reunio: "esdeveniment-tipus-reunio", premsa: "esdeveniment-tipus-premsa", altre: "esdeveniment-tipus-altre" };
+const NAMES: Record<Kind, { title: string; hint: string; make: string; ask: string }> = {
+  bolo: { title: "Nou bolo", hint: "Festa major, ajuntament…", make: "Crea el bolo", ask: "Crear el bolo?" },
+  assaig: { title: "Nou assaig", hint: "Assaig general", make: "Crea l'assaig", ask: "Crear l'assaig?" }, reunio: { title: "Nova reunió", hint: "De què es parlarà", make: "Crea la reunió", ask: "Crear la reunió?" },
+  premsa: { title: "Nou acte de premsa", hint: "Entrevista, sessió de fotos…", make: "Crea l'acte de premsa", ask: "Crear l'acte?" }, altre: { title: "Nou esdeveniment", hint: "Què és", make: "Crea l'esdeveniment", ask: "Crear l'esdeveniment?" },
 };
 const EVERY: { key: Repeat["freq"]; label: string }[] = [{ key: "cap", label: "Un sol dia" }, { key: "setmanal", label: "Cada setmana" }, { key: "quinzenal", label: "Cada 2 setmanes" }, { key: "mensual", label: "Cada mes" }];
 
@@ -34,14 +42,18 @@ const Card = ({ icon, title, end, help, children }: { icon: IconName; title: str
   <section className="es-box" data-help={help}><h2><Icon name={icon} size={19} />{title}{end && <span className="end">{end}</span>}</h2>{children}</section>
 );
 
-// Crear un assaig, una reunió, un acte de premsa o el que sigui, en una sola pantalla: el
-// tipus (que es pot canviar sense perdre res), quan, on i qui hi va. Un bolo té el seu formulari.
-export default function QuickEvent({ band, start, date: day, today, sub, linked, onCreate, onClose }: {
-  band: Band; start: QuickKind; date: string; today: string; sub?: ReactNode; linked: Set<string>;
-  onCreate: (input: Input) => Promise<void>; onClose: () => void;
+// Crear un bolo, un assaig, una reunió, un acte de premsa o el que sigui, en una sola pantalla: el
+// tipus (que es pot canviar sense perdre res), quan, on i qui hi va. D'un bolo, només el més bàsic:
+// amb l'import i sense «Qui hi va»; la resta s'omple després, a la seva pantalla o al formulari.
+export default function QuickEvent({ band, bolo: mayBolo, date: day, dayChosen = false, today, sub, linked, onCreate, onCreateBolo, onImport, onClose }: {
+  band: Band; bolo: boolean; date: string; dayChosen?: boolean; today: string; sub?: ReactNode; linked: Set<string>;
+  onCreate: (input: Input) => Promise<void>; onCreateBolo: (b: NewGig, then: "hint" | "edit") => Promise<void>; onImport?: () => void; onClose: () => void;
 }) {
-  const [kind, setKind] = useState(start), [title, setTitle] = useState("");
-  const [date, setDate] = useState(day), [time, setTime] = useState("20:00"), [exact, setExact] = useState("");
+  const [kind, setKind] = useState<Kind>(mayBolo ? "bolo" : "assaig"), [title, setTitle] = useState(""), bolo = kind === "bolo";
+  // El dia i l'hora, fins que no es toquen, són els proposats: en un bolo, cap, si no es ve d'un dia del calendari.
+  const [picked, setPicked] = useState<string | null>(null), [pickedTime, setTime] = useState<string | null>(null), [exact, setExact] = useState("");
+  const date = bolo ? picked ?? (dayChosen ? day : "") : picked || day, time = pickedTime ?? (bolo ? "" : "20:00");
+  const [amount, setAmount] = useState(0), sending = useRef(false);
   const [place, setPlace] = useState({ venue: "", city: "", address: "" }), [point, setPoint] = useState<VenuePoint | null>(null);
   const [repeat, setRepeat] = useState<Repeat>({ freq: "cap", count: 4 });
   const [invited, setInvited] = useState<Set<string>>(() => new Set(band.members.map((m) => m.name))); // per defecte, tots els músics
@@ -53,36 +65,49 @@ export default function QuickEvent({ band, start, date: day, today, sub, linked,
   const flip = (names: string[], on: boolean) => setInvited((was) => { const n = new Set(was); names.forEach((x) => (on ? n.add(x) : n.delete(x))); return n; });
   const period = timePeriodFor(exact || time), days = date ? repeatDates(date, repeat) : [], c1 = band.color1 || "#8b7bff", c2 = band.color2 || "#e86bd0";
   function commit(v: VenuePick) {
-    setPlace((p) => ({ venue: v.venue, city: v.city || p.city, address: v.address || p.address }));
+    setPlace((p) => ({ venue: v.venue, city: v.city || "", address: v.address || p.address }));
     setPoint(v.address && v.lat != null && v.lon != null ? { address: v.address, lat: v.lat, lon: v.lon, placeId: v.placeId } : null);
   }
-  async function create() {
-    setBusy(true); setError("");
-    try { await onCreate({ bandId: band.id, kind, title, date, time: exact || time, exactTime: exact, ...place, venuePoint: point, invited: [...invited], repeat }); }
-    catch { setError("No s'ha pogut crear. Torna-ho a provar."); setBusy(false); }
+  // Res de posat encara: se'n pot sortir sense preguntar.
+  const now = JSON.stringify([title.trim(), picked, pickedTime, exact, amount, place, repeat, [...invited].sort()]), [first] = useState(now);
+  const where = { ...place, venue: place.venue || (/^https?:/i.test(place.address.trim()) ? "" : place.address.trim()) };
+  async function create(then: "hint" | "edit" = "hint"): Promise<boolean> {
+    if (sending.current) return false;
+    if (!bolo && !date) { setError("Falta el dia."); return false; }
+    sending.current = true; setBusy(true); setError("");
+    try {
+      await free();
+      if (kind === "bolo") await onCreateBolo({ title, date, time: period ? TIME_PERIOD_REPRESENTATIVE[period] : "", amount, ...where, venuePoint: point }, then);
+      else await onCreate({ bandId: band.id, kind, title, date, time: exact || time, exactTime: exact, ...where, venuePoint: point, invited: [...invited], repeat });
+      return true;
+    } catch { sending.current = false; setError("No s'ha pogut crear. Torna-ho a provar."); setBusy(false); return false; }
   }
+  const { leave, free, dialog } = useSaveQuestion({ dirty: now !== first, saving: busy, onSave: () => create(), close: onClose, make: { ask: NAMES[kind].ask, yes: kind === "reunio" ? "Crea-la" : "Crea'l" } });
 
   return (
-    <Sheet alone tall title={NAMES[kind].title} sub={sub} onClose={() => { if (!busy) onClose(); }}>
+    <Sheet alone tall title={NAMES[kind].title} sub={sub} onClose={() => leave()}
+      action={bolo && onImport && now === first && <button type="button" className="qe-import" onClick={onImport} data-help="esdeveniment-importa"><Icon name="upload" size={16} />Importa Excel</button>}>
       <div className="es-in qe" style={{ "--k": KINDS[kind].color, "--k-soft": KINDS[kind].soft } as CSSProperties}>
-        <div className="qe-kinds" role="group" aria-label="Què és">
-          {ORDER.map((k) => <button key={k} type="button" aria-pressed={k === kind} style={{ "--k": KINDS[k].color, "--k-soft": KINDS[k].soft } as CSSProperties} onClick={() => setKind(k)}><Icon name={KIND_ICON[k]} size={22} />{KINDS[k].label}</button>)}
+        <div className={"qe-kinds" + (mayBolo ? " five" : "")} role="group" aria-label="Què és">
+          {ORDER.filter((k) => mayBolo || k !== "bolo").map((k) => <button key={k} data-help={helpOf[k]} disabled={busy} type="button" aria-pressed={k === kind} style={{ "--k": KINDS[k].color, "--k-soft": KINDS[k].soft } as CSSProperties} onClick={() => setKind(k)}><Icon name={KIND_ICON[k]} size={22} />{KINDS[k].label}</button>)}
         </div>
         <input className="es-input qe-title" aria-label="Títol (opcional)" data-help="esdeveniment-titol" placeholder={NAMES[kind].hint} value={title} onChange={(e) => setTitle(e.target.value)} />
 
         <Card icon="clock" title="Quan" help="esdeveniment-data">
           <div className="qe-two">
-            <InlineDatePicker value={date} onChange={setDate} today={today} />
-            <TimeField className="field-input form-field" title="Hora exacta" suggest={time} value={exact} onChange={setExact} />
+            <InlineDatePicker value={date} onChange={setPicked} today={today} optional={bolo} />
+            {bolo
+              ? <div className="cd-money" data-help="bolo-import"><NumberField className="field-input form-field" aria-label="Import (sense IVA)" placeholder="Import" value={amount} onChange={setAmount} /><span aria-hidden="true">€</span></div>
+              : <TimeField className="field-input form-field" title="Hora exacta" suggest={time} value={exact} onChange={setExact} />}
           </div>
           {/* Si encara no se sap l'hora exacta, n'hi ha prou amb el tram del dia. */}
-          <div className="qe-day" role="group" aria-label="Moment del dia">
-            {TIME_PERIODS.map((p) => <button key={p} type="button" aria-pressed={p === period} onClick={() => { setTime(TIME_PERIOD_REPRESENTATIVE[p]); if (p !== period) setExact(""); }}><TimePeriodIcon period={p} />{p}</button>)}
+          <div className="qe-day" role="group" aria-label="Moment del dia" data-help="bolo-hora">
+            {TIME_PERIODS.map((p) => <button key={p} type="button" aria-pressed={p === period} onClick={() => { setTime(bolo && p === period ? "" : TIME_PERIOD_REPRESENTATIVE[p]); if (bolo || p !== period) setExact(""); }}><TimePeriodIcon period={p} />{p}</button>)}
           </div>
-          <div className="qe-pills" role="group" aria-label="Es repeteix" data-help="esdeveniment-repeteix">
+          {!bolo && <div className="qe-pills" role="group" aria-label="Es repeteix" data-help="esdeveniment-repeteix">
             {EVERY.map((f) => <button key={f.key} type="button" aria-pressed={repeat.freq === f.key} onClick={() => setRepeat({ ...repeat, freq: f.key })}>{f.label}</button>)}
-          </div>
-          {repeat.freq !== "cap" && (
+          </div>}
+          {!bolo && repeat.freq !== "cap" && (
             <div className="qe-times">
               <button type="button" className="es-act q" aria-label="Una vegada menys" disabled={repeat.count <= 2} onClick={() => setRepeat({ ...repeat, count: repeat.count - 1 })}><Icon name="minus" size={18} /></button>
               <span aria-live="polite"><b>{repeat.count} vegades</b>{days.length > 1 && <small>Fins al {formatDate(days[days.length - 1])}</small>}</span>
@@ -91,14 +116,15 @@ export default function QuickEvent({ band, start, date: day, today, sub, linked,
           )}
         </Card>
 
-        <Card icon="pin" title="On">
+        <Card icon="pin" title="On" help="bolo-recinte">
           <div className="qe-place">
-            <VenueSearchField venue={place.venue} onCommit={commit} />
-            <AddressInput value={place.address} onText={(address) => setPlace((p) => ({ ...p, address }))} onPlace={(p) => { const v = linkToVenue(p); commit({ ...v, venue: place.venue || v.venue }); }} />
+            {/* Amb l'enllaç n'hi ha prou: el nom, la població i l'adreça en surten sols. */}
+            <AddressInput value={place.address} onText={(address) => { setPlace({ venue: "", city: "", address }); setPoint(null); }} onPlace={(p) => commit(linkToVenue(p))} />
+            {place.venue && <small className="qe-found">{[place.venue, place.city].filter(Boolean).join(" · ")}</small>}
           </div>
         </Card>
 
-        <Card icon="users" title="Qui hi va" help="esdeveniment-convidats" end={people.length > 1 && <button type="button" className="qe-all" onClick={() => flip(people.map((p) => p.name), !all)}>{all ? "Ningú" : "Tothom"}</button>}>
+        {!bolo && <Card icon="users" title="Qui hi va" help="esdeveniment-convidats" end={people.length > 1 && <button type="button" className="qe-all" onClick={() => flip(people.map((p) => p.name), !all)}>{all ? "Ningú" : "Tothom"}</button>}>
           {crew.length > 0 && (
             <div className="fm-seg qe-seg" role="group" aria-label="Qui es mira">
               <button type="button" aria-pressed={side === "members"} onClick={() => setSide("members")}>Músics <small>{going(band.members)}/{band.members.length}</small></button>
@@ -118,13 +144,15 @@ export default function QuickEvent({ band, start, date: day, today, sub, linked,
               })}
             </div>
           ) : <p className="es-text">Aquest grup encara no té músics.</p>}
-        </Card>
+        </Card>}
 
         <div className="qe-foot">
           {error && <p className="gs-error" role="alert">{error}</p>}
-          <button type="button" className="es-btn wide" disabled={busy || !date} data-help="esdeveniment-crea" onClick={create}>{busy ? "Creant…" : days.length > 1 ? `${NAMES[kind].make} ${days.length} vegades` : NAMES[kind].make}</button>
+          <button type="button" className="es-btn wide" disabled={busy || (bolo ? now === first : !date)} data-help="esdeveniment-crea" onClick={() => void create()}>{busy ? "Creant…" : !bolo && days.length > 1 ? `${NAMES[kind].make} ${days.length} vegades` : NAMES[kind].make}</button>
+          {bolo && <button type="button" className="es-btn wide more" disabled={busy || now === first} data-help="bolo-segueix" onClick={() => void create("edit")}><Icon name="edit" size={17} />Segueix editant</button>}
         </div>
       </div>
+      {dialog}
     </Sheet>
   );
 }

@@ -9,7 +9,7 @@ import Icon from "@/components/Icon";
 import ImageCropModal from "@/components/ImageCropModal";
 import InstrumentPicker from "@/components/InstrumentPicker";
 import NavAppBadge from "@/components/NavAppBadge";
-import SaveChangesDialog from "@/components/SaveChangesDialog";
+import SaveButton from "@/components/SaveButton";
 import Sheet from "@/components/Sheet";
 import UsernameField from "@/components/UsernameField";
 import { saveManagerRoleAction } from "@/app/(app)/manager-profile-actions";
@@ -18,6 +18,7 @@ import { updatePersonAction, updateProfileInfoAction, updateUsernameAction, uplo
 import { NAV_APP_OPTIONS, type NavApp } from "@/lib/nav-app";
 import type { PersonCardData } from "@/lib/person-card";
 import { bandColor } from "@/lib/tags";
+import { useSaveQuestion } from "@/components/useSaveQuestion";
 
 type Res = { ok: boolean; error?: string };
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
@@ -34,7 +35,8 @@ export default function ProfileEditor({ card, onSaved, onClose }: { card: Person
   const set = (patch: Partial<typeof start>) => setF((x) => ({ ...x, ...patch }));
   const [userOk, setUserOk] = useState(true);
   const [crop, setCrop] = useState<File | null>(null), [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
-  const [asking, setAsking] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const [sent, setSent] = useState<Blob | null>(null); // la foto que ja s'ha desat
+  const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const pick = useRef<HTMLInputElement>(null), oops = useRef<HTMLParagraphElement>(null);
   useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url); }, [photo]);
   useEffect(() => { if (error) oops.current?.scrollIntoView({ block: "nearest" }); }, [error]);
@@ -44,13 +46,14 @@ export default function ProfileEditor({ card, onSaved, onClose }: { card: Person
     info: f.bio !== was.bio || f.ig !== was.ig || !same(f.hidden, was.hidden),
     username: mine && f.username !== was.username, nav: f.nav !== was.nav, role: card.managerRole !== undefined && (f.role.trim() || "Mànager") !== was.role,
   };
-  const dirty = !!photo || Object.values(changed).some(Boolean);
+  const newPhoto = photo && photo.blob !== sent ? photo.blob : null;
+  const dirty = !!newPhoto || Object.values(changed).some(Boolean);
   const wrong = !f.name.trim() ? "Escriu el nom." : changed.username && !userOk ? "Tria un nom d'usuari que estigui lliure." : "";
 
-  async function save() {
-    if (busy) return;
-    setAsking(false);
-    if (wrong) return setError(wrong);
+  // Es desa i es continua editant. Torna si ha anat bé.
+  async function save(): Promise<boolean> {
+    if (busy) return false;
+    if (wrong) { setError(wrong); return false; }
     setBusy(true); setError("");
     // Un pas darrere l'altre: si un falla, els d'abans ja són desats i es pot tornar a provar.
     const steps: [boolean, () => Promise<Res | void>, Partial<typeof start>][] = solo ? [
@@ -63,12 +66,12 @@ export default function ProfileEditor({ card, onSaved, onClose }: { card: Person
       [changed.username, () => updateUsernameAction(f.username), { username: f.username }],
       [changed.nav, () => setNavAppAction(f.nav), { nav: f.nav }],
       [changed.role, () => saveManagerRoleAction(f.role), { role: f.role.trim() || "Mànager" }],
-      [!!photo, async () => {
+      [!!newPhoto, async () => {
         const fd = new FormData();
         fd.set("token", d.token);
-        fd.set("file", new File([photo!.blob], "perfil.jpg", { type: photo!.blob.type }));
+        fd.set("file", new File([newPhoto!], "perfil.jpg", { type: newPhoto!.type }));
         const res = await (solo ? uploadSoloPhotoAction(fd) : uploadProfilePhotoAction(fd));
-        if (res.ok) setPhoto(null);
+        if (res.ok) setSent(newPhoto);
         return res;
       }, {}],
     );
@@ -80,23 +83,22 @@ export default function ProfileEditor({ card, onSaved, onClose }: { card: Person
         setBusy(false);
         setError(("error" in res && res.error) || "No s'ha pogut desar. Torna-ho a provar.");
         if (some) onSaved();
-        return;
+        return false;
       }
       some = true;
       setWas((w) => ({ ...w, ...now }));
     }
     if (some) { onSaved(); router.refresh(); }
-    onClose();
+    setBusy(false);
+    return true;
   }
   // Tancar (creu, Esc, lliscar o tocar a fora) mai no perd res sense preguntar.
-  function leave() {
-    if (busy) return;
-    if (crop) setCrop(null); else if (asking) setAsking(false); else if (dirty) setAsking(true); else onClose();
-  }
+  const { leave: out, dialog } = useSaveQuestion({ dirty, saving: busy, onSave: save, close: onClose });
+  const leave = () => { if (crop && !busy) setCrop(null); else out(); };
 
   const face = photo?.url || (card.photo && `/api/file/${card.photo}`);
   return (
-    <Sheet alone tall title="Edita el perfil" onClose={leave}>
+    <Sheet alone tall title="Edita el perfil" onClose={leave} action={<SaveButton dirty={dirty} saving={busy} failed={!!error} help="perfil-desa" onSave={() => void save()} />}>
       <div className="ped">
         <div className="ped-photo">
           <span>{face ? <img src={face} alt="" /> : <Icon name="user" />}</span>
@@ -133,12 +135,11 @@ export default function ProfileEditor({ card, onSaved, onClose }: { card: Person
           </div>
         )}
         {error && <p ref={oops} className="sh-error" role="alert">{error}</p>}
-        <div className="ped-foot"><button type="button" className="btn-save" disabled={busy || !dirty} onClick={save} data-help="perfil-desa">{busy ? "Desant…" : "Desa"}</button></div>
       </div>
       {crop && createPortal(
         <ImageCropModal photo file={crop} aspect={1} title="Retalla la foto" onCancel={() => setCrop(null)}
           onDone={(blob) => { setCrop(null); setPhoto({ blob, url: URL.createObjectURL(blob) }); }} />, document.body)}
-      {asking && <SaveChangesDialog busy={busy} onSave={save} onDiscard={onClose} onStay={() => setAsking(false)} />}
+      {dialog}
     </Sheet>
   );
 }

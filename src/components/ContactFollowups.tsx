@@ -11,6 +11,7 @@ import { addInteractionAction, markInteractionDoneAction, deleteInteractionActio
 import { DateField } from "@/components/WheelPicker";
 import Sheet from "@/components/Sheet";
 import { GsBtn, GsEmpty, GsHead } from "@/components/GroupParts";
+import { useSaveQuestion } from "@/components/useSaveQuestion";
 
 // Historial d'interaccions amb contactes + seguiments programats: no perdis
 // mai un "truca'ls d'aquí a dues setmanes".
@@ -19,8 +20,20 @@ export default function ContactFollowups({ contacts, interactions, canEdit = tru
   const [formOpen, setFormOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyFor, setHistoryFor] = useState<string>("");
-  const [form, setForm] = useState({ contactId: "", date: today(), note: "", nextDate: "", nextNote: "" });
-  const [saving, setSaving] = useState(false);
+  const blank = { contactId: "", date: today(), note: "", nextDate: "", nextNote: "" };
+  const [form, setForm] = useState(blank);
+  const [saving, setSaving] = useState(false), [error, setError] = useState("");
+  async function save(): Promise<boolean> {
+    if (saving) return false;
+    if (!form.contactId) { setError("Tria amb qui has parlat."); return false; }
+    setSaving(true); setError("");
+    try { await addInteractionAction({ contactId: form.contactId, date: form.date, note: form.note, nextDate: form.nextDate || null, nextNote: form.nextNote }); }
+    catch { setError("No s'ha pogut desar. Torna-ho a provar."); setSaving(false); return false; }
+    setSaving(false);
+    router.refresh();
+    return true;
+  }
+  const { leave, done, dialog } = useSaveQuestion({ dirty: formOpen && JSON.stringify(form) !== JSON.stringify(blank), saving, onSave: save, close: () => { setFormOpen(false); setForm(blank); setError(""); } });
 
   const byId: Record<string, Contact> = {};
   contacts.forEach((c) => { byId[c.id] = c; });
@@ -56,7 +69,7 @@ export default function ContactFollowups({ contacts, interactions, canEdit = tru
         : <GsEmpty icon="phone">{canEdit ? "Apunta una trucada i quan els has de tornar a dir res" : "Cap trucada pendent"}</GsEmpty>}
 
       {formOpen && (
-        <Sheet alone title="Apunta una conversa" onClose={() => { if (!saving) setFormOpen(false); }}>
+        <Sheet alone title="Apunta una conversa" onClose={() => leave()}>
           <div className="gs-form">
             <Dropdown className="field-input" value={form.contactId} onChange={(e) => setForm({ ...form, contactId: e.target.value })}>
               <option value="">Amb qui?</option>
@@ -68,20 +81,16 @@ export default function ContactFollowups({ contacts, interactions, canEdit = tru
               <label className="gs-date">Hi he de tornar el<DateField title="Data del proper seguiment" optional value={form.nextDate} onChange={(nextDate) => setForm({ ...form, nextDate })} /></label>
             </div>
             <input className="field-input" placeholder="Proper pas (tornar a trucar…)" aria-label="Proper pas" value={form.nextNote} onChange={(e) => setForm({ ...form, nextNote: e.target.value })} />
+            {error && <p className="sh-error" role="alert">{error}</p>}
             <div className="te-sheet-foot">
               <button type="button" className="btn-save" disabled={saving || !form.contactId}
-                onClick={async () => {
-                  setSaving(true);
-                  await addInteractionAction({ contactId: form.contactId, date: form.date, note: form.note, nextDate: form.nextDate || null, nextNote: form.nextNote });
-                  setForm({ contactId: "", date: today(), note: "", nextDate: "", nextNote: "" });
-                  setFormOpen(false);
-                  router.refresh();
-                  setSaving(false);
-                }}>{saving ? "Desant…" : "Desa"}</button>
+                onClick={async () => { if (await save()) done(); }}>{saving ? "Desant…" : "Desa"}</button>
             </div>
           </div>
         </Sheet>
       )}
+
+      {dialog}
 
       {historyOpen && (
         <Sheet alone tall title="Historial" onClose={() => setHistoryOpen(false)}>

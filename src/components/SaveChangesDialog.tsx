@@ -11,9 +11,10 @@ type Choice = { text: string; sub: string };
 // (o tancar), i és aquí on tries. «Sí» desa i surt; «No, sortir sense desar» se'n va i prou.
 // Tocar fora del diàleg o prémer Esc no fa ni una cosa ni l'altra: et
 // quedes al formulari, tal com estaves.
-export default function SaveChangesDialog({ busy = false, error = "", yes, also, onSave, onDiscard, onStay }: {
+export default function SaveChangesDialog({ busy = false, error = "", yes, make, also, onSave, onDiscard, onStay }: {
   busy?: boolean;
   error?: string; // no s'ha pogut desar: es queda oberta, i s'hi pot tornar
+  make?: { ask: string; yes: string }; // en sortir de crear una cosa nova: «Crear el bolo?», «Crea'l» o «Descarta»
   yes?: Choice; // si «Sí» no diu prou què es desa
   also?: Choice & { onClick: () => void }; // una altra manera de desar-ho
   onSave: () => void;
@@ -35,14 +36,14 @@ export default function SaveChangesDialog({ busy = false, error = "", yes, also,
   return createPortal(
     <div className="modal-overlay cf-confirm-overlay" onClick={(e) => { e.stopPropagation(); if (!busy) onStay(); }}>
       <div className="modal cf-confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="save-changes-title" onClick={(e) => e.stopPropagation()}>
-        <div className="cf-confirm-title" id="save-changes-title">Vols desar els canvis?</div>
+        <div className="cf-confirm-title" id="save-changes-title">{make ? make.ask : "Vols desar els canvis?"}</div>
         {error && <div className="sh-error" role="alert">{error}</div>}
         <div className={"modal-actions cf-confirm-actions cf-confirm-save" + (yes ? " choice" : "")}>
           <button type="button" className="btn-save" disabled={busy} onClick={onSave} data-help="desar-si">
-            {yes ? <span><b>{busy ? "Desant…" : yes.text}</b><small>{yes.sub}</small></span> : <><Icon name="save" size={17} />{busy ? "Desant…" : "Sí"}</>}
+            {yes ? <span><b>{busy ? "Desant…" : yes.text}</b><small>{yes.sub}</small></span> : make ? <>{busy ? "Creant…" : make.yes}</> : <><Icon name="save" size={17} />{busy ? "Desant…" : "Sí"}</>}
           </button>
           {also && <button type="button" className="btn-outline" disabled={busy} onClick={also.onClick} data-help="desar-aqui"><span><b>{also.text}</b><small>{also.sub}</small></span></button>}
-          <button type="button" className="btn-outline" disabled={busy} onClick={onDiscard}>No, sortir sense desar</button>
+          <button type="button" className="btn-outline" disabled={busy} onClick={onDiscard}>{make ? "Descarta" : "No, sortir sense desar"}</button>
         </div>
       </div>
     </div>,

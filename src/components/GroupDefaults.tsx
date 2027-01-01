@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Band } from "@/lib/types";
 import { defaultRouteSheet, isActuacioItem, isParkingItem, isVehicleCount, llocColor, llocIcon, renameLloc, rsBlankItem, stripSectionForDefault, type LlocItem, type RouteSheet } from "@/lib/route-sheet";
@@ -9,15 +9,16 @@ import ParamList from "@/components/ParamList";
 import Icon, { type IconName } from "@/components/Icon";
 import { GsBtn } from "@/components/GroupParts";
 import { SectionIcon, VehicleCountField } from "@/components/RouteSheetFields";
+import SaveInBar, { type LeaveAsk } from "@/components/SaveInBar";
 import { InfoButton, type InfoRow } from "@/components/ShareBits";
 
 type Section = "lloc" | "schedule" | "hospitalitat" | "tecnic";
 type Item = Record<string, unknown>;
-const LOOK: { key: Section; title: string; icon?: IconName; hue: number; add: string; field: "label" | "phase" }[] = [
-  { key: "lloc", title: "Llocs", icon: "pin", hue: 330, add: "Afegeix un lloc", field: "label" },
-  { key: "schedule", title: "Horaris", icon: "clock", hue: 290, add: "Afegeix una fase", field: "phase" },
-  { key: "hospitalitat", title: "Hospitalitat", hue: 75, add: "Afegeix un camp", field: "label" },
-  { key: "tecnic", title: "Detalls tècnics", icon: "sliders", hue: 155, add: "Afegeix un camp", field: "label" },
+const LOOK: { key: Section; title: string; icon?: IconName; add: string; field: "label" | "phase" }[] = [
+  { key: "lloc", title: "Llocs", icon: "pin", add: "Afegeix un lloc", field: "label" },
+  { key: "schedule", title: "Horaris", icon: "clock", add: "Afegeix una fase", field: "phase" },
+  { key: "hospitalitat", title: "Hospitalitat", add: "Afegeix un camp", field: "label" },
+  { key: "tecnic", title: "Detalls tècnics", icon: "sliders", add: "Afegeix un camp", field: "label" },
 ];
 // Els noms que l'app necessita tal com són.
 const LOCKED: Partial<Record<Section, string[]>> = { schedule: ["concert"], hospitalitat: ["allotjament"], tecnic: ["pantalla led", "contra rider"] };
@@ -32,7 +33,7 @@ const NO_CARS: LlocItem = { label: "Número de vehicles", value: "", plates: "" 
 // «Valors per defecte»: els camps amb què surt el full de ruta dels bolos nous (els
 // mateixos que es desen des d'un bolo amb «Desa com a predeterminat»). Hores,
 // adreces i noms són de cada bolo.
-export default function GroupDefaults({ band }: { band: Band }) {
+export default function GroupDefaults({ band, leaving }: { band: Band; leaving: LeaveAsk }) {
   const router = useRouter();
   // El número de vehicles no és un camp a part: va i ve amb el Pàrquing.
   const read = (d: Band["defaultRouteSheet"] | null) => {
@@ -44,24 +45,12 @@ export default function GroupDefaults({ band }: { band: Band }) {
   const [rows, setRows] = useState(() => read(band.defaultRouteSheet));
   const [open, setOpen] = useState<Section | "">("");
   const [touched, setTouched] = useState<Section[]>([]);
-  const [busy, setBusy] = useState(false), [saved, setSaved] = useState<Section | "">(""), [error, setError] = useState("");
+  const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const name = (key: Section, it: Item) => String(it[LOOK.find((l) => l.key === key)!.field] || "");
   function change(key: Section, next: Item[]) {
     setRows((r) => ({ ...r, [key]: next }));
     setTouched((t) => (t.includes(key) ? t : [...t, key]));
-    setSaved(""); setError("");
-  }
-  async function send(key: Section, items: Item[]) {
-    setBusy(true); setError("");
-    try {
-      await saveDefaultRouteSheetSectionAction(band.id, key, items);
-      setTouched((t) => t.filter((k) => k !== key));
-      setSaved(key);
-      router.refresh();
-    } catch {
-      setError("No s'ha pogut desar. Torna-ho a provar.");
-    }
-    setBusy(false);
+    setError("");
   }
   // Tal com es desa una secció, amb els vehicles darrere del Pàrquing.
   function pack(key: Section, items: Item[], count: LlocItem): Item[] {
@@ -70,12 +59,31 @@ export default function GroupDefaults({ band }: { band: Band }) {
     return key !== "lloc" ? clean : clean.flatMap((it) => (!put && isParkingItem(it as never) ? ((put = true), [it, { label: NO_CARS.label, value: count.value || "", plates: count.plates || "" }]) : [it]));
   }
   const isFactory = (key: Section, items: Item[]) => JSON.stringify(pack(key, items, cars)) === JSON.stringify(pack(key, read(null)[key], NO_CARS));
-  function save(key: Section) {
-    const named = rows[key].filter((it) => name(key, it).trim());
-    if (!named.length) return setError("Deixa-hi almenys un camp.");
-    setRows((r) => ({ ...r, [key]: named }));
-    // Una secció buida vol dir que el grup no en té de propis: té els de sèrie.
-    return send(key, isFactory(key, named) ? [] : pack(key, named, cars));
+  // Desa tots els apartats que s'han tocat. El que es canvia mentrestant queda pendent.
+  async function save(): Promise<boolean> {
+    if (busy) return false;
+    const list = touched, sent = rows;
+    const empty = list.find((key) => !sent[key].some((it) => name(key, it).trim()));
+    if (empty) { setOpen(empty); setError("Deixa-hi almenys un camp."); return false; }
+    setBusy(true); setError("");
+    let at: Section | undefined;
+    try {
+      for (const key of list) {
+        at = key;
+        const named = sent[key].filter((it) => name(key, it).trim());
+        setTouched((t) => t.filter((k) => k !== key));
+        // Una secció buida vol dir que el grup no en té de propis: té els de sèrie.
+        await saveDefaultRouteSheetSectionAction(band.id, key, isFactory(key, named) ? [] : pack(key, named, cars));
+      }
+    } catch {
+      setTouched((t) => [...new Set([...t, ...list.slice(list.indexOf(at!))])]);
+      setOpen(at!); setError("No s'ha pogut desar. Torna-ho a provar.");
+      setBusy(false);
+      return false;
+    }
+    setBusy(false);
+    router.refresh();
+    return true;
   }
   // Els valors de sèrie d'Escenari. Es veuen a l'acte i es queden en prémer «Desa».
   function reset(key: Section) {
@@ -97,11 +105,11 @@ export default function GroupDefaults({ band }: { band: Band }) {
 
   return (
     <div className="gc-page gs-list" data-help="grup-valors-llista">
-      {LOOK.map(({ key, title, icon, hue, add }) => {
+      {LOOK.map(({ key, title, icon, add }) => {
         const isOpen = open === key, list = rows[key], factory = isFactory(key, list);
         const parking = key === "lloc" ? list.findIndex((it) => isParkingItem(it as never)) : -1;
         return (
-          <section key={key} className="gs-card gc-def" style={{ "--hue": hue } as CSSProperties}>
+          <section key={key} className="gs-card gc-def">
             <button type="button" className="pm-who" aria-expanded={isOpen} onClick={() => { setOpen(isOpen ? "" : key); setError(""); }}>
               <span className="gr-ic">{icon ? <Icon name={icon} size={18} /> : <SectionIcon title={title} size={18} />}</span>
               <span className="gs-t"><b>{title}</b></span>
@@ -121,13 +129,13 @@ export default function GroupDefaults({ band }: { band: Band }) {
                 <div className="gc-foot">
                   <GsBtn icon="plus" label={add} text={add} onClick={() => change(key, [...list, rsBlankItem(key as keyof RouteSheet) as Item])} />
                   <GsBtn icon="refresh" label={factory ? "Ja hi ha els valors de sèrie" : "Torna als valors de sèrie"} text="Valors de sèrie" disabled={busy || factory} onClick={() => reset(key)} />
-                  <button type="button" className={"btn-save" + (saved === key ? " done" : "")} disabled={busy || !touched.includes(key)} onClick={() => save(key)}>{saved === key && !busy && <Icon name="check" size={15} />}{busy ? "Desant…" : saved === key ? "Desat" : "Desa"}</button>
                 </div>
               </div>
             )}
           </section>
         );
       })}
+      <SaveInBar leaving={leaving} dirty={touched.length > 0} saving={busy} failed={!!error} onSave={save} />
     </div>
   );
 }

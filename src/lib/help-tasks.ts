@@ -32,7 +32,7 @@ const profileSteps: HelpStep[] = [
   { text: "Prem «Perfil personal».", help: "perfil-menu-perfil" },
   EDIT_PROFILE,
   { text: "Per canviar la foto, prem «Canvia la foto», tria'n una i encaixa-la al requadre.", help: "perfil-foto" },
-  { text: "Omple la resta (telèfon, Instagram, instruments, funcions de crew, bio, app de mapes i quins grups es veuen) i prem «Desa».", help: "perfil-desa" },
+  { text: "Omple la resta (telèfon, Instagram, instruments, funcions de crew, bio, app de mapes i quins grups es veuen) i prem «Desa», a dalt a la dreta.", help: "perfil-desa" },
 ];
 const SHARE_PROFILE_WORDS = ["perfil", "compartir perfil", "enllaç", "cv", "curriculum", "portfoli", "share profile"];
 const SHARE_PROFILE_SUMMARY = "El teu perfil de músic (foto, instruments, grups i bolos fets) té una imatge i un enllaç per passar-lo a qui vulguis. Surt quan ja ets en algun grup.";
@@ -102,7 +102,7 @@ const GENERAL: HelpTask[] = [
     who: "manager",
     route: "/perfil",
     summary: "És el que surt al costat del teu nom a l'equip dels grups de l'agència. On ja hi tens un altre càrrec, no canvia.",
-    steps: [MENU, { text: "Prem «Perfil personal».", help: "perfil-menu-perfil" }, EDIT_PROFILE, { text: "Escriu el teu rol.", help: "perfil-rol" }, { text: "Prem «Desa».", help: "perfil-desa" }],
+    steps: [MENU, { text: "Prem «Perfil personal».", help: "perfil-menu-perfil" }, EDIT_PROFILE, { text: "Escriu el teu rol.", help: "perfil-rol" }, { text: "Prem «Desa», a dalt a la dreta.", help: "perfil-desa" }],
   },
   {
     id: "perfil-compartir",
@@ -312,7 +312,6 @@ const GRUP: HelpTask[] = [
     steps: [
       { text: "Prem «Equip».", help: "grup-tab-equip" },
       { text: "Prem «Afegir membre» (el botó «+»).", help: "grup-membre-afegeix" },
-      { text: "Tria «Músic».", help: "grup-membre-music" },
       { text: "Escriu el nom i, si vols, el telèfon, el correu i els instruments.", help: "grup-persona-nom" },
       { text: "Prem «Afegeix».", help: "grup-persona-desa" },
     ],
@@ -328,8 +327,8 @@ const GRUP: HelpTask[] = [
     steps: [
       { text: "Prem «Equip».", help: "grup-tab-equip" },
       { text: "Prem «Afegir membre» (el botó «+»).", help: "grup-membre-afegeix" },
-      { text: "Tria «Crew».", help: "grup-membre-crew" },
-      { text: "Escriu el nom i què fa (so, llums…).", help: "grup-persona-nom" },
+      { text: "Escriu el nom i, si vols, el telèfon i el correu.", help: "grup-persona-nom" },
+      { text: "Prem «Funció» i tria què fa (so, llums…).", help: "grup-persona-funcio" },
       { text: "Prem «Afegeix».", help: "grup-persona-desa" },
     ],
   },
@@ -388,7 +387,7 @@ const GRUP: HelpTask[] = [
       { text: "Prem «Equip».", help: "grup-tab-equip" },
       { text: "A «Formacions», prem el «+» («Nova formació»).", help: "grup-formacio-nova" },
       { text: "Posa-li nom i toca els instruments per col·locar-los a l'escenari. En «Files» pots corbar cada fila; en «Lliure», els arrossegues on vulguis." },
-      { text: "Prem «Desa».", help: "formacio-desa" },
+      { text: "Prem «Desa», a dalt a la dreta. Pots continuar editant-la.", help: "formacio-desa" },
     ],
   },
   {
@@ -404,7 +403,7 @@ const GRUP: HelpTask[] = [
       { text: "Prem «Dades del grup».", help: "grup-config-dades" },
       { text: "Prem la càmera de la cantonada per posar-hi una portada; arrossega la foto per triar què se'n veu. Per treure-la, prem la paperera.", help: "grup-portada" },
       { text: "Prem el logo per pujar-ne un de nou.", help: "grup-logo" },
-      { text: "Escriu el nom i les etiquetes allà mateix, tria els colors i prem «Desa».", help: "grup-aparenca-desa" },
+      { text: "Escriu el nom i les etiquetes allà mateix, tria els colors i prem «Desa», a dalt a la dreta. Amb «Enquadra» tries quin tros de la foto surt a l'Inici.", help: "grup-aparenca-desa" },
     ],
   },
   {
@@ -432,7 +431,7 @@ const GRUP: HelpTask[] = [
     steps: [
       { text: "Prem l'engranatge, a dalt a la dreta.", help: "grup-edita" },
       { text: "Prem «Valors per defecte».", help: "grup-config-valors" },
-      { text: "Obre un apartat, canvia'n els camps, les icones dels llocs o quants vehicles porteu, i prem «Desa». «Valors de sèrie» hi torna a posar els d'Escenari.", help: "grup-valors-llista" },
+      { text: "Obre un apartat, canvia'n els camps, les icones dels llocs o quants vehicles porteu, i prem «Desa», a dalt a la dreta. «Valors de sèrie» hi torna a posar els d'Escenari.", help: "grup-valors-llista" },
     ],
   },
   {
@@ -480,7 +479,7 @@ const MATERIAL: HelpTask[] = [
     steps: [
       { text: "Prem «Cançons».", help: "grup-tab-cancons" },
       { text: "A «Repertori», prem «+ Cançó».", help: "grup-canco-nova" },
-      { text: "Posa-hi les dades i, a les pestanyes de dalt, les partitures de cada instrument, la lletra i els àudios. Per acabar, «Desa»." },
+      { text: "Posa-hi les dades i, a les pestanyes de dalt, les partitures de cada instrument, la lletra i els àudios. Per acabar, «Desa», a dalt a la dreta." },
     ],
   },
   {
@@ -538,19 +537,18 @@ const CONCERTS: HelpTask[] = [
     section: "concerts",
     who: "manager",
     route: "/concerts",
-    summary: "Un bolo és una actuació del grup amb data, lloc i caixet. En crear-lo s'obre la seva pantalla. Per omplir-la, prem «Comença per aquí» o qualsevol «Afegeix…», o mantén premut el que vulguis canviar.",
+    summary: "Un bolo és una actuació del grup amb data, lloc i caixet. Primer s'hi posa el més bàsic; la resta, quan vulguis, a la seva pantalla: prem qualsevol «Afegeix…» o mantén premut el que vulguis canviar.",
     steps: [
       { text: "Prem «+ Nou» («Nou esdeveniment»).", help: "esdeveniment-nou" },
       { text: "Si mires tots els grups, tria de quin és.", help: "esdeveniment-grup" },
       { text: "Prem «Bolo».", help: "esdeveniment-tipus-bolo" },
-      { text: "S'obre la pantalla del bolo. Prem «Comença per aquí».", help: "bolo-comenca" },
-      { text: "Escriu el «Títol» (festa major, ajuntament…).", help: "bolo-titol" },
-      { text: "Tria la «Data».", help: "bolo-data" },
-      { text: "Escriu l'«Import (sense IVA)»: el caixet.", help: "bolo-import" },
-      { text: "Tria l'«Hora aproximada». L'exacta es posa després, als «Horaris» del full de ruta.", help: "bolo-hora" },
-      { text: "Al «Recinte», escriu el nom, l'adreça o enganxa un enllaç de Google Maps.", help: "bolo-recinte" },
-      { text: "A dalt, tria l'«Estat» (pendent, confirmat…).", help: "bolo-estat" },
-      ...SAVE_GIG,
+      { text: "Escriu el títol (festa major, ajuntament…).", help: "esdeveniment-titol" },
+      { text: "A «Quan», tria la data. Si encara no se sap, deixa-la buida.", help: "esdeveniment-data" },
+      { text: "Escriu l'import, sense IVA: el caixet.", help: "bolo-import" },
+      { text: "Tria el moment del dia. L'hora exacta es posa després, als «Horaris» del full de ruta.", help: "bolo-hora" },
+      { text: "A «On», enganxa l'enllaç de Google Maps del recinte.", help: "bolo-recinte" },
+      { text: "Prem «Crea el bolo».", help: "esdeveniment-crea" },
+      { text: "Si vols continuar omplint-lo de seguida, prem «Segueix editant»: també el crea, i n'obre el formulari.", help: "bolo-segueix" },
     ],
   },
   {
@@ -798,7 +796,7 @@ const RUTES: HelpTask[] = [
       OPEN_GIG,
       { text: "Prem la pestanya «Ubicacions», la del mapa.", help: "esdeveniment-ubicacions" },
       { text: "Prem «Programa el viatge».", help: "viatge-programa" },
-      { text: "Tria el vehicle, l'hora de sortida i qui hi va, i desa. Per canviar-lo després, mantén premut el viatge." },
+      { text: "Tria el vehicle, l'hora de sortida i qui hi va, i prem «Desa», a dalt a la dreta: queda en esborrany fins que premis «Publica». Per canviar-lo després, mantén premut el viatge." },
     ],
   },
   {
@@ -1120,7 +1118,7 @@ const MUSIC: HelpTask[] = [
       { text: "Marca «Disponible per a suplències».", help: "suplencies-disponible" },
       { text: "Marca «Perfil visible» perquè vegin el teu perfil.", help: "suplencies-visible" },
       { text: "Tria la distància màxima, la teva població i els instruments.", help: "suplencies-preferencies" },
-      { text: "Prem «Desa les preferències».", help: "suplencies-desa" },
+      { text: "Prem «Desa».", help: "suplencies-desa" },
     ],
   },
   {
@@ -1202,7 +1200,7 @@ const MUSIC: HelpTask[] = [
     summary: "La biblioteca junta les cançons de tots els teus grups i les teves. Si el grup et deixa, també en pots crear al seu repertori.",
     steps: [
       { text: "Prem «+ Nova cançó».", help: "biblioteca-canco-nova" },
-      { text: "Tria el grup (o només per a tu) i omple-la: dades, partitures, lletra i àudios. Per acabar, «Desa»." },
+      { text: "Tria el grup (o només per a tu) i omple-la: dades, partitures, lletra i àudios. Per acabar, «Desa», a dalt a la dreta." },
     ],
   },
   {

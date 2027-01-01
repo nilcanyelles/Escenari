@@ -309,7 +309,7 @@ export default function RoutesView({ bands, today, base = "", outside = [], navA
       )}
 
       {creating && <CreateModal bands={editable} initialBandId={editable[0].bandId} today={today} onClose={() => setCreating(false)} onDone={(m) => { setCreating(false); setMsg(m); router.refresh(); }} />}
-      {editing && <TripEditor data={editing.data} initial={editing.trip} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); router.refresh(); }} />}
+      {editing && <TripEditor data={editing.data} initial={editing.trip} onClose={() => setEditing(null)} onSaved={(_, stay) => { if (!stay) setEditing(null); router.refresh(); }} />}
       {pending && (
         <ConfirmDialog
           title={`Eliminar la ${pending.kind} «${pending.name}»`}

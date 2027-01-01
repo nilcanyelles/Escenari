@@ -2,6 +2,7 @@
 
 import { goGroup } from "@/lib/band-cookie";
 import { SOON } from "@/lib/soon";
+import SaveButton from "@/components/SaveButton";
 import Icon from "@/components/Icon";
 import BandLogo from "@/components/BandLogo";
 import Link from "next/link";
@@ -24,6 +25,7 @@ import ContactesView from "@/components/ContactesView";
 import type { Contact, Band } from "@/lib/types";
 import type { ContactInteraction } from "@/lib/contacts-data";
 import { logoBox } from "@/lib/logo";
+import { useSaveQuestion } from "@/components/useSaveQuestion";
 
 type BandOpt = { id: string; name: string; city: string; logo: string; logoAspect: string; color1: string; color2: string; memberCount: number };
 
@@ -131,28 +133,34 @@ function AgencyHeader({ agency, canEdit }: { agency: { name: string; logo: strin
   const [editing, setEditing] = useState(false);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [name, setName] = useState(agency.name);
+  const [kept, setKept] = useState(agency.name); // el nom desat
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const shownLogo = logoPreview || agency.logo;
+  const shownLogo = logoPreview || agency.logo, dirty = name !== kept || !!logoPreview;
 
-  async function save() {
+  async function save(): Promise<boolean> {
+    if (busy) return false;
     setBusy(true);
     setError("");
     const fd = new FormData();
     fd.set("agencyName", name);
     const f = logoRef.current?.files?.[0];
     if (f) fd.set("agencyLogo", f);
-    const res = await saveAgencyInfoAction(fd);
+    const res = await saveAgencyInfoAction(fd).catch(() => ({ ok: false, error: "" }));
     setBusy(false);
-    if (!res.ok) { setError(res.error || "No s'ha pogut desar"); return; }
-    setLogoPreview(null);
-    setEditing(false);
+    if (!res.ok) { setError(res.error || "No s'ha pogut desar"); return false; }
+    setKept(name);
+    setLogoPreview((p) => (logoRef.current?.files?.[0] === f ? null : p));
+    if (logoRef.current && logoRef.current.files?.[0] === f) logoRef.current.value = "";
     router.refresh();
+    return true;
   }
+  const { dialog } = useSaveQuestion({ dirty: editing && dirty, saving: busy, onSave: save });
 
   function cancel() {
-    setName(agency.name);
+    setName(kept);
     setLogoPreview(null);
+    if (logoRef.current) logoRef.current.value = "";
     setError("");
     setEditing(false);
   }
@@ -194,8 +202,9 @@ function AgencyHeader({ agency, canEdit }: { agency: { name: string; logo: strin
       </div>
       {editing && (
         <div style={{ display: "flex", gap: 8, flex: "none" }}>
-          <button type="button" className="btn-outline" disabled={busy} onClick={cancel}>Cancel·la</button>
-          <button type="button" className="btn-save" disabled={busy} onClick={save} data-help="agencia-desa">{busy ? "Desant…" : "Desa"}</button>
+          <button type="button" className="btn-outline" disabled={busy} onClick={cancel}>{dirty ? "Cancel·la" : "Tanca"}</button>
+          <SaveButton dirty={dirty} saving={busy} failed={!!error} help="agencia-desa" onSave={() => void save()} />
+          {dialog}
         </div>
       )}
     </div>
