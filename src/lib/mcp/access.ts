@@ -8,6 +8,8 @@ import { getUnavailabilityTitlesOnDate } from "../unavailability";
 import { normalizeContact, type BackupPerson, type Concert, type MemberPerms, type Person } from "../types";
 import { slotOf, ToolMessage } from "./core";
 import { shownHour } from "../event-hour";
+import { asCurrency, type Currency } from "../format";
+import { currencyOf, isHidden } from "../route-sheet";
 
 // Què pot veure i fer l'usuari del connector, amb les mateixes regles que
 // l'app: el gestor del workspace ho veu tot dels grups que té visibles
@@ -26,6 +28,7 @@ export type GroupAccess = {
   memberName: string;
   perms: MemberPerms;
   rate: number;
+  currency: Currency; // la dels bolos nous
   members: Person[];
   crew: Person[];
   backups: BackupPerson[];
@@ -73,6 +76,7 @@ function toGroup(r: any, access: GroupAccess["access"], memberName: string, perm
     memberName,
     perms,
     rate: Number(r.rate) || 0,
+    currency: asCurrency(r.default_route_sheet?.currency),
     members: r.members || [],
     crew: r.crew || [],
     backups: r.backups || [],
@@ -203,6 +207,7 @@ export function isConvoked(name: string, e: Pick<EventRow, "kind" | "convocatori
 
 export function canSeeEvent(g: GroupAccess, e: EventRow): boolean {
   if (e.workspaceId !== g.workspaceId) return false;
+  if (isHidden(e) && !g.perms.events) return false;
   if (g.access === "manager" || g.perms.seeAllEvents) return true;
   return isConvoked(g.memberName, e);
 }
@@ -304,7 +309,7 @@ export function eventLine(e: EventRow, g: GroupAccess): Record<string, unknown> 
     venue: e.venue || undefined,
     city: e.city || undefined,
     status: e.status,
-    ...(can.seeMoney(g) && e.kind === "bolo" ? { fee: e.amount } : {}),
+    ...(can.seeMoney(g) && e.kind === "bolo" ? { fee: e.amount, ...(currencyOf(e) !== "EUR" ? { currency: currencyOf(e) } : {}) } : {}),
     ...(can.seeMoney(g) && e.kind === "bolo" ? { paid: e.paid } : {}),
     ...(g.memberName ? { my_answer: isConvoked(g.memberName, e) ? answerOf(e, g.memberName) : "not_convoked" } : {}),
     attendance: counts,

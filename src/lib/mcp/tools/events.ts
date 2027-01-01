@@ -8,6 +8,7 @@ import * as z from "zod";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { db } from "../../db";
 import { dietesIndex, shownMeals } from "../../meals";
+import { formatCurrency } from "../../format";
 import { rsItemHasContent, type RouteSheet } from "../../route-sheet";
 import {
   createEventAction, deleteConcertAction, saveConcertAction, setConcertPaidAction, setConcertStatusAction, type SaveConcertInput,
@@ -307,7 +308,7 @@ function register(server: McpServer): void {
       const city = (a.city || "").trim() || g.city;
       const checks = await dateWarnings(g, a.date, null);
       const warnings = [...checks.warnings];
-      if (a.fee == null && can.seeMoney(g)) warnings.push(`No fee given: the group's default fee (${g.rate} €) will be used.`);
+      if (a.fee == null && can.seeMoney(g)) warnings.push(`No fee given: the group's default fee (${formatCurrency(g.rate, g.currency)}) will be used.`);
       if (!a.venue) warnings.push('No venue given: it will say "Sala per determinar".');
       const contact = { name: a.contact?.name?.trim() || "", phone: a.contact?.phone?.trim() || "", email: a.contact?.email?.trim() || "", company: a.contact?.company?.trim() || "" };
       const payload: SaveConcertInput = {

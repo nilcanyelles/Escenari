@@ -27,8 +27,8 @@ function daysLeft(date: string, today: string): string {
 }
 
 // «hold»: mantenir-la premuda edita les dades; «keyEdit», el mateix per a qui va amb teclat o lector.
-// «pickDay»: si encara no se n'ha triat el dia, on es tria.
-export function EventTop({ e, today, back, tools, hold, keyEdit, pickDay, children }: { e: TopEvent; today: string; back: ReactNode; tools?: ReactNode; hold?: object; keyEdit?: ReactNode; pickDay?: ReactNode; children?: ReactNode }) {
+// «pickDay»: si encara no se n'ha triat el dia, on es tria. «state» i «shown»: l'estat i si és publicat, per a qui els pot canviar.
+export function EventTop({ e, today, back, tools, hold, keyEdit, pickDay, state, shown, children }: { e: TopEvent; today: string; back: ReactNode; tools?: ReactNode; hold?: object; keyEdit?: ReactNode; pickDay?: ReactNode; state?: ReactNode; shown?: ReactNode; children?: ReactNode }) {
   const { town, title } = eventHead(e), kind = KINDS[e.kind || "bolo"] || KINDS.altre, status = statusColors(e.status);
   const noDay = e.dayPending ?? dayPending(e), left = e.status === "cancel·lat" || noDay ? "" : daysLeft(e.date, today);
   return (
@@ -41,8 +41,9 @@ export function EventTop({ e, today, back, tools, hold, keyEdit, pickDay, childr
           {!noDay ? <p>{formatDateHead(e.date)}</p> : pickDay || <p>Dia per decidir</p>}
           <div className="es-pills">
             <span className="es-pill" style={{ color: kind.color, background: kind.soft }}>{kind.label}</span>
-            <span className="es-pill" style={{ color: status.color, background: status.bg }}>{e.status === "confirmat" && <Icon name="check" size={14} />}{capitalize(e.status)}</span>
+            {state || <span className="es-pill" style={{ color: status.color, background: status.bg }}>{e.status === "confirmat" && <Icon name="check" size={14} />}{capitalize(e.status)}</span>}
             {left && <span className="es-pill">{left}</span>}
+            {shown}
           </div>
         </div>
       </div>

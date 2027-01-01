@@ -3,8 +3,12 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Band } from "@/lib/types";
-import { defaultRouteSheet, isActuacioItem, isParkingItem, isVehicleCount, llocColor, llocIcon, renameLloc, rsBlankItem, stripSectionForDefault, type LlocItem, type RouteSheet } from "@/lib/route-sheet";
+import { currencyOf, defaultRouteSheet, isActuacioItem, isParkingItem, isVehicleCount, llocColor, llocIcon, renameLloc, rsBlankItem, stripSectionForDefault, type LlocItem, type RouteSheet } from "@/lib/route-sheet";
 import { saveDefaultRouteSheetSectionAction } from "@/app/(app)/grup/actions";
+import { saveBandCurrencyAction, saveBandRateAction } from "@/app/(app)/grup/settings-actions";
+import { asCurrency, CURRENCIES, type Currency } from "@/lib/format";
+import Dropdown from "@/components/Dropdown";
+import NumberField from "@/components/NumberField";
 import ParamList from "@/components/ParamList";
 import Icon, { type IconName } from "@/components/Icon";
 import { GsBtn } from "@/components/GroupParts";
@@ -24,8 +28,8 @@ const LOOK: { key: Section; title: string; icon?: IconName; add: string; field: 
 const LOCKED: Partial<Record<Section, string[]>> = { schedule: ["concert"], hospitalitat: ["allotjament"], tecnic: ["pantalla led", "contra rider"] };
 
 export const DEFAULTS_HELP: InfoRow[] = [
-  { icon: "file", text: "Són els camps que porten els bolos nous. Les hores i les adreces es posen a cada bolo." },
-  { icon: "check", text: "Els bolos que ja tenen full de ruta es queden com estan." },
+  { icon: "file", text: "És el que porten els bolos nous: l'import, la moneda i els camps. Les hores i les adreces es posen a cada bolo." },
+  { icon: "check", text: "Els bolos que ja tenen full de ruta es queden com estan, i els imports que ja hi ha no canvien de moneda." },
   { icon: "refresh", text: "Cada apartat pot tornar als valors de sèrie d'Escenari." },
 ];
 const NO_CARS: LlocItem = { label: "Número de vehicles", value: "", plates: "" };
@@ -33,7 +37,7 @@ const NO_CARS: LlocItem = { label: "Número de vehicles", value: "", plates: "" 
 // «Valors per defecte»: els camps amb què surt el full de ruta dels bolos nous (els
 // mateixos que es desen des d'un bolo amb «Desa com a predeterminat»). Hores,
 // adreces i noms són de cada bolo.
-export default function GroupDefaults({ band, leaving }: { band: Band; leaving: LeaveAsk }) {
+export default function GroupDefaults({ band, isManager, leaving }: { band: Band; isManager: boolean; leaving: LeaveAsk }) {
   const router = useRouter();
   // El número de vehicles no és un camp a part: va i ve amb el Pàrquing.
   const read = (d: Band["defaultRouteSheet"] | null) => {
@@ -46,6 +50,9 @@ export default function GroupDefaults({ band, leaving }: { band: Band; leaving: 
   const [open, setOpen] = useState<Section | "">("");
   const [touched, setTouched] = useState<Section[]>([]);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
+  // L'import i la moneda dels bolos nous: mentre no es toquen, els desats.
+  const [fee, setFee] = useState<number | null>(null), [money, setMoney] = useState<Currency | null>(null), [feeError, setFeeError] = useState("");
+  const usual = currencyOf({ routeSheet: band.defaultRouteSheet }), newFee = fee !== null && fee !== (band.rate || 0) ? fee : null, newMoney = money && money !== usual ? money : null;
   const name = (key: Section, it: Item) => String(it[LOOK.find((l) => l.key === key)!.field] || "");
   function change(key: Section, next: Item[]) {
     setRows((r) => ({ ...r, [key]: next }));
@@ -63,17 +70,19 @@ export default function GroupDefaults({ band, leaving }: { band: Band; leaving: 
   async function save(): Promise<boolean> {
     if (busy) return false;
     const list = touched, sent = rows;
-    const empty = list.find((key) => !sent[key].some((it) => name(key, it).trim()));
-    if (empty) { setOpen(empty); setError("Deixa-hi almenys un camp."); return false; }
-    setBusy(true); setError("");
+    setBusy(true); setError(""); setFeeError("");
+    for (const go of [newFee !== null && (() => saveBandRateAction(band.id, newFee)), newMoney && (() => saveBandCurrencyAction(band.id, newMoney))]) {
+      const res = go ? await go().catch(() => ({ ok: false, error: "" })) : { ok: true };
+      if (!res.ok) { setFeeError(res.error || "No s'ha pogut desar. Torna-ho a provar."); setBusy(false); return false; }
+    }
     let at: Section | undefined;
     try {
       for (const key of list) {
         at = key;
         const named = sent[key].filter((it) => name(key, it).trim());
         setTouched((t) => t.filter((k) => k !== key));
-        // Una secció buida vol dir que el grup no en té de propis: té els de sèrie.
-        await saveDefaultRouteSheetSectionAction(band.id, key, isFactory(key, named) ? [] : pack(key, named, cars));
+        // Com els de sèrie, no se'n desa cap de propi; buit, es queda buit.
+        await saveDefaultRouteSheetSectionAction(band.id, key, isFactory(key, named) ? [] : pack(key, named, cars), !named.length);
       }
     } catch {
       setTouched((t) => [...new Set([...t, ...list.slice(list.indexOf(at!))])]);
@@ -105,6 +114,14 @@ export default function GroupDefaults({ band, leaving }: { band: Band; leaving: 
 
   return (
     <div className="gc-page gs-list" data-help="grup-valors-llista">
+      <div className="gs-card gc-def gc-row gc-fee">
+        <span className="gr-ic"><Icon name="receipt" size={18} /></span>
+        <span className="gs-t"><b>Import</b>{feeError ? <small className="gs-error" role="alert">{feeError}</small> : !isManager && <small>El canvia qui gestiona el grup</small>}</span>
+        <NumberField className="field-input" value={fee ?? band.rate} placeholder="0" aria-label="Import dels bolos nous" disabled={!isManager || busy} onChange={setFee} />
+        <Dropdown className="field-input" title="Moneda" value={money || usual} label={CURRENCIES[money || usual].sign} disabled={!isManager || busy} onChange={(e) => setMoney(asCurrency(e.target.value))}>
+          {(Object.keys(CURRENCIES) as Currency[]).map((k) => <option key={k} value={k}>{`${CURRENCIES[k].name} · ${CURRENCIES[k].sign}`}</option>)}
+        </Dropdown>
+      </div>
       {LOOK.map(({ key, title, icon, add }) => {
         const isOpen = open === key, list = rows[key], factory = isFactory(key, list);
         const parking = key === "lloc" ? list.findIndex((it) => isParkingItem(it as never)) : -1;
@@ -135,7 +152,7 @@ export default function GroupDefaults({ band, leaving }: { band: Band; leaving: 
           </section>
         );
       })}
-      <SaveInBar leaving={leaving} dirty={touched.length > 0} saving={busy} failed={!!error} onSave={save} />
+      <SaveInBar leaving={leaving} dirty={touched.length > 0 || newFee !== null || !!newMoney} saving={busy} failed={!!error || !!feeError} onSave={save} />
     </div>
   );
 }

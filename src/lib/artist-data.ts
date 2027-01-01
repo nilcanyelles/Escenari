@@ -3,6 +3,7 @@ import { db } from "./db";
 import { normalizeContact, type MemberPerms } from "./types";
 import { memberPerms, permsIn } from "./perms";
 import { bandFor, concertFor } from "./money-for";
+import { shownSql } from "./hidden-events";
 
 export type ArtistBand = {
   id: string;
@@ -138,10 +139,11 @@ export async function getArtistConcertsFull(clerkUserId: string, opts?: { months
             ${calledSql("bm.member_name")}
             or c.band_id = any($3::text[])
             )
+       and (${shownSql()} or c.band_id = any($5::text[]))
        and ($2::int is null or c.date >= (current_date - ($2 || ' months')::interval))
        and ($4::text is null or c.id = $4)
      order by c.date desc`,
-    [clerkUserId, opts?.monthsBack ?? null, bypassBandIds, opts?.id ?? null]
+    [clerkUserId, opts?.monthsBack ?? null, bypassBandIds, opts?.id ?? null, [...perms].filter(([, can]) => can.events).map(([id]) => id)]
   );
   return rows.map((r) => concertFor({
     id: r.id,
@@ -216,7 +218,7 @@ export async function getOpenBackupSearches(clerkUserId: string): Promise<OpenBa
      join concerts c on c.id = br.concert_id
      join bands b on b.id = br.band_id
      left join backup_applications ba on ba.request_id = br.id and ba.clerk_user_id = $1
-     where br.status = 'oberta' and c.date >= current_date
+     where br.status = 'oberta' and c.date >= current_date and ${shownSql()}
      order by c.date`,
     [clerkUserId]
   );

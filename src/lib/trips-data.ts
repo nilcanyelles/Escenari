@@ -2,6 +2,7 @@ import { cleanSeats, vehicleLine } from "@/lib/vehicles";
 import type { Vehicle } from "@/lib/types";
 import { createHash } from "node:crypto";
 import { db } from "./db";
+import { shownSql } from "./hidden-events";
 import type { BandAccess } from "./band-access";
 import { bandRoster } from "./roster";
 import { geocodePlace } from "./geo-search";
@@ -101,7 +102,8 @@ export function routeSheetHotel(raw: Partial<RouteSheet> | null): TripHotel | nu
 
 // Esdeveniments d'un grup, només amb el que cal per planificar viatges (mai
 // diners ni contactes: això també arriba als músics).
-export async function getTripConcerts(bandId: string): Promise<TripConcert[]> {
+// «shown»: sense els ocults.
+export async function getTripConcerts(bandId: string, shown = false): Promise<TripConcert[]> {
   const [band, concerts] = await Promise.all([
     db().query("select members, crew, default_route_sheet from bands where id=$1", [bandId]),
     db().query(
@@ -109,7 +111,7 @@ export async function getTripConcerts(bandId: string): Promise<TripConcert[]> {
               invited, attendance, substitutes, convocatoria_excluded, route_sheet, formation_assignments,
               (select f.slots from formations f where f.id = concerts.formation_id) as slots
        from concerts
-       where band_id=$1 and (date >= current_date - interval '12 months'
+       where band_id=$1 ${shown ? "and " + shownSql("concerts") : ""} and (date >= current_date - interval '12 months'
          or id in (select from_concert_id from trips where band_id=$1 union select to_concert_id from trips where band_id=$1))
        order by date`, [bandId]),
   ]);
@@ -133,8 +135,9 @@ export async function getTripConcerts(bandId: string): Promise<TripConcert[]> {
 export async function getBandTrips(bandId: string, access: BandAccess): Promise<BandTrips> {
   const [bandRes, concerts, tripRes, routeRes, tourRes, team] = await Promise.all([
     db().query("select name, members, crew, vehicles, color1, color2 from bands where id=$1", [bandId]),
-    getTripConcerts(bandId),
-    db().query("select * from trips where band_id=$1 order by date", [bandId]),
+    getTripConcerts(bandId, !access.perms.events),
+    // Un viatge d'un esdeveniment ocult, tampoc no surt a qui no el pot editar.
+    db().query(`select * from trips t where band_id=$1 ${access.perms.events ? "" : `and not exists (select 1 from concerts c where c.id in (t.from_concert_id, t.to_concert_id) and not (${shownSql()}))`} order by date`, [bandId]),
     db().query("select id, band_id, tour_id, name from routes where band_id=$1 order by created_at", [bandId]),
     db().query("select id, band_id, name from tours where band_id=$1 order by created_at", [bandId]),
     access.workspaceId ? getTeamPhotosAndIg(access.workspaceId, [bandId]).catch(() => null) : null,
@@ -187,7 +190,7 @@ export async function getBandTrips(bandId: string, access: BandAccess): Promise<
 // d'on ha sortit ell mateix altres vegades. Mai d'on surten els altres.
 export async function carStarts(bandId: string, trips: Trip[], me: string): Promise<TripPlace[]> {
   const { rows } = await db().query(
-    "select venue, address, city, route_sheet from concerts where band_id=$1 and kind='assaig' and coalesce(address, '') <> '' and date >= current_date - interval '12 months' order by date desc limit 40", [bandId]);
+    "select venue, address, city, route_sheet from concerts where band_id=$1 and kind='assaig' and coalesce(address, '') <> '' and date >= current_date - interval '12 months' and " + shownSql("concerts") + " order by date desc limit 40", [bandId]);
   const out: TripPlace[] = [], add = (p: TripPlace) => { if (isVerified(p) && !out.some((o) => normalize(o.address) === normalize(p.address))) out.push({ name: p.name, address: p.address, city: p.city, lat: p.lat, lon: p.lon }); };
   for (const r of rows) {
     const at = venuePointOf({ address: r.address, routeSheet: r.route_sheet });

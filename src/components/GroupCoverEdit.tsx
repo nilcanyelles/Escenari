@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { headHeight } from "@/components/GroupCover";
+import { headHeight, lastTail } from "@/components/GroupCover";
 import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
 import { coverFocus, coverMotion, coverRoom, framing, type Framing } from "@/lib/cover";
 
-// La portada a «Dades del grup»: la mateixa peça que l'Inici (GroupCover), amb la foto ja
-// oberta del tot i quieta. Enquadrant («frame») es tanca fins al retall de l'Inici, i
-// s'arrossega per triar què se'n veu. «onCan» diu si hi ha res per enquadrar.
+// La portada a «Dades del grup»: la mateixa peça que l'Inici (GroupCover), quieta i amb el
+// mateix retall que hi queda. Enquadrant («frame») s'arrossega per triar què se'n veu, i la foto
+// continua per sota fins on arriba a l'Inici, amb l'ombra de la primera fitxa. «onCan» diu si hi ha res per enquadrar.
+const CARD = 250; // si encara no s'ha vist l'Inici, el que deu fer la primera fitxa
+
 export default function GroupCoverEdit({ src, pos, frame, onPos, onCan, children }: {
   src: string; pos: string; frame: boolean; onPos: (pos: string) => void; onCan: (can: boolean) => void;
   children: ReactNode; // el logo, el nom i les etiquetes, que hi van a sobre
@@ -56,16 +58,18 @@ export default function GroupCoverEdit({ src, pos, frame, onPos, onCan, children
     onPos(can.axis === "y" ? `${d.px}% ${at.toFixed(1)}%` : `${at.toFixed(1)}% ${d.py}%`);
   }
   const drop = () => { pull.current = null; setPulling(false); };
-  const on = frame && some, open = on ? 0 : m?.open || 0, y = m ? (on ? m.steps[m.steps.length - 1].y : m.steps[0].y) : 0;
-  const shut = on && m?.open ? y - m.open : y; // amb la pàgina baixada, l'últim pas compta el tros obert
+  const on = frame && some, shut = m ? m.steps[m.steps.length - 1].y - m.open : 0; // l'últim pas és amb la pàgina baixada el tros que s'obre
+  const own = (size?.name || 0) + (size?.closed || 0) * 0.14, home = size && lastTail.width === size.width ? lastTail.px : own + CARD;
+  const tail = Math.round(Math.min(on ? Math.max(own, home) : own, m?.tall || size?.closed || 0));
   return (
-    <header ref={hero} className={"gr-hero gr-photo-on gd-hero" + (on ? " framing" : "") + (pulling ? " pulling" : "")} style={{ "--open": open + "px" } as CSSProperties}>
-      <div ref={cover} className="gr-cover" style={{ "--tail": Math.round(Math.min((size?.name || 0) + (size?.closed || 0) * 0.14, m?.tall || size?.closed || 0)) + "px" } as CSSProperties}
+    <header ref={hero} className={"gr-hero gr-photo-on gd-hero" + (on ? " framing" : "") + (pulling ? " pulling" : "")}>
+      <div ref={cover} className="gr-cover" style={{ "--tail": tail + "px" } as CSSProperties}
         onPointerDown={on ? (e) => { pull.current = { x: e.clientX, y: e.clientY, px: x0, py: can!.axis === "y" ? Math.min(can!.max, Math.max(can!.min, y0)) : y0 }; setPulling(true); e.currentTarget.setPointerCapture(e.pointerId); } : undefined}
         onPointerMove={on ? move : undefined} onPointerUp={drop} onPointerCancel={drop}>
         <div className="gr-view"><div className="gr-photo" style={{ backgroundImage: `url(${src})`, backgroundPosition: pos, ...(m ? { height: m.tall, transform: `translateY(${shut}px)` } : {}) }} /></div>
       </div>
       {children}
+      {on && <i className="gd-ghost" aria-hidden="true" style={{ height: Math.max(0, home - own) }} />}
     </header>
   );
 }

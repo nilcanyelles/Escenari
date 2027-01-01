@@ -7,6 +7,7 @@ import { requireManagerAction } from "@/lib/current-user";
 import { requireBandAccess } from "@/lib/band-access";
 import { normalize } from "@/lib/text";
 import { PERM_LABELS } from "@/lib/perms";
+import type { DefaultsSection } from "@/lib/route-sheet";
 import { cleanSeats } from "@/lib/vehicles";
 import type { MemberPerms, Vehicle, SocialLinks, Person } from "@/lib/types";
 import { deleteBlobs, deleteFileBlob, spaceProblem, uploadFileBlob } from "@/lib/blob-storage";
@@ -316,14 +317,17 @@ export async function invitePersonAction(bandId: string, memberName: string, ema
 // (només les seves "opcions" — etiquetes/fases/càrrecs i interruptors — mai
 // detalls ni enllaços concrets, que ja s'han retallat abans de cridar això).
 // Es fusiona amb la resta de seccions ja desades sense tocar-les.
-export async function saveDefaultRouteSheetSectionAction(bandId: string, section: string, items: unknown[]) {
+// Sense camps, tornen els de sèrie; amb «none», l'apartat es queda buit.
+export async function saveDefaultRouteSheetSectionAction(bandId: string, section: DefaultsSection, items: unknown[], none = false) {
+  if (!["lloc", "contacts", "schedule", "hospitalitat", "tecnic"].includes(section)) return;
   const { workspaceId } = await requireBandAccess(bandId, "admin");
   const { rows } = await db().query<{ default_route_sheet: Record<string, unknown> | null }>(
     "select default_route_sheet from bands where id=$1 and workspace_id=$2",
     [bandId, workspaceId]
   );
   const current = (rows[0]?.default_route_sheet as Record<string, unknown> | null) || {};
-  const next = { ...current, [section]: items };
+  const empty = (Array.isArray(current.none) ? current.none : []).filter((k) => k !== section);
+  const next = { ...current, [section]: items, none: none && !items.length ? [...empty, section] : empty };
   await db().query(
     "update bands set default_route_sheet=$1 where id=$2 and workspace_id=$3",
     [JSON.stringify(next), bandId, workspaceId]

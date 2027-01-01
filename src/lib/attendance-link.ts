@@ -1,5 +1,6 @@
 import { db } from "./db";
 import { today } from "./format";
+import { shownSql } from "./hidden-events";
 
 // Un enllaç de confirmació d'assistència (/conf/[token]) pot ser d'un sol
 // concert (concerts.att_token, els de sempre) o de més d'un alhora
@@ -30,7 +31,7 @@ export async function resolveAttendanceLink(token: string): Promise<ResolvedAtte
     let ids: string[] = [];
     if (multi.all_future) {
       ids = (await pool.query(
-        `select id from concerts where band_id=$1 and workspace_id=$2 and status <> 'cancel·lat' and date >= $3
+        `select id from concerts where band_id=$1 and workspace_id=$2 and status <> 'cancel·lat' and date >= $3 and ${shownSql("concerts")}
          order by date, time`,
         [multi.band_id, multi.workspace_id, today()]
       )).rows.map((r) => r.id as string);
@@ -38,7 +39,7 @@ export async function resolveAttendanceLink(token: string): Promise<ResolvedAtte
       const wanted: string[] = Array.isArray(multi.concert_ids) ? multi.concert_ids : [];
       if (wanted.length) {
         ids = (await pool.query(
-          `select id from concerts where id = any($1::text[]) and band_id=$2 and status <> 'cancel·lat' and date >= $3
+          `select id from concerts where id = any($1::text[]) and band_id=$2 and status <> 'cancel·lat' and date >= $3 and ${shownSql("concerts")}
            order by date, time`,
           [wanted, multi.band_id, today()]
         )).rows.map((r) => r.id as string);
@@ -47,7 +48,7 @@ export async function resolveAttendanceLink(token: string): Promise<ResolvedAtte
     return { token, workspaceId: multi.workspace_id, bandId: multi.band_id, concertIds: ids, allFuture: !!multi.all_future, single: false };
   }
   const single = (await pool.query(
-    "select id, band_id, workspace_id from concerts where att_token=$1 and status <> 'cancel·lat'",
+    `select id, band_id, workspace_id from concerts where att_token=$1 and status <> 'cancel·lat' and ${shownSql("concerts")}`,
     [token]
   )).rows[0];
   if (!single) return null;

@@ -10,7 +10,8 @@ import { syncRouteSheetContactsToContacts } from "@/app/(app)/contactes/actions"
 import { getCompanyInfo } from "@/lib/data";
 import { googlePlacesAutocomplete, googlePlaceDetails, photonSearch, photonReverseGeocode, resolveVenueFromDetails, geocodePlace } from "@/lib/geo-search";
 import { addressFromMapsLink } from "@/lib/maps-link";
-import { cleanVenuePoint, keepHotelStay, normalizeRouteSheet, type RouteSheet, type RouteSheetDefaults, type VenuePoint } from "@/lib/route-sheet";
+import { asCurrency } from "@/lib/format";
+import { cleanVenuePoint, currencyOf, isHidden, keepHotelStay, normalizeRouteSheet, type RouteSheet, type RouteSheetDefaults, type VenuePoint } from "@/lib/route-sheet";
 import { addHotel, addMeal } from "@/lib/hospitality";
 import type { ImportedConcert } from "@/lib/concert-import";
 import { geocodeCitiesCached, normalizeForMatch } from "@/lib/geocode";
@@ -20,7 +21,7 @@ import { spaceProblem, uploadFileBlob } from "@/lib/blob-storage";
 import { bandRoster } from "@/lib/roster";
 import { applyCallup, type CallupChange } from "@/lib/callup";
 import { normalize } from "@/lib/text";
-import { applyGroupPct } from "@/lib/event-money";
+import { applyGroupMoney } from "@/lib/event-money";
 
 // Utilitats de cerca/geocodificació (Photon, Google Places, Overpass): no
 // toquen cap dada d'un workspace concret, són pura consulta a serveis
@@ -212,12 +213,13 @@ export async function saveConcertAction(data: SaveConcertInput) {
   // Concert nou (mai en edicions): l'enllaç de regidor ja hi és, amb el
   // contacte d'aquí mateix com a destinatari. Si després el contacte canvia,
   // l'enllaç el segueix, tret que algú n'hagi posat un altre a mà.
-  if (!data.id) await applyGroupPct([id]);
+  if (!data.id) await applyGroupMoney([id]);
   if (data.id && data.contact) await moveRecipientsWithContact(id, workspaceId, oldContact, contact);
   if (!data.id) {
     await autoCreateShareLinkForConcert({ concertId: id, workspaceId, date: data.date, recipientName: contact.name, recipientEmail: contact.email });
   }
 
+  const money = asCurrency(bandRow?.default_route_sheet?.currency);
   return {
     id,
     date: data.date,
@@ -241,7 +243,7 @@ export async function saveConcertAction(data: SaveConcertInput) {
     canAnnounce,
     announceAfter,
     ticketType,
-    routeSheet: !data.id && data.dayPending ? { dayPending: true } : null,
+    routeSheet: !data.id && (data.dayPending || money !== "EUR") ? { ...(data.dayPending ? { dayPending: true } : {}), currency: money } : null,
   } as Concert;
 }
 
@@ -360,7 +362,7 @@ export async function importConcertsAction(raw: string): Promise<{ imported: num
     );
     imported++;
   }
-  await applyGroupPct(newIds);
+  await applyGroupMoney(newIds);
   revalidateAll();
   return { imported, errors };
 }
@@ -469,7 +471,7 @@ export async function importConcertRowsAction(rows: ImportedConcert[], rowOffset
     }
     imported++;
   }
-  await applyGroupPct(newIds);
+  await applyGroupMoney(newIds);
   revalidateAll();
   if (imported) revalidatePath("/contactes");
   return { imported, errors };
@@ -515,7 +517,7 @@ export async function createEventAction(input: {
     newIds.push(id);
     created++;
   }
-  await applyGroupPct(newIds);
+  await applyGroupMoney(newIds);
   revalidateAll();
   return { created, firstId };
 }
@@ -544,6 +546,9 @@ export async function repeatConcertAction(id: string, freq: "setmanal" | "quinze
   if (untilDate <= baseDate) return { created: 0 };
   const p = baseDate.split("-").map(Number);
   const MAX_OCCURRENCES = 104;
+  // Les còpies d'un d'ocult també ho són, i l'import continua en la mateixa moneda.
+  const from = { routeSheet: c.route_sheet }, money = currencyOf(from), usual = (await pool.query("select default_route_sheet->>'currency' as currency from bands where id=$1", [c.band_id])).rows[0]?.currency;
+  const same = { ...(isHidden(from) ? { hidden: true } : {}), ...(money !== asCurrency(usual) || money !== "EUR" ? { currency: money } : {}) };
   let created = 0;
   const newIds: string[] = [];
   for (let i = 1; i <= MAX_OCCURRENCES; i++) {
@@ -554,14 +559,14 @@ export async function repeatConcertAction(id: string, freq: "setmanal" | "quinze
     if (dateStr > untilDate) break;
     const newId = "c" + Date.now() + i;
     await pool.query(
-      `insert into concerts (id, date, time, venue, city, festa_entitat, band_id, band_name, tags, status, amount, attendance, substitutes, no_substitute, workspace_id, kind)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'{}','{}','{}',$12,$13)`,
-      [newId, dateStr, c.time, c.venue, c.city, c.festa_entitat, c.band_id, c.band_name, JSON.stringify(c.tags || []), c.status, c.amount, workspaceId, c.kind || "bolo"]
+      `insert into concerts (id, date, time, venue, city, festa_entitat, band_id, band_name, tags, status, amount, attendance, substitutes, no_substitute, workspace_id, kind, route_sheet)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'{}','{}','{}',$12,$13,$14)`,
+      [newId, dateStr, c.time, c.venue, c.city, c.festa_entitat, c.band_id, c.band_name, JSON.stringify(c.tags || []), c.status, c.amount, workspaceId, c.kind || "bolo", Object.keys(same).length ? JSON.stringify(same) : null]
     );
     newIds.push(newId);
     created++;
   }
-  await applyGroupPct(newIds);
+  await applyGroupMoney(newIds);
   revalidateAll();
   return { created };
 }
@@ -615,6 +620,15 @@ export async function setConcertStatusAction(id: string, status: string) {
   const { workspaceId } = await requireConcertAccess(id, "events");
   await db().query("update concerts set status=$1 where id=$2 and workspace_id=$3", [status, id, workspaceId]);
   revalidateAllButConcerts();
+}
+
+// «Publicat» o «Ocult» per a la resta del grup (vegeu lib/hidden-events.ts).
+export async function setConcertHiddenAction(id: string, hidden: boolean) {
+  const { workspaceId } = await requireConcertAccess(id, "events");
+  await db().query(
+    hidden ? "update concerts set route_sheet = coalesce(route_sheet, '{}'::jsonb) || '{\"hidden\":true}'::jsonb where id=$1 and workspace_id=$2"
+      : "update concerts set route_sheet = route_sheet - 'hidden' where id=$1 and workspace_id=$2", [id, workspaceId]);
+  revalidateAll();
 }
 
 export async function setConcertPaidAction(id: string, paid: boolean) {

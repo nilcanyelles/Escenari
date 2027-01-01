@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { shownSql } from "@/lib/hidden-events";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
   const { rows } = await db().query(
     `select date, time, venue, city, festa_entitat, band_name
      from concerts
-     where workspace_id=$1 and status='confirmat' and kind='bolo' and date >= current_date
+     where workspace_id=$1 and status='confirmat' and kind='bolo' and date >= current_date and ${shownSql("concerts")}
      order by date limit 100`,
     [ws.id]
   );

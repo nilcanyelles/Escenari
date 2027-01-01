@@ -12,6 +12,7 @@ import ProfileMenu, { type ProfileMenuUser } from "@/components/ProfileMenu";
 import { HelpButton, HelpDialog, HelpGuide } from "@/components/Help";
 import { SearchButton, SearchDialog } from "@/components/SearchDialog";
 import { SoonToast } from "@/components/Soon";
+import { refreshed } from "@/components/GroupCover";
 import GroupSplash from "@/components/shell/GroupSplash";
 import GroupPicker, { OPEN_PICKER } from "@/components/shell/GroupPicker";
 import TabBar from "@/components/shell/TabBar";
@@ -115,7 +116,7 @@ export default function AppShell({ user, groups, current, all, area, access, chi
   const pull = usePullRefresh(main, {
     can: () => !!place.current.here && !shared.now?.busy, busy: refreshing,
     refresh: () => startRefresh(() => router.refresh()),
-    done: () => { if (place.current.here) shared.now?.forget(place.current.here); setRound((n) => n + 1); window.scrollTo(0, 0); },
+    done: () => { if (place.current.here) shared.now?.forget(place.current.here); refreshed.at = performance.now(); setRound((n) => n + 1); window.scrollTo(0, 0); },
   });
 
   return (

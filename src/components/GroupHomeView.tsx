@@ -23,7 +23,7 @@ import type { LeaveAsk } from "@/components/SaveInBar";
 import GroupDetails from "@/components/GroupDetails";
 import GroupDefaults, { DEFAULTS_HELP } from "@/components/GroupDefaults";
 import { GroupDanger, GroupMoney, LeaveDialog, SETTINGS, SettingsList } from "@/components/GroupSettings";
-import GroupPerms from "@/components/GroupPerms";
+import GroupPerms, { PERMS_HELP } from "@/components/GroupPerms";
 import GroupTeam from "@/components/GroupTeam";
 import GroupVehicles from "@/components/GroupVehicles";
 import { vehicleName } from "@/lib/vehicles";
@@ -371,7 +371,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
             socialPrev={socialPrev} socialsHref={isMgr ? "/grup/xarxes" : undefined} editsSocials={isAdminLike}
           />
         </>
-      ) : <GroupBar name={band.name} tab={tab} back={parent} info={tab === "valors" ? DEFAULTS_HELP : undefined} onBack={parent && (() => { const go = () => openTab(parent); if (leaving.current) leaving.current(go); else go(); })} />}
+      ) : <GroupBar name={band.name} tab={tab} back={parent} info={tab === "valors" ? DEFAULTS_HELP : tab === "permisos" ? PERMS_HELP : undefined} onBack={parent && (() => { const go = () => openTab(parent); if (leaving.current) leaving.current(go); else go(); })} />}
 
       {tab === "documents" && (
         <div className="gs"><RidersPanel band={band} riders={riders} canEdit /></div>
@@ -383,7 +383,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
 
       {tab === "config" && <SettingsList band={band} canDelete={isMgr && agencyOwner} onOpen={openTab} />}
       {tab === "dades" && <GroupDetails band={band} about={isMgr} leaving={leaving} />}
-      {tab === "valors" && <GroupDefaults band={band} leaving={leaving} />}
+      {tab === "valors" && <GroupDefaults band={band} isManager={isMgr} leaving={leaving} />}
       {tab === "diners" && <GroupMoney band={band} isManager={isMgr} />}
       {tab === "perill" && <GroupDanger band={band} inTeam={inTeam} manages={isMgr} canDelete={isMgr && agencyOwner} onPerms={() => openTab("permisos")} />}
       {tab === "permisos" && (

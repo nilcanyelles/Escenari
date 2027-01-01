@@ -31,7 +31,11 @@ export async function groupPctReady(): Promise<boolean> {
   return rows.length > 0;
 }
 /** Posa als esdeveniments acabats de crear la comissió predeterminada del seu grup, si en té. */
-export async function applyGroupPct(ids: string[]) {
-  if (!ids.length || !(await groupPctReady())) return;
+export async function applyGroupMoney(ids: string[]) {
+  if (!ids.length) return;
+  await db().query(
+    `update concerts c set route_sheet = coalesce(c.route_sheet, '{}'::jsonb) || jsonb_build_object('currency', b.default_route_sheet->>'currency')
+     from bands b where b.id=c.band_id and coalesce(b.default_route_sheet->>'currency', 'EUR') <> 'EUR' and c.route_sheet->>'currency' is null and c.id = any($1::text[])`, [ids]);
+  if (!(await groupPctReady())) return;
   await db().query("update concerts c set agency_pct=b.agency_pct from bands b where b.id=c.band_id and b.agency_pct is not null and c.id = any($1::text[])", [ids]);
 }

@@ -6,11 +6,11 @@ import { actAs, freshDb, load } from "./support/app.mjs";
 
 const { leaveBandAction } = await load("app/(artist)/actions.ts");
 const { removeBandPersonAction, moveMemberToBackupsAction, saveDefaultRouteSheetSectionAction, setMemberPermAction } = await load("app/(app)/grup/actions.ts");
-const { bandContentsAction, saveBandAboutAction, saveBandPctAction, saveBandRateAction } = await load("app/(app)/grup/settings-actions.ts");
-const { repeatConcertAction, saveConcertAction } = await load("app/(app)/concerts/actions.ts");
+const { bandContentsAction, saveBandAboutAction, saveBandCurrencyAction, saveBandPctAction, saveBandRateAction } = await load("app/(app)/grup/settings-actions.ts");
+const { repeatConcertAction, saveConcertAction, setConcertHiddenAction } = await load("app/(app)/concerts/actions.ts");
 const { saveManagerRoleAction } = await load("app/(app)/manager-profile-actions.ts");
 const { ensureManagerCrew } = await load("lib/person-profile.ts");
-const { normalizeRouteSheet } = await load("lib/route-sheet.ts");
+const { currencyOf, isHidden, normalizeRouteSheet } = await load("lib/route-sheet.ts");
 const { getArtistBandsFull } = await load("lib/artist-data.ts");
 const { getBands } = await load("lib/data.ts");
 const { lossOf } = await load("components/GroupSettings.tsx");
@@ -194,6 +194,42 @@ test("els camps propis del grup: els que ha tret no tornen, i buidar-los torna a
   await saveDefaultRouteSheetSectionAction("ag", "hospitalitat", []);
   const back = normalizeRouteSheet(null, {}, (await getBands("ws"))[0].defaultRouteSheet);
   assert.deepEqual(back.hospitalitat.map((x) => x.label), ["Dietes", "Catering", "Camerino", "Allotjament"]);
+});
+
+test("un apartat es pot deixar sense cap camp, i els de sèrie hi tornen si es demanen", async () => {
+  actAs("gestora");
+  const def = async () => (await getBands("ws"))[0].defaultRouteSheet, fresh = async () => normalizeRouteSheet(null, {}, await def());
+  for (const k of ["lloc", "schedule", "hospitalitat", "tecnic"]) {
+    await saveDefaultRouteSheetSectionAction("ag", k, [], true);
+    const now = await fresh();
+    assert.deepEqual(now[k], [], k);
+    assert.deepEqual(normalizeRouteSheet(now, {}, await def())[k], [], `${k}, ja desat en un bolo`);
+  }
+  await saveDefaultRouteSheetSectionAction("ag", "tecnic", [{ label: "Tarimes", value: "" }]);
+  await saveDefaultRouteSheetSectionAction("ag", "hospitalitat", []);
+  const now = await fresh();
+  assert.deepEqual(now.tecnic.map((x) => x.label), ["Tarimes"]);
+  assert.equal(now.hospitalitat.length, 4);
+  assert.deepEqual(now.schedule, []);
+});
+
+test("la moneda del grup la porten els bolos nous, i els que ja hi ha es queden igual", async () => {
+  actAs("gestora");
+  const id = async (d) => (await newGig({ date: d })).id, of = async (x) => (await db.query("select route_sheet from concerts where id=$1", [x])).rows[0].route_sheet;
+  const old = await id("2031-06-01");
+  assert.equal((await saveBandCurrencyAction("ag", "XXX")).ok, false);
+  assert.equal((await saveBandCurrencyAction("ag", "GBP")).ok, true);
+  const made = await id("2031-06-02");
+  assert.equal(currencyOf({ routeSheet: await of(old) }), "EUR");
+  assert.equal(currencyOf({ routeSheet: await of(made) }), "GBP");
+  // Desar els camps no la perd, i les còpies d'un bolo continuen en la seva.
+  await saveDefaultRouteSheetSectionAction("ag", "tecnic", [], true);
+  assert.equal(currencyOf({ routeSheet: (await getBands("ws"))[0].defaultRouteSheet }), "GBP");
+  await setConcertHiddenAction(old, true);
+  await db.query("delete from concerts where id=$1", [made]);
+  assert.equal((await repeatConcertAction(old, "setmanal", "2031-06-09")).created, 1);
+  const copy = (await db.query("select route_sheet from concerts where id<>$1", [old])).rows[0].route_sheet;
+  assert.deepEqual([currencyOf({ routeSheet: copy }), isHidden({ routeSheet: copy })], ["EUR", true]);
 });
 
 test("abans d'eliminar el grup es diu què es perdrà", async () => {

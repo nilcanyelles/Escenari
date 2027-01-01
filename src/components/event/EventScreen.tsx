@@ -12,6 +12,7 @@ import EventMoney from "@/components/event/EventMoney";
 import EventPlaces from "@/components/event/EventPlaces";
 import NowCard, { useNow } from "@/components/event/NowCard";
 import { EventTabs, EventTop } from "@/components/event/EventTop";
+import { ShownPill, StatusPill } from "@/components/event/EventState";
 import { useHoldEdit } from "@/components/event/useHoldEdit";
 import { usePanes } from "@/components/event/usePanes";
 import { setPersonCallupAction } from "@/app/(app)/concerts/actions";
@@ -216,10 +217,9 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
   }, hint);
   const ctx: EventCtx = { data, places, moments, live, now, attendance, answer, busy, called, saved: !!saved, fail, done, edit, hint, holds, holdDraft, after, landing: landing?.to.part || "", away: panes.moving };
   const mayEdit = can.form && !saved, header = holdable(ctx, "info/dades");
-  // S'acaba de crear: es diu un sol cop com s'edita, o se n'obre el formulari. En sortir-ne, es torna aquí.
+  // S'acaba de crear: es diu un sol cop com s'edita.
   useEffect(() => {
-    const then = mayEdit && takeNewEvent(c.id);
-    if (then === "edit") openEvent(router, `${form}#info/dades`, opening); else if (then) setNote({ text: "Mantén premut per editar", bad: false, icon: "hand" });
+    if (mayEdit && takeNewEvent(c.id)) setNote({ text: "Mantén premut per editar", bad: false, icon: "hand" });
   }, [mayEdit, c.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const goBack = () => after(() => (saved ? saved.back() : router.back()));
@@ -237,6 +237,7 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
       </div>
       <EventTop e={c} today={data.today} back={back} hold={header} tools={share((c.kind || "bolo") === "bolo")}
         pickDay={mayEdit && <Link {...edit("info/dades")} className="es-btn lilac sm es-day"><Icon name="calendar" size={17} />Tria el dia</Link>}
+        state={mayEdit && <StatusPill ctx={ctx} />} shown={mayEdit && <ShownPill ctx={ctx} />}
         keyEdit={mayEdit && <Link {...edit("info/dades")} className="es-key">Edita l&apos;esdeveniment</Link>}>
         <NowCard gig={live} places={places} navApp={data.navApp} now={now} />
         {called && c.date >= data.today && c.status !== "cancel·lat" && <MyAnswer ctx={ctx} />}

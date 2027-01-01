@@ -431,7 +431,7 @@ const GRUP: HelpTask[] = [
     steps: [
       { text: "Prem l'engranatge, a dalt a la dreta.", help: "grup-edita" },
       { text: "Prem «Valors per defecte».", help: "grup-config-valors" },
-      { text: "Obre un apartat, canvia'n els camps, les icones dels llocs o quants vehicles porteu, i prem «Desa», a dalt a la dreta. «Valors de sèrie» hi torna a posar els d'Escenari.", help: "grup-valors-llista" },
+      { text: "Posa-hi l'import i la moneda dels bolos nous, o obre un apartat, canvia'n els camps, les icones dels llocs o quants vehicles porteu, i prem «Desa», a dalt a la dreta. «Valors de sèrie» hi torna a posar els d'Escenari.", help: "grup-valors-llista" },
     ],
   },
   {
@@ -542,13 +542,12 @@ const CONCERTS: HelpTask[] = [
       { text: "Prem «+ Nou» («Nou esdeveniment»).", help: "esdeveniment-nou" },
       { text: "Si mires tots els grups, tria de quin és.", help: "esdeveniment-grup" },
       { text: "Prem «Bolo».", help: "esdeveniment-tipus-bolo" },
-      { text: "Escriu el títol (festa major, ajuntament…).", help: "esdeveniment-titol" },
+      { text: "Escriu el títol (festa major, festival…).", help: "esdeveniment-titol" },
       { text: "A «Quan», tria la data. Si encara no se sap, deixa-la buida.", help: "esdeveniment-data" },
-      { text: "Escriu l'import, sense IVA: el caixet.", help: "bolo-import" },
+      { text: "L'import, sense IVA, ja hi surt (el dels valors per defecte del grup). Canvia'l si cal.", help: "bolo-import" },
       { text: "Tria el moment del dia. L'hora exacta es posa després, als «Horaris» del full de ruta.", help: "bolo-hora" },
-      { text: "A «On», enganxa l'enllaç de Google Maps del recinte.", help: "bolo-recinte" },
+      { text: "A «On», enganxa l'enllaç de Google Maps del recinte o escriu-ne el nom i tria'l de la llista.", help: "bolo-recinte" },
       { text: "Prem «Crea el bolo».", help: "esdeveniment-crea" },
-      { text: "Si vols continuar omplint-lo de seguida, prem «Segueix editant»: també el crea, i n'obre el formulari.", help: "bolo-segueix" },
     ],
   },
   {
@@ -593,10 +592,22 @@ const CONCERTS: HelpTask[] = [
     section: "concerts",
     who: "manager",
     route: "/concerts",
-    summary: "L'estat diu en quin punt és cada bolo. A la llista, cada toc a l'etiqueta el passa al següent; dins del bolo es tria del desplegable.",
+    summary: "L'estat diu en quin punt és cada bolo. A la llista, cada toc a l'etiqueta el passa al següent; dins del bolo, toca l'etiqueta i tria'l.",
     steps: [
       { text: "A la llista, prem l'etiqueta d'estat del bolo: cada toc el passa al següent.", help: "bolo-fila-estat" },
-      { text: "O obre el bolo, mantén premuda la capçalera i tria'l a «Estat», a dalt.", help: "bolo-estat" },
+      { text: "O obre el bolo, toca l'etiqueta de l'estat, a dalt, i tria'l.", help: "esdeveniment-estat" },
+    ],
+  },
+  {
+    id: "bolo-ocult",
+    title: "Amagar un bolo a la resta del grup, o publicar-lo",
+    words: ["ocult", "ocultar", "amagar", "esconder", "publicar", "publicat", "visible", "que no el vegin", "hide", "privat"],
+    section: "concerts",
+    who: "manager",
+    route: "/concerts",
+    summary: "Un bolo ocult només el veu qui pot editar els esdeveniments del grup: els gestors, els admins i qui en té el permís. Per a la resta és com si no hi fos.",
+    steps: [
+      { text: "Obre el bolo i, a dalt, toca «Publicat» per amagar-lo, o «Ocult» per tornar-lo a publicar.", help: "esdeveniment-publicat" },
     ],
   },
   {

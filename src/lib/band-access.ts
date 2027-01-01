@@ -1,4 +1,5 @@
 import { db } from "./db";
+import { shownSql } from "./hidden-events";
 import { getProfile, type Profile } from "./current-user";
 import { permsIn, ALL_PERMS } from "./perms";
 import type { MemberPerms } from "./types";
@@ -69,8 +70,9 @@ export function contactsWorkspace(profile: Pick<Profile, "role" | "workspaceId">
 // assistència, caixet, despeses...) on un admin del grup hi ha de poder fer
 // exactament el mateix que el gestor.
 export async function requireConcertAccess(concertId: string, perm?: keyof MemberPerms): Promise<BandAccess & { bandId: string }> {
-  const row = (await db().query("select band_id from concerts where id=$1", [concertId])).rows[0];
+  const row = (await db().query(`select band_id, not (${shownSql("concerts")}) as hidden from concerts where id=$1`, [concertId])).rows[0];
   if (!row || !row.band_id) throw new Error("Concert no trobat");
   const access = await requireBandAccess(row.band_id, perm);
+  if (row.hidden && !access.perms.events) throw new Error("Concert no trobat");
   return { ...access, bandId: row.band_id };
 }

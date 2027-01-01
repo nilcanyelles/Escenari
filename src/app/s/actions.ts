@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { db } from "@/lib/db";
+import { shownSql } from "@/lib/hidden-events";
 
 // El suplent proposat (des de l'enllaç /s/token que li ha enviat el membre
 // que no pot venir) es presenta a la cerca: si el compte és nou, se li crea
@@ -13,7 +14,7 @@ export async function applySubstituteLinkAction(token: string, input: { name: st
   const { userId } = await auth();
   if (!userId) return { ok: false, error: "Cal entrar amb el teu compte." };
   const pool = db();
-  const req = (await pool.query("select id, concert_id, status from backup_requests where token=$1", [token])).rows[0];
+  const req = (await pool.query(`select br.id, br.concert_id, br.status from backup_requests br join concerts c on c.id = br.concert_id where br.token=$1 and ${shownSql()}`, [token])).rows[0];
   if (!req) return { ok: false, error: "Aquest enllaç no és vàlid." };
   if (req.status !== "oberta") return { ok: false, error: "Aquesta cerca de suplent ja està tancada." };
 

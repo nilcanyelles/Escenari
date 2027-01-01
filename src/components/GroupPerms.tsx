@@ -11,6 +11,7 @@ import Icon, { type IconName } from "@/components/Icon";
 import VerifiedTick from "@/components/VerifiedTick";
 import usePhone from "@/components/usePhone";
 import { GsEmpty, GsHead } from "@/components/GroupParts";
+import type { InfoRow } from "@/components/ShareBits";
 
 type Key = keyof MemberPerms;
 const LOOK: Partial<Record<Key, { icon: IconName; help?: string }>> = {
@@ -22,6 +23,11 @@ const iconOf = (k: Key): IconName => LOOK[k]?.icon || "check";
 
 // El que pot tenir un membre; «Admin», a part, és l'altre rol.
 const LOOSE = PERM_LABELS.filter((l) => l.key !== "admin");
+
+export const PERMS_HELP: InfoRow[] = [
+  { icon: "star", title: "Admin", text: "Ho pot fer tot, també editar els permisos." },
+  { icon: "user", title: "Membre", text: "Només el que tu li concedeixis." },
+];
 
 // «Membres i permisos», a la configuració: el rol de cada persona (Membre o Admin)
 // i, dels membres, què poden fer. A l'ordinador, una graella amb tothom; al mòbil,
@@ -110,10 +116,6 @@ export default function GroupPerms({ band, photosByName, linkedNames, isManager,
 
   return (
     <div className="gs">
-      <div className="pm-roles">
-        <div className="gs-card" style={{ "--hue": 95 } as React.CSSProperties}><span className="gr-ic"><Icon name="star" size={18} /></span><div className="gs-t"><b>Admin</b><small className="gc-wrap">Ho pot fer tot, també aquesta configuració</small></div></div>
-        <div className="gs-card" style={{ "--hue": 290 } as React.CSSProperties}><span className="gr-ic"><Icon name="user" size={18} /></span><div className="gs-t"><b>Membre</b><small className="gc-wrap">Només el que li marquis</small></div></div>
-      </div>
       <section style={{ "--hue": 290 } as React.CSSProperties}>
         <GsHead title="Què pot fer cadascú" n={people.length} />
         {!people.length ? <GsEmpty icon="lock">Encara no hi ha ningú a l&apos;equip</GsEmpty> : phone ? (

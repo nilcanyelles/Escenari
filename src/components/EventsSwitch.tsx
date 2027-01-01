@@ -5,6 +5,7 @@ import Link from "next/link";
 import Icon from "@/components/Icon";
 import ShareMonthModal from "@/components/ShareMonthModal";
 import { showSoon } from "@/components/Soon";
+import { isHidden } from "@/lib/route-sheet";
 import type { Band, Concert } from "@/lib/types";
 
 // La línia de dalt de la pestanya Esdeveniments: llista o calendari (que encara
@@ -21,7 +22,7 @@ export default function EventsSwitch({ base = "", bands, concerts, today }: { ba
       </div>
       <Link href={`${base}/rutes`} className="ev-top-btn" aria-label="Rutes i gires" title="Rutes i gires" data-help="rutes-obre"><Icon name="road" size={18} /><span>Rutes i gires</span></Link>
       <button type="button" className="ev-top-btn" aria-label="Comparteix el mes en imatge" title="Comparteix el mes en imatge" onClick={() => setSharing(true)} data-help="agenda-comparteix"><Icon name="image" size={18} /><span>Comparteix el mes</span></button>
-      {sharing && <ShareMonthModal bands={bands} concerts={concerts} today={today} onClose={() => setSharing(false)} />}
+      {sharing && <ShareMonthModal bands={bands} concerts={concerts.filter((c) => !isHidden(c))} today={today} onClose={() => setSharing(false)} />}
     </div>
   );
 }
