@@ -9,6 +9,7 @@ import { getFormations } from "@/lib/formation-data";
 import { getSongs } from "@/lib/songs";
 import OpenGroup from "@/components/shell/OpenGroup";
 import { toGroupArea } from "@/lib/my-groups-data";
+import { getDrive } from "@/lib/drive-data";
 import { today } from "@/lib/format";
 import { requireManager } from "@/lib/current-user";
 import { getSelectedBandId, resolveBandScope } from "@/lib/band-scope";
@@ -37,7 +38,7 @@ export default async function GrupPage({ searchParams }: { searchParams: Promise
   if (!bandId) redirect("/concerts");
 
   const band = bands.find((b) => b.id === bandId)!;
-  const [linkedMembers, backupRequests, riders, setlists, songs, socialPrev, formations, contacts, contactInteractions] = await Promise.all([
+  const [linkedMembers, backupRequests, riders, setlists, songs, socialPrev, formations, contacts, contactInteractions, drive] = await Promise.all([
     getLinkedMembers(bandId),
     getBackupRequests(workspaceId, { bandId }),
     getRiders(bandId),
@@ -48,6 +49,7 @@ export default async function GrupPage({ searchParams }: { searchParams: Promise
     getFormations(bandId),
     getContacts(workspaceId),
     getContactInteractions(workspaceId),
+    getDrive(bandId),
   ]);
 
   // Fotos de perfil i Instagram reals (perquè les targetes de l'equip els
@@ -87,6 +89,7 @@ export default async function GrupPage({ searchParams }: { searchParams: Promise
         myFullName={profile.name}
         liveTrips={liveTrips}
         navApp={profile.navApp}
+        drive={drive}
         day={today()}
       />
     </Suspense>

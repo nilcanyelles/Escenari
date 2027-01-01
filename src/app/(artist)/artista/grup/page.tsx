@@ -14,6 +14,7 @@ import { getTeamPhotosAndIg, getHiddenBandsByName } from "@/lib/person-profile";
 import { permsIn } from "@/lib/perms";
 import OpenGroup from "@/components/shell/OpenGroup";
 import { toGroupArea } from "@/lib/my-groups-data";
+import { getDrive } from "@/lib/drive-data";
 import { today } from "@/lib/format";
 import { db } from "@/lib/db";
 import { getLiveTrips } from "@/lib/now-playing-data";
@@ -49,7 +50,7 @@ export default async function ArtistGrupPage({ searchParams }: { searchParams: P
   const agency = profile.role === "manager" && profile.workspaceId === workspaceId;
 
 
-  const [linkedMembers, backupRequests, riders, setlists, songs, socialPrev, formations, contacts, contactInteractions] = await Promise.all([
+  const [linkedMembers, backupRequests, riders, setlists, songs, socialPrev, formations, contacts, contactInteractions, drive] = await Promise.all([
     getLinkedMembers(bandId),
     caps.admin ? getBackupRequests(workspaceId, { bandId }) : [],
     caps.riders ? getRiders(bandId) : [],
@@ -59,6 +60,7 @@ export default async function ArtistGrupPage({ searchParams }: { searchParams: P
     getFormations(bandId),
     caps.contacts && workspaceId ? getContacts(workspaceId) : [],
     caps.contacts && workspaceId ? getContactInteractions(workspaceId) : [],
+    caps.riders || caps.contacts ? getDrive(bandId) : undefined, // qui no hi pot entrar no en rep res
   ]);
 
   const [{ photosByName, igByName }, hiddenBandsByName, liveTrips] = await Promise.all([
@@ -94,6 +96,7 @@ export default async function ArtistGrupPage({ searchParams }: { searchParams: P
         socialPrev={socialPrev}
         liveTrips={liveTrips}
         navApp={profile.navApp}
+        drive={drive}
         day={today()}
       />
     </Suspense>

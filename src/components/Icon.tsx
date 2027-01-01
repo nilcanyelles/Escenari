@@ -76,6 +76,10 @@ const PATHS = {
   // Ajuda, cercador i menú del perfil (capçalera).
   info: <><circle cx="12" cy="12" r="9.500" /><path d="M12 11v5.500" /><path d="M12 7.500h.01" /></>,
   // Anar-hi (obre l'app de mapes), i les de la pantalla de l'esdeveniment.
+  // Documents: les carpetes, tot alhora i la premsa.
+  folder: <path d="M3 6.5A2.500 2.500 0 0 1 5.500 4H9l2.500 3h7A2.500 2.500 0 0 1 21 9.500v8a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 17.500z" />,
+  grid: <><rect x="3" y="3" width="7.500" height="7.500" rx="1.800" /><rect x="13.500" y="3" width="7.500" height="7.500" rx="1.800" /><rect x="3" y="13.500" width="7.500" height="7.500" rx="1.800" /><rect x="13.500" y="13.500" width="7.500" height="7.500" rx="1.800" /></>,
+  news: <><path d="M17 20H5.500A2.500 2.500 0 0 1 3 17.500V4h14z" /><path d="M17 9h4v9a2 2 0 0 1-4 0" /><path d="M7 8h6M7 12h6M7 16h4" /></>,
   minus: <path d="M5 12h14" />,
   pie: <><path d="M21 12a9 9 0 1 1-9-9" /><path d="M16 3.500A9 9 0 0 1 20.500 8H16z" /></>,
   megaphone: <><path d="M3 10v4a1 1 0 0 0 1 1h3l9 5V4L7 9H4a1 1 0 0 0-1 1z" /><path d="M19.500 9.500a4 4 0 0 1 0 5" /></>,

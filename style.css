@@ -9006,6 +9006,90 @@ a.gr-card:hover { color: var(--text); }
 .gs-done { display: flex; align-items: center; gap: 12px; font-size: 14.5px; }
 .gs-done p { margin: 0; }
 
+/* ============ Documents: el drive del grup ============ */
+.dv { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.dv button { font: inherit; color: inherit; cursor: pointer; }
+.dv-tiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; }
+.dv-tile { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 60px; padding: 10px 14px; border: 1px solid oklch(0.72 0.16 var(--hue) / 0.22); border-radius: 16px; background: oklch(0.72 0.16 var(--hue) / 0.08); text-align: left; transition: background var(--t-small); }
+.dv-tile b { display: block; font: 700 16px/1.2 "Space Grotesk", sans-serif; }
+.dv :is(.dv-tile, .dv-press, .dv-space) small, .dv-parts small { font-size: 13px; color: var(--text-muted); }
+@media (hover: hover) { .dv-tile:hover { background: oklch(0.72 0.16 var(--hue) / 0.15); } }
+.dv-bar { display: flex; align-items: center; gap: 14px; }
+.dv-tabs { position: relative; z-index: 0; flex: 1; display: flex; gap: 4px; min-width: 0; padding: 4px; border-radius: 16px; background: var(--es-soft); }
+.dv-tabs button { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 6px; border: 0; border-radius: 12px; background: none; font-size: 14.5px; font-weight: 600; color: var(--text-muted); transition: background var(--t-small), color var(--t-small); }
+.dv-tabs button[aria-pressed="true"] { background: oklch(0.72 0.16 var(--hue) / 0.2); color: var(--text); }
+.dv .dv-add { flex: none; border-radius: 999px; font-size: 14px; font-weight: 600; }
+.dv-folders { display: flex; gap: 8px; margin: 0 -2px; padding: 2px; overflow-x: auto; scrollbar-width: none; }
+.dv-folders button { flex: none; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 15px; border: 0; border-radius: 999px; background: var(--es-soft); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.dv-folders button[aria-pressed="true"] { background: var(--es-lilac); color: var(--accent-text); }
+.dv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.dv-grid.wide { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.dv-grid button { position: relative; display: grid; place-items: center; aspect-ratio: 1; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: var(--es-soft); color: var(--text-muted); }
+.dv-grid.wide button { aspect-ratio: 16 / 10; }
+.dv-grid img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.dv-grid i { position: absolute; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: oklch(0 0 0 / 0.55); color: #fff; }
+.dv-grid em { position: absolute; right: 7px; bottom: 7px; padding: 2px 8px; border-radius: 999px; background: oklch(0 0 0 / 0.65); color: #fff; font-size: 13px; font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dv-sub { display: flex; align-items: center; gap: 8px; margin: 4px 0 10px; font-size: 15px; font-weight: 600; color: var(--text-dim); }
+.dv-press { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 8px; }
+.dv-press a { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 60px; padding: 10px 12px; border-radius: 14px; background: var(--es-soft); color: inherit; text-decoration: none; }
+.dv-press a > span:last-child { min-width: 0; }
+.dv-press b { display: block; font-size: 14.5px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+@media (hover: hover) { .dv-press a:hover { background: var(--es-soft-2); } }
+.dv-none { display: grid; justify-items: center; gap: 14px; padding: 46px 20px; border: 1px dashed var(--border-input); border-radius: 18px; color: var(--text-muted); text-align: center; }
+.dv-none p { margin: 0; font-size: 15px; }
+.dv-none-ics { display: flex; gap: 10px; }
+.dv-none .gr-ic { width: 46px; height: 46px; border-radius: 15px; }
+.dv-space { display: block; width: 100%; padding: 12px 14px; border: 0; border-radius: 14px; background: none; text-align: left; transition: background var(--t-small); }
+.dv-space > span:first-child, .dv-parts > div > span:first-child { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; }
+.dv-space b { font-size: 13px; font-weight: 600; color: var(--text-dim); }
+@media (hover: hover) { .dv-space:hover { background: var(--es-soft); } }
+.dv-line { display: flex; height: 5px; margin-top: 8px; border-radius: 9px; overflow: hidden; background: var(--es-soft-2); }
+.dv-line i { background: oklch(0.72 0.16 var(--hue, 290)); }
+.dv-line u { background: oklch(0.6 0.02 270 / 0.5); }
+.dv-space:is(.low, .full) .dv-line { height: 8px; }
+.dv-space.low { --hue: 75; background: oklch(0.8 0.15 80 / 0.1); }
+.dv-space.full { --hue: 25; background: var(--es-no-soft); }
+.dv-space:is(.low, .full) b { color: oklch(var(--tag-l) 0.14 var(--hue)); }
+.dv-parts { display: grid; gap: 16px; }
+.dv-parts b { font-size: 15px; font-weight: 600; }
+.dv-opt { flex: 1; min-width: 0; }
+.dv-opt b { display: block; font-weight: 600; }
+.dv-opt small { font-size: 13px; font-weight: 400; color: var(--text-muted); }
+.te-sheet .gs-choices em { flex: none; padding: 4px 10px; border-radius: 999px; background: oklch(0.72 0.16 var(--hue) / 0.16); color: oklch(var(--tag-l) 0.14 var(--hue)); font-size: 12px; font-style: normal; font-weight: 600; }
+.dv-full { display: flex; align-items: center; gap: 9px; margin: 0 0 12px; font-size: 14.5px; color: var(--es-no); }
+.dv-full svg { flex: none; }
+/* Una foto o un vídeo, gran: sempre fosc, també amb el tema clar. */
+.dv-view { position: fixed; inset: 0; z-index: 1200; display: flex; flex-direction: column; background: oklch(0.1 0.01 258); color: #fff; outline: 0; }
+.dv-view header { flex: none; display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 12px 10px; }
+.dv-view header > div { flex: 1; min-width: 0; line-height: 1.3; }
+.dv-view header b { display: block; font-size: 15px; overflow-wrap: anywhere; }
+.dv-view header small { font-size: 13px; color: oklch(0.78 0.01 258); }
+.dv-view :is(header > button, header > a, .dv-big > button) { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: oklch(1 0 0 / 0.1); color: inherit; cursor: pointer; }
+.dv-big { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; padding-bottom: env(safe-area-inset-bottom); touch-action: pan-y pinch-zoom; }
+.dv-big > :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.dv-view .dv-big > button { position: absolute; top: calc(50% - 22px); background: oklch(0 0 0 / 0.5); }
+.dv-big > .prev { left: 10px; }
+.dv-big > .next { right: 10px; }
+.dv-view :is(button, a):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@media (max-width: 640px) {
+  .dv { gap: 14px; }
+  .dv-tiles { gap: 8px; }
+  .dv-tile { flex-direction: column; justify-content: center; gap: 6px; padding: 10px 4px; text-align: center; }
+  .dv-tile b { font-size: 14px; }
+  .dv-tile small { display: none; }
+  .dv-tile .gr-ic { width: 32px; height: 32px; border-radius: 10px; }
+  .dv-tabs button { flex-direction: column; gap: 3px; min-height: 54px; padding: 0 2px; font-size: 13px; }
+  .dv-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  .dv-grid button { border-radius: 8px; }
+  .dv-grid.wide { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .dv-grid:not(.wide) i { width: 34px; height: 34px; }
+  .dv { margin: 0 -8px; }
+  .dv-bar { gap: 8px; }
+  .dv-add { width: 48px; min-height: 48px; padding: 0; }
+  .dv-add span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width: 350px) { .dv-tabs { gap: 1px; padding: 3px; } .dv-tabs button { padding: 0; font-size: 12px; } }
+
 /* ============ Equip ============ */
 .gs-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
 .gs-person {

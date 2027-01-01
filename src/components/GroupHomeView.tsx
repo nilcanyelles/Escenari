@@ -15,8 +15,10 @@ import ContactesView from "@/components/ContactesView";
 import { normalizeRouteSheet, type RouteSheet } from "@/lib/route-sheet";
 import GroupEvents from "@/components/GroupEvents";
 import type { LiveTrips } from "@/lib/now-playing";
-import { GroupBar, GroupCards, GroupHero, type SectionCard, GROUP_TABS, SectionCards, type HomeTab } from "@/components/GroupHome";
+import { GroupBar, GroupCards, GroupHero, type SectionCard, GROUP_TABS, type HomeTab } from "@/components/GroupHome";
 import { songDurationSecs, formatTotalDuration, isFileRider } from "@/lib/material-types";
+import GroupDrive from "@/components/GroupDrive";
+import type { DriveData } from "@/lib/drive";
 import GroupDetails from "@/components/GroupDetails";
 import GroupDefaults, { DEFAULTS_HELP } from "@/components/GroupDefaults";
 import { GroupDanger, GroupMoney, LeaveDialog, SETTINGS, SettingsList } from "@/components/GroupSettings";
@@ -192,7 +194,9 @@ function sectionCards({ band, can, songs, setlists, riders, vehicles, contacts }
   return { home: pick([...sections.filter((t) => t !== "documents" && t !== "contactes" && t !== "permisos"), "recursos"]), resources };
 }
 
-export default function GroupHomeView({ band, allBands, concerts, linkedMembers, backupRequests, riders, setlists, songs, formations = [], contacts = [], contactInteractions = [], hiddenBandsByName = {}, photosByName = {}, igByName = {}, viewer = "manager", caps, editsContacts = viewer === "manager", myName = "", member = "", myFullName = "", socialPrev = {}, agencyOwner = false, liveTrips = {}, navApp, day }: {
+const NO_DRIVE: DriveData = { files: [], folders: [], usage: null };
+
+export default function GroupHomeView({ band, allBands, concerts, linkedMembers, backupRequests, riders, setlists, songs, formations = [], contacts = [], contactInteractions = [], hiddenBandsByName = {}, photosByName = {}, igByName = {}, viewer = "manager", caps, editsContacts = viewer === "manager", myName = "", member = "", myFullName = "", socialPrev = {}, agencyOwner = false, liveTrips = {}, navApp, drive = NO_DRIVE, day }: {
   band: Band;
   allBands: Band[];
   concerts: Concert[];
@@ -223,6 +227,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   // Els esdeveniments d'aquests dies, amb els seus viatges, per a «Ara».
   liveTrips?: Record<string, LiveTrips>;
   navApp?: string;
+  drive?: DriveData; // «Documents»: fotos, vídeos i premsa, i l'espai ocupat
   day: string; // avui
 }) {
   const router = useRouter();
@@ -331,7 +336,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
 
   // Les pestanyes que també es preparen per endavant (vegeu «peek», a sota).
   const part = (t: HomeTab): ReactNode => t === "recursos" ? (
-        <div className="gr-home"><SectionCards cards={cards!.resources} onOpen={openTab} /></div>
+        <GroupDrive drive={drive} tiles={cards!.resources} onOpen={openTab} />
   ) : t === "cancons" ? (
         <div className="gs gs-cols">
           {can.songs && <SongsPanel band={band} songs={songs} canEdit />}
