@@ -23,15 +23,15 @@ import type { Band, SocialPlatform, SocialStats } from "@/lib/types";
 
 /** Les pantalles de la configuració (GroupSettings); els permisos també en són una. */
 export type SettingsTab = "config" | "dades" | "valors" | "diners" | "perill";
-/** El que es pot obrir dins del grup: les seccions i les parts de «Recursos». */
+/** El que es pot obrir dins del grup: les seccions i les parts de «Documents». */
 export type HomeTab = GroupTab | ResourceTab | SettingsTab;
 export const GROUP_TABS: Record<HomeTab, { label: string; icon: IconName; hue: number }> = {
   inici: { label: "Inici", icon: "home", hue: 330 },
   equip: { label: "Equip", icon: "users", hue: 290 },
   cancons: { label: "Cançons", icon: "music", hue: 155 },
-  recursos: { label: "Recursos", icon: "file", hue: 75 },
+  recursos: { label: "Documents", icon: "file", hue: 75 },
   documents: { label: "Riders", icon: "file", hue: 75 },
-  cotxes: { label: "Cotxes", icon: "van", hue: 155 },
+  cotxes: { label: "Vehicles", icon: "van", hue: 155 },
   contactes: { label: "Contactes", icon: "phone", hue: 230 },
   config: { label: "Configuració del grup", icon: "settings", hue: 290 },
   dades: { label: "Dades del grup", icon: "image", hue: 330 },
@@ -115,7 +115,7 @@ export function GroupHero({ band, onEdit }: { band: Band; onEdit?: () => void })
   );
 }
 
-// El títol d'una secció. Les parts de «Recursos» i les de la configuració el porten a la vista, amb el botó per tornar-hi.
+// El títol d'una secció. Les parts de «Documents» i les de la configuració el porten a la vista, amb el botó per tornar-hi.
 export function GroupBar({ name, tab, back, info, onBack }: { name: string; tab: HomeTab; info?: InfoRow[]; back?: HomeTab; onBack?: () => void }) {
   if (!onBack) return <h1 className="sr-only">{GROUP_TABS[tab].label} · {name}</h1>;
   return (

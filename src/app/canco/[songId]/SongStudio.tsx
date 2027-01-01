@@ -1,5 +1,6 @@
 "use client";
 
+import { audioProblem, isMp3, ONLY_MP3 } from "@/lib/audio-file";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { deleteFileAction, lookupSongAction, saveSongAction, uploadSongCoverAction } from "@/app/(app)/grup/songs-actions";
@@ -29,7 +30,7 @@ export type SongForm = { title: string; artist: string; tempo: string; songKey: 
 type Tab = "data" | "scores" | "lyrics" | "audios";
 
 const TABS: [Tab, IconName, string][] = [["data", "info", "Dades"], ["scores", "score", "Partitures"], ["lyrics", "lyrics", "Lletra"], ["audios", "headphones", "Àudios"]];
-const SCORE_ACCEPT = ".pdf,.jpg,.jpeg,.png,.docx,.txt", AUDIO_ACCEPT = ".mp3,.m4a,.wav,.ogg,.aac,.mp4";
+const SCORE_ACCEPT = ".pdf,.jpg,.jpeg,.png,.docx,.txt", AUDIO_ACCEPT = ".mp3,audio/mpeg";
 const isTrack = (f: SongFile) => f.mime.startsWith("audio") || normalize(f.instrument) === normalize(BACKING_TRACK);
 
 // El creador de cançons: Dades, Partitures, Lletra i Àudios, una pestanya cada cop. Els canvis
@@ -154,9 +155,13 @@ export default function SongStudio({ song, bandId, bandName, bandLogo, bandColor
       xhr.send(fd);
     });
   }
-  async function upload(list: File[], instrument: string) {
-    if (!list.length || uploading) return;
-    setUploading(instrument); setUploadError("");
+  async function upload(picked: File[], instrument: string) {
+    if (!picked.length || uploading) return;
+    // Els àudios, només en MP3: es diu en triar-los, i els altres es pugen igualment.
+    const list = picked.filter((f) => !(instrument === BACKING_TRACK ? !isMp3(f) : audioProblem(f))), out = picked.filter((f) => !list.includes(f));
+    setUploadError(out.length ? `${ONLY_MP3}. No s'ha pujat: ${out.map((f) => f.name).join(", ")}` : "");
+    if (!list.length) return;
+    setUploading(instrument);
     let done = 0;
     for (const [i, file] of list.entries()) {
       setProgress({ at: i + 1, of: list.length, percent: 0 });

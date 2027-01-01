@@ -8,7 +8,7 @@ import { requireBandAccess } from "@/lib/band-access";
 import { normalize } from "@/lib/text";
 import { PERM_LABELS } from "@/lib/perms";
 import type { MemberPerms, Vehicle, SocialLinks, Person } from "@/lib/types";
-import { deleteFileBlob, uploadFileBlob } from "@/lib/blob-storage";
+import { deleteFileBlob, spaceProblem, uploadFileBlob } from "@/lib/blob-storage";
 import { instrumentsFor } from "@/lib/tags";
 import { isLastAdmin, LAST_ADMIN } from "@/lib/group-admins";
 
@@ -100,6 +100,8 @@ export async function uploadBandImageAction(formData: FormData): Promise<{ ok: b
   const { workspaceId } = await requireBandAccess(bandId, "admin");
   if (!file.type.startsWith("image/")) return { ok: false, error: "Ha de ser una imatge" };
   if (file.size > 8 * 1024 * 1024) return { ok: false, error: "Màxim 8 MB" };
+  const full = await spaceProblem(file.size);
+  if (full) return { ok: false, error: full };
   const buf = Buffer.from(await file.arrayBuffer());
   const id = "fl" + Date.now() + Math.floor(Math.random() * 1000);
   const blobUrl = await uploadFileBlob("files/" + id, buf, file.type);

@@ -2,7 +2,7 @@
 
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { db } from "@/lib/db";
-import { uploadFileBlob } from "@/lib/blob-storage";
+import { spaceProblem, uploadFileBlob } from "@/lib/blob-storage";
 import { getOrCreatePersonProfile } from "@/lib/person-profile";
 import { createAgencyInvitations } from "@/lib/agency";
 import { slugifyUsername, isValidUsername, baseUsernameSuggestions, digitSuffixVariants } from "@/lib/username";
@@ -104,6 +104,7 @@ async function storeDataUrlFile(workspaceId: string, dataUrl: string, name: stri
   if (!m) return null;
   const mime = m[1];
   const buf = Buffer.from(m[2], "base64");
+  if (await spaceProblem(buf.length)) return null; // sense la imatge, però que es pugui acabar
   const id = "fl" + Date.now() + Math.floor(Math.random() * 1000);
   const blobUrl = await uploadFileBlob("files/" + id, buf, mime);
   await db().query(

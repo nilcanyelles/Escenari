@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { requireManagerAction } from "@/lib/current-user";
 import { requireConcertAccess } from "@/lib/band-access";
-import { uploadFileBlob } from "@/lib/blob-storage";
+import { spaceProblem, uploadFileBlob } from "@/lib/blob-storage";
 import { moneyReady, storable } from "@/lib/event-money";
 
 export type SaveTransactionInput = {
@@ -128,6 +128,8 @@ export async function uploadReceiptAction(formData: FormData): Promise<{ ok: boo
     ? await requireConcertAccess(existing.concert_id, "admin")
     : { workspaceId: (await requireManagerAction()).workspaceId, profile: null };
   if (file.size > 15 * 1024 * 1024) return { ok: false, error: "Màxim 15 MB" };
+  const full = await spaceProblem(file.size);
+  if (full) return { ok: false, error: full };
   const buf = Buffer.from(await file.arrayBuffer());
   const id = "fl" + Date.now() + Math.floor(Math.random() * 1000);
   const mime = file.type || "application/octet-stream";

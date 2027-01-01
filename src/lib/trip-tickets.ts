@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { db } from "./db";
-import { deleteFileBlob, uploadFileBlob } from "./blob-storage";
+import { deleteFileBlob, spaceProblem, uploadFileBlob } from "./blob-storage";
 import type { TripTicket, TripTransport } from "./trips";
 
 // Bitllets (PDF) dels transports públics d'un viatge. Són files normals de
@@ -14,6 +14,8 @@ export async function saveTicket(bandId: string, workspaceId: string, who: strin
   const buf = Buffer.from(await file.arrayBuffer());
   // Pel contingut i no pel nom: un PDF comença sempre per "%PDF-".
   if (!buf.subarray(0, 1024).includes("%PDF-")) return { error: "no és un PDF" };
+  const full = await spaceProblem(buf.length);
+  if (full) return { error: full.charAt(0).toLowerCase() + full.slice(1).replace(/\.$/, "") };
   const id = PREFIX + randomUUID().replace(/-/g, "");
   const name = (file.name || "bitllet.pdf").trim().slice(0, 200);
   const url = await uploadFileBlob("files/" + id, buf, "application/pdf");

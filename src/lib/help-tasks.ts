@@ -458,7 +458,7 @@ const GRUP: HelpTask[] = [
     route: "/grup?tab=recursos",
     summary: "Els vehicles del grup es trien a «Matrícules autoritzades» del full de ruta de cada bolo, sense escriure-les cada cop.",
     steps: [
-      { text: "Prem «Cotxes».", help: "grup-tab-cotxes" },
+      { text: "Prem «Vehicles».", help: "grup-tab-cotxes" },
       { text: "Prem el «+» («Afegeix un vehicle»).", help: "grup-vehicle-afegeix" },
       { text: "Tria el tipus i escriu la marca, el color, de qui és i la matrícula." },
       { text: "Prem «Desa».", help: "grup-vehicle-desa" },

@@ -10,7 +10,7 @@ import { inTransaction, renameInBand, renameProfile } from "@/lib/rename-person"
 import { instrumentsFor } from "@/lib/tags";
 import type { Person } from "@/lib/types";
 import { normalize } from "@/lib/text";
-import { uploadFileBlob } from "@/lib/blob-storage";
+import { spaceProblem, uploadFileBlob } from "@/lib/blob-storage";
 import { slugifyUsername, isValidUsername } from "@/lib/username";
 
 // Canvia el nom d'usuari (@...) del propi compte — des de "El teu perfil" o
@@ -205,6 +205,8 @@ export async function uploadProfilePhotoAction(formData: FormData): Promise<{ ok
   const { row } = await accessFor(token);
   if (file.size > 8 * 1024 * 1024) return { ok: false, error: "Màxim 8 MB" };
   if (!file.type.startsWith("image/")) return { ok: false, error: "Ha de ser una imatge" };
+  const full = await spaceProblem(file.size);
+  if (full) return { ok: false, error: full };
   const buf = Buffer.from(await file.arrayBuffer());
   const id = "fl" + Date.now() + Math.floor(Math.random() * 1000);
   const blobUrl = await uploadFileBlob("files/" + id, buf, file.type);

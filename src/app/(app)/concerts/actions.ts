@@ -16,7 +16,7 @@ import type { ImportedConcert } from "@/lib/concert-import";
 import { geocodeCitiesCached, normalizeForMatch } from "@/lib/geocode";
 import { autoCreateShareLinkForConcert } from "@/app/(app)/concerts/share-actions";
 import { moveRecipientsWithContact } from "@/lib/share-data";
-import { uploadFileBlob } from "@/lib/blob-storage";
+import { spaceProblem, uploadFileBlob } from "@/lib/blob-storage";
 import { bandRoster } from "@/lib/roster";
 import { applyCallup, type CallupChange } from "@/lib/callup";
 import { normalize } from "@/lib/text";
@@ -1100,6 +1100,8 @@ export async function uploadClientInvoiceAction(formData: FormData): Promise<{ o
   if (!concertId || !file) return { ok: false, error: "Falta el fitxer" };
   const { workspaceId, profile } = await requireConcertAccess(concertId, "admin");
   if (file.size > 15 * 1024 * 1024) return { ok: false, error: "Màxim 15 MB" };
+  const full = await spaceProblem(file.size);
+  if (full) return { ok: false, error: full };
   const buf = Buffer.from(await file.arrayBuffer());
   const id = "fl" + Date.now() + Math.floor(Math.random() * 1000);
   const mime = file.type || "application/pdf";

@@ -7,7 +7,7 @@ import { requireFeature, groupCap } from "@/lib/billing";
 import { createAgencyInvitations, type AgencyInviteInput } from "@/lib/agency";
 import { createBandWithPeople, type CreateGroupInput, type CreateGroupResult } from "@/lib/group-create";
 import { syncBandPeopleToContacts } from "@/app/(app)/contactes/actions";
-import { uploadFileBlob } from "@/lib/blob-storage";
+import { spaceProblem, uploadFileBlob } from "@/lib/blob-storage";
 
 // Agència: pla, membres, permisos, invitacions, alta de grups i dades de
 // l'agència (nom i logotip).
@@ -39,6 +39,8 @@ export async function saveAgencyInfoAction(formData: FormData): Promise<{ ok: bo
   if (logo && logo.size > 0) {
     if (logo.size > 8 * 1024 * 1024) return { ok: false, error: "El logotip pot fer 8 MB com a màxim" };
     if (!logo.type.startsWith("image/")) return { ok: false, error: "El logotip ha de ser una imatge" };
+    const full = await spaceProblem(logo.size);
+    if (full) return { ok: false, error: full };
     const buf = Buffer.from(await logo.arrayBuffer());
     const id = "fl" + Date.now() + Math.floor(Math.random() * 1000);
     const blobUrl = await uploadFileBlob("files/" + id, buf, logo.type);
