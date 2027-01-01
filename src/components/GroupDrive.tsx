@@ -1,116 +1,184 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import { useEffect, useRef, type CSSProperties, type DragEvent, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import BackLink from "@/components/BackLink";
+import { FileSheet, FolderSheet } from "@/components/DriveEdit";
 import DriveViewer from "@/components/DriveViewer";
-import Icon, { type IconName } from "@/components/Icon";
+import Icon from "@/components/Icon";
 import Sheet from "@/components/Sheet";
-import { showSoon } from "@/components/Soon";
+import { showFail, showSoon } from "@/components/Soon";
+import useDriveUploads, { uploads } from "@/components/useDriveUploads";
 import { GROUP_TABS, helpMark, type HomeTab, type SectionCard } from "@/components/GroupHome";
-import { VIDEO_MAX, clock, megas, shown, spaceState, usageOf, type DriveData, type DriveFile, type DriveFilter, type DriveUsage } from "@/lib/drive";
+import { ACCEPT, clock, coverOf, inFolder, isClear, megas, opens, spaceState, usageOf, type DriveData, type DriveFile, type DriveFolder, type DriveUsage } from "@/lib/drive";
+import type { Job } from "@/lib/drive-upload";
+import { screenIn } from "@/lib/motion";
 
 const hue = (h: number) => ({ "--hue": h }) as CSSProperties;
-const FILTERS: [DriveFilter, string, IconName, number, string][] = [
-  ["tot", "Tot", "grid", 290, "Encara no hi ha res"],
-  ["foto", "Fotos", "image", 290, "Encara no hi ha cap foto"],
-  ["video", "Vídeos", "film", 340, "Encara no hi ha cap vídeo"],
-  ["premsa", "Premsa", "news", 215, "Encara no hi ha cap document de premsa"],
-];
-// El que es podrà afegir. Encara no està connectat: cada opció avisa que arribarà aviat.
-const ADD: [string, string, IconName, number, string][] = [
-  ["Fotos", "Unes quantes alhora", "image", 290, "Pujar fotos"],
-  ["Vídeos curts", `Fins a ${megas(VIDEO_MAX)} cadascun`, "film", 340, "Pujar vídeos"],
-  ["Premsa", "PDF o document", "file", 215, "Pujar documents de premsa"],
-  ["Carpeta", "Per a un bolo o una sessió", "folder", 75, "Fer carpetes"],
-];
+const files = (n: number) => (n ? `${n} ${n === 1 ? "fitxer" : "fitxers"}` : "Buida");
 
-// «Documents», el drive del grup: a dalt, petits, els riders, els vehicles i els contactes; a sota,
-// les fotos, els vídeos i la premsa, tots a la vista, i l'espai que queda.
-export default function GroupDrive({ drive, tiles, onOpen }: { drive: DriveData; tiles: SectionCard[]; onOpen: (t: HomeTab) => void }) {
-  const [filter, setFilter] = useState<DriveFilter>("tot"), [folder, setFolder] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false), [space, setSpace] = useState(false), [open, setOpen] = useState<DriveFile | null>(null);
-  const { media, press } = shown(drive.files, filter, folder), state = drive.usage ? spaceState(drive.usage) : "good";
-  const now = FILTERS.find(([k]) => k === filter)!;
-  const add = <button type="button" className="es-btn main dv-add" onClick={() => setAdding(true)}><Icon name="plus" size={20} /><span>Afegeix</span></button>;
+// «Documents», el drive del grup: les carpetes (els riders en són una de fixa) i el que hi ha solt.
+// Els vehicles i els contactes no són fitxers: hi van a part, en dues targetes. A baix, l'espai.
+export default function GroupDrive({ bandId, drive, tiles, onOpen }: { bandId: string; drive: DriveData; tiles: SectionCard[]; onOpen: (t: HomeTab) => void }) {
+  const router = useRouter(), ready = !!drive.ready, canAdd = drive.canAdd !== false;
+  // La carpeta oberta viu a l'adreça: així el botó d'enrere del mòbil en surt.
+  const asked = useSearchParams().get("carpeta"), [fresh, setFresh] = useState<DriveFolder | null>(null);
+  // «fresh»: la que s'acaba de crear, mentre la pàgina no la porta. Així el que s'hi puja de seguida ja hi va.
+  const folder = drive.folders.find((f) => f.id === asked) || (fresh && fresh.id === asked ? fresh : null), at = folder?.id || null;
+  const [editing, setEditing] = useState<DriveFile | null>(null), [naming, setNaming] = useState<DriveFolder | "nova" | null>(null), [over, setOver] = useState(false);
+  const [space, setSpace] = useState(false), [open, setOpen] = useState<DriveFile | null>(null);
+  const jobs = useDriveUploads(bandId, drive.files.map((f) => f.id), () => router.refresh()), here = jobs.filter((j) => j.folderId === at);
+  const { media, docs } = inFolder(drive.files, at), full = !!drive.usage && spaceState(drive.usage) === "full";
+  const picker = useRef<HTMLInputElement>(null), box = useRef<HTMLDivElement>(null), was = useRef(at);
+  useEffect(() => {
+    if (was.current === at) return;
+    was.current = at;
+    if (box.current) screenIn(box.current, !at);
+  }, [at]);
+
+  const address = (id: string | null) => window.location.pathname + "?tab=recursos" + (id ? "&carpeta=" + id : "");
+  function enter(id: string) { window.history.pushState({ carpeta: id }, "", address(id)); window.scrollTo(0, 0); }
+  function leave() {
+    if (window.history.state?.carpeta) window.history.back(); // s'hi ha entrat des d'aquí
+    else window.history.replaceState(null, "", address(null));
+  }
+  const upload = (list: FileList | null) => { if (list?.length) uploads.add(bandId, at, [...list]); };
+  const pick = () => (!ready ? showSoon("Pujar fitxers") : full ? showFail("No hi cap res més. Elimina algun fitxer per fer lloc.") : picker.current?.click());
+  // A l'ordinador, també arrossegant-los a sobre.
+  const drops = ready && canAdd ? {
+    onDragOver: (e: DragEvent) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setOver(true); } },
+    onDragLeave: (e: DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false); },
+    onDrop: (e: DragEvent) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setOver(false); upload(e.dataTransfer.files); } },
+  } : {};
+  const riders = tiles.find((t) => t.tab === "documents"), cards = tiles.filter((t) => t.tab !== "documents");
+
+  const put = canAdd && <button type="button" className="es-btn main dv-add" data-help="drive-puja" onClick={pick}><Icon name="upload" size={19} /><span>Puja fitxers</span></button>;
 
   return (
-    <div className="dv">
-      <div className="dv-tiles">
-        {tiles.map((t) => {
-          const m = GROUP_TABS[t.tab];
-          return (
-            <button key={t.tab} type="button" className="dv-tile" style={hue(m.hue)} data-help={helpMark[t.tab]} onClick={() => onOpen(t.tab)}>
-              <span className="gr-ic"><Icon name={m.icon} size={18} /></span><span><b>{m.label}</b><small>{t.short}</small></span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="dv-bar">
-        <div className="dv-tabs" role="group" aria-label="Què es veu">
-          {FILTERS.map(([k, label, icon, h]) => (
-            <button key={k} type="button" style={hue(h)} aria-pressed={filter === k} onClick={() => setFilter(k)}><Icon name={icon} size={18} />{label}</button>
-          ))}
-        </div>
-        {add}
-      </div>
-
-      {drive.folders.length > 0 && (
-        <div className="dv-folders" role="group" aria-label="Carpetes">
-          {[{ id: null, name: "Totes" }, ...drive.folders].map((f) => (
-            <button key={f.id || "totes"} type="button" aria-pressed={folder === f.id} onClick={() => setFolder(f.id)}><Icon name="folder" size={16} />{f.name}</button>
-          ))}
+    <div ref={box} className={"dv" + (over ? " over" : "")} {...drops}>
+      <input ref={picker} type="file" multiple hidden accept={ACCEPT} onChange={(e) => { upload(e.target.files); e.target.value = ""; }} />
+      {!folder && (cards.length > 0 || canAdd) && (
+        <div className="dv-tiles">
+          {cards.map((t) => {
+            const m = GROUP_TABS[t.tab];
+            return (
+              <button key={t.tab} type="button" className="dv-tile" style={hue(m.hue)} data-help={helpMark[t.tab]} onClick={() => onOpen(t.tab)}>
+                <span className="gr-ic"><Icon name={m.icon} size={18} /></span><b>{m.label}</b>
+              </button>
+            );
+          })}
+          {put}
         </div>
       )}
 
+      {folder && <div className="dv-bar">
+        <BackLink onClick={leave} className="icon-only"><span className="sr-only">Torna a Documents</span></BackLink>
+        <h2 className="routes-title">{folder.name}</h2>
+        {folder.mine && <button type="button" className="dv-pen" aria-label={`Edita la carpeta ${folder.name}`} title="Edita la carpeta" onClick={() => setNaming(folder)}><Icon name="edit" size={17} /></button>}
+        {put}
+      </div>}
+
+      {!folder && (
+        <div className="dv-folds">
+          {riders && (
+            <button type="button" className="dv-fold" style={hue(GROUP_TABS.documents.hue)} data-help={helpMark.documents} onClick={() => onOpen("documents")}>
+              <span className="dv-cover"><Icon name={GROUP_TABS.documents.icon} size={30} /></span><b>Riders</b><small>{riders.short}</small>
+            </button>
+          )}
+          {drive.folders.map((f) => {
+            const cover = coverOf(drive.files, f.id), up = jobs.filter((j) => j.folderId === f.id && (j.state === "espera" || j.state === "puja")).length;
+            return (
+              <button key={f.id} type="button" className="dv-fold" style={hue(290)} onClick={() => enter(f.id)}>
+                <span className={"dv-cover" + (cover.length > 1 ? " four" : "")}>{cover.length ? cover.map((x) => <img key={x.id} className={isClear(x.name) ? "clear" : undefined} src={x.thumb} alt="" loading="lazy" />) : <Icon name="folder" size={30} />}</span>
+                <b>{f.name}</b><small>{up ? `Pujant-n'hi ${up}` : files(drive.files.filter((x) => x.folderId === f.id).length)}</small>
+              </button>
+            );
+          })}
+          {canAdd && (
+            <button type="button" className="dv-fold new" data-help="drive-carpeta" onClick={() => (ready ? setNaming("nova") : showSoon("Fer carpetes"))}>
+              <span className="dv-cover"><Icon name="plus" size={26} /></span><b>Carpeta nova</b>
+            </button>
+          )}
+        </div>
+      )}
+
+      {here.length > 0 && <Uploading jobs={here} />}
+
       {media.length > 0 && (
-        <div className={"dv-grid" + (filter === "video" ? " wide" : "")}>
+        <div className="dv-grid">
           {media.map((f) => (
             <button key={f.id} type="button" aria-label={`Obre ${f.kind === "foto" ? "la foto" : "el vídeo"}: ${f.name}`} onClick={() => setOpen(f)}>
-              {f.thumb ? <img src={f.thumb} alt="" loading="lazy" /> : <Icon name={f.kind === "foto" ? "image" : "film"} size={26} />}
+              {f.thumb ? <img className={isClear(f.name) ? "clear" : undefined} src={f.thumb} alt="" loading="lazy" /> : <Icon name={f.kind === "foto" ? "image" : "film"} size={26} />}
               {f.kind === "video" && <><i><Icon name="play" size={17} /></i>{f.seconds ? <em>{clock(f.seconds)}</em> : null}</>}
             </button>
           ))}
         </div>
       )}
-      {press.length > 0 && (
-        <section>
-          {filter === "tot" && media.length > 0 && <h2 className="dv-sub"><Icon name="news" size={17} />Premsa</h2>}
-          <div className="dv-press">
-            {press.map((f) => (
-              <a key={f.id} href={f.url} target="_blank" rel="noreferrer" style={hue(215)}>
-                <span className="gr-ic"><Icon name="file" size={18} /></span><span><b>{f.name}</b><small>{megas(f.size)}</small></span>
-              </a>
-            ))}
-          </div>
-        </section>
-      )}
-      {!media.length && !press.length && (
-        <div className="dv-none" style={hue(now[3])}>
-          {filter === "tot" ? <span className="dv-none-ics">{FILTERS.slice(1).map(([k, , icon, h]) => <span key={k} className="gr-ic" style={hue(h)}><Icon name={icon} size={20} /></span>)}</span>
-            : <span className="gr-ic"><Icon name={now[2]} size={22} /></span>}
-          <p>{now[4]}</p>
+      {docs.length > 0 && (
+        <div className="dv-press">
+          {docs.map((f) => (
+            <div key={f.id} style={hue(215)}>
+              <a href={f.url + (opens(f.name) ? "" : "?baixa")} target={opens(f.name) ? "_blank" : undefined} rel="noreferrer"><span className="gr-ic"><Icon name="file" size={18} /></span><span><b>{f.name}</b><small>{megas(f.size)}</small></span></a>
+              {opens(f.name) && <a className="dv-pen" href={f.url + "?baixa"} download aria-label={`Descarrega ${f.name}`} title="Descarrega"><Icon name="download" size={17} /></a>}
+              {f.mine && <button type="button" className="dv-pen" aria-label={`Edita ${f.name}`} title="Edita" onClick={() => setEditing(f)}><Icon name="edit" size={17} /></button>}
+            </div>
+          ))}
         </div>
       )}
-
-      {drive.usage && <SpaceBar usage={drive.usage} onOpen={() => setSpace(true)} />}
-
-      {adding && (
-        <Sheet alone title="Afegeix" onClose={() => setAdding(false)}>
-          {state === "full" && <p className="dv-full"><Icon name="alert" size={18} />No hi cap res més. El que ja hi ha es continua veient.</p>}
-          <div className="gs-choices">
-            {ADD.map(([label, sub, icon, h, what]) => (
-              <button key={label} type="button" style={hue(h)} onClick={() => { setAdding(false); showSoon(what); }}>
-                <span className="gr-ic"><Icon name={icon} size={18} /></span><span className="dv-opt"><b>{label}</b><small>{sub}</small></span><em>Ben aviat</em>
-              </button>
-            ))}
-          </div>
-        </Sheet>
+      {folder && !media.length && !docs.length && !here.length && (
+        <div className="dv-none" style={hue(290)}><span className="gr-ic"><Icon name="folder" size={22} /></span><p>Encara no hi ha res</p></div>
       )}
+
+      {!folder && drive.usage && <SpaceBar usage={drive.usage} onOpen={() => setSpace(true)} />}
       {space && drive.usage && (
         <Sheet alone title="Espai del grup" sub={megas(usageOf(drive.usage))} onClose={() => setSpace(false)}><SpaceParts usage={drive.usage} /></Sheet>
       )}
-      {open && <DriveViewer files={media} at={open} onMove={setOpen} onClose={() => setOpen(null)} />}
+      {open && <DriveViewer files={media} at={drive.files.find((f) => f.id === open.id) || open} onMove={setOpen} onClose={() => setOpen(null)} onEdit={setEditing} />}
+      {editing && (
+        <FileSheet bandId={bandId} file={editing} folders={drive.folders} onClose={() => setEditing(null)}
+          onDone={() => { setEditing(null); setOpen(null); router.refresh(); }} />
+      )}
+      {naming && (
+        <FolderSheet bandId={bandId} folder={naming === "nova" ? null : naming} onClose={() => setNaming(null)}
+          onDone={(id, name) => { setNaming(null); if (!id) { setFresh(null); leave(); } else if (naming === "nova") { setFresh({ id, name, mine: true }); enter(id); } router.refresh(); }} />
+      )}
     </div>
+  );
+}
+
+// El que s'està pujant: la miniatura amb el progrés a sobre, i el que no ha pogut ser, amb el motiu.
+function Uploading({ jobs }: { jobs: Job[] }) {
+  const bad = jobs.filter((j) => j.state === "error"), good = jobs.filter((j) => j.state !== "error"), left = good.filter((j) => j.state !== "fet").length;
+  return (
+    <section className="dv-up">
+      {good.length > 0 && (
+        <>
+          <h2 className="dv-sub" role="status"><Icon name="upload" size={17} />{left ? `Pujant ${good.length - left + 1} de ${good.length}` : "Fet"}</h2>
+          <div className="dv-grid">
+            {good.map((j) => (
+              <div key={j.key} className={"dv-job " + j.state}>
+                {j.preview ? <img src={j.preview} alt="" /> : <><Icon name={j.kind === "video" ? "film" : j.kind === "foto" ? "image" : "file"} size={26} /><small>{j.name}</small></>}
+                {j.state !== "fet" && (
+                  <>
+                    <span className="dv-ring" role="progressbar" aria-label={j.name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(j.part * 100)}>
+                      <svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="19" /><circle cx="22" cy="22" r="19" pathLength={100} strokeDasharray={`${Math.max(3, j.part * 100)} 100`} /></svg>
+                    </span>
+                    <button type="button" aria-label={`Cancel·la ${j.name}`} title="Cancel·la" onClick={() => uploads.cancel(j.key)}><Icon name="x" size={18} /></button>
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      {bad.map((j) => (
+        <div key={j.key} className="dv-bad" role="alert">
+          <Icon name="alert" size={18} /><span><b>{j.name}</b><small>{j.error}</small></span>
+          {j.canRetry && <button type="button" className="dv-pen" aria-label={`Torna a provar ${j.name}`} title="Torna-ho a provar" onClick={() => uploads.retry(j.key)}><Icon name="refresh" size={17} /></button>}
+          <button type="button" className="dv-pen" aria-label={`Treu ${j.name}`} title="Treu-lo de la llista" onClick={() => uploads.cancel(j.key)}><Icon name="x" size={17} /></button>
+        </div>
+      ))}
+    </section>
   );
 }
 
@@ -128,7 +196,7 @@ function SpaceBar({ usage, onOpen }: { usage: DriveUsage; onOpen: () => void }) 
 }
 
 function SpaceParts({ usage }: { usage: DriveUsage }) {
-  const parts = ([["Àudios", usage.audios, 155], ["Partitures", usage.scores, 290], ["Riders i portades", usage.other, 75]] as [string, number, number][]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+  const parts = ([["Fotos", usage.photos || 0, 290], ["Vídeos", usage.videos || 0, 340], ["Documents", usage.press || 0, 215], ["Àudios", usage.audios, 155], ["Partitures", usage.scores, 255], ["Riders i portades", usage.other, 75]] as [string, number, number][]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
   if (!parts.length) return <p className="te-sub">El grup encara no té cap fitxer.</p>;
   return (
     <div className="dv-parts">

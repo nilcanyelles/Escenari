@@ -84,7 +84,7 @@ export function mainTabs(group: MyGroup | null, all: GroupArea): TabLink[] {
   out.push({ key: "esdeveniments", label: "Esdeveniments", icon: "calendar", href: base + "/concerts" });
   if (group) for (const [key, label, icon] of [["cancons", "Cançons", "music"], ["equip", "Equip", "users"], ["recursos", "Documents", "file"]] as [MainTab, string, IconName][]) {
     const s = section(group, key);
-    if (s) out.push({ key, label, icon, href: `${base}/grup?tab=${key === "recursos" ? key : s}` });
+    if (s || key === "recursos") out.push({ key, label, icon, href: `${base}/grup?tab=${key === "recursos" ? key : s}` }); // Documents, el drive, el veu tothom
   }
   out.push({ key: "estadistiques", label: "Estadístiques", icon: "pie", href: base + "/estadistiques", soon: SOON.stats });
   return out;

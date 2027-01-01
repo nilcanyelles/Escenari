@@ -23,7 +23,8 @@ const STUBS = {
   "@clerk/nextjs/server": "export const auth = async () => ({ userId: globalThis.__testUser ?? null }); export const currentUser = async () => null; export const clerkClient = async () => { throw new Error('Sense Clerk a les proves'); };",
   "@clerk/nextjs": "const same = ({ children }) => children ?? null; export { same as ClerkProvider, same as SignOutButton, same as SignInButton, same as SignIn, same as SignUp, same as UserProfile }; export const useAuth = () => ({ isSignedIn: true }); export const useClerk = () => ({}); export const useUser = () => ({});",
   "@neondatabase/serverless": "export class Pool { constructor() { throw new Error('Les proves no es connecten a cap base de dades de debò'); } }",
-  "@vercel/blob": "const no = async () => { throw new Error('Sense magatzem a les proves'); }; export { no as put, no as get, no as del, no as list };",
+  "@vercel/blob": "const no = async () => { throw new Error('Sense magatzem a les proves'); }; const or = (k) => (...a) => (globalThis.__testBlob?.[k] || no)(...a); export const put = or('put'), get = or('get'), del = or('del'), list = or('list'), head = or('head'), issueSignedToken = or('issueSignedToken'), presignUrl = or('presignUrl');",
+  "@vercel/blob/client": "export const generateClientTokenFromReadWriteToken = async (o) => 'pas:' + JSON.stringify(o); export const put = async () => { throw new Error('Sense magatzem a les proves'); };",
 };
 
 const onDisk = (url) => {

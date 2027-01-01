@@ -49,7 +49,7 @@ export default async function GrupPage({ searchParams }: { searchParams: Promise
     getFormations(bandId),
     getContacts(workspaceId),
     getContactInteractions(workspaceId),
-    getDrive(bandId),
+    getDrive(bandId, { id: profile.clerkUserId, admin: true, canAdd: true }),
   ]);
 
   // Fotos de perfil i Instagram reals (perquè les targetes de l'equip els

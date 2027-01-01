@@ -17,7 +17,7 @@ const event = {
   base: "", navApp: "google", today: "2030-01-01", me: "Prova Ona", who: "ona", can: { form: true, admin: true, events: true, finances: true, setlists: true, contacts: true },
   formations: [], photos: { "prova ona": "foto-secreta" }, linked: [], unavail: { "Prova Ona": "motiu-secret" }, requests: [{ id: "peticio-secreta" }],
   riders: [{ id: "r", name: "Rider", token: "rider-secret" }], riderAnswer: "", setlist: { id: "s", name: "Setlist", songs: ["Cançó inventada"], token: "setlist-secret" }, setlists: [], shareLink: { id: "promotor-secret", code: "codi-secret" },
-  trips: { canEdit: true, places: [{ address: "casa-secreta" }], vehicles: ["matricula-secreta"], defaultBase: { name: "", address: "casa-secreta", city: "" }, trips: [{ id: "t", published: true, transports: [car] }, { id: "esborrany-secret", published: false, transports: [] }] },
+  trips: { canEdit: true, places: [{ address: "casa-secreta" }], vehicles: ["matricula-secreta"], vehicleSeats: { "matricula-secreta": 9 }, defaultBase: { name: "", address: "casa-secreta", city: "" }, trips: [{ id: "t", published: true, transports: [car] }, { id: "esborrany-secret", published: false, transports: [] }] },
   starts: [{ address: "casa-secreta" }], money: { total: 98765 }, mine: 4321, expenses: [{ id: "despesa-secreta", amount: 98765 }], cents: true, claims: [{ id: "avancat-secret", amount: 98765 }],
 };
 

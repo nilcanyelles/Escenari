@@ -1,5 +1,6 @@
 "use client";
 
+import { vehicleName } from "@/lib/vehicles";
 import Icon from "@/components/Icon";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -203,7 +204,7 @@ export function VehiclePickerButton({ vehicles, selectedPlates, onToggle }: {
               <div className="cf-band-noresults">El grup no té cap vehicle registrat</div>
             ) : registered.map((v) => {
               const selected = selectedPlates.includes(v.plate);
-              const label = [[v.type, v.brand, v.color].filter(Boolean).join(" "), v.owner, v.plate].filter(Boolean).join(" · ");
+              const label = [vehicleName(v), v.owner, v.plate].filter(Boolean).join(" · ");
               return (
                 <button key={v.plate} type="button" className={"rs-vehicle-chip" + (selected ? " active" : "")}
                   onClick={() => onToggle(v.plate)}
@@ -247,7 +248,7 @@ export function VehicleChips({ vehicles, plates, onChange, readOnly }: { vehicle
         const v = vehicles.find((x) => x.plate === plate);
         return (
           <span key={plate} className="rs-vehicle-chip active">
-            {readOnly || !v ? plate : [[v.type, v.brand, v.color].filter(Boolean).join(" "), v.plate].filter(Boolean).join(" · ")}
+            {readOnly || !v ? plate : [vehicleName(v), v.plate].filter(Boolean).join(" · ")}
             {!readOnly && <button type="button" className="rs-vehicle-chip-remove" title="Treu aquest vehicle" onClick={() => toggle(plate)}><XIcon /></button>}
           </span>
         );

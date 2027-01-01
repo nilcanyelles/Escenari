@@ -7,8 +7,10 @@ import { requireManagerAction } from "@/lib/current-user";
 import { requireBandAccess } from "@/lib/band-access";
 import { normalize } from "@/lib/text";
 import { PERM_LABELS } from "@/lib/perms";
+import { cleanSeats } from "@/lib/vehicles";
 import type { MemberPerms, Vehicle, SocialLinks, Person } from "@/lib/types";
-import { deleteFileBlob, spaceProblem, uploadFileBlob } from "@/lib/blob-storage";
+import { deleteBlobs, deleteFileBlob, spaceProblem, uploadFileBlob } from "@/lib/blob-storage";
+import { blobsOfBand, dropUnused } from "@/lib/file-cleanup";
 import { instrumentsFor } from "@/lib/tags";
 import { isLastAdmin, LAST_ADMIN } from "@/lib/group-admins";
 
@@ -34,7 +36,7 @@ export async function deleteBandAction(bandId: string, confirmName: string): Pro
   if (!band) return { ok: false, error: "Grup no trobat" };
   if ((confirmName || "").trim() !== band.name) return { ok: false, error: "El nom no coincideix" };
 
-  const pool = db();
+  const pool = db(), blobs = await blobsOfBand(bandId); // els fitxers, per esborrar-los també del magatzem
   // concerts.band_id és "on delete set null" (no cascada) — cal buidar-los
   // primer, com fa deleteConcertAction per a un de sol, perquè el grup se
   // n'endugui de veres tot el seu historial en comptes de deixar-lo orfe.
@@ -43,6 +45,8 @@ export async function deleteBandAction(bandId: string, confirmName: string): Pro
   // La resta (membres, riders, setlists, xarxes, cerques de suplent...) ja
   // cascada sola en eliminar el grup mateix.
   await pool.query("delete from bands where id=$1 and workspace_id=$2", [bandId, workspaceId]);
+  await dropUnused(blobs.files);
+  await deleteBlobs(blobs.drive);
 
   revalidateGroup();
   revalidatePath("/agencia");
@@ -79,13 +83,13 @@ export async function addTrustedBackupAction(bandId: string, person: BackupPerso
   return { ok: true };
 }
 
-// Desa la llista de vehicles del grup (tipus, color, propietari, matrícula) — es fan servir per
+// Desa la llista de vehicles del grup (model i color, propietari, matrícula i places) — es fan servir per
 // triar-los ràpid a "Matrícules autoritzades" del full de ruta.
 export async function saveBandVehiclesAction(bandId: string, vehicles: Vehicle[]) {
   const { workspaceId } = await requireBandAccess(bandId, "admin");
   await db().query(
     "update bands set vehicles=$1 where id=$2 and workspace_id=$3",
-    [JSON.stringify(vehicles || []), bandId, workspaceId]
+    [JSON.stringify((vehicles || []).map((v) => ({ ...v, seats: cleanSeats(v.seats) }))), bandId, workspaceId]
   );
   revalidatePath("/grup");
 }

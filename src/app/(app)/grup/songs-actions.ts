@@ -7,6 +7,7 @@ import { getProfile } from "@/lib/current-user";
 import { tracksPerSongCap } from "@/lib/billing";
 import { spaceProblem, uploadFileBlob, deleteFileBlob } from "@/lib/blob-storage";
 import { audioProblem, isSound } from "@/lib/audio-file";
+import { blobsOfSong, dropUnused } from "@/lib/file-cleanup";
 
 const MAX_FILE_BYTES = 100 * 1024 * 1024; // 100 MB per fitxer
 const MAX_TRACKS_PER_SONG = 10;
@@ -221,7 +222,9 @@ export async function lookupSongAction(bandId: string | null, title: string, art
 export async function deleteSongAction(bandId: string | null, songId: string) {
   const b = bandId || null;
   await requireSongAccess(b, songId);
+  const blobs = await blobsOfSong(songId);
   await db().query("delete from songs where id=$1 and ($2::text is null or band_id=$2::text)", [songId, b]);
+  await dropUnused(blobs);
   revalidateSongs(b);
 }
 

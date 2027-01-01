@@ -214,6 +214,7 @@ export type BandTrips = {
   myName: string;
   people: string[];
   vehicles: string[];
+  vehicleSeats?: Record<string, number>; // les places de cadascun, si se saben
   defaultBase: TripPlace;
   places: TripPlace[]; // llocs que ja s'han fet servir, per no tornar-los a escriure
   concerts: TripConcert[];

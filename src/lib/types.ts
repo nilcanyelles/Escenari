@@ -11,6 +11,8 @@ export type MemberPerms = {
   // «Dades econòmiques»: veu el caixet, les despeses i el repartiment sencer
   // dels bolos, i hi pot apuntar despeses. Sense, només la seva part (money-for).
   finances: boolean;
+  // Pujar fotos, vídeos i premsa a «Documents», i fer-hi carpetes. Veure-ho, tothom del grup.
+  drive: boolean;
 };
 
 export type Person = { name: string; role: string; phone?: string; whatsapp?: string; email?: string; instruments?: string[]; perms?: Partial<MemberPerms> };
@@ -27,7 +29,8 @@ export type BackupPerson = { name: string; instruments: string[]; phone: string;
 export type FormationSlot = { id: string; instrument: string; x: number; y: number; row?: number; bend?: number };
 export type Formation = { id: string; bandId: string; name: string; preferred: boolean; slots: FormationSlot[] };
 
-export type Vehicle = { type: string; brand: string; color: string; owner: string; plate: string };
+// brand: el model i el color, tot junt. type i color només els tenen els vehicles d'abans.
+export type Vehicle = { type: string; brand: string; color: string; owner: string; plate: string; seats?: number };
 
 export type SocialLinks = { instagram?: string; youtube?: string; tiktok?: string; spotify?: string };
 

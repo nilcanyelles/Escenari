@@ -9,7 +9,7 @@ const TAP = "button, a[href], summary, [role='button'], .clickable";
 /** El que no s'enfonsa: barres amb marca pròpia, nanses d'arrossegar, mapes i el logo que es manté premut. */
 const FLAT = ".tabbar, .es-tabs, .gpick-hit, .trip-map-box, .gm-style, .studio-stage-item, [class*='grip'], [class*='handle'], [data-nopress]";
 /** Selectors d'una sola opció: la marca es desplaça de l'una a l'altra. */
-export const MARKED = ".stats-tabs, .fm-seg, .cl-tabs, .te-tabs, .qe-day, .pm-role, .cd-seg, .cd-tabs, .mine-toggle, .db-view-toggle, .ev-switch, .dv-tabs";
+export const MARKED = ".stats-tabs, .fm-seg, .cl-tabs, .te-tabs, .qe-day, .pm-role, .cd-seg, .cd-tabs, .mine-toggle, .db-view-toggle, .ev-switch";
 /** Files que s'afegeixen i es treuen d'una en una. */
 export const ROW = ".es-row, .gs-card, .gs-person, .sle-row, .rs-param-row, .rs-meal, .rs-field-row, .rs-contact-card, .rs-phase-row";
 

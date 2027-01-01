@@ -1387,7 +1387,7 @@ export default function TripEditor({ data, initial: saved, propose, onClose, onS
     return (
       <Sheet title={name} sub={meta.label} onClose={closeIt}>
         <label className="form-label" htmlFor={"n-" + x.id}>Nom</label>
-        <input id={"n-" + x.id} className="field-input form-field" placeholder={meta.nameHint} value={x.name} list={meta.road ? listId : undefined} onChange={(e) => setTransport(x.id, { name: e.target.value })} />
+        <input id={"n-" + x.id} className="field-input form-field" placeholder={meta.nameHint} value={x.name} list={meta.road ? listId : undefined} onChange={(e) => setTransport(x.id, { name: e.target.value, ...(own && data.vehicleSeats?.[e.target.value] ? { seats: data.vehicleSeats[e.target.value] } : {}) })} />
         {meta.road && <datalist id={listId}>{data.vehicles.map((v) => <option key={v} value={v} />)}</datalist>}
         <div className="te-label">Tipus</div>
         <div className="te-modes small">
