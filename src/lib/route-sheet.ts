@@ -3,6 +3,7 @@ import { mapsHrefFor } from "./nav-app";
 import { mainPhaseIndex, mainStart, withMainStart, writtenHour, type HourOf } from "./event-hour";
 import { cleanMeals, dietesIndex, type MealPlace } from "./meals";
 import { isConcertPhase } from "./phase-times";
+import { asCurrency, type Currency } from "./format";
 import { normalize } from "./text";
 
 export const RS_SECTION_ICONS: Record<string, string> = {
@@ -109,6 +110,9 @@ export type RouteSheet = {
   // Un bolo nou creat sense triar el dia: porta el d'avui només perquè en necessita un. Es
   // treu quan algú en posa un al formulari (saveConcertAction, dayChosen).
   dayPending?: boolean;
+  // Ocult: la resta del grup no el veu, només qui el pot editar (vegeu lib/hidden-events.ts).
+  hidden?: boolean;
+  currency?: Currency; // en quina moneda són els imports, si no són euros
   lloc: LlocItem[];
   contacts: ContactItem[];
   schedule: ScheduleItem[];
@@ -127,7 +131,10 @@ export type RouteSheet = {
 // fases, càrrecs i interruptors — mai valors, telèfons, enllaços o dates,
 // que són propis de cada concert). Es fa servir per inicialitzar el full de
 // ruta de concerts nous d'aquell grup en comptes de la plantilla genèrica.
-export type RouteSheetDefaults = Partial<RouteSheet>;
+// «none»: els apartats que el grup ha deixat sense cap camp (un de buit que no hi surti té
+// els de sèrie). «currency»: la moneda amb què neixen els bolos nous.
+export type DefaultsSection = "lloc" | "contacts" | "schedule" | "hospitalitat" | "tecnic";
+export type RouteSheetDefaults = Partial<RouteSheet> & { none?: DefaultsSection[] };
 
 export function defaultRouteSheet(c: { venue?: string; time?: string }, bandDefault?: RouteSheetDefaults | null): RouteSheet {
   const base: RouteSheet = {
@@ -173,6 +180,7 @@ export function defaultRouteSheet(c: { venue?: string; time?: string }, bandDefa
     }
     if (bandDefault.hospitalitat && bandDefault.hospitalitat.length) base.hospitalitat = JSON.parse(JSON.stringify(bandDefault.hospitalitat));
     if (bandDefault.tecnic && bandDefault.tecnic.length) base.tecnic = JSON.parse(JSON.stringify(bandDefault.tecnic));
+    for (const k of bandDefault.none || []) if (Array.isArray(base[k])) base[k] = [];
   }
   return base;
 }
@@ -542,10 +550,10 @@ export function rsFormatDuration(start?: string, end?: string): string {
 // "Es queden a dormir" (HospitalitatItem.stay) només es canvia des dels viatges
 // del bolo: en desar el full de ruta sencer, l'allotjament conserva el que ja
 // hi havia desat, encara que l'editor s'hagués obert abans de canviar-ho.
-// El punt del recinte (vegeu venuePointOf) i si falta triar el dia tampoc no són cosa de l'editor.
+// El punt del recinte (vegeu venuePointOf), si falta triar el dia, si és ocult i la moneda tampoc no són cosa de l'editor.
 export function keepHotelStay(sent: unknown, current: unknown): unknown {
-  const point = (current as RouteSheet | null)?.venuePoint, dayPending = (current as RouteSheet | null)?.dayPending;
-  const incoming = sent && typeof sent === "object" ? { ...sent, venuePoint: point, dayPending } : sent;
+  const { venuePoint, dayPending, hidden, currency } = (current as RouteSheet | null) || ({} as Partial<RouteSheet>);
+  const incoming = sent && typeof sent === "object" ? { ...sent, venuePoint, dayPending, hidden, currency } : sent;
   const isHotel = (it: { label?: string } | null) => ["allotjament", "hotel"].includes(String(it?.label || "").trim().toLowerCase());
   const list = (rs: unknown) => (rs && typeof rs === "object" && Array.isArray((rs as RouteSheet).hospitalitat) ? (rs as RouteSheet).hospitalitat : null);
   const now = list(current)?.find(isHotel)?.stay === true;
@@ -557,6 +565,11 @@ export function keepHotelStay(sent: unknown, current: unknown): unknown {
     return now ? { ...rest, stay: true } : rest;
   }) };
 }
+
+/** En quina moneda són els imports d'un esdeveniment. */
+export const currencyOf = (c: { routeSheet?: unknown }): Currency => asCurrency((c.routeSheet as RouteSheet | null | undefined)?.currency);
+/** Si un esdeveniment és ocult per a la resta del grup. */
+export const isHidden = (c: { routeSheet?: unknown }): boolean => (c.routeSheet as RouteSheet | null | undefined)?.hidden === true;
 
 /** Si d'un esdeveniment encara no se n'ha triat el dia (vegeu RouteSheet.dayPending). */
 export const dayPending = (c: { routeSheet?: unknown }): boolean => (c.routeSheet as RouteSheet | null | undefined)?.dayPending === true;

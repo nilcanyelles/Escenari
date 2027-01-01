@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { permsByBand } from "@/lib/band-access";
+import { shownSql } from "@/lib/hidden-events";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +40,7 @@ function buildIcs(rows: IcsRow[], calName: string): string {
 }
 
 // Subscripció iCalendar. Dos tipus de token:
-//  - ics_… (workspace): tots els esdeveniments del gestor, amb ?band=<id> opcional
+//  - ics_… (workspace): els esdeveniments del gestor, menys els ocults, amb ?band=<id> opcional
 //  - u_…   (personal): els bolos dels grups on toca aquesta persona
 export async function GET(req: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -53,8 +55,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
        join band_members bm on bm.band_id = c.band_id and bm.clerk_user_id = $1
        where c.status <> 'cancel·lat'
          and not (coalesce(c.kind, 'bolo') = 'bolo' and coalesce((c.convocatoria_excluded->>bm.member_name)::boolean, false))
+         and (${shownSql()} or c.band_id = any($2::text[]))
        order by c.date`,
-      [profile.clerk_user_id]
+      [profile.clerk_user_id, Object.entries(await permsByBand(profile.clerk_user_id)).filter(([, b]) => b.perms.events).map(([id]) => id)]
     );
     return icsResponse(buildIcs(rows, `Bolos de ${profile.name || "Escenari"}`));
   }
@@ -63,7 +66,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
   if (!ws) return new NextResponse("Not found", { status: 404 });
   const bandId = url.searchParams.get("band");
   const params2: unknown[] = [ws.id];
-  let cond = "workspace_id=$1 and status <> 'cancel·lat'";
+  // Aquest enllaç es comparteix amb el grup: els ocults no hi surten.
+  let cond = `workspace_id=$1 and status <> 'cancel·lat' and ${shownSql("concerts")}`;
   if (bandId) { params2.push(bandId); cond += " and band_id=$2"; }
   const { rows } = await db().query(
     `select id, date, time, venue, city, festa_entitat, band_name, status, kind

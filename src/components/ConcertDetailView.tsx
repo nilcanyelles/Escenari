@@ -19,7 +19,7 @@ import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
 import { commitDraft, isDraft } from "@/lib/draft-field";
 import { saveTouched } from "@/lib/save-touched";
 import type { Band, Concert, CompanyInfo, ClientDetails, Contact, Formation, MemberPerms } from "@/lib/types";
-import { formatCurrency, formatDate, formatDateFull, capitalize, statusColors, pad2, unavailText } from "@/lib/format";
+import { CURRENCIES, formatCurrency, formatDate, formatDateFull, capitalize, statusColors, pad2, unavailText } from "@/lib/format";
 import { bandColor, personPhotoDataUri, instrumentsFor, splitInstruments } from "@/lib/tags";
 import { instrumentIconKey } from "@/lib/instruments";
 import { InstrumentIcon } from "@/components/InstrumentPicker";
@@ -30,7 +30,7 @@ import { CallupRows, CallupTabs, callupPeople, callupPick, callupSide, type Call
 import FormationCallup, { type StageGrab } from "@/components/FormationCallup";
 import FormationSelect from "@/components/FormationSelect";
 import { InfoButton, type InfoRow } from "@/components/ShareBits";
-import { dayPending, normalizeRouteSheet, rsCompletionPercent, rsSectionChecks, venuePointOf, type RouteSheet, type RouteSheetDefaults, type VenuePoint } from "@/lib/route-sheet";
+import { currencyOf, dayPending, normalizeRouteSheet, rsCompletionPercent, rsSectionChecks, venuePointOf, type RouteSheet, type RouteSheetDefaults, type VenuePoint } from "@/lib/route-sheet";
 import { normalize } from "@/lib/text";
 import type { LinkedMember, BackupRequest } from "@/lib/group-data";
 import type { Rider, RiderApproval } from "@/lib/material-types";
@@ -39,10 +39,10 @@ import { setConcertRidersAction, acceptCounterRiderAction, deleteRiderApprovalAc
 import { sendApprovalEmailAction } from "@/app/a/actions";
 import RiderPicker from "@/components/RiderPicker";
 import { shareLinkStatus } from "@/lib/share-data";
-import { saveConcertAction, saveRouteSheetAction, setPersonRolesAction, setVenuePointAction, savePayoutsAction, setConcertKindAction, setAgencyPctAction, repeatConcertAction, deleteConcertAction, searchVenuesAction, addressFromMapsLinkAction, searchVenuesGoogleAction, getPlaceDetailsAction } from "@/app/(app)/concerts/actions";
+import { saveConcertAction, saveRouteSheetAction, setPersonRolesAction, setVenuePointAction, savePayoutsAction, setConcertKindAction, setAgencyPctAction, repeatConcertAction, deleteConcertAction } from "@/app/(app)/concerts/actions";
 import { upsertClientDetailsAction } from "@/app/(app)/base-de-dades/actions";
 import { SHARE_SECTION_LABELS } from "@/lib/share-sections";
-import { CheckedAddressField, MapsCheckButton, TickCrossButtons, type RsSection } from "@/components/RouteSheetFields";
+import { TickCrossButtons, type RsSection } from "@/components/RouteSheetFields";
 import ConvocatoriaShare from "@/components/ConvocatoriaShare";
 import { publishBackupRequestAction, setBackupRequestStatusAction } from "@/app/(app)/grup/actions";
 import { calledPeople, callupCount, excludedAfterFormation, excludedNames, leftOut, markedOf, playsAt } from "@/lib/callup";
@@ -61,8 +61,9 @@ import ContractPanel from "@/components/ContractPanel";
 import PlanLock from "@/components/PlanLock";
 import type { BillingInfo } from "@/lib/plans";
 import InlineDatePicker from "@/components/InlineDatePicker";
-import { linkToVenue, resolvePlaceToVenueFields, type VenuePick } from "@/components/VenueSearchField";
-import type { LinkPlace } from "@/lib/maps-link";
+import { EVENT_STATUSES } from "@/lib/event-screen";
+import VenueField from "@/components/VenueField";
+import { resolvePlaceToVenueFields, type VenuePick } from "@/components/VenueSearchField";
 import { KIND_META } from "@/components/CalendariView";
 import { bareEvent, deleteEventText, theEvent } from "@/lib/event-kind";
 import TimePeriodBubble from "@/components/TimePeriodBubble";
@@ -78,7 +79,6 @@ import { compactNames } from "@/lib/names";
 import { PersonSheet, type PersonInstrument } from "@/components/CallupRow";
 import SubstituteBox from "@/components/SubstituteBox";
 
-const STATUS_CYCLE = ["pendent", "reservat", "confirmat", "cancel·lat"];
 const EVENT_KINDS = ["bolo", "assaig", "reunio", "premsa", "altre"] as const;
 
 // Percentatge de la pestanya Informació: només compten els camps
@@ -161,11 +161,11 @@ const AGENCY_DEFAULT_PCT = 20;
 // Gràfic del repartiment: l'anell sencer és el caixet. Hi ha un tros per persona
 // i, en tons neutres, les despeses, la comissió de l'agència i el que quedi per
 // repartir. En passar-hi per sobre en diu el nom, l'import i el percentatge.
-function PayoutDonut({ segments, total, fee }: { segments: { color: string; amount: number; label: string }[]; total: number; fee: number }) {
+function PayoutDonut({ segments, total, fee, eur }: { eur: (n: number) => string; segments: { color: string; amount: number; label: string }[]; total: number; fee: number }) {
   const r = 42, c = 2 * Math.PI * r;
   let offset = 0;
   return (
-    <svg viewBox="0 0 100 100" role="img" aria-label={`Repartiment del caixet, ${formatCurrency(fee)}: ` + segments.filter((s) => s.amount > 0).map((s) => `${s.label} ${formatCurrency(s.amount)}`).join(", ")}>
+    <svg viewBox="0 0 100 100" role="img" aria-label={`Repartiment del caixet, ${eur(fee)}: ` + segments.filter((s) => s.amount > 0).map((s) => `${s.label} ${eur(s.amount)}`).join(", ")}>
       <circle cx="50" cy="50" r={r} fill="none" style={{ stroke: "var(--border)" }} strokeWidth="13" />
       {segments.map((s, i) => {
         if (s.amount <= 0 || total <= 0) return null;
@@ -176,7 +176,7 @@ function PayoutDonut({ segments, total, fee }: { segments: { color: string; amou
         return (
           <circle key={i} cx="50" cy="50" r={r} fill="none" stroke={s.color} strokeWidth="13"
             strokeDasharray={`${dash} ${c - dash}`} strokeDashoffset={at} transform="rotate(-90 50 50)">
-            <title>{[`${s.label}: ${formatCurrency(s.amount)}`, feePercent(s.amount, fee)].filter(Boolean).join(" · ")}</title>
+            <title>{[`${s.label}: ${eur(s.amount)}`, feePercent(s.amount, fee)].filter(Boolean).join(" · ")}</title>
           </circle>
         );
       })}
@@ -339,6 +339,7 @@ export default function ConcertDetailView({
     const el = e.target instanceof Element && rootRef.current?.contains(e.target) ? e.target.closest<HTMLElement>("[data-part]") : null, part = el?.dataset.part?.split(" ")[0];
     if (el && isFormPart(part)) area.current = { part, place: (e.target as Element).closest<HTMLElement>("[data-place]")?.dataset.place || "" };
   };
+  const money = currencyOf(concert), sign = CURRENCIES[money].sign, eur = (n: number) => formatCurrency(n, money);
   const edited = useCallback(() => { if (area.current) noteEdit(concert.id, area.current.part, area.current.place); }, [concert.id]);
   // Si des d'aquí se'n va a una altra banda, no s'ha de recordar per sempre on es tornava.
   useEffect(() => { const was = leftFrom(concert.id); return () => { window.setTimeout(() => forgetLeft(was), 6000); }; }, [concert.id]);
@@ -673,35 +674,7 @@ export default function ConcertDetailView({
   // (carrer, número i població) si en sap el detall — vegeu
   // resolvePlaceToVenueFields a VenueSearchField.tsx (compartit amb el modal
   // ràpid de "Nou esdeveniment").
-  // Cerca de la casella de Recinte: primer Google (els recintes amb el seu
-  // carrer i número), i si no en troba res, Photon. Es guarden els resultats
-  // sencers per saber, en triar-ne un, d'on venen.
-  type VenueHit = Awaited<ReturnType<typeof searchVenuesAction>>[number] & { google?: boolean };
-  const venueHits = useRef(new Map<string, VenueHit>());
-  const searchVenueCandidates = useCallback(async (q: string) => {
-    const g = await searchVenuesGoogleAction(q).catch(() => []);
-    const r: VenueHit[] = g.length
-      ? g.map((x) => ({ description: x.description, placeId: x.placeId, name: "", city: "", street: "", housenumber: "", lat: null, lon: null, google: true }))
-      : await searchVenuesAction(q);
-    venueHits.current = new Map(r.map((x) => [x.description, x]));
-    return r;
-  }, []);
-  async function pickVenue(p: LinkPlace) {
-    // Només un enllaç porta l'adreça per parts.
-    if (p.city !== undefined) { applyVenue(linkToVenue(p)); return; }
-    const r = venueHits.current.get(p.address);
-    if (r?.google) {
-      const d = await getPlaceDetailsAction(r.placeId);
-      if (d) { await commitVenue({ ...d, name: d.name || p.address.split(",")[0] }); return; }
-    }
-    await commitVenue(r && !r.google
-      ? { name: r.name || [r.street, r.housenumber].filter(Boolean).join(" ") || p.address.split(",")[0], city: r.city, street: r.street, housenumber: r.housenumber, lat: r.lat, lon: r.lon }
-      : { name: (p.name || "").trim() || p.address.split(",")[0], lat: p.lat, lon: p.lon });
-  }
-
-  async function commitVenue(v: { name: string; city?: string; street?: string; housenumber?: string; lat?: number | null; lon?: number | null }) {
-    applyVenue(await resolvePlaceToVenueFields(v));
-  }
+  const commitVenue = async (v: Parameters<typeof resolvePlaceToVenueFields>[0]) => applyVenue(await resolvePlaceToVenueFields(v));
   // El recinte triat i, a part, el seu punt: és el que obren els mapes.
   const [venuePoint, setVenuePoint] = useState<VenuePoint | null>(null);
   function applyVenue({ lat, lon, placeId, ...fields }: VenuePick) {
@@ -1078,19 +1051,13 @@ export default function ConcertDetailView({
   const [clientForm, setClientForm] = useState({ nom: cd.nom, cif: cd.cif, address: cd.address });
 
   // Capçalera i pestanyes
-  const venueMapsQuery = [cf.venue, cf.address, cf.address.includes((cf.city || "").split(",")[0].trim()) ? "" : cf.city].filter((x) => (x || "").trim()).join(", ");
   // Casella del Recinte: la mateixa a Informació i a l'Actuació del full de ruta.
   const venueField = (
-    <CheckedAddressField
-      value={cf.venue} verified={!!cf.venue.trim() && !!cf.address.trim()}
-      label="Nom del recinte, adreça o enllaç de Google Maps"
-      okText={cf.address ? `Adreça comprovada: ${cf.address}` : "Adreça comprovada"}
-      searchAction={searchVenueCandidates} linkAction={addressFromMapsLinkAction}
+    <VenueField
+      venue={cf.venue} city={cf.city} address={cf.address}
+      at={venuePoint?.address === cf.address.trim() ? venuePoint : venuePointOf({ address: cf.address, routeSheet: concert.routeSheet })}
       onText={(v) => { const next = { ...cfRef.current, venue: v, address: "" }; setCf(next); schedulePersist(next); }}
-      onPick={pickVenue}
-      // El mapa obre el punt triat; si no n'hi ha cap de desat, busca el
-      // recinte pel nom i l'adreça.
-      after={<MapsCheckButton query={venueMapsQuery} at={venuePoint?.address === cf.address.trim() ? venuePoint : venuePointOf({ address: cf.address, routeSheet: concert.routeSheet })} />}
+      onPick={applyVenue}
     />
   );
   // En gran, la població; al costat, el grup; a sota, el títol.
@@ -1107,7 +1074,7 @@ export default function ConcertDetailView({
       {/* L'estat, just al costat del tipus. Marc i lletra del color de
           l'estat; a la llista, cada opció amb el seu. */}
       <Dropdown className="field-input cd-status-select" title="Estat" value={cf.status} style={{ color: sc.color, borderColor: sc.color }} onChange={(e) => setField("status", e.target.value)}>
-        {STATUS_CYCLE.map((st) => <option key={st} value={st} style={{ color: statusColors(st).color }}>{capitalize(st)}</option>)}
+        {EVENT_STATUSES.map((st) => <option key={st} value={st} style={{ color: statusColors(st).color }}>{capitalize(st)}</option>)}
       </Dropdown>
       {kind === "bolo" && <FillProgress percent={fill.percent} missing={fill.missing} />}
     </div>
@@ -1116,7 +1083,7 @@ export default function ConcertDetailView({
     info: `${info.percent}%`,
     ruta: `${rsPercent}%`,
     assistencia: callup.total ? `${callup.yes}/${callup.total}` : "",
-    facturacio: totalExpenses ? formatCurrency(totalExpenses) : "",
+    facturacio: totalExpenses ? eur(totalExpenses) : "",
   };
   // Les pestanyes amb un 95 % o més es ressalten en lila.
   const tabDone: Partial<Record<string, boolean>> = { info: info.percent >= 95, ruta: rsPercent >= 95 };
@@ -1152,8 +1119,8 @@ export default function ConcertDetailView({
         </span>
         {o.onAmount ? (
           <label className="cd-split-num"><NumberField decimals={2} className="field-input cd-payout-input" aria-label={`Import de ${name}`} placeholder="0"
-            value={o.amount} onChange={o.onAmount} /><span>€</span></label>
-        ) : read(numberText(o.amount, 2, true).replace("-", "−"), "€")}
+            value={o.amount} onChange={o.onAmount} /><span>{sign}</span></label>
+        ) : read(numberText(o.amount, 2, true).replace("-", "−"), sign)}
         {o.onPct ? (
           <label className="cd-split-num pct"><NumberField decimals={1} className="field-input cd-payout-pct-input" aria-label={`Percentatge de ${name}`} placeholder="0"
             value={o.pct} onChange={o.onPct} /><span>%</span></label>
@@ -1278,7 +1245,7 @@ export default function ConcertDetailView({
               <label className="cd-flabel" htmlFor="cd-f-amount">Import (sense IVA)</label>
               <div className="cd-money">
                 <NumberField id="cd-f-amount" showZero className="field-input" value={cf.amount} onCommit={(_, text) => setAmount(text)} />
-                <span aria-hidden="true">€</span>
+                <span aria-hidden="true">{sign}</span>
               </div>
             </div>
           )}
@@ -1511,9 +1478,9 @@ export default function ConcertDetailView({
       {tab === "facturacio" && admin && (
       <div className="cd-tabbody" id="cd-facturacio">
         <div className="cd-fbox cd-money-strip" data-part="facturacio/caixet">
-          <div><span>Caixet</span><strong><FeeField value={cf.amount} onCommit={setAmount} /></strong></div>
-          <div><span>Despeses</span><strong>{formatCurrency(totalExpenses)}</strong></div>
-          <div><span>A repartir</span><strong className="fin-pos">{formatCurrency(splitTotal)}</strong></div>
+          <div><span>Caixet</span><strong><FeeField sign={sign} value={cf.amount} onCommit={setAmount} /></strong></div>
+          <div><span>Despeses</span><strong>{eur(totalExpenses)}</strong></div>
+          <div><span>A repartir</span><strong className="fin-pos">{eur(splitTotal)}</strong></div>
         </div>
 
         {/* De costat a l'escriptori: les despeses a l'esquerra i el repartiment a la dreta. */}
@@ -1522,7 +1489,7 @@ export default function ConcertDetailView({
         <section className="cd-fsec" data-part="facturacio/despeses">
           <div className="cd-fsec-head">
             <FoldTitle>Despeses</FoldTitle>
-            <span className="cd-fsec-count">{visibleExpenseList.length ? `${visibleExpenseList.length} · ${formatCurrency(totalExpenses)}` : "Cap despesa"}</span>
+            <span className="cd-fsec-count">{visibleExpenseList.length ? `${visibleExpenseList.length} · ${eur(totalExpenses)}` : "Cap despesa"}</span>
           </div>
           {visibleExpenseList.length > 0 && (
             <div className="cd-fbox cd-exp-list">
@@ -1543,14 +1510,14 @@ export default function ConcertDetailView({
                     <label className={"cd-split-num" + (payer === "altre" ? " t-dim" : "")}>
                       <NumberField decimals={2} className="field-input cd-payout-input" title="Canvia l'import" aria-label={`Import de ${t.category}`}
                         value={t.amount} onFocus={(e) => e.target.select()} onCommit={(v) => commitExpenseAmount(t, v)} />
-                      <span>€</span>
+                      <span>{sign}</span>
                     </label>
                     <button type="button" className="rs-param-btn danger" title="Elimina la despesa" aria-label={`Elimina la despesa ${t.category}`} onClick={() => removeExpense(t.id)}>✕</button>
                   </div>
                 );
               })}
               {expenseSplit.altre > 0 && (
-                <div className="cd-exp-row t-dim">+ {formatCurrency(expenseSplit.altre)} a càrrec de tercers, que no compten al repartiment</div>
+                <div className="cd-exp-row t-dim">+ {eur(expenseSplit.altre)} a càrrec de tercers, que no compten al repartiment</div>
               )}
             </div>
           )}
@@ -1559,7 +1526,7 @@ export default function ConcertDetailView({
               <input type="text" className="field-input" list="cd-expense-kinds" placeholder="Gasolina, dietes…" value={expenseForm.title} onChange={(e) => setExpenseForm({ ...expenseForm, title: e.target.value })} />
               <datalist id="cd-expense-kinds">{["Peatges", "Gasolina", "Dietes", "Lloguer", "Hotel"].map((k) => <option key={k} value={k} />)}</datalist>
             </label>
-            <label className="cd-f" data-help="despesa-import"><span className="cd-flabel">Import (€)</span>
+            <label className="cd-f" data-help="despesa-import"><span className="cd-flabel">Import ({sign})</span>
               <NumberField decimals={2} className="field-input cd-payout-input" placeholder="0" value={expenseForm.amount} onChange={(_, amount) => setExpenseForm({ ...expenseForm, amount })} />
             </label>
             <div className="cd-f cd-exp-who" data-help="despesa-qui"><span className="cd-flabel">Qui ho paga</span>
@@ -1586,21 +1553,21 @@ export default function ConcertDetailView({
           <div className="cd-fsec-head">
             <FoldTitle>Repartiment</FoldTitle>
             <span className={"cd-fsec-count" + (bandTotal > bandPool + 0.01 ? " cd-payout-over" : "")}>
-              {`${formatCurrency(round2(agencyAmt + bandTotal))} de ${formatCurrency(splitTotal)}`}
+              {`${eur(round2(agencyAmt + bandTotal))} de ${eur(splitTotal)}`}
             </span>
           </div>
           <div className="cd-fbox cd-split">
             <div className="cd-split-chart">
-              <PayoutDonut total={parts.whole} fee={amountNum}
+              <PayoutDonut eur={eur} total={parts.whole} fee={amountNum}
                 segments={[
                   ...neutral.filter((x) => x.color !== LEFT_COLOR),
                   ...bandNames.map((n, i) => ({ color: payoutColor(i), amount: payouts[n] || 0, label: n })),
                   ...neutral.filter((x) => x.color === LEFT_COLOR),
                 ]}
               />
-              <div className="cd-split-center" data-part="facturacio/caixet"><span>Caixet</span><strong><FeeField value={cf.amount} onCommit={setAmount} /></strong></div>
+              <div className="cd-split-center" data-part="facturacio/caixet"><span>Caixet</span><strong><FeeField sign={sign} value={cf.amount} onCommit={setAmount} /></strong></div>
             </div>
-            {parts.over > 0 && <p className="cd-split-over" role="alert">La suma passa del caixet: hi ha {formatCurrency(parts.over)} de més.</p>}
+            {parts.over > 0 && <p className="cd-split-over" role="alert">La suma passa del caixet: hi ha {eur(parts.over)} de més.</p>}
             <div className="cd-split-list">
               {/* Sense percentatge: el seu seria sobre tot el caixet, i els altres no. */}
               {parts.expenses > 0 && splitRow("Despeses", {
@@ -1609,12 +1576,12 @@ export default function ConcertDetailView({
               })}
               {splitRow(AGENCY_PAYOUT_NAME, {
                 color: AGENCY_COLOR, amount: agencyAmt, pct: agencyPct, picture: splitIcon("building"),
-                detail: expenseSplit.agencia > 0 ? <>Comissió · <span className="cd-split-net">nets {formatCurrency(agencyNet)}</span></> : "Comissió",
+                detail: expenseSplit.agencia > 0 ? <>Comissió · <span className="cd-split-net">nets {eur(agencyNet)}</span></> : "Comissió",
                 onAmount: editAgencyAmount, onPct: editAgencyPct,
               })}
               {([["Músics", bandNames.filter((n) => !crewNames.has(n))], ["Crew", bandNames.filter((n) => crewNames.has(n))]] as [string, string[]][]).map(([title, names]) => names.length > 0 && (
                 <div key={title} className="cd-split-group">
-                  <div className="cd-split-group-head"><span>{title}</span><span>{formatCurrency(round2(names.reduce((t, n) => t + (payouts[n] || 0), 0)))}</span></div>
+                  <div className="cd-split-group-head"><span>{title}</span><span>{eur(round2(names.reduce((t, n) => t + (payouts[n] || 0), 0)))}</span></div>
                   {names.map((n) => splitRow(n, {
                     color: payoutColor(bandNames.indexOf(n)), detail: (bandPersonInfo.roleLabelsByName[n] || []).join(" · "),
                     amount: payouts[n], pct: splitPct(payouts[n] || 0), tick: !!linkedByName[n],

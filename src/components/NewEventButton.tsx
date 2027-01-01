@@ -52,8 +52,8 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
   }, [bandId, step]);
   const linkedSet = new Set(linkedNames.map(normalize));
 
-  // «then»: què s'obre després, la pantalla del bolo o, a sobre, el seu formulari.
-  async function createBolo(b: NewGig, then: "hint" | "edit") {
+  // Un cop creat, s'obre la pantalla del bolo.
+  async function createBolo(b: NewGig) {
     const created = await saveConcertAction({
       id: null, bandId: band?.id, bandName: band?.name || "", date: b.date || todayStr, dayPending: !b.date,
       time: b.time, venue: b.venue, city: b.city, address: b.address, venuePoint: b.venuePoint, festaEntitat: b.title, amount: b.amount, status: "pendent",
@@ -61,7 +61,7 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
     });
     if (!created) throw new Error("No s'ha creat");
     setStep("closed");
-    markNewEvent(created.id, then);
+    markNewEvent(created.id);
     openEvent(router, `${detailBase(bandId)}/${created.id}`, { ...created, dayPending: !b.date });
   }
 

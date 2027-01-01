@@ -5,9 +5,10 @@ import { db } from "@/lib/db";
 import { requireBandAccess } from "@/lib/band-access";
 import { requireManagerAction } from "@/lib/current-user";
 import { groupPctReady } from "@/lib/event-money";
+import { CURRENCIES } from "@/lib/format";
 
 // El que es desa des de la configuració del grup i no tenia cap altre lloc. Qui
-// ho pot canviar és qui ja podia: la descripció i el caixet, només qui gestiona el
+// ho pot canviar és qui ja podia: la descripció, el caixet i la moneda, només qui gestiona el
 // grup des de l'agència; la comissió, també els admins (com a cada bolo).
 type Saved = { ok: boolean; error?: string };
 
@@ -30,6 +31,16 @@ export async function saveBandRateAction(bandId: string, rate: number): Promise<
   if (!isManager) return { ok: false, error: "Només ho pot canviar qui gestiona el grup" };
   if (!Number.isFinite(rate) || rate < 0 || rate > 10_000_000) return { ok: false, error: "Aquest import no val" };
   await db().query("update bands set rate=$1 where id=$2 and workspace_id=$3", [Math.round(rate), bandId, workspaceId]);
+  revalidateBand();
+  return { ok: true };
+}
+
+// La moneda dels bolos nous. Els que ja hi ha es queden amb la que tenien.
+export async function saveBandCurrencyAction(bandId: string, currency: string): Promise<Saved> {
+  const { isManager, workspaceId } = await requireBandAccess(bandId, "admin");
+  if (!isManager) return { ok: false, error: "Només ho pot canviar qui gestiona el grup" };
+  if (!Object.hasOwn(CURRENCIES, currency)) return { ok: false, error: "Aquesta moneda no val" };
+  await db().query("update bands set default_route_sheet = coalesce(default_route_sheet, '{}'::jsonb) || jsonb_build_object('currency', $1::text) where id=$2 and workspace_id=$3", [currency, bandId, workspaceId]);
   revalidateBand();
   return { ok: true };
 }

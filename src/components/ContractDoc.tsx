@@ -1,4 +1,5 @@
 import type { Concert, CompanyInfo, ContractData } from "@/lib/types";
+import { currencyOf } from "@/lib/route-sheet";
 import { formatCurrency, formatDateLong, capitalize, formatDate } from "@/lib/format";
 import { contractParagraphs, type ContractClient } from "@/lib/contract";
 
@@ -68,9 +69,9 @@ export default function ContractDoc({ concert, contract, companyInfo, client, ge
         </div>
         <div style={{ background: "oklch(0.97 0.004 258)", border: `1px solid ${LINE}`, borderRadius: 10, padding: "12px 14px" }}>
           <div style={{ fontSize: 12.5, fontWeight: 700, marginBottom: 8 }}>Condicions econòmiques</div>
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 4 }}><span>Caixet (base)</span><span>{formatCurrency(concert.amount)}</span></div>
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 4 }}><span>IVA {companyInfo.ivaRate}%</span><span>{formatCurrency(vat)}</span></div>
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14, fontWeight: 700, borderTop: `1px solid ${LINE}`, paddingTop: 6, marginTop: 6 }}><span>Total</span><span>{formatCurrency(total)}</span></div>
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 4 }}><span>Caixet (base)</span><span>{formatCurrency(concert.amount, currencyOf(concert))}</span></div>
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 4 }}><span>IVA {companyInfo.ivaRate}%</span><span>{formatCurrency(vat, currencyOf(concert))}</span></div>
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14, fontWeight: 700, borderTop: `1px solid ${LINE}`, paddingTop: 6, marginTop: 6 }}><span>Total</span><span>{formatCurrency(total, currencyOf(concert))}</span></div>
           {companyInfo.iban && <div style={{ fontSize: 10.5, color: DIM, marginTop: 6 }}>Pagament per transferència: {companyInfo.iban}</div>}
         </div>
       </div>

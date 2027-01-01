@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { db } from "./db";
+import { shownSql } from "./hidden-events";
 import { normalize } from "./text";
 import { answerOf, gigStats, isDone, type GigEvent } from "./gig-stats";
 import { permsIn } from "./perms";
@@ -296,7 +297,7 @@ export async function getPersonProfileData(token: string, viewerId?: string | nu
 
   const songRows = visible.filter((x) => x.asMember).map((x) => x.band.id);
   const [allRows, formations, sRows] = await Promise.all([
-    allIds.length ? pool.query(`select ${EVENT}, substitutes, person_roles, formation_id, formation_assignments from concerts where band_id = any($1) and status <> 'cancel·lat' order by date`, [allIds]).then((r) => r.rows) : [],
+    allIds.length ? pool.query(`select ${EVENT}, substitutes, person_roles, formation_id, formation_assignments from concerts where band_id = any($1) and status <> 'cancel·lat' and ${shownSql("concerts")} order by date`, [allIds]).then((r) => r.rows) : [],
     allIds.length ? pool.query("select id, slots from formations where band_id = any($1)", [allIds]).then((r) => r.rows) : [],
     songRows.length ? pool.query(
       `select s.id, s.title, s.artist, s.duration, s.song_key, s.band_id, s.cover_url,

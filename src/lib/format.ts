@@ -146,9 +146,17 @@ export function formatDateLong(dateStr: string): string {
   return p[2] + " " + monthWithPrep(MONTH_FULL[p[1] - 1]) + " de " + p[0];
 }
 
-export function formatCurrency(n: number): string {
+// Les monedes que pot portar un grup («Valors per defecte»). Sense dir res, euros.
+export const CURRENCIES = {
+  EUR: { name: "Euro", sign: "€" }, GBP: { name: "Lliura esterlina", sign: "£" }, USD: { name: "Dòlar dels EUA", sign: "$" }, CHF: { name: "Franc suís", sign: "CHF" },
+  CAD: { name: "Dòlar canadenc", sign: "CA$" }, MXN: { name: "Peso mexicà", sign: "MX$" },
+} as const;
+export type Currency = keyof typeof CURRENCIES;
+export const asCurrency = (v: unknown): Currency => (typeof v === "string" && Object.hasOwn(CURRENCIES, v) ? (v as Currency) : "EUR");
+
+export function formatCurrency(n: number, currency?: Currency): string {
   const isInt = Number.isInteger(n);
-  return new Intl.NumberFormat("ca-ES", { minimumFractionDigits: isInt ? 0 : 2, maximumFractionDigits: 2 }).format(n) + " €";
+  return new Intl.NumberFormat("ca-ES", { minimumFractionDigits: isInt ? 0 : 2, maximumFractionDigits: 2 }).format(n) + " " + CURRENCIES[asCurrency(currency)].sign;
 }
 
 export function statusColors(status: string): { bg: string; color: string } {

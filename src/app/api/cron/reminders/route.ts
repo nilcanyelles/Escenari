@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { shownSql } from "@/lib/hidden-events";
+import { permsIn } from "@/lib/perms";
 import { sendEmail, emailConfigured } from "@/lib/email";
 
 export const dynamic = "force-dynamic";
@@ -15,14 +17,15 @@ export async function GET(req: Request) {
     return NextResponse.json({ ok: false, reason: "RESEND_API_KEY no configurada" });
   }
 
-  const { rows } = await db().query(
-    `select c.id, c.date, c.time, c.venue, c.city, c.band_name, p.email, p.name
+  const rows = (await db().query(
+    `select c.id, c.date, c.time, c.venue, c.city, c.band_name, p.email, p.name, bm.member_name, b.members, b.crew, not (${shownSql()}) as hidden
      from concerts c
      join band_members bm on bm.band_id = c.band_id
+     join bands b on b.id = c.band_id
      join profiles p on p.clerk_user_id = bm.clerk_user_id
      where c.status='confirmat' and c.date = current_date + 1 and p.email <> ''
        and not (coalesce(c.kind, 'bolo') = 'bolo' and coalesce((c.convocatoria_excluded->>bm.member_name)::boolean, false))`
-  );
+  )).rows.filter((r) => !r.hidden || permsIn(r, r.member_name).events); // els ocults, només qui els veu
 
   let sent = 0;
   for (const r of rows) {

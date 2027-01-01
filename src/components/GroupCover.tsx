@@ -13,11 +13,18 @@ import { coverFocus, coverMotion, coverRoom, coverY, type CoverStep } from "@/li
 
 const ratios = new Map<string, number>(); // la forma de cada foto ja vista
 
+/** Fins on arriba la foto per sota de la portada, l'últim cop que s'ha vist l'Inici amb aquesta amplada (per a GroupCoverEdit). */
+export const lastTail = { width: 0, px: 0 };
+/** S'acaba d'actualitzar la pàgina lliscant (AppShell): es torna a muntar, però a la vista no s'ha de moure res. */
+export const refreshed = { at: -Infinity };
+// On és a la pàgina, sense comptar els moviments que hi hagi a mig fer: l'entrada de la pantalla o, actualitzant, la pàgina encara baixada.
+const placeOf = (el: HTMLElement | null): number => (el ? el.offsetTop + placeOf(el.offsetParent as HTMLElement | null) : 0);
+
 /** L'alçada de la capçalera de l'app. */
 export const headHeight = () => document.querySelector<HTMLElement>(".app-head")?.offsetHeight || 0;
 
 export default function GroupCover({ src, pos }: { src: string; pos?: string }) {
-  const cover = useRef<HTMLDivElement>(null), photo = useRef<HTMLDivElement>(null), opened = useRef(0), first = useRef(true);
+  const cover = useRef<HTMLDivElement>(null), photo = useRef<HTMLDivElement>(null), opened = useRef(0), first = useRef(true), atTop = useRef(false);
   // Si la pàgina s'acaba de carregar sencera o s'hi ha arribat des d'una altra pantalla.
   const loaded = useRef(useSyncExternalStore(() => () => {}, () => false, () => true)).current;
 
@@ -32,7 +39,9 @@ export default function GroupCover({ src, pos }: { src: string; pos?: string }) 
       const card = page.querySelector(".gr-card");
       if (!card || !ratios.get(src)) return;
       const closed = box.offsetHeight - opened.current, end = card.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom + closed * 0.14; // una mica més enllà, perquè al final encara s'hi vegi
-      box.style.setProperty("--tail", Math.round(Math.min(Math.max(0, end), img.offsetHeight)) + "px"); // no més que el reflex de la foto
+      const tail = Math.round(Math.min(Math.max(0, end), img.offsetHeight)); // no més que el reflex de la foto
+      box.style.setProperty("--tail", tail + "px");
+      Object.assign(lastTail, { width: box.clientWidth, px: tail });
     };
     const setOpen = (open: number) => {
       const was = opened.current, y = window.scrollY;
@@ -42,8 +51,10 @@ export default function GroupCover({ src, pos }: { src: string; pos?: string }) 
       const lack = open - (root.scrollHeight - window.innerHeight); // amb poc contingut no es podria baixar prou
       if (lack > 0) page.style.minHeight = page.offsetHeight + lack + "px";
       const stay = first.current && back; // el navegador ja ha tornat a on érem, amb la foto comptada
+      const top = first.current && atTop.current; // actualitzada amb la foto oberta: s'hi queda
       if (open) first.current = false;
-      if (!stay) window.scrollTo(0, y < was ? (y / was) * open : y + open - was);
+      if (top) window.scrollTo(0, 0);
+      else if (!stay) window.scrollTo(0, y < was ? (y / was) * open : y + open - was);
     };
     // Clavada a la pantalla (far), només s'hi ha de moure el poc que es mou de lluny: si el
     // codi hi arriba un moment tard, la foto no fa cap salt, que és el que passava lliscant de pressa.
@@ -75,7 +86,7 @@ export default function GroupCover({ src, pos }: { src: string; pos?: string }) 
         anim = img.animate(steps.map((s) => ({ offset: s.at / end, transform: `translateY(${s.y}px)` })), { fill: "both", timeline: new Timeline({ source: root }), rangeStart: "0px", rangeEnd: end + "px" } as KeyframeAnimationOptions);
       } else {
         still = steps.length > 1 && CSS.supports("overflow", "clip");
-        far.style.top = still ? box.getBoundingClientRect().top + window.scrollY + "px" : "";
+        far.style.top = still ? placeOf(box) + "px" : "";
         far.classList.toggle("on", still);
         follow();
       }
@@ -97,6 +108,7 @@ export default function GroupCover({ src, pos }: { src: string; pos?: string }) 
     queueMicrotask(() => {
       if (!alive) return;
       const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+      atTop.current = performance.now() - refreshed.at < 1500 && window.scrollY === 0;
       back = window.scrollY > 0 && (!loaded || nav?.type !== "navigate");
       measure();
     });

@@ -146,7 +146,7 @@ export default function RouteSheetEditor({ layout = "folds", actuacioField, conc
     // Quants vehicles porta el grup es tria a «Valors per defecte»: d'aquí no es toca.
     const cars = section === "lloc" ? bandDefaultRouteSheet?.lloc?.find(isVehicleCount) : undefined;
     if (cars) stripped = (stripped as RouteSheet["lloc"]).map((it) => (isVehicleCount(it) ? { ...it, value: cars.value, plates: cars.plates } : it));
-    await saveDefaultRouteSheetSectionAction(concert.bandId, section, stripped);
+    await saveDefaultRouteSheetSectionAction(concert.bandId, section, stripped, !stripped.length);
     sectionBaselineRef.current[section] = JSON.stringify(stripSectionForDefault(section, rsf[section]));
     setSavedSection(section);
     window.setTimeout(() => setSavedSection((s) => (s === section ? null : s)), 1800);

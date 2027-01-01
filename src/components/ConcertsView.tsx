@@ -61,7 +61,7 @@ function concertHaystack(c: Concert): string {
   out.push(...Object.keys(c.attendance || {}), ...Object.keys(c.substitutes || {}), ...Object.keys(c.convocatoriaExcluded || {}));
   const kind = c.kind && KIND_META[c.kind] ? c.kind : "bolo";
   out.push(formatDate(c.date), KIND_META[kind].label, STATUS_OPTS.find((s) => s.value === c.status)?.label || c.status);
-  if (c.amount) out.push(formatCurrency(c.amount));
+  if (c.amount) out.push(formatCurrency(c.amount, currencyOf(c)));
   return normalize(out.join(" \n "));
 }
 
@@ -81,7 +81,7 @@ import type { EventRights } from "@/lib/events-list";
 import { baseOf, type GroupArea } from "@/lib/my-groups";
 import { openEvent } from "@/lib/event-preview";
 import { normalize } from "@/lib/text";
-import { rsCompletionPercent } from "@/lib/route-sheet";
+import { currencyOf, rsCompletionPercent } from "@/lib/route-sheet";
 import { memberPerms } from "@/lib/perms";
 import { callupSize, excludedNames } from "@/lib/callup";
 import { bandRoster } from "@/lib/roster";
@@ -590,7 +590,7 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
                 {/* Només a les targetes del mòbil (style.css): el text al costat de la icona. */}
                 <span className="cc-paid-label">{displayPaid ? "Cobrat" : "Pendent de cobrar"}</span>
               </button>
-              <span className="cc-paid-tooltip">{formatCurrency(paidAmount)}</span>
+              <span className="cc-paid-tooltip">{formatCurrency(paidAmount, currencyOf(c))}</span>
             </span>
           )}
         </div>

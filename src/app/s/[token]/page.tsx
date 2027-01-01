@@ -2,6 +2,7 @@ import Link from "next/link";
 import BandLogo from "@/components/BandLogo";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { db } from "@/lib/db";
+import { shownSql } from "@/lib/hidden-events";
 import { getProfile } from "@/lib/current-user";
 import { bandPhotoDataUri } from "@/lib/tags";
 import { formatDateFull, capitalize, formatConcertTime } from "@/lib/format";
@@ -38,7 +39,7 @@ export default async function SubstituteLinkPage({ params }: { params: Promise<{
      from backup_requests br
      join concerts c on c.id = br.concert_id
      join bands b on b.id = br.band_id
-     where br.token=$1`,
+     where br.token=$1 and ${shownSql()}`,
     [token]
   )).rows[0];
   if (!req) {

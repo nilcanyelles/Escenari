@@ -12,7 +12,8 @@ import { calledPeople } from "@/lib/callup";
 import { outOfCallup, type EventExpense, type ExpenseClaim } from "@/lib/event-screen";
 import { AGENCY_COLOR, EXPENSES_COLOR, feeParts, feePercent, LEFT_COLOR, payoutColor } from "@/lib/fee-chart";
 import { EXPENSE_PAYER_HINTS, EXPENSE_PAYER_LABELS, type ExpensePayer } from "@/lib/finance";
-import { formatCurrency } from "@/lib/format";
+import { CURRENCIES, formatCurrency } from "@/lib/format";
+import { currencyOf } from "@/lib/route-sheet";
 import { numberOf, numberText } from "@/lib/number-text";
 import { AGENCY_PAYOUT_NAME, withExpense, type PayoutSummary } from "@/lib/payouts";
 import { normalize } from "@/lib/text";
@@ -22,7 +23,7 @@ import { normalize } from "@/lib/text";
 // cadascú es canvien al formulari, mantenint premut cada apartat (només admins). Sense «Dades econòmiques», només la part
 // pròpia i «He pagat jo».
 
-const eur = formatCurrency;
+type Eur = (n: number) => string; // en la moneda del bolo
 const same = (a: string, b: string) => normalize(a) === normalize(b);
 const PAYERS: ExpensePayer[] = ["ambdos", "agencia", "grup", "altre"];
 const CLAIM = {
@@ -38,6 +39,7 @@ type Pending = { over: EventExpense[]; add?: EventExpense; drop?: string };
 
 export default function EventMoney({ ctx }: { ctx: EventCtx }) {
   const { data, attendance, fail, done } = ctx, { concert: c, band, me, can, claims } = data;
+  const currency = currencyOf(c), eur: Eur = (n) => formatCurrency(n, currency);
   const router = useRouter();
   const [panel, setPanel] = useState<Panel | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
@@ -90,7 +92,7 @@ export default function EventMoney({ ctx }: { ctx: EventCtx }) {
       </div>
     );
   });
-  const sheet = panel && <ExpenseSheet key={panel.kind} panel={panel} money={money} names={names} cents={data.cents} onClose={() => setPanel(null)} onSend={(d) => send(panel, d)} />;
+  const sheet = panel && <ExpenseSheet eur={eur} sign={CURRENCIES[currency].sign} key={panel.kind} panel={panel} money={money} names={names} cents={data.cents} onClose={() => setPanel(null)} onSend={(d) => send(panel, d)} />;
 
   if (!money) {
     const out = !!me && !!outOfCallup(c, band, slots)[me], mine = data.mine;
@@ -137,7 +139,7 @@ export default function EventMoney({ ctx }: { ctx: EventCtx }) {
         </div>
         {waiting.length > 0 && <Box icon="receipt" title="He pagat jo" className="es-o2">{claimRows(waiting)}</Box>}
         <Box icon="pie" title="Repartiment" className="es-o3" hold={holdable(ctx, "facturacio/repartiment")} keyEdit={<KeyEdit ctx={ctx} at="facturacio/repartiment" what="el repartiment" />}>
-          <Donut rows={rows} fee={money.amount} whole={parts.whole} lit={lit} onPick={pickPart} />
+          <Donut eur={eur} rows={rows} fee={money.amount} whole={parts.whole} lit={lit} onPick={pickPart} />
           {parts.over > 0 && <p className="es-warn" role="alert"><Icon name="alert" size={17} />La suma passa del caixet: hi ha {eur(parts.over)} de més.</p>}
         </Box>
       </div>
@@ -174,7 +176,7 @@ type Part = { id: string; name: string; sub: string; amount: number; color: stri
 
 // El caixet sencer en un anell. En tocar-ne un tram, o la seva fila, al mig s'hi llegeix de qui és i quant.
 const R = 43.5, LONG = 2 * Math.PI * R;
-function Donut({ rows, fee, whole, lit, onPick }: { rows: Part[]; fee: number; whole: number; lit: string; onPick: (id: string) => void }) {
+function Donut({ eur, rows, fee, whole, lit, onPick }: { eur: Eur; rows: Part[]; fee: number; whole: number; lit: string; onPick: (id: string) => void }) {
   const [ready, setReady] = useState(false); // en obrir-se, l'anell s'omple
   useEffect(() => { const t = window.setTimeout(() => setReady(true), 40); return () => window.clearTimeout(t); }, []);
   const on = rows.find((r) => r.id === lit);
@@ -204,7 +206,7 @@ function Donut({ rows, fee, whole, lit, onPick }: { rows: Part[]; fee: number; w
   );
 }
 
-function ExpenseSheet({ panel, money, names, cents, onClose, onSend }: { panel: Panel; money: PayoutSummary | null; names: string[]; cents: boolean; onClose: () => void; onSend: (d: Draft) => void }) {
+function ExpenseSheet({ eur, sign, panel, money, names, cents, onClose, onSend }: { eur: Eur; sign: string; panel: Panel; money: PayoutSummary | null; names: string[]; cents: boolean; onClose: () => void; onSend: (d: Draft) => void }) {
   const [d, setD] = useState(panel.draft), set = (more: Partial<Draft>) => setD((p) => ({ ...p, ...more }));
   const { kind } = panel, amount = numberOf(d.amount), ok = !!d.title.trim() && amount > 0;
   const after = money && amount > 0 ? withExpense(money, names, d.payer, amount) : null, less = money && after ? Math.round((money.bandPool - after.bandPool) * 100) / 100 : 0;
@@ -219,7 +221,7 @@ function ExpenseSheet({ panel, money, names, cents, onClose, onSend }: { panel: 
           <input id="es-exp-t" className="es-input" value={d.title} maxLength={80} autoComplete="off" placeholder="Per exemple, peatge" data-help="despesa-concepte" onChange={(e) => set({ title: e.target.value })} />
           <div className="es-quick">{["Benzina", "Peatge", "Pàrquing", "Menjar", "Material"].map((q) => <button key={q} type="button" aria-pressed={same(d.title.trim(), q)} onClick={() => set({ title: q })}>{q}</button>)}</div>
           <label className="es-lab" htmlFor="es-exp-v">Import</label>
-          <div className="es-euros"><NumberField id="es-exp-v" decimals={cents ? 2 : 0} className="es-input" value={d.amount} placeholder={cents ? "0,00" : "0"} data-help="despesa-import" onChange={(_, amountText) => set({ amount: amountText })} /><span>€</span></div>
+          <div className="es-euros"><NumberField id="es-exp-v" decimals={cents ? 2 : 0} className="es-input" value={d.amount} placeholder={cents ? "0,00" : "0"} data-help="despesa-import" onChange={(_, amountText) => set({ amount: amountText })} /><span>{sign}</span></div>
         </>}
         {kind !== "claim" && <>
           <span className="es-lab">Qui la paga</span>

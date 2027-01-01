@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
+import { shownSql } from "@/lib/hidden-events";
+import { permsIn } from "@/lib/perms";
 import { requireArtistAction, getProfile, type Profile } from "@/lib/current-user";
 import { createBandWithPeople, type CreateGroupInput, type CreateGroupResult } from "@/lib/group-create";
 import type { Person } from "@/lib/types";
@@ -268,13 +270,13 @@ export async function setMyAttendanceAction(concertId: string, value: "yes" | "n
   const pool = db();
   const membership = (
     await pool.query(
-      `select bm.member_name from band_members bm
-       join concerts c on c.band_id = bm.band_id
+      `select bm.member_name, b.members, b.crew, not (${shownSql()}) as hidden from band_members bm
+       join concerts c on c.band_id = bm.band_id join bands b on b.id = bm.band_id
        where c.id = $1 and bm.clerk_user_id = $2`,
       [concertId, profile.clerkUserId]
     )
   ).rows[0];
-  if (!membership) return;
+  if (!membership || (membership.hidden && !permsIn(membership, membership.member_name).events)) return;
 
   if (value === "yes") {
     // En confirmar, es neteja qualsevol substitut que el gestor hagués posat.
@@ -310,7 +312,7 @@ export async function publishBackupSearchAction(concertId: string) {
     await pool.query(
       `select bm.member_name, c.band_id, c.workspace_id from band_members bm
        join concerts c on c.band_id = bm.band_id
-       where c.id = $1 and bm.clerk_user_id = $2`,
+       where c.id = $1 and bm.clerk_user_id = $2 and ${shownSql()}`,
       [concertId, profile.clerkUserId]
     )
   ).rows[0];

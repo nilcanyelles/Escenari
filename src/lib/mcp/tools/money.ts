@@ -8,6 +8,8 @@ import * as z from "zod";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { db } from "../../db";
 import { moneyReady, storable } from "../../event-money";
+import { formatCurrency } from "../../format";
+import { currencyOf } from "../../route-sheet";
 import { EXPENSE_CATEGORIES, EXPENSE_PAYER_LABELS, INCOME_CATEGORIES } from "../../finance";
 import { saveTransactionAction } from "@/app/(app)/estadistiques/finance-actions";
 import { normalizeName } from "../core";
@@ -83,7 +85,7 @@ function register(server: McpServer): void {
     }));
     const income = lines.filter((l) => l.kind === "income").reduce((s, l) => s + l.amount, 0);
     const expenses = lines.filter((l) => l.kind === "expense").reduce((s, l) => s + l.amount, 0);
-    return ok(`${g.name} on ${e.date}: fee ${e.amount} €, ${lines.length} line${lines.length === 1 ? "" : "s"}.`, {
+    return ok(`${g.name} on ${e.date}: fee ${formatCurrency(e.amount, currencyOf(e))}, ${lines.length} line${lines.length === 1 ? "" : "s"}.`, {
       event: eventLine(e, g),
       fee: e.amount,
       paid: e.paid,
@@ -113,7 +115,7 @@ function register(server: McpServer): void {
       if (a.kind === "expense" && !a.paid_by) warnings.push("No paid_by given: who bears this expense stays unset (it can be set later in the app).");
       if (a.third_party && a.paid_by !== "altre") errors.push('third_party goes with paid_by "altre".');
       const amount = storable(a.amount, (await moneyReady()).cents);
-      if (amount !== a.amount) warnings.push(`The amount is stored as ${amount} €.`);
+      if (amount !== a.amount) warnings.push(`The amount is stored as ${formatCurrency(amount, currencyOf(e))}.`);
       const line = {
         kind: a.kind, category, amount, date: a.date ?? e.date,
         ...(a.paid_by ? { paid_by: a.paid_by, paid_by_label: EXPENSE_PAYER_LABELS[a.paid_by] } : {}),
@@ -130,7 +132,7 @@ function register(server: McpServer): void {
         paidBy: a.kind === "expense" ? a.paid_by : undefined, payerThirdParty: (a.third_party || "").trim(),
       }));
       return {
-        sentence: `${a.kind === "income" ? "Income" : "Expense"} of ${amount} € (${category}) added to ${g.name}'s gig on ${e.date}.`,
+        sentence: `${a.kind === "income" ? "Income" : "Expense"} of ${formatCurrency(amount, currencyOf(e))} (${category}) added to ${g.name}'s gig on ${e.date}.`,
         data: { status: "created", id: res.id, event_id: e.id },
       };
     },

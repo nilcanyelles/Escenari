@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import type { Band } from "@/lib/types";
 import { memberPerms } from "@/lib/perms";
 import { normalize } from "@/lib/text";
-import { formatCurrency } from "@/lib/format";
+import { CURRENCIES, formatCurrency } from "@/lib/format";
+import { currencyOf } from "@/lib/route-sheet";
 import { AGENCY_DEFAULT_PCT } from "@/lib/payouts";
 import { leaveBandAction } from "@/app/(artist)/actions";
 import { deleteBandAction } from "@/app/(app)/grup/actions";
@@ -31,7 +32,7 @@ export function SettingsList({ band, canDelete, onOpen }: { band: Band; canDelet
     dades: "Nom, logo, portada i descripció",
     permisos: `${count(people.length, "persona", "persones")} · ${admins ? count(admins, "admin", "admins") : "cap admin"}`,
     valors: own ? "Els camps propis del grup" : "Els camps d'Escenari",
-    diners: (band.rate ? formatCurrency(band.rate) : "Sense caixet fixat") + pct,
+    diners: (band.rate ? formatCurrency(band.rate, currencyOf({ routeSheet: band.defaultRouteSheet })) : "Sense caixet fixat") + pct,
     perill: canDelete ? "Sortir del grup o eliminar-lo" : "Sortir del grup",
   };
   return (
@@ -65,7 +66,7 @@ export function GroupMoney({ band, isManager }: { band: Band; isManager: boolean
       <label className="gs-card gc-row gc-field" style={hue(155)} data-help="grup-caixet">
         <span className="gr-ic"><Icon name="euro" size={18} /></span>
         <span className="gs-t"><b>Caixet habitual</b>{state("rate") || <small>{isManager ? "El que porten posat els bolos nous" : "El canvia qui gestiona el grup"}</small>}</span>
-        <span className="gc-num"><NumberField className="field-input" value={band.rate} placeholder="0" aria-label="Caixet habitual, en euros" disabled={!isManager} onCommit={(v) => put("rate", () => saveBandRateAction(band.id, v))} /><i>€</i></span>
+        <span className="gc-num"><NumberField className="field-input" value={band.rate} placeholder="0" aria-label="Caixet habitual" disabled={!isManager} onCommit={(v) => put("rate", () => saveBandRateAction(band.id, v))} /><i>{CURRENCIES[currencyOf({ routeSheet: band.defaultRouteSheet })].sign}</i></span>
       </label>
       {band.agencyPct !== undefined && (
         <label className="gs-card gc-row gc-field" style={hue(290)} data-help="grup-comissio">

@@ -5,6 +5,7 @@ import { getProfile, visibleBandIds, type Profile } from "./current-user";
 import { ALL_PERMS, permsIn } from "./perms";
 import { getSelectedBandId } from "./band-scope";
 import { calledSql, getArtistConcertsFull } from "./artist-data";
+import { shownSql } from "./hidden-events";
 import { baseOf, countComing, currentGroup, partIn, sectionsFor, type GroupArea, type MyGroup } from "./my-groups";
 
 // Tots els grups de qui ha entrat: els de la seva agència que pot veure i els
@@ -15,7 +16,7 @@ export const getMyGroups = cache(async (profile: Profile): Promise<MyGroup[]> =>
   const [{ rows }, scope, roles] = await Promise.all([
     db().query(
       `select b.id, b.name, b.logo, b.color1, b.members, b.crew, b.workspace_id, m.member_name,
-              (select jsonb_agg(jsonb_build_object('kind', c.kind, 'date', c.date::text, 'time', coalesce(c.time, ''), 'called', m.member_name is not null and ${calledSql("m.member_name")}))
+              (select jsonb_agg(jsonb_build_object('kind', c.kind, 'date', c.date::text, 'time', coalesce(c.time, ''), 'hidden', not (${shownSql()}), 'called', m.member_name is not null and ${calledSql("m.member_name")}))
                from concerts c where c.band_id = b.id and c.status is distinct from 'cancel·lat' and c.date >= current_date - 2) as coming
        from bands b left join band_members m on m.band_id = b.id and m.clerk_user_id = $1
        where m.clerk_user_id is not null or b.workspace_id = $2
@@ -31,7 +32,7 @@ export const getMyGroups = cache(async (profile: Profile): Promise<MyGroup[]> =>
     const area: GroupArea = manages ? "manager" : "artist";
     const part = partIn(r, profile.name, r.member_name || "", [profile.agencyRole, ...roles].filter(Boolean));
     const can = manages ? { ...ALL_PERMS } : permsIn(r, r.member_name);
-    const events = ((r.coming || []) as { kind?: string; date: string; time: string; called: boolean }[]).filter((e) => manages || can.seeAllEvents || e.called);
+    const events = ((r.coming || []) as { kind?: string; date: string; time: string; hidden: boolean; called: boolean }[]).filter((e) => manages || ((can.seeAllEvents || e.called) && (!e.hidden || can.events)));
     return [{
       id: r.id, name: r.name, logo: r.logo || "", color1: r.color1 || "", area, mine: !!part, role: part?.role || "",
       sections: sectionsFor(area, can), coming: countComing(events),

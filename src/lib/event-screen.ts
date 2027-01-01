@@ -21,6 +21,9 @@ import { normalize } from "./text";
 import { isTime } from "./wheel";
 import { liveSchedule } from "./event-hour";
 
+// Els estats d'un esdeveniment, en l'ordre en què es trien.
+export const EVENT_STATUSES = ["pendent", "reservat", "confirmat", "cancel·lat"] as const;
+
 // La pantalla per consultar un esdeveniment (components/event). Aquí hi ha la
 // lògica que no pinta res: quines pestanyes té cada tipus, els horaris com a
 // moments del dia, els llocs per anar-hi i el que s'ensenya a Informació.
