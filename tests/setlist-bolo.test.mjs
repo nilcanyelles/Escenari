@@ -52,7 +52,7 @@ const draw = (can, concert = {}, more = {}) => renderToStaticMarkup(createElemen
     concert: { id: "c", bandId: "g", kind: "bolo", date: "2030-01-01", ...concert }, band: { id: "g", name: "Grup de prova", members: [], crew: [] }, navApp: "google", today: "2029-12-01", can,
     riders: [], riderAnswer: "", setlist: null, setlists: [], shareLink: null, formations: [], ...more,
   },
-  places: [], moments: [], live: null, now: null, attendance: {}, saved: false, fail() {}, done() {}, hint() {}, holds: new Map(), holdDraft() {}, after() {}, landing: "", edit: (at) => ({ href: "#" + at }),
+  places: [], moments: [], live: null, now: null, attendance: {}, saved: false, fail() {}, done() {}, hint() {}, editors: new Map(), holdDraft() {}, after() {}, landing: "", edit: (at) => ({ href: "#" + at }),
 } }));
 const SET = { id: "a", name: "Curta", songs: ["Una", "Dues"], token: "ta" };
 // Files per defecte que ningú no ha emplenat.
@@ -83,10 +83,10 @@ test("la setlist: el nom, quantes cançons i els dos botons; només la tria qui 
     assert.match(html, /Obre el PDF de Curta[^]*aria-label="Mode escenari/);
     assert.doesNotMatch(html, /Una|Dues|i \d+ més|>Mode escenari/);
   }
-  // Sense fletxa: tocar-la mostra les cançons i, mantenint-la premuda, qui pot la canvia.
+  // Sense fletxa: tocar-la mostra les cançons i, amb dos tocs, qui pot la canvia.
   for (const html of [see, choose]) { assert.match(html, /mostra les cançons/); assert.doesNotMatch(html, /cd-dropdown-trigger/); }
-  assert.doesNotMatch(see, /cd-dropdown|mantén premut/);
-  assert.match(choose, /mantén premut per canviar de setlist/);
+  assert.doesNotMatch(see, /cd-dropdown|data-edit|canvi(a|ar) de setlist/i);
+  assert.match(choose, /data-edit="setlist"[^]*data-through=""[^]*Canvia de setlist/);
   // En un assaig, també; en una reunió, no se n'ofereix cap.
   assert.match(draw(ALL, { kind: "assaig" }), /Afegeix què s/);
   assert.doesNotMatch(draw(ALL, { kind: "reunio" }), /setlist|s&#x27;assaja/i);
@@ -109,9 +109,9 @@ test("els apartats buits van tots junts al final, i en omplir-se tornen al seu o
 test("a Detalls, primer si es pot anunciar i l'entrada, i després el text", () => {
   const both = draw(ALL, { canAnnounce: "no", ticketType: "gratuit", routeSheet: { ...DEFAULTS, llocNotes: "Nota inventada" } });
   assert.match(both, /Detalls<[^]*No es pot anunciar[^]*Entrada gratuïta[^]*Nota inventada/);
-  // Mantenint premut l'anunci s'obre el formulari; el text, s'escriu allà mateix.
-  assert.match(both, /data-hold="info\/anunci"[^]*data-hold="detalls"/);
-  assert.doesNotMatch(draw(NONE, { canAnnounce: "no", routeSheet: { ...DEFAULTS, llocNotes: "Nota inventada" } }), /data-hold|es-key/);
+  // Tocant dos cops l'anunci s'obre el formulari; el text, s'escriu allà mateix.
+  assert.match(both, /data-edit="info\/anunci"[^]*data-edit="detalls"/);
+  assert.doesNotMatch(draw(NONE, { canAnnounce: "no", routeSheet: { ...DEFAULTS, llocNotes: "Nota inventada" } }), /data-edit|es-key/);
   assert.doesNotMatch(both, /Afegeix detalls|Afegir detalls|Afegir anunci|es-tile/);
   const one = draw(ALL, { ticketType: "gratuit" });
   assert.match(one, /Detalls<[^]*Entrada gratuïta[^]*Afegir detalls/);

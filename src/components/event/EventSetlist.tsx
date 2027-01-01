@@ -5,9 +5,8 @@ import { useRouter } from "next/navigation";
 import Dropdown from "@/components/Dropdown";
 import Icon from "@/components/Icon";
 import SetlistCard, { songCount } from "@/components/SetlistCard";
-import { useHold } from "@/components/useHold";
 import type SetlistEditor from "@/components/SetlistEditor";
-import type { EventCtx } from "@/components/event/EventScreen";
+import { useEditAction, type EventCtx } from "@/components/event/EventScreen";
 import { getSetlistSongsAction, setConcertMaterialAction } from "@/app/(app)/grup/material-actions";
 import type { Song } from "@/lib/songs";
 import { markStage, useStageReturn } from "@/lib/stage-return";
@@ -16,10 +15,10 @@ const NEW = "+nova", NONE = "-cap";
 type Making = { Editor: typeof SetlistEditor; songs: Song[] };
 
 // La setlist d'un esdeveniment. Tocar-la en desplega les cançons. Qui en porta les setlists
-// la canvia mantenint-la premuda; els altres només la veuen. Triar-ne una altra, treure-la o fer-ne una de nova només canvia
+// la canvia tocant-la dos cops; els altres només la veuen. Triar-ne una altra, treure-la o fer-ne una de nova només canvia
 // quina té l'esdeveniment: les setlists del grup es queden com estaven.
-export function useEventSetlist({ data, saved, fail, done, hint }: EventCtx, title: string) {
-  const router = useRouter(), { setlist, setlists, can, concert: c, band } = data;
+export function useEventSetlist(ctx: EventCtx, title: string) {
+  const { data, saved, fail, done } = ctx, router = useRouter(), { setlist, setlists, can, concert: c, band } = data;
   const [busy, setBusy] = useState(false), [open, setOpen] = useState(false), [making, setMaking] = useState<Making | null>(null);
   useStageReturn();
 
@@ -46,7 +45,8 @@ export function useEventSetlist({ data, saved, fail, done, hint }: EventCtx, tit
     if (id !== was) await put(id, was);
   }
   const canPick = can.setlists && !!band && !saved, [picking, setPicking] = useState(false), hit = useRef<HTMLButtonElement>(null);
-  const hold = useHold(canPick && setlist ? () => { if (!busy) setPicking(true); } : null);
+  const change = () => { if (!busy) setPicking(true); };
+  useEditAction(ctx, "setlist", canPick && setlist ? change : null);
   const choose = (look?: string, label?: ReactNode) => (
     <Dropdown className={look} label={label} disabled={busy} reveal opened={setlist ? picking : undefined} onClose={() => { setPicking(false); hit.current?.focus({ preventScroll: true }); }} value={setlist?.id || ""} onChange={(e) => { void pick(e.target.value); }}>
       {setlists.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -67,14 +67,15 @@ export function useEventSetlist({ data, saved, fail, done, hint }: EventCtx, tit
 
   const n = setlist.songs.length, stage = `/escenari-mode/${setlist.id}?concert=${c.id}`;
   const card = (
-    <section key="setlist" className="es-setlist" aria-label={title} style={{ "--hue": 290 } as CSSProperties}>
+    <section key="setlist" className="es-setlist" aria-label={title} data-edit={canPick ? "setlist" : undefined} style={{ "--hue": 290 } as CSSProperties}>
       <SetlistCard id={setlist.id} name={setlist.name} cover={setlist.cover} token={setlist.token}
         count={<small>{songCount(n)}</small>}
-        hit={(n > 0 || canPick) && <button ref={hit} type="button" className="gr-hit" data-help="esdeveniment-setlist" aria-expanded={n ? open : undefined} aria-haspopup={canPick ? "menu" : undefined}
-          aria-label={[setlist.name, n > 0 && (open ? "amaga les cançons" : "mostra les cançons"), canPick && "mantén premut per canviar de setlist"].filter(Boolean).join(": ").replace(/: (?=mantén)/, ", ")} title={canPick ? "Mantén premut per canviar de setlist" : undefined}
-          {...hold} onClick={() => { if (n) setOpen(!open); else hint(); }} onKeyDown={(e) => { if (e.key === "ArrowDown" && canPick) { e.preventDefault(); setPicking(true); } }} />}
+        hit={(n > 0 || canPick) && <button ref={hit} type="button" className="gr-hit" data-help="esdeveniment-setlist" data-through="" data-idle={n ? undefined : ""} aria-expanded={n ? open : undefined} aria-haspopup={canPick && !n ? "menu" : undefined}
+          aria-label={n ? `${setlist.name}: ${open ? "amaga les cançons" : "mostra les cançons"}` : setlist.name} title={canPick ? "Fes doble clic per canviar de setlist" : undefined}
+          onClick={() => { if (n) setOpen(!open); }} onKeyDown={(e) => { if (e.key === "ArrowDown" && canPick) { e.preventDefault(); setPicking(true); } }} />}
         onStage={saved ? undefined : () => router.push(markStage(stage, setlist.id))}
         below={open && n > 0 && <ol className="es-setsongs">{setlist.songs.map((s, i) => <li key={i}><i>{i + 1}</i><span>{s}</span></li>)}</ol>} />
+      {canPick && <button type="button" className="es-key" onClick={change}>Canvia de setlist</button>}
       {canPick && choose()}
     </section>
   );

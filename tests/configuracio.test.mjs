@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { actAs, freshDb, load } from "./support/app.mjs";
 
 const { leaveBandAction, leaveChoicesAction } = await load("app/(artist)/actions.ts");
-const { removeBandPersonAction, moveMemberToBackupsAction, saveDefaultRouteSheetSectionAction, setMemberPermAction } = await load("app/(app)/grup/actions.ts");
+const { deleteBandAction, removeBandPersonAction, moveMemberToBackupsAction, saveDefaultRouteSheetSectionAction, setMemberPermAction } = await load("app/(app)/grup/actions.ts");
 const { bandContentsAction, saveBandAboutAction, saveBandCurrencyAction, saveBandPctAction, saveBandRateAction } = await load("app/(app)/grup/settings-actions.ts");
 const { repeatConcertAction, saveConcertAction, setConcertHiddenAction } = await load("app/(app)/concerts/actions.ts");
 const { saveManagerRoleAction } = await load("app/(app)/manager-profile-actions.ts");
@@ -286,6 +286,21 @@ test("abans d'eliminar el grup es diu què es perdrà", async () => {
   assert.deepEqual(lossOf({ events: 2, invoices: 0, songs: 1, setlists: 0, riders: 3 }), ["2 esdeveniments", "1 cançó", "3 riders"]);
   actAs("ajudant");
   assert.equal(await bandContentsAction("ag"), null);
+});
+
+test("un admin del grup que no ho és de l'agència no pot eliminar el grup, encara que no tingui cap factura", async () => {
+  await setTeam("ag", [P("Ana Prova", { admin: true })]);
+  await link("ag", "ana", "Ana Prova");
+  await db.query("update profiles set assigned_band_ids='[\"ag\"]' where clerk_user_id='ajudant'");
+  for (const who of ["ana", "ajudant"]) { // un músic admin, i qui gestiona el grup sense manar a l'agència
+    actAs(who);
+    const res = await deleteBandAction("ag", "Alfa").catch(() => ({ ok: false }));
+    assert.equal(res.ok, false, who);
+    assert.ok(await band("ag"), who);
+  }
+  actAs("gestora");
+  assert.equal((await deleteBandAction("propi", "Beta")).ok, false); // d'una altra agència
+  assert.ok(await band("propi"));
 });
 
 test("el rol de qui gestiona canvia on surt per defecte, però no on ja té un altre càrrec", async () => {

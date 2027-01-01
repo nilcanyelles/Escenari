@@ -17,7 +17,7 @@ export type FormTab = (typeof CONCERT_TABS)[number][0];
 export const formTabs = (admin: boolean) => CONCERT_TABS.filter(([k]) => admin || k !== "facturacio");
 
 // Els apartats del formulari i on es veu cadascun a la pantalla de l'esdeveniment. Serveix per
-// anar-hi (mantenint premut un bloc s'obre «…/editar#ruta/horaris»: el Full de ruta amb només
+// anar-hi (tocant dos cops un bloc s'obre «…/editar#ruta/horaris»: el Full de ruta amb només
 // «Horaris» desplegat) i per tornar-ne (s'arriba al bloc del que s'acaba d'editar). «title»
 // és el nom de l'apartat, tal com surt al formulari (components/FoldTitle.tsx). A totes dues
 // pantalles, les peces porten data-part amb aquesta clau; si en serveix més d'una, separades amb espais.

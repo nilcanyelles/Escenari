@@ -26,15 +26,15 @@ function daysLeft(date: string, today: string): string {
   return n < 0 ? "" : n === 0 ? "És avui" : n === 1 ? "És demà" : `Falten ${n} dies`;
 }
 
-// «hold»: mantenir-la premuda edita les dades; «keyEdit», el mateix per a qui va amb teclat o lector.
+// «zone»: tocar-la dos cops n'edita les dades; «keyEdit», el mateix per a qui va amb teclat o lector.
 // «pickDay»: si encara no se n'ha triat el dia, on es tria. «state» i «shown»: l'estat i si és publicat, per a qui els pot canviar.
-export function EventTop({ e, today, back, tools, hold, keyEdit, pickDay, state, shown, children }: { e: TopEvent; today: string; back: ReactNode; tools?: ReactNode; hold?: object; keyEdit?: ReactNode; pickDay?: ReactNode; state?: ReactNode; shown?: ReactNode; children?: ReactNode }) {
+export function EventTop({ e, today, back, tools, zone, keyEdit, pickDay, state, shown, children }: { e: TopEvent; today: string; back: ReactNode; tools?: ReactNode; zone?: object; keyEdit?: ReactNode; pickDay?: ReactNode; state?: ReactNode; shown?: ReactNode; children?: ReactNode }) {
   const { town, title } = eventHead(e), kind = KINDS[e.kind || "bolo"] || KINDS.altre, status = statusColors(e.status);
   const noDay = e.dayPending ?? dayPending(e), left = e.status === "cancel·lat" || noDay ? "" : daysLeft(e.date, today);
   return (
-    <header className="es-top" {...hold}>
+    <header className="es-top" {...zone}>
       <div className="es-top-row">{back}<span className="grow">{e.bandName}</span>{keyEdit}{tools}</div>
-      <div className="es-who" data-help={hold && "esdeveniment-edita"}>
+      <div className="es-who" data-help={zone && "esdeveniment-edita"}>
         <div>
           <h1>{town}</h1>
           {title && <p className="es-name">{title}</p>}
@@ -47,7 +47,7 @@ export function EventTop({ e, today, back, tools, hold, keyEdit, pickDay, state,
           </div>
         </div>
       </div>
-      {children && <div className="es-top-side" data-nohold="">{children}</div>}
+      {children && <div className="es-top-side" data-noedit="">{children}</div>}
     </header>
   );
 }

@@ -1159,7 +1159,7 @@ export default function ConcertDetailView({
   }
   const callupName = compactNames([...members, ...crew].map((p) => p.name));
   // Una sola llista, amb músics i crew en dues pestanyes: la mateixa que a la pantalla de l'esdeveniment.
-  const callupList = callupPeople({ members, crew, slots: activeSlots, assignments: formationAssignments, attendance, roles: personRoles, isOut, substitutes, confirmed: substituteConfirmed,
+  const callupList = callupPeople({ members, crew, slots: activeSlots, assignments: formationAssignments, excluded: convocatoriaExcluded, attendance, roles: personRoles, isOut, substitutes, confirmed: substituteConfirmed,
     requests: Object.values(requestByMember), unavail: unavailByMember, photos: photosByName,
     account: (name) => (linkedByName[name] ? `Usuari d'Escenari${linkedByName[name].email ? `: ${linkedByName[name].email}` : ""} — pot confirmar des de la seva app` : undefined) });
   const shownSide = callupSide(callupList, side);

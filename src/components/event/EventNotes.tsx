@@ -51,11 +51,8 @@ export default function EventNotes({ ctx, text: first, what, onDone }: { ctx: Ev
   }, [text]);
   useEffect(() => {
     const el = field.current!, page = box.current!.closest<HTMLElement>(".route-modal-overlay"), vv = window.visualViewport;
-    const start = () => { el.focus({ preventScroll: true }); };
-    start();
+    el.focus({ preventScroll: true });
     el.setSelectionRange(el.value.length, el.value.length);
-    // S'hi pot haver arribat mantenint premut: a l'iPhone, el teclat només s'obre en aixecar el dit.
-    window.addEventListener("touchend", start, { once: true });
     const fit = () => {
       const bottom = vv ? vv.offsetTop + vv.height : window.innerHeight, top = vv?.offsetTop || 0;
       if (page) page.style.paddingBottom = Math.max(0, window.innerHeight - bottom) + "px";
@@ -67,11 +64,11 @@ export default function EventNotes({ ctx, text: first, what, onDone }: { ctx: Ev
     vv?.addEventListener("resize", fit);
     el.addEventListener("input", fit);
     el.addEventListener("focus", fit);
-    return () => { window.removeEventListener("touchend", start); vv?.removeEventListener("resize", fit); el.removeEventListener("input", fit); el.removeEventListener("focus", fit); if (page) page.style.paddingBottom = ""; };
+    return () => { vv?.removeEventListener("resize", fit); el.removeEventListener("input", fit); el.removeEventListener("focus", fit); if (page) page.style.paddingBottom = ""; };
   }, []);
 
   return (
-    <div ref={box} className="es-notes" data-nohold="" data-nohint="">
+    <div ref={box} className="es-notes" data-noedit="" data-nohint="">
       <textarea ref={field} className="es-input" rows={2} value={text} aria-label={what} placeholder="Qualsevol altra cosa a tenir en compte" onChange={(e) => setText(e.target.value)} data-help="esdeveniment-detalls-text"
         onKeyDown={(e) => {
           if (e.key === "Escape" && !e.nativeEvent.isComposing) { e.preventDefault(); e.stopPropagation(); if (changed) ctx.after(drop); else drop(); }

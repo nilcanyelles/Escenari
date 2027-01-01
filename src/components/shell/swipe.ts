@@ -23,7 +23,6 @@ type Host = {
   box: HTMLElement;           // el que es llisca: fins aquí es mira si el que hi ha sota el dit ja es mou sol
   mine?(e: Event): boolean;   // si el gest ha començat a lloc
   ready(): boolean;           // si aquí es pot començar a lliscar
-  busy?(): boolean;           // el dit ja fa una altra cosa
   width(): number;
   begin(): Pager | null;
   pager(): Pager | null;
@@ -49,7 +48,6 @@ export function listenSwipes(on: HTMLElement, o: Host): () => void {
     if (!at) return;
     const t = e.touches[0], dx = t.clientX - x0, dy = t.clientY - y0;
     if (at === "wait") {
-      if (o.busy?.()) { at = ""; return; }
       if (Math.abs(dx) < 9 && Math.abs(dy) < 9) return;
       // Si algú altre ja se n'ocupa (arrossegar una persona a la seva plaça), no.
       const p = Math.abs(dx) < Math.abs(dy) * 1.5 || !e.cancelable || e.defaultPrevented ? null : o.begin();

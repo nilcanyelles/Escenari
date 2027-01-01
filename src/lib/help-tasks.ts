@@ -16,7 +16,7 @@ const HOME = "/resum";
 const MENU = { text: "Prem la teva foto o les teves inicials, a dalt a la dreta.", help: "perfil-menu" };
 const OPEN_GIG = { text: "Obre el bolo: prem-ne la fila a la llista." };
 // El formulari del bolo, des de la seva pantalla.
-const EDIT_GIG = [OPEN_GIG, { text: "Mantén premuda la capçalera, a dalt de tot: s'obre el formulari.", help: "esdeveniment-edita" }];
+const EDIT_GIG = [OPEN_GIG, { text: "Toca dos cops la capçalera, a dalt de tot: s'obre el formulari.", help: "esdeveniment-edita" }];
 const SAVE_GIG = [
   { text: "Prem «Desa», a dalt a la dreta. Pots continuar editant.", help: "bolo-desa" },
   { text: "Per sortir, prem la fletxa de tornar, a dalt a l'esquerra. Si queda res per desar, t'ho pregunta.", help: "bolo-tornar" },
@@ -494,7 +494,7 @@ const MATERIAL: HelpTask[] = [
       { text: "A «Setlists», prem el «+» («Nova setlist»).", help: "grup-setlist-nova" },
       { text: "Posa-li nom i afegeix-hi cançons del repertori: al mòbil, amb «Afegeix cançons». Es desa sola." },
       { text: "Arrossega les tres ratlles per canviar l'ordre; toca una cançó per posar-hi un comentari, i el menys la treu." },
-      { text: "Dins d'un esdeveniment, toca la setlist per veure'n les cançons i mantén-la premuda per canviar-la.", help: "esdeveniment-setlist" },
+      { text: "Dins d'un esdeveniment, toca la setlist per veure'n les cançons, i toca-la dos cops per canviar-la.", help: "esdeveniment-setlist" },
     ],
   },
   {
@@ -536,7 +536,7 @@ const CONCERTS: HelpTask[] = [
     section: "concerts",
     who: "manager",
     route: "/concerts",
-    summary: "Un bolo és una actuació del grup amb data, lloc i caixet. Primer s'hi posa el més bàsic; la resta, quan vulguis, a la seva pantalla: prem qualsevol «Afegeix…» o mantén premut el que vulguis canviar.",
+    summary: "Un bolo és una actuació del grup amb data, lloc i caixet. Primer s'hi posa el més bàsic; la resta, quan vulguis, a la seva pantalla: prem qualsevol «Afegeix…» o toca dos cops el que vulguis canviar.",
     steps: [
       { text: "Prem «+ Nou» («Nou esdeveniment»).", help: "esdeveniment-nou" },
       { text: "Si mires tots els grups, tria de quin és.", help: "esdeveniment-grup" },
@@ -660,11 +660,11 @@ const CONCERTS: HelpTask[] = [
     section: "concerts",
     who: "manager",
     route: "/concerts",
-    summary: "Mantenint premuda la formació en canvies les places sense sortir del bolo. En desar, tries si es canvia la formació sencera (a tots els bolos que la fan servir) o només per a aquest bolo. Per fer-ne una de nova, obre el desplegable de la formació i prem «Nova formació».",
+    summary: "Tocant dos cops la formació en canvies les places sense sortir del bolo. En desar, tries si es canvia la formació sencera (a tots els bolos que la fan servir) o només per a aquest bolo. Per fer-ne una de nova, obre el desplegable de la formació i prem «Nova formació».",
     steps: [
       OPEN_GIG,
       { text: "Prem la pestanya «Convocatòria», la de la gent.", help: "esdeveniment-convocatoria" },
-      { text: "Mantén premuda la formació, fora de les persones.", help: "bolo-formacio-edita" },
+      { text: "Toca dos cops la formació, fora de les persones.", help: "bolo-formacio-edita" },
       { text: "Afegeix, mou o treu instruments i prem «Desa».", help: "formacio-desa" },
       { text: "Tria «Canvia la formació sencera» o «Només per a aquest bolo».", help: "desar-si" },
     ],
@@ -754,7 +754,7 @@ const RUTES: HelpTask[] = [
     section: "rutes",
     who: "manager",
     route: "/concerts",
-    summary: "El full de ruta té tot el que cal saber el dia del bolo: lloc, horaris, hospitalitat, detalls tècnics i contactes. En sortir, et pregunta si vols desar els canvis. Per canviar una sola cosa, mantén premut el seu apartat a la pantalla del bolo: s'obre només aquell.",
+    summary: "El full de ruta té tot el que cal saber el dia del bolo: lloc, horaris, hospitalitat, detalls tècnics i contactes. En sortir, et pregunta si vols desar els canvis. Per canviar una sola cosa, toca dos cops el seu apartat a la pantalla del bolo: s'obre només aquell.",
     steps: [
       ...EDIT_GIG,
       { text: "Prem la pestanya «Full de ruta».", help: "bolo-tab-ruta" },
@@ -806,7 +806,7 @@ const RUTES: HelpTask[] = [
       OPEN_GIG,
       { text: "Prem la pestanya «Ubicacions», la del mapa.", help: "esdeveniment-ubicacions" },
       { text: "Prem «Programa el viatge».", help: "viatge-programa" },
-      { text: "Tria el vehicle, l'hora de sortida i qui hi va, i prem «Desa», a dalt a la dreta: queda en esborrany fins que premis «Publica». Per canviar-lo després, mantén premut el viatge." },
+      { text: "Tria el vehicle, l'hora de sortida i qui hi va, i prem «Desa», a dalt a la dreta: queda en esborrany fins que premis «Publica». Per canviar-lo després, toca'l dos cops." },
     ],
   },
   {
@@ -1024,7 +1024,7 @@ const MUSIC: HelpTask[] = [
     steps: [
       { text: "A la llista, a «Assistència», prem ✓ (disponible) o ✕ (no disponible).", help: "assistencia-llista" },
       { text: "O obre el bolo i prem «Disponible» o «No disponible».", help: "assistencia-botons" },
-      { text: "Si no pots, prem «Suplent» per buscar-ne un a Escenari." },
+      { text: "Si no pots, obre'l i, a la teva resposta, prem «Suplent» per buscar-ne un a Escenari." },
       { text: "A l'Inici del grup, «per confirmar» et diu quants te'n falten i et porta al primer." },
     ],
   },

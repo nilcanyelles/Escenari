@@ -91,8 +91,8 @@ import ImportConcertsModal from "@/components/ImportConcertsModal";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { rsIsComplete } from "@/lib/route-sheet";
 import { deleteConcertAction, setConcertStatusAction, setConcertPaidAction } from "@/app/(app)/concerts/actions";
-import { isCalledTo } from "@/lib/event-screen";
-import { publishBackupSearchAction, setMyAttendanceAction } from "@/app/(artist)/actions";
+import { isCalledTo, waitingFor } from "@/lib/event-screen";
+import { setMyAttendanceAction } from "@/app/(artist)/actions";
 import EventsSwitch from "@/components/EventsSwitch";
 import ConcertModal from "@/components/ConcertModal";
 import RouteSheetModal from "@/components/RouteSheetModal";
@@ -123,6 +123,7 @@ function PaidCheckIcon() {
   );
 }
 
+const LIT_MS = 2600; // el que dura encesa una fila (.at-day a style.css)
 const STATUS_CYCLE = ["cancel·lat", "pendent", "reservat", "confirmat"];
 // Els assajos no tenen reserva ni pendent — només es confirmen o es
 // cancel·len.
@@ -318,7 +319,9 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
   };
 
   // «?dia=» (el calendari petit de l'Inici): la llista, posada en aquella data.
+  // Des del calendari s'encenen tots els d'aquell dia; des de «per confirmar», només els que encara esperen la resposta.
   const asked = useSearchParams(), [day] = useState(asked.get("dia")), [wantsCalendar] = useState(asked.get("vista") === "calendari");
+  const [calls] = useState(() => new Set(!day ? [] : concerts.filter((c) => (wantsCalendar ? c.date === day : waitingFor([c], bands.find((b) => b.id === c.bandId) || null, myNames?.[c.bandId] || "", formations).length > 0)).map((c) => c.id)));
   // «?vista=calendari»: quan el Calendari es pugui obrir, s'ha d'ensenyar aquí. De moment, la llista i un avís, un sol cop.
   useEffect(() => {
     if (!wantsCalendar) return;
@@ -331,10 +334,13 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
     }, 300);
     return () => window.clearTimeout(t);
   }, [wantsCalendar]);
-  const dayRef = useRef(false), flash = useRef(0); // fins quan es ressalta: les files es poden tornar a muntar mentrestant
+  // Quan s'ha encès cada una: les files es poden tornar a muntar mentrestant, i han de seguir on eren.
+  const dayRef = useRef(false), lit = useRef(new Map<string, number>()), isLit = (id: string) => Date.now() - (lit.current.get(id) ?? -Infinity) < LIT_MS;
+  const keepLit = (id: string, el: HTMLElement | null) => { if (el && isLit(id) && !el.style.getPropertyValue("--lit")) el.style.setProperty("--lit", `${lit.current.get(id)! - Date.now()}ms`); };
   useEffect(() => {
     if (!day || dayRef.current) return;
-    const at = (l: Concert[]) => l.findIndex((c) => c.date === day), up = at(upcomingList), past = at(pastList), c = upcomingList[up] || pastList[past];
+    const first = (l: Concert[]) => { const i = l.findIndex((c) => c.date === day && calls.has(c.id)); return i < 0 ? l.findIndex((c) => c.date === day) : i; };
+    const up = first(upcomingList), past = first(pastList), c = upcomingList[up] || pastList[past];
     if (!c) return;
     // Si és més avall del que s'ensenya d'entrada, primer s'allarga la llista.
     if (up >= upcomingVisible) return setUpcomingVisible(up + PAGE_SIZE);
@@ -342,11 +348,24 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
     const el = rowRefs.current[c.id];
     if (!el) return;
     dayRef.current = true;
-    flash.current = Date.now() + 2600;
     el.scrollIntoView({ block: "center" });
-    [...upcomingList, ...pastList].filter((x) => x.date === day).forEach((x) => rowRefs.current[x.id]?.classList.add("at-day"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [day, upcomingVisible, pastVisible]);
+  // Cada una s'encén un sol cop, quan es veu: les de més avall, en arribar-hi.
+  useEffect(() => {
+    const left = [...calls].filter((id) => !lit.current.has(id));
+    if (!left.length) return;
+    const seen = new IntersectionObserver((all) => all.forEach(({ target, isIntersecting }) => {
+      const id = left.find((x) => rowRefs.current[x] === target);
+      if (!isIntersecting || !id || !dayRef.current || lit.current.has(id)) return;
+      seen.unobserve(target);
+      lit.current.set(id, Date.now());
+      (target as HTMLElement).style.setProperty("--lit", "0ms");
+      target.classList.add("at-day");
+    }), { threshold: 0.6 });
+    left.forEach((id) => { const el = rowRefs.current[id]; if (el) seen.observe(el); });
+    return () => seen.disconnect();
+  });
 
   function ConcertRow({ c }: { c: Concert }) {
     // Estat local de la fila (no al component pare): clicar assistència,
@@ -358,26 +377,18 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
     const [statusOverride, setStatusOverride] = useState<string | undefined>(undefined);
     const [attOverride, setAttOverride] = useState<"yes" | "no" | null | undefined>(undefined);
     const [attEditingLocal, setAttEditingLocal] = useState(false);
-    const [seeking, setSeeking] = useState(!!c.noSubstitute?.[myNames?.[c.bandId] || ""]), [seekBusy, setSeekBusy] = useState(false);
     // La resposta es veu a l'acte; si no s'ha pogut desar, torna a com era i ho diu.
     async function answer(next: "yes" | "no") {
       const before = attOverride;
       setAttOverride(next);
       setAttEditingLocal(false);
-      setAttHovering(next === "yes"); // si no pot, el que toca és «Suplent»: que no el tapi
-      if (next === "yes") setSeeking(false);
+      setAttHovering(true);
       try { await setMyAttendanceAction(c.id, next); } catch {
         setAttOverride(before);
         setAttHovering(false);
         emitAttTooltip(null);
         showFail("No s'ha pogut desar la resposta. Torna-ho a provar.");
       }
-    }
-    async function seekSub() {
-      setSeekBusy(true);
-      const done = await publishBackupSearchAction(c.id).catch(() => null);
-      setSeekBusy(false);
-      if (done?.ok) setSeeking(true); else showFail("No s'ha pogut publicar la cerca. Torna-ho a provar.");
     }
     const [paidOverride, setPaidOverride] = useState<boolean | undefined>(undefined);
     const statusSaveTimerRef = useRef<number | undefined>(undefined);
@@ -478,8 +489,8 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
     }, [attHovering, attOverride]);
     return (
       <div
-        ref={(el) => { rowRefs.current[c.id] = el; }}
-        className={"t-row " + (c.date === day && Date.now() < flash.current ? "at-day " : "") + colsClass + " clickable " + (displayStatus === "cancel·lat" ? "ck-off" : "ck-" + kind) + (isSelected ? " selected" : "") + (notConvoked ? " t-row-not-convoked" : "") + (kind === "assaig" ? (c.festaEntitat ? " by-title" : c.venue ? " by-venue" : "") : "")}
+        ref={(el) => { rowRefs.current[c.id] = el; keepLit(c.id, el); }}
+        className={"t-row " + (isLit(c.id) ? "at-day " : "") + colsClass + " clickable " + (displayStatus === "cancel·lat" ? "ck-off" : "ck-" + kind) + (isSelected ? " selected" : "") + (notConvoked ? " t-row-not-convoked" : "") + (kind === "assaig" ? (c.festaEntitat ? " by-title" : c.venue ? " by-venue" : "") : "")}
         onClick={() => openEvent(router, `${baseOf(can.area)}/concerts/${c.id}`, c)}
         onClickCapture={guardScroll}
       >
@@ -537,10 +548,6 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
               <div className="cc-att-count">{attYes}/{attTotal}</div>
             </div>
           ) : <span className="t-dim">—</span>}
-          {/* Acabat de dir que no pot: des d'aquí mateix busca suplent, com dins de l'esdeveniment. */}
-          {attOverride === "no" && !showButtons && iAmConvoked && !attSubs[myName!] && (seeking
-            ? <span className="cc-sub on"><Icon name="search" size={13} />Buscant</span>
-            : <button type="button" className="cc-sub" title="Busca un suplent a Escenari" disabled={seekBusy} onClick={seekSub}><Icon name="search" size={13} />Suplent</button>)}
         </div>
         <div className="cc-c-status" onClick={(e) => e.stopPropagation()}>
           {can.events ? (

@@ -13,7 +13,7 @@ import EventPlaces from "@/components/event/EventPlaces";
 import NowCard, { useNow } from "@/components/event/NowCard";
 import { EventTabs, EventTop } from "@/components/event/EventTop";
 import { ShownPill, StatusPill } from "@/components/event/EventState";
-import { useHoldEdit } from "@/components/event/useHoldEdit";
+import { useDoubleTapEdit } from "@/components/event/useDoubleTapEdit";
 import { usePanes } from "@/components/event/usePanes";
 import { setPersonCallupAction } from "@/app/(app)/concerts/actions";
 import { publishBackupSearchAction, setMyAttendanceAction } from "@/app/(artist)/actions";
@@ -27,7 +27,7 @@ import { dayPending } from "@/lib/route-sheet";
 import { liveOfEvent, type LiveGig } from "@/lib/now-playing";
 
 // La pantalla per consultar un esdeveniment: la mateixa per a tothom, amb el
-// que cadascú pot veure i fer (event-data.ts). Mantenint premut un bloc s'edita: el
+// que cadascú pot veure i fer (event-data.ts). Tocant dos cops un bloc s'edita: el
 // formulari de sempre, a /editar, s'obre per aquell apartat, i en sortir-ne es torna
 // on es veu l'última cosa que s'hi ha tocat (lib/event-return.ts).
 
@@ -41,28 +41,29 @@ export type EventCtx = {
   saved: boolean; // la còpia desada en aquest aparell: només per mirar
   fail: (text: string) => void; done: (text: string, undo?: () => void) => void; // avisos que marxen sols; amb «undo», es pot desfer
   edit: (at: FormPart) => { href: string; onClick: MouseEventHandler }; // l'enllaç al formulari, amb només aquell apartat desplegat
-  hint: () => void; // «Mantén premut per editar»
-  // El que en mantenir premut no obre el formulari (un viatge, la formació, els detalls): qui ho fa.
-  holds: Map<string, (id: string) => void>;
+  hint: (mouse?: boolean) => void; // «Toca dos cops per editar»
+  // El que amb dos tocs no obre el formulari (un viatge, la formació, els detalls): qui ho fa.
+  editors: Map<string, (id: string) => void>;
   holdDraft: (d: Draft | null) => void; after: (go: () => void) => void; // hi ha un text a mig escriure: abans de marxar, es pregunta
   landing: FormPart | ""; // on s'ha arribat en tornar del formulari
   away: boolean; // la pestanya només es veu de passada, mentre es llisca (usePanes): encara no demana res
 };
 const PANES: Record<EventTab, ComponentType<{ ctx: EventCtx }>> = { ubicacions: EventPlaces, informacio: EventInfo, convocatoria: EventCallup, balanc: EventMoney };
+const HOW = { touch: "Toca dos cops per editar", mouse: "Fes doble clic per editar" };
 type Draft = { save: () => Promise<boolean>; drop: () => void };
 
-/** El que porta un bloc que es pot editar mantenint-lo premut: quin apartat del formulari
+/** El que porta un bloc que es pot editar tocant-lo dos cops: quin apartat del formulari
  *  és («parts»; el primer, el que s'obre) i, si s'edita d'una altra manera, com («how»). */
-export function holdable({ data, saved }: Pick<EventCtx, "data" | "saved">, parts: FormPart | FormPart[], how?: string) {
+export function editable({ data, saved }: Pick<EventCtx, "data" | "saved">, parts: FormPart | FormPart[], how?: string) {
   const all = Array.isArray(parts) ? parts : [parts], may = !saved && canEditPart(data.can, all[0]);
-  return { "data-part": all.join(" "), "data-hold": may ? how || all[0] : undefined };
+  return { "data-part": all.join(" "), "data-edit": may ? how || all[0] : undefined };
 }
-/** Qui respon a mantenir premut un bloc amb data-hold="key" o "key:id". */
-export function useHoldAction({ holds }: Pick<EventCtx, "holds">, key: string, run: ((id: string) => void) | null) {
+/** Qui respon a dos tocs en un bloc amb data-edit="key" o "key:id". */
+export function useEditAction({ editors }: Pick<EventCtx, "editors">, key: string, run: ((id: string) => void) | null) {
   useEffect(() => {
     if (!run) return;
-    holds.set(key, run);
-    return () => { if (holds.get(key) === run) holds.delete(key); };
+    editors.set(key, run);
+    return () => { if (editors.get(key) === run) editors.delete(key); };
   });
 }
 
@@ -178,7 +179,7 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
     return () => window.clearTimeout(t);
   }, [note]);
   // Si ja n'hi ha un de posat, no es repeteix ni el tapa.
-  const hint = useCallback(() => setNote((n) => n || { text: "Mantén premut per editar", bad: false, icon: "hand" }), []);
+  const hint = useCallback((mouse?: boolean) => setNote((n) => n || { text: HOW[mouse ? "mouse" : "touch"], bad: false, icon: "hand" }), []);
   const answer = async (name: string, value: Answer) => {
     if (busy) return;
     const before = attendance, next = { ...attendance };
@@ -210,16 +211,16 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
       leave(); show(e);
     } };
   };
-  const [holds] = useState(() => new Map<string, (id: string) => void>());
-  useHoldEdit(root, (what) => {
-    const [key, id = ""] = what.split(":"), own = holds.get(key);
+  const [editors] = useState(() => new Map<string, (id: string) => void>());
+  useDoubleTapEdit(root, (what) => {
+    const [key, id = ""] = what.split(":"), own = editors.get(key);
     if (own) after(() => own(id)); else if (isFormPart(what)) open(what);
   }, hint);
-  const ctx: EventCtx = { data, places, moments, live, now, attendance, answer, busy, called, saved: !!saved, fail, done, edit, hint, holds, holdDraft, after, landing: landing?.to.part || "", away: panes.moving };
-  const mayEdit = can.form && !saved, header = holdable(ctx, "info/dades");
+  const ctx: EventCtx = { data, places, moments, live, now, attendance, answer, busy, called, saved: !!saved, fail, done, edit, hint, editors, holdDraft, after, landing: landing?.to.part || "", away: panes.moving };
+  const mayEdit = can.form && !saved, header = editable(ctx, "info/dades");
   // S'acaba de crear: es diu un sol cop com s'edita.
   useEffect(() => {
-    if (mayEdit && takeNewEvent(c.id)) setNote({ text: "Mantén premut per editar", bad: false, icon: "hand" });
+    if (mayEdit && takeNewEvent(c.id)) setNote({ text: HOW[window.matchMedia("(hover: hover) and (pointer: fine)").matches ? "mouse" : "touch"], bad: false, icon: "hand" });
   }, [mayEdit, c.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const goBack = () => after(() => (saved ? saved.back() : router.back()));
@@ -233,9 +234,9 @@ export default function EventScreen({ data, modal = false, clock, saved }: { dat
     <div ref={root} className={"es" + (stuck ? " stuck" : "")}>
       {saved && <Offline at={saved.at} />}
       <div className="es-mini" aria-hidden={!stuck}>
-        <div data-hold={header["data-hold"]}>{back}<div className="es-mini-t"><b>{head.town}</b><span>{soon ? `${soon.phase.name}. ${comingLine(soon)}` : head.title || (dayPending(c) ? "Dia per decidir" : formatDateFull(c.date))}</span></div>{share(false)}</div>
+        <div data-edit={header["data-edit"]}>{back}<div className="es-mini-t"><b>{head.town}</b><span>{soon ? `${soon.phase.name}. ${comingLine(soon)}` : head.title || (dayPending(c) ? "Dia per decidir" : formatDateFull(c.date))}</span></div>{share(false)}</div>
       </div>
-      <EventTop e={c} today={data.today} back={back} hold={header} tools={share((c.kind || "bolo") === "bolo")}
+      <EventTop e={c} today={data.today} back={back} zone={header} tools={share((c.kind || "bolo") === "bolo")}
         pickDay={mayEdit && <Link {...edit("info/dades")} className="es-btn lilac sm es-day"><Icon name="calendar" size={17} />Tria el dia</Link>}
         state={mayEdit && <StatusPill ctx={ctx} />} shown={mayEdit && <ShownPill ctx={ctx} />}
         keyEdit={mayEdit && <Link {...edit("info/dades")} className="es-key">Edita l&apos;esdeveniment</Link>}>

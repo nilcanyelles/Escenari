@@ -67,6 +67,9 @@ export default function Sheet({ title, sub, step, tall, alone, action, onClose, 
   const scrim = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
+  // Qui toca dos cops de pressa el que l'obre no hi prem res ni el tanca.
+  const since = useRef(0);
+  useEffect(() => { since.current = performance.now(); }, []);
   useEffect(() => {
     if (!alone) return;
     // Amb un panell obert des d'un altre, Esc tanca només el de sobre.
@@ -79,7 +82,7 @@ export default function Sheet({ title, sub, step, tall, alone, action, onClose, 
     return () => window.removeEventListener("keydown", onKey, true);
   }, [alone]);
   const panel = (
-    <div ref={scrim} className={"te-scrim" + (alone ? " alone" : "")} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div ref={scrim} className={"te-scrim" + (alone ? " alone" : "")} onClickCapture={(e) => { if (e.detail && performance.now() - since.current < 350) { e.preventDefault(); e.stopPropagation(); } }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={drag} className={"te-sheet" + (tall ? " tall" : "")} role="dialog" aria-modal="true" aria-label={title}>
         <div className="te-grab" aria-hidden="true" />
         {step}

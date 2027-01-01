@@ -118,7 +118,7 @@ export function usePanes(o: Options) {
   useEffect(() => {
     const el = wrap.current!, off = listenSwipes(el, {
       box: el, width: () => move.page().clientWidth, begin: move.begin, pager: () => live.pager,
-      ready: () => now.current.tabs.length > 1, busy: () => !!el.closest("[data-held]"),
+      ready: () => now.current.tabs.length > 1,
     });
     // Tan bon punt es posa el dit, les del costat es van preparant, sense aturar res; si no era per
     // lliscar, es treuen. També a mig moviment, per si se'n passen dues de seguides.
