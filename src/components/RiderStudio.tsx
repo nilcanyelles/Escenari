@@ -13,6 +13,7 @@ import SpecularButton from "@/components/SpecularButton";
 import ContactAutocomplete from "@/components/ContactAutocomplete";
 import DeleteButton from "@/components/DeleteButton";
 import NumberField from "@/components/NumberField";
+import { paths } from "@/lib/paths";
 
 let idCounter = 0;
 function nextId(): string {
@@ -832,8 +833,8 @@ export default function RiderStudio({
                   // Mateixa vista que "Obre" des de la pestanya Documents:
                   // el document públic del rider (/m/[token]), des d'on es
                   // descarrega en PDF A4 de diverses pàgines.
-                  if (tok) window.open(`/m/${tok}`, "_blank");
-                  router.replace(`/rider/${id}`);
+                  if (tok) window.open(paths.links.pdf(tok), "_blank");
+                  router.replace(paths.rider(id));
                 }}
               >
                 Previsualitza
@@ -855,7 +856,7 @@ export default function RiderStudio({
               <span className="t-dim" style={{ fontSize: 12 }}>{saving ? "Desant…" : "Desat ✓"}</span>
               {publicToken && (
                 <SpecularButton size="md" radius={12} tint="#8b7bff" tintOpacity={0.16} baseColor="#6a5fd0" lineColor="#cfc5ff"
-                  onClick={() => window.open(`/m/${publicToken}`, "_blank")}>
+                  onClick={() => window.open(paths.links.pdf(publicToken), "_blank")}>
                   Previsualitza
                 </SpecularButton>
               )}

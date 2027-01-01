@@ -32,7 +32,7 @@ export const EVENT_STATUSES = ["pendent", "reservat", "confirmat", "cancel·lat"
 // (event-data.ts): res del que no pugui veure no arriba al navegador.
 export type EventData = {
   concert: Concert; band: Band | null;
-  base: "" | "/artista"; navApp: string; today: string;
+  navApp: string; today: string;
   me: string; // el seu nom al grup; buit si no en forma part
   who: string; // el seu compte: el que hi ha desat en un aparell només és per a qui ho va obrir
   can: { form: boolean; admin: boolean; events: boolean; finances: boolean; setlists: boolean; riders: boolean; members: boolean; contacts: boolean };

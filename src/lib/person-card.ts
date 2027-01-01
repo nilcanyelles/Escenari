@@ -5,6 +5,7 @@ import { profileFor, type PersonProfileData } from "./person-profile";
 import { splitInstruments } from "./tags";
 import { normalize } from "./text";
 import type { BackupPerson } from "./types";
+import { paths } from "./paths";
 
 // La fitxa d'una persona, la mateixa des de tot arreu. Només porta el que pot veure qui
 // la mira: el que no li toca no surt del servidor (vegeu profileFor).
@@ -91,7 +92,7 @@ export async function personCard(token: string, me: Viewer | null, fromBand?: st
       const b = rows.find((r) => r.id === g.id);
       const runs = me.role === "manager" && !!me.workspaceId && me.workspaceId === b?.workspace_id && (me.viewAllGroups !== false || !!me.assignedBandIds?.includes(g.id));
       g.runsCrew = runs && g.crew.length > 0;
-      g.open = runs ? "/grup" : b?.inside ? "/artista/grup" : null;
+      g.open = runs || b?.inside ? paths.home() : null;
     });
   }
 

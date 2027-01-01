@@ -61,7 +61,7 @@ import ContractPanel from "@/components/ContractPanel";
 import PlanLock from "@/components/PlanLock";
 import type { BillingInfo } from "@/lib/plans";
 import InlineDatePicker from "@/components/InlineDatePicker";
-import { EVENT_STATUSES, eventName } from "@/lib/event-screen";
+import { EVENT_STATUSES, eventName, eventTitle } from "@/lib/event-screen";
 import VenueField from "@/components/VenueField";
 import { resolvePlaceToVenueFields, type VenuePick } from "@/components/VenueSearchField";
 import { KIND_META } from "@/components/CalendariView";
@@ -78,6 +78,8 @@ import FeeField from "@/components/FeeField";
 import { compactNames } from "@/lib/names";
 import { PersonSheet, type PersonInstrument } from "@/components/CallupRow";
 import SubstituteBox from "@/components/SubstituteBox";
+import { paths } from "@/lib/paths";
+import { windowTitle } from "@/lib/titles";
 
 const EVENT_KINDS = ["bolo", "assaig", "reunio", "premsa", "altre"] as const;
 
@@ -197,7 +199,7 @@ const CALLUP_KEYS = ["att", "subs", "noSubs", "excl", "subConfirmed", "fId", "fA
 
 export default function ConcertDetailView({
   concert, band, bands, companyInfo, clientDetails, contacts = [], linkedMembers, unavailByMember = {}, shareLinks, backupRequests, riders, formations: savedFormations = NO_FORMATIONS, riderApprovals, clashes, clientHistory, concertExpenses: expenseList, emailReady, photosByName = {}, today, managerName,
-  billing, activeLinks, canUpgrade = true, base = "", perms = ALL_PERMS,
+  billing, activeLinks, canUpgrade = true, perms = ALL_PERMS,
 }: {
   concert: Concert;
   band: Band | null;
@@ -225,15 +227,13 @@ export default function ConcertDetailView({
   billing?: BillingInfo;
   activeLinks?: { count: number; cap: number | null; reached: boolean };
   canUpgrade?: boolean;
-  // "" (gestor) o "/artista" (músic admin del grup) — rutes de tornada i
-  // enllaços a "dia de bolo".
-  base?: string;
   // El que hi pot fer. Qui edita esdeveniments sense ser admin del grup no hi té
   // els diners, el contracte, l'enllaç del promotor ni el de la convocatòria: ni
-  // hi surten ni n'arriben les dades (vegeu ArtistConcertDetailContent).
+  // hi surten ni n'arriben les dades (vegeu event/MemberEventForm).
   perms?: MemberPerms;
 }) {
   const router = useRouter(), { admin } = perms, tabs = formTabs(admin);
+  useEffect(() => { document.title = windowTitle(eventTitle(concert).title); }, [concert]); // com a la pantalla de l'esdeveniment
   const [cf, setCf] = useState({
     date: concert.date, time: concert.time, exactTime: concert.exactTime || "", venue: concert.venue, city: concert.city,
     address: concert.address || "",
@@ -314,7 +314,7 @@ export default function ConcertDetailView({
   const rootRef = useRef<HTMLDivElement>(null);
   useIsomorphicLayoutEffect(() => {
     // Els trajectes ja no són al formulari: s'editen a Ubicacions, a la pantalla de l'esdeveniment.
-    if (window.location.hash === "#viatges") { router.replace(`${base}/concerts/${concert.id}#ubicacions`); return; }
+    if (window.location.hash === "#viatges") { router.replace(paths.event(concert.id) + "#ubicacions"); return; }
     const at = formPlace(window.location.hash), asked = tabs.find(([k]) => k === at.tab);
     if (asked) { setTab(asked[0]); openedAt.current = asked[0]; }
     if (at.part && asked) setOnly(new Set([at.part]));
@@ -370,7 +370,7 @@ export default function ConcertDetailView({
   const [confirmBackOpen, setConfirmBackOpen] = useState(false);
   const [saveError, setSaveError] = useState("");
   const askToSave = () => { setSaveError(""); setConfirmBackOpen(true); };
-  const leave = useLeaveQuestion(dirty, askToSave, `${base}/concerts/${concert.id}`);
+  const leave = useLeaveQuestion(dirty, askToSave, paths.event(concert.id));
   const handleBack = () => (dirty ? askToSave() : leave());
   // Última versió de "cf", sempre al dia — cal per als llocs que combinen
   // "cf" amb una resolució asíncrona (cerca de recinte/allotjament): si
@@ -518,7 +518,7 @@ export default function ConcertDetailView({
   }
 
   function approvalUrl(id: string): string {
-    return `${window.location.origin}/a/${id}`;
+    return window.location.origin + paths.links.approve(id);
   }
 
   function waApproval(a: RiderApproval) {
@@ -1457,7 +1457,7 @@ export default function ConcertDetailView({
                         )}
                         {a.status === "contrarider" && a.hasCounter && (
                           <>
-                            <button type="button" className="btn-outline" onClick={() => window.open(`/a/${a.id}`, "_blank")}>Veu els canvis</button>
+                            <button type="button" className="btn-outline" onClick={() => window.open(paths.links.approve(a.id), "_blank")}>Veu els canvis</button>
                             <button type="button" className="btn-save" onClick={async () => { await acceptCounterRiderAction(a.id); router.refresh(); }}>Accepta el contrarider</button>
                           </>
                         )}
@@ -1701,7 +1701,7 @@ export default function ConcertDetailView({
             // concert ja no existeix — refrescar la ruta vella (p. ex. dins
             // la finestra emergent) hi donava un 404 abans de completar-se
             // la navegació cap a la llista.
-            router.replace(`${base}/concerts`);
+            router.replace(paths.events);
           }}
         />
       )}

@@ -1,4 +1,5 @@
 import { THEME_COOKIE, type Theme } from "./theme";
+import { paths } from "./paths";
 
 // La pantalla d'obertura: el logo i el nom, amb el focus que s'apaga i s'encén, mentre l'app arriba del
 // servidor. És una pàgina sencera i petita, sense res a baixar: la dona /sw.js a l'instant (o
@@ -44,9 +45,9 @@ svg{position:fixed;left:50%;top:50%;width:176px;margin:-80px 0 0 -88px;overflow:
 ${SPLASH_MOVE}
 .clar .brill{display:none}
 </style><script>if(document.cookie.includes("${THEME_COOKIE}=light")){document.documentElement.className="clar";document.querySelector("[name=theme-color]").content="${SPLASH_BG.light}"}</script>
-<noscript><meta http-equiv="refresh" content="0;url=/resum?${OPENED}"></noscript></head>
+<noscript><meta http-equiv="refresh" content="0;url=${paths.entry}?${OPENED}"></noscript></head>
 <body>${SPLASH_ART}
-<script>(function(){var gone=0,go=function(){if(!gone){gone=1;location.replace("/resum?${OPENED}")}};requestAnimationFrame(function(){requestAnimationFrame(go)});setTimeout(go,150)})()</script></body></html>`;
+<script>(function(){var gone=0,go=function(){if(!gone){gone=1;location.replace("${paths.entry}?${OPENED}")}};requestAnimationFrame(function(){requestAnimationFrame(go)});setTimeout(go,150)})()</script></body></html>`;
 
 /** iPhone i iPad, en punts i densitat: l'imatge fixa que ensenyen en tocar la icona. */
 const PHONES = [[320, 568, 2], [375, 667, 2], [414, 736, 3], [375, 812, 3], [414, 896, 2], [414, 896, 3], [390, 844, 3], [428, 926, 3], [393, 852, 3], [430, 932, 3], [402, 874, 3], [420, 912, 3], [440, 956, 3]];

@@ -2,8 +2,11 @@ import FacturacioView from "@/components/FacturacioView";
 import { getConcerts, getInvoices, getCompanyInfo } from "@/lib/data";
 import { requireManager } from "@/lib/current-user";
 import { getWorkspaceBilling } from "@/lib/billing";
+import { paths } from "@/lib/paths";
+import { titleOf } from "@/lib/titles";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: titleOf(paths.invoices()) };
 
 export default async function FacturacioPage() {
   const { workspaceId, agencyOwner } = await requireManager();

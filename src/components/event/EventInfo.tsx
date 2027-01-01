@@ -17,6 +17,7 @@ import { MEALS } from "@/lib/meals";
 import { mailUrl, riderText, riderWords, whatsAppUrl } from "@/lib/rider-send";
 import { copyText } from "@/lib/share-out";
 import type AddCare from "@/components/event/AddCare";
+import { paths } from "@/lib/paths";
 
 // Informació: els horaris, els contactes, l'hospitalitat i la resta del que se sap de
 // l'esdeveniment, en aquest ordre i cada apartat només si té contingut. A qui el pot
@@ -159,7 +160,7 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
       <Box key="riders" icon="file" title={data.riders.length > 1 ? "Riders" : "Rider"} {...box("info/riders", data.riders.length > 1 ? "els riders" : "el rider")}>
         {data.riders.map((r) => (
           <div key={r.id} className="es-row es-rider"><div className="t"><b>{r.name}</b><State s={data.riderAnswer ? RIDER[data.riderAnswer] : undefined} /></div>
-            <a className="es-act" href={`/m/${r.token}`} target="_blank" rel="noreferrer" aria-label={`Obre el rider: ${r.name}`} title={`Obre el rider: ${r.name}`}><Icon name="file" size={19} /></a>
+            <a className="es-act" href={paths.links.pdf(r.token)} target="_blank" rel="noreferrer" aria-label={`Obre el rider: ${r.name}`} title={`Obre el rider: ${r.name}`}><Icon name="file" size={19} /></a>
             <button type="button" className="es-act wa" aria-label={`Envia per WhatsApp: ${r.name}`} title="Envia per WhatsApp" onClick={() => window.open(whatsAppUrl(riderText(riderWords(false, c).message, [r])), "_blank")}><Icon name="whatsapp" size={19} /></button>
             <button type="button" className="es-act" aria-label={`Envia per correu: ${r.name}`} title="Envia per correu" onClick={() => { const w = riderWords(false, c); openMail(mailUrl(can.form ? c.contact?.email || "" : "", w.subject, riderText(w.message, [r]))); }}><Icon name="mail" size={19} /></button></div>
         ))}
@@ -256,7 +257,7 @@ function Regidor({ ctx: { data, fail } }: { ctx: EventCtx }) {
   const router = useRouter(), link = data.shareLink!;
   const [copied, setCopied] = useState(false);
   const [busy, start] = useTransition();
-  const url = () => `${window.location.origin}/f/${link.id}`;
+  const url = () => window.location.origin + paths.links.form(link.id);
   const code = () => start(async () => {
     try { await (link.code ? clearShareLinkCodeAction(link.id) : setShareLinkCodeAction(link.id, "event")); router.refresh(); } catch { fail("No s'ha pogut canviar el codi. Torna-ho a provar."); }
   });

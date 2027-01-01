@@ -38,7 +38,7 @@ const same = (a: string, b: string) => normalize(a) === normalize(b);
 type Cover = { substitutes: Record<string, string>; confirmed: Record<string, boolean> };
 
 export default function EventCallup({ ctx }: { ctx: EventCtx }) {
-  const { data, attendance, answer, busy, fail, done, saved: offline } = ctx, { concert: c, band, me, can, base } = data;
+  const { data, attendance, answer, busy, fail, done, saved: offline } = ctx, { concert: c, band, me, can } = data;
   const router = useRouter(), bolo = (c.kind || "bolo") === "bolo", edit = can.events;
   const members = band?.members || [], crew = band?.crew || [], backups = band?.backups || [];
   const [open, setOpen] = useState<string | null>(null); // de qui s'ha obert el panell

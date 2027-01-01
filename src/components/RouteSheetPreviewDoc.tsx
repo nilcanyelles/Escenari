@@ -204,7 +204,7 @@ export default function RouteSheetPreviewDoc({ concert }: { concert: Concert }) 
   useEffect(() => { getAgencyNameAction().then(setAgencyName).catch(() => {}); }, []);
 
   // App de navegació preferida de qui mira: es llegeix de la cookie que
-  // /artista/perfil desa en triar-la (aquest component tampoc la rep per
+  // el perfil desa en triar-la (aquest component tampoc la rep per
   // props, pel mateix motiu que agencyName). "google" fins que es llegeixi.
   const [navApp, setNavApp] = useState<NavApp>("google");
   useEffect(() => { setNavApp(readNavAppCookie()); }, []);

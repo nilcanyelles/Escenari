@@ -14,6 +14,7 @@ import { phaseLook } from "@/lib/phase-look";
 import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
 import { normalize } from "@/lib/text";
 import type { Band, Concert, Formation } from "@/lib/types";
+import { paths } from "@/lib/paths";
 
 // El primer de l'Inici del grup: els esdeveniments que venen, amb un calendari
 // petit, o el que hi ha en curs (des de 4 hores abans). Porta a Esdeveniments o a l'esdeveniment.
@@ -27,13 +28,12 @@ type Props = {
   trips: Record<string, LiveTrips>; // els esdeveniments d'aquests dies, amb els seus viatges
   me: string; navApp?: string; today: string;
   band?: Band | null; formations?: Formation[]; member?: string; // el seu nom al grup, si en forma part: compta els que li falta respondre
-  base: string; // "" o "/artista"
   sheet?: RouteSheetDefaults | null; // els camps per defecte del grup: un bolo sense full de ruta en porta els noms
   clock?: number; // una hora fixa, per fer proves
 };
 
-export default function GroupEvents({ concerts, trips, me, navApp, today, base, sheet, clock, band = null, formations, member = "" }: Props) {
-  const router = useRouter(), now = useNow(clock), list = `${base}/concerts`;
+export default function GroupEvents({ concerts, trips, me, navApp, today, sheet, clock, band = null, formations, member = "" }: Props) {
+  const router = useRouter(), now = useNow(clock), list = paths.events;
   const gigs = useMemo(() => concerts.filter((c) => trips[c.id]).map((c) => ({ c, live: liveGig(c, trips[c.id], me) })), [concerts, trips, me]);
   const on = now === null ? null : pickLive(gigs, now);
 
@@ -57,15 +57,15 @@ export default function GroupEvents({ concerts, trips, me, navApp, today, base, 
   const coming = active.filter((c) => !isConcertOver(c.date, c.time) && !live.includes(c)).sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
   const counts = COUNTED.map((k) => [k, coming.filter((c) => kindOfEvent(c) === k).length] as const).filter(([, n]) => n > 0);
   const root = useSmoothSwap(on ? "ara" : "propers", now !== null);
-  const go = (c: Concert) => (e: React.MouseEvent) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); openEvent(router, `${list}/${c.id}`, c); };
+  const go = (c: Concert) => (e: React.MouseEvent) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); openEvent(router, paths.event(c.id), c); };
 
   if (on) {
     const { c } = on.gig;
     return (
       <section ref={root} className="gr-ev gr-ev-live" aria-label="Ara">
-        <LiveNow gig={on.gig} now={now!} navApp={navApp} href={`${list}/${c.id}`} onOpen={go(c)}
+        <LiveNow gig={on.gig} now={now!} navApp={navApp} href={paths.event(c.id)} onOpen={go(c)}
           places={eventPlaces(c.routeSheet ? c : { ...c, routeSheet: normalizeRouteSheet(null, c, sheet) as typeof c.routeSheet }, navApp)} />
-        {on.others.map((o) => <Link key={o.c.id} href={`${list}/${o.c.id}`} className="gr-live-too" onClick={go(o.c)}><LiveDot /><span>També en curs: <b>{eventTitle(o.c).title}</b></span><Icon name="next" size={18} /></Link>)}
+        {on.others.map((o) => <Link key={o.c.id} href={paths.event(o.c.id)} className="gr-live-too" onClick={go(o.c)}><LiveDot /><span>També en curs: <b>{eventTitle(o.c).title}</b></span><Icon name="next" size={18} /></Link>)}
         <div className="gr-live-all">
           <Link href={list} className="gr-hit" aria-label="Obre Esdeveniments" data-help="grup-esdeveniments" />
           <Icon name="calendar" size={20} />
@@ -92,7 +92,7 @@ export default function GroupEvents({ concerts, trips, me, navApp, today, base, 
         {next.length ? (<>
           <div className="gr-ev-line"><p className="gr-ev-counts">{counts.map(([k, n]) => <span key={k} className={k} style={{ color: KINDS[k].color }}><strong>{n}</strong> {KIND_COUNT[k][n === 1 ? 0 : 1]}</span>)}</p>{ask}</div>
           <OneWeek today={today} days={days} href={list} />
-          <div className="gr-ev-row">{next.map((c) => <NextUp key={c.id} event={c} today={today} href={`${list}/${c.id}`} />)}</div>
+          <div className="gr-ev-row">{next.map((c) => <NextUp key={c.id} event={c} today={today} href={paths.event(c.id)} />)}</div>
         </>) : <><p className="gr-ev-none">Encara no n'hi ha cap</p><OneWeek today={today} days={days} href={list} /></>}
       </div>
       <FiveWeeks today={today} days={days} href={list} />

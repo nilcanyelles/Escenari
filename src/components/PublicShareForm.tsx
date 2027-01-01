@@ -24,6 +24,7 @@ import InlineDatePicker from "@/components/InlineDatePicker";
 import TimePeriodBubble from "@/components/TimePeriodBubble";
 import { TimeField } from "@/components/WheelPicker";
 import { editSchedule, mainPhaseIndex, mainStart, patchPhase } from "@/lib/event-hour";
+import { paths } from "@/lib/paths";
 
 function RiderIcon() {
   return (
@@ -585,7 +586,7 @@ export default function PublicShareForm({ token, sections, recipientName, alread
             </button>
           )}
           {assignedRiders.map((r) => (
-            <button key={r.publicToken} type="button" className="pf-bubble-btn" title="Obre el rider del grup" onClick={() => window.open(`/m/${r.publicToken}`, "_blank")}>
+            <button key={r.publicToken} type="button" className="pf-bubble-btn" title="Obre el rider del grup" onClick={() => window.open(paths.links.pdf(r.publicToken), "_blank")}>
               <RiderIcon /> {assignedRiders.length > 1 ? r.name : "Rider del grup"}
             </button>
           ))}

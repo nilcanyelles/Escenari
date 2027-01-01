@@ -1,9 +1,10 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { revalidatePath } from "next/cache";
+import { appChanged } from "@/lib/fresh";
 import type { RiderContent } from "@/lib/material-types";
 import { sendEmail, emailConfigured } from "@/lib/email";
+import { paths } from "@/lib/paths";
 
 // Accions públiques del flux d'aprovació de riders (via token, sense sessió).
 
@@ -17,7 +18,7 @@ export async function approveRiderPublicAction(token: string): Promise<{ ok: boo
   const ap = await validApproval(token);
   if (!ap) return { ok: false, error: "Aquest enllaç no és vàlid." };
   await db().query("update rider_approvals set status='aprovat', approved_at=now() where id=$1", [token]);
-  revalidatePath(`/concerts/${ap.concert_id}`);
+  appChanged();
   return { ok: true };
 }
 
@@ -29,7 +30,7 @@ export async function submitCounterPublicAction(token: string, content: RiderCon
     "update rider_approvals set status='contrarider', counter_content=$1, counter_note=$2 where id=$3",
     [JSON.stringify(content), (note || "").slice(0, 1000), token]
   );
-  revalidatePath(`/concerts/${ap.concert_id}`);
+  appChanged();
   return { ok: true };
 }
 
@@ -48,7 +49,7 @@ export async function sendApprovalEmailAction(token: string): Promise<{ ok: bool
   if (!row.recipient_email) return { ok: false, error: "Sense correu de destinatari" };
 
   const base = process.env.NEXT_PUBLIC_APP_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3001");
-  const url = `${base}/a/${row.id}`;
+  const url = base + paths.links.approve(row.id);
   const dateStr = typeof row.date === "string" ? row.date.slice(0, 10) : row.date.toISOString().slice(0, 10);
   const result = await sendEmail({
     to: row.recipient_email,

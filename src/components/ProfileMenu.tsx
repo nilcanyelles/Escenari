@@ -10,6 +10,7 @@ import ThemeSwitch from "@/components/ThemeSwitch";
 import { initialsOf } from "@/lib/nav";
 import { OPEN_PROFILE_MENU } from "@/lib/help";
 import { openHere } from "@/lib/use-url-param";
+import { paths } from "@/lib/paths";
 
 // El menú del teu compte, a dalt a la dreta: la teva foto o inicials obren el
 // perfil, la biblioteca, la disponibilitat, les suplències, els grups, l'agència
@@ -58,21 +59,21 @@ export default function ProfileMenu({ user, agency, onSwitchGroup }: { user: Pro
   // Per parts: el que és seu, els grups, l'agència i el compte.
   const parts: Entry[][] = [
     [
-      { href: agency ? "/perfil" : "/artista/perfil", label: "Perfil personal", icon: "user", help: "perfil-menu-perfil" },
-      { href: "/artista/biblioteca", label: "Biblioteca de cançons", icon: "music", help: "perfil-menu-biblioteca" },
-      { href: "/disponibilitat", label: "La meva disponibilitat", icon: "calendar", help: "perfil-menu-disponibilitat" },
-      { href: "/suplencies", label: "Suplències", icon: "swap", help: "perfil-menu-suplencies" },
+      { href: paths.profile, label: "Perfil personal", icon: "user", help: "perfil-menu-perfil" },
+      { href: paths.library, label: "Biblioteca de cançons", icon: "music", help: "perfil-menu-biblioteca" },
+      { href: paths.availability, label: "La meva disponibilitat", icon: "calendar", help: "perfil-menu-disponibilitat" },
+      { href: paths.subJobs, label: "Suplències", icon: "swap", help: "perfil-menu-suplencies" },
     ],
-    [{ href: "/els-meus-grups", label: "Uneix-te a un grup o crea'n un", icon: "plus", help: "perfil-menu-grups" }],
+    [{ href: paths.joinGroup(), label: "Uneix-te a un grup o crea'n un", icon: "plus", help: "perfil-menu-grups" }],
     agency
       ? [
-          { href: "/agencia", label: "La meva agència", icon: "building", help: "perfil-menu-agencia" },
-          { href: "/agencia?tab=membres", label: "Usuaris i permisos", icon: "users", help: "perfil-menu-usuaris" },
+          { href: paths.agency(), label: "La meva agència", icon: "building", help: "perfil-menu-agencia" },
+          { href: paths.agency("membres"), label: "Usuaris i permisos", icon: "users", help: "perfil-menu-usuaris" },
         ]
-      : [{ href: "/crea-agencia", label: "Crea una agència", icon: "building", help: "perfil-menu-agencia-nova" }],
+      : [{ href: paths.newAgency, label: "Crea una agència", icon: "building", help: "perfil-menu-agencia-nova" }],
     [
-      { href: "/ia", label: "Connecta la IA", icon: "sparkles", help: "perfil-menu-ia" },
-      { href: "/compte/security", label: "Canvia la contrasenya", icon: "key", help: "perfil-menu-contrasenya" },
+      { href: paths.ai, label: "Connecta la IA", icon: "sparkles", help: "perfil-menu-ia" },
+      { href: paths.password, label: "Canvia la contrasenya", icon: "key", help: "perfil-menu-contrasenya" },
     ],
   ];
 

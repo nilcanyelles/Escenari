@@ -1,7 +1,7 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { revalidatePath } from "next/cache";
+import { appChanged } from "@/lib/fresh";
 import { getArtistConcertsFull } from "@/lib/artist-data";
 import { requireConcertAccess } from "@/lib/band-access";
 import { calledPeople } from "@/lib/callup";
@@ -78,7 +78,7 @@ async function insert(c: Ctx, query: Query, x: { title: string; amount: number; 
 
 async function act(run: () => Promise<void>): Promise<Result> {
   const r = await attempt(run);
-  if (!r.error) for (const p of ["/concerts", "/estadistiques", "/artista"]) revalidatePath(p);
+  if (!r.error) appChanged();
   return r;
 }
 

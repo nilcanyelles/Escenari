@@ -5,15 +5,17 @@ import { requireBandAccess } from "@/lib/band-access";
 import { normalizeRiderContent } from "@/lib/material-types";
 import { getBands, getContacts } from "@/lib/data";
 import RiderStudio from "@/components/RiderStudio";
+import { paths } from "@/lib/paths";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Rider" };
 
 // Editor de rider a pàgina completa. Hi accedeix el gestor del workspace o un
 // membre del grup amb el permís "Riders".
 export default async function RiderStudioPage({ params }: { params: Promise<{ riderId: string }> }) {
   const { riderId } = await params;
   const profile = await getProfile();
-  if (!profile) redirect("/onboarding");
+  if (!profile) redirect(paths.onboarding());
 
   const row = (await db().query(
     `select r.*, b.name as band_name, b.workspace_id as band_ws
@@ -25,7 +27,7 @@ export default async function RiderStudioPage({ params }: { params: Promise<{ ri
   const manager = profile.role === "manager" && profile.workspaceId === row.band_ws;
   const access = manager ? null : await requireBandAccess(row.band_id, "riders").catch(() => null);
   if (!manager && !access) notFound();
-  const backHref = manager ? "/grup?tab=documents" : "/artista/grup?tab=documents";
+  const backHref = paths.home("documents");
 
   const [bands, agencyContacts] = await Promise.all([
     getBands(row.band_ws),

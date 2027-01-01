@@ -1,5 +1,8 @@
 import { SignUp } from "@clerk/nextjs";
 import { clerkAppearance } from "@/lib/clerk-appearance";
+import { paths } from "@/lib/paths";
+
+export const metadata = { title: "Crea el compte" };
 
 export default function SignUpPage() {
   return (
@@ -10,7 +13,7 @@ export default function SignUpPage() {
         <div className="login-logo-row">
           <img className="login-logo-img" src="/logo-escenari.png" alt="Escenari" />
         </div>
-        <SignUp appearance={clerkAppearance} fallbackRedirectUrl="/onboarding" signInFallbackRedirectUrl="/resum" />
+        <SignUp appearance={clerkAppearance} fallbackRedirectUrl={paths.onboarding()} signInFallbackRedirectUrl={paths.entry} />
       </div>
       <div className="login-copyright">© {new Date().getFullYear()} Escenari</div>
     </div>

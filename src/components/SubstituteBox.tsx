@@ -7,6 +7,7 @@ import { respondBackupApplicationAction } from "@/app/(app)/grup/actions";
 import { OtherName } from "@/components/FormationCallup";
 import Icon from "@/components/Icon";
 import VerifiedTick from "@/components/VerifiedTick";
+import { paths } from "@/lib/paths";
 
 // Cerca de suplent oberta d'un membre: d'on ve (borsa o enllaç de
 // confirmació), l'enllaç del suplent proposat (per copiar-lo) i les
@@ -31,7 +32,7 @@ function SubRequestBox({ req, onDecided, onWithdraw }: {
       <span className="cd-search-open">
         <span>{req.proposedBy ? "Suplent proposat des de l'enllaç de confirmació" : "Cerca publicada"} · {n} {n === 1 ? "candidatura" : "candidatures"}</span>
         {req.token && (
-          <button type="button" className="fm-pill" onClick={() => { navigator.clipboard.writeText(`${window.location.origin}/s/${req.token}`); setCopied(true); window.setTimeout(() => setCopied(false), 1500); }}>
+          <button type="button" className="fm-pill" onClick={() => { navigator.clipboard.writeText(window.location.origin + paths.links.sub(req.token)); setCopied(true); window.setTimeout(() => setCopied(false), 1500); }}>
             <Icon name={copied ? "check" : "link"} size={15} />{copied ? "Copiat" : "Copia l'enllaç"}
           </button>
         )}

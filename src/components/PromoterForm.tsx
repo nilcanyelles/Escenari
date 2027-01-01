@@ -19,6 +19,7 @@ import { copyText, openUrl } from "@/lib/share-out";
 import { cleanRecipient, followsContact, sameEmail, type Recipient } from "@/lib/share-recipient";
 import { SHARE_SECTION_ICON_TITLE, SHARE_SECTION_LABELS, shareSectionsLabel, type ShareSection } from "@/lib/share-sections";
 import type { Concert } from "@/lib/types";
+import { paths } from "@/lib/paths";
 
 // Un text per a cada part del requadre, en el mateix ordre.
 const HELP: InfoRow[] = [
@@ -96,7 +97,7 @@ function PromoterLink({ link: l, first, several, concert, contact, savedContact,
   const [edit, setEdit] = useState<Recipient | null>(null);
   const [section, setSection] = useState<ShareSection | null>(null);
 
-  const url = () => `${window.location.origin}/f/${l.id}`;
+  const url = () => window.location.origin + paths.links.form(l.id);
   const code = shareLinkCodeStatus(l);
   // El destinatari segueix el contacte del bolo mentre ningú no l'hagi canviat a mà.
   const own = cleanRecipient({ name: l.recipientName, email: l.recipientEmail });

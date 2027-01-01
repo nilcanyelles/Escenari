@@ -2,7 +2,7 @@
 
 import { repeatDates } from "@/lib/repeat";
 import { db } from "@/lib/db";
-import { revalidatePath } from "next/cache";
+import { appChanged } from "@/lib/fresh";
 import type { Concert } from "@/lib/types";
 import { requireManagerAction, getProfile } from "@/lib/current-user";
 import { requireBandAccess, requireConcertAccess } from "@/lib/band-access";
@@ -70,28 +70,6 @@ export type SaveConcertInput = {
   ticketType?: "gratuit" | "pagament" | "";
   skipDefaults?: boolean;
 };
-
-function revalidateAll() {
-  revalidatePath("/concerts");
-  revalidatePath("/resum");
-  revalidatePath("/calendari");
-  revalidatePath("/base-de-dades");
-  revalidatePath("/grups");
-  revalidatePath("/artista");
-}
-
-// Com revalidateAll(), però sense "/concerts": per a accions molt clicades
-// des de la pròpia taula d'esdeveniments (canviar l'estat, marcar pagat) que
-// ja s'actualitzen a l'instant amb estat local — revalidar "/concerts" hi
-// força Next a refer la pàgina sencera tot sol (sense cap router.refresh()
-// explícit), desmuntant totes les files i saltant l'scroll amunt.
-function revalidateAllButConcerts() {
-  revalidatePath("/resum");
-  revalidatePath("/calendari");
-  revalidatePath("/base-de-dades");
-  revalidatePath("/grups");
-  revalidatePath("/artista");
-}
 
 // Sense caràcters ambigus (0/O, 1/I/L).
 const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -208,7 +186,7 @@ export async function saveConcertAction(data: SaveConcertInput) {
   if (point) await pool.query("update concerts set route_sheet = coalesce(route_sheet, '{}'::jsonb) || jsonb_build_object('venuePoint', $1::jsonb) where id=$2 and workspace_id=$3", [JSON.stringify(point), id, workspaceId]);
   if (!data.id && data.dayPending) await pool.query("update concerts set route_sheet = coalesce(route_sheet, '{}'::jsonb) || '{\"dayPending\":true}'::jsonb where id=$1 and workspace_id=$2", [id, workspaceId]);
 
-  revalidateAll();
+  appChanged();
 
   // El contacte principal d'aquest concert entra al mateix magatzem
   // compartit que els contactes del full de ruta, perquè es pugui
@@ -217,7 +195,7 @@ export async function saveConcertAction(data: SaveConcertInput) {
     await syncRouteSheetContactsToContacts(workspaceId, [
       { name: contact.name, role: "", phone: contact.phone, company: contact.company, email: contact.email },
     ]);
-    revalidatePath("/contactes");
+    appChanged();
   }
 
   // Concert nou (mai en edicions): l'enllaç de regidor ja hi és, amb el
@@ -264,7 +242,7 @@ export async function setVenuePointAction(concertId: string, point: VenuePoint) 
   const clean = cleanVenuePoint(point);
   if (!clean) return;
   await db().query("update concerts set route_sheet = coalesce(route_sheet, '{}'::jsonb) || jsonb_build_object('venuePoint', $1::jsonb) where id=$2 and workspace_id=$3", [JSON.stringify(clean), concertId, workspaceId]);
-  revalidateAll();
+  appChanged();
 }
 
 // Què fa cadascú en aquest bolo (vegeu Concert.personRoles). Va a part de
@@ -275,7 +253,7 @@ export async function setPersonRolesAction(concertId: string, roles: Record<stri
     .map(([name, list]) => [name, [...new Set((Array.isArray(list) ? list : []).map((x) => String(x).trim()).filter(Boolean))]] as const)
     .filter(([name, list]) => name.trim() && list.length));
   await db().query("update concerts set person_roles=$1 where id=$2 and workspace_id=$3", [JSON.stringify(clean), concertId, workspaceId]);
-  revalidateAll();
+  appChanged();
 }
 
 // Un restaurant o l'allotjament, des de la pantalla de l'esdeveniment: a sobre del
@@ -296,7 +274,7 @@ export async function addHospitalityAction(concertId: string, add: { meal: unkno
     await client.query("rollback").catch(() => {});
     throw err;
   } finally { client.release(); }
-  revalidateAll();
+  appChanged();
   return {};
 }
 
@@ -319,7 +297,7 @@ export async function saveNotesAction(concertId: string, text: string, was: stri
     await client.query("rollback").catch(() => {});
     throw err;
   } finally { client.release(); }
-  revalidateAll();
+  appChanged();
   return {};
 }
 
@@ -330,8 +308,7 @@ export async function saveRouteSheetAction(concertId: string, routeSheet: unknow
   await pool.query("update concerts set route_sheet = $1 where id = $2 and workspace_id=$3", [JSON.stringify(keepHotelStay(routeSheet, current)), concertId, workspaceId]);
   const contacts = (routeSheet as { contacts?: { name: string; role: string; phone: string; company: string }[] } | null)?.contacts;
   if (contacts) await syncRouteSheetContactsToContacts(workspaceId, contacts);
-  revalidateAll();
-  revalidatePath("/contactes");
+  appChanged();
 }
 
 // Importació ràpida de bolos passats o futurs: una línia per concert,
@@ -373,7 +350,7 @@ export async function importConcertsAction(raw: string): Promise<{ imported: num
     imported++;
   }
   await applyGroupMoney(newIds);
-  revalidateAll();
+  appChanged();
   return { imported, errors };
 }
 
@@ -482,8 +459,8 @@ export async function importConcertRowsAction(rows: ImportedConcert[], rowOffset
     imported++;
   }
   await applyGroupMoney(newIds);
-  revalidateAll();
-  if (imported) revalidatePath("/contactes");
+  appChanged();
+  if (imported) appChanged();
   return { imported, errors };
 }
 
@@ -528,7 +505,7 @@ export async function createEventAction(input: {
     created++;
   }
   await applyGroupMoney(newIds);
-  revalidateAll();
+  appChanged();
   return { created, firstId };
 }
 
@@ -536,8 +513,7 @@ export async function createEventAction(input: {
 export async function setConcertKindAction(id: string, kind: "bolo" | "assaig" | "reunio" | "altre" | "premsa") {
   const { workspaceId } = await requireConcertAccess(id, "events");
   await db().query("update concerts set kind=$1 where id=$2 and workspace_id=$3", [kind, id, workspaceId]);
-  revalidateAll();
-  revalidatePath(`/concerts/${id}`);
+  appChanged();
 }
 
 // Repeteix un esdeveniment (típicament un assaig) fins a una data —
@@ -577,7 +553,7 @@ export async function repeatConcertAction(id: string, freq: "setmanal" | "quinze
     created++;
   }
   await applyGroupMoney(newIds);
-  revalidateAll();
+  appChanged();
   return { created };
 }
 
@@ -585,7 +561,7 @@ export async function repeatConcertAction(id: string, freq: "setmanal" | "quinze
 export async function savePayoutsAction(concertId: string, payouts: Record<string, number>) {
   const { workspaceId } = await requireConcertAccess(concertId, "admin");
   await db().query("update concerts set payouts=$1 where id=$2 and workspace_id=$3", [JSON.stringify(payouts || {}), concertId, workspaceId]);
-  revalidatePath(`/concerts/${concertId}`);
+  appChanged();
 }
 
 // Si l'agència assumeix les despeses del bolo (% sobre el net) o no (%
@@ -593,7 +569,7 @@ export async function savePayoutsAction(concertId: string, payouts: Record<strin
 export async function setAgencyAssumesExpensesAction(concertId: string, value: boolean) {
   const { workspaceId } = await requireConcertAccess(concertId, "admin");
   await db().query("update concerts set agency_assumes_expenses=$1 where id=$2 and workspace_id=$3", [value, concertId, workspaceId]);
-  revalidatePath(`/concerts/${concertId}`);
+  appChanged();
 }
 
 // Percentatge fix de la comissió de l'agència (es manté fix encara que
@@ -601,7 +577,7 @@ export async function setAgencyAssumesExpensesAction(concertId: string, value: b
 export async function setAgencyPctAction(concertId: string, pct: number) {
   const { workspaceId } = await requireConcertAccess(concertId, "admin");
   await db().query("update concerts set agency_pct=$1 where id=$2 and workspace_id=$3", [pct, concertId, workspaceId]);
-  revalidatePath(`/concerts/${concertId}`);
+  appChanged();
 }
 
 // Horaris del pòster del concert (l'oficial + els que s'hagin afegit per
@@ -612,7 +588,7 @@ export async function savePosterScheduleAction(concertId: string, items: { time:
     "update concerts set poster_schedule=$1 where id=$2 and workspace_id=$3",
     [JSON.stringify(items || []), concertId, workspaceId]
   );
-  revalidatePath(`/concerts/${concertId}`);
+  appChanged();
 }
 
 export async function setInvoiceStateAction(invoiceId: string, state: "pagada" | "pendent" | "vençuda") {
@@ -620,8 +596,7 @@ export async function setInvoiceStateAction(invoiceId: string, state: "pagada" |
   if (!inv?.concert_id) throw new Error("Factura no trobada");
   const { workspaceId } = await requireConcertAccess(inv.concert_id, "admin");
   await db().query("update invoices set state=$1 where id=$2 and workspace_id=$3", [state, invoiceId, workspaceId]);
-  revalidateAll();
-  revalidatePath("/facturacio");
+  appChanged();
 }
 
 export async function setConcertStatusAction(id: string, status: string) {
@@ -629,7 +604,7 @@ export async function setConcertStatusAction(id: string, status: string) {
   // crear-ne un o eliminar-lo.
   const { workspaceId } = await requireConcertAccess(id, "events");
   await db().query("update concerts set status=$1 where id=$2 and workspace_id=$3", [status, id, workspaceId]);
-  revalidateAllButConcerts();
+  appChanged();
 }
 
 // «Publicat» o «Ocult» per a la resta del grup (vegeu lib/hidden-events.ts).
@@ -638,13 +613,13 @@ export async function setConcertHiddenAction(id: string, hidden: boolean) {
   await db().query(
     hidden ? "update concerts set route_sheet = coalesce(route_sheet, '{}'::jsonb) || '{\"hidden\":true}'::jsonb where id=$1 and workspace_id=$2"
       : "update concerts set route_sheet = route_sheet - 'hidden' where id=$1 and workspace_id=$2", [id, workspaceId]);
-  revalidateAll();
+  appChanged();
 }
 
 export async function setConcertPaidAction(id: string, paid: boolean) {
   const { workspaceId } = await requireConcertAccess(id, "admin");
   await db().query("update concerts set paid=$1 where id=$2 and workspace_id=$3", [paid, id, workspaceId]);
-  revalidateAllButConcerts();
+  appChanged();
 }
 
 export async function deleteConcertAction(id: string) {
@@ -672,9 +647,7 @@ export async function deleteConcertAction(id: string) {
     client.release();
   }
   await deleteUnusedTickets(bandId, ticketIds(trips.flatMap((t) => t.transports || [])));
-  revalidateAll();
-  revalidatePath("/rutes");
-  revalidatePath("/artista/rutes");
+  appChanged();
 }
 
 // Cerca de poblacions reals de tot el món via Photon (photon.komoot.io), una
@@ -1060,7 +1033,7 @@ export async function setConvocatoriaAction(
     "update concerts set attendance=$1, substitutes=$2, substitute_confirmed=$3 where id=$4 and workspace_id=$5",
     [JSON.stringify(attendance), JSON.stringify(substitutes), JSON.stringify(substituteConfirmed || {}), concertId, workspaceId]
   );
-  revalidatePath(`/concerts/${concertId}`);
+  appChanged();
 }
 
 // La resposta d'una persona i qui la cobreix. Ho pot fer qui edita els
@@ -1092,7 +1065,7 @@ export async function setPersonCallupAction(
   }
   if (!set.length) return;
   await pool.query(`update concerts set ${set.join(", ")} where id=$2 and workspace_id=$3`, args);
-  revalidateAll();
+  appChanged();
 }
 
 // Qui ocupa les places, quina formació hi ha i qui queda fora. També ho pot fer
@@ -1121,7 +1094,7 @@ export async function changeCallupAction(concertId: string, change: CallupChange
       [next.formationId, JSON.stringify(next.assignments), JSON.stringify(next.excluded), "back" in wanted ? wanted.back : null, concertId, workspaceId,
         now.formationId, JSON.stringify(now.assignments), JSON.stringify(now.excluded)]
     );
-    if (saved.rowCount) { revalidateAll(); return {}; }
+    if (saved.rowCount) { appChanged(); return {}; }
   }
   return { error: "S'està canviant ara mateix. Torna-ho a provar." };
 }
@@ -1135,7 +1108,7 @@ export async function setSetlistHighlightsAction(concertId: string, highlights: 
     "update concerts set setlist_highlights=$1 where id=$2 and workspace_id=$3",
     [JSON.stringify(highlights), concertId, workspaceId]
   );
-  revalidatePath(`/concerts/${concertId}`);
+  appChanged();
 }
 
 // Factura del client adjuntada a mà (PDF) — bloc "Client" de Despeses i
@@ -1157,14 +1130,12 @@ export async function uploadClientInvoiceAction(formData: FormData): Promise<{ o
     [id, workspaceId, file.name || "factura.pdf", mime, file.size, profile.name || "", blobUrl]
   );
   await db().query("update concerts set client_invoice_file_id=$1 where id=$2 and workspace_id=$3", [id, concertId, workspaceId]);
-  revalidatePath(`/concerts/${concertId}`);
-  revalidatePath("/artista");
+  appChanged();
   return { ok: true };
 }
 
 export async function removeClientInvoiceAction(concertId: string): Promise<void> {
   const { workspaceId } = await requireConcertAccess(concertId, "admin");
   await db().query("update concerts set client_invoice_file_id=null where id=$1 and workspace_id=$2", [concertId, workspaceId]);
-  revalidatePath(`/concerts/${concertId}`);
-  revalidatePath("/artista");
+  appChanged();
 }

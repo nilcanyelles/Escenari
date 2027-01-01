@@ -5,7 +5,7 @@ import { sendDirect } from "@/lib/direct-upload";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { cancelSongFileAction, deleteFileAction, finishSongFileAction, lookupSongAction, saveSongAction, startSongFileAction, uploadSongCoverAction } from "@/app/(app)/grup/songs-actions";
-import PerformView from "@/app/escenari-mode/[setlistId]/PerformView";
+import PerformView from "@/app/mode-escenari/[setlistId]/PerformView";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import DeleteFileDialog from "@/components/DeleteFileDialog";
 import Icon, { type IconName } from "@/components/Icon";

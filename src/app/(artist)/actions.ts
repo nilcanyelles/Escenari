@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { appChanged } from "@/lib/fresh";
 import { db } from "@/lib/db";
 import { shownSql } from "@/lib/hidden-events";
 import { permsIn } from "@/lib/perms";
@@ -11,29 +11,6 @@ import { normalize } from "@/lib/text";
 import { isLastAdmin } from "@/lib/group-admins";
 import { linkPersonProfile } from "@/lib/person-profile";
 import { createUnavailabilityEvent, deleteUnavailabilityEvent } from "@/lib/unavailability";
-
-function revalidateArtist() {
-  revalidatePath("/artista");
-  revalidatePath("/els-meus-grups");
-  // El gestor del grup veu la mateixa dada.
-  revalidatePath("/concerts");
-  revalidatePath("/resum");
-  revalidatePath("/calendari");
-  revalidatePath("/grups");
-}
-
-// Com revalidateArtist(), però sense "/concerts": confirmar la teva pròpia
-// assistència des de la taula d'esdeveniments ja s'actualitza a l'instant
-// amb estat local — revalidar "/concerts" fa que Next refaci la pàgina tot
-// sol (sense cap router.refresh() explícit), desmuntant la fila on encara
-// hi podies estar editant la resposta i saltant l'scroll amunt.
-function revalidateArtistButConcerts() {
-  revalidatePath("/artista");
-  revalidatePath("/els-meus-grups");
-  revalidatePath("/resum");
-  revalidatePath("/calendari");
-  revalidatePath("/grups");
-}
 
 // Alta d'un artista en un grup: fila a band_members + entrada al jsonb de
 // members (o crew) del grup. Si `claimName` coincideix amb un membre creat a
@@ -123,7 +100,7 @@ export async function respondInvitationAction(invitationId: string, accept: bool
 
   await pool.query("update invitations set status=$1 where id=$2", [accept ? "acceptada" : "rebutjada", invitationId]);
   if (accept) await addMembership(invitation.band_id, profile, { claimName: invitation.name || undefined });
-  revalidateArtist();
+  appChanged();
   return { ok: true as const };
 }
 
@@ -157,8 +134,7 @@ export async function createGroupAsMusicianAction(input: CreateGroupInput, myIns
     input,
     self: { clerkUserId: profile.clerkUserId, name: profile.name, email: profile.email, phone: profile.phone, instruments },
   });
-  revalidateArtist();
-  revalidatePath("/artista/grup");
+  appChanged();
   return { bandId: res.bandId, invites: res.invites };
 }
 
@@ -193,7 +169,7 @@ export async function createAgencyAction(input: { name: string; role?: string; l
   }
   const token = await linkPersonProfile(wsId, profile.name, profile.clerkUserId);
   await db().query("update person_profiles set role_label=$1 where id=$2", [role, token]);
-  revalidateArtist();
+  appChanged();
   return { ok: true };
 }
 
@@ -208,7 +184,7 @@ export async function claimBandInvitationAction(token: string) {
   if (inv.status !== "pendent") return { ok: false as const, error: "Aquesta invitació ja s'ha fet servir." };
   await pool.query("update invitations set status='acceptada' where id=$1", [inv.id]);
   await addMembership(inv.band_id, profile, { claimName: inv.name || undefined, asCrew: !!inv.as_crew });
-  revalidateArtist();
+  appChanged();
   return { ok: true as const, bandId: inv.band_id as string };
 }
 
@@ -233,7 +209,7 @@ export async function joinByCodeAction(code: string, asCrew = false, extra?: { i
     if (already) return { ok: false as const, error: "Aquest perfil ja està vinculat a un altre compte." };
   }
   await addMembership(band.id, profile, { asCrew, instruments: extra?.instruments, role: extra?.role, claimName });
-  revalidateArtist();
+  appChanged();
   return { ok: true as const, bandName: band.name as string };
 }
 
@@ -301,7 +277,7 @@ export async function setMyAttendanceAction(concertId: string, value: "yes" | "n
       [membership.member_name, concertId, value]
     );
   }
-  revalidateArtistButConcerts();
+  appChanged();
 }
 
 // L'artista que no pot venir publica una cerca a la borsa de suplències.
@@ -333,8 +309,7 @@ export async function publishBackupSearchAction(concertId: string) {
     `update concerts set no_substitute = no_substitute || jsonb_build_object($1::text, true) where id=$2`,
     [row.member_name, concertId]
   );
-  revalidateArtist();
-  revalidatePath("/suplencies");
+  appChanged();
   return { ok: true as const };
 }
 
@@ -350,7 +325,7 @@ export async function applyToBackupRequestAction(requestId: string, message: str
      on conflict (request_id, clerk_user_id) do update set message = excluded.message`,
     [requestId, profile.clerkUserId, (message || "").slice(0, 500)]
   );
-  revalidatePath("/suplencies");
+  appChanged();
   return { ok: true as const };
 }
 
@@ -365,7 +340,7 @@ export async function setSubsAvailabilityAction(input: { open?: boolean; visible
      where clerk_user_id = $3`,
     [input.open ?? null, input.visible ?? null, profile.clerkUserId]
   );
-  revalidatePath("/suplencies");
+  appChanged();
 }
 
 // Un dia del calendari de disponibilitat: disponible (true), no disponible
@@ -382,8 +357,7 @@ export async function setSubsPrefsAction(input: { maxKm: number; homeCity: strin
     "update profiles set subs_max_km=$1, subs_home_city=$2, subs_any_instrument=$3, subs_instruments=$4 where clerk_user_id=$5",
     [maxKm, (input.homeCity || "").trim().slice(0, 120), !!input.anyInstrument, JSON.stringify(instruments), profile.clerkUserId]
   );
-  revalidatePath("/suplencies");
-  revalidatePath("/suplents");
+  appChanged();
 }
 
 export async function setDayAvailabilityAction(day: string, available: boolean | null) {
@@ -399,9 +373,7 @@ export async function setDayAvailabilityAction(day: string, available: boolean |
       [profile.clerkUserId, day, available]
     );
   }
-  revalidatePath("/suplencies");
-  revalidatePath("/suplents");
-  revalidatePath("/artista/perfil");
+  appChanged();
 }
 
 // Esdeveniments de "no disponible" (vacances, etc.) al perfil personal —
@@ -414,7 +386,7 @@ export async function createUnavailabilityAction(input: {
   if (!profile) throw new Error("Sessió no vàlida");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.startDate)) throw new Error("Data d'inici no vàlida");
   const created = await createUnavailabilityEvent(profile.clerkUserId, input);
-  revalidateArtist();
+  appChanged();
   return created;
 }
 
@@ -422,7 +394,7 @@ export async function deleteUnavailabilityAction(id: string) {
   const profile = await getProfile();
   if (!profile) throw new Error("Sessió no vàlida");
   await deleteUnavailabilityEvent(profile.clerkUserId, id);
-  revalidateArtist();
+  appChanged();
 }
 
 export type LeaveChoices = { ask: boolean; stuck: boolean; people: { name: string; account: boolean; admin: boolean }[] };
@@ -480,9 +452,7 @@ export async function leaveBandAction(bandId: string, successor = ""): Promise<{
     await client.query("delete from band_members where band_id=$1 and clerk_user_id=$2", [bandId, profile.clerkUserId]);
     if (link) await client.query("delete from invitations where band_id=$1 and lower(name)=lower($2) and status='pendent'", [bandId, link.member_name]);
     await client.query("commit");
-    revalidateArtist();
-    revalidatePath("/grup");
-    revalidatePath("/artista/grup");
+    appChanged();
     return { ok: true, stillManages: manages };
   } catch (err) {
     await client.query("rollback").catch(() => {});

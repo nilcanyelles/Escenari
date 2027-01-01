@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { revalidatePath } from "next/cache";
+import { appChanged } from "@/lib/fresh";
 import { db } from "@/lib/db";
 import { OAUTH_COOKIE, appBaseUrl, exchangeCode, isOAuthPlatform } from "@/lib/social-oauth";
 import { saveSocialAccount, refreshBandSocialStats } from "@/lib/social-sync";
+import { paths } from "@/lib/paths";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ platform
   const { platform } = await params;
   const url = new URL(req.url);
   const back = (q: string) => {
-    const res = NextResponse.redirect(new URL(`/grup/xarxes?${q}`, appBaseUrl()));
+    const res = NextResponse.redirect(new URL(`${paths.socials}?${q}`, appBaseUrl()));
     res.cookies.set(OAUTH_COOKIE, "", { maxAge: 0, path: "/" });
     return res;
   };
@@ -46,7 +47,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ platform
     const msg = e instanceof Error ? e.message : String(e);
     return back(`error=intercanvi&platform=${platform}&detail=${encodeURIComponent(msg.slice(0, 140))}`);
   }
-  revalidatePath("/grup");
-  revalidatePath("/grup/xarxes");
+  appChanged();
   return back(`connected=${platform}`);
 }

@@ -1,21 +1,23 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
+import { NextResponse } from "next/server";
+import { BAND_COOKIE } from "@/lib/band-cookie";
+import { PUBLIC, moved } from "@/lib/paths";
 
-// /f = formularis de concert, /m = riders i setlists (PDF), /a = aprovació de
-// riders, /p = perfils de músic, /u = enllaç
-// d'invitació per codi (WhatsApp). Els feeds iCal/públics i el cron van per
-// token propi. /api/mcp (connector de ChatGPT / Claude) verifica el seu
-// token OAuth ell mateix i respon 401 sense: una redirecció a l'inici de
-// sessió trencaria els clients. /.well-known són les metadades OAuth públiques,
-// i /ia la guia per connectar-s'hi. /api/hora només diu quina hora és. /sw.js i /sense-cobertura, el que surt sense
-// connexió: no porten cap dada.
-const isPublic = createRouteMatcher([
-  "/", "/onboarding(.*)", "/sign-in(.*)", "/sign-up(.*)", "/f/(.*)", "/m/(.*)", "/a/(.*)", "/p/(.*)", "/j/(.*)", "/i/(.*)", "/u/(.*)", "/ct/(.*)", "/conf/(.*)", "/s/(.*)",
-  "/api/ics/(.*)", "/api/public-events/(.*)", "/api/cron/(.*)", "/api/file/(.*)", "/api/rider-pdf/(.*)", "/api/stripe/(.*)",
-  "/api/hora", "/api/mcp", "/api/mcp/(.*)", "/.well-known/(.*)", "/ia", "/sw.js", "/sense-cobertura",
-]);
+const isPublic = createRouteMatcher(PUBLIC);
 
 export default clerkMiddleware(async (auth, request) => {
+  const { pathname, search, searchParams } = request.nextUrl;
+  // Una adreça d'abans: porta a la d'ara. De moment, temporals (307): una de definitiva el navegador la recorda.
+  const now = moved(pathname, search);
+  if (now) return NextResponse.redirect(new URL(now, request.url), 307);
   if (!isPublic(request)) await auth.protect();
+  // Un enllaç a una pantalla d'un grup (?grup=…), acabat d'obrir: es fa com si aquest fos el grup triat, i
+  // ja surt la seva. Qui el deixa triat de debò és la pantalla (OpenGroup): si no és dels seus, no canvia res.
+  const group = searchParams.get("grup");
+  if (group && /^[\w-]{1,64}$/.test(group) && request.headers.get("sec-fetch-mode") === "navigate" && !request.headers.has("rsc")) {
+    request.cookies.set(BAND_COOKIE, group);
+    return NextResponse.next({ request: { headers: request.headers } });
+  }
 });
 
 export const config = {

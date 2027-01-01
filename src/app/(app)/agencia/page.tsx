@@ -11,8 +11,11 @@ import { MONTH_FULL, today } from "@/lib/format";
 import { monthBilling } from "@/lib/month-billing";
 import { bandRoster } from "@/lib/roster";
 import { syncAllBandPeopleToContacts } from "@/app/(app)/contactes/actions";
+import { paths } from "@/lib/paths";
+import { titleOf } from "@/lib/titles";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: titleOf(paths.agency()) };
 
 // Agència: pla i subscripció, qui en forma part i què pot fer cadascú,
 // invitacions pendents, dades de l'agència i tots els seus grups.

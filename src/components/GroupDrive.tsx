@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, type CSSProperties, type DragEvent, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import BackLink from "@/components/BackLink";
 import { FileSheet, FolderSheet } from "@/components/DriveEdit";
 import DriveViewer from "@/components/DriveViewer";
 import Icon from "@/components/Icon";
+import NotHere from "@/components/NotHere";
 import Sheet from "@/components/Sheet";
 import { showFail, showSoon } from "@/components/Soon";
 import useDriveUploads, { uploads } from "@/components/useDriveUploads";
@@ -13,6 +14,7 @@ import { GROUP_TABS, helpMark, type HomeTab, type SectionCard } from "@/componen
 import { ACCEPT, clock, coverOf, inFolder, isClear, megas, opens, spaceState, usageOf, type DriveData, type DriveFile, type DriveFolder, type DriveUsage } from "@/lib/drive";
 import type { Job } from "@/lib/drive-upload";
 import { screenIn } from "@/lib/motion";
+import { folderAt, paths } from "@/lib/paths";
 
 const hue = (h: number) => ({ "--hue": h }) as CSSProperties;
 const files = (n: number) => (n ? `${n} ${n === 1 ? "fitxer" : "fitxers"}` : "Buida");
@@ -22,9 +24,13 @@ const files = (n: number) => (n ? `${n} ${n === 1 ? "fitxer" : "fitxers"}` : "Bu
 export default function GroupDrive({ bandId, drive, tiles, onOpen }: { bandId: string; drive: DriveData; tiles: SectionCard[]; onOpen: (t: HomeTab) => void }) {
   const router = useRouter(), ready = !!drive.ready, canAdd = drive.canAdd !== false;
   // La carpeta oberta viu a l'adreça: així el botó d'enrere del mòbil en surt.
-  const asked = useSearchParams().get("carpeta"), [fresh, setFresh] = useState<DriveFolder | null>(null);
+  const pathname = usePathname(), [fresh, setFresh] = useState<DriveFolder | null>(null);
   // «fresh»: la que s'acaba de crear, mentre la pàgina no la porta. Així el que s'hi puja de seguida ja hi va.
-  const folder = drive.folders.find((f) => f.id === asked) || (fresh && fresh.id === asked ? fresh : null), at = folder?.id || null;
+  const found = folderAt(pathname, drive.folders) || folderAt(pathname, fresh ? [fresh] : []), folder = found || null, at = folder?.id || null;
+  // Si se n'ha canviat el nom, l'adreça es posa al dia; si s'ha eliminat mentre hi érem, la llista; si no hi ha estat mai, es diu.
+  const seen = useRef(false), proper = folder ? paths.folder(folder.id, folder.name) : found === null && seen.current ? paths.home("recursos") : null;
+  if (folder) seen.current = true;
+  useEffect(() => { if (proper && proper !== window.location.pathname && pathname === window.location.pathname) window.history.replaceState(window.history.state, "", proper); }, [proper, pathname]);
   const [editing, setEditing] = useState<DriveFile | null>(null), [naming, setNaming] = useState<DriveFolder | "nova" | null>(null), [over, setOver] = useState(false);
   const [space, setSpace] = useState(false), [open, setOpen] = useState<DriveFile | null>(null);
   const jobs = useDriveUploads(bandId, drive.files.map((f) => f.id), () => router.refresh()), here = jobs.filter((j) => j.folderId === at);
@@ -36,11 +42,10 @@ export default function GroupDrive({ bandId, drive, tiles, onOpen }: { bandId: s
     if (box.current) screenIn(box.current, !at);
   }, [at]);
 
-  const address = (id: string | null) => window.location.pathname + "?tab=recursos" + (id ? "&carpeta=" + id : "");
-  function enter(id: string) { window.history.pushState({ carpeta: id }, "", address(id)); window.scrollTo(0, 0); }
+  function enter(f: { id: string; name: string }) { window.history.pushState({ carpeta: f.id }, "", paths.folder(f.id, f.name)); window.scrollTo(0, 0); }
   function leave() {
     if (window.history.state?.carpeta) window.history.back(); // s'hi ha entrat des d'aquí
-    else window.history.replaceState(null, "", address(null));
+    else window.history.replaceState(null, "", paths.home("recursos"));
   }
   const upload = (list: FileList | null) => { if (list?.length) uploads.add(bandId, at, [...list]); };
   const pick = () => (!ready ? showSoon("Pujar fitxers") : full ? showFail("No hi cap res més. Elimina algun fitxer per fer lloc.") : picker.current?.click());
@@ -52,6 +57,7 @@ export default function GroupDrive({ bandId, drive, tiles, onOpen }: { bandId: s
   } : {};
   const riders = tiles.find((t) => t.tab === "documents"), cards = tiles.filter((t) => t.tab !== "documents");
 
+  if (found === null && !seen.current) return <NotHere />;
   const put = canAdd && <button type="button" className="es-btn main dv-add" data-help="drive-puja" onClick={pick}><Icon name="upload" size={19} /><span>Puja fitxers</span></button>;
 
   return (
@@ -88,7 +94,7 @@ export default function GroupDrive({ bandId, drive, tiles, onOpen }: { bandId: s
           {drive.folders.map((f) => {
             const cover = coverOf(drive.files, f.id), up = jobs.filter((j) => j.folderId === f.id && (j.state === "espera" || j.state === "puja")).length;
             return (
-              <button key={f.id} type="button" className="dv-fold" style={hue(290)} onClick={() => enter(f.id)}>
+              <button key={f.id} type="button" className="dv-fold" style={hue(290)} onClick={() => enter(f)}>
                 <span className={"dv-cover" + (cover.length > 1 ? " four" : "")}>{cover.length ? cover.map((x) => <img key={x.id} className={isClear(x.name) ? "clear" : undefined} src={x.thumb} alt="" loading="lazy" />) : <Icon name="folder" size={30} />}</span>
                 <b>{f.name}</b><small>{up ? `Pujant-n'hi ${up}` : files(drive.files.filter((x) => x.folderId === f.id).length)}</small>
               </button>
@@ -136,11 +142,11 @@ export default function GroupDrive({ bandId, drive, tiles, onOpen }: { bandId: s
       {open && <DriveViewer files={media} at={drive.files.find((f) => f.id === open.id) || open} onMove={setOpen} onClose={() => setOpen(null)} onEdit={setEditing} />}
       {editing && (
         <FileSheet bandId={bandId} file={editing} folders={drive.folders} onClose={() => setEditing(null)}
-          onSaved={() => router.refresh()} onDone={() => { setEditing(null); setOpen(null); router.refresh(); }} />
+          onDone={() => { setEditing(null); setOpen(null); router.refresh(); }} />
       )}
       {naming && (
-        <FolderSheet bandId={bandId} folder={naming === "nova" ? null : naming} onClose={() => setNaming(null)} onSaved={() => router.refresh()}
-          onDone={(id, name) => { setNaming(null); if (!id) { setFresh(null); leave(); } else if (naming === "nova") { setFresh({ id, name, mine: true }); enter(id); } router.refresh(); }} />
+        <FolderSheet bandId={bandId} folder={naming === "nova" ? null : naming} onClose={() => setNaming(null)}
+          onDone={(id, name) => { setNaming(null); if (!id) { setFresh(null); leave(); } else if (naming === "nova") { setFresh({ id, name, mine: true }); enter({ id, name }); } router.refresh(); }} />
       )}
     </div>
   );

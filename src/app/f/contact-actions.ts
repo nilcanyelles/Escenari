@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { appChanged } from "@/lib/fresh";
 import { validShareLink } from "@/lib/share-link";
 import { searchContacts, createRouteContact, publicContactFields } from "@/lib/contacts-data";
 import type { Contact } from "@/lib/types";
@@ -23,6 +23,6 @@ export async function createContactPublicAction(token: string, input: { name: st
   const link = await validShareLink(token);
   if (!link) return null;
   const c = await createRouteContact(link.workspace_id, input);
-  if (c) { revalidatePath("/contactes"); revalidatePath("/agencia"); }
+  if (c) appChanged();
   return c ? publicContactFields(c) : null;
 }

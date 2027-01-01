@@ -13,6 +13,7 @@ import { openCardAction, openPersonCardAction } from "@/app/p/profile-actions";
 import type { Found, FoundKind } from "@/lib/search";
 import { canLeave } from "@/lib/leave-guard";
 import { goTo } from "@/lib/use-url-param";
+import { paths } from "@/lib/paths";
 
 // El cercador general: la lupa de la capçalera, Ctrl+K o «/». Porta directe a
 // un bolo, un grup, un contacte, una cançó o una persona, i a qualsevol
@@ -25,37 +26,37 @@ type Screen = { title: string; detail: string; href: string; other?: string; qui
 // Les pantalles de cada vista, per anar-hi escrivint el nom. No toquen la base.
 const SCREENS: Record<"manager" | "artist", Screen[]> = {
   manager: [
-    { title: "Inici", detail: "Resum", href: "/resum", other: "resum inicio home portada" },
-    { title: "La meva agència", detail: "Pla, grups i membres", href: "/agencia", other: "pla subscripcio agencia logo nom" },
-    { title: "Grups de l'agència", detail: "Agència", href: "/agencia?tab=grups", other: "grups bandes crear grup" },
-    { title: "Usuaris i permisos", detail: "Agència", href: "/agencia?tab=membres", other: "membres usuaris permisos convidar gestors equip", quiet: true },
-    { title: "La meva disponibilitat", detail: "El teu compte", href: "/disponibilitat", other: "no disponible vacances google calendar calendari agenda calendario" },
-    { title: "Esdeveniments", detail: "Bolos i assajos", href: "/concerts", other: "bolos concerts assajos actuacions llista" },
-    { title: "Rutes i gires", detail: "Esdeveniments", href: "/rutes", other: "viatges gires rutes trajectes desplaçaments" },
-    { title: "Estadístiques", detail: "Números", href: "/estadistiques", other: "diners ingressos despeses catxets xifres", soon: SOON.stats },
-    { title: "Facturació", detail: "Factures", href: "/facturacio", other: "factures cobraments facturas" },
-    { title: "Contactes", detail: "Promotors, sales i proveïdors", href: "/contactes", other: "promotors ajuntaments sales contactos" },
-    { title: "Base de dades", detail: "Persones", href: "/base-de-dades", other: "musics tecnics persones base dades" },
-    { title: "Busca suplents", detail: "Equip", href: "/suplents", other: "suplencies suplents substituts suplentes" },
-    { title: "Biblioteca de cançons", detail: "El teu compte", href: "/artista/biblioteca", other: "cancons partitures practica" },
-    { title: "Suplències", detail: "El teu compte", href: "/suplencies", other: "suplencies borsa fer de suplent" },
-    { title: "Perfil personal", detail: "El teu compte", href: "/perfil", other: "perfil foto telefon", quiet: true },
-    { title: "Connecta la IA", detail: "El teu compte", href: "/ia", other: "ia claude chatgpt assistent mcp connector", quiet: true },
-    { title: "Canvia la contrasenya", detail: "El teu compte", href: "/compte/security", other: "contrasenya seguretat compte correu password", quiet: true },
+    { title: "Inici", detail: "Resum", href: paths.entry, other: "resum inicio home portada" },
+    { title: "La meva agència", detail: "Pla, grups i membres", href: paths.agency(), other: "pla subscripcio agencia logo nom" },
+    { title: "Grups de l'agència", detail: "Agència", href: paths.agency("grups"), other: "grups bandes crear grup" },
+    { title: "Usuaris i permisos", detail: "Agència", href: paths.agency("membres"), other: "membres usuaris permisos convidar gestors equip", quiet: true },
+    { title: "La meva disponibilitat", detail: "El teu compte", href: paths.availability, other: "no disponible vacances google calendar calendari agenda calendario" },
+    { title: "Esdeveniments", detail: "Bolos i assajos", href: paths.events, other: "bolos concerts assajos actuacions llista" },
+    { title: "Rutes i gires", detail: "Esdeveniments", href: paths.trips, other: "viatges gires rutes trajectes desplaçaments" },
+    { title: "Estadístiques", detail: "Números", href: paths.stats, other: "diners ingressos despeses catxets xifres", soon: SOON.stats },
+    { title: "Facturació", detail: "Factures", href: paths.invoices(), other: "factures cobraments facturas" },
+    { title: "Contactes", detail: "Promotors, sales i proveïdors", href: paths.contacts(), other: "promotors ajuntaments sales contactos" },
+    { title: "Base de dades", detail: "Persones", href: paths.people, other: "musics tecnics persones base dades" },
+    { title: "Busca suplents", detail: "Equip", href: paths.subs, other: "suplencies suplents substituts suplentes" },
+    { title: "Biblioteca de cançons", detail: "El teu compte", href: paths.library, other: "cancons partitures practica" },
+    { title: "Suplències", detail: "El teu compte", href: paths.subJobs, other: "suplencies borsa fer de suplent" },
+    { title: "Perfil personal", detail: "El teu compte", href: paths.profile, other: "perfil foto telefon", quiet: true },
+    { title: "Connecta la IA", detail: "El teu compte", href: paths.ai, other: "ia claude chatgpt assistent mcp connector", quiet: true },
+    { title: "Canvia la contrasenya", detail: "El teu compte", href: paths.password, other: "contrasenya seguretat compte correu password", quiet: true },
   ],
   artist: [
-    { title: "La meva disponibilitat", detail: "El teu compte", href: "/disponibilitat", other: "no disponible vacances google calendar calendari agenda calendario" },
-    { title: "Esdeveniments", detail: "Bolos i assajos", href: "/artista/concerts", other: "bolos concerts assajos actuacions" },
-    { title: "Rutes i gires", detail: "Esdeveniments", href: "/artista/rutes", other: "viatges gires rutes" },
-    { title: "Estadístiques", detail: "Números", href: "/artista/estadistiques", other: "diners catxets cobrat xifres", soon: SOON.stats },
-    { title: "Contactes", detail: "Contactes", href: "/artista/contactes", other: "contactes companys contactos" },
-    { title: "Biblioteca de cançons", detail: "Repertori", href: "/artista/biblioteca", other: "cancons repertori partitures audios setlist" },
-    { title: "Pràctica", detail: "Repertori", href: "/practica", other: "practicar assajar estudiar" },
-    { title: "Suplències", detail: "Suplents", href: "/suplencies", other: "suplents substituts suplentes" },
-    { title: "Uneix-te o crea un grup", detail: "Els meus grups", href: "/els-meus-grups", other: "grups unir-se codi invitacio crear" },
-    { title: "Perfil personal", detail: "El teu compte", href: "/artista/perfil", other: "perfil foto instruments telefon", quiet: true },
-    { title: "Connecta la IA", detail: "El teu compte", href: "/ia", other: "ia claude chatgpt assistent mcp connector", quiet: true },
-    { title: "Canvia la contrasenya", detail: "El teu compte", href: "/compte/security", other: "contrasenya seguretat compte correu password", quiet: true },
+    { title: "La meva disponibilitat", detail: "El teu compte", href: paths.availability, other: "no disponible vacances google calendar calendari agenda calendario" },
+    { title: "Esdeveniments", detail: "Bolos i assajos", href: paths.events, other: "bolos concerts assajos actuacions" },
+    { title: "Rutes i gires", detail: "Esdeveniments", href: paths.trips, other: "viatges gires rutes" },
+    { title: "Estadístiques", detail: "Números", href: paths.stats, other: "diners catxets cobrat xifres", soon: SOON.stats },
+    { title: "Contactes", detail: "Contactes", href: paths.contacts(), other: "contactes companys contactos" },
+    { title: "Biblioteca de cançons", detail: "Repertori", href: paths.library, other: "cancons repertori partitures audios setlist" },
+    { title: "Pràctica", detail: "Repertori", href: paths.practice, other: "practicar assajar estudiar" },
+    { title: "Suplències", detail: "Suplents", href: paths.subJobs, other: "suplents substituts suplentes" },
+    { title: "Uneix-te o crea un grup", detail: "Els meus grups", href: paths.joinGroup(), other: "grups unir-se codi invitacio crear" },
+    { title: "Perfil personal", detail: "El teu compte", href: paths.profile, other: "perfil foto instruments telefon", quiet: true },
+    { title: "Connecta la IA", detail: "El teu compte", href: paths.ai, other: "ia claude chatgpt assistent mcp connector", quiet: true },
+    { title: "Canvia la contrasenya", detail: "El teu compte", href: paths.password, other: "contrasenya seguretat compte correu password", quiet: true },
   ],
 };
 
@@ -210,7 +211,7 @@ export function SearchDialog({ access }: { access: HelpAccess }) {
     if (!r) return;
     close();
     if (r.soon) showSoon(r.title);
-    else if (/^(\/artista)?\/perfil$/.test(r.href) && !r.task) openOwnProfile();
+    else if (r.href === paths.profile && !r.task) openOwnProfile();
     else if (!canLeave()) return; // el formulari obert té canvis sense desar: ho pregunta ell
     else if (r.kind === "persona" && r.bandId) person.open(r.title, r.bandId);
     else if (r.task) startGuide(r.task, router, r.task.steps.some((p) => p.help));

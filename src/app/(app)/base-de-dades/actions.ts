@@ -1,20 +1,11 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { revalidatePath } from "next/cache";
+import { appChanged } from "@/lib/fresh";
 import { requireManagerAction } from "@/lib/current-user";
 import { requireConcertAccess } from "@/lib/band-access";
 import { normalize } from "@/lib/text";
 import { syncClientToContacts } from "@/app/(app)/contactes/actions";
-
-function revalidateAll() {
-  revalidatePath("/base-de-dades");
-  revalidatePath("/concerts");
-  revalidatePath("/grups");
-  revalidatePath("/resum");
-  revalidatePath("/calendari");
-  revalidatePath("/facturacio");
-}
 
 export async function updateConcertFieldAction(id: string, field: "bandName" | "city" | "venue" | "amount" | "date" | "status", value: string | number) {
   const { workspaceId } = await requireManagerAction();
@@ -23,7 +14,7 @@ export async function updateConcertFieldAction(id: string, field: "bandName" | "
   const col = columns[field];
   if (!col) return;
   await pool.query(`update concerts set ${col} = $1 where id = $2 and workspace_id = $3`, [value, id, workspaceId]);
-  revalidateAll();
+  appChanged();
 }
 
 export async function cycleConcertStatusAction(id: string) {
@@ -34,7 +25,7 @@ export async function cycleConcertStatusAction(id: string) {
   if (!row) return;
   const next = order[(order.indexOf(row.status) + 1) % order.length];
   await pool.query("update concerts set status=$1 where id=$2 and workspace_id=$3", [next, id, workspaceId]);
-  revalidateAll();
+  appChanged();
 }
 
 export async function updateBandFieldAction(id: string, field: "name" | "rate", value: string | number) {
@@ -45,7 +36,7 @@ export async function updateBandFieldAction(id: string, field: "name" | "rate", 
   if (field === "name") {
     await pool.query("update concerts set band_name = $1 where band_id = $2 and workspace_id = $3", [value, id, workspaceId]);
   }
-  revalidateAll();
+  appChanged();
 }
 
 // "concertId": quan ve de la fitxa d'un concert (l'admin del grup omplint
@@ -71,7 +62,6 @@ export async function upsertClientDetailsAction(clientName: string, field: "cif"
   await pool.query(`update client_details set ${field} = $1 where client_name = $2 and workspace_id = $3`, [value, clientName, workspaceId]);
   const cd = (await pool.query("select cif, nom, address from client_details where client_name=$1 and workspace_id=$2", [clientName, workspaceId])).rows[0];
   await syncClientToContacts(workspaceId, clientName, cd);
-  revalidateAll();
-  revalidatePath("/contactes");
+  appChanged();
 }
 

@@ -18,6 +18,7 @@ import type { CardGroup, PersonCardData } from "@/lib/person-card";
 import { waNumber } from "@/lib/phone";
 import { socialLink } from "@/lib/social-links";
 import { bandColor, instrumentIconFor } from "@/lib/tags";
+import { paths } from "@/lib/paths";
 
 // La fitxa d'una persona, com un cartell: la foto, el nom, què fa, com contactar-hi, les
 // xifres i els grups, tot d'un cop d'ull. La mateixa al teu perfil, des d'Equip i als enllaços /p/….
@@ -152,7 +153,7 @@ export default function PersonCard({ card: c, here, foot, loading, onClose, onCh
           <Figures list={[[c.done, one(c.done, "bolo fet", "bolos fets"), true], [c.rehearsals, one(c.rehearsals, "assaig fet", "assajos fets")], [c.since, "primer bolo"]]} />
         ) : k > 0 && !loading && <p className="per-yet">Encara no {c.mine ? "has" : "ha"} fet cap bolo.</p>}
 
-        {c.mine && !c.groups.length && !loading && <Link className="per-join" href="/els-meus-grups"><Icon name="users" /><b>Uneix-te a un grup o crea&apos;n un</b><Icon name="next" /></Link>}
+        {c.mine && !c.groups.length && !loading && <Link className="per-join" href={paths.joinGroup()}><Icon name="users" /><b>Uneix-te a un grup o crea&apos;n un</b><Icon name="next" /></Link>}
         {k > 0 && (
           <div className={"per-groups" + (group ? " mini" : k === 1 ? " one" : k > 3 ? " many" : "")} style={{ "--k": k === 1 ? 1 : k > 3 ? 4 : 3, "--kd": k > 4 ? 4 : k } as CSSProperties}>
             {groups.map((g) => (

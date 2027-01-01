@@ -3,6 +3,7 @@ import { verifyClerkToken } from "@clerk/mcp-tools/server";
 import { createMcpHandler, withMcpAuth } from "mcp-handler";
 import { registerTools, SERVER_INSTRUCTIONS } from "@/lib/mcp/tools";
 import { MCP_RESOURCE_METADATA_PATH, SITE_RESOURCE_METADATA_PATH, usesSiteResource } from "@/lib/mcp/core";
+import { paths } from "@/lib/paths";
 
 // El servidor MCP remot amb què parlen ChatGPT (apps / connectors) i Claude
 // (connectors personalitzats): Streamable HTTP, sense estat. L'usuari hi
@@ -40,7 +41,7 @@ const SERVER_INFO = {
   title: "Escenari",
   version: "1.0.0",
   description: "Run your music groups from the chat: gigs, rehearsals, attendance, unavailable days, fees and expenses.",
-  ...(APP_URL ? { websiteUrl: `${APP_URL}/ia` } : {}),
+  ...(APP_URL ? { websiteUrl: APP_URL + paths.ai } : {}),
 };
 
 const handler = createMcpHandler((server) => registerTools(server), {

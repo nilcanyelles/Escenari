@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { getProfile } from "@/lib/current-user";
 import { bandPhotoDataUri } from "@/lib/tags";
 import ClaimBandView from "./ClaimBandView";
+import { paths } from "@/lib/paths";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +32,7 @@ export default async function ClaimBandPage({ params }: { params: Promise<{ toke
   )).rows[0];
   if (!inv) redirect("/"); // una invitació que ja no hi és
   const logo = inv.logo || bandPhotoDataUri({ id: inv.band_id, name: inv.band_name });
-  const back = `/i/${token}`;
+  const back = paths.links.groupInvite(token);
 
   const { userId } = await auth();
   if (!userId) {
@@ -49,8 +50,8 @@ export default async function ClaimBandPage({ params }: { params: Promise<{ toke
           Entra o crea un compte de músic i el reclamaràs amb un clic.
         </p>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          <Link className="btn-primary" style={{ textDecoration: "none", width: "auto" }} href={`/sign-up?redirect_url=${encodeURIComponent(back)}`}>Crea un compte</Link>
-          <Link className="btn-outline" style={{ textDecoration: "none" }} href={`/sign-in?redirect_url=${encodeURIComponent(back)}`}>Ja tinc compte</Link>
+          <Link className="btn-primary" style={{ textDecoration: "none", width: "auto" }} href={paths.signUp(back)}>Crea un compte</Link>
+          <Link className="btn-outline" style={{ textDecoration: "none" }} href={paths.signIn(back)}>Ja tinc compte</Link>
         </div>
       </Screen>
     );
@@ -58,7 +59,7 @@ export default async function ClaimBandPage({ params }: { params: Promise<{ toke
 
   const profile = await getProfile();
   // Sense perfil: primer l'alta com a artista, i torna aquí.
-  if (!profile) redirect(`/onboarding?next=${encodeURIComponent(back)}`);
+  if (!profile) redirect(paths.onboarding(back));
 
   return (
     <Screen>

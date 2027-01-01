@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import UsernameField from "@/components/UsernameField";
 import { updateUsernameAction } from "@/app/p/profile-actions";
+import { paths } from "@/lib/paths";
 
 export default function ChooseUsernameForm({ name, role }: { name: string; role: "manager" | "artist" }) {
   const router = useRouter();
@@ -18,7 +19,7 @@ export default function ChooseUsernameForm({ name, role }: { name: string; role:
     setError("");
     const res = await updateUsernameAction(username);
     if (!res.ok) { setError(res.error || "No s'ha pogut desar."); setBusy(false); return; }
-    router.push(role === "artist" ? "/artista" : "/resum");
+    router.push(role === "artist" ? paths.entry : paths.entry);
     router.refresh();
   }
 

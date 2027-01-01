@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, type CSSProperties, type MouseEvent } from "react";
 import Icon from "@/components/Icon";
 import { showSoon } from "@/components/Soon";
 import type { TabSlides } from "@/components/shell/slides";
 import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
-import { mainTabs, rootTab, tabAt, type GroupArea, type MainTab, type MyGroup, type TabLink } from "@/lib/my-groups";
+import { mainTabs, rootTab, tabAt, type MainTab, type MyGroup, type TabLink } from "@/lib/my-groups";
 import { SLIDE_MS } from "@/lib/pager";
+import { sameScreen } from "@/lib/paths";
 
 // La marca de l'ajuda «?» de cada pestanya (src/lib/help-tasks.ts).
 const HELP: Partial<Record<MainTab, string>> = { inici: "grup-tab-inici", equip: "grup-tab-equip", cancons: "grup-tab-cancons" };
@@ -20,12 +21,11 @@ const phone = () => window.matchMedia("(max-width: 899px)").matches;
 // Les pestanyes de l'app: a baix al mòbil i a dalt a l'escriptori (vegeu style.css). El fons de
 // l'activa és una sola peça (.tab-pill) que va d'una a l'altra: seguint el dit quan es llisca la
 // pantalla (shell/slides.ts), sola quan es toca, o arrossegant-la des del menú mateix.
-export default function TabBar({ group, all, slides, onPlace }: {
-  group: MyGroup | null; all: GroupArea; slides: TabSlides | null;
+export default function TabBar({ group, slides, onPlace }: {
+  group: MyGroup | null; slides: TabSlides | null;
   onPlace: (here: MainTab | null, within: MainTab | null) => void; // on s'és, tan bon punt hi és
 }) {
-  const path = usePathname(), query = useSearchParams().get("tab"), now = tabAt(path, query);
-  const tabs = mainTabs(group, all), here = rootTab(tabs, path, query)?.key ?? null;
+  const path = usePathname(), now = tabAt(path), tabs = mainTabs(group), here = rootTab(tabs, path)?.key ?? null;
   const nav = useRef<HTMLElement>(null), pill = useRef<HTMLSpanElement>(null), at = useRef<number | null>(null);
   const live = useRef<{ tabs: TabLink[]; now: MainTab | null; slides: TabSlides | null }>({ tabs, now, slides });
   live.current = { tabs, now, slides };
@@ -58,7 +58,7 @@ export default function TabBar({ group, all, slides, onPlace }: {
     slides?.arrived();
     rest();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path, query, group?.id, slides]);
+  }, [path, group?.id, slides]);
   useEffect(() => slides?.watch((L, R, f) => {
     if (at.current !== null) return; // la porta el dit
     const { tabs } = live.current, i = (k: MainTab) => tabs.findIndex((t) => t.key === k);
@@ -133,10 +133,10 @@ export default function TabBar({ group, all, slides, onPlace }: {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
     if (slides?.tap(t.key)) { e.preventDefault(); return; }
     const to = new URL(t.href, location.href);
-    if (to.pathname !== location.pathname || !to.pathname.endsWith("/grup")) return;
+    if (!sameScreen(to.pathname, location.pathname)) return;
     // Dins del grup ja hi és tot carregat: canviar de secció és instantani.
     e.preventDefault();
-    if (to.search !== location.search) window.history.pushState(null, "", t.href);
+    if (to.pathname + to.search !== location.pathname + location.search) window.history.pushState(null, "", t.href);
     window.scrollTo(0, 0);
   };
   return (

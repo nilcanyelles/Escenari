@@ -4,15 +4,14 @@ import test, { before, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
 import { actAs, freshDb, load } from "./support/app.mjs";
 
-const { getMyGroups, ownGroup, toEventArea, toGroupArea } = await load("lib/my-groups-data.ts");
+const { eventArea, getMyGroups, ownGroup, scopeHere } = await load("lib/my-groups-data.ts");
 const { currentGroup, entryGroup, hrefIn, mainTabs, partIn, tabAt } = await load("lib/my-groups.ts");
 const { getProfile } = await load("lib/current-user.ts");
 const { getBands } = await load("lib/data.ts");
 const { monthBilling } = await load("lib/month-billing.ts");
 const { createAgencyAction } = await load("app/(artist)/actions.ts");
-const { default: MaterialPage } = await load("app/(artist)/material/[bandId]/page.tsx");
-const { default: Agenda } = await load("app/(app)/agenda/page.tsx");
-const { default: AgendaMusic } = await load("app/(artist)/artista/agenda/page.tsx");
+const { default: MaterialPage } = await load("app/(app)/material/[bandId]/page.tsx");
+const { GroupPlace } = await load("app/(app)/(grup)/place.tsx");
 const { getArtistBands } = await load("lib/artist-data.ts");
 
 let db;
@@ -62,27 +61,27 @@ test("ser-hi com a mànager automàtic no és formar-ne part; vinculat, sí", ()
 });
 
 test("les pestanyes són les dels permisos de cada grup", async () => {
-  const groups = await mine("gemma"), keys = (id) => mainTabs(groups.find((g) => g.id === id), "manager").map((t) => t.key).join(" ");
+  const groups = await mine("gemma"), keys = (id) => mainTabs(groups.find((g) => g.id === id)).map((t) => t.key).join(" ");
   assert.equal(keys("toca"), "inici esdeveniments cancons equip recursos estadistiques");
   assert.equal(keys("fora"), "inici esdeveniments equip recursos estadistiques");
-  assert.equal(mainTabs(null, "manager").map((t) => t.key).join(" "), "esdeveniments estadistiques");
-  assert.equal(mainTabs(groups.find((g) => g.id === "fora"), "manager")[1].href, "/artista/concerts");
+  assert.equal(mainTabs(null).map((t) => t.key).join(" "), "esdeveniments estadistiques");
+  assert.deepEqual(mainTabs(groups[0]).map((t) => t.href), ["/inici", "/esdeveniments", "/cancons", "/equip", "/documents", "/estadistiques"]);
 });
 
 test("en canviar de grup es queda a la mateixa pestanya, o va a l'Inici si no hi és", async () => {
   const groups = await mine("gemma"), by = (id) => groups.find((g) => g.id === id);
-  assert.equal(hrefIn(by("agencia"), "manager", "cancons"), "/grup?tab=cancons");
-  assert.equal(hrefIn(by("fora"), "manager", "cancons"), "/artista/grup");
-  assert.equal(hrefIn(by("fora"), "manager", "esdeveniments"), "/artista/concerts");
-  assert.equal(hrefIn(null, "manager", "equip"), "/concerts");
-  assert.equal(hrefIn(by("toca"), "manager", null), "/grup");
+  assert.equal(hrefIn(by("agencia"), "cancons"), "/cancons");
+  assert.equal(hrefIn(by("fora"), "cancons"), "/inici");
+  assert.equal(hrefIn(by("fora"), "esdeveniments"), "/esdeveniments");
+  assert.equal(hrefIn(null, "equip"), "/esdeveniments");
+  assert.equal(hrefIn(by("toca"), null), "/inici");
 });
 
 test("quina pestanya hi ha oberta", () => {
-  const at = { "/grup": "inici", "/artista/concerts": "esdeveniments", "/artista/rutes": "esdeveniments", "/concerts/x": "esdeveniments", "/grup/xarxes": "inici", "/agencia": null, "/grups": null, "/artista/biblioteca": null };
-  for (const [path, tab] of Object.entries(at)) assert.equal(tabAt(path, null), tab, path);
-  for (const tab of ["recursos", "documents", "cotxes", "contactes"]) assert.equal(tabAt("/artista/grup", tab), "recursos", tab);
-  assert.equal(tabAt("/grup", "permisos"), "inici");
+  const at = { "/inici": "inici", "/esdeveniments": "esdeveniments", "/rutes": "esdeveniments", "/esdeveniments/x": "esdeveniments", "/xarxes": "inici", "/cancons": "cancons", "/equip": "equip", "/equip/suplents": "equip", "/estadistiques": "estadistiques",
+    "/documents": "recursos", "/documents/riders": "recursos", "/documents/vehicles": "recursos", "/documents/contactes": "recursos", "/documents/fotos-11aa22": "recursos", "/documents/contactes/tots": "recursos",
+    "/configuracio": "inici", "/configuracio/permisos": "inici", "/agencia": null, "/perfil": null, "/biblioteca": null };
+  for (const [path, tab] of Object.entries(at)) assert.equal(tabAt(path), tab, path);
 });
 
 test("s'entra a l'últim grup i, si ja no hi és, al primer on es toca", async () => {
@@ -95,20 +94,19 @@ test("s'entra a l'últim grup i, si ja no hi és, al primer on es toca", async (
   assert.equal(currentGroup(groups.slice(0, 1), ""), "toca");
 });
 
-test("un enllaç o un grup de l'altra àrea porta a la pantalla que toca, i mai a un grup d'altri", async () => {
+test("cada cosa té una sola adreça, i la versió que toca la decideix el grup, mai la de gestor d'un grup d'altri", async () => {
   await mine("gemma");
-  const p = await getProfile();
-  assert.equal(await went(() => toEventArea("b2", "manager")), "/artista/concerts/b2");
-  assert.equal(await went(() => toEventArea("b1", "artist")), "/concerts/b1");
-  assert.equal(await went(() => toEventArea("b1", "manager")), "");
-  assert.equal(await went(() => toEventArea("b3", "manager")), "");
-  assert.equal(await went(() => toGroupArea(p, "fora", [{ id: "toca" }], "manager", "/grup")), "/artista/grup");
-  assert.equal(await went(() => toGroupArea(p, "toca", [{ id: "toca" }], "artist", "/grup")), "");
-  assert.equal(await went(() => toGroupArea(p, "", [], "manager", "/grup")), "");
+  const area = async (id) => eventArea(await getProfile(), id), here = async (cookie) => { globalThis.__testCookie = cookie; try { const { bandId, area } = await scopeHere(await getProfile()); return bandId + " " + area; } finally { globalThis.__testCookie = undefined; } };
+  assert.deepEqual(await Promise.all(["b1", "b2", "b3"].map(area)), ["manager", "artist", "artist"]);
+  assert.deepEqual([await here("toca"), await here("fora"), await here("alie"), await here("")], ["toca manager", "fora artist", " manager", " manager"]);
   assert.equal(await ownGroup("alie"), "");
   assert.equal(await ownGroup("fora"), "fora");
   actAs("music");
-  assert.equal(await went(() => toEventArea("b1", "artist")), "");
+  assert.equal(await area("b1"), "artist");
+  assert.equal(await here(""), "alie artist");
+  // Qui només veu alguns grups de l'agència: dels altres, mai la pantalla de gestor.
+  actAs("nomes");
+  assert.deepEqual([await area("b1"), await here("toca")], ["artist", "agencia manager"]);
 });
 
 test("un músic crea la seva agència sense perdre cap grup, i només una", async () => {
@@ -136,11 +134,12 @@ test("un músic crea la seva agència sense perdre cap grup, i només una", asyn
 test("els enllaços antics porten a les pestanyes, i mai a un grup d'altri", async () => {
   const material = (id) => went(() => MaterialPage({ params: Promise.resolve({ bandId: id }) }));
   actAs("gemma");
-  assert.equal(await material("toca"), "/grup?grup=toca&tab=cancons");
-  assert.equal(await material("fora"), "/artista/grup?grup=fora");
+  assert.equal(await material("toca"), "/cancons?grup=toca");
+  assert.equal(await material("fora"), "/inici?grup=fora");
   assert.equal(await material("alie"), "notFound");
-  assert.equal(await went(() => Agenda()), "/concerts");
-  assert.equal(await went(() => AgendaMusic()), "/artista/concerts");
+  // Una adreça amb ?grup=: el d'altri no hi és; un de seu, s'obre. Sense cap grup triat, als esdeveniments.
+  const place = (grup) => went(() => GroupPlace({ search: Promise.resolve({ grup }) }));
+  assert.deepEqual([await place("alie"), await place("fora"), await place(undefined)], ["notFound", "", "/esdeveniments"]);
 });
 
 test("la facturació del mes: les factures fetes i, dels altres bolos, l'import amb IVA", () => {
@@ -152,16 +151,16 @@ test("la facturació del mes: les factures fetes i, dels altres bolos, l'import 
 
 // ---- «Tots els grups» (bloc 4) ----
 
-const { default: ConcertsPage } = await load("app/(app)/concerts/page.tsx");
-const { default: ArtistConcertsPage } = await load("app/(artist)/artista/concerts/page.tsx");
-const open = async (Page) => (await Page({ searchParams: Promise.resolve({ full: "1" }) })).props;
+const { default: EventsPage } = await load("app/(app)/esdeveniments/page.tsx");
+// La pàgina tria la versió (gestor o músic), i la versió en porta les dades.
+const open = async () => { const view = await EventsPage({ searchParams: Promise.resolve({ full: "1" }) }), { props } = await view.type(view.props); return { ...props, version: view.type.name }; };
 const ids = (list) => list.map((x) => x.id).sort();
 
 test("«Tots els grups» d'un gestor porta també els de fora, amb el que hi pot veure i fer com a músic", async () => {
   await db.query("update concerts set amount=900");
   await db.query(`insert into concerts (id, workspace_id, band_id, band_name, date, kind, invited) values ('b4', 'ws2', 'fora', 'Delta', '2027-01-02', 'assaig', '["Un altre"]')`);
   actAs("gemma");
-  const p = await open(ConcertsPage);
+  const p = await open();
   assert.equal(p.selectedBandId, "");
   assert.deepEqual(ids(p.bands), ["agencia", "fora", "tecnica", "toca"]);
   assert.deepEqual(ids(p.concerts), ["b1", "b2"]); // ni els d'altri (b3) ni on no està convocada (b4)
@@ -175,17 +174,18 @@ test("«Tots els grups» d'un gestor porta també els de fora, amb el que hi pot
 
 test("«Tots els grups» és una sola pantalla: la que toca a cadascú", async () => {
   actAs("gemma");
-  assert.equal(await went(() => open(ArtistConcertsPage)), "/concerts");
+  assert.equal((await open()).version, "ManagerEvents");
   actAs("nomes"); // un sol grup, de l'agència
-  assert.equal((await open(ConcertsPage)).selectedBandId, "agencia");
+  assert.equal((await open()).selectedBandId, "agencia");
   actAs("music");
-  const p = await open(ArtistConcertsPage);
+  const p = await open();
+  assert.equal(p.version, "MemberEvents");
   assert.deepEqual([p.selectedBandId, ids(p.concerts)], ["alie", ["b3"]]);
   // Un gestor d'agència amb un sol grup, i de fora: hi entra com a músic.
   await db.query("delete from bands where workspace_id='ws'");
   actAs("gemma");
-  assert.equal(await went(() => open(ConcertsPage)), "/artista/concerts");
-  assert.equal((await open(ArtistConcertsPage)).selectedBandId, "fora");
+  const q = await open();
+  assert.deepEqual([q.version, q.selectedBandId], ["MemberEvents", "fora"]);
 });
 
 test("a cada grup, els permisos que hi té: crear, i els bolos només si n'és admin", async () => {
@@ -194,7 +194,7 @@ test("a cada grup, els permisos que hi té: crear, i els bolos només si n'és a
   await db.query("update bands set members=$1 where id='fora'", [perms({ admin: true })]);
   await db.query("insert into band_members (band_id, clerk_user_id, member_name) values ('fora', 'music', 'Algú')");
   actAs("music");
-  const { rights, bands, selectedBandId } = await open(ArtistConcertsPage);
+  const { rights, bands, selectedBandId } = await open();
   assert.equal(selectedBandId, "");
   assert.deepEqual(ids(bands), ["alie", "fora"]);
   assert.deepEqual([rights.alie.events, rights.alie.admin, rights.fora.events, rights.fora.admin], [true, false, true, true]);
@@ -202,12 +202,10 @@ test("a cada grup, els permisos que hi té: crear, i els bolos només si n'és a
 
 test("lliscant de costat es va a la pestanya del costat, només des de la portada de cadascuna", async () => {
   const { rootTab, countComing, sumComing } = await load("lib/my-groups.ts");
-  const [g] = (await mine("gemma")).filter((x) => x.id === "toca"), tabs = mainTabs(g, "manager"), at = (path, tab) => rootTab(tabs, path, tab)?.key;
+  const [g] = (await mine("gemma")).filter((x) => x.id === "toca"), tabs = mainTabs(g), at = (path) => rootTab(tabs, path)?.key;
   assert.deepEqual(tabs.filter((t) => !t.soon).map((t) => t.key).slice(0, 3), ["inici", "esdeveniments", "cancons"]);
-  assert.equal(at("/grup", null), "inici");
-  assert.equal(at("/concerts", null), "esdeveniments");
-  assert.equal(at("/grup", "cancons"), "cancons");
-  for (const [path, tab] of [["/grup", "dades"], ["/grup", "documents"], ["/perfil", null], ["/concerts/x", null]]) assert.equal(at(path, tab), undefined, path + tab);
+  for (const [path, tab] of [["/inici", "inici"], ["/esdeveniments", "esdeveniments"], ["/cancons", "cancons"], ["/documents", "recursos"]]) assert.equal(at(path), tab);
+  for (const path of ["/configuracio/dades", "/documents/riders", "/documents/fotos-11aa22", "/perfil", "/esdeveniments/x", "/equip/suplents"]) assert.equal(at(path), undefined, path);
   assert.deepEqual(countComing([{ date: "2099-01-01", time: "" }, { kind: "assaig", date: "2099-01-01", time: "" }, { kind: "assaig", date: "2020-01-01", time: "" }]), { bolo: 1, assaig: 1 });
   assert.deepEqual(sumComing([{ coming: { bolo: 1 } }, { coming: { bolo: 2, premsa: 1 } }, {}]), { bolo: 3, premsa: 1 });
 });

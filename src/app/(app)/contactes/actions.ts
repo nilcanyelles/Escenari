@@ -1,7 +1,7 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { revalidatePath } from "next/cache";
+import { appChanged } from "@/lib/fresh";
 import type { Contact } from "@/lib/types";
 import { requireManagerAction } from "@/lib/current-user";
 import { requireConcertAccess } from "@/lib/band-access";
@@ -10,11 +10,6 @@ import { normalize } from "@/lib/text";
 // La pujada/creació de contactes viu a contacts-data.ts, compartida amb el
 // formulari públic de regidor (f/contact-actions.ts).
 import { upsertContact, createRouteContact } from "@/lib/contacts-data";
-
-function revalidateAll() {
-  revalidatePath("/contactes");
-  revalidatePath("/agencia");
-}
 
 export async function syncBandPeopleToContacts(workspaceId: string, people: { name: string; role: string; phone?: string; email?: string }[]) {
   for (const p of people) {
@@ -29,7 +24,7 @@ export async function syncBandPeopleToContacts(workspaceId: string, people: { na
 export async function createRouteSheetContactAction(concertId: string, input: { name: string; role: string; phone: string; company: string }): Promise<Contact | null> {
   const { workspaceId } = await requireConcertAccess(concertId, "contacts");
   const c = await createRouteContact(workspaceId, input);
-  if (c) revalidateAll();
+  if (c) appChanged();
   return c;
 }
 
@@ -109,14 +104,14 @@ export async function saveContactAction(data: SaveContactInput): Promise<{ ok: t
        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'[]'::jsonb) on conflict (workspace_id, lower(name)) do nothing`, [...values, "ct" + Date.now(), workspaceId]);
     if (!rowCount) return no("Ja hi ha un contacte que es diu així");
   }
-  revalidateAll();
+  appChanged();
   return { ok: true };
 }
 
 export async function deleteContactAction(id: string) {
   const { workspaceId } = await requireManagerAction();
   await db().query("delete from contacts where id=$1 and workspace_id=$2", [id, workspaceId]);
-  revalidateAll();
+  appChanged();
 }
 
 // ---------- Historial d'interaccions i seguiments ----------
@@ -129,18 +124,18 @@ export async function addInteractionAction(input: { contactId: string; date: str
      values ($1,$2,$3,$4,$5,$6,$7)`,
     [id, workspaceId, input.contactId, input.date, input.note || "", input.nextDate, input.nextNote || ""]
   );
-  revalidatePath("/contactes");
+  appChanged();
   return { id };
 }
 
 export async function markInteractionDoneAction(id: string, done: boolean) {
   const { workspaceId } = await requireManagerAction();
   await db().query("update contact_interactions set done=$1 where id=$2 and workspace_id=$3", [done, id, workspaceId]);
-  revalidatePath("/contactes");
+  appChanged();
 }
 
 export async function deleteInteractionAction(id: string) {
   const { workspaceId } = await requireManagerAction();
   await db().query("delete from contact_interactions where id=$1 and workspace_id=$2", [id, workspaceId]);
-  revalidatePath("/contactes");
+  appChanged();
 }

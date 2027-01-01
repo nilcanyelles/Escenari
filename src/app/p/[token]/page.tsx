@@ -2,6 +2,7 @@ import Icon from "@/components/Icon";
 import { personCard } from "@/lib/person-card";
 import { getProfile } from "@/lib/current-user";
 import PersonPage from "./PersonPage";
+import { paths } from "@/lib/paths";
 
 export const dynamic = "force-dynamic";
 
@@ -23,5 +24,5 @@ export default async function PersonProfilePage({ params }: { params: Promise<{ 
     );
   }
 
-  return <PersonPage card={card} home={me ? (me.role === "manager" ? "/grup" : "/artista/grup") : undefined} />;
+  return <PersonPage card={card} home={me ? paths.home() : undefined} />;
 }

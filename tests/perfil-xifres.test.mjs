@@ -278,7 +278,7 @@ test("la fitxa des d'Equip: el grup d'on ve va primer, amb el que hi fa més al 
   assert.equal(card.groups[0].id, "g1");
   assert.deepEqual(card.groups[0].instruments, ["Flabiol", "Gralla"]);
   assert.equal(card.does[0].name, "Flabiol");
-  assert.deepEqual(card.groups.map((g) => [g.id, g.open]), [["g1", "/artista/grup"], ["g2", null]]);
+  assert.deepEqual(card.groups.map((g) => [g.id, g.open]), [["g1", "/inici"], ["g2", null]]);
   assert.deepEqual([card.full, card.edits, card.editsGroups], [null, false, false]);
   const dora = await A.openPersonCardAction("g1", { name: "Dora Prova" }); // suplent
   assert.deepEqual([dora.phone, dora.does, dora.groups], ["600777888", [{ name: "Baix", crew: false }], []]);

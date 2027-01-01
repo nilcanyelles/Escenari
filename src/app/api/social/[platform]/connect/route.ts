@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { db } from "@/lib/db";
 import { getProfile } from "@/lib/current-user";
 import { OAUTH_COOKIE, appBaseUrl, authorizeUrl, isOAuthPlatform, oauthConfigured } from "@/lib/social-oauth";
+import { paths } from "@/lib/paths";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,7 @@ export const dynamic = "force-dynamic";
 // plataforma perquè hi iniciï sessió amb el compte del grup.
 export async function GET(req: Request, { params }: { params: Promise<{ platform: string }> }) {
   const { platform } = await params;
-  const back = (q: string) => NextResponse.redirect(new URL(`/grup/xarxes?${q}`, appBaseUrl()));
+  const back = (q: string) => NextResponse.redirect(new URL(`${paths.socials}?${q}`, appBaseUrl()));
   if (!isOAuthPlatform(platform)) return back("error=plataforma");
   const me = await getProfile();
   if (!me || me.role !== "manager" || !me.workspaceId) return back("error=sessio");

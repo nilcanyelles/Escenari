@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { appChanged } from "@/lib/fresh";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { db } from "@/lib/db";
 import { shownSql } from "@/lib/hidden-events";
@@ -44,8 +44,6 @@ export async function applySubstituteLinkAction(token: string, input: { name: st
      on conflict (request_id, clerk_user_id) do update set message = excluded.message`,
     [req.id, userId, (input.message || "").slice(0, 500)]
   );
-  revalidatePath(`/concerts/${req.concert_id}`);
-  revalidatePath("/grup");
-  revalidatePath("/suplencies");
+  appChanged();
   return { ok: true };
 }

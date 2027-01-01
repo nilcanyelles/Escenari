@@ -7,8 +7,10 @@ import { getBands, getContacts } from "@/lib/data";
 import RiderStudio from "@/components/RiderStudio";
 import { SoonPage } from "@/components/Soon";
 import { SOON } from "@/lib/soon";
+import { paths } from "@/lib/paths";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Rider nou" };
 
 // Rider nou encara sense desar: s'obre l'editor buit i NO es crea cap
 // entrada a la base de dades fins que l'usuari clica "Fet". Si surt abans,
@@ -16,7 +18,7 @@ export const dynamic = "force-dynamic";
 export default async function NewRiderPage({ searchParams }: { searchParams: Promise<{ band?: string }> }) {
   const { band: bandId } = await searchParams;
   const profile = await getProfile();
-  if (!profile) redirect("/onboarding");
+  if (!profile) redirect(paths.onboarding());
   if (!bandId) notFound();
 
   const band = (await db().query("select id, name, workspace_id from bands where id=$1", [bandId])).rows[0];
@@ -25,7 +27,7 @@ export default async function NewRiderPage({ searchParams }: { searchParams: Pro
   const manager = profile.role === "manager" && profile.workspaceId === band.workspace_id;
   const access = manager ? null : await requireBandAccess(band.id, "riders").catch(() => null);
   if (!manager && !access) notFound();
-  const backHref = manager ? "/grup?tab=documents" : "/artista/grup?tab=documents";
+  const backHref = paths.home("documents");
   if (SOON.newRider) return <SoonPage icon="sliders" title="Estem acabant l'editor de riders" back={backHref} />;
 
   const [bands, agencyContacts] = await Promise.all([

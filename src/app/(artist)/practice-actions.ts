@@ -1,7 +1,7 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { revalidatePath } from "next/cache";
+import { appChanged } from "@/lib/fresh";
 import { getProfile } from "@/lib/current-user";
 
 async function requireUser() {
@@ -14,14 +14,14 @@ export async function addPracticeGoalAction(name: string): Promise<{ id: string 
   const profile = await requireUser();
   const id = "pg" + Date.now();
   await db().query("insert into practice_goals (id, clerk_user_id, name) values ($1,$2,$3)", [id, profile.clerkUserId, (name || "").trim()]);
-  revalidatePath("/practica");
+  appChanged();
   return { id };
 }
 
 export async function deletePracticeGoalAction(id: string) {
   const profile = await requireUser();
   await db().query("delete from practice_goals where id=$1 and clerk_user_id=$2", [id, profile.clerkUserId]);
-  revalidatePath("/practica");
+  appChanged();
 }
 
 export async function logPracticeAction(input: { goalId: string | null; date: string; minutes: number; notes: string }): Promise<{ id: string }> {
@@ -31,12 +31,12 @@ export async function logPracticeAction(input: { goalId: string | null; date: st
     "insert into practice_entries (id, clerk_user_id, goal_id, pdate, minutes, notes) values ($1,$2,$3,$4,$5,$6)",
     [id, profile.clerkUserId, input.goalId, input.date, Math.max(0, Math.round(input.minutes) || 0), input.notes || ""]
   );
-  revalidatePath("/practica");
+  appChanged();
   return { id };
 }
 
 export async function deletePracticeEntryAction(id: string) {
   const profile = await requireUser();
   await db().query("delete from practice_entries where id=$1 and clerk_user_id=$2", [id, profile.clerkUserId]);
-  revalidatePath("/practica");
+  appChanged();
 }

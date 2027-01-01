@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { SPLASH_BG } from "@/lib/splash";
 import { BAR_COLOR } from "@/lib/theme";
+import { paths } from "@/lib/paths";
 
 // Fa que Escenari es pugui afegir a la pantalla d'inici del mòbil i s'obri com
 // una aplicació: amb la seva icona i sense la barra del navegador.
@@ -9,7 +10,7 @@ import { BAR_COLOR } from "@/lib/theme";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/", name: "Escenari", short_name: "Escenari", description: "Gestió d'actuacions musicals", lang: "ca",
-    start_url: "/resum", scope: "/", display: "standalone",
+    start_url: paths.entry, scope: "/", display: "standalone",
     background_color: SPLASH_BG.dark, theme_color: BAR_COLOR.dark,
     // El logotip deixa prou marge perquè Android el pugui retallar rodó.
     icons: (["any", "maskable"] as const).flatMap((purpose) => [192, 512].map((n) => ({

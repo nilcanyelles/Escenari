@@ -12,10 +12,11 @@ import { bandPhotoDataUri } from "@/lib/tags";
 import { normalize } from "@/lib/text";
 import { markNewEvent, openEvent } from "@/lib/event-preview";
 import { listLinkedMemberNamesAction } from "@/app/(app)/grup/actions";
+import { paths } from "@/lib/paths";
 
 // "+ Nou esdeveniment": si es miren tots els grups, primer es tria
 // de quin és. Després, una sola finestra (QuickEvent) per a tots els tipus, amb el més bàsic.
-export default function NewEventButton({ bands, selectedBandId = "", allowBolo = () => true, defaultDate, dayChosen = false, detailBase = () => "/concerts", trigger, onImport }: {
+export default function NewEventButton({ bands, selectedBandId = "", allowBolo = () => true, defaultDate, dayChosen = false, trigger, onImport }: {
   bands: Band[];
   onImport?: (bandId: string) => void; // afegeix «Importa Excel» a dalt de la finestra, on es poden crear bolos
   trigger?: (open: () => void) => React.ReactNode; // un altre botó per obrir-lo (pestanya Esdeveniments)
@@ -23,7 +24,6 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
   allowBolo?: (bandId: string) => boolean; // els músics amb permís creen assajos/reunions, no bolos
   defaultDate?: string;
   dayChosen?: boolean; // defaultDate l'ha triat la persona (un dia del calendari): si no, un bolo neix sense dia decidit
-  detailBase?: (bandId: string) => string; // "/concerts" (gestor) o "/artista/concerts" (músic)
 }) {
   const router = useRouter();
   const todayStr = new Date().toISOString().slice(0, 10);
@@ -72,7 +72,7 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
     if (!created) throw new Error("No s'ha creat");
     setStep("closed");
     markNewEvent(created.id);
-    openEvent(router, `${detailBase(bandId)}/${created.id}`, { ...created, dayPending: !b.date });
+    openEvent(router, paths.event(created.id), { ...created, dayPending: !b.date });
   }
 
   const many = !selectedBandId && bands.length > 1;

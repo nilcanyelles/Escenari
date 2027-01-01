@@ -26,4 +26,4 @@ test("les mides i les durades es llegeixen bé", () => {
   assert.deepEqual([9, 32, 75].map(clock), ["0:09", "0:32", "1:15"]);
 });
 test("tothom del grup en rep el contingut, i només els admins el poden tocar tot", () =>
-  assert.match(readFileSync("src/app/(artist)/artista/grup/page.tsx", "utf8"), /getDrive\(bandId, \{ id: profile\.clerkUserId, admin: caps\.admin, canAdd: caps\.drive \}\)/));
+  assert.match(readFileSync("src/app/(app)/(grup)/MemberGroup.tsx", "utf8"), /getDrive\(bandId, \{ id: profile\.clerkUserId, admin: caps\.admin, canAdd: caps\.drive \}\)/));

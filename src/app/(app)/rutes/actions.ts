@@ -1,7 +1,7 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { revalidatePath } from "next/cache";
+import { appChanged } from "@/lib/fresh";
 import { db } from "@/lib/db";
 import { getProfile } from "@/lib/current-user";
 import { requireBandAccess, requireConcertAccess, type BandAccess } from "@/lib/band-access";
@@ -17,11 +17,6 @@ import {
 // el permís "Editar esdeveniments" (el gestor i els admins sempre el tenen).
 
 const newId = (prefix: string) => prefix + randomUUID().replace(/-/g, "").slice(0, 20);
-
-function revalidate() {
-  revalidatePath("/rutes");
-  revalidatePath("/artista/rutes");
-}
 
 async function requireOwn(table: "trips" | "routes" | "tours", id: string): Promise<{ bandId: string; access: BandAccess }> {
   const row = (await db().query(`select band_id from ${table} where id=$1`, [id])).rows[0];
@@ -137,7 +132,7 @@ export async function saveTripAction(input: TripInput): Promise<{ trip?: Trip; e
         [...values, newId("t"), bandId, workspaceId]);
   if (!rows[0]) return late;
   await deleteUnusedTickets(bandId, before);
-  revalidate();
+  appChanged();
   return { trip: rowToTrip(rows[0]) };
 }
 
@@ -163,7 +158,7 @@ export async function assignTransportAction(id: string, name: string, value: str
     const done = await db().query(
       "update trips set assignments=$3, transports=$4 where id=$1 and band_id=$2 and assignments=$5::jsonb and transports=$6::jsonb",
       [id, bandId, JSON.stringify(assignments), JSON.stringify(transports), JSON.stringify(row.assignments), JSON.stringify(row.transports)]);
-    if (done.rowCount) { revalidate(); revalidatePath("/grup"); return {}; }
+    if (done.rowCount) { appChanged(); return {}; }
   }
   return { error: "Algú altre està canviant aquest viatge. Torna-ho a provar." };
 }
@@ -172,7 +167,7 @@ export async function deleteTripAction(id: string): Promise<void> {
   const { bandId } = await requireOwn("trips", id);
   const { rows } = await db().query("delete from trips where id=$1 returning transports", [id]);
   await deleteUnusedTickets(bandId, ticketIds(rows[0]?.transports || []));
-  revalidate();
+  appChanged();
 }
 
 // Bitllets pujats a l'editor que al final no s'han desat a cap viatge.
@@ -185,7 +180,7 @@ export async function discardTicketsAction(bandId: string, ids: string[]): Promi
 export async function setTripsPublishedAction(bandId: string, tripIds: string[], published: boolean): Promise<void> {
   await requireBandAccess(bandId, "events");
   await db().query("update trips set published=$1 where id = any($2) and band_id=$3", [published, tripIds, bandId]);
-  revalidate();
+  appChanged();
 }
 
 // Crea d'un sol cop els viatges que enllacen uns esdeveniments, i l'agrupació
@@ -272,7 +267,7 @@ export async function createFromConcertsAction(input: {
   } finally {
     client.release();
   }
-  revalidate();
+  appChanged();
   return { level, reused };
 }
 
@@ -281,14 +276,14 @@ export async function renameGroupingAction(kind: "ruta" | "gira", id: string, na
   await requireOwn(table, id);
   const n = (name || "").trim().slice(0, 200);
   if (n) await db().query(`update ${table} set name=$1 where id=$2`, [n, id]);
-  revalidate();
+  appChanged();
 }
 
 export async function createTourAction(bandId: string, name: string): Promise<void> {
   const { workspaceId } = await requireBandAccess(bandId, "events");
   await db().query("insert into tours (id, workspace_id, band_id, name) values ($1,$2,$3,$4)",
     [newId("g"), workspaceId, bandId, (name || "").trim().slice(0, 200) || "Gira nova"]);
-  revalidate();
+  appChanged();
 }
 
 // Posa una ruta dins d'una gira (o la'n treu, amb null).
@@ -299,7 +294,7 @@ export async function setRouteTourAction(routeId: string, tourId: string | null)
     if (!t) throw new Error("Aquesta gira ja no existeix");
   }
   await db().query("update routes set tour_id=$1 where id=$2", [tourId, routeId]);
-  revalidate();
+  appChanged();
 }
 
 // Eliminar una ruta n'elimina els viatges; eliminar una gira en deixa les
@@ -308,7 +303,7 @@ export async function deleteGroupingAction(kind: "ruta" | "gira", id: string): P
   const table = kind === "gira" ? "tours" : "routes";
   await requireOwn(table, id);
   await db().query(`delete from ${table} where id=$1`, [id]);
-  revalidate();
+  appChanged();
 }
 
 // Quedar-se a dormir a l'allotjament del full de ruta d'un bolo (o deixar-ho
@@ -324,7 +319,6 @@ export async function setHotelStayAction(concertId: string, stay: boolean): Prom
   await db().query(
     "update concerts set route_sheet = jsonb_set(route_sheet, array['hospitalitat', $2::text, 'stay'], to_jsonb($3::boolean)) where id=$1",
     [concertId, String(i), !!stay]);
-  revalidate();
-  revalidatePath("/grup");
+  appChanged();
   return {};
 }

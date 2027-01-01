@@ -10,6 +10,7 @@ import { useEditAction, type EventCtx } from "@/components/event/EventScreen";
 import { getSetlistSongsAction, setConcertMaterialAction } from "@/app/(app)/grup/material-actions";
 import type { Song } from "@/lib/songs";
 import { markStage, useStageReturn } from "@/lib/stage-return";
+import { paths } from "@/lib/paths";
 
 const NEW = "+nova", NONE = "-cap";
 type Making = { Editor: typeof SetlistEditor; songs: Song[] };
@@ -65,7 +66,7 @@ export function useEventSetlist(ctx: EventCtx, title: string) {
     empty: canPick ? <div key="setlist" className="es-fill-pick">{choose("es-fill", <><Icon name="plus" size={17} />{title === "Setlist" ? "Afegeix la setlist" : "Afegeix què s'assaja"}</>)}</div> : null,
   };
 
-  const n = setlist.songs.length, stage = `/escenari-mode/${setlist.id}?concert=${c.id}`;
+  const n = setlist.songs.length, stage = paths.stage(setlist.id, { concert: c.id });
   const card = (
     <section key="setlist" className="es-setlist" aria-label={title} data-edit={canPick ? "setlist" : undefined} style={{ "--hue": 290 } as CSSProperties}>
       <SetlistCard id={setlist.id} name={setlist.name} cover={setlist.cover} token={setlist.token}

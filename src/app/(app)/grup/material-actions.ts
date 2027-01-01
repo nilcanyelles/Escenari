@@ -2,7 +2,7 @@
 
 import { randomBytes } from "node:crypto";
 import { db } from "@/lib/db";
-import { revalidatePath } from "next/cache";
+import { appChanged } from "@/lib/fresh";
 import { getProfile } from "@/lib/current-user";
 import { requireBandAccess as requireBandPerm, requireConcertAccess } from "@/lib/band-access";
 import { spaceProblem, uploadFileBlob } from "@/lib/blob-storage";
@@ -35,13 +35,6 @@ async function requirePersonalSetlistAccess(setlistId?: string | null): Promise<
   return { ownerId: profile.clerkUserId };
 }
 
-function revalidateMaterial(bandId: string | null) {
-  revalidatePath("/grup");
-  if (bandId) revalidatePath("/material/" + bandId);
-  revalidatePath("/concerts");
-  revalidatePath("/artista/biblioteca");
-}
-
 function newToken(prefix: string): string {
   return prefix + randomBytes(12).toString("base64url");
 }
@@ -56,7 +49,7 @@ export async function saveRiderAction(input: { id: string | null; bandId: string
       "update riders set name=$1, content=$2 where id=$3 and band_id=$4 returning public_token",
       [(input.name || "Rider").trim(), JSON.stringify(input.content), input.id, input.bandId]
     );
-    revalidateMaterial(input.bandId);
+    appChanged();
     return { id: input.id, publicToken: r.rows[0]?.public_token || "" };
   }
   const id = "rd" + Date.now();
@@ -65,7 +58,7 @@ export async function saveRiderAction(input: { id: string | null; bandId: string
     "insert into riders (id, workspace_id, band_id, name, content, public_token) values ($1,$2,$3,$4,$5,$6)",
     [id, workspaceId, input.bandId, (input.name || "Rider").trim(), JSON.stringify(input.content), token]
   );
-  revalidateMaterial(input.bandId);
+  appChanged();
   return { id, publicToken: token };
 }
 
@@ -73,7 +66,7 @@ export async function deleteRiderAction(bandId: string, riderId: string) {
   await requireMaterialAccess(bandId, "riders");
   const { rows } = await db().query("delete from riders where id=$1 and band_id=$2 returning content", [riderId, bandId]);
   if (rows[0]) await dropRiderFiles(bandId, rows[0].content);
-  revalidateMaterial(bandId);
+  appChanged();
 }
 
 // ---------- Setlists ----------
@@ -87,7 +80,7 @@ export async function saveSetlistAction(input: { id: string | null; bandId: stri
         "update setlists set name=$1, songs=$2 where id=$3 and band_id is null and owner_clerk_user_id=$4",
         [(input.name || "Setlist").trim(), JSON.stringify(input.songs || []), input.id, ownerId]
       );
-      revalidateMaterial(null);
+      appChanged();
       return { id: input.id };
     }
     const id = "sl" + Date.now();
@@ -95,7 +88,7 @@ export async function saveSetlistAction(input: { id: string | null; bandId: stri
       "insert into setlists (id, owner_clerk_user_id, name, songs, public_token) values ($1,$2,$3,$4,$5)",
       [id, ownerId, (input.name || "Setlist").trim(), JSON.stringify(input.songs || []), newToken("s")]
     );
-    revalidateMaterial(null);
+    appChanged();
     return { id };
   }
   const { workspaceId } = await requireMaterialAccess(input.bandId, "setlists");
@@ -104,7 +97,7 @@ export async function saveSetlistAction(input: { id: string | null; bandId: stri
       "update setlists set name=$1, songs=$2 where id=$3 and band_id=$4",
       [(input.name || "Setlist").trim(), JSON.stringify(input.songs || []), input.id, input.bandId]
     );
-    revalidateMaterial(input.bandId);
+    appChanged();
     return { id: input.id };
   }
   const id = "sl" + Date.now();
@@ -112,7 +105,7 @@ export async function saveSetlistAction(input: { id: string | null; bandId: stri
     "insert into setlists (id, workspace_id, band_id, name, songs, public_token) values ($1,$2,$3,$4,$5,$6)",
     [id, workspaceId, input.bandId, (input.name || "Setlist").trim(), JSON.stringify(input.songs || []), newToken("s")]
   );
-  revalidateMaterial(input.bandId);
+  appChanged();
   return { id };
 }
 
@@ -142,7 +135,7 @@ export async function uploadSetlistCoverAction(formData: FormData): Promise<{ ok
     );
     const url = `/api/file/${id}`;
     await db().query("update setlists set cover_url=$1 where id=$2 and band_id is null and owner_clerk_user_id=$3", [url, setlistId, ownerId]);
-    revalidateMaterial(null);
+    appChanged();
     return { ok: true, url };
   }
   const { workspaceId } = access!;
@@ -152,7 +145,7 @@ export async function uploadSetlistCoverAction(formData: FormData): Promise<{ ok
   );
   const url = `/api/file/${id}`;
   await db().query("update setlists set cover_url=$1 where id=$2 and band_id=$3", [url, setlistId, bandId]);
-  revalidateMaterial(bandId);
+  appChanged();
   return { ok: true, url };
 }
 
@@ -160,12 +153,12 @@ export async function deleteSetlistAction(bandId: string | null, setlistId: stri
   if (!bandId) {
     const { ownerId } = await requirePersonalSetlistAccess(setlistId);
     await db().query("delete from setlists where id=$1 and band_id is null and owner_clerk_user_id=$2", [setlistId, ownerId]);
-    revalidateMaterial(null);
+    appChanged();
     return;
   }
   await requireMaterialAccess(bandId, "setlists");
   await db().query("delete from setlists where id=$1 and band_id=$2", [setlistId, bandId]);
-  revalidateMaterial(bandId);
+  appChanged();
 }
 
 // El repertori del grup, per fer-ne una setlist des d'un esdeveniment.
@@ -190,10 +183,7 @@ export async function setConcertMaterialAction(concertId: string, field: "rider"
     `update concerts set ${col}=$1 where id=$2 and workspace_id=$3`,
     [materialId || null, concertId, workspaceId]
   );
-  revalidatePath(`/concerts/${concertId}`);
-  revalidatePath(`/artista/concerts/${concertId}`);
-  revalidatePath("/grup");
-  revalidatePath("/artista/grup");
+  appChanged();
 }
 
 // Els riders d'un esdeveniment (se'n pot triar més d'un), en l'ordre triat.
@@ -209,10 +199,7 @@ export async function setConcertRidersAction(concertId: string, riderIds: string
     "update concerts set rider_ids=$1::jsonb, rider_id=$2 where id=$3 and workspace_id=$4",
     [JSON.stringify(ids), ids[0] || null, concertId, workspaceId]
   );
-  revalidatePath(`/concerts/${concertId}`);
-  revalidatePath(`/artista/concerts/${concertId}`);
-  revalidatePath("/grup");
-  revalidatePath("/artista/grup");
+  appChanged();
 }
 
 // ---------- Aprovació de riders per concert (només gestor) ----------
@@ -230,8 +217,7 @@ export async function acceptCounterRiderAction(approvalId: string) {
   if (!ap || !ap.counter_content) throw new Error("Contraproposta no trobada");
   await db().query("update riders set content=$1 where id=$2", [JSON.stringify(ap.counter_content), ap.rider_id]);
   await db().query("update rider_approvals set status='aprovat', approved_at=now() where id=$1", [approvalId]);
-  revalidatePath(`/concerts/${ap.concert_id}`);
-  revalidatePath("/grup");
+  appChanged();
 }
 
 export async function deleteRiderApprovalAction(approvalId: string) {
@@ -240,5 +226,5 @@ export async function deleteRiderApprovalAction(approvalId: string) {
   const { workspaceId } = await requireConcertAccess(pre.concert_id, "admin");
   const ap = (await db().query("select concert_id from rider_approvals where id=$1 and workspace_id=$2", [approvalId, workspaceId])).rows[0];
   await db().query("delete from rider_approvals where id=$1 and workspace_id=$2", [approvalId, workspaceId]);
-  if (ap) revalidatePath(`/concerts/${ap.concert_id}`);
+  if (ap) appChanged();
 }

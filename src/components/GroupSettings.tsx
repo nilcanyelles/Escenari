@@ -17,6 +17,7 @@ import Icon from "@/components/Icon";
 import NumberField from "@/components/NumberField";
 import { GROUP_TABS, helpMark, type HomeTab } from "@/components/GroupHome";
 import { GsBtn } from "@/components/GroupParts";
+import { paths } from "@/lib/paths";
 
 // La configuració del grup, que s'obre amb l'engranatge de l'Inici: una llista de
 // seccions, cadascuna amb la seva pantalla. Només hi entra qui administra el grup.
@@ -130,7 +131,7 @@ export function LeaveDialog({ band, manages, photosByName = {}, onInvite, onClos
         setBusy(false);
         if (!res.ok) { setError(res.error || "No s'ha pogut fer. Torna-ho a provar."); setTurn((t) => t + 1); return; }
         onClose();
-        if (!res.stillManages) window.location.assign("/resum"); // l'entrada de l'app: obre un altre dels seus grups
+        if (!res.stillManages) window.location.assign(paths.entry); // l'entrada de l'app: obre un altre dels seus grups
         else router.refresh();
       }}
     />
@@ -159,7 +160,7 @@ export function GroupExits({ band, inTeam, manages, canDelete, photosByName, onI
     setBusy(true);
     const res = await deleteBandAction(band.id, text.trim()).catch(() => ({ ok: false, error: "" }));
     if (!res.ok) { setError(res.error || "No s'ha pogut eliminar."); setBusy(false); return; }
-    router.push("/agencia");
+    router.push(paths.agency());
     router.refresh();
   }
   return (

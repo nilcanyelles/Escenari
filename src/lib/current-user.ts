@@ -1,8 +1,9 @@
 import { cache } from "react";
 import { auth, clerkClient, currentUser } from "@clerk/nextjs/server";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { db } from "./db";
 import { actingUserId } from "./acting-user";
+import { paths } from "./paths";
 
 export type Profile = {
   clerkUserId: string;
@@ -89,26 +90,29 @@ export const hasBandMembership = cache(async (clerkUserId: string): Promise<bool
   return rows.length > 0;
 });
 
-// Per a pàgines de gestor: redirigeix qui no toca (sense perfil → alta;
-// artista → la seva àrea). Gestor i músic són un sol perfil: qui gestiona uns
-// grups i toca en uns altres passa d'una àrea a l'altra segons el grup que obre
-// (vegeu lib/my-groups.ts), sense triar cap vista.
-export async function requireManager(): Promise<Profile & { workspaceId: string }> {
+// Per a les pàgines que obre tothom que té compte: sense perfil, a fer l'alta.
+export async function requireAccount(): Promise<Profile> {
   const profile = await getProfile();
-  if (!profile) redirect("/onboarding");
-  if (!profile.username) redirect("/escull-usuari");
-  if (profile.role !== "manager" || !profile.workspaceId) redirect("/artista");
+  if (!profile) redirect(paths.onboarding());
+  if (!profile.username) redirect(paths.username);
+  return profile;
+}
+
+// Per a les pàgines de gestor: a qui no porta cap agència li diu que allà no hi ha
+// res. Gestor i músic són un sol perfil: qui gestiona uns grups i toca en uns altres
+// veu les pantalles d'un o de l'altre segons el grup que obre (lib/my-groups.ts).
+export async function requireManager(): Promise<Profile & { workspaceId: string }> {
+  const profile = await requireAccount();
+  if (profile.role !== "manager" || !profile.workspaceId) notFound();
   return profile as Profile & { workspaceId: string };
 }
 
-// Per a pàgines d'artista: hi entra tothom, també un gestor. Només ensenyen el
+// Per a les pàgines de qui toca: hi entra tothom, també un gestor. Només ensenyen el
 // que és del seu compte (els grups on és, la seva biblioteca, les suplències…).
 export async function requireArtist(): Promise<Profile> {
-  const profile = await getProfile();
-  if (!profile) redirect("/onboarding");
-  if (!profile.username) redirect("/escull-usuari");
+  const profile = await requireAccount();
   if (profile.role === "manager" && profile.workspaceId) return profile;
-  if (profile.role !== "artist" && !(await hasBandMembership(profile.clerkUserId))) redirect("/resum");
+  if (profile.role !== "artist" && !(await hasBandMembership(profile.clerkUserId))) redirect(paths.entry);
   return profile;
 }
 

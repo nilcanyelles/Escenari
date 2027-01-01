@@ -1,8 +1,9 @@
 "use client";
 
 import Icon from "@/components/Icon";
+import NotHere from "@/components/NotHere";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type { Band, Concert } from "@/lib/types";
 import type { LinkedMember, BackupRequest } from "@/lib/group-data";
 import type { Rider, Setlist } from "@/lib/material-types";
@@ -39,6 +40,7 @@ import { markStage } from "@/lib/stage-return";
 import { normalize } from "@/lib/text";
 import { mostDone, timesAttended } from "@/lib/callup";
 import { addDays, today } from "@/lib/format";
+import { paths, placeIn } from "@/lib/paths";
 
 function SetlistIcon() {
   return (
@@ -106,7 +108,7 @@ export function SetlistButton({ c, band, setlists, songs, canEdit, iconBtnClass 
                   <button type="button" className="pv-stat-edit" title="Tria una altra setlist" onClick={() => setShowSwitch((v) => !v)}><PencilIcon /></button>
                 )}
               </div>
-              <button type="button" className="dia-share-menu-item" onClick={() => { setOpen(false); router.push(markStage(`/escenari-mode/${setlist.id}?concert=${c.id}`)); }}><Icon name="play" /> {setlist.name}</button>
+              <button type="button" className="dia-share-menu-item" onClick={() => { setOpen(false); router.push(markStage(paths.stage(setlist.id, { concert: c.id }))); }}><Icon name="play" /> {setlist.name}</button>
               {showSwitch && setlists.filter((s) => s.id !== setlist.id).map((s) => (
                 <button key={s.id} type="button" className="dia-share-menu-item" disabled={assigning} onClick={() => assign(s.id)}>{s.name}</button>
               ))}
@@ -233,9 +235,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   day: string; // avui
 }) {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const isMgr = viewer === "manager";
-  const base = isMgr ? "" : "/artista"; // rutes de l'àrea d'artista
   const [leaveOpen, setLeaveOpen] = useState(false);
   const leaving: LeaveAsk = useRef(null); // «Dades del grup» i «Valors per defecte», amb canvis sense desar
   const can: MemberPerms = isMgr ? { ...ALL_PERMS } : (caps || { ...DEFAULT_PERMS });
@@ -265,19 +265,19 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   // Un gestor pot ser a l'equip sense tenir-hi el compte vinculat (s'hi posa sol, de mànager).
   const teamName = myName || myFullName;
   const inTeam = !!teamName && [...band.members, ...band.crew].some((p) => normalize(p.name) === normalize(teamName));
-  // La secció oberta viu a l'adreça (?tab=cancons): així el botó d'enrere del
-  // mòbil torna a l'Inici i s'hi arriba des de l'editor d'una cançó. Una secció
-  // que qui mira no pot veure es queda a l'Inici.
+  // Cada secció té la seva adreça (/cancons): així el botó d'enrere del mòbil torna a
+  // l'Inici i s'hi arriba des de l'editor d'una cançó. D'una que qui mira no pot veure,
+  // només se'n diu que allà no hi ha res.
   const tabs = groupTabs(can);
-  const at = searchParams.get("tab"), asked = at === "perill" ? "config" : at; // «perill»: l'adreça d'abans per sortir-ne o eliminar-lo
-  const inConfig = asked === "config" || (SETTINGS as readonly (string | null)[]).includes(asked); // l'engranatge
-  const tab: HomeTab = inConfig ? (isAdminLike ? asked as HomeTab : "inici")
-    : tabs.find((t) => t === asked) || (asked === "cotxes" && tabs.includes("documents") ? asked : asked === "recursos" ? asked : "inici");
+  const pathname = usePathname(), held = useRef<HomeTab>("inici"), tab = placeIn(pathname) || held.current;
+  held.current = tab; // amb un esdeveniment obert a sobre, la de sota es queda on era
+  const inConfig = tab === "config" || (SETTINGS as readonly HomeTab[]).includes(tab); // l'engranatge
+  const allowed = inConfig ? isAdminLike : tab === "inici" || tab === "recursos" || tabs.includes(tab === "cotxes" ? "documents" : tab as GroupTab);
   // On es torna des d'una pantalla de dins d'una altra.
   const parent: HomeTab | undefined = tab === "config" ? "inici" : inConfig && tab !== "inici" ? "config" : tab === "documents" || tab === "cotxes" || tab === "contactes" ? "recursos" : undefined;
   function openTab(t: HomeTab) {
     if (t === tab) return;
-    const url = window.location.pathname + (t === "inici" ? "" : "?tab=" + t);
+    const url = paths.home(t);
     // «from»: d'on s'ha obert, per tornar enrere amb l'historial i no apilar-hi pantalles repetides.
     if (window.history.state?.from === t) return void window.history.back();
     if (tab === "inici" || tab === "recursos" || tab === "config") window.history.pushState({ from: tab }, "", url);
@@ -313,7 +313,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   // Enllaç d'invitació (en comptes de fer escriure el codi a mà): si qui el
   // clica ja té compte, li mostra la pàgina com si hagués introduït el codi;
   // si no, li surt una pantalla per crear el perfil abans d'entrar-hi.
-  const joinLink = () => (typeof window !== "undefined" ? window.location.origin : "") + `/u/${effectiveJoinCode}`;
+  const joinLink = () => (typeof window !== "undefined" ? window.location.origin : "") + paths.links.groupCode(effectiveJoinCode || "");
   const joinMsg = () => `Uneix-te a ${band.name} a Escenari com a membre: ${joinLink()}`;
 
   async function copyJoin() {
@@ -348,7 +348,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   ) : t === "equip" ? (
         <GroupTeam
           band={band} photosByName={photosByName} igByName={igByName} linkedMembers={linkedMembers} formations={formations} openRequests={openRequests} concerts={concerts} mostDone={byMost}
-          can={can} isAdminLike={isAdminLike} findSubs={isMgr ? "/suplents" : undefined} onLeave={isAdminLike ? undefined : () => setLeaveOpen(true)}
+          can={can} isAdminLike={isAdminLike} findSubs={isMgr ? paths.subs : undefined} onLeave={isAdminLike ? undefined : () => setLeaveOpen(true)}
           join={{
             code: (effectiveJoinActive && effectiveJoinCode) || "", copied: joinCopied, busy: codeBusy, copy: copyJoin, generate: handleGenerateCode,
             whatsapp: () => window.open(`https://wa.me/?text=${encodeURIComponent(joinMsg())}`, "_blank"),
@@ -356,6 +356,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
         />
   ) : null;
 
+  if (!allowed) return <NotHere />;
   return (
     <>
     <div ref={screen} className="glow" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
@@ -365,10 +366,10 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
         <>
           <GroupHero band={band} onEdit={isAdminLike ? () => openTab("config") : undefined} />
           <GroupCards
-            first={<GroupEvents concerts={concerts} trips={liveTrips} me={myName} member={member} band={band} formations={formations} navApp={navApp} today={day} base={base} sheet={band.defaultRouteSheet} />}
+            first={<GroupEvents concerts={concerts} trips={liveTrips} me={myName} member={member} band={band} formations={formations} navApp={navApp} today={day} sheet={band.defaultRouteSheet} />}
             band={band} photosByName={photosByName} backups={band.backups?.length || 0} mostDone={byMost} attended={attended} onOpen={openTab} cards={cards!.home}
             pending={isAdminLike ? openRequests.reduce((n, r) => n + r.applications.filter((a) => a.status === "pendent").length, 0) : 0}
-            socialPrev={socialPrev} socialsHref={isMgr ? "/grup/xarxes" : undefined} editsSocials={isAdminLike}
+            socialPrev={socialPrev} socialsHref={isMgr ? paths.socials : undefined} editsSocials={isAdminLike}
           />
         </>
       ) : <GroupBar name={band.name} tab={tab} back={parent} info={tab === "valors" ? DEFAULTS_HELP : tab === "permisos" ? PERMS_HELP : undefined} onBack={parent && (() => { const go = () => openTab(parent); if (leaving.current) leaving.current(go); else go(); })} />}

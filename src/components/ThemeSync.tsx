@@ -2,7 +2,8 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect } from "react";
-import { ALWAYS_DARK, BAR_COLOR, type Theme } from "@/lib/theme";
+import { BAR_COLOR, type Theme } from "@/lib/theme";
+import { ALWAYS_DARK } from "@/lib/paths";
 
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 

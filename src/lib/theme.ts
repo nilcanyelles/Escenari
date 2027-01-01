@@ -6,7 +6,3 @@ export const THEME_COOKIE = "escenari_theme";
 export type Theme = "dark" | "light";
 // El color de la capçalera (--bg-panel), per a la barra d'estat del mòbil.
 export const BAR_COLOR: Record<Theme, string> = { dark: "#060a12", light: "#fdfdff" };
-
-// Pantalles que són sempre fosques: la portada i l'entrada (el disseny és un
-// escenari a les fosques) i el mode escenari (es mira de nit, tocant).
-export const ALWAYS_DARK = /^\/(?:$|sign-in|sign-up|onboarding|escull-usuari|escenari-mode)/;

@@ -2,8 +2,10 @@ import { redirect } from "next/navigation";
 import { currentUser } from "@clerk/nextjs/server";
 import { getProfile } from "@/lib/current-user";
 import OnboardingFlow from "./OnboardingFlow";
+import { paths } from "@/lib/paths";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Crea el perfil" };
 
 export default async function OnboardingPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
@@ -12,10 +14,10 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
   const next = nextRaw && nextRaw.startsWith("/") && !nextRaw.startsWith("//") ? nextRaw : undefined;
 
   const profile = await getProfile();
-  if (profile) redirect(next || (profile.role === "artist" ? "/artista" : "/resum"));
+  if (profile) redirect(next || paths.entry);
 
   const user = await currentUser();
-  if (!user) redirect("/sign-in");
+  if (!user) redirect(paths.signIn());
   const defaultName = [user.firstName, user.lastName].filter(Boolean).join(" ") || user.username || "";
 
   return (

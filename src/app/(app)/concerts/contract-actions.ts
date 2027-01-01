@@ -2,13 +2,14 @@
 
 import { randomBytes } from "node:crypto";
 import { db } from "@/lib/db";
-import { revalidatePath } from "next/cache";
+import { appChanged } from "@/lib/fresh";
 import { requireManagerAction } from "@/lib/current-user";
 import { requireFeature } from "@/lib/billing";
 import { appBaseUrl } from "@/lib/social-oauth";
 import { sendEmail, emailConfigured } from "@/lib/email";
 import { formatDateLong, capitalize } from "@/lib/format";
 import type { ContractData } from "@/lib/types";
+import { paths } from "@/lib/paths";
 
 // Contracte d'actuació d'un concert: es desa al concert, té un enllaç
 // públic (/ct/token) i es pot enviar per correu.
@@ -34,7 +35,7 @@ export async function saveContractAction(concertId: string, data: ContractData) 
     updatedAt: new Date().toISOString(),
   };
   await db().query("update concerts set contract=$1 where id=$2", [JSON.stringify(clean), concertId]);
-  revalidatePath(`/concerts/${concertId}`);
+  appChanged();
 }
 
 // Crea (si cal) l'enllaç públic del contracte i el torna.
@@ -46,8 +47,8 @@ export async function ensureContractTokenAction(concertId: string): Promise<{ ur
     await db().query("update concerts set contract_token=$1 where id=$2 and contract_token is null", [token, concertId]);
     token = (await db().query("select contract_token from concerts where id=$1", [concertId])).rows[0].contract_token;
   }
-  revalidatePath(`/concerts/${concertId}`);
-  return { url: `${appBaseUrl()}/ct/${token}`, token: token as string };
+  appChanged();
+  return { url: appBaseUrl() + paths.links.contract(token!), token: token! };
 }
 
 export async function sendContractEmailAction(concertId: string, email: string): Promise<{ ok: boolean; error?: string }> {

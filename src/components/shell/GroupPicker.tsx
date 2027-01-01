@@ -6,7 +6,8 @@ import BandLogo from "@/components/BandLogo";
 import Icon from "@/components/Icon";
 import { initialsOf } from "@/lib/nav";
 import { KIND_COUNT, KINDS } from "@/lib/event-screen";
-import { hrefIn, sumComing, type GroupArea, type MyGroup } from "@/lib/my-groups";
+import { hrefIn, sumComing, type MyGroup } from "@/lib/my-groups";
+import { paths } from "@/lib/paths";
 
 // El logo del grup, a la capçalera: un toc obre la llista per canviar de grup, i un
 // altre la tanca. Amb un sol grup no hi ha res per triar, i porta a l'Inici.
@@ -34,7 +35,7 @@ function Coming({ of }: { of: Record<string, number> }) {
   return <small className="gpick-n">{kinds.map((k) => <span key={k} style={{ color: KINDS[k].color }}><b>{of[k]}</b> {KIND_COUNT[k][of[k] === 1 ? 0 : 1]}</span>)}</small>;
 }
 
-export default function GroupPicker({ groups, group, all, onChoose }: { groups: MyGroup[]; group: MyGroup | null; all: GroupArea; onChoose: (id: string) => void }) {
+export default function GroupPicker({ groups, group, onChoose }: { groups: MyGroup[]; group: MyGroup | null; onChoose: (id: string) => void }) {
   const many = groups.length > 1;
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null), logo = useRef<HTMLButtonElement>(null), panel = useRef<HTMLDivElement>(null);
@@ -95,7 +96,7 @@ export default function GroupPicker({ groups, group, all, onChoose }: { groups: 
           <GroupFace group={group} />
         </button>
       ) : (
-        <Link href={groups.length ? hrefIn(group, all, "inici") : "/resum"} prefetch={false} className="gpick-logo" draggable={false} title={name} aria-label={group ? `${name}: ves a l'Inici` : name}>
+        <Link href={groups.length ? hrefIn(group, "inici") : paths.entry} prefetch={false} className="gpick-logo" draggable={false} title={name} aria-label={group ? `${name}: ves a l'Inici` : name}>
           {groups.length ? <GroupFace group={group} /> : <span className="gface all"><Icon name="home" size={18} /></span>}
         </Link>
       )}

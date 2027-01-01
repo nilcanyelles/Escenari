@@ -5,7 +5,10 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync } from "node:fs";
 import { createElement } from "react";
 import { prerenderToNodeStream } from "react-dom/static";
+import { NextRequest } from "next/server.js";
 import { actAs, freshDb, load } from "./support/app.mjs";
+
+const { default: middleware } = await load("middleware.ts"), { moved } = await load("lib/paths.ts");
 
 const APP = new URL("../src/app/", import.meta.url);
 
@@ -33,13 +36,24 @@ function find(url) {
   const fits = routes.filter(({ path }) => (/^\[\[/.test(path.at(-1) || "") ? parts.length >= path.length - 1 : parts.length === path.length)
     && path.every((p, i) => p.startsWith("[") || p === parts[i]));
   const r = fits.sort((a, b) => a.path.filter((p) => p.startsWith("[")).length - b.path.filter((p) => p.startsWith("[")).length)[0];
-  return r && { ...r, params: Object.fromEntries(r.path.flatMap((p, i) => (/^\[\w/.test(p) ? [[p.slice(1, -1), parts[i]]] : []))) };
+  return r && { ...r, params: Object.fromEntries(r.path.flatMap((p, i) => (/^\[\w/.test(p) ? [[p.slice(1, -1), parts[i]]] : /^\[\[/.test(p) ? [[p.slice(5, -2), parts.length > i ? parts.slice(i) : undefined]] : []))) };
 }
 
-// Obre una adreça com ho faria el navegador, seguint on porti.
+// Obre una adreça com ho faria el navegador, seguint on porti: primer passa per src/middleware.ts, que
+// mou les adreces d'abans i deixa triat el grup d'un enllaç (?grup=).
 async function open(address) {
+  const was = globalThis.__testCookie;
+  try { return await follow(address); } finally { globalThis.__testCookie = was; }
+}
+async function follow(address) {
   for (let hops = 0; hops < 6; hops++) {
-    const url = new URL(address, "http://prova.test"), route = find(url);
+    const url = new URL(address, "http://prova.test");
+    const gate = await middleware(new NextRequest(url, { headers: { "sec-fetch-mode": "navigate" } })), to = gate?.headers.get("location");
+    if (to) { assert.equal(gate.status, 307); address = to.replace("http://prova.test", ""); continue; }
+    const chosen = /escenari_band=([^;]*)/.exec(gate?.headers.get("x-middleware-request-cookie") || "")?.[1];
+    assert.ok(!gate?.headers.has("set-cookie"), "un enllaç no canvia el grup triat fins que es veu que és seu");
+    if (chosen) globalThis.__testCookie = chosen;
+    const route = find(url);
     assert.ok(route, `${address}: no hi ha cap pantalla`);
     globalThis.__testUrl = url;
     if (/^\/(compte|sign-in|sign-up)/.test(url.pathname)) return { at: address, html: "" }; // són de Clerk
@@ -103,9 +117,13 @@ for (const [id, u] of Object.entries(USERS)) {
     const others = Object.keys(NAMES).filter((b) => !u.sees.includes(b));
     // Totes les pantalles, amb un grup seu, amb un d'altri i sense; i les que anem trobant.
     const start = routes.filter((r) => !r.path.some((p) => p.startsWith("["))).map((r) => "/" + r.path.join("/")).filter((p) => !PUBLIC.test(p));
-    const tabs = ["", "equip", "recursos", "cancons", "documents", "vehicles", "contactes", "xarxes", "config", "dades", "permisos", "valors", "diners", "perill", "no-existeix"];
-    const todo = [...start, ...["/grup", "/artista/grup"].flatMap((p) => tabs.map((t) => `${p}?tab=${t}`)),
-      ...Object.keys(NAMES).flatMap((b) => [`/grup?grup=${b}`, `/artista/grup?grup=${b}`, `/material/${b}`, `/concerts/${b}-bolo`, `/artista/concerts/${b}-bolo`, `/concerts/${b}-bolo/dia`, `/artista/concerts/${b}-fet/dia`])];
+    const tabs = ["", "equip", "recursos", "cancons", "documents", "cotxes", "contactes", "config", "dades", "permisos", "valors", "diners", "perill", "no-existeix"];
+    const inside = ["/documents", "/documents/riders", "/documents/vehicles", "/documents/contactes", "/documents/una-carpeta-que-no-hi-es", "/configuracio", "/configuracio/dades", "/configuracio/permisos", "/configuracio/valors", "/configuracio/diners"];
+    const old = ["/artista", "/concerts", "/artista/concerts", "/agenda", "/artista/agenda", "/calendari", "/artista/calendari", "/grups", "/contactes", "/artista/contactes", "/artista/perfil", "/artista/biblioteca", "/artista/rutes", "/artista/estadistiques", "/els-meus-grups"];
+    const todo = [...start, ...inside, ...old, ...["/grup", "/artista/grup"].flatMap((p) => tabs.map((t) => `${p}?tab=${t}`)),
+      ...Object.keys(NAMES).flatMap((b) => [`/inici?grup=${b}`, `/cancons?grup=${b}`, `/grup?grup=${b}`, `/artista/grup?grup=${b}`, `/material/${b}`, `/esdeveniments/${b}-bolo`, `/concerts/${b}-bolo`, `/artista/concerts/${b}-bolo`, `/concerts/${b}-bolo/dia`, `/artista/concerts/${b}-fet/dia`])];
+    // Les de qui porta una agència: la resta hi troba que allà no hi ha res, i cap pantalla no els hi porta.
+    const agency = u.ws ? [] : ["/agencia", "/facturacio", "/base-de-dades", "/xarxes", "/equip/suplents"];
     const seen = new Set(), bad = [], ends = new Set();
     for (const cookie of [undefined, ...u.sees, "alie"]) {
       globalThis.__testCookie = cookie; seen.clear();
@@ -114,16 +132,19 @@ for (const [id, u] of Object.entries(USERS)) {
         const address = queue.shift();
         if (seen.has(address)) continue;
         seen.add(address);
+        // Una adreça d'abans: la d'ara ja s'obre al seu torn, no cal fer la mateixa pantalla un cop per cada nom que ha tingut.
+        const was = new URL(address, "http://prova.test"), now = moved(was.pathname, was.search);
+        if (now) { queue.push(now); continue; }
         let got;
         try { got = await open(address); } catch (e) {
-          if (/notFound$/.test(e.message) && (address === "/rider/new" || others.some((b) => address.includes(b)))) continue; // el que és d'un altre no hi és
+          if (/notFound$/.test(e.message) && (address === "/rider/new" || agency.includes(address) || others.some((b) => address.includes(b)))) continue; // el que és d'un altre no hi és
           bad.push(`[${cookie}] ${e.message}`.slice(0, 300)); continue;
         }
         ends.add(got.at.split("?")[0]);
         for (const b of others) if (got.html.includes(NAMES[b])) bad.push(`[${cookie}] ${address} ensenya ${NAMES[b]}`);
         for (const [, h] of got.html.matchAll(/href="(\/[^"#]*)/g)) {
           const next = h.replace(/&amp;/g, "&");
-          if (!/^\/(api|_next)\/|\.\w+$/.test(next) && !PUBLIC.test(next)) queue.push(next);
+          if (!/^\/(api|_next)\/|\.\w+$/.test(next) && !PUBLIC.test(next)) { queue.push(next); if (agency.includes(next)) bad.push(`[${cookie}] ${address} porta a ${next}, que no pot veure`); }
         }
       }
     }

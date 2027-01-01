@@ -2,7 +2,7 @@
 
 import { LOGO_ASPECT } from "@/lib/logo";
 import { db } from "@/lib/db";
-import { revalidatePath } from "next/cache";
+import { appChanged } from "@/lib/fresh";
 import { requireManagerAction } from "@/lib/current-user";
 import { requireBandAccess } from "@/lib/band-access";
 import { normalize } from "@/lib/text";
@@ -16,15 +16,6 @@ import { instrumentsFor } from "@/lib/tags";
 import { isLastAdmin, LAST_ADMIN } from "@/lib/group-admins";
 
 export type BackupPerson = { name: string; instruments: string[]; phone: string; email: string; role?: string };
-
-// Tot el que mostra l'equip d'un grup (gestor i músics).
-function revalidateGroup() {
-  revalidatePath("/grup");
-  revalidatePath("/grups");
-  revalidatePath("/concerts");
-  revalidatePath("/artista");
-  revalidatePath("/artista/grup");
-}
 
 // Elimina un grup sencer i tot el que en depèn — concerts, factures,
 // enllaços de regidor, sol·licituds de suplent, riders, setlists, membres...
@@ -49,10 +40,7 @@ export async function deleteBandAction(bandId: string, confirmName: string): Pro
   await dropUnused(blobs.files);
   await deleteBlobs(blobs.drive);
 
-  revalidateGroup();
-  revalidatePath("/agencia");
-  revalidatePath("/agenda");
-  revalidatePath("/estadistiques");
+  appChanged();
   return { ok: true };
 }
 
@@ -63,7 +51,7 @@ export async function saveBandBackupsAction(bandId: string, backups: BackupPerso
     "update bands set backups=$1 where id=$2 and workspace_id=$3",
     [JSON.stringify(backups || []), bandId, workspaceId]
   );
-  revalidatePath("/grup");
+  appChanged();
 }
 
 // Afegeix una persona (de la borsa de suplències) als suplents de confiança
@@ -79,8 +67,7 @@ export async function addTrustedBackupAction(bandId: string, person: BackupPerso
     backups.push({ name, instruments: person.instruments || [], phone: person.phone || "", email: person.email || "" });
     await db().query("update bands set backups=$1 where id=$2", [JSON.stringify(backups), bandId]);
   }
-  revalidatePath("/grup");
-  revalidatePath("/suplents");
+  appChanged();
   return { ok: true };
 }
 
@@ -92,7 +79,7 @@ export async function saveBandVehiclesAction(bandId: string, vehicles: Vehicle[]
     "update bands set vehicles=$1 where id=$2 and workspace_id=$3",
     [JSON.stringify((vehicles || []).map((v) => ({ ...v, seats: cleanSeats(v.seats) }))), bandId, workspaceId]
   );
-  revalidatePath("/grup");
+  appChanged();
 }
 
 // ---------- Aparença del grup: logo, portada i colors ----------
@@ -123,8 +110,7 @@ export async function uploadBandImageAction(formData: FormData): Promise<{ ok: b
     const said = String(formData.get("logoAspect") || ""), aspect = LOGO_ASPECT.test(said) ? said : "";
     await db().query("update bands set logo=$1, logo_aspect=coalesce(nullif($2,''), logo_aspect) where id=$3", [url, aspect, bandId]);
   }
-  revalidatePath("/grup");
-  revalidatePath("/agencia");
+  appChanged();
   return { ok: true, url };
 }
 
@@ -148,8 +134,7 @@ export async function removeBandCoverAction(bandId: string): Promise<{ ok: boole
     )).rows[0];
     if (file?.blob_url) await deleteFileBlob(file.blob_url).catch(() => { /* orfe al magatzem: la foto ja no surt enlloc */ });
   }
-  revalidateGroup();
-  revalidatePath("/agencia");
+  appChanged();
   return { ok: true };
 }
 
@@ -165,8 +150,7 @@ export async function saveBandAppearanceAction(bandId: string, input: { name: st
     [name, input.color1 || "", input.color2 || "", JSON.stringify(input.tags || []), coverPos, bandId, workspaceId]
   );
   if (name) await db().query("update concerts set band_name=$1 where band_id=$2 and workspace_id=$3", [name, bandId, workspaceId]);
-  revalidatePath("/grup");
-  revalidatePath("/concerts");
+  appChanged();
 }
 
 // Les xifres i connexions de xarxes socials viuen a social-actions.ts (pàgina
@@ -193,7 +177,7 @@ export async function addBandPersonAction(bandId: string, person: { name: string
     JSON.stringify(role ? crew.concat([{ name, role, ...contact }]) : crew),
     bandId,
   ]);
-  revalidatePath("/grup");
+  appChanged();
 }
 
 // Com queda el grup sense algú, com a músic, com a crew o del tot. Si encara hi queda d'una
@@ -230,7 +214,7 @@ export async function removeBandPersonAction(bandId: string, kind: "member" | "c
       await pool.query("update bands set manager_hidden=true where id=$1", [bandId]);
     }
   }
-  revalidateGroup();
+  appChanged();
   return {};
 }
 
@@ -259,8 +243,7 @@ export async function moveMemberToBackupsAction(bandId: string, name: string): P
   }
   await pool.query("update bands set members=$1, crew=$2, backups=$3 where id=$4", [JSON.stringify(members), JSON.stringify(crew), JSON.stringify(backups), bandId]);
   if (!stays) await unlinkPerson(bandId, person.name);
-  revalidateGroup();
-  revalidatePath("/suplents");
+  appChanged();
   return { backups };
 }
 
@@ -292,7 +275,7 @@ export async function setMemberPermAction(bandId: string, memberName: string, ke
   const members = setPerm(band.members || []);
   const crew = setPerm(band.crew || []);
   await db().query("update bands set members=$1, crew=$2 where id=$3", [JSON.stringify(members), JSON.stringify(crew), bandId]);
-  revalidatePath("/grup");
+  appChanged();
 }
 
 // ---------- Invitació per reclamar un perfil creat a mà ----------
@@ -309,7 +292,7 @@ export async function invitePersonAction(bandId: string, memberName: string, ema
      on conflict (band_id, lower(email)) do update set name=$4, status='pendent'`,
     ["inv" + Date.now(), bandId, cleaned, memberName]
   );
-  revalidatePath("/grup");
+  appChanged();
   return { ok: true };
 }
 
@@ -332,8 +315,7 @@ export async function saveDefaultRouteSheetSectionAction(bandId: string, section
     "update bands set default_route_sheet=$1 where id=$2 and workspace_id=$3",
     [JSON.stringify(next), bandId, workspaceId]
   );
-  revalidatePath("/concerts");
-  revalidatePath("/grup");
+  appChanged();
 }
 
 // Publica una cerca de suplent per a un concert (visible a la borsa de
@@ -354,8 +336,7 @@ export async function publishBackupRequestAction(input: {
      values ($1,$2,$3,$4,$5,$6,$7,$8)`,
     [id, workspaceId, input.bandId, input.concertId, input.memberName, JSON.stringify(input.instruments || []), input.role || "", input.note || ""]
   );
-  revalidatePath("/grup");
-  revalidatePath("/suplencies");
+  appChanged();
   return id;
 }
 
@@ -367,8 +348,7 @@ export async function setBackupRequestStatusAction(id: string, status: "oberta" 
     "update backup_requests set status=$1 where id=$2 and workspace_id=$3",
     [status, id, workspaceId]
   );
-  revalidatePath("/grup");
-  revalidatePath("/suplencies");
+  appChanged();
 }
 
 // Acceptar una candidatura: el músic passa a la llista de suplents de
@@ -414,8 +394,5 @@ export async function respondBackupApplicationAction(requestId: string, clerkUse
     }
     await pool.query("update backup_requests set status='coberta' where id=$1", [requestId]);
   }
-  revalidatePath("/grup");
-  revalidatePath("/suplencies");
-  revalidatePath("/concerts");
-  revalidatePath(`/concerts/${req.concert_id}`);
+  appChanged();
 }

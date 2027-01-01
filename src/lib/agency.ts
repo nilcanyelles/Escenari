@@ -3,6 +3,7 @@ import { db } from "./db";
 import { normalize } from "./text";
 import { appBaseUrl } from "./social-oauth";
 import { sendEmail, emailConfigured } from "./email";
+import { paths } from "./paths";
 
 // L'agència = el workspace: els seus membres (gestors), les invitacions
 // pendents i els enllaços per entrar-hi.
@@ -36,10 +37,10 @@ export type AgencyInvitePerms = { canCreateGroups?: boolean; viewAllGroups?: boo
 export type AgencyInviteInput = { name: string; role: string; email: string } & AgencyInvitePerms;
 
 export function agencyInviteUrl(id: string): string {
-  return `${appBaseUrl()}/j/${id}`;
+  return appBaseUrl() + paths.links.agencyInvite(id);
 }
 export function bandInviteUrl(token: string): string {
-  return `${appBaseUrl()}/i/${token}`;
+  return appBaseUrl() + paths.links.groupInvite(token);
 }
 
 function iso(v: Date | string): string {

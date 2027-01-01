@@ -26,10 +26,10 @@ function useTry() {
 const Fail = ({ children }: { children: string }) => (children ? <p className="dv-full" role="alert"><Icon name="alert" size={18} />{children}</p> : null);
 
 // El nom i la carpeta d'un fitxer, i eliminar-lo.
-export function FileSheet({ bandId, file, folders, onClose, onSaved, onDone }: { bandId: string; file: DriveFile; folders: DriveFolder[]; onClose: () => void; onSaved: () => void; onDone: () => void }) {
+export function FileSheet({ bandId, file, folders, onClose, onDone }: { bandId: string; file: DriveFile; folders: DriveFolder[]; onClose: () => void; onDone: () => void }) {
   const dot = file.name.lastIndexOf("."), [name, setName] = useState(dot > 0 ? file.name.slice(0, dot) : file.name), [folderId, setFolder] = useState(file.folderId), [removing, setRemoving] = useState(false);
   const { busy, error, run } = useTry(), [was, setWas] = useState({ name, folderId }), dirty = name !== was.name || folderId !== was.folderId;
-  const save = async () => (name.trim() ? run(() => editDriveFileAction(bandId, file.id, { name, folderId }), () => { setWas({ name, folderId }); onSaved(); }) : false);
+  const save = async () => (name.trim() ? run(() => editDriveFileAction(bandId, file.id, { name, folderId }), () => setWas({ name, folderId })) : false);
   const { leave, done, dialog } = useSaveQuestion({ dirty, saving: busy, onSave: save, close: onClose });
   return (
     <>
@@ -60,11 +60,11 @@ export function FileSheet({ bandId, file, folders, onClose, onSaved, onDone }: {
 }
 
 // Una carpeta nova, o canviar-li el nom i eliminar-la. El que hi ha a dins no s'esborra mai.
-export function FolderSheet({ bandId, folder, onClose, onSaved, onDone }: { bandId: string; folder: DriveFolder | null; onClose: () => void; onSaved: (id: string, name: string) => void; onDone: (id: string | null, name: string) => void }) {
+export function FolderSheet({ bandId, folder, onClose, onDone }: { bandId: string; folder: DriveFolder | null; onClose: () => void; onDone: (id: string | null, name: string) => void }) {
   const [name, setName] = useState(folder?.name || ""), [removing, setRemoving] = useState(false), { busy, error, run } = useTry();
   const [was, setWas] = useState(name), dirty = name.trim() !== was;
   // Una de nova s'obre en crear-la; una que ja hi era es desa i es continua editant.
-  const save = async () => (name.trim() ? run(() => saveDriveFolderAction(bandId, folder?.id || null, name), (r) => { if (!r.ok) return; setWas(name.trim()); if (folder) onSaved(r.id, name.trim()); else void free().then(() => onDone(r.id, name.trim())); }) : false);
+  const save = async () => (name.trim() ? run(() => saveDriveFolderAction(bandId, folder?.id || null, name), (r) => { if (!r.ok) return; setWas(name.trim()); if (!folder) void free().then(() => onDone(r.id, name.trim())); }) : false);
   const { leave, done, free, dialog } = useSaveQuestion({ dirty, saving: busy, onSave: save, close: onClose });
   return (
     <>

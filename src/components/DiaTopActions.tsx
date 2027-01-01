@@ -9,6 +9,7 @@ import ConcertPosterModal from "@/components/ConcertPosterModal";
 import { InstagramIcon } from "@/components/SocialIcons";
 import { createAttendanceLinkAction } from "@/app/conf/actions";
 import { copyText } from "@/lib/share-out";
+import { paths } from "@/lib/paths";
 
 const KIND_FOR: Record<string, string> = { bolo: "per l'actuació", assaig: "per a l'assaig", reunio: "per a la reunió", premsa: "per a l'acció de premsa" };
 
@@ -68,7 +69,7 @@ export default function DiaTopActions({ concert, band, iconBtnClass, onInstagram
     }
     setWaBusy(false);
     const city = (concert.city || "").split(",")[0];
-    setWaText(`Tot a punt ${KIND_FOR[concert.kind || "bolo"] || "per a l'esdeveniment"} de ${concert.bandName}${city ? ` a ${city}` : ""}. Clica a l'enllaç per veure els detalls: ${window.location.origin}/conf/${token}`);
+    setWaText(`Tot a punt ${KIND_FOR[concert.kind || "bolo"] || "per a l'esdeveniment"} de ${concert.bandName}${city ? ` a ${city}` : ""}. Clica a l'enllaç per veure els detalls: ${window.location.origin}${paths.links.confirm(token)}`);
   }
   function sendWhatsApp() {
     window.open(`https://wa.me/?text=${encodeURIComponent(waText)}`, "_blank");

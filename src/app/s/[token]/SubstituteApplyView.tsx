@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import InstrumentPicker from "@/components/InstrumentPicker";
 import { applySubstituteLinkAction } from "@/app/s/actions";
+import { paths } from "@/lib/paths";
 
 // Formulari del suplent proposat: nom, instruments i un missatge, i
 // "Presenta't". Si ja s'hi havia presentat, es mostra l'estat.
@@ -35,7 +36,7 @@ export default function SubstituteApplyView({ token, bandName, defaultName, defa
       <div style={{ marginTop: 16 }}>
         <div className="cfm-done yes">Candidatura enviada ✓</div>
         <p className="onboarding-sub">El gestor de {bandName} la revisarà — quan la confirmi, el bolo t&apos;apareixerà a Escenari.</p>
-        <button type="button" className="btn-outline" onClick={() => router.push("/artista")}>Ves a la teva agenda</button>
+        <button type="button" className="btn-outline" onClick={() => router.push(paths.entry)}>Ves a la teva agenda</button>
       </div>
     );
   }

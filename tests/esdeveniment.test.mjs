@@ -9,7 +9,7 @@ const { getEventData } = await load("lib/event-data.ts");
 const { comingLine, comingUp, eventHead, eventMoments, eventPlaces, eventTabs, eventTitle, nowAndNext, outOfCallup, placeForPhase, waitingFor } = await load("lib/event-screen.ts");
 const { liveGig } = await load("lib/now-playing.ts");
 const { default: EventPage } = await load("components/event/EventPage.tsx");
-const { default: ArtistForm } = await load("app/(artist)/artista/concerts/[id]/ArtistConcertDetailContent.tsx");
+const { default: MemberForm } = await load("components/event/MemberEventForm.tsx");
 const { CONCERT_TABS, EVENT_TAB, FORM_PARTS, canEditPart, cancelEventPreview, formPlace, formTabs, getEventPreview, showEventPreview, takeCancelledEvent } = await load("lib/event-preview.ts");
 const { forgetLeft, landingOf, leaveEvent, leftFrom, noteEdit, noteFormTab } = await load("lib/event-return.ts");
 const { applyCallup } = await load("lib/callup.ts");
@@ -38,7 +38,7 @@ beforeEach(async () => {
   await db.query("insert into transactions (id, workspace_id, kind, category, amount, tdate, concert_id, paid_by) values ('t', 'ws', 'despesa', 'Lloguer inventat', 100, '2031-05-10', 'b', 'grup')");
 });
 const row = async (id = "b") => (await db.query("select * from concerts where id=$1", [id])).rows[0];
-const getting = async (who, id = "b") => { actAs(who); return getEventData(id, who.startsWith("gestor") ? "" : "/artista"); };
+const getting = async (who, id = "b") => { actAs(who); return getEventData(id, who.startsWith("gestor") ? "manager" : "artist"); };
 
 test("cadascú rep només el que pot veure", async () => {
   const money = [], form = [], edit = [];
@@ -72,39 +72,37 @@ test("ningú de fora no hi entra, i un esdeveniment que no es veu a la llista ta
 
 test("un esdeveniment que no es veu ensenya un avís, no una pàgina d'error", async () => {
   actAs("gestor");
-  const page = JSON.stringify(await EventPage({ id: "no-hi-es", base: "" }), (k, v) => (typeof v === "function" ? v.name : v));
+  const page = JSON.stringify(await EventPage({ id: "no-hi-es" }), (k, v) => (typeof v === "function" ? v.name : v));
   assert.ok(page.includes("Missing") && !page.includes("EventScreen"));
 });
 
 test("el formulari, a l'àrea de músic, només s'obre a qui edita esdeveniments; els altres tornen a la pantalla", async () => {
-  for (const who of Object.keys(PERMS).filter((x) => !["admin", "edita"].includes(x))) { actAs(who); await assert.rejects(ArtistForm({ id: "b" }), /redirect \/artista\/concerts\/b$/, who); }
+  for (const who of Object.keys(PERMS).filter((x) => !["admin", "edita"].includes(x))) { actAs(who); await assert.rejects(MemberForm({ id: "b" }), /redirect \/esdeveniments\/b$/, who); }
   actAs("admin");
-  assert.equal((await ArtistForm({ id: "b" })).props.concert.amount, 1000);
+  assert.equal((await MemberForm({ id: "b" })).props.concert.amount, 1000);
   actAs("edita");
-  const f = (await ArtistForm({ id: "b" })).props;
+  const f = (await MemberForm({ id: "b" })).props;
   assert.deepEqual([f.concert.amount, f.concert.payouts, f.perms.admin], [0, {}, false], "sense ser admin, sense els diners");
-  await assert.rejects(ArtistForm({ id: "no-hi-es" }), /redirect/);
+  await assert.rejects(MemberForm({ id: "no-hi-es" }), /redirect/);
 });
 
 test("els enllaços antics i el formulari recarregat porten a la pantalla de l'esdeveniment", async () => {
-  const params = Promise.resolve({ id: "b" });
-  for (const last of ["dia", "editar"]) for (const [file, to] of [["app/(app)/concerts", "/concerts/b"], ["app/(artist)/artista/concerts", "/artista/concerts/b"]]) {
-    const { default: Page } = await load(`${file}/[id]/${last}/page.tsx`);
-    await assert.rejects(Page({ params }), (e) => e.message === "redirect " + to, `${file} ${last}`);
-  }
+  const { default: Page } = await load("app/(app)/esdeveniments/[id]/editar/page.tsx"), { moved } = await load("lib/paths.ts");
+  await assert.rejects(Page({ params: Promise.resolve({ id: "b" }) }), (e) => e.message === "redirect /esdeveniments/b");
+  for (const old of ["/concerts/b", "/artista/concerts/b", "/concerts/b/dia", "/artista/concerts/b/dia"]) assert.equal(moved(old), "/esdeveniments/b", old);
 });
 
 test("la finestra provisional sap a quina pestanya va, i si es tanca abans d'hora no s'obre res", () => {
-  globalThis.window = { location: { pathname: "/concerts/b" } };
+  globalThis.window = { location: { pathname: "/esdeveniments/b" } };
   try {
-    showEventPreview("/concerts/b/editar#ruta", { bandId: "g", bandName: "Grup", status: "pendent", date: "2031-05-10", time: "", city: "", venue: "", festaEntitat: "" });
+    showEventPreview("/esdeveniments/b/editar#ruta", { bandId: "g", bandName: "Grup", status: "pendent", date: "2031-05-10", time: "", city: "", venue: "", festaEntitat: "" });
     const e = getEventPreview();
-    assert.deepEqual([e.href, e.tab, e.from], ["/concerts/b/editar", "ruta", "/concerts/b"]);
-    showEventPreview("/concerts/b/editar#ruta/horaris", { ...e, kind: "bolo" });
-    assert.deepEqual([getEventPreview().href, getEventPreview().tab], ["/concerts/b/editar", "ruta"]);
+    assert.deepEqual([e.href, e.tab, e.from], ["/esdeveniments/b/editar", "ruta", "/esdeveniments/b"]);
+    showEventPreview("/esdeveniments/b/editar#ruta/horaris", { ...e, kind: "bolo" });
+    assert.deepEqual([getEventPreview().href, getEventPreview().tab], ["/esdeveniments/b/editar", "ruta"]);
     cancelEventPreview();
-    assert.equal(takeCancelledEvent("/concerts/b"), false);
-    assert.equal(takeCancelledEvent("/concerts/b/editar"), true);
+    assert.equal(takeCancelledEvent("/esdeveniments/b"), false);
+    assert.equal(takeCancelledEvent("/esdeveniments/b/editar"), true);
   } finally { delete globalThis.window; }
 });
 

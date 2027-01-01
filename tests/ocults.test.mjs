@@ -56,7 +56,7 @@ test("només l'amaga i el publica qui pot editar els esdeveniments", async () =>
 
 test("a la llista, la pantalla, la cerca i el comptador del grup, només qui el pot editar", async () => {
   assert.equal(await whoCan((k) => k !== "gestor" && getArtistConcertsFull(k).then(has)), "admin edita");
-  assert.equal(await whoCan((k) => getEventData("ocult", k === "gestor" ? "" : "/artista")), EDIT);
+  assert.equal(await whoCan((k) => getEventData("ocult", k === "gestor" ? "manager" : "artist")), EDIT);
   assert.equal(await whoCan(async () => has(await searchAll("vallprova", await currentSearchWho()))), EDIT);
   assert.equal(await whoCan(async () => (await getMyGroups(await getProfile()))[0].coming.bolo === 2), EDIT);
   assert.equal((await getArtistConcertsFull("res")).length, 1, "el publicat, sí");
