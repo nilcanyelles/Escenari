@@ -28,6 +28,8 @@ import SetlistEditor from "@/components/SetlistEditor";
 import { setConcertMaterialAction } from "@/app/(app)/grup/material-actions";
 import SongsPanel from "@/components/SongsPanel";
 import { slides } from "@/components/shell/slides";
+import { screenIn } from "@/lib/motion";
+import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
 import type { MainTab } from "@/lib/my-groups";
 import { markStage } from "@/lib/stage-return";
 import { normalize } from "@/lib/text";
@@ -274,6 +276,14 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
     else window.history.replaceState(null, "", url);
     window.scrollTo(0, 0);
   }
+  // Entrar a una pantalla de dins i tornar-ne: un moviment curt de costat (lib/motion.ts).
+  const screen = useRef<HTMLDivElement>(null), last = useRef({ tab, parent });
+  useIsomorphicLayoutEffect(() => {
+    const was = last.current;
+    last.current = { tab, parent };
+    if (was.tab !== tab && screen.current && (parent === was.tab || was.parent === tab)) screenIn(screen.current, was.parent === tab);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab]);
   const [joinCopied, setJoinCopied] = useState(false);
   const [codeBusy, setCodeBusy] = useState(false);
   // El codi acabat de generar es mostra a l'instant amb el que retorna
@@ -340,7 +350,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
 
   return (
     <>
-    <div className="glow" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+    <div ref={screen} className="glow" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       <div className="glow-blooms" aria-hidden="true"></div>
 
       {tab === "inici" ? (

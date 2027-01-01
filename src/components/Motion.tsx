@@ -2,9 +2,11 @@
 
 import { useEffect } from "react";
 import { startMotion } from "@/lib/motion";
+import { startTouch } from "@/lib/motion-touch";
 
-// L'entrada i la sortida de finestres, diàlegs i menús, per a tota l'app (lib/motion.ts).
+// El moviment de tota l'app: finestres, diàlegs i menús (lib/motion.ts) i el que es toca, es
+// desplega, es tria, s'afegeix o es treu (lib/motion-touch.ts).
 export default function Motion() {
-  useEffect(() => startMotion(), []);
+  useEffect(() => { const ends = [startMotion(), startTouch()]; return () => ends.forEach((end) => end()); }, []);
   return null;
 }
