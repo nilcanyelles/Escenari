@@ -1,5 +1,6 @@
 import { shownHour } from "./event-hour";
 import { dayPending } from "./route-sheet";
+import { samePage } from "./paths";
 import type { EventTab } from "./event-screen";
 
 // Obertura instantània d'un esdeveniment, o del seu formulari: en clicar-lo, la
@@ -95,7 +96,7 @@ export function cancelEventPreview() {
 }
 // Diu si aquesta fitxa s'havia tancat abans d'arribar, i ho oblida.
 export function takeCancelledEvent(href: string): boolean {
-  if (!cancelled || cancelled !== href) return false;
+  if (!cancelled || !samePage(cancelled, href)) return false;
   cancelled = "";
   return true;
 }

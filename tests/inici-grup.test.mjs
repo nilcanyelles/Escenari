@@ -63,8 +63,8 @@ test("el primer que ve: nom, població i data, sense el lloc ni l'hora", () => {
 test("de costat, els tres primers que venen, per ordre i sense cancel·lats ni passats; cadascun obre el seu", () => {
   const list = [ev("e", "2027-02-01"), ev("b", "2027-01-05", "assaig"), ev("x", "2027-01-03", "bolo", "cancel·lat"), ev("a", "2027-01-02"), ev("p", "2026-01-02"), ev("c", "2027-01-30", "reunio")];
   const opens = (l) => [...html("2026-12-29", l).matchAll(/<a [^>]*class="gr-ev-next"[^>]*>/g)].map((m) => m[0].match(/href="([^"]*)"/)[1]);
-  assert.deepEqual(opens(list), ["/esdeveniments/a", "/esdeveniments/b", "/esdeveniments/c"]);
-  assert.deepEqual(opens(list.slice(0, 1)), ["/esdeveniments/e"]);
+  assert.deepEqual(opens(list), ["/esdeveniments/girona-2-gener-2027-a", "/esdeveniments/assaig-girona-5-gener-2027-b", "/esdeveniments/reunio-girona-30-gener-2027-c"]);
+  assert.deepEqual(opens(list.slice(0, 1)), ["/esdeveniments/girona-1-febrer-2027-e"]);
   assert.deepEqual(opens([]), []);
 });
 

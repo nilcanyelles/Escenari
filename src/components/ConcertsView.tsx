@@ -92,7 +92,7 @@ import ImportConcertsModal from "@/components/ImportConcertsModal";
 import DeleteEventDialog from "@/components/DeleteEventDialog";
 import { rsIsComplete } from "@/lib/route-sheet";
 import { deleteConcertAction, setConcertStatusAction, setConcertPaidAction } from "@/app/(app)/concerts/actions";
-import { isCalledTo, waitingFor } from "@/lib/event-screen";
+import { eventPath, isCalledTo, waitingFor } from "@/lib/event-screen";
 import { setMyAttendanceAction } from "@/app/(artist)/actions";
 import EventsSwitch from "@/components/EventsSwitch";
 import ConcertModal from "@/components/ConcertModal";
@@ -488,7 +488,7 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
       <div
         ref={(el) => { rowRefs.current[c.id] = el; keepLit(c.id, el); }}
         className={"t-row " + (isLit(c.id) ? "at-day " : "") + colsClass + " clickable " + (displayStatus === "cancel·lat" ? "ck-off" : "ck-" + kind) + (isSelected ? " selected" : "") + (notConvoked ? " t-row-not-convoked" : "") + (kind === "assaig" ? (c.festaEntitat ? " by-title" : c.venue ? " by-venue" : "") : "")}
-        onClick={() => openEvent(router, paths.event(c.id), c)}
+        onClick={() => openEvent(router, eventPath(c), c)}
         onClickCapture={guardScroll}
       >
         {/* Les classes cc-c-* i ck-*: al mòbil, la fila es torna una targeta del color del tipus (vegeu style.css). */}

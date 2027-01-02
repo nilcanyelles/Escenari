@@ -44,8 +44,8 @@ function WaveformIcon() {
 // filtres (grup i cercador).
 export default function SongLibraryView({ items, setlistItems, bands }: { items: LibraryItem[]; setlistItems: SetlistItem[]; bands: BandOpt[] }) {
   const router = useRouter();
-  // Perquè l'editor de la cançó (Surt) sempre torni exactament aquí.
-  const songHref = (id: string) => paths.song(id, paths.library, "Biblioteca de cançons");
+  // L'editor d'una cançó d'un grup torna a la pestanya Cançons si no se li diu que és d'aquí que s'hi va.
+  const songHref = (id: string, title: string, bandId?: string | null) => paths.song(id, title, bandId ? paths.library : "", bandId ? "Biblioteca de cançons" : "");
   const [view, setView] = useState<"songs" | "setlists">("songs");
   const [expandedSetlistId, setExpandedSetlistId] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -87,7 +87,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
     setPickingBand(false);
     setCreating(true);
     const { id } = await saveSongAction({ id: null, bandId, title: "Nova cançó", artist: "", tempo: 0, songKey: "", duration: "", notes: "", lyrics: "" });
-    router.push(songHref(id));
+    router.push(songHref(id, "Nova cançó", bandId));
   }
 
   // Grups on té permís per penjar-hi cançons — si no en té cap, directament
@@ -163,7 +163,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
   }
   function songMenu(it: LibraryItem): RowMenuItem[] {
     return it.canEdit ? [
-      { icon: "pencil", label: "Edita la cançó", onClick: () => router.push(songHref(it.song.id)) },
+      { icon: "pencil", label: "Edita la cançó", onClick: () => router.push(songHref(it.song.id, it.song.title, it.bandId)) },
       { icon: "trash", label: "Elimina la cançó", danger: true, onClick: () => setDeleteTarget(it) },
     ] : [];
   }
@@ -365,7 +365,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
                   </button>
                   {canEdit && (
                     <>
-                      <button type="button" className="row-edit-btn" title="Edita la cançó" onClick={() => router.push(songHref(s.id))}>
+                      <button type="button" className="row-edit-btn" title="Edita la cançó" onClick={() => router.push(songHref(s.id, s.title, bandId))}>
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
                       </button>
                       <button

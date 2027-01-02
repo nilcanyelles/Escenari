@@ -1,5 +1,6 @@
 import type { EventData } from "./event-screen";
 import { bandFor, concertFor } from "./money-for";
+import { codeOf } from "./paths";
 import { DEFAULT_PERMS } from "./perms";
 import { customInstrumentList, type CustomInstrument } from "./tags";
 import { EMPTY_PLACE } from "./trips";
@@ -64,5 +65,7 @@ export async function keepEvent(data: EventData): Promise<void> {
   await store("readwrite", (s) => { drop.forEach((id) => s.delete(id)); s.put(e); });
 }
 export async function forgetEvent(id?: string): Promise<void> {
-  await store("readwrite", (s) => { if (id) s.delete(id); else s.clear(); });
+  // D'un que ja no hi és, de vegades només se'n sap el codi de l'adreça.
+  const gone = id ? (await savedEvents()).filter((e) => codeOf(e.id) === codeOf(id)) : [];
+  await store("readwrite", (s) => { if (id) gone.forEach((e) => s.delete(e.id)); else s.clear(); });
 }

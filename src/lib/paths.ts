@@ -15,6 +15,28 @@ const one = (root: string) => (id: string) => `${root}/${encodeURIComponent(id)}
 
 const EVENTS = "/esdeveniments", STAGE = "/mode-escenari", ACCOUNT = "/compte";
 
+// ---- El codi curt d'un esdeveniment, una cançó o un rider ----
+
+// És el que mana a l'adreça («festa-major-vic-13-febrer-2027-mjx3k9p2»): el nom del davant només és per llegir-lo.
+// Surt de l'identificador, sense desar res enlloc. Els que es creen a l'app porten l'hora en xifres (c1798848131088),
+// que en base 36 fan 8 lletres, i més (fins a 13) com més xifres duguin al darrere. Dels altres (17 lletres, amb 8 a l'atzar
+// al final) són aquestes 8, i s'han de buscar (lib/find-id.ts). La resta, que ja són curts, es queden igual.
+const TAIL = /^[0-9a-f]{8}$/;
+export function codeOf(id: string): string {
+  const n = /^[a-z]{1,2}([1-9]\d{12,19})$/.exec(id)?.[1], short = n && BigInt(n).toString(36);
+  if (short && !TAIL.test(short)) return short;
+  return /^[a-z][0-9a-z]{8}[0-9a-f]{8}$/.test(id) ? id.slice(-8) : id;
+}
+/** De qui és un codi. «prefix», com comencen els identificadors d'aquesta mena: c, sg o rd. */
+export function readCode(prefix: string, code: string): { id: string } | { tail: string } {
+  if (TAIL.test(code)) return { tail: code };
+  if (/^[0-9a-z]{8,13}$/.test(code)) {
+    const id = prefix + [...code].reduce((n, x) => n * BigInt(36) + BigInt(parseInt(x, 36)), BigInt(0));
+    if (codeOf(id) === code) return { id };
+  }
+  return { id: code };
+}
+
 // Les pantalles del grup obert: cada pestanya i el que té a dins. Totes són la mateixa peça
 // (app/(app)/(grup)/layout.tsx): passar de l'una a l'altra no demana res ni tanca res.
 const PLACES = {
@@ -25,7 +47,12 @@ const PLACES = {
 export type GroupPlace = keyof typeof PLACES;
 
 /** Un nom per posar-lo dins d'una adreça: «Festa Major '27» → «festa-major-27». */
-export const slug = (name: string) => name.normalize("NFD").replace(/[\u0300-\u036f·]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 60).replace(/^-|-$/g, "");
+export function slug(name: string, max = 60): string {
+  const all = name.normalize("NFD").replace(/[\u0300-\u036f·]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return all.length <= max ? all : all.slice(0, max + 1).replace(/-[^-]*$/, "").slice(0, max); // per una paraula sencera
+}
+/** Una cosa amb el seu nom i, al final, el codi que la identifica. */
+const named = (root: string, id: string, name: string) => `${root}/${[slug(name, 120), encodeURIComponent(codeOf(id))].filter(Boolean).join("-")}`;
 
 export const paths = {
   // Entrar a l'app. «entry» és per on obre l'app instal·lada: només hi passa, i porta on toca.
@@ -40,8 +67,8 @@ export const paths = {
   folder: (id: string, name: string) => `${PLACES.recursos}/${[slug(name), id.slice(-CODE)].filter(Boolean).join("-")}`,
   socials: "/xarxes",
   events: EVENTS,
-  event: one(EVENTS),
-  eventForm: (id: string) => one(EVENTS)(id) + "/editar",
+  /** Un esdeveniment, i quina pestanya («ubicacions»…). Amb el seu nom: eventPath (lib/event-screen.ts). */
+  event: (id: string, name = "", at = "") => named(EVENTS, id, name) + (at && "/" + at),
   trips: "/rutes",
   stats: "/estadistiques",
   /** Tots els contactes, no només els del grup (aquests són home("contactes")). */
@@ -50,8 +77,8 @@ export const paths = {
   material: one("/material"),
 
   // Cançons, riders i el mode escenari. «back», on es torna en sortir-ne.
-  song: (id: string, back = "", backLabel = "") => withParams(one("/canco")(id), { back, backLabel }),
-  rider: one("/rider"), newRider: (bandId: string) => withParams("/rider/new", { band: bandId }),
+  song: (id: string, name = "", back = "", backLabel = "") => withParams(named(PLACES.cancons, id, name), { back, backLabel }),
+  rider: (id: string, name = "") => named(PLACES.documents, id, name), newRider: (bandId: string) => withParams(PLACES.documents + "/nou", { band: bandId }),
   stage: (setlistId: string, more: { concert?: string; back?: string; song?: string } = {}) => withParams(one(STAGE)(setlistId), more),
   stageSong: one(STAGE + "/song"),
   stageSongs: (ids: string[]) => `${STAGE}/multi?ids=${ids.join(",")}`,
@@ -92,20 +119,28 @@ export const PUBLIC = [
 const OLD: [RegExp, string][] = [
   [/^$/, "/resum"],
   [/^\/(?:concerts|agenda|calendari)$/, EVENTS],
-  [/^\/concerts\/([^/]+)\/dia$/, EVENTS + "/$1"],
-  [/^\/concerts\//, EVENTS + "/"],
   [/^\/grups$/, PLACES.inici],
   [/^\/grup\/xarxes$/, "/xarxes"],
   [/^\/contactes$/, PLACES.contactes + "/tots"],
   [/^\/suplents$/, PLACES.equip + "/suplents"],
   [/^\/els-meus-grups$/, "/crea-grup"],
   [/^\/escenari-mode\//, STAGE + "/"],
+  [/^\/rider\/new$/, PLACES.documents + "/nou"],
 ];
+// Les d'una cosa portaven l'identificador sencer.
+const THINGS: [RegExp, string][] = [
+  [/^\/concerts\/([^/]+)(?:\/dia$|(\/editar)$|$)/, EVENTS],
+  [/^\/canco\/([^/]+)$/, PLACES.cancons],
+  [/^\/rider\/(?!new$)([^/]+)$/, PLACES.documents],
+];
+const plainText = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
 /** On és ara el que hi havia en una adreça d'abans, amb tot el que porti al darrere; null si ja és la d'ara. */
 export function moved(path: string, search = ""): string | null {
   const was = path.replace(/^\/artista(?=\/|$)/, "");
   if (was !== "/grup") {
-    const old = OLD.find(([from]) => from.test(was)), to = old ? was.replace(...old) : was;
+    const thing = THINGS.find(([from]) => from.test(was)), old = OLD.find(([from]) => from.test(was));
+    const [, id, more = ""] = thing?.[0].exec(was) || [];
+    const to = thing ? `${thing[1]}/${encodeURIComponent(codeOf(plainText(id)))}${more}` : old ? was.replace(...old) : was;
     return to === path ? null : to + search;
   }
   const q = new URLSearchParams(search), tab = q.get("tab") || "", folder = tab === "recursos" && q.get("carpeta");
@@ -116,11 +151,27 @@ export function moved(path: string, search = ""): string | null {
 
 // ---- Llegir una adreça ----
 
-const plainText = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
+/** El codi del final d'un tros d'adreça, porti el nom que porti; també si hi ha l'identificador sencer. */
+const codeIn = (part: string) => { const all = plainText(part); return codeOf(all.split("-").filter(Boolean).pop() || all); };
 /** Si és la pantalla «root» o una de dins. */
 export const isIn = (path: string, root: string) => path === root || path.startsWith(root + "/");
-/** L'esdeveniment que hi ha obert, o "": també d'una adreça d'abans (sense cobertura no passa pel servidor). */
-export const eventIn = (path: string): string => plainText(new RegExp(`^${EVENTS}/([^/]+)`).exec(moved(path) || path)?.[1] || "");
+const EVENT = new RegExp(`^${EVENTS}/([^/]+)(?:/(informacio|ubicacions|convocatoria|balanc|editar))?$`);
+/** L'esdeveniment que hi ha obert (el seu codi: es compara amb codeOf) i què se'n mira: una pestanya o «editar».
+ * També d'una adreça d'abans, perquè sense cobertura no passa pel servidor. */
+export function eventAt(path: string): { code: string; at: string } | null {
+  const [, part, at = ""] = EVENT.exec(moved(path) || path) || [];
+  return part ? { code: codeIn(part), at } : null;
+}
+export const eventIn = (path: string): string => eventAt(path)?.code || "";
+/** L'adreça amb què Next en fa la pantalla, sense el nom ni la pestanya: així, quan canvien, per a ell és la
+ * mateixa pàgina i no torna a muntar res. Hi passa middleware.ts; a fora no surt mai. */
+export function inside(path: string): string {
+  const event = eventAt(path), thing = /^\/(cancons|documents\/riders)\/([^/]+)$/.exec(path), code = (c: string) => encodeURIComponent(c);
+  if (event) return `${EVENTS}/${code(event.code)}${event.at === "editar" ? "/editar" : ""}`;
+  return !thing ? path : thing[1] === "cancons" ? "/canco/" + code(codeIn(thing[2])) : "/rider/" + (thing[2] === "nou" ? "new" : code(codeIn(thing[2])));
+}
+/** Si totes dues obren la mateixa pantalla: el nom i la pestanya no hi compten; el formulari d'un esdeveniment és una altra. */
+export const samePage = (a: string, b: string) => inside(a) === inside(b);
 /** El tros de l'adreça que diu quina carpeta de Documents hi ha oberta, o "". */
 const folderPart = (path: string): string => Object.values<string>(PLACES).includes(path) ? "" : plainText(/^\/documents\/([^/]+)$/.exec(path)?.[1] || "");
 /** La carpeta oberta: undefined si no n'hi ha cap a l'adreça, null si la que diu no hi és. */

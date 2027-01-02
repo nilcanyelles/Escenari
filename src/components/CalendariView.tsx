@@ -16,7 +16,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import { TimePeriodIcon } from "@/components/TimePeriodBubble";
 import { setDayAvailabilityAction, deleteUnavailabilityAction } from "@/app/(artist)/actions";
 import type { UnavailabilityEvent } from "@/lib/unavailability";
-import { paths } from "@/lib/paths";
+import { eventPath } from "@/lib/event-screen";
 
 // Tipus d'esdeveniment amb el seu color (la "Legend" del calendari).
 export const KIND_META: Record<string, { label: string; color: string; bg: string }> = {
@@ -195,7 +195,7 @@ export default function CalendariView({ bands, concerts, selectedBandId = "", ic
                 className="calx-ev"
                 style={{ background: ec.bg, color: ec.color, ["--calx-bar" as string]: ec.color }}
                 title={`${c.bandName} · ${c.city || c.venue || "—"}${c.time ? ` · ${c.time}h` : ""}`}
-                onClick={(e) => { e.stopPropagation(); openEvent(router, paths.event(c.id), c); }}
+                onClick={(e) => { e.stopPropagation(); openEvent(router, eventPath(c), c); }}
               >
                 <span className="calx-ev-text">
                   {kindOf(c) === "reunio"
@@ -269,7 +269,7 @@ export default function CalendariView({ bands, concerts, selectedBandId = "", ic
           <div className="upcoming-day-card-concerts">
             {(byDate[date] || []).map((c) => {
               return (
-                <div key={c.id} className="upcoming-concert-row clickable" onClick={() => openEvent(router, paths.event(c.id), c)}>
+                <div key={c.id} className="upcoming-concert-row clickable" onClick={() => openEvent(router, eventPath(c), c)}>
                   <div className="upcoming-concert-text">
                     <span className="upcoming-concert-band">
                       <span className="cal-day-dot" style={{ background: colorOf(c).color, marginRight: 6, display: "inline-block" }}></span>

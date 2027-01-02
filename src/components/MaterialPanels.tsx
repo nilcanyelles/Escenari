@@ -140,7 +140,7 @@ export function RidersPanel({ band, riders, canEdit }: {
                 <div className="gs-tools">
                   <ShareBtns token={r.publicToken} what="Rider tècnic" bandName={band.name} />
                   {fileRider && <GsLink icon="download" label="Descarrega el PDF" href={`/api/rider-pdf/${r.publicToken}?dl=1`} download />}
-                  {canEdit && !fileRider && <GsBtn icon="pencil" label="Edita el rider" onClick={() => router.push(paths.rider(r.id))} />}
+                  {canEdit && !fileRider && <GsBtn icon="pencil" label="Edita el rider" onClick={() => router.push(paths.rider(r.id, r.name))} />}
                   {canEdit && <GsBtn icon="trash" label="Elimina el rider" look="danger" onClick={() => setPendingDelete(r)} />}
                 </div>
               </div>

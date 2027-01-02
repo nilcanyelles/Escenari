@@ -5,6 +5,7 @@ import { requireBandAccess } from "@/lib/band-access";
 import { normalizeRiderContent } from "@/lib/material-types";
 import { getBands, getContacts } from "@/lib/data";
 import RiderStudio from "@/components/RiderStudio";
+import { findId } from "@/lib/find-id";
 import { paths } from "@/lib/paths";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,7 @@ export const metadata = { title: "Rider" };
 // Editor de rider a pàgina completa. Hi accedeix el gestor del workspace o un
 // membre del grup amb el permís "Riders".
 export default async function RiderStudioPage({ params }: { params: Promise<{ riderId: string }> }) {
-  const { riderId } = await params;
+  const riderId = await findId("riders", (await params).riderId);
   const profile = await getProfile();
   if (!profile) redirect(paths.onboarding());
 

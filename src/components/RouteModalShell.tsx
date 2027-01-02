@@ -5,11 +5,12 @@ import { usePathname, useRouter } from "next/navigation";
 import { takeCancelledEvent } from "@/lib/event-preview";
 import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
 import { canLeave } from "@/lib/leave-guard";
+import { samePage } from "@/lib/paths";
 
 // Embolcall per a una ruta interceptada (/esdeveniments/[id], o el seu formulari,
 // obert des d'una altra pantalla de l'app): surt per sobre de la que hi havia,
 // a tota la pantalla. Tancar-la (Esc, o el seu propi «Torna») és tirar enrere: la
-// de sota queda tal com estava, sense recarregar-la. at: l'adreça de la finestra.
+// de sota queda tal com estava, sense recarregar-la. at: l'adreça de la finestra (sense el nom ni la pestanya).
 const left = new Set<string>(); // les que s'han deixat amagades
 export default function RouteModalShell({ at, children }: { at: string; children: React.ReactNode }) {
   const router = useRouter();
@@ -17,7 +18,7 @@ export default function RouteModalShell({ at, children }: { at: string; children
   const [hidden, setHidden] = useState(false);
   // Si des d'aquí es va a una altra pantalla (el cercador, un enllaç), Next la
   // deixa muntada: s'amaga, i si s'hi torna es posa al dia.
-  const away = pathname !== at;
+  const away = !samePage(pathname, at);
   useEffect(() => {
     if (away) left.add(at); else if (left.delete(at)) router.refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -29,7 +30,7 @@ export default function RouteModalShell({ at, children }: { at: string; children
   useEffect(() => {
     if (away) return;
     let wait = 0;
-    const onPop = () => { window.clearTimeout(wait); if (window.location.pathname !== at) wait = window.setTimeout(() => router.refresh(), 250); };
+    const onPop = () => { window.clearTimeout(wait); if (!samePage(window.location.pathname, at)) wait = window.setTimeout(() => router.refresh(), 250); };
     window.addEventListener("popstate", onPop);
     return () => { window.clearTimeout(wait); window.removeEventListener("popstate", onPop); };
     // eslint-disable-next-line react-hooks/exhaustive-deps

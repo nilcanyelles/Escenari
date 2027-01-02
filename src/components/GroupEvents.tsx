@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import Icon from "@/components/Icon";
 import { LiveDot, useNow } from "@/components/event/NowCard";
 import { openEvent } from "@/lib/event-preview";
-import { KIND_COUNT, KINDS, comingLine, comingParts, comingUp, eventHead, eventPlaces, eventTitle, kindOfEvent, placeOfPhase, townOf, waitingFor, type EventPlace } from "@/lib/event-screen";
+import { KIND_COUNT, KINDS, comingLine, comingParts, comingUp, eventHead, eventPath, eventPlaces, eventTitle, kindOfEvent, placeOfPhase, townOf, waitingFor, type EventPlace } from "@/lib/event-screen";
 import { MONTH_ABBR, MONTH_FULL, WEEKDAY_FULL, addDays, daysBetween, isConcertOver } from "@/lib/format";
 import { liveGig, pickLive, type LiveGig, type LiveTrips } from "@/lib/now-playing";
 import { phaseLook } from "@/lib/phase-look";
@@ -57,15 +57,15 @@ export default function GroupEvents({ concerts, trips, me, navApp, today, sheet,
   const coming = active.filter((c) => !isConcertOver(c.date, c.time) && !live.includes(c)).sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
   const counts = COUNTED.map((k) => [k, coming.filter((c) => kindOfEvent(c) === k).length] as const).filter(([, n]) => n > 0);
   const root = useSmoothSwap(on ? "ara" : "propers", now !== null);
-  const go = (c: Concert) => (e: React.MouseEvent) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); openEvent(router, paths.event(c.id), c); };
+  const go = (c: Concert) => (e: React.MouseEvent) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); openEvent(router, eventPath(c), c); };
 
   if (on) {
     const { c } = on.gig;
     return (
       <section ref={root} className="gr-ev gr-ev-live" aria-label="Ara">
-        <LiveNow gig={on.gig} now={now!} navApp={navApp} href={paths.event(c.id)} onOpen={go(c)}
+        <LiveNow gig={on.gig} now={now!} navApp={navApp} href={eventPath(c)} onOpen={go(c)}
           places={eventPlaces(c.routeSheet ? c : { ...c, routeSheet: normalizeRouteSheet(null, c, sheet) as typeof c.routeSheet }, navApp)} />
-        {on.others.map((o) => <Link key={o.c.id} href={paths.event(o.c.id)} className="gr-live-too" onClick={go(o.c)}><LiveDot /><span>També en curs: <b>{eventTitle(o.c).title}</b></span><Icon name="next" size={18} /></Link>)}
+        {on.others.map((o) => <Link key={o.c.id} href={eventPath(o.c)} className="gr-live-too" onClick={go(o.c)}><LiveDot /><span>També en curs: <b>{eventTitle(o.c).title}</b></span><Icon name="next" size={18} /></Link>)}
         <div className="gr-live-all">
           <Link href={list} className="gr-hit" aria-label="Obre Esdeveniments" data-help="grup-esdeveniments" />
           <Icon name="calendar" size={20} />
@@ -92,7 +92,7 @@ export default function GroupEvents({ concerts, trips, me, navApp, today, sheet,
         {next.length ? (<>
           <div className="gr-ev-line"><p className="gr-ev-counts">{counts.map(([k, n]) => <span key={k} className={k} style={{ color: KINDS[k].color }}><strong>{n}</strong> {KIND_COUNT[k][n === 1 ? 0 : 1]}</span>)}</p>{ask}</div>
           <OneWeek today={today} days={days} href={list} />
-          <div className="gr-ev-row">{next.map((c) => <NextUp key={c.id} event={c} today={today} href={paths.event(c.id)} />)}</div>
+          <div className="gr-ev-row">{next.map((c) => <NextUp key={c.id} event={c} today={today} href={eventPath(c)} />)}</div>
         </>) : <><p className="gr-ev-none">Encara no n'hi ha cap</p><OneWeek today={today} days={days} href={list} /></>}
       </div>
       <FiveWeeks today={today} days={days} href={list} />

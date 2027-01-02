@@ -62,7 +62,7 @@ async function page(who, run) { actAs(who); return sent(await run()); }
 const PAGES = {
   "la llista": () => chosen(LlistaPage({ searchParams: Promise.resolve({}) })),
   "el grup": () => GrupPage({ bandId: "g" }),
-  "la fitxa": () => EventPage({ id: "c" }),
+  "la fitxa": () => EventPage({ code: "c" }),
 };
 
 test("sense «Dades econòmiques», a cap pàgina no hi arriba res més que la part pròpia", async () => {

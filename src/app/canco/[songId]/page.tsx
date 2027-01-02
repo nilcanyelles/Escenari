@@ -4,6 +4,7 @@ import { getProfile } from "@/lib/current-user";
 import { getSong, getSongs, getPersonalSongs } from "@/lib/songs";
 import { uniqueTags } from "@/lib/tags";
 import SongStudio from "./SongStudio";
+import { findId } from "@/lib/find-id";
 import { paths } from "@/lib/paths";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +17,7 @@ export default async function SongStudioPage({ params, searchParams }: {
   params: Promise<{ songId: string }>;
   searchParams: Promise<{ back?: string; backLabel?: string }>;
 }) {
-  const { songId } = await params;
+  const songId = await findId("songs", (await params).songId);
   const sp = await searchParams;
   const profile = await getProfile();
   if (!profile) redirect(paths.onboarding());
