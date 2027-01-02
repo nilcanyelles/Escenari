@@ -73,10 +73,30 @@ test("si l'adreça no diu cap vista, l'última que s'ha mirat, i per avui; un en
   assert.doesNotMatch(screen("", [], { view: "llista" }), /cal-month|cal-week/); assert.doesNotMatch(screen("?dia=2027-01-16", [], { view: "any" }), /cal-month/);
 });
 
-test("l'any: com més n'hi ha en un dia, més fort el color; els cancel·lats no hi sumen", () => {
+test("l'any: el dia amb menys, el més fluix; el que en té més, el més fort; i els del mig, tots diferents", () => {
   const n = (k, off = 0) => [...Array(k).keys()].map((i) => ev("x" + i, "2027-01-16", i < off ? { status: "cancel·lat" } : {}));
-  assert.deepEqual([n(1), n(2), n(3), n(7), n(3, 2), n(1, 1)].map(cal.heat), [1, 2, 3, 3, 1, 1]);
-  assert.match(screen("?vista=any", n(3)), /class="has h3"/); assert.doesNotMatch(screen("?vista=any", n(1)), /"has h[23]"/);
+  const of = (...days) => days.map(cal.heatScale(days)), grows = (l) => l.every((x, i) => !i || x > l[i - 1]);
+  const six = of(n(1), n(2), n(3), n(4), n(5), n(6)); assert.equal(six[0], 0); assert.equal(six[5], 1); assert.ok(grows(six), six.join());
+  const gap = of(n(1), n(3), n(6), n(20)); assert.ok(gap[2] - gap[1] >= 0.15, "3 i 6 es distingeixen encara que un dia n'hi hagi vint: " + gap);
+  // El mínim i el màxim els posen els dies que es veuen, no un número fix.
+  assert.deepEqual(of(n(3), n(6)), [0, 1]); assert.deepEqual(of(n(1), n(1)), [0.5, 0.5]); assert.deepEqual(of(n(4)), [0.5]); assert.deepEqual(of([], n(2), n(3)), [0, 0, 1]);
+  // Els cancel·lats no hi sumen, i un dia només amb cancel·lats és dels fluixos.
+  assert.deepEqual(of(n(3, 2), n(2)), [0, 1]); assert.deepEqual(of(n(2, 2), n(1), n(2)), [0, 0, 1]);
+  const at = (day, k) => [...Array(k).keys()].map((i) => ev(day + i, "2027-01-" + day)), html = screen("?vista=any", [...at("10", 3), ...at("11", 6), ...at("12", 9)]);
+  const h = [...html.matchAll(/class="has( deep)?[^"]*" style="[^"]*--h:([\d.]+)/g)].map((m) => [+m[2], !!m[1]]);
+  assert.equal(h.length, 3); assert.ok(grows(h.map((x) => x[0]))); assert.deepEqual(h.map((x) => x[1]), [false, false, true]);
+});
+
+test("l'any: cada calendari té el seu barem, el de l'agència i el de cada grup", () => {
+  const at = (day, k, of) => [...Array(k).keys()].map((i) => ev(of + day + i, "2027-01-" + day, { bandId: of }));
+  const small = [...at("10", 1, "g"), ...at("11", 3, "g")], all = [...small, ...at("20", 15, "h")];
+  const two = { bands: [band("g", "Els Trons"), band("h", "Banda del Cel")], rights: { g: RIGHTS, h: RIGHTS } };
+  const tone = (h) => [...h.matchAll(/--h:([\d.]+)[^>]*>(\d+)</g)].map((m) => [m[2], +m[1]]);
+  assert.deepEqual(tone(screen("?vista=any", small, two)), [["10", 0], ["11", 1]]); // dins del grup, tres és el màxim
+  const agency = Object.fromEntries(tone(screen("?vista=any", all, { ...two, selectedBandId: "" })));
+  assert.deepEqual([agency[10], agency[20]], [0, 1]); assert.ok(agency[11] > 0 && agency[11] < 0.35, "a l'agència, tres és fluix: " + agency[11]);
+  // I el de cada any: el que hi hagi en un altre no el canvia.
+  assert.deepEqual(tone(screen("?vista=any", [...small, ...at("20", 15, "g").map((c) => ({ ...c, date: "2028-01-20" }))], two)), [["10", 0], ["11", 1]]);
 });
 
 test("canviar de vista no es mou d'on s'és; tocar un dia el tria i, si ja ho era, el deixa", () => {
@@ -112,13 +132,17 @@ test("el mes: tot el que hi ha, o només el del dia triat; els del costat i els 
   assert.doesNotMatch(month, /Ben aviat/);
 });
 
-test("la setmana i l'any: els set dies amb tot, i els bolos de cada mes sense els cancel·lats", () => {
+test("la setmana i l'any: els set dies amb tot, i quants n'hi ha cada mes sense els cancel·lats", () => {
   const all = [ev("a", "2026-12-31", { festaEntitat: "Cap d'Any" }), ev("b", "2027-01-03", { festaEntitat: "Reis" }), ev("c", "2027-01-09", { status: "cancel·lat" }), ev("d", "2027-01-04", { kind: "assaig" })];
   const week = screen("?vista=setmana", all), year = screen("?vista=any", all);
   assert.equal(week.match(/class="cal-day[ "]/g).length, 7);
   assert.match(text(week), /Cap d'Any.*Reis/);
   assert.equal((week.match(/class="cal-ev[ "]/g) || []).length, 2);
-  assert.deepEqual([...year.matchAll(/class="cal-month[^"]*" aria-label="([^"]*)"/g)].map((m) => m[1]).slice(0, 2), ["Gener: 1 bolo", "Febrer: 0 bolos"]);
+  assert.deepEqual([...year.matchAll(/class="cal-month[^"]*" aria-label="([^"]*)"/g)].map((m) => m[1]).slice(0, 2), ["Gener: 1 bolo, 1 assaig", "Febrer: cap esdeveniment"]);
+  // Un número per tipus, amb el seu color i sense cap suma; un tipus amagat no hi surt.
+  const heads = (h) => [...h.matchAll(/class="cal-month-head">[^<]*<span>(.*?)<\/span><\/span>/g)].map((m) => [...m[1].matchAll(/<b style="--k:([^;"]+)[^>]*>(\d+)<\/b>/g)].map((x) => [x[2], x[1]]));
+  const [jan, feb] = heads(screen("?vista=any", [...all, ev("e", "2027-01-05", { kind: "assaig" }), ev("f", "2027-01-05", { kind: "altre" })]));
+  assert.deepEqual(jan.map((x) => x[0]), ["1", "2", "1"]); assert.equal(new Set(jan.map((x) => x[1])).size, 3); assert.deepEqual(feb, []);
 });
 
 test("amb tots els grups, cada esdeveniment diu de quin és; dins d'un grup, no", () => {

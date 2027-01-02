@@ -9,7 +9,7 @@ import { shownHour } from "@/lib/event-hour";
 import { KIND_META, KIND_ORDER, OFF_META } from "@/lib/event-kind";
 import { openEvent } from "@/lib/event-preview";
 import { eventLines, eventPath, KIND_COUNT, kindOfEvent } from "@/lib/event-screen";
-import { byDay, CALENDAR_VIEWS, chief, dayName, dotLines, heat, isOff, monthDays, openMonth, pick, shortDay, step, switchTo, titleOfPlace, weekDays, wholeDay, type Place } from "@/lib/events-calendar";
+import { byDay, CALENDAR_VIEWS, chief, dayName, dotLines, heatScale, isOff, monthDays, openMonth, pick, shortDay, step, switchTo, titleOfPlace, weekDays, wholeDay, type Place } from "@/lib/events-calendar";
 import { capitalize, formatConcertTime, MONTH_FULL, pad2, WEEKDAY_SHORT } from "@/lib/format";
 import { bandPhotoDataUri } from "@/lib/tags";
 import type { Band, Concert } from "@/lib/types";
@@ -94,17 +94,19 @@ export default function CalendariView({ place, go, concerts, groups, today, load
   if (place.view === "any") {
     const year = place.at.slice(0, 4), months = MONTH_FULL.map((name, i) => {
       const key = `${year}-${pad2(i + 1)}`, dates = monthDays(key), own = dates.filter((d) => d.startsWith(key));
-      return { name, key, own, blank: dates.indexOf(own[0]), gigs: own.reduce((n, d) => n + on(d).filter((c) => kindOfEvent(c) === "bolo" && !isOff(c)).length, 0) };
+      const all = own.flatMap(on).filter((c) => !isOff(c)), counts = KIND_ORDER.map((k) => [k, all.filter((c) => kindOfEvent(c) === k).length] as const).filter(([, n]) => n > 0);
+      return { name, key, own, blank: dates.indexOf(own[0]), counts };
     });
+    const heat = heatScale(months.flatMap((m) => m.own.map(on)));
     return (
       <div className="cal">
         {wait}
         <div className="cal-year">
-          {months.map(({ name, key, own, blank, gigs }) => (
-            <button key={key} type="button" className={"cal-month" + (today.startsWith(key) ? " now" : "")} aria-label={`${capitalize(name)}: ${many(gigs, KIND_COUNT.bolo)}`} onClick={() => go(openMonth(key, today))}>
-              <span className="cal-month-head">{capitalize(name)}{gigs > 0 && <b>{gigs}</b>}</span>
+          {months.map(({ name, key, own, blank, counts }) => (
+            <button key={key} type="button" className={"cal-month" + (today.startsWith(key) ? " now" : "")} aria-label={`${capitalize(name)}: ${counts.map(([k, n]) => many(n, KIND_COUNT[k])).join(", ") || "cap esdeveniment"}`} onClick={() => go(openMonth(key, today))}>
+              <span className="cal-month-head">{capitalize(name)}<span>{counts.map(([k, n]) => <b key={k} style={ink(KIND_META[k])}>{n}</b>)}</span></span>
               <span className="cal-mini" aria-hidden="true">
-                {own.map((d, i) => { const top = chief(on(d)); return <i key={d} className={(top ? "has h" + heat(on(d)) : "") + (d === today ? " now" : "")} style={{ ...ink(top && lookOf(top)), ...(i ? {} : { gridColumnStart: blank + 1 }) }}>{i + 1}</i>; })}
+                {own.map((d, i) => { const top = chief(on(d)), h = heat(on(d)); return <i key={d} className={(top ? "has" + (h >= 0.7 ? " deep" : "") : "") + (d === today ? " now" : "")} style={{ ...ink(top && lookOf(top)), ...(top && { "--h": h }), ...(i ? {} : { gridColumnStart: blank + 1 }) } as CSSProperties}>{i + 1}</i>; })}
               </span>
             </button>
           ))}

@@ -99,8 +99,13 @@ export function byDay(concerts: Concert[], hidden: string[] = []): Map<string, C
   out.forEach((list) => list.sort((a, b) => hour(a).localeCompare(hour(b))));
   return out;
 }
-/** L'any: com de fort és el color d'un dia, d'1 a 3 (tres o més). Els cancel·lats no hi sumen. */
-export const heat = (list: Concert[]) => Math.min(3, Math.max(1, list.filter((c) => !isOff(c)).length));
+/** L'any: com de fort és el color de cada dia, de 0 (el dia que en té menys) a 1 (el que en té més). Una mica
+ *  corbat: així els dies amb pocs també es distingeixen quan n'hi ha un amb molts. Si tots en tenen els mateixos, al
+ *  mig. Els cancel·lats no hi sumen. */
+export function heatScale(days: Concert[][]): (list: Concert[]) => number {
+  const count = (list: Concert[]) => list.filter((c) => !isOff(c)).length, all = days.map(count).filter(Boolean), low = Math.min(...all), high = Math.max(...all);
+  return (list) => (high > low ? Math.round((Math.max(0, count(list) - low) / (high - low)) ** 0.7 * 100) / 100 : 0.5);
+}
 /** Els d'un dia, tipus per tipus (els cancel·lats, a part): cada grup és una rodoneta. */
 export function marks(list: Concert[]): { off: boolean; list: Concert[] }[] {
   const of = (off: boolean) => KIND_ORDER.map((k) => ({ off, list: list.filter((c) => kindOfEvent(c) === k && isOff(c) === off) }));
