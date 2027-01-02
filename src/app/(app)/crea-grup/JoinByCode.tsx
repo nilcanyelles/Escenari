@@ -41,7 +41,7 @@ export default function JoinByCode({ defaultInstruments = [], initialCode }: { d
     });
   }
 
-  // Arribant d'un enllaç d'invitació (/u/[code]) amb el codi a la URL: es
+  // Arribant d'un enllaç d'invitació (/uneix-te/[code]) amb el codi a la URL: es
   // mostra directament la pestanya emergent, com si s'hagués escrit a mà.
   useEffect(() => {
     if (initialCode) handleJoinClick();

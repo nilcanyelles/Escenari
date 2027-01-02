@@ -4,7 +4,7 @@ import Icon from "@/components/Icon";
 import { useState } from "react";
 import type { RiderContent } from "@/lib/material-types";
 import { formatDateFull, capitalize } from "@/lib/format";
-import { approveRiderPublicAction, submitCounterPublicAction } from "../actions";
+import { approveRiderPublicAction, submitCounterPublicAction } from "@/app/a/actions";
 import RiderStudio from "@/components/RiderStudio";
 import SpecularButton from "@/components/SpecularButton";
 import { paths } from "@/lib/paths";

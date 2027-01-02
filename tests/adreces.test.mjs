@@ -54,7 +54,7 @@ test("sense compte només s'obre el que toca", () => {
   for (const p of [paths.landing, paths.signIn(), paths.signUp(), paths.onboarding(), paths.ai, paths.offline, "/api/mcp", "/api/ics/x"]) assert.ok(open(p), p);
   const closed = [...PLACES.map((p) => paths.home(p)), paths.folder("dc_x", "Fotos"), paths.events, paths.event("x"), paths.event("x", "Nom", "editar"), paths.trips, paths.stats, paths.contacts(), paths.subs, paths.material("x"), paths.socials,
     paths.song("x"), paths.rider("x"), paths.stage("x"), paths.agency(), paths.invoices(), paths.people, paths.profile, paths.library, paths.practice, paths.availability, paths.subJobs,
-    paths.joinGroup(), paths.account, paths.help(), paths.entry, paths.newAgency, "/api/trips/x", "/api/cerca", "/artista", "/grup", "/concerts/x"];
+    paths.joinGroup(), paths.account, paths.help(), paths.entry, paths.newAgency, "/api/trips/x", "/api/cerca", "/artista", "/grup", "/concerts/x", "/persona", "/pdf", "/invitacio", "/formularis/x"];
   for (const p of closed) assert.ok(!open(p), p);
 });
 
@@ -136,7 +136,7 @@ test("el nom i la pestanya no fan una altra pantalla; el formulari, sí", () => 
   assert.equal(inside(paths.song("sg1", "Cançó de l'aigua")), "/canco/sg1");
   assert.equal(inside(paths.rider("rd1", "Rider so")), "/rider/rd1");
   assert.equal(inside(paths.newRider("g").split("?")[0]), "/rider/new");
-  for (const p of ["/", "/cancons", "/documents/riders", "/documents/fotos-11aa22", "/documents/contactes/tots", "/esdeveniments", "/esdeveniments/b1/res", "/api/mcp", "/f/x-y"]) assert.equal(inside(p), p, p);
+  for (const p of ["/", "/cancons", "/documents/riders", "/documents/fotos-11aa22", "/documents/contactes/tots", "/esdeveniments", "/esdeveniments/b1/res", "/api/mcp", "/formulari/x-y"]) assert.equal(inside(p), p, p);
   // Cap pantalla fixa de dins d'/esdeveniments no s'ha de prendre per un esdeveniment: si se n'afegeix una, cal dir-ho a paths.ts.
   for (const root of ["/esdeveniments", "/cancons", "/documents/riders"]) for (const s of screens.filter((x) => x.startsWith(root + "/") && !x.includes("["))) assert.equal(inside(s), s, s);
 });
@@ -155,6 +155,8 @@ test("cap adreça d'abans no es trenca: totes porten a la d'ara, amb el que duie
     "/artista/rutes": "/rutes", "/artista/estadistiques": "/estadistiques", "/artista/perfil": "/perfil", "/artista/biblioteca?x=1": "/biblioteca?x=1",
     "/contactes?contacte=k": "/documents/contactes/tots?contacte=k", "/artista/contactes": "/documents/contactes/tots", "/canco/sg1?back=%2Fbiblioteca&backLabel=Biblioteca": "/cancons/sg1?back=%2Fbiblioteca&backLabel=Biblioteca", "/canco/sg1798848131088123": "/cancons/" + codeOf("sg1798848131088123"),
     "/rider/rd1": "/documents/riders/rd1", "/rider/new?band=g1": "/documents/riders/nou?band=g1", "/concerts/c1798848131088/editar": "/esdeveniments/" + codeOf("c1798848131088") + "/editar", "/concerts/cmu499aa12ab34ef5": "/esdeveniments/ab34ef5".replace("ab34ef5", "2ab34ef5"),
+    "/f/abc?x=1": "/formulari/abc?x=1", "/conf/abc?sel=Ona": "/confirma/abc?sel=Ona", "/s/abc": "/suplencia/abc", "/ct/abc": "/contracte/abc", "/a/abc": "/aprova/abc", "/m/abc?dl=1": "/pdf/abc?dl=1",
+    "/p/abc": "/persona/abc", "/i/abc": "/invitacio/abc", "/u/ABC-123": "/uneix-te/ABC-123", "/j/abc": "/invitacio-agencia/abc",
     "/grup/xarxes?connected=instagram": "/xarxes?connected=instagram", "/suplents": "/equip/suplents",
     "/els-meus-grups?code=ABC": "/crea-grup?code=ABC", "/escenari-mode/s1?back=%2Fcanco%2Fx&song=2": "/mode-escenari/s1?back=%2Fcanco%2Fx&song=2", "/escenari-mode/song/x": "/mode-escenari/song/x", "/escenari-mode/multi?ids=a,b": "/mode-escenari/multi?ids=a,b",
   };
@@ -165,6 +167,8 @@ test("cap adreça d'abans no es trenca: totes porten a la d'ara, amb el que duie
     assert.equal(moved(end.pathname, end.search), null, "d'un sol salt: " + from);
     assert.ok(screens.some((s) => pattern(s).test(inside(end.pathname))), "existeix: " + now);
   }
+  // El codi d'un enllaç no canvia mai, i un de vell s'obre sense compte igual que el nou.
+  for (const make of Object.values(paths.links)) assert.match(make("aB_9-z"), /^\/[a-z-]{3,}\/aB_9-z$/);
   // Les d'ara no es mouen: tampoc les que no han canviat mai, ni les d'altres serveis.
   for (const [name, a] of all(paths)) assert.equal(moved(a.split("?")[0], "?x=1"), null, name);
   for (const p of ["/api/ics/x", "/api/mcp", "/.well-known/x", "/sign-in", "/sign-up", "/resum", "/manifest.webmanifest", "/artistax", "/grupx", "/concertsx"]) assert.equal(moved(p), null, p);

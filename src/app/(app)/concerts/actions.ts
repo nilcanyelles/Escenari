@@ -1020,7 +1020,7 @@ export async function getAgencyNameAction(): Promise<string> {
 // Actualitza NOMÉS aquestes tres columnes (mai la resta del concert, a
 // diferència de saveConcertAction, que les reescriu totes de cop) — cap
 // risc d'esborrar per accident data/lloc/import si qui truca no en té
-// l'instantània sencera i correcta (com la pàgina pública /conf/[token],
+// l'instantània sencera i correcta (com la pàgina pública /confirma/[token],
 // que mai hi arriba perquè és manager-only).
 export async function setConvocatoriaAction(
   concertId: string,

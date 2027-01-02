@@ -5,6 +5,7 @@ import MaterialDoc from "@/components/MaterialDoc";
 import SetlistPdfView from "@/components/SetlistPdfView";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Document" };
 
 // Vista pública (i imprimible en PDF) d'un rider o una setlist, via token.
 export default async function PublicMaterialPage({ params }: { params: Promise<{ token: string }> }) {

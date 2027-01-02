@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 
-// Valida un token d'enllaç compartit del formulari públic (/f/[token]) i
+// Valida un token d'enllaç compartit del formulari públic (/formulari/[token]) i
 // en torna la fila si és vàlid — es fa servir tant des de les seves pròpies
 // "use server" actions (src/app/f/actions.ts) com des de la ruta d'API que
 // hi puja documents (sense sessió, per això mai requireManagerAction).

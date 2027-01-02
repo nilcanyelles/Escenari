@@ -7,6 +7,7 @@ import ContractDoc from "@/components/ContractDoc";
 import PrintBar from "./PrintBar";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Contracte" };
 
 // Contracte d'actuació públic (enllaç enviat al client): només lectura,
 // imprimible en PDF.

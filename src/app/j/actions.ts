@@ -4,7 +4,7 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import { db } from "@/lib/db";
 import { getOrCreatePersonProfile } from "@/lib/person-profile";
 
-// Entrar a una agència des del seu enllaç d'invitació (/j/token): es crea
+// Entrar a una agència des del seu enllaç d'invitació (/invitacio-agencia/token): es crea
 // el perfil de gestor dins del workspace amb els permisos de la invitació.
 export async function acceptAgencyInvitationAction(token: string, input: { name: string; roleLabel: string }): Promise<{ ok: boolean; error?: string }> {
   const { userId } = await auth();

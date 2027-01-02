@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { currentUser } from "@clerk/nextjs/server";
 import { getProfile } from "@/lib/current-user";
 import OnboardingFlow from "./OnboardingFlow";
-import { paths } from "@/lib/paths";
+import { moved, paths } from "@/lib/paths";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Crea el perfil" };
@@ -10,8 +10,9 @@ export const metadata = { title: "Crea el perfil" };
 export default async function OnboardingPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const nextRaw = Array.isArray(sp.next) ? sp.next[0] : sp.next;
-  // Només rutes internes (p. ex. /i/token, per reclamar un grup un cop creat el perfil).
-  const next = nextRaw && nextRaw.startsWith("/") && !nextRaw.startsWith("//") ? nextRaw : undefined;
+  // Només rutes internes (p. ex. l'enllaç d'un grup, per entrar-hi un cop creat el perfil); si és una d'abans, la d'ara.
+  const [path, query] = (nextRaw || "").split("?");
+  const next = nextRaw && nextRaw.startsWith("/") && !nextRaw.startsWith("//") ? moved(path, query ? "?" + query : "") || nextRaw : undefined;
 
   const profile = await getProfile();
   if (profile) redirect(next || paths.entry);

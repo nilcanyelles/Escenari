@@ -173,7 +173,7 @@ export async function createAgencyAction(input: { name: string; role?: string; l
   return { ok: true };
 }
 
-// Reclama un perfil de grup des de l'enllaç d'invitació (/i/token): queda
+// Reclama un perfil de grup des de l'enllaç d'invitació (/invitacio/token): queda
 // vinculat exactament al membre creat pel gestor, sigui músic o crew, i
 // no cal que el correu coincideixi.
 export async function claimBandInvitationAction(token: string) {

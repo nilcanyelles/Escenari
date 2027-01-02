@@ -11,6 +11,7 @@ import { getFormations } from "@/lib/formation-data";
 import ConfirmView, { type ConfMember, type ConfViewer, type ConfSubInfo } from "./ConfirmView";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Confirma l'assistència" };
 
 function toDateStr(d: Date | string): string {
   if (typeof d === "string") return d.slice(0, 10);

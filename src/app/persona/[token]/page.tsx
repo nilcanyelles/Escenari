@@ -5,6 +5,7 @@ import PersonPage from "./PersonPage";
 import { paths } from "@/lib/paths";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Perfil" };
 
 // La fitxa d'algú per enllaç: qualsevol la pot obrir, i cadascú hi rep el que li toca.
 export default async function PersonProfilePage({ params }: { params: Promise<{ token: string }> }) {

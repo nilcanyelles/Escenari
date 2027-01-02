@@ -834,7 +834,7 @@ export default function RiderStudio({
                   setSaving(true);
                   const { id, publicToken: tok } = await saveRiderAction({ id: null, bandId, name, content });
                   // Mateixa vista que "Obre" des de la pestanya Documents:
-                  // el document públic del rider (/m/[token]), des d'on es
+                  // el document públic del rider (/pdf/[token]), des d'on es
                   // descarrega en PDF A4 de diverses pàgines.
                   if (tok) window.open(paths.links.pdf(tok), "_blank");
                   router.replace(paths.rider(id, name));

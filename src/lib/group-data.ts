@@ -20,7 +20,7 @@ export type BackupRequest = {
   note: string;
   status: "oberta" | "coberta" | "cancel·lada";
   createdAt: string;
-  // Enllaç directe (/s/token) per a un suplent proposat des de l'enllaç
+  // Enllaç directe (/suplencia/token) per a un suplent proposat des de l'enllaç
   // de confirmació, i qui l'ha proposat (buits si és una cerca a la borsa).
   token: string;
   proposedBy: string;

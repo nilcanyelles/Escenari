@@ -91,7 +91,7 @@ export function AttendingRows({ concert, people, backups, activeFormation, linke
 
 // "Qui ve" de la vista del dia de bolo. De sèrie només mostra qui hi va
 // (bombolles de lectura, com sempre); amb "editable" (només el gestor —
-// mai a la pàgina pública /conf/[token]) hi apareix un llapis al costat
+// mai a la pàgina pública /confirma/[token]) hi apareix un llapis al costat
 // del títol que obre una edició ràpida d'assistència i substituts, sense
 // haver d'anar a la pestanya "Convocatòria" de la fitxa completa.
 // "linkedNames": qui té compte d'Escenari vinculat (tick lila al costat del nom).

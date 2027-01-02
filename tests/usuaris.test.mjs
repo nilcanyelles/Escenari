@@ -115,7 +115,7 @@ before(async () => {
 });
 after(() => db.close());
 
-const PUBLIC = /^\/(a|ct|conf|f|i|j|m|p|s|u|onboarding|escull-usuari|sign-in|sign-up|compte|\.well-known|sw\.js|ia)(\/|$)/;
+const PUBLIC = /^\/(formulari|confirma|suplencia|contracte|aprova|pdf|persona|invitacio|uneix-te|invitacio-agencia|onboarding|escull-usuari|sign-in|sign-up|compte|\.well-known|sw\.js|ia)(\/|$)/;
 for (const [id, u] of Object.entries(USERS)) {
   test(u.who, async () => {
     actAs(id);

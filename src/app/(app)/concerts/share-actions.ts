@@ -17,7 +17,7 @@ function newToken(): string {
   return randomBytes(18).toString("base64url");
 }
 
-// Codi de la pantalla d'avís (/f/[token]) — mateix alfabet que els codis
+// Codi de la pantalla d'avís (/formulari/[token]) — mateix alfabet que els codis
 // d'unió a un grup (group-create.ts): sense 0/O/1/I/L per no confondre'ls.
 const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 function generateAccessCode(): string {

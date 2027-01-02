@@ -5,6 +5,7 @@ import PublicShareForm from "@/components/PublicShareForm";
 import ShareLinkGate from "@/components/ShareLinkGate";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Dades de l'esdeveniment" };
 
 // Formulari públic (sense sessió) per omplir la informació o el full de ruta
 // d'un concert a través d'un enllaç caducable — si l'enllaç té un codi

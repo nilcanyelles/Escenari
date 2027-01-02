@@ -3,7 +3,7 @@
 import { useState } from "react";
 import BandLogo from "@/components/BandLogo";
 import { useRouter } from "next/navigation";
-import { acceptAgencyInvitationAction } from "../actions";
+import { acceptAgencyInvitationAction } from "@/app/j/actions";
 import { paths } from "@/lib/paths";
 
 // Últim pas per entrar a l'agència: confirmar nom i càrrec.

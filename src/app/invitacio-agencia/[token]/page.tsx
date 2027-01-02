@@ -7,6 +7,7 @@ import JoinAgencyView from "./JoinAgencyView";
 import { paths } from "@/lib/paths";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Invitació" };
 
 function Screen({ children }: { children: React.ReactNode }) {
   return (

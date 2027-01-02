@@ -4,7 +4,7 @@ import { db } from "./db";
 // els gestors poden consultar.
 
 export type SubCandidate = {
-  profileId: string;          // token del perfil públic (/p/token)
+  profileId: string;          // token del perfil públic (/persona/token)
   clerkUserId: string | null;
   name: string;
   instruments: string[];

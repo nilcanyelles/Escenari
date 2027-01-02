@@ -11,6 +11,7 @@ import { shownHour } from "@/lib/event-hour";
 import { paths } from "@/lib/paths";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Suplència" };
 
 function toDateStr(d: Date | string): string {
   if (typeof d === "string") return d.slice(0, 10);
@@ -27,7 +28,7 @@ function Screen({ children }: { children: React.ReactNode }) {
   );
 }
 
-// Enllaç per a un suplent proposat (/s/token): el membre que no pot venir
+// Enllaç per a un suplent proposat (/suplencia/token): el membre que no pot venir
 // l'hi envia; el suplent hi entra o es crea el compte, omple nom i
 // instruments, i es presenta a la cerca — el gestor l'accepta o la rebutja
 // des de la fitxa del concert.

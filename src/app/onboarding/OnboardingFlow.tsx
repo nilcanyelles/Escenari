@@ -83,7 +83,7 @@ function CopyButton({ text }: { text: string }) {
 
 export default function OnboardingFlow({ defaultName, next }: { defaultName: string; next?: string }) {
   const router = useRouter();
-  // Qui arriba des d'un enllaç d'invitació a un grup (/u/CODE) ja sap que
+  // Qui arriba des d'un enllaç d'invitació a un grup (/uneix-te/CODE) ja sap que
   // hi entra com a músic/crew — no té sentit oferir-li triar "agència".
   const forcedArtist = !!next && next.startsWith(paths.links.groupCode(""));
   const [step, setStep] = useState<Step>(forcedArtist ? "artist" : "role");

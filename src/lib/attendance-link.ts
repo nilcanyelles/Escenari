@@ -2,7 +2,7 @@ import { db } from "./db";
 import { today } from "./format";
 import { shownSql } from "./hidden-events";
 
-// Un enllaç de confirmació d'assistència (/conf/[token]) pot ser d'un sol
+// Un enllaç de confirmació d'assistència (/confirma/[token]) pot ser d'un sol
 // concert (concerts.att_token, els de sempre) o de més d'un alhora
 // (attendance_links): una llista concreta de concerts propers del grup, o
 // bé "tots els propers", que inclou també els que es creïn després de fer

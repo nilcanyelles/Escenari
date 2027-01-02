@@ -9,6 +9,7 @@ import ClaimBandView from "./ClaimBandView";
 import { paths } from "@/lib/paths";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Invitació" };
 
 function Screen({ children }: { children: React.ReactNode }) {
   return (
@@ -20,7 +21,7 @@ function Screen({ children }: { children: React.ReactNode }) {
   );
 }
 
-// Enllaç per reclamar el perfil d'un membre d'un grup (/i/token): el músic
+// Enllaç per reclamar el perfil d'un membre d'un grup (/invitacio/token): el músic
 // (o tècnic) entra, crea el perfil si cal, i queda vinculat al membre que
 // el gestor va crear al grup.
 export default async function ClaimBandPage({ params }: { params: Promise<{ token: string }> }) {

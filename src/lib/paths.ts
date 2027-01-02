@@ -2,7 +2,7 @@
 // cap a mà (ho vigila tests/adreces.test.mjs). Sense dependències, perquè la fan servir el servidor,
 // les pantalles, middleware.ts i el codi que corre sense cobertura (sw.js).
 //
-// Les carpetes (app)/concerts, (app)/grup, (app)/grups, (app)/contactes i (artist) ja no són cap adreça: hi
+// Les carpetes (app)/concerts, (app)/grup, (app)/grups, (app)/contactes, (artist), f, conf, s, a, p i j ja no són cap adreça: hi
 // queden les accions, que no es mouen perquè qui tingui l'app oberta quan es publica les pugui continuar fent servir.
 
 /** L'adreça amb els paràmetres que tinguin valor, darrere dels que ja hi hagi. */
@@ -95,8 +95,8 @@ export const paths = {
 
   // El que s'envia a fora. El codi és secret: qui el té, hi entra.
   links: {
-    form: one("/f"), confirm: one("/conf"), sub: one("/s"), contract: one("/ct"), approve: one("/a"), pdf: one("/m"),
-    person: one("/p"), groupInvite: one("/i"), groupCode: one("/u"), agencyInvite: one("/j"),
+    form: one("/formulari"), confirm: one("/confirma"), sub: one("/suplencia"), contract: one("/contracte"), approve: one("/aprova"), pdf: one("/pdf"),
+    person: one("/persona"), groupInvite: one("/invitacio"), groupCode: one("/uneix-te"), agencyInvite: one("/invitacio-agencia"),
   },
 };
 
@@ -107,7 +107,8 @@ export const paths = {
 // connectar-s'hi. /api/hora només diu quina hora és; /sw.js i /sense-cobertura, el que surt sense
 // connexió, no porten cap dada.
 export const PUBLIC = [
-  "/", "/onboarding(.*)", "/sign-in(.*)", "/sign-up(.*)", "/f/(.*)", "/m/(.*)", "/a/(.*)", "/p/(.*)", "/j/(.*)", "/i/(.*)", "/u/(.*)", "/ct/(.*)", "/conf/(.*)", "/s/(.*)",
+  "/", "/onboarding(.*)", "/sign-in(.*)", "/sign-up(.*)", "/formulari/(.*)", "/confirma/(.*)", "/suplencia/(.*)", "/contracte/(.*)", "/aprova/(.*)", "/pdf/(.*)",
+  "/persona/(.*)", "/invitacio/(.*)", "/uneix-te/(.*)", "/invitacio-agencia/(.*)",
   "/api/ics/(.*)", "/api/public-events/(.*)", "/api/cron/(.*)", "/api/file/(.*)", "/api/rider-pdf/(.*)", "/api/stripe/(.*)",
   "/api/hora", "/api/mcp", "/api/mcp/(.*)", "/.well-known/(.*)", "/ia", "/sw.js", "/sense-cobertura",
 ];
@@ -126,6 +127,9 @@ const OLD: [RegExp, string][] = [
   [/^\/els-meus-grups$/, "/crea-grup"],
   [/^\/escenari-mode\//, STAGE + "/"],
   [/^\/rider\/new$/, PLACES.documents + "/nou"],
+  // Els que s'envien a fora, que eren una lletra.
+  [/^\/f\//, "/formulari/"], [/^\/conf\//, "/confirma/"], [/^\/s\//, "/suplencia/"], [/^\/ct\//, "/contracte/"], [/^\/a\//, "/aprova/"], [/^\/m\//, "/pdf/"],
+  [/^\/p\//, "/persona/"], [/^\/i\//, "/invitacio/"], [/^\/u\//, "/uneix-te/"], [/^\/j\//, "/invitacio-agencia/"],
 ];
 // Les d'una cosa portaven l'identificador sencer.
 const THINGS: [RegExp, string][] = [

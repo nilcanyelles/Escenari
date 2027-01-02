@@ -4,6 +4,7 @@ import { normalizeRiderContent } from "@/lib/material-types";
 import ApprovalView from "./ApprovalView";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Aprova el rider" };
 
 function toDateStr(d: Date | string): string {
   if (typeof d === "string") return d.slice(0, 10);

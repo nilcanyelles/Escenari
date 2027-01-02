@@ -12,7 +12,7 @@ import type { ContractData } from "@/lib/types";
 import { paths } from "@/lib/paths";
 
 // Contracte d'actuació d'un concert: es desa al concert, té un enllaç
-// públic (/ct/token) i es pot enviar per correu.
+// públic (/contracte/token) i es pot enviar per correu.
 
 async function ownConcert(concertId: string) {
   const p = await requireManagerAction();
