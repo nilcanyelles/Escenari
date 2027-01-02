@@ -1,6 +1,6 @@
 import { db } from "./db";
 import type { Profile } from "./current-user";
-import { getAgencyInvitation } from "./agency";
+import { AS_ADMIN, getAgencyInvitation } from "./agency";
 import { sameName } from "./join-band";
 import { linkPersonProfile } from "./person-profile";
 import { of } from "./text";
@@ -56,18 +56,19 @@ export async function joinAgency(token: string, me: Visitor, pick = ""): Promise
     await client.query("begin");
     const inv = (await client.query("update agency_invitations set status='acceptada', accepted_by=$2 where id=$1 and status='pendent' returning *", [token, me.userId])).rows[0];
     if (!inv) { await client.query("rollback"); return { ok: false, error: USED }; }
-    const may = [inv.workspace_id, state.role, inv.can_create_groups !== false, inv.view_all_groups !== false, JSON.stringify(inv.assigned_band_ids || [])];
+    const bands: string[] = inv.assigned_band_ids || [], owner = bands.includes(AS_ADMIN);
+    const may = [inv.workspace_id, state.role, inv.can_create_groups !== false, inv.view_all_groups !== false, JSON.stringify(owner ? [] : bands), owner];
     let rowCount: number | null;
     if (me.profile) {
       // El que ja té (els grups on és, la biblioteca, les suplències…) no canvia, com en crear una agència pròpia.
       ({ rowCount } = await client.query(
-        `update profiles set role='manager', workspace_id=$2, agency_role=$3, agency_owner=false, can_create_groups=$4, view_all_groups=$5, assigned_band_ids=$6
+        `update profiles set role='manager', workspace_id=$2, agency_role=$3, can_create_groups=$4, view_all_groups=$5, assigned_band_ids=$6, agency_owner=$7
          where clerk_user_id=$1 and role='artist' and workspace_id is null`, [me.userId, ...may]));
     } else {
       name = (state.at === "name" ? pick.trim() : inv.name || me.name);
       ({ rowCount } = await client.query(
-        `insert into profiles (clerk_user_id, workspace_id, agency_role, can_create_groups, view_all_groups, assigned_band_ids, email, name, role, agency_owner)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, 'manager', false) on conflict (clerk_user_id) do nothing`, [me.userId, ...may, me.email, name]));
+        `insert into profiles (clerk_user_id, workspace_id, agency_role, can_create_groups, view_all_groups, assigned_band_ids, agency_owner, email, name, role)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'manager') on conflict (clerk_user_id) do nothing`, [me.userId, ...may, me.email, name]));
     }
     if (!rowCount) { await client.query("rollback"); return { ok: false, error: "No s'hi ha pogut entrar. Torna a obrir l'enllaç." }; }
     await client.query("commit");

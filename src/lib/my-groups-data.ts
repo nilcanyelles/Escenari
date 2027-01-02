@@ -5,11 +5,11 @@ import { ALL_PERMS, permsIn } from "./perms";
 import { getSelectedBandId } from "./band-scope";
 import { calledSql } from "./artist-data";
 import { shownSql } from "./hidden-events";
-import { countComing, currentGroup, partIn, sectionsFor, type GroupArea, type MyGroup } from "./my-groups";
+import { byActivity, countComing, currentGroup, partIn, sectionsFor, type GroupArea, type MyGroup } from "./my-groups";
 
 // Tots els grups de qui ha entrat: els de la seva agència que pot veure i els
 // altres on toca o és crew. Ni un de més: són els mateixos que ja ensenyen
-// getBands (gestor) i getArtistBands (músic).
+// getBands (gestor) i getArtistBands (músic). Primer, els que tenen més esdeveniments per fer.
 export const getMyGroups = cache(async (profile: Profile): Promise<MyGroup[]> => {
   const ws = profile.role === "manager" ? profile.workspaceId : null;
   const [{ rows }, scope, roles] = await Promise.all([
@@ -25,7 +25,7 @@ export const getMyGroups = cache(async (profile: Profile): Promise<MyGroup[]> =>
     visibleBandIds(),
     ws ? db().query("select role_label from person_profiles where workspace_id=$1 and lower(person_name)=lower($2)", [ws, profile.name]).then((r) => r.rows.map((x) => x.role_label || "")) : [],
   ]);
-  return rows.flatMap((r): MyGroup[] => {
+  return byActivity(rows.flatMap((r): MyGroup[] => {
     const manages = !!ws && r.workspace_id === ws && (!scope || scope.has(r.id));
     if (!manages && !r.member_name) return [];
     const area: GroupArea = manages ? "manager" : "artist";
@@ -33,10 +33,10 @@ export const getMyGroups = cache(async (profile: Profile): Promise<MyGroup[]> =>
     const can = manages ? { ...ALL_PERMS } : permsIn(r, r.member_name);
     const events = ((r.coming || []) as { kind?: string; date: string; time: string; hidden: boolean; called: boolean }[]).filter((e) => manages || ((can.seeAllEvents || e.called) && (!e.hidden || can.events)));
     return [{
-      id: r.id, name: r.name, logo: r.logo || "", color1: r.color1 || "", area, mine: !!part, role: part?.role || "",
+      id: r.id, name: r.name, logo: r.logo || "", color1: r.color1 || "", area, mine: !!part, does: part || [],
       sections: sectionsFor(area, can), coming: countComing(events),
     }];
-  });
+  }));
 });
 
 /** «Tots els grups»: un gestor hi entra amb les pantalles de gestor, que són les de la seva agència. */

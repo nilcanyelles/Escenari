@@ -1,14 +1,18 @@
 import Icon, { type IconName } from "@/components/Icon";
 import { crewRoleIconKey, CrewRoleSvg } from "@/lib/crewRoles";
-import { instrumentIconFor } from "@/lib/tags";
+import { instrumentIconFor, splitInstruments } from "@/lib/tags";
 
-/** Els càrrecs de sempre d'una agència, amb la seva icona. */
-export const JOBS: [string, IconName][] = [["Mànager", "star"], ["Booking", "calendar"], ["Producció", "sliders"], ["Comunicació", "megaphone"], ["Administració", "receipt"]];
-export const JobFace = ({ job }: { job?: string }) => <Icon name={JOBS.find(([name]) => name === job)?.[1] || "user"} size={22} />;
+// Els càrrecs d'agència que es triaven abans i no són funcions de crew: qui ja en té algun el conserva, amb la seva icona.
+const OLD_JOBS: Record<string, IconName> = { Booking: "calendar", "Producció": "sliders", "Comunicació": "megaphone", "Administració": "receipt" };
+/** El que fa algú a l'agència: la icona de la primera funció. */
+export function JobFace({ job }: { job?: string }) {
+  const first = splitInstruments(job || "")[0];
+  return first && !OLD_JOBS[first] ? <CrewRoleSvg icon={crewRoleIconKey(first)} size={22} /> : <Icon name={OLD_JOBS[first] || "user"} size={22} />;
+}
 
-/** La cara d'algú que encara no té foto: l'instrument, la funció de crew o, si «job», el càrrec a l'agència. */
+/** La cara d'algú que encara no té foto: l'instrument, la funció de crew o, si «job», el que fa a l'agència. */
 export default function Face({ what, crew, job }: { what?: string; crew?: boolean; job?: boolean }) {
-  if (job) return <JobFace job={what} />;
+  if (job || (crew && what && OLD_JOBS[what])) return <JobFace job={what} />;
   if (crew) return <CrewRoleSvg icon={crewRoleIconKey(what || "")} size={23} />;
   return what ? <img src={instrumentIconFor(what)} alt="" /> : <Icon name="user" size={22} />;
 }

@@ -6,19 +6,18 @@ import { useRouter } from "next/navigation";
 import BandLogo from "@/components/BandLogo";
 import Icon from "@/components/Icon";
 import { shownHour } from "@/lib/event-hour";
-import { KIND_ICON, KIND_META, KIND_ORDER, OFF_META } from "@/lib/event-kind";
+import { KIND_META, KIND_ORDER, OFF_META } from "@/lib/event-kind";
 import { openEvent } from "@/lib/event-preview";
-import { eventPath, eventTitle, KIND_COUNT, kindOfEvent } from "@/lib/event-screen";
-import { byDay, chief, dayName, isOff, monthDays, openMonth, pick, shortDay, step, titleOfPlace, weekDays, wholeDay, type Place } from "@/lib/events-calendar";
+import { eventLines, eventPath, KIND_COUNT, kindOfEvent } from "@/lib/event-screen";
+import { byDay, CALENDAR_VIEWS, chief, dayName, isOff, marks, monthDays, openMonth, pick, shortDay, step, switchTo, titleOfPlace, weekDays, wholeDay, type Place } from "@/lib/events-calendar";
 import { capitalize, formatConcertTime, MONTH_FULL, pad2, WEEKDAY_SHORT } from "@/lib/format";
 import { bandPhotoDataUri } from "@/lib/tags";
 import type { Band, Concert } from "@/lib/types";
 
 // El Calendari d'Esdeveniments: el mes, la setmana o l'any. Ensenya els mateixos esdeveniments que la
-// Llista; què es mira i quin dia hi ha triat ho porta l'adreça (lib/events-calendar.ts).
+// Llista; què es mira i quin dia hi ha triat ho porta l'adreça (lib/events-calendar.ts). Cada tipus té
+// el seu color i, als dies, és una rodoneta. Crear-ne un és cosa del botó «Nou», que ja sap el dia triat.
 
-/** El botó de crear, amb el dia que toca; no n'hi ha si no en pot crear cap. */
-export type NewEvent = (trigger: (open: () => void) => ReactNode, day?: string) => ReactNode;
 type Go = (next: Place) => void;
 type Kinds = { hidden: string[]; onKind: (kind: string) => void };
 
@@ -29,7 +28,8 @@ const many = (n: number, [one, more]: [string, string]) => `${n} ${n === 1 ? one
 
 const MOVES: Record<string, [string, string]> = { mes: ["Mes anterior", "Mes següent"], setmana: ["Setmana anterior", "Setmana següent"], any: ["Any anterior", "Any següent"] };
 
-/** El que es mira, amb les fletxes; a l'ordinador, també els tipus i el lloc del botó de crear. */
+/** El que es mira, amb les fletxes, i si és per mesos, setmanes o anys. «slot», el lloc del botó de crear;
+ * a l'ordinador, també els tipus. */
 export function CalendarHead({ place, go, today, slot, ...kinds }: { place: Place; go: Go; today: string; slot?: ReactNode } & Kinds) {
   const [what, year] = titleOfPlace(place), [before, after] = MOVES[place.view];
   return (
@@ -39,6 +39,9 @@ export function CalendarHead({ place, go, today, slot, ...kinds }: { place: Plac
         <button type="button" aria-label={before} title={before} onClick={() => go(step(place, -1, today))}><Icon name="prev" size={19} /></button>
         <button type="button" aria-label={after} title={after} onClick={() => go(step(place, 1, today))}><Icon name="next" size={19} /></button>
       </span>
+      <div className="cal-views" role="group" aria-label="Quant se'n veu" data-help="calendari-periode">
+        {CALENDAR_VIEWS.map(([view, name]) => <button key={view} type="button" aria-pressed={view === place.view} onClick={() => view !== place.view && go(switchTo(place, view))}>{name}</button>)}
+      </div>
       <KindKeys wide {...kinds} />
       {slot}
     </div>
@@ -48,20 +51,18 @@ export function CalendarHead({ place, go, today, slot, ...kinds }: { place: Plac
 // Els cinc tipus: diuen de quin color és cadascun i, en tocar-los, s'amaguen o tornen.
 const KindKeys = ({ hidden, onKind, wide = false }: Kinds & { wide?: boolean }) => (
   <div className={"cal-kinds" + (wide ? " wide" : "")} role="group" aria-label="Tipus que es veuen" data-help="calendari-tipus">
-    {KIND_ORDER.map((k) => <button key={k} type="button" aria-pressed={!hidden.includes(k)} style={ink(KIND_META[k])} onClick={() => onKind(k)}><Icon name={KIND_ICON[k]} size={18} />{KIND_META[k].label}</button>)}
+    {KIND_ORDER.map((k) => <button key={k} type="button" aria-pressed={!hidden.includes(k)} style={ink(KIND_META[k])} onClick={() => onKind(k)}><i className="cal-dot" />{KIND_META[k].label}</button>)}
   </div>
 );
 
-export default function CalendariView({ place, go, concerts, groups, today, loading = false, newEvent, setLine, ...kinds }: {
+export default function CalendariView({ place, go, concerts, groups, today, loading = false, ...kinds }: {
   place: Place; go: Go; concerts: Concert[]; today: string;
   groups?: Band[]; // amb tots els grups: cada esdeveniment diu de quin és
   loading?: boolean; // encara arriben els de fa més d'un any
-  newEvent?: NewEvent;
-  setLine?: (el: HTMLElement | null) => void; // la línia on va «+ Nou» al mòbil
 } & Kinds) {
   const router = useRouter(), { hidden } = kinds;
   const all = useMemo(() => byDay(concerts), [concerts]), days = useMemo(() => byDay(concerts, hidden), [concerts, hidden]);
-  const on = (d: string) => days.get(d) || [], count = (dates: string[]) => dates.reduce((n, d) => n + on(d).length, 0);
+  const on = (d: string) => days.get(d) || [];
 
   const open = (c: Concert) => ({
     href: eventPath(c), prefetch: false as const, style: ink(lookOf(c)),
@@ -71,24 +72,22 @@ export default function CalendariView({ place, go, concerts, groups, today, load
     const b = groups?.find((x) => x.id === c.bandId);
     return groups ? <span className="cal-whose"><BandLogo src={b?.logo || bandPhotoDataUri(b || { id: c.bandId, name: c.bandName })} alt="" />{b?.name || c.bandName}</span> : null;
   };
-  // Un esdeveniment sencer: el nom, el lloc, de qui és i l'hora. «date»: també el dia.
+  // Un esdeveniment: la població ben gran, el títol, de qui és i l'hora. «date»: també el dia.
   const row = (c: Concert, date = false) => {
-    const { title, where } = eventTitle(c);
+    const { town, title } = eventLines(c);
     return (
       <Link key={c.id} {...open(c)} className={"cal-ev" + (isOff(c) ? " off" : "")}>
         {date && <time dateTime={c.date}><b>{+c.date.slice(8)}</b>{shortDay(c.date)}</time>}
-        <Icon name={KIND_ICON[kindOfEvent(c)]} size={21} />
-        <span className="cal-ev-in"><strong>{title}</strong>{where && <small>{where}</small>}{whose(c)}{isOff(c) && <span className="sr-only">Cancel·lat</span>}</span>
+        <i className="cal-dot" role="img" aria-label={KIND_META[kindOfEvent(c)].label} />
+        <span className="cal-ev-in"><strong>{town}</strong>{title && <small>{title}</small>}{whose(c)}{isOff(c) && <span className="sr-only">Cancel·lat</span>}</span>
         {hourOf(c) && <em>{hourOf(c)}</em>}
       </Link>
     );
   };
-  const add = (d: string) => newEvent?.((start) => <button type="button" className="cal-add" onClick={start} data-help="calendari-nou"><Icon name="plus" size={17} />Nou esdeveniment, {dayName(d).toLowerCase()}</button>, d);
-  const says = (d: string) => { const list = on(d); return wholeDay(d) + (list.length ? ": " + list.map((c) => `${KIND_META[kindOfEvent(c)].label}${isOff(c) ? " cancel·lat" : ""}, ${eventTitle(c).title}`).join("; ") : ""); };
+  const says = (d: string) => { const list = on(d); return wholeDay(d) + (list.length ? ": " + list.map((c) => `${KIND_META[kindOfEvent(c)].label}${isOff(c) ? " cancel·lat" : ""}, ${eventLines(c).town}`).join("; ") : ""); };
   // «data-nopress»: la zona que es toca és tot el dia, i si el botó s'encongís en prémer-lo es quedaria en només el número.
   const dayBtn = (d: string, children: ReactNode) => <button type="button" className="cal-num" data-nopress aria-pressed={place.day === d} aria-current={d === today ? "date" : undefined} aria-label={says(d)} onClick={() => go(pick(place, d))}>{children}</button>;
   const wait = loading && <p className="cal-wait" role="status">Carregant els d&apos;abans…</p>;
-  const line = newEvent && <i ref={setLine} className="ev-new-line" />;
   const weekdays = <div className="cal-wd" aria-hidden="true">{WEEKDAY_SHORT.map((w) => <span key={w}>{w}</span>)}</div>;
   const cls = (d: string, more = "") => "cal-day" + (d === today ? " now" : "") + (d === place.day ? " on" : "") + more;
 
@@ -99,7 +98,7 @@ export default function CalendariView({ place, go, concerts, groups, today, load
     });
     return (
       <div className="cal">
-        <div className="cal-sum">{loading ? wait : <span>{many(months.reduce((n, m) => n + m.gigs, 0), KIND_COUNT.bolo)}</span>}{line}</div>
+        {wait}
         <div className="cal-year">
           {months.map(({ name, key, own, blank, gigs }) => (
             <button key={key} type="button" className={"cal-month" + (today.startsWith(key) ? " now" : "")} aria-label={`${capitalize(name)}: ${many(gigs, KIND_COUNT.bolo)}`} onClick={() => go(openMonth(key, today))}>
@@ -116,15 +115,15 @@ export default function CalendariView({ place, go, concerts, groups, today, load
   }
 
   if (place.view === "setmana") {
-    const week = weekDays(place.at), n = count(week);
+    const week = weekDays(place.at);
     return (
       <div className="cal">
-        <div className="cal-sum">{loading ? wait : <span>{n ? many(n, ["esdeveniment", "esdeveniments"]) : "Cap esdeveniment"}</span>}{line}</div>
+        {wait}
         <div className="cal-week">
           {week.map((d, i) => { const top = chief(on(d)); return (
             <div key={d} className={cls(d, top ? " has" : "")} style={ink(top && lookOf(top))}>
               {dayBtn(d, <>{WEEKDAY_SHORT[i]}<b>{+d.slice(8)}</b></>)}
-              <div className="cal-day-in">{on(d).map((c) => row(c))}{d === place.day && add(d)}</div>
+              <div className="cal-day-in">{on(d).map((c) => row(c))}</div>
             </div>
           ); })}
         </div>
@@ -143,17 +142,18 @@ export default function CalendariView({ place, go, concerts, groups, today, load
           {cells.map((d) => { const evs = on(d), top = chief(evs); return (
             <div key={d} className={cls(d, (top ? " has" : "") + (d.startsWith(month) ? "" : " out"))} style={ink(top && lookOf(top))}>
               {dayBtn(d, <b>{+d.slice(8)}</b>)}
-              {evs.length > 0 && <span className={"cal-icons" + (evs.length > 2 ? " many" : "")} aria-hidden="true">{evs.map((c) => <i key={c.id} style={ink(lookOf(c))}><Icon name={KIND_ICON[kindOfEvent(c)]} /></i>)}</span>}
-              {evs.map((c) => <Link key={c.id} {...open(c)} className={"cal-chip" + (isOff(c) ? " off" : "")}><Icon name={KIND_ICON[kindOfEvent(c)]} size={14} /><span><b>{eventTitle(c).title}</b>{whose(c)}{isOff(c) && <span className="sr-only">Cancel·lat</span>}</span></Link>)}
+              {evs.length > 0 && <span className="cal-dots" aria-hidden="true">{marks(evs).map(({ list: [c, more, ...rest] }) => <span key={c.id} style={ink(lookOf(c))}><i className="cal-dot" />{more && "×" + (rest.length + 2)}</span>)}</span>}
+              {marks(evs).map(({ off, list: [c, more, ...rest] }) => more
+                ? <span key={c.id} className="cal-chip many" style={ink(lookOf(c))} aria-hidden="true"><i className="cal-dot" /><b>×{rest.length + 2} {off ? "cancel·lats" : KIND_COUNT[kindOfEvent(c)][1]}</b></span>
+                : <Link key={c.id} {...open(c)} className={"cal-chip" + (off ? " off" : "")}><i className="cal-dot" /><span><b>{eventLines(c).town}</b>{whose(c)}{off && <span className="sr-only">Cancel·lat</span>}</span></Link>)}
             </div>
           ); })}
         </div>
         <KindKeys {...kinds} />
       </div>
       <section className="cal-list" aria-label={place.day ? dayName(place.day) : titleOfPlace(place)[0]}>
-        <div className="cal-list-head"><h3>{place.day ? dayName(place.day) : titleOfPlace(place)[0]}</h3>{loading ? wait : !list.length && <span>{none}</span>}{line}</div>
+        <div className="cal-list-head"><h3>{place.day ? dayName(place.day) : titleOfPlace(place)[0]}</h3>{wait || (!list.length && <span>{none}</span>)}</div>
         {list.map((c) => row(c, !place.day))}
-        {place.day && add(place.day)}
       </section>
     </div>
   );

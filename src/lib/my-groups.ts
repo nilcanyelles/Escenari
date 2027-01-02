@@ -1,5 +1,5 @@
 import { groupTabs, type GroupTab } from "./perms";
-import { instrumentsFor } from "./tags";
+import { instrumentsFor, splitInstruments } from "./tags";
 import { normalize } from "./text";
 import type { MemberPerms, Person } from "./types";
 import { SOON } from "./soon";
@@ -16,11 +16,13 @@ import { PLACE_NAME } from "./titles";
 // «manager»: l'agència del grup és la seva, i hi entra amb les pantalles de gestor
 // encara que també hi toqui; si no, amb les de músic i els permisos que hi tingui.
 export type GroupArea = "manager" | "artist";
+/** Un instrument («Baix») o, si «crew», una funció («Mànager»). */
+export type Doing = { name: string; crew: boolean };
 export type MyGroup = {
   id: string; name: string; logo: string; color1: string;
   area: GroupArea;
   mine: boolean; // hi toca o en forma part de la crew; si no, només és de l'agència
-  role: string;  // què hi fa, p. ex. «Baix, Veu»
+  does: Doing[]; // què hi fa
   sections: GroupTab[];
   coming?: Record<string, number>; // quants esdeveniments de cada tipus té per fer, dels que pot veure
 };
@@ -36,18 +38,23 @@ export function sumComing(groups: MyGroup[]): Record<string, number> {
   return out;
 }
 
+/** Quants n'hi ha de tots els tipus. */
+export const allComing = (g: Pick<MyGroup, "coming">) => Object.values(g.coming || {}).reduce((n, x) => n + x, 0);
+/** Els grups, pel que tenen per fer: primer els que tenen més esdeveniments; si en tenen els mateixos, com venien. */
+export const byActivity = (groups: MyGroup[]) => [...groups].sort((a, b) => allComing(b) - allComing(a));
+
 // El que hi fa una persona, o null si no en forma part. A qui porta l'agència se'l
 // posa sol a la crew de tots els grups com a mànager (ensureManagerCrew): això no
 // vol dir que en formi part, si no hi està vinculat amb el seu compte.
-export function partIn(band: { members?: Person[] | null; crew?: Person[] | null }, name: string, linkedAs = "", autoRoles: string[] = []): { role: string } | null {
+export function partIn(band: { members?: Person[] | null; crew?: Person[] | null }, name: string, linkedAs = "", autoRoles: string[] = []): Doing[] | null {
   const key = normalize(linkedAs || name).trim();
   if (!key) return null;
   const is = (p: Person) => normalize(p.name).trim() === key;
   const music = (band.members || []).find(is), crew = (band.crew || []).find(is);
   const auto = ["mànager", ...autoRoles].map((r) => normalize(r).trim());
   const crewCounts = !!crew && (!!linkedAs || !auto.includes(normalize(crew.role || "Mànager").trim()));
-  if (!music && !crewCounts) return linkedAs ? { role: "" } : null;
-  return { role: [music && instrumentsFor(music).join(", "), crewCounts && (crew!.role || "Crew")].filter(Boolean).join(", ") };
+  if (!music && !crewCounts) return linkedAs ? [] : null;
+  return [...(music ? instrumentsFor(music) : []).map((name) => ({ name, crew: false })), ...(crewCounts ? splitInstruments(crew!.role || "Crew") : []).map((name) => ({ name, crew: true }))];
 }
 
 export const sectionsFor = (area: GroupArea, perms: MemberPerms) => groupTabs(perms).filter((t) => area === "manager" || t !== "permisos" || perms.admin);
@@ -74,7 +81,7 @@ export const ofAgency = (groups: MyGroup[]) => groups.filter((g) => g.area === "
 
 // ---- La barra de pestanyes ----
 
-export type MainTab = "inici" | "esdeveniments" | "cancons" | "grups" | "equip" | "recursos" | "estadistiques";
+export type MainTab = "inici" | "esdeveniments" | "cancons" | "equip" | "recursos" | "estadistiques";
 export type TabLink = { key: MainTab; label: string; icon: IconName; href: string; soon?: boolean };
 /** De quina pestanya penja cada pantalla del grup: les que no hi són, d'Inici. */
 const TAB_OF: Partial<Record<GroupPlace, MainTab>> = { cancons: "cancons", equip: "equip", recursos: "recursos", documents: "recursos", cotxes: "recursos", contactes: "recursos" };
@@ -83,7 +90,7 @@ export const TAB_SECTIONS: Partial<Record<MainTab, GroupTab[]>> = { cancons: ["c
 
 const section = (group: MyGroup, tab: MainTab) => TAB_SECTIONS[tab]?.find((s) => group.sections.includes(s));
 
-/** Les pestanyes d'un grup, les de l'agència o les de «Tots els grups» sense agència. Les que no pot veure no hi surten. */
+/** Les pestanyes d'un grup, les de l'agència (els seus grups són a l'Inici) o les de «Tots els grups» sense agència. Les que no pot veure no hi surten. */
 export function mainTabs(where: Where): TabLink[] {
   const group = where === "agencia" ? null : where, all = where === "agencia"; // l'agència les té totes
   const out: TabLink[] = [], place = (key: "inici" | "cancons" | "equip" | "recursos", icon: IconName) => out.push({ key, label: PLACE_NAME[key], icon, href: paths.home(key) });
@@ -91,7 +98,6 @@ export function mainTabs(where: Where): TabLink[] {
   out.push({ key: "esdeveniments", label: "Esdeveniments", icon: "calendar", href: paths.events });
   if (where) {
     if (all || section(group!, "cancons")) place("cancons", "music");
-    if (all) out.push({ key: "grups", label: "Grups", icon: "grid", href: paths.groups });
     if (all || section(group!, "equip")) place("equip", "users");
     place("recursos", "file"); // Documents, el drive, el veu tothom
   }
@@ -105,7 +111,7 @@ export function tabAt(path: string): MainTab | null {
   if (at(paths.events) || at(paths.trips)) return "esdeveniments";
   if (at(paths.stats)) return "estadistiques";
   if (place) return TAB_OF[place] || "inici";
-  return at(paths.groups) ? "grups" : at(paths.socials) || at(paths.plan) ? "inici" : at(paths.subs) ? "equip" : at(paths.contacts()) ? "recursos" : null;
+  return at(paths.groups) || at(paths.socials) || at(paths.plan) ? "inici" : at(paths.subs) ? "equip" : at(paths.contacts()) ? "recursos" : null;
 }
 
 /** La pestanya de la qual s'és a la portada (no en una pantalla de dins). */

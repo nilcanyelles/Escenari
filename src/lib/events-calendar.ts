@@ -1,4 +1,5 @@
 import { nightKey, shownHour } from "./event-hour";
+import { KIND_ORDER } from "./event-kind";
 import { kindOfEvent } from "./event-screen";
 import { addDays, capitalize, MONTH_ABBR, MONTH_FULL, WEEKDAY_FULL, WEEKDAY_SHORT } from "./format";
 import { dayPending } from "./route-sheet";
@@ -12,7 +13,8 @@ import { dayIso, dayNumber, isDate } from "./wheel";
 export type EventsView = "llista" | "mes" | "setmana" | "any";
 /** «at»: un dia qualsevol del que es mira. «day»: el triat; "" = cap. */
 export type Place = { view: EventsView; at: string; day: string };
-export const VIEWS: [EventsView, string][] = [["llista", "Llista"], ["mes", "Mes"], ["setmana", "Setmana"], ["any", "Any"]];
+/** Com es pot veure el Calendari; el mes és el que s'obre. */
+export const CALENDAR_VIEWS: [EventsView, string][] = [["mes", "Mes"], ["setmana", "Setmana"], ["any", "Any"]];
 
 const isDay = (v: string | null): v is string => isDate(v) && dayIso(dayNumber(v)) === v; // ni el 31 de febrer
 const weekday = (day: string) => (new Date(day + "T12:00:00").getDay() + 6) % 7; // dilluns, 0
@@ -90,6 +92,11 @@ export function byDay(concerts: Concert[], hidden: string[] = []): Map<string, C
   concerts.filter((c) => !hidden.includes(kindOfEvent(c)) && !dayPending(c)).forEach((c) => out.set(c.date, [...(out.get(c.date) || []), c]));
   out.forEach((list) => list.sort((a, b) => hour(a).localeCompare(hour(b))));
   return out;
+}
+/** Els d'un dia, tipus per tipus (els cancel·lats, a part): cada grup és una rodoneta. */
+export function marks(list: Concert[]): { off: boolean; list: Concert[] }[] {
+  const of = (off: boolean) => KIND_ORDER.map((k) => ({ off, list: list.filter((c) => kindOfEvent(c) === k && isOff(c) === off) }));
+  return [...of(false), ...of(true)].filter((m) => m.list.length);
 }
 /** El que mana en un dia amb més d'un: un bolo que es fa; si no n'hi ha cap, el primer que es fa. */
 export const chief = (list: Concert[]): Concert | undefined => list.find((c) => kindOfEvent(c) === "bolo" && !isOff(c)) || list.find((c) => !isOff(c)) || list[0];

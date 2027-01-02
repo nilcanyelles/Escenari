@@ -9,7 +9,7 @@ import { getMyGroups } from "@/lib/my-groups-data";
 export default async function AgencyTeam() {
   const profile = await requireManager(), { workspaceId } = profile;
   const [mine, agency, members, invitations, billing] = await Promise.all([
-    getMyGroups(profile), getAgency(workspaceId), getAgencyMembers(workspaceId), getAgencyInvitations(workspaceId), getWorkspaceBilling(workspaceId),
+    getMyGroups(profile), getAgency(workspaceId), getAgencyMembers(workspaceId), getAgencyInvitations(workspaceId, profile.agencyOwner), getWorkspaceBilling(workspaceId),
   ]);
   const groups = ofAgency(mine).map(({ id, name, logo, color1 }) => ({ id, name, logo, color1 })), seen = new Set(groups.map((g) => g.id));
   const only = <P extends { assignedBandIds: string[] }>(p: P) => { const ids = p.assignedBandIds.filter((id) => seen.has(id)); return { ...p, assignedBandIds: ids, others: !profile.agencyOwner && ids.length < p.assignedBandIds.length }; };

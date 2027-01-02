@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import AttTooltipBox, { type AttTooltipState } from "@/components/AttTooltipBox";
 import EventFilters, { type PaidFilter, STATUS_OPTS } from "@/components/EventFilters";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { Band, Concert, Contact, Formation } from "@/lib/types";
 import { formatDate, statusColors, isConcertOver, formatCurrency } from "@/lib/format";
 import { showFail } from "@/components/Soon";
-import CalendariView, { CalendarHead, type NewEvent } from "@/components/CalendariView";
+import CalendariView, { CalendarHead } from "@/components/CalendariView";
 import { bareEvent, KIND_META, KIND_ORDER } from "@/lib/event-kind";
 import { firstDay } from "@/lib/events-calendar";
 import { useEventsPlace } from "@/lib/use-events-place";
@@ -635,7 +635,7 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
 
   const here = selectedBandId ? bands.filter((b) => b.id === selectedBandId) : bands;
   // Crear-ne un. «day»: el dia triat al Calendari. Els bolos i importar-ne, només als grups on és Admin.
-  const newEvent: NewEvent = (trigger, day = "") => canCreate && (
+  const newEvent = (trigger: (open: () => void) => ReactNode, day: string) => canCreate && (
     <NewEventButton trigger={trigger} onImport={(id) => setImportFor(rightsIn(id).area)} bands={creatable} selectedBandId={selectedBandId}
       allowBolo={(id) => rightsIn(id).admin} defaultDate={day || today} dayChosen={!!day} />
   );
@@ -645,7 +645,7 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
       <div className="glow-blooms" aria-hidden="true"></div>
       <div className="ev-bar">
         <EventsSwitch bands={here} concerts={calendar ? allEvents : concerts} today={today} place={place} go={go} />
-        {calendar ? <CalendarHead place={place} go={go} today={today} {...kindKeys} slot={canCreate && <span ref={newEventBtnRef} className="ev-new-slot in-line" />} /> : (
+        {calendar ? <CalendarHead place={place} go={go} today={today} {...kindKeys} slot={canCreate && <><i ref={setNewLine} className="ev-new-line" /><span ref={newEventBtnRef} className="ev-new-slot in-line" /></>} /> : (
           <div className="ev-main filter-bar concerts-filterbar">
             <div className="ev-search-row">
               <input className="input search" type="search" placeholder="Cerca població, sala, músic…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Cerca als esdeveniments" data-help="esdeveniments-cerca" />
@@ -669,7 +669,7 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
       <AttTooltipPortal />
 
       {calendar ? (
-        <CalendariView place={place} go={go} concerts={allEvents} groups={inBand ? undefined : bands} today={today} loading={past && !every} newEvent={canCreate ? newEvent : undefined} setLine={setNewLine} {...kindKeys} />
+        <CalendariView place={place} go={go} concerts={allEvents} groups={inBand ? undefined : bands} today={today} loading={past && !every} {...kindKeys} />
       ) : upcomingList.length === 0 && pastList.length === 0 ? (
         concerts.length > 0 && <div className="empty-state">Cap concert coincideix amb els filtres.</div>
       ) : (

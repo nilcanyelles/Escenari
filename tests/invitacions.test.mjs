@@ -7,6 +7,7 @@ import { actAs, freshDb, load } from "./support/app.mjs";
 
 const { joinByLink, joinState, joinGroupAt } = await load("lib/join-band.ts");
 const { agencyState } = await load("lib/join-agency.ts");
+const { getAgencyInvitations } = await load("lib/agency.ts");
 const { getProfile } = await load("lib/current-user.ts");
 const { enterGroupAction, respondInvitationAction, createGroupAsMusicianAction, createAgencyAction, inviteAgencyTeamAction } = await load("app/(artist)/actions.ts");
 const { createGroupAction } = await load("app/(app)/agencia/actions.ts");
@@ -162,6 +163,31 @@ test("crear un grup: només amb el nom, i amb logo, músics i crew; els enllaço
   assert.equal((await enterGroupAction({ code: solo.url.split("/").pop() }, null)).me.name.trim(), "aina ROCA");
 });
 
+test("qui toca i també és de la crew: a les dues llistes i amb un sol enllaç; qui el crea, també", async () => {
+  await me("nou");
+  const res = await createGroupAsMusicianAction(input("Dobles", [person("Aina Roca", "musician", ["Veu"], "Booking, Mànager"), person("Jan Serra", "crew", [], "Backliner")]), ["Bateria"], ["Tècnic de FOH"]);
+  const g = await band(res.bandId);
+  assert.deepEqual([g.members.map((m) => [m.name, m.role]), g.crew.map((m) => [m.name, m.role])], [[["Roc Camps", "Bateria"], ["Aina Roca", "Veu"]], [["Roc Camps", "Tècnic de FOH"], ["Aina Roca", "Booking, Mànager"], ["Jan Serra", "Backliner"]]]);
+  assert.deepEqual(res.invites.map((i) => i.name), ["Aina Roca", "Jan Serra"]);
+  await me("aina");
+  assert.deepEqual((await enterGroupAction({ token: res.invites[0].url.split("/").pop() })).me.does, ["Veu", "Booking", "Mànager"]);
+  // Només amb una funció, sense tocar-hi: hi mana igual.
+  await profile("roc2", "Roc Segon"); await me("roc2");
+  const only = await createGroupAsMusicianAction(input("Només crew"), [], ["Mànager"]), c = await band(only.bandId);
+  assert.deepEqual([c.members, c.crew.map((m) => [m.name, m.role, m.perms]), (await links(only.bandId)).length], [[], [["Roc Segon", "Mànager", { admin: true }]], 1]);
+});
+
+test("des de l'agència: amb la funció que ja hi té, no en forma part; amb un instrument o una altra, sí", async () => {
+  await db.query("update profiles set agency_role='Booking' where clerk_user_id='cap'");
+  await me("cap");
+  const make = async (name, self) => { const { bandId } = await createGroupAction(input(name), self), g = await band(bandId); await new Promise((r) => setTimeout(r, 3)); return [g.members.map((m) => m.role), g.crew.map((m) => m.role), (await links(bandId)).length]; };
+  assert.deepEqual(await make("U", { instruments: [], roles: ["Booking"] }), [[], ["Booking"], 0]);
+  assert.deepEqual(await make("Dos", { instruments: [], roles: [] }), [[], [], 0]);
+  assert.deepEqual(await make("Tres", { instruments: ["Veu"], roles: ["Booking"] }), [["Veu"], ["Booking"], 1]);
+  assert.deepEqual(await make("Quatre", { instruments: [], roles: ["Booking", "Tècnic de FOH"] }), [[], ["Booking, Tècnic de FOH"], 1]);
+  assert.deepEqual(await make("Com abans", { instruments: ["Veu"] }), [["Veu"], [], 1]);
+});
+
 test("si falla a mig crear-lo, no en queda res", async () => {
   await me("nou");
   const before = await one("select (select count(*) from workspaces) w, (select count(*) from bands) b, (select count(*) from invitations) i");
@@ -205,12 +231,32 @@ test("crear una agència amb l'equip: un enllaç per persona, i ningú no hi ent
 
 test("convidar algú a l'agència amb els grups que portarà: entra amb això i prou", async () => {
   await me("cap");
-  const [link] = await inviteAgencyTeamAction([{ name: "Lia Font", role: "Booking" }], { canCreateGroups: false, viewAllGroups: false, assignedBandIds: ["G"], agencyOwner: true });
+  const [link] = await inviteAgencyTeamAction([{ name: "Lia Font", role: "Booking" }], { canCreateGroups: false, viewAllGroups: false, assignedBandIds: ["G"] });
   await profile("lia", "Lia Font"); await me("lia");
   assert.equal((await enterAgencyAction(link.url.split("/").pop())).ok, true);
   const l = await one("select * from profiles where clerk_user_id='lia'");
   assert.deepEqual([l.role, l.agency_owner, l.can_create_groups, l.view_all_groups, l.assigned_band_ids], ["manager", false, false, false, ["G"]]);
   await assert.rejects(inviteAgencyTeamAction([{ name: "No", role: "" }], { viewAllGroups: true }), "qui no és admin no convida ningú");
+  await assert.rejects(inviteAgencyTeamAction([{ name: "No", role: "" }], { agencyOwner: true }), "ni encara menys un admin");
+});
+
+test("convidar un admin: hi entra podent-ho tot, i només si ho ha dit un admin amb el seu botó", async () => {
+  await me("cap");
+  const [boss] = await inviteAgencyTeamAction([{ name: "Lia Font", role: "Mànager, Booking" }], { agencyOwner: true, canCreateGroups: false, viewAllGroups: false, assignedBandIds: ["G"] });
+  // Fer veure que l'admin és un dels grups no val.
+  const [sly] = await inviteAgencyTeamAction([{ name: "Pau Mir", role: "" }], { canCreateGroups: false, viewAllGroups: false, assignedBandIds: ["*admin", "G"] });
+  assert.deepEqual((await getAgencyInvitations("ws", true)).map((i) => [i.name, i.agencyOwner, i.assignedBandIds, i.url]).sort(), [["Lia Font", true, [], boss.url], ["Pau Mir", false, ["G"], sly.url]]);
+  // Qui no mana a l'agència no en rep l'enllaç, ni cap tros que hi porti.
+  const seen = await getAgencyInvitations("ws", false);
+  assert.deepEqual(seen.map((i) => [i.name, i.agencyOwner, i.url]).sort(), [["Lia Font", true, ""], ["Pau Mir", false, sly.url]]);
+  assert.equal(JSON.stringify(seen).includes(boss.url.split("/").pop()), false);
+  const enter = async (id, name, link) => { await profile(id, name); await me(id); await enterAgencyAction(link.url.split("/").pop()); const p = await one("select * from profiles where clerk_user_id=$1", [id]); return [p.agency_role, p.agency_owner, p.can_create_groups, p.view_all_groups, p.assigned_band_ids]; };
+  assert.deepEqual(await enter("lia", "Lia Font", boss), ["Mànager, Booking", true, true, true, []]);
+  assert.deepEqual(await enter("pau", "Pau Mir", sly), ["Mànager", false, false, false, ["G"]]);
+  actAs("verge"); globalThis.__testClerk = { firstName: "Nora", lastName: "Gil", primaryEmailAddress: { emailAddress: "nora@prova.test" } };
+  await me("cap"); const [third] = await inviteAgencyTeamAction([{ name: "Nora Gil", role: "" }], { agencyOwner: true, canCreateGroups: true, viewAllGroups: true, assignedBandIds: [] });
+  actAs("verge"); await enterAgencyAction(third.url.split("/").pop());
+  assert.equal((await one("select agency_owner from profiles where clerk_user_id='verge'")).agency_owner, true);
 });
 
 test("si només fallen les invitacions, l'agència ja hi és i es tornen a provar soles", async () => {

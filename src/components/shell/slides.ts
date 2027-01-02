@@ -57,7 +57,7 @@ function shape(key: MainTab, main: HTMLElement): HTMLElement {
   const el = main.cloneNode(false) as HTMLElement, rows = (n: number, cls = "") => `<i class="${cls}"></i>`.repeat(n);
   el.innerHTML = `<div class="shape is-${key}">` + (key === "inici" ? rows(1, "big") + rows(3, "card")
     : key === "esdeveniments" ? rows(1, "bar") + rows(1, "title") + rows(9, "row")
-    : key === "equip" || key === "grups" ? rows(1, "title") + `<div>${rows(9, "face")}</div>`
+    : key === "equip" ? rows(1, "title") + `<div>${rows(9, "face")}</div>`
     : rows(1, "title") + rows(9, "row")) + "</div>";
   return el;
 }

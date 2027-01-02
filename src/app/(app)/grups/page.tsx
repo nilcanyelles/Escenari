@@ -6,6 +6,7 @@ import { requireAccount } from "@/lib/current-user";
 import { ofAgency } from "@/lib/my-groups";
 import { hasAgency, scopeHere } from "@/lib/my-groups-data";
 import { paths } from "@/lib/paths";
+import { splitInstruments } from "@/lib/tags";
 import { titleOf } from "@/lib/titles";
 
 export const dynamic = "force-dynamic";
@@ -18,5 +19,5 @@ export default async function GroupsPage() {
   const { groups, bandId } = await scopeHere(profile);
   if (bandId) return <OpenGroup id="" />;
   const [billing, cap] = await Promise.all([getWorkspaceBilling(profile.workspaceId!), groupCap(profile.workspaceId!)]);
-  return <><OpenGroup id="" shown /><AgencyGroups groups={ofAgency(groups)} canCreate={profile.canCreateGroups} owner={profile.agencyOwner} billing={billing} cap={cap} /></>;
+  return <><OpenGroup id="" shown /><AgencyGroups groups={ofAgency(groups)} jobs={splitInstruments(profile.agencyRole || "Mànager")} canCreate={profile.canCreateGroups} owner={profile.agencyOwner} billing={billing} cap={cap} /></>;
 }

@@ -4,44 +4,32 @@ import { useState, type ReactNode } from "react";
 import CrewSheet from "@/components/CrewSheet";
 import Icon from "@/components/Icon";
 import { InstrumentsSheet } from "@/components/InstrumentPicker";
-import { CrewRoleSvg, crewRoleIconKey } from "@/lib/crewRoles";
-import { instrumentIconFor } from "@/lib/tags";
 import { normalize } from "@/lib/text";
-import { JOBS } from "./Face";
+import Face from "./Face";
 
-const MUSIC = ["Veu", "Guitarra", "Baix elèctric", "Bateria", "Piano", "Trompeta", "Saxofon alto", "Trombó"];
-const CREW = ["Tècnic de FOH", "Tècnic de monitors", "Tècnic de llums", "Backliner", "Mànager", "Road mànager"];
-const has = (list: string[], name: string) => list.some((x) => normalize(x) === normalize(name));
+const without = (list: string[], name: string) => list.filter((v) => normalize(v) !== normalize(name));
 
-const Chip = ({ on, icon, onClick, children }: { on?: boolean; icon: ReactNode; onClick: () => void; children: ReactNode }) => (
-  <button type="button" className="stp-chip" aria-pressed={on} onClick={onClick}>{icon}{children}</button>
-);
-
-/** Què fa algú: primer, el que ja fa algú altre del grup i el més habitual; la resta, a «Més», amb tot el catàleg. */
-export function DoesChips({ crew, value, used = [], title, onChange }: { crew: boolean; value: string[]; used?: string[]; title?: string; onChange: (next: string[]) => void }) {
-  const [more, setMore] = useState(false);
-  const [base] = useState(() => ({ music: [...used, ...MUSIC], crew: [...used, ...CREW] })), common = (crew ? base.crew : base.music).filter((x, i, all) => all.findIndex((y) => normalize(y) === normalize(x)) === i).slice(0, 8);
-  const shown = [...value.filter((v) => !has(common, v)), ...common];
-  const flip = (name: string) => onChange(has(value, name) ? value.filter((v) => normalize(v) !== normalize(name)) : [...value, name]);
-  return (
-    <div className="stp-chips" role="group" aria-label={crew ? "Funcions" : "Instruments"}>
-      {shown.map((name) => <Chip key={name} on={has(value, name)} onClick={() => flip(name)} icon={crew ? <CrewRoleSvg icon={crewRoleIconKey(name)} size={20} /> : <img src={instrumentIconFor(name)} alt="" />}>{name}</Chip>)}
-      <button type="button" className="stp-chip more" aria-haspopup="dialog" onClick={() => setMore(true)}><Icon name="search" size={18} />Més</button>
-      {more && (crew ? <CrewSheet title={title} value={value} onChange={onChange} onClose={() => setMore(false)} /> : <InstrumentsSheet title={title} value={value} onChange={onChange} onClose={() => setMore(false)} />)}
-    </div>
+/** Què fa algú: el que ja hi té (tocant-ho, es treu) i, a sota, «Afegeix instrument» i «Afegeix funció», que obren tot el
+ * catàleg. Sense «onMusic», només funcions: a una agència no s'hi toca. */
+export function Does({ music = [], roles, title, help, onMusic, onRoles }: {
+  music?: string[]; roles: string[]; title?: string; help?: string; onMusic?: (next: string[]) => void; onRoles: (next: string[]) => void;
+}) {
+  const [open, setOpen] = useState<"" | "music" | "crew">(""), close = () => setOpen("");
+  const has = (name: string, crew: boolean, out: () => void): ReactNode => (
+    <button key={name + crew} type="button" className="stp-chip on" title={`Treu ${name}`} aria-label={`Treu ${name}`} onClick={out}><Face what={name} crew={crew} />{name}<Icon name="x" size={15} /></button>
   );
-}
-
-/** El càrrec a l'agència, en text: un dels de sempre o el que s'escrigui. */
-export function JobChips({ value, onChange, help }: { value: string; onChange: (next: string) => void; help?: string }) {
-  const known = JOBS.some(([name]) => name === value), [other, setOther] = useState(!!value && !known);
   return (
-    <>
-      <div className="stp-chips" role="group" aria-label="Càrrec" data-help={help}>
-        {JOBS.map(([name, icon]) => <Chip key={name} on={!other && value === name} icon={<Icon name={icon} size={20} />} onClick={() => { setOther(false); onChange(name); }}>{name}</Chip>)}
-        <Chip on={other} icon={<Icon name="pencil" size={19} />} onClick={() => { if (!other) { setOther(true); onChange(""); } }}>Un altre</Chip>
+    <div className="stp-does" role="group" aria-label="Què hi fa" data-help={help}>
+      {music.length + roles.length > 0 && <div className="stp-chips">
+        {music.map((x) => has(x, false, () => onMusic?.(without(music, x))))}
+        {roles.map((x) => has(x, true, () => onRoles(without(roles, x))))}
+      </div>}
+      <div className="stp-chips add">
+        {onMusic && <button type="button" className="stp-chip more" aria-haspopup="dialog" onClick={() => setOpen("music")}><Icon name="plus" size={17} />Afegeix instrument</button>}
+        <button type="button" className="stp-chip more" aria-haspopup="dialog" onClick={() => setOpen("crew")}><Icon name="plus" size={17} />Afegeix funció</button>
       </div>
-      {other && <label className="stp-field"><input aria-label="Escriu el càrrec" placeholder="Quin càrrec?" value={value} autoFocus maxLength={60} onChange={(e) => onChange(e.target.value)} /></label>}
-    </>
+      {open === "music" && onMusic && <InstrumentsSheet title={title} value={music} onChange={onMusic} onClose={close} />}
+      {open === "crew" && <CrewSheet title={title} value={roles} onChange={onRoles} onClose={close} />}
+    </div>
   );
 }

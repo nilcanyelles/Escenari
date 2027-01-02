@@ -12,7 +12,7 @@ import { SLIDE_MS } from "@/lib/pager";
 import { sameScreen } from "@/lib/paths";
 
 // La marca de l'ajuda «?» de cada pestanya (src/lib/help-tasks.ts).
-const HELP: Partial<Record<MainTab, string>> = { inici: "grup-tab-inici", equip: "grup-tab-equip", cancons: "grup-tab-cancons", grups: "agencia-tab-grups" };
+const HELP: Partial<Record<MainTab, string>> = { inici: "grup-tab-inici", equip: "grup-tab-equip", cancons: "grup-tab-cancons" };
 const MANY = 6, grow = (tabs: unknown[]) => (tabs.length > MANY ? 1.1 : 0.8); // quant més ampla és l'activa, al mòbil (style.css: .tabbar > a)
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;

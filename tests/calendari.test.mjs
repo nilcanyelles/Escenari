@@ -7,6 +7,7 @@ import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared
 import { actAs, freshDb, load } from "./support/app.mjs";
 
 const cal = await load("lib/events-calendar.ts");
+const { eventLines } = await load("lib/event-screen.ts");
 const { default: ConcertsView } = await load("components/ConcertsView.tsx");
 const { allEventsAction } = await load("app/(app)/concerts/actions.ts");
 const { memberEvents } = await load("lib/events-list.ts");
@@ -81,11 +82,11 @@ test("el mes: tot el que hi ha, o només el del dia triat; els del costat i els 
   const all = [ev("a", "2027-01-16", { festaEntitat: "Festa Major" }), ev("b", "2027-01-20", { kind: "assaig", city: "Salt" }), ev("c", "2027-02-03", { festaEntitat: "Carnaval" }), ev("d", "2027-01-16", { festaEntitat: "Sense dia", routeSheet: { dayPending: true } }), ev("e", "2027-01-20", { festaEntitat: "Caigut", status: "cancel·lat" })];
   const month = screen("?vista=mes", all), day = screen("?vista=mes&dia=2027-01-16", all);
   assert.match(text(list(month)), /\|Gener\|.*Festa Major.*Salt.*Caigut/); assert.doesNotMatch(text(list(month)), /Carnaval|Sense dia/);
-  assert.match(text(list(day)), /\|Dissabte 16\|.*Festa Major.*\|Nou esdeveniment, dissabte 16\|/); assert.doesNotMatch(text(list(day)), /Salt|Caigut/);
+  assert.match(text(list(day)), /\|Dissabte 16\|.*Festa Major/); assert.doesNotMatch(text(list(day)), /Salt|Caigut/);
   assert.match(list(month), /cal-ev off[^]*?Caigut/);
   // L'únic que no surt enlloc del calendari és el que no té dia; a la Llista sí que hi és.
   assert.doesNotMatch(month, /Sense dia/); assert.match(screen("", all), /Sense dia/);
-  assert.match(text(list(screen("?vista=mes&dia=2027-01-12", all))), /Dimarts 12\|Dia lliure\|.*dimarts 12/);
+  assert.match(text(list(screen("?vista=mes&dia=2027-01-12", all))), /Dimarts 12\|Dia lliure\|/);
   assert.match(text(list(screen("?vista=mes&quan=2027-06", all))), /Juny\|Cap esdeveniment/);
   assert.doesNotMatch(month, /Ben aviat/);
 });
@@ -103,6 +104,26 @@ test("amb tots els grups, cada esdeveniment diu de quin és; dins d'un grup, no"
   const all = [ev("a", "2027-01-16"), ev("b", "2027-01-17", { bandId: "h", bandName: "Banda del Cel" })], more = { selectedBandId: "", bands: [band("g", "Els Trons"), band("h", "Banda del Cel")], rights: { g: RIGHTS, h: RIGHTS } };
   for (const v of ["mes", "setmana&dia=2027-01-16"]) { const h = screen("?vista=" + v, all, more); assert.match(h, /cal-whose[^]*?Els Trons/); assert.match(h, /cal-whose[^]*?Banda del Cel/); }
   assert.doesNotMatch(screen("?vista=mes", all), /cal-whose/);
+});
+
+test("dues seccions, i el període a dins; els dies, amb una rodoneta per tipus i «×» si n'hi ha més d'un", () => {
+  const all = [ev("a", "2027-01-16", { exactTime: "22:00" }), ev("b", "2027-01-16", { exactTime: "18:00" }), ev("c", "2027-01-16", { kind: "assaig" }), ev("d", "2027-01-16", { status: "cancel·lat" })];
+  assert.deepEqual(cal.marks(all).map((m) => [m.off, m.list.map((c) => c.id).join("")]), [[false, "ab"], [false, "c"], [true, "d"]]);
+  const month = screen("?vista=mes", all), list = screen("", all);
+  const views = (h) => [...h.matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*>(?:<svg[^]*?<\/svg>)?(Llista|Calendari|Mes|Setmana|Any)</g)].map((m) => m[2] + (m[1] === "true" ? "*" : ""));
+  assert.deepEqual([views(month), views(list), views(screen("?vista=any", all))], [["Llista", "Calendari*", "Mes*", "Setmana", "Any"], ["Llista*", "Calendari"], ["Llista", "Calendari*", "Mes", "Setmana", "Any*"]]);
+  assert.match(month.split('class="cal-dots"')[1].split("</span></button>")[0], /cal-dot[^]*×2/);
+  assert.doesNotMatch(month, /Nou esdeveniment, /);
+});
+
+test("el resum: el poble, i a sota el títol; mai l'adreça", () => {
+  const c = ev("a", "2027-01-16", { city: "Girona", venue: "Plaça Inventada", address: "Carrer Fals, 1", festaEntitat: "Festa Major" });
+  assert.deepEqual(eventLines(c), { town: "Girona", title: "Festa Major" });
+  assert.equal(eventLines({ ...c, festaEntitat: "" }).title, "Bolo");
+  for (const q of ["?vista=mes&dia=2027-01-16", "?vista=setmana&dia=2027-01-16"]) {
+    const h = screen(q, [c]);
+    assert.match(h, /<strong>Girona<\/strong><small>Festa Major<\/small>/, q); assert.doesNotMatch(h, /Carrer Fals|Plaça Inventada/, q);
+  }
 });
 
 test("qui no pot crear res no hi té cap botó de crear", () => {

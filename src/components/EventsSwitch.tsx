@@ -4,19 +4,20 @@ import { useState } from "react";
 import Link from "next/link";
 import Icon from "@/components/Icon";
 import ShareMonthModal from "@/components/ShareMonthModal";
-import { switchTo, VIEWS, type Place } from "@/lib/events-calendar";
+import { switchTo, type Place } from "@/lib/events-calendar";
 import { isHidden } from "@/lib/route-sheet";
 import type { Band, Concert } from "@/lib/types";
 import { paths } from "@/lib/paths";
 
-// A dalt de la pestanya Esdeveniments: com es veuen (la llista, o el calendari per mesos, setmanes o
-// anys), les rutes i gires, i la imatge del mes per compartir. Van dins de «.ev-bar».
+// A dalt de la pestanya Esdeveniments: la llista o el calendari (que s'obre pel mes), les rutes i gires, i
+// la imatge del mes per compartir. Van dins de «.ev-bar».
 export default function EventsSwitch({ bands, concerts, today, place, go }: { bands: Band[]; concerts: Concert[]; today: string; place: Place; go: (next: Place) => void }) {
-  const [sharing, setSharing] = useState(false);
+  const [sharing, setSharing] = useState(false), list = place.view === "llista";
   return (
     <>
       <div className="ev-switch" role="group" aria-label="Com es veuen" data-help="calendari-vista">
-        {VIEWS.map(([view, name]) => <button key={view} type="button" className={"ev-switch-item" + (view === place.view ? " on" : "")} aria-pressed={view === place.view} onClick={() => view !== place.view && go(switchTo(place, view))}>{name}</button>)}
+        <button type="button" className={"ev-switch-item" + (list ? " on" : "")} aria-pressed={list} onClick={() => !list && go(switchTo(place, "llista"))}><Icon name="list" size={17} />Llista</button>
+        <button type="button" className={"ev-switch-item" + (list ? "" : " on")} aria-pressed={!list} onClick={() => list && go(switchTo(place, "mes"))}><Icon name="calendar" size={17} />Calendari</button>
       </div>
       <div className="ev-tools">
         <Link href={paths.trips} className="ev-top-btn" aria-label="Rutes i gires" title="Rutes i gires" data-help="rutes-obre"><Icon name="road" size={18} /><span>Rutes i gires</span></Link>

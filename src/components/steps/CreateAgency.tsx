@@ -10,7 +10,8 @@ import type { TeamLink, TeamPerson } from "@/lib/agency";
 import { useGoBack } from "@/lib/leave-question";
 import { paths } from "@/lib/paths";
 import { readImage } from "@/lib/read-image";
-import { JobChips } from "./Choices";
+import { splitInstruments } from "@/lib/tags";
+import { Does } from "./Choices";
 import { JobFace } from "./Face";
 import { PersonRow, twiceIn, withDraft } from "./PeopleStep";
 import StepScreen, { PickLogo, StepAsk, StepError, StepGo, StepLogo } from "./StepScreen";
@@ -117,7 +118,10 @@ export default function CreateAgency({ me, signup = false, onBack }: { me: strin
           <UsernameField value={own.username} onChange={(username) => setOwn((o) => ({ ...o, username }))} fullName={own.name} onReady={setUserOk} />
           <h2>Què hi fas?</h2>
         </div>}
-        <JobChips value={role} onChange={setRole} />
+        <div className={signup ? undefined : "stp-card"}>
+          {!signup && <PersonRow face={<JobFace job={role} />} name={`${who} (tu)`} />}
+          <Does title="Què hi fas" roles={splitInstruments(role)} onRoles={(roles) => setRole(roles.join(", "))} />
+        </div>
       </>}
       {at === 2 && <><StepAsk>Qui més hi treballa?</StepAsk>{people}</>}
       {dialog}

@@ -16,7 +16,7 @@ import type { Person } from "./types";
 
 export type CreateGroupPerson = {
   name: string;
-  kind: "musician" | "crew";
+  kind: "musician" | "crew"; // si hi toca i també és de la crew, «musician» amb «role»
   instruments: string[];
   role: string;
   email: string;
@@ -39,7 +39,7 @@ export type CreateGroupResult = {
   invites: { name: string; email: string; url: string; asCrew: boolean }[];
 };
 
-export type SelfMember = { clerkUserId: string; name: string; email: string; phone?: string; instruments: string[] };
+export type SelfMember = { clerkUserId: string; name: string; email: string; phone?: string; instruments: string[]; roles?: string[]; linked?: boolean };
 
 // Sense caràcters ambigus (0/O, 1/I/L).
 const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -71,17 +71,19 @@ export async function createBandWithPeople(opts: {
     email: (x.email || "").trim().toLowerCase(),
   })).filter((x, i, all) => x.name && !(self && sameName(x.name, self.name)) && !all.slice(0, i).some((y) => y.kind === x.kind && sameName(y.name, x.name)));
 
-  const members: Person[] = [];
+  const members: Person[] = [], crew: Person[] = [], linked = !!self && self.linked !== false;
   if (self) {
-    // Qui crea el grup hi mana: admin del grup des del primer moment.
-    members.push({ name: self.name.trim(), role: self.instruments.join(", "), instruments: self.instruments, email: self.email || undefined, phone: self.phone || undefined, perms: { admin: true } });
+    // Qui crea el grup hi mana: admin del grup des del primer moment, hi toqui o no. Qui només el porta des de
+    // l'agència («linked: false») hi surt amb la seva funció, i prou: ja hi mana per l'agència.
+    const me = { name: self.name.trim(), email: self.email || undefined, phone: self.phone || undefined, ...(linked && { perms: { admin: true } }) }, roles = self.roles || [];
+    if (self.instruments.length || !roles.length) members.push({ ...me, role: self.instruments.join(", "), instruments: self.instruments });
+    if (roles.length) crew.push({ ...me, role: roles.join(", ") });
   }
-  people.filter((x) => x.kind === "musician").forEach((x) => {
-    members.push({ name: x.name, role: x.instruments.join(", "), instruments: x.instruments, email: x.email || undefined });
-  });
-  const crew: Person[] = people.filter((x) => x.kind === "crew").map((x) => ({
-    name: x.name, role: x.role || "Crew", email: x.email || undefined,
-  }));
+  for (const x of people) {
+    const email = x.email || undefined;
+    if (x.kind !== "crew") members.push({ name: x.name, role: x.instruments.join(", "), instruments: x.instruments, email });
+    if (x.kind === "crew" || x.role) crew.push({ name: x.name, role: x.role || "Crew", email });
+  }
 
   const bandId = "b" + Date.now();
   let joinCode = "";
@@ -102,8 +104,8 @@ export async function createBandWithPeople(opts: {
       [bandId, name, (input.city || "").trim(), creatorName, JSON.stringify((input.tags || []).map((t) => t.trim()).filter(Boolean)),
         JSON.stringify(members), JSON.stringify(crew), workspaceId, joinCode, logo, logo && LOGO_ASPECT.test(input.logoAspect || "") ? input.logoAspect : "1:1", input.color1 || "", input.color2 || ""]
     );
-    // Qui crea el grup i hi toca: vinculat al seu membre des del primer moment.
-    if (self) await q(
+    // Qui crea el grup i en forma part: vinculat al seu membre des del primer moment.
+    if (self && linked) await q(
       `insert into band_members (band_id, clerk_user_id, member_name) values ($1, $2, $3)
        on conflict (band_id, clerk_user_id) do update set member_name = excluded.member_name`,
       [bandId, self.clerkUserId, self.name.trim()]
@@ -121,7 +123,7 @@ export async function createBandWithPeople(opts: {
   } finally {
     client.release();
   }
-  if (self) await linkPersonProfile(workspaceId, self.name.trim(), self.clerkUserId);
+  if (self && linked) await linkPersonProfile(workspaceId, self.name.trim(), self.clerkUserId);
 
   const invites: CreateGroupResult["invites"] = [];
   for (const { person, token } of links) {
