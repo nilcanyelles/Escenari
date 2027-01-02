@@ -1676,20 +1676,20 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 .cal-week .cal-day.now .cal-num b { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
 .cal-week .cal-day.now:not(.has) .cal-num b { background: none; color: var(--text); }
 .cal-day-in { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--border-soft); }
-/* L'any: dotze mesos, amb els dies de color i els bolos que hi ha. */
+/* L'any: dotze mesos, amb els dies de color i quants n'hi ha de cada tipus (al mòbil, a sota del nom). */
 .cal-year { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
 .cal-month { display: flex; flex-direction: column; gap: 7px; min-height: 118px; padding: 9px 8px; border: 1.5px solid var(--border-soft); border-radius: 16px; background: var(--bg-card); color: var(--text); font-family: inherit; text-align: left; cursor: pointer; transition: border-color var(--t-small); }
 .cal-month:hover { border-color: var(--accent); }
-.cal-month-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; font: 700 13.5px/1.3 'Space Grotesk', sans-serif; }
-.cal-month-head b { color: var(--accent-text); }
+.cal-month-head { display: flex; flex-direction: column; gap: 1px; font: 700 13.5px/1.3 'Space Grotesk', sans-serif; }
+.cal-month-head > span { display: flex; flex-wrap: wrap; gap: 0 6px; min-height: 16px; font-size: 12.5px; } /* si no hi caben, una altra línia */
+.cal-month-head b { color: var(--k); }
 .cal-month.now .cal-month-head { color: var(--accent-text); }
 .cal-mini { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
 .cal-mini i { display: grid; place-items: center; height: 11px; border-radius: 4px; background: var(--es-soft); color: var(--text-muted); font-size: 0; font-style: normal; }
-/* Com més n'hi ha aquell dia, més fort: un, dos, i tres o més. */
-.cal-mini i.has { background: color-mix(in oklab, var(--k) 30%, transparent); color: var(--text); font-weight: 700; }
-.cal-mini i.h2 { background: color-mix(in oklab, var(--k) 64%, transparent); }
-.cal-mini i.h3 { background: var(--k); color: var(--bg); }
-@supports (color: oklch(from red l c h)) { .cal-mini i.h3 { /* sempre-fosc */ background: oklch(from var(--k) 0.52 0.24 h); color: #fff; } }
+/* Com més n'hi ha aquell dia, més fort: «--h» va de 0 (el dia que en té menys, aquell any) a 1 (el que en té més). */
+.cal-mini i.has { --deep: var(--k); background: color-mix(in oklab, var(--deep) calc(var(--h, 0) * 100%), color-mix(in oklab, var(--k) 24%, transparent)); color: var(--text); font-weight: 700; }
+.cal-mini i.deep { color: var(--bg); }
+@supports (color: oklch(from red l c h)) { .cal-mini i.has { /* sempre-fosc */ --deep: oklch(from var(--k) 0.52 0.24 h); } .cal-mini i.deep { /* sempre-fosc */ color: #fff; } }
 .cal-mini i.now { box-shadow: 0 0 0 1.5px var(--accent); }
 /* Al mòbil, dues files: el que es mira amb les fletxes i, a sota, com es mira i «+ Nou». */
 @media (max-width: 760px) { .cal-head { flex-wrap: wrap; gap: 10px 8px; } .cal-head h2 { flex: 1 1 calc(100% - 110px); } .cal-head .ev-new-line { margin-left: auto; } .cal-head h2.week { font-size: 20px; } .cal-head h2.week small { font-size: 14px; } }
@@ -1713,7 +1713,7 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
   .cal-week .cal-ev { flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 10px; }
   .cal-week .cal-ev-in { flex: 1 1 calc(100% - 17px); } .cal-week .cal-ev > em { max-width: none; margin-left: 17px; }
   .cal-year { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-  .cal-month { min-height: 0; padding: 12px; gap: 10px; } .cal-month-head { font-size: 15px; }
+  .cal-month { min-height: 0; padding: 12px; gap: 10px; } .cal-month-head { flex-flow: row wrap; align-items: center; gap: 0 8px; font-size: 15px; } .cal-month-head > span { gap: 0 9px; margin-left: auto; font-size: 14.5px; }
   .cal-mini { gap: 3px; } .cal-mini i { height: auto; aspect-ratio: 1; border-radius: 7px; font-size: 11.5px; } /* quadrats, com al mòbil */
 }
 @media (min-width: 1180px) { .cal-year { grid-template-columns: repeat(6, minmax(0, 1fr)); } } /* els dotze mesos, en dues files */

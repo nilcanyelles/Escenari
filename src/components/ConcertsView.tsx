@@ -233,14 +233,15 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
   const kindKeys = { hidden: hiddenKinds, onKind: (k: string) => setHiddenKinds((h) => (h.includes(k) ? h.filter((x) => x !== k) : [...h, k])) };
   // D'entrada només hi ha els últims 12 mesos. Si el Calendari va més enrere, es demanen tots, i cada cop que n'ha canviat algun.
   const yearAgo = `${+today.slice(0, 4) - 1}${today.slice(4)}`, past = calendar && !fullHistoryLoaded && firstDay(place) < yearAgo;
-  const [wantsAll, setWantsAll] = useState(false), [every, setEvery] = useState<Concert[] | null>(null);
+  const [wantsAll, setWantsAll] = useState(false), [loaded, setLoaded] = useState<{ of: string; list: Concert[] } | null>(null);
+  const every = loaded?.of === selectedBandId ? loaded.list : null; // en canviar de grup, els de l'altre no compten
   if (past && !wantsAll) setWantsAll(true);
   useEffect(() => {
     if (!wantsAll) return;
     let alive = true;
-    allEventsAction().then((list) => { if (alive) setEvery(list); }).catch(() => { if (!alive) return; setEvery((was) => was || []); showFail("No s'han pogut carregar els de fa més d'un any. Torna-ho a provar més tard."); });
+    allEventsAction().then((list) => { if (alive) setLoaded({ of: selectedBandId, list }); }).catch(() => { if (!alive) return; setLoaded((was) => (was?.of === selectedBandId ? was : { of: selectedBandId, list: [] })); showFail("No s'han pogut carregar els de fa més d'un any. Torna-ho a provar més tard."); });
     return () => { alive = false; };
-  }, [wantsAll, concerts]);
+  }, [wantsAll, concerts, selectedBandId]);
   const allEvents = useMemo(() => { const have = new Set(concerts.map((c) => c.id)); return every ? [...concerts, ...every.filter((c) => c.date <= yearAgo && !have.has(c.id))] : concerts; }, [concerts, every, yearAgo]);
   const [search, setSearch] = useState("");
   // Qui té el permís "Veure tots els esdeveniments" pot alternar entre
