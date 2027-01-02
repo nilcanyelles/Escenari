@@ -153,7 +153,7 @@ export default function PersonCard({ card: c, here, foot, loading, onClose, onCh
           <Figures list={[[c.done, one(c.done, "bolo fet", "bolos fets"), true], [c.rehearsals, one(c.rehearsals, "assaig fet", "assajos fets")], [c.since, "primer bolo"]]} />
         ) : k > 0 && !loading && <p className="per-yet">Encara no {c.mine ? "has" : "ha"} fet cap bolo.</p>}
 
-        {c.mine && !c.groups.length && !loading && <Link className="per-join" href={paths.joinGroup()}><Icon name="users" /><b>Uneix-te a un grup o crea&apos;n un</b><Icon name="next" /></Link>}
+        {c.mine && !c.groups.length && !loading && <Link className="per-join" href={paths.newGroup}><Icon name="users" /><b>Crea un grup<small>Si t&apos;han convidat, obre l&apos;enllaç que t&apos;han passat</small></b><Icon name="next" /></Link>}
         {k > 0 && (
           <div className={"per-groups" + (group ? " mini" : k === 1 ? " one" : k > 3 ? " many" : "")} style={{ "--k": k === 1 ? 1 : k > 3 ? 4 : 3, "--kd": k > 4 ? 4 : k } as CSSProperties}>
             {groups.map((g) => (

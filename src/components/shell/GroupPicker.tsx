@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent } from "react";
 import BandLogo from "@/components/BandLogo";
 import Icon from "@/components/Icon";
-import { initialsOf } from "@/lib/nav";
+import { groupInitials } from "@/lib/nav";
 import { KIND_COUNT, KINDS } from "@/lib/event-screen";
 import { hrefIn, sumComing, type MyGroup } from "@/lib/my-groups";
 import { paths } from "@/lib/paths";
@@ -25,7 +25,7 @@ export function GroupFace({ group }: { group: MyGroup | null }) {
   );
   return group.logo
     ? <span className="gface"><BandLogo src={group.logo} alt="" draggable={false} /></span>
-    : <span className="gface none" style={group.color1 ? { background: group.color1 } : undefined}>{initialsOf(group.name)}</span>;
+    : <span className="gface none" style={group.color1 ? { background: group.color1 } : undefined}>{groupInitials(group.name)}</span>;
 }
 
 // «3 bolos · 2 assajos»: el que té programat, amb el color de cada tipus.

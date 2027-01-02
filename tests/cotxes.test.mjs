@@ -9,7 +9,7 @@ const { saveTripAction } = await load("app/(app)/rutes/actions.ts");
 const { getEventData } = await load("lib/event-data.ts");
 const { getBandTrips } = await load("lib/trips-data.ts");
 const { requireConcertAccess } = await load("lib/band-access.ts");
-const { mergeRiders, of } = await load("lib/cars.ts");
+const { mergeRiders } = await load("lib/cars.ts"), { of } = await load("lib/text.ts");
 
 const PERMS = { ana: {}, biel: {}, cel: {}, dani: {}, edita: { events: true }, fora: { seeAllEvents: true } }, nom = (id) => "Prova " + id[0].toUpperCase() + id.slice(1);
 const [ANA, BIEL, CEL, DANI, EDITA] = ["ana", "biel", "cel", "dani", "edita"].map(nom);

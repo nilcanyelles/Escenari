@@ -7,7 +7,7 @@ const { ownCard } = await load("lib/own-card.ts");
 const { personCard } = await load("lib/person-card.ts");
 const { getProfile } = await load("lib/current-user.ts");
 const { openOwnCardAction, saveSoloProfileAction, setNavAppAction } = await load("app/p/own-actions.ts");
-const { joinByCodeAction, createGroupAsMusicianAction, createAgencyAction } = await load("app/(artist)/actions.ts");
+const { enterGroupAction, createGroupAsMusicianAction, createAgencyAction } = await load("app/(artist)/actions.ts");
 const J = JSON.stringify;
 let db;
 const one = async (sql, args) => (await db.query(sql, args)).rows[0];
@@ -62,7 +62,7 @@ test("sense cap grup: es desa al compte i, en entrar al primer, ho té tot a la 
   await db.query("update profiles set photo_file_id='fl1' where clerk_user_id='nou'");
   const c = await mine("nou");
   assert.deepEqual([c.name, c.bio, c.ig, c.phone, c.photo, c.does], ["Nou Camí", "Hola", "nou.toca", "600999888", "fl1", [{ name: "Baix", crew: false }]]);
-  await joinByCodeAction("G1");
+  assert.equal((await enterGroupAction({ code: "g1" }, null)).ok, true);
   const after = await mine("nou");
   assert.ok(after.token);
   assert.deepEqual([after.name, after.bio, after.ig, after.phone, after.photo, after.groups.map((g) => g.id)], ["Nou Camí", "Hola", "nou.toca", "600999888", "fl1", ["G1"]]);
@@ -78,7 +78,7 @@ test("també en crear el teu primer grup o una agència", async () => {
   await createGroupAsMusicianAction({ name: "El meu", logo: "", color1: "", color2: "", tags: [], city: "", people: [] }, []);
   const c = await mine("nou");
   assert.deepEqual([c.bio, c.phone, c.groups.length], ["Hola", "600999888", 1]);
-  assert.deepEqual(await createAgencyAction({ name: "Agència nova", role: "Booking" }), { ok: true });
+  assert.deepEqual(await createAgencyAction({ name: "Agència nova", role: "Booking" }), { ok: true, invites: [] });
   assert.deepEqual((({ bio, role_label }) => ({ bio, role_label }))(await one("select pp.* from person_profiles pp join profiles p on p.workspace_id=pp.workspace_id where p.clerk_user_id='nou' and pp.clerk_user_id='nou'")), { bio: "Hola", role_label: "Booking" });
 });
 

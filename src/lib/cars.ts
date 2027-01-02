@@ -1,4 +1,4 @@
-import { normalize } from "./text";
+import { normalize, of } from "./text";
 import { assignmentOf, findConcert, isOwnVehicle, isReturn, modeMeta, ON_OWN, transportLabel, tripPeople, type BandTrips, type Trip, type TripConcert, type TripTransport } from "./trips";
 
 // Els cotxes que proposa la gent d'un esdeveniment i qui s'hi apunta: el que
@@ -54,8 +54,6 @@ export function mergeRiders(now: string[], was: string[], want: string[]): strin
   return [...kept, ...want.filter((n) => !has(kept, n) && !has(was, n)), ...want.filter((n) => has(was, n) && !has(kept, n) && has(now, n))];
 }
 
-// «de la Marta»: sense article, que no se sap; davant de vocal, «d'».
-export const of = (name: string) => (/^h?[aeiouàèéíòóú]/i.test(name) && !/^[iu][aeiou]/i.test(name) ? "d'" : "de ") + name;
 const first = (name: string) => name.trim().split(/\s+/)[0];
 export function carName(t: Trip, x: TripTransport): string {
   return x.name || (x.mode === "cotxe" && x.driver ? `Cotxe ${of(first(x.driver))}` : transportLabel(t, x));

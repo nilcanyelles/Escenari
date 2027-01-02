@@ -310,11 +310,9 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   const linkedNameSet = new Set(linkedMembers.map((m) => normalize(m.memberName)));
 
   const openRequests = backupRequests.filter((r) => r.status === "oberta");
-  // Enllaç d'invitació (en comptes de fer escriure el codi a mà): si qui el
-  // clica ja té compte, li mostra la pàgina com si hagués introduït el codi;
-  // si no, li surt una pantalla per crear el perfil abans d'entrar-hi.
+  // L'enllaç per a tothom: qui l'obre hi entra sol o, si cal, tria quin és (/uneix-te/…).
   const joinLink = () => (typeof window !== "undefined" ? window.location.origin : "") + paths.links.groupCode(effectiveJoinCode || "");
-  const joinMsg = () => `Uneix-te a ${band.name} a Escenari com a membre: ${joinLink()}`;
+  const joinMsg = () => `Uneix-te a ${band.name} a Escenari: ${joinLink()}`;
 
   async function copyJoin() {
     await navigator.clipboard.writeText(joinMsg());

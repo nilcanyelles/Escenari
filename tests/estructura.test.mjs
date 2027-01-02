@@ -114,7 +114,7 @@ test("un músic crea la seva agència sense perdre cap grup, i només una", asyn
   await db.query("update profiles set photo_file_id='foto' where clerk_user_id='music'");
   assert.deepEqual((await mine("music")).map((g) => [g.id, g.area]), [["alie", "artist"]]);
   assert.equal((await createAgencyAction({ name: "  " })).ok, false);
-  assert.deepEqual(await createAgencyAction({ name: "Agència nova", role: "Booking", logo: "javascript:x" }), { ok: true });
+  assert.deepEqual(await createAgencyAction({ name: "Agència nova", role: "Booking", logo: "javascript:x" }), { ok: true, invites: [] });
   const p = (await db.query("select role, workspace_id, agency_owner, agency_role from profiles where clerk_user_id='music'")).rows[0];
   assert.deepEqual([p.role, p.agency_owner, p.agency_role], ["manager", true, "Booking"]);
   assert.ok(!["ws", "ws2", "ws_legacy"].includes(p.workspace_id));

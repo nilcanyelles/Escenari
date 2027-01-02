@@ -9,7 +9,7 @@ const SCREENS: [string, string][] = [
   [paths.events, "Esdeveniments"], [paths.trips, "Rutes i gires"], [paths.stats, "Estadístiques"], [paths.socials, "Xarxes"], [paths.subs, "Busca suplents"], [paths.contacts(), "Contactes"],
   [paths.agency(), "La meva agència"], [paths.newAgency, "Crea una agència"], [paths.invoices(), "Facturació"], [paths.people, "Base de dades"],
   [paths.profile, "El teu perfil"], [paths.library, "Biblioteca de cançons"], [paths.practice, "Pràctica"], [paths.availability, "La meva disponibilitat"],
-  [paths.subJobs, "Suplències"], [paths.joinGroup(), "Els meus grups"],
+  [paths.subJobs, "Suplències"], [paths.newGroup, "Crea un grup"],
 ];
 /** El nom de la pantalla d'una adreça; "" si no en té un de fix (un esdeveniment, que porta el seu). */
 export function titleOf(path: string): string {

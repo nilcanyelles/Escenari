@@ -1,51 +1,32 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import BandLogo from "@/components/BandLogo";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { respondInvitationAction } from "@/app/(artist)/actions";
+import BandLogo from "@/components/BandLogo";
+import Icon from "@/components/Icon";
+import { goGroup } from "@/lib/band-cookie";
+import { paths } from "@/lib/paths";
 
-export default function InvitationCard({
-  id,
-  bandName,
-  managerName,
-  logo,
-}: {
-  id: string;
-  bandName: string;
-  managerName: string;
-  logo: string;
-}) {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState("");
-
-  function respond(accept: boolean) {
-    if (pending) return;
-    startTransition(async () => {
-      const result = await respondInvitationAction(id, accept);
-      if (!result.ok) setError(result.error);
-      else router.refresh();
-    });
+/** Una invitació feta amb el correu del compte. En acceptar-la, s'obre el grup. */
+export default function InvitationCard({ id, bandName, managerName, logo }: { id: string; bandName: string; managerName: string; logo: string }) {
+  const router = useRouter(), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  async function respond(accept: boolean) {
+    if (busy) return;
+    setBusy(true); setError("");
+    const res = await respondInvitationAction(id, accept).catch(() => ({ ok: false as const, error: "No s'ha pogut respondre. Torna-hi." }));
+    if (res.ok && accept) { goGroup(res.bandId, paths.home()); return; }
+    if (!res.ok) setError(res.error);
+    setBusy(false);
+    router.refresh();
   }
-
   return (
-    <div className="invite-card">
-      <BandLogo className="artist-band-logo" style={{ border: "none", width: 44, height: 44 }} src={logo} alt="" />
-      <div className="invite-card-main">
-        <div className="invite-card-title">{bandName}</div>
-        <div className="invite-card-sub">
-          {managerName ? `${managerName} t'ha convidat a unir-te al grup.` : "T'han convidat a unir-te al grup."}
-        </div>
-        {error && <div className="invite-card-sub" style={{ color: "var(--red)" }}>{error}</div>}
-      </div>
-      <div className="attendance-btns" data-help="invitacio-botons">
-        <button className="attendance-btn yes active" type="button" disabled={pending} onClick={() => respond(true)}>
-          Accepta
-        </button>
-        <button className="attendance-btn" type="button" disabled={pending} onClick={() => respond(false)}>
-          Rebutja
-        </button>
+    <div className="stp-invited">
+      <BandLogo src={logo} alt="" />
+      <span><b>{bandName}</b><small>{managerName ? `T'hi convida ${managerName}` : "T'hi han convidat"}</small>{error && <small role="alert" className="bad">{error}</small>}</span>
+      <div data-help="invitacio-botons">
+        <button type="button" className="yes" disabled={busy} onClick={() => void respond(true)}>Accepta</button>
+        <button type="button" className="no" aria-label={`Rebutja la invitació de ${bandName}`} title="Rebutja" disabled={busy} onClick={() => void respond(false)}><Icon name="x" size={18} /></button>
       </div>
     </div>
   );

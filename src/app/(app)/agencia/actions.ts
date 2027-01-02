@@ -136,5 +136,5 @@ export async function createGroupAction(input: CreateGroupInput, self?: { instru
   }
   await syncBandPeopleToContacts(p.workspaceId, res.members.concat(res.crew));
   appChanged();
-  return { bandId: res.bandId, invites: res.invites };
+  return { bandId: res.bandId, url: res.url, invites: res.invites };
 }

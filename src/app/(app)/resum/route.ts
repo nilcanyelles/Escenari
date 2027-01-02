@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
   if (!profile.username) redirect(paths.username);
   const store = await cookies(), all = allArea(profile);
   const group = entryGroup(await getMyGroups(profile), await getSelectedBandId(), store.get(LAST_BAND_COOKIE)?.value || "");
-  if (!group) redirect((all === "manager" ? paths.agency() : paths.joinGroup()) + query);
+  if (!group) redirect((all === "manager" ? paths.agency() : paths.newGroup) + query);
   store.set(BAND_COOKIE, group.id, { path: "/", maxAge: BAND_YEAR, sameSite: "lax" });
   redirect(hrefIn(group, "inici") + query);
 }

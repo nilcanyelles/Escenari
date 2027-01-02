@@ -54,7 +54,7 @@ test("sense compte només s'obre el que toca", () => {
   for (const p of [paths.landing, paths.signIn(), paths.signUp(), paths.onboarding(), paths.ai, paths.offline, "/api/mcp", "/api/ics/x"]) assert.ok(open(p), p);
   const closed = [...PLACES.map((p) => paths.home(p)), paths.folder("dc_x", "Fotos"), paths.events, paths.event("x"), paths.event("x", "Nom", "editar"), paths.trips, paths.stats, paths.contacts(), paths.subs, paths.material("x"), paths.socials,
     paths.song("x"), paths.rider("x"), paths.stage("x"), paths.agency(), paths.invoices(), paths.people, paths.profile, paths.library, paths.practice, paths.availability, paths.subJobs,
-    paths.joinGroup(), paths.account, paths.help(), paths.entry, paths.newAgency, "/api/trips/x", "/api/cerca", "/artista", "/grup", "/concerts/x", "/persona", "/pdf", "/invitacio", "/formularis/x"];
+    paths.newGroup, paths.account, paths.help(), paths.entry, paths.newAgency, "/api/trips/x", "/api/cerca", "/artista", "/grup", "/concerts/x", "/persona", "/pdf", "/invitacio", "/formularis/x"];
   for (const p of closed) assert.ok(!open(p), p);
 });
 

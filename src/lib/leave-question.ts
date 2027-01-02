@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { clearLeaveGuard, setLeaveGuard } from "@/lib/leave-guard";
+import { paths } from "@/lib/paths";
 
 // Obrir el programa de correu no és sortir de la pàgina, encara que al navegador l'hi sembli.
 let mailAt = 0;
@@ -54,9 +55,9 @@ export function useLeaveQuestion(dirty: boolean, ask: () => void, home: string):
 
 // Un text que s'està escrivint enmig d'una pantalla (els detalls d'un esdeveniment), sense
 // formulari ni finestra. Mentre hi ha canvis, sortir de la pantalla ho pregunta abans
-// («ask» rep què s'anava a fer). Torna com treure el pas de més de l'historial: cal
+// («ask» rep què s'anava a fer i si és l'«enrere» del navegador o el gest del mòbil). Torna com treure el pas de més de l'historial: cal
 // esperar-lo abans d'anar enlloc, un cop se sap què se n'ha de fer.
-export function useDraftQuestion(dirty: boolean, ask: (go: () => void) => void): () => Promise<void> {
+export function useDraftQuestion(dirty: boolean, ask: (go: () => void, back?: boolean) => void): () => Promise<void> {
   const router = useRouter();
   const now = useRef({ dirty, ask }), held = useRef(false), popped = useRef<(() => void) | null>(null), going = useRef<Promise<void> | null>(null);
   now.current = { dirty, ask };
@@ -99,10 +100,16 @@ export function useDraftQuestion(dirty: boolean, ask: (go: () => void) => void):
       if (popped.current) { popped.current(); return; }
       if (!held.current) return;
       held.current = false;
-      if (now.current.dirty) { hold(); now.current.ask(() => window.history.back()); } else window.history.back();
+      if (now.current.dirty) { hold(); now.current.ask(() => window.history.back(), true); } else window.history.back();
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
   return release;
+}
+
+/** Torna on s'era. Qui hi ha entrat directament, per l'adreça, no té enlloc on tornar: va a l'Inici. */
+export function useGoBack(): () => void {
+  const router = useRouter();
+  return () => { const was = location.href; router.back(); window.setTimeout(() => { if (location.href === was) router.replace(paths.entry); }, 700); };
 }

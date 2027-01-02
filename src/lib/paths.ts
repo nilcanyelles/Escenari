@@ -89,7 +89,7 @@ export const paths = {
 
   // El compte de cadascú.
   profile: "/perfil", library: "/biblioteca", practice: "/practica", availability: "/disponibilitat", subJobs: "/suplencies",
-  joinGroup: (code = "") => withParams("/crea-grup", { code }),
+  newGroup: "/crea-grup",
   account: ACCOUNT, password: ACCOUNT + "/security",
   ai: "/ia", help: (task = "") => withParams("/ajuda", { tasca: task }),
 

@@ -1,3 +1,4 @@
+import { groupInitials } from "./nav";
 export function uniqueTags(items: { tags?: string[] }[]): string[] {
   const seen: Record<string, boolean> = {};
   const out: string[] = [];
@@ -293,22 +294,23 @@ export function bandColor(id: string): { color: string; bg: string } {
   return { color: `oklch(0.72 0.14 ${h})`, bg: `oklch(0.72 0.14 ${h} / 0.16)` };
 }
 
-export function bandPhotoDataUri(b: { id: string; name: string; tags?: string[] }): string {
+/** Un grup sense logo: les inicials sobre els seus colors, com en crear-lo; si no en té, sobre uns de propis. */
+export function bandPhotoDataUri(b: { id: string; name: string; tags?: string[]; color1?: string; color2?: string }): string {
   const primaryTag = (b.tags && b.tags[0]) || "";
   const h = bandColorHue(b.id);
   const icon = TAG_ICON_PATHS.hasOwnProperty(primaryTag) ? TAG_ICON_PATHS[primaryTag] : TAG_ICON_PATHS["Rock"];
-  const h2 = (h + 35 + (hashStr(b.id + "x") % 25)) % 360;
+  const h2 = (h + 35 + (hashStr(b.id + "x") % 25)) % 360, own = !!(b.color1 && b.color2);
   const svg = (
     `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300">` +
     `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">` +
-    `<stop offset="0" stop-color="hsl(${h},55%,38%)"/>` +
-    `<stop offset="1" stop-color="hsl(${h2},50%,20%)"/>` +
+    `<stop offset="0" stop-color="${own ? xmlEscape(b.color1!) : `hsl(${h},55%,38%)`}"/>` +
+    `<stop offset="1" stop-color="${own ? xmlEscape(b.color2!) : `hsl(${h2},50%,20%)`}"/>` +
     `</linearGradient></defs>` +
     `<rect width="300" height="300" fill="url(#g)"/>` +
     `<g transform="translate(150,150)" opacity="0.18">` +
-    `<g transform="translate(-70,-70) scale(5.8)" fill="none" stroke="white" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">${icon}</g>` +
+    `<g transform="translate(-70,-70) scale(5.8)" fill="none" stroke="#fff" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">${icon}</g>` +
     `</g>` +
-    `<text x="150" y="168" font-family="Space Grotesk,Arial,sans-serif" font-size="72" font-weight="700" fill="white" fill-opacity="0.92" text-anchor="middle">${xmlEscape(bandInitials(b.name))}</text>` +
+    `<text x="150" y="168" font-family="Space Grotesk,Arial,sans-serif" font-size="72" font-weight="700" fill="white" fill-opacity="0.92" text-anchor="middle">${xmlEscape(groupInitials(b.name))}</text>` +
     `</svg>`
   );
   return "data:image/svg+xml;utf8," + encodeURIComponent(svg);

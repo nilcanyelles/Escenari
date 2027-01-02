@@ -15,12 +15,14 @@ const families = (list: { name: string; items: { name: string }[] }[]): Family[]
 // La finestra per triar instruments, la mateixa a tota l'app: cerca, tipus de formació i, per
 // famílies, fitxes grans amb la icona i el nom. Els que no hi són es creen aquí mateix, amb la
 // icona d'un altre, i surten a «Personalitzats».
-export default function InstrumentSheet({ title = "Afegeix un instrument", picked, count, onPick, onClose }: {
+// «inline»: sense finestra, com a part d'una pantalla; «first», els que van a dalt de tot.
+export default function InstrumentSheet({ title = "Afegeix un instrument", picked, count, inline = false, first, onPick, onClose }: {
   title?: string;
+  inline?: boolean; first?: string[];
   picked?: string[]; // se'n poden triar més d'un: els que ja ho estan, marcats
   count?: (name: string) => number; // quants n'hi ha ja
   onPick: (name: string) => void;
-  onClose: () => void;
+  onClose?: () => void;
 }) {
   const [query, setQuery] = useState("");
   const [formation, setFormation] = useState("");
@@ -36,7 +38,10 @@ export default function InstrumentSheet({ title = "Afegeix un instrument", picke
   const all = useMemo(() => {
     const own = customInstrumentList(), list = [...families(INSTRUMENT_CATEGORIES), ...(own.length ? [{ name: "Personalitzats", items: own.map((c) => c.name) }] : [])];
     const known = new Set(list.flatMap((c) => c.items).map(normalize)), rest = before.filter((name) => !known.has(normalize(name)));
-    return rest.length ? [{ name: "Ja triats", items: rest }, ...list] : list;
+    const all = rest.length ? [{ name: "Ja triats", items: rest }, ...list] : list;
+    if (!first?.length) return all;
+    const top = new Set(first.map(normalize));
+    return [{ name: "Els teus", items: first }, ...all.map((c) => ({ ...c, items: c.items.filter((name) => !top.has(normalize(name))) })).filter((c) => c.items.length)];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [added]);
   // La cerca mira sempre tot el catàleg, encara que hi hagi una formació triada.
@@ -79,12 +84,11 @@ export default function InstrumentSheet({ title = "Afegeix un instrument", picke
       </Sheet>
     );
   }
-  return (
-    <Sheet alone tall title={title} onClose={onClose}>
-      <div className="me ins-pick">
+  const body = (
+      <div className={"me ins-pick" + (inline ? " inline" : "")}>
         <div className="ins-head">
           <label className="me-find"><Icon name="search" size={18} />
-            <input value={query} autoFocus={mouse} placeholder="Cerca un instrument" aria-label="Cerca un instrument" enterKeyHint="search" onChange={(e) => setQuery(e.target.value)}
+            <input value={query} autoFocus={mouse && !inline} placeholder="Cerca un instrument" aria-label="Cerca un instrument" enterKeyHint="search" onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); enter(); } }} />
           </label>
           {!q && (
@@ -109,8 +113,8 @@ export default function InstrumentSheet({ title = "Afegeix un instrument", picke
           </section>
         ))}
         {q && !exact && <button type="button" className="me-btn soft wide" onClick={() => setNaming(fresh)}><Icon name="plus" size={18} />Afegeix «{fresh}»</button>}
-        {many && <div className="ins-foot"><button type="button" className="me-btn main wide" onClick={onClose}><Icon name="check" size={18} />Fet{picked.length ? ` (${picked.length})` : ""}</button></div>}
+        {many && !inline && <div className="ins-foot"><button type="button" className="me-btn main wide" onClick={onClose}><Icon name="check" size={18} />Fet{picked.length ? ` (${picked.length})` : ""}</button></div>}
       </div>
-    </Sheet>
   );
+  return inline ? body : <Sheet alone tall title={title} onClose={() => onClose?.()}>{body}</Sheet>;
 }

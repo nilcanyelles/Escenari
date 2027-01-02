@@ -18,7 +18,7 @@ import {
 } from "@/app/(app)/agencia/actions";
 import { createPortalSessionAction } from "@/app/(app)/billing-actions";
 import { PLANS, AGENCY_TIERS, type BillingInfo, type PlanKey } from "@/lib/plans";
-import CreateGroupModal from "@/components/CreateGroupModal";
+import CreateGroup from "@/components/steps/CreateGroup";
 import UpgradeModal from "@/components/UpgradeModal";
 import PlanLock from "@/components/PlanLock";
 import ContactesView from "@/components/ContactesView";
@@ -26,7 +26,7 @@ import type { Contact, Band } from "@/lib/types";
 import type { ContactInteraction } from "@/lib/contacts-data";
 import { logoBox } from "@/lib/logo";
 import { useSaveQuestion } from "@/components/useSaveQuestion";
-import { paths } from "@/lib/paths";
+import { paths, withParams } from "@/lib/paths";
 
 type BandOpt = { id: string; name: string; city: string; logo: string; logoAspect: string; color1: string; color2: string; memberCount: number };
 
@@ -324,7 +324,7 @@ function MemberRow({ m, bands, canEdit, isMe }: { m: AgencyMember; bands: BandOp
                           patch({ assignedBandIds: on ? state.assignedBandIds.filter((x) => x !== b.id) : state.assignedBandIds.concat([b.id]) });
                         }}
                       >
-                        <BandLogo src={b.logo || bandPhotoDataUri({ id: b.id, name: b.name })} alt="" />{on ? "✓ " : ""}{b.name}
+                        <BandLogo src={b.logo || bandPhotoDataUri(b)} alt="" />{on ? "✓ " : ""}{b.name}
                       </button>
                     );
                   })}
@@ -347,7 +347,7 @@ function AgencyGroupCard({ b }: { b: BandOpt }) {
     <button type="button" className="artist-band-card clickable" onClick={() => goGroup(b.id, paths.home())}>
       <div className="artist-band-banner" style={{ background: `linear-gradient(120deg, ${c1}, ${c2})` }}></div>
       <div className="artist-band-body">
-        <BandLogo className="artist-band-logo" style={logoBox(b.logoAspect, 52)} src={b.logo || bandPhotoDataUri({ id: b.id, name: b.name })} alt="" />
+        <BandLogo className="artist-band-logo" style={logoBox(b.logoAspect, 52)} src={b.logo || bandPhotoDataUri(b)} alt="" />
         <div className="artist-band-name">{b.name}</div>
         <div className="artist-band-meta">
           {b.city ? `${b.city} · ` : ""}
@@ -388,9 +388,13 @@ export default function AgenciaView({ agency, me, members, invitations, bands, b
     <PlanLock billing={billing} required={nextAgencyTier(billing.effective)} compact canUpgrade={me.agencyOwner}
       title={`El pla ${PLANS[billing.effective].label} permet ${groups.cap} ${groups.cap === 1 ? "grup" : "grups"}`} />
   ) : (
-    <button type="button" className={cls} onClick={() => setCreateOpen(true)} data-help="agencia-grup-crea">+ Crea un grup</button>
+    <button type="button" className={cls} onClick={() => window.history.pushState(null, "", withParams(paths.agency("grups"), { crea: "1" }))} data-help="agencia-grup-crea">+ Crea un grup</button>
   );
-  const [createOpen, setCreateOpen] = useState(false);
+  // «?crea=1»: crear un grup, a sobre de la pestanya Grups; l'«enrere» el tanca. Es mira en obrir-lo si pot: en
+  // crear l'últim que permet el pla ja no podria, però encara ha de convidar la gent.
+  const wantsGroup = searchParams.get("crea") === "1", may = useRef(false);
+  may.current = wantsGroup && (may.current || (me.canCreateGroups && !groups.reached));
+  const creating = may.current;
   const [inviteOpen, setInviteOpen] = useState(false);
   const [draft, setDraft] = useState({ name: "", role: "", email: "", canCreateGroups: true, viewAllGroups: true, assignedBandIds: [] as string[] });
   const [inviting, setInviting] = useState(false);
@@ -498,7 +502,7 @@ export default function AgenciaView({ agency, me, members, invitations, bands, b
                             setDraft({ ...draft, assignedBandIds: on ? draft.assignedBandIds.filter((x) => x !== b.id) : draft.assignedBandIds.concat([b.id]) });
                           }}
                         >
-                          <BandLogo src={b.logo || bandPhotoDataUri({ id: b.id, name: b.name })} alt="" />{on ? "✓ " : ""}{b.name}
+                          <BandLogo src={b.logo || bandPhotoDataUri(b)} alt="" />{on ? "✓ " : ""}{b.name}
                         </button>
                       );
                     })}
@@ -551,7 +555,7 @@ export default function AgenciaView({ agency, me, members, invitations, bands, b
         </>
       )}
 
-      {createOpen && <CreateGroupModal onClose={() => setCreateOpen(false)} />}
+      {creating && <CreateGroup agency />}
     </div>
   );
 }

@@ -53,7 +53,7 @@ const SCREENS: Record<"manager" | "artist", Screen[]> = {
     { title: "Biblioteca de cançons", detail: "Repertori", href: paths.library, other: "cancons repertori partitures audios setlist" },
     { title: "Pràctica", detail: "Repertori", href: paths.practice, other: "practicar assajar estudiar" },
     { title: "Suplències", detail: "Suplents", href: paths.subJobs, other: "suplents substituts suplentes" },
-    { title: "Uneix-te o crea un grup", detail: "Els meus grups", href: paths.joinGroup(), other: "grups unir-se codi invitacio crear" },
+    { title: "Crea un grup", detail: "El teu compte", href: paths.newGroup, other: "grups nou invitacio banda colla" },
     { title: "Perfil personal", detail: "El teu compte", href: paths.profile, other: "perfil foto instruments telefon", quiet: true },
     { title: "Connecta la IA", detail: "El teu compte", href: paths.ai, other: "ia claude chatgpt assistent mcp connector", quiet: true },
     { title: "Canvia la contrasenya", detail: "El teu compte", href: paths.password, other: "contrasenya seguretat compte correu password", quiet: true },
@@ -109,7 +109,7 @@ function FoundPerson({ api }: { api: { open: (name: string, bandId: string) => v
 }
 
 /** La finestra del cercador, una sola per pantalla: l'obren les lupes, Ctrl+K i «/» fora d'un camp. */
-export function SearchDialog({ access }: { access: HelpAccess }) {
+export function SearchDialog({ access, newGroup }: { access: HelpAccess; newGroup: boolean }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -184,7 +184,7 @@ export function SearchDialog({ access }: { access: HelpAccess }) {
 
   const rows = useMemo<Row[]>(() => {
     const k = flat(q);
-    const all = SCREENS[access.view];
+    const all = SCREENS[access.view].filter((s) => newGroup || s.href !== paths.newGroup);
     const screens = (k ? all.filter((p) => flat(`${p.title} ${p.detail} ${p.other ?? ""}`).includes(k)) : all.filter((p) => !p.quiet))
       .slice(0, k ? 5 : 12)
       .map((p): Row => ({ key: `p${p.href}`, kind: "pantalla", title: p.title, detail: p.soon ? "Ben aviat" : p.detail, href: p.href, soon: p.soon }));
@@ -195,7 +195,7 @@ export function SearchDialog({ access }: { access: HelpAccess }) {
             .map((t): Row => ({ key: `a${t.id}`, kind: "ajuda", title: t.title, detail: t.summary, href: t.route, task: t }))
         : [];
     return [...found.map((h): Row => ({ key: `${h.kind}${h.id}`, kind: h.kind, title: h.title, detail: h.detail, href: h.href, status: h.status, bandId: h.bandId })), ...screens, ...helps];
-  }, [q, found, tasks, access]);
+  }, [q, found, tasks, access, newGroup]);
 
   useEffect(() => setSel(0), [q, found]);
   useEffect(() => {

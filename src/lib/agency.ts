@@ -122,17 +122,24 @@ export async function createAgencyInvitations(workspaceId: string, invitedBy: st
   const pool = db();
   const ws = (await pool.query("select name from workspaces where id=$1", [workspaceId])).rows[0];
   const out: { id: string; name: string; email: string; url: string }[] = [];
-  for (const item of list) {
-    const name = (item.name || "").trim();
-    const email = (item.email || "").trim().toLowerCase();
-    if (!name && !email) continue;
-    const id = "ag_" + randomBytes(9).toString("base64url");
-    await pool.query(
+  const all = list.map((item) => ({ ...item, id: "ag_" + randomBytes(9).toString("base64url"), name: (item.name || "").trim(), email: (item.email || "").trim().toLowerCase(), role: (item.role || "").trim() })).filter((x) => x.name || x.email);
+  // Totes o cap: si en falla una, es poden tornar a provar sense que en quedi cap de repetida.
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    for (const x of all) await client.query(
       `insert into agency_invitations (id, workspace_id, email, name, role_label, can_create_groups, view_all_groups, assigned_band_ids, invited_by)
        values ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-      [id, workspaceId, email, name, (item.role || "").trim(), item.canCreateGroups !== false, item.viewAllGroups !== false,
-        JSON.stringify(item.assignedBandIds || []), invitedBy]
+      [x.id, workspaceId, x.email, x.name, x.role, x.canCreateGroups !== false, x.viewAllGroups !== false, JSON.stringify(x.assignedBandIds || []), invitedBy]
     );
+    await client.query("commit");
+  } catch (err) {
+    await client.query("rollback").catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+  for (const { id, name, email, role } of all) {
     const url = agencyInviteUrl(id);
     if (email && email.includes("@") && emailConfigured()) {
       await sendEmail({
@@ -142,7 +149,7 @@ export async function createAgencyInvitations(workspaceId: string, invitedBy: st
           <div style="font-family: Arial, sans-serif; max-width: 520px; margin: 0 auto; background: #12101f; color: #f5f4fa; padding: 32px; border-radius: 16px;">
             <div style="letter-spacing: 4px; font-size: 13px; color: #a99df5; margin-bottom: 24px;">ESCENARI</div>
             <h2 style="margin: 0 0 8px; font-size: 20px;">${ws?.name || "Agència"}</h2>
-            <p style="color: #d9d6e8; line-height: 1.5;">Hola${name ? " " + name : ""},<br/><br/>${invitedBy || "L'agència"} et convida a gestionar-hi els grups des d'Escenari${item.role ? " com a " + item.role : ""}.</p>
+            <p style="color: #d9d6e8; line-height: 1.5;">Hola${name ? " " + name : ""},<br/><br/>${invitedBy || "L'agència"} et convida a gestionar-hi els grups des d'Escenari${role ? " com a " + role : ""}.</p>
             <a href="${url}" style="display: inline-block; background: #8b7bff; color: #fff; text-decoration: none; padding: 12px 28px; border-radius: 10px; font-weight: bold; margin: 16px 0;">Uneix-m'hi</a>
             <p style="font-size: 12px; color: #7a7690;">Aquest enllaç és personal.</p>
           </div>`,
@@ -151,4 +158,12 @@ export async function createAgencyInvitations(workspaceId: string, invitedBy: st
     out.push({ id, name, email, url });
   }
   return out;
+}
+
+/** L'equip que es convida en crear l'agència: entra amb els permisos de sempre, mai com a admin. */
+export type TeamPerson = { name: string; role: string };
+export type TeamLink = TeamPerson & { url: string };
+export async function inviteTeam(workspaceId: string, invitedBy: string, team: TeamPerson[] | undefined): Promise<TeamLink[]> {
+  const list = (team || []).map((x) => ({ name: (x.name || "").trim(), role: (x.role || "").trim(), email: "" })).filter((x) => x.name);
+  return (await createAgencyInvitations(workspaceId, invitedBy, list)).map((x, i) => ({ name: x.name, role: list[i].role, url: x.url }));
 }

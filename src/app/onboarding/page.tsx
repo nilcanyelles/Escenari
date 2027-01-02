@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { currentUser } from "@clerk/nextjs/server";
 import { getProfile } from "@/lib/current-user";
+import { joinGroupAt, sameName } from "@/lib/join-band";
 import OnboardingFlow from "./OnboardingFlow";
 import { moved, paths } from "@/lib/paths";
 
@@ -19,13 +20,19 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
 
   const user = await currentUser();
   if (!user) redirect(paths.signIn());
-  const defaultName = [user.firstName, user.lastName].filter(Boolean).join(" ") || user.username || "";
+  const own = [user.firstName, user.lastName].filter(Boolean).join(" ");
+  // Des de l'enllaç d'un grup: si és el d'una persona, ja se sap com es diu i què hi fa (si el compte no diu una altra cosa).
+  const [, invite, code] = (next || "").split("?")[0].match(/^\/(invitacio|uneix-te)\/([^/]+)$/) || [];
+  const link = invite && (await joinGroupAt(invite === "invitacio" ? { token: decodeURIComponent(code) } : { code: decodeURIComponent(code) }));
+  const his = link && link.open && (!own || sameName(own, link.name)) ? link : null;
+  const invited = invite ? { name: his?.name || "", does: his?.does || [], crew: !!his?.crew } : undefined;
+  const defaultName = own || invited?.name || user.username || "";
 
   return (
     <div className="onboarding-screen">
       <div className="login-glow"></div>
       <img className="login-bg-logo" src="/logo-escenari.png" alt="" />
-      <OnboardingFlow defaultName={defaultName} next={next} />
+      <OnboardingFlow defaultName={defaultName} next={next} invited={invited} />
     </div>
   );
 }

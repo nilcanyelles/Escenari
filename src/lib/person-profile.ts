@@ -267,6 +267,11 @@ export function splitKnown(saved: string[] | null | undefined): { instruments: s
   return { instruments: all.filter((x) => !x.startsWith(CREW)), crew: all.filter((x) => x.startsWith(CREW)).map((x) => x.slice(CREW.length)) };
 }
 export const joinKnown = (instruments: string[], crew: string[]) => [...instruments, ...crew.map((x) => CREW + x)];
+/** Les funcions de crew que algú diu que sap fer, de qualsevol de les seves fitxes. */
+export async function crewOf(clerkUserId: string): Promise<string[]> {
+  const { rows } = await db().query("select instruments from person_profiles where clerk_user_id=$1", [clerkUserId]);
+  return [...new Set(rows.flatMap((r) => splitKnown(r.instruments).crew))];
+}
 
 // «viewerId»: el compte de qui mira. Si és la persona mateixa, hi entren els grups de totes
 // les agències on és, units pel compte; per a la resta, només els d'aquesta agència.

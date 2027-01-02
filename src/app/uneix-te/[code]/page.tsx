@@ -1,62 +1,25 @@
-import Link from "next/link";
-import BandLogo from "@/components/BandLogo";
 import { redirect } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
-import { db } from "@/lib/db";
+import JoinGuest from "@/components/steps/JoinGuest";
+import { JoinGroupFlow } from "@/components/steps/JoinFlow";
 import { getProfile } from "@/lib/current-user";
-import { bandPhotoDataUri } from "@/lib/tags";
+import { deadLink, joinGroupAt, joinState } from "@/lib/join-band";
 import { paths } from "@/lib/paths";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Invitació" };
 
-function Screen({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="onboarding-screen">
-      <div className="login-glow"></div>
-      <img className="login-bg-logo" src="/logo-escenari.png" alt="" />
-      <div className="onboarding-card">{children}</div>
-    </div>
-  );
-}
-
-// Enllaç d'invitació pel codi d'un grup (compartit per WhatsApp des de la
-// pestanya Equip): si qui el clica ja té compte, el porta a "Els meus
-// grups" amb el codi ja introduït (com si l'hagués escrit a mà); si no en
-// té, primer li fa crear el perfil i torna aquí després.
-export default async function JoinByLinkPage({ params }: { params: Promise<{ code: string }> }) {
-  const { code } = await params;
-  const cleaned = (code || "").trim().toUpperCase();
-  const band = (await db().query(
-    "select id, name, logo, color1 from bands where upper(join_code)=$1 and join_code_active",
-    [cleaned]
-  )).rows[0];
-  if (!band) redirect("/"); // un codi que ja no val
-  const logo = band.logo || bandPhotoDataUri({ id: band.id, name: band.name });
-  const back = paths.links.groupCode(cleaned);
-
+// L'enllaç d'un grup per a tothom (/uneix-te/codi): amb el compte obert, qui hi surt amb el seu nom hi entra
+// sol, i la resta tria quin és (JoinFlow). Sense compte o sense perfil, primer això, i torna aquí.
+export default async function GroupLinkPage({ params }: { params: Promise<{ code: string }> }) {
+  const code = (await params).code.trim().toUpperCase(), back = paths.links.groupCode(code);
   const { userId } = await auth();
-  if (!userId) {
-    return (
-      <Screen>
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
-          <BandLogo className="join-logo" style={{ width: 72, height: 72, marginBottom: 16 }} src={logo} alt="" />
-          <div className="pf-brand" style={{ margin: 0 }}>ESCENARI</div>
-          <h1 className="onboarding-title" style={{ marginTop: 6 }}>T&apos;han convidat al grup {band.name}</h1>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center", marginTop: 20 }}>
-            <Link className="btn-primary" style={{ textDecoration: "none", width: "auto" }} href={paths.signUp(back)}>Crea el teu perfil</Link>
-            <Link className="btn-outline" style={{ textDecoration: "none" }} href={paths.signIn(back)}>Ja tinc compte</Link>
-          </div>
-        </div>
-      </Screen>
-    );
-  }
-
+  if (!userId) return <JoinGuest at={await joinGroupAt({ code })} back={back} />;
   const profile = await getProfile();
-  // Sense perfil encara: primer l'alta com a artista, i torna aquí.
-  if (!profile) redirect(paths.onboarding(back));
-  const target = paths.joinGroup(cleaned);
-  // Compte ja fet, de músic o de gestor: mateixa pàgina que si hagués escrit el codi a
-  // mà a "Els meus grups", amb el codi ja introduït.
-  redirect(target);
+  if (!profile) {
+    const dead = await deadLink({ code });
+    if (!dead) redirect(paths.onboarding(back));
+    return <JoinGroupFlow link={{ code }} state={dead} me="" />;
+  }
+  return <JoinGroupFlow link={{ code }} state={await joinState({ code }, profile)} me={profile.name} />;
 }

@@ -4,104 +4,43 @@ import { appChanged } from "@/lib/fresh";
 import { db } from "@/lib/db";
 import { shownSql } from "@/lib/hidden-events";
 import { permsIn } from "@/lib/perms";
-import { requireArtistAction, getProfile, type Profile } from "@/lib/current-user";
+import { requireArtistAction, requireManagerAction, getProfile } from "@/lib/current-user";
 import { createBandWithPeople, type CreateGroupInput, type CreateGroupResult } from "@/lib/group-create";
+import { inviteTeam, type TeamLink, type TeamPerson } from "@/lib/agency";
+import { joinBand, joinByLink, type JoinLink, type JoinPick, type JoinResult } from "@/lib/join-band";
+import { safeLogo } from "@/lib/logo";
 import type { Person } from "@/lib/types";
 import { normalize } from "@/lib/text";
 import { isLastAdmin } from "@/lib/group-admins";
 import { linkPersonProfile } from "@/lib/person-profile";
 import { createUnavailabilityEvent, deleteUnavailabilityEvent } from "@/lib/unavailability";
 
-// Alta d'un artista en un grup: fila a band_members + entrada al jsonb de
-// members (o crew) del grup. Si `claimName` coincideix amb un membre creat a
-// mà, la persona el "reclama": mateixa identitat, mateix historial.
-// "instruments"/"role": què hi toca (o quina funció hi fa) en AQUEST grup —
-// pot ser diferent del perfil general; si no es diuen, s'agafen del perfil.
-async function addMembership(bandId: string, profile: Profile, opts?: { claimName?: string; asCrew?: boolean; instruments?: string[]; role?: string }) {
-  const pool = db();
-  const band = (await pool.query("select members, crew from bands where id=$1", [bandId])).rows[0];
-  if (!band) return;
-
-  const members: Person[] = band.members || [];
-  const crew: Person[] = band.crew || [];
-  const claim = (opts?.claimName || "").trim().toLowerCase();
-  const existingMember = claim
-    ? members.find((m) => (m.name || "").trim().toLowerCase() === claim) ||
-      crew.find((m) => (m.name || "").trim().toLowerCase() === claim)
-    : members.find((m) => (m.name || "").trim().toLowerCase() === profile.name.trim().toLowerCase()) ||
-      crew.find((m) => (m.name || "").trim().toLowerCase() === profile.name.trim().toLowerCase());
-
-  const memberName = existingMember?.name || profile.name;
-  const instruments = (opts?.instruments || []).map((s) => s.trim()).filter(Boolean);
-  const crewRole = (opts?.role || "").trim();
-
-  await pool.query(
-    `insert into band_members (band_id, clerk_user_id, member_name)
-     values ($1, $2, $3)
-     on conflict (band_id, clerk_user_id) do update set member_name = excluded.member_name`,
-    [bandId, profile.clerkUserId, memberName]
-  );
-
-  if (!existingMember) {
-    if (opts?.asCrew) {
-      crew.push({ name: profile.name, role: crewRole || "Tècnic de so", email: profile.email, phone: profile.phone, whatsapp: profile.whatsapp });
-      await pool.query("update bands set crew=$1 where id=$2", [JSON.stringify(crew), bandId]);
-    } else {
-      const ins = instruments.length ? instruments : profile.instruments;
-      members.push({
-        name: profile.name,
-        role: ins.join(", "),
-        email: profile.email,
-        phone: profile.phone,
-        whatsapp: profile.whatsapp,
-        instruments: ins,
-      });
-      await pool.query("update bands set members=$1 where id=$2", [JSON.stringify(members), bandId]);
-    }
-  } else if (instruments.length || crewRole) {
-    // Reclama un membre ja creat pel gestor: es queda amb el que la persona
-    // diu que hi toca (o hi fa), si ho ha dit.
-    const inMembers = members.some((m) => m === existingMember);
-    if (inMembers && instruments.length) {
-      const next = members.map((m) => (m === existingMember ? { ...m, instruments, role: instruments.join(", ") } : m));
-      await pool.query("update bands set members=$1 where id=$2", [JSON.stringify(next), bandId]);
-    } else if (!inMembers && crewRole) {
-      const next = crew.map((m) => (m === existingMember ? { ...m, role: crewRole } : m));
-      await pool.query("update bands set crew=$1 where id=$2", [JSON.stringify(next), bandId]);
-    }
-  }
-
-  // Si es reclama algú que el gestor ja havia creat amb un nom diferent del
-  // del compte (p. ex. et vas registrar com a "Musicat Memes" però et
-  // reclames com a "Iker Salido"), el nom del compte també es corregeix —
-  // si no, la barra lateral i el menú de dalt a la dreta es queden amb el
-  // nom vell mentre "El meu perfil" ja mostra el nou.
-  if (memberName.trim().toLowerCase() !== profile.name.trim().toLowerCase()) {
-    await pool.query("update profiles set name=$1 where clerk_user_id=$2", [memberName, profile.clerkUserId]);
-  }
-
-  // La seva fitxa en aquella agència, amb la foto i la bio que ja tenia.
-  const ws = (await pool.query("select workspace_id from bands where id=$1", [bandId])).rows[0];
-  if (ws) {
-    await linkPersonProfile(ws.workspace_id, memberName, profile.clerkUserId);
-  }
-}
-
 export async function respondInvitationAction(invitationId: string, accept: boolean) {
   const profile = await requireArtistAction();
   const pool = db();
   const invitation = (
     await pool.query(
-      "select id, band_id, name from invitations where id=$1 and lower(email)=lower($2) and status='pendent'",
+      "select id, band_id, name, as_crew, role_label from invitations where id=$1 and lower(email)=lower($2) and status='pendent'",
       [invitationId, profile.email]
     )
   ).rows[0];
   if (!invitation) return { ok: false as const, error: "La invitació ja no és vàlida." };
 
-  await pool.query("update invitations set status=$1 where id=$2", [accept ? "acceptada" : "rebutjada", invitationId]);
-  if (accept) await addMembership(invitation.band_id, profile, { claimName: invitation.name || undefined });
+  if (accept) {
+    const res = await joinBand(invitation.band_id, profile, { name: invitation.name || "", inv: invitation });
+    if (!res.ok) return res;
+  } else await pool.query("update invitations set status='rebutjada' where id=$1", [invitationId]);
   appChanged();
-  return { ok: true as const };
+  return { ok: true as const, bandId: invitation.band_id as string };
+}
+
+// Entrar a un grup des del seu enllaç: el d'una persona (/invitacio/…) o el de tothom (/uneix-te/…).
+// «pick»: qui diu que és, si s'ha hagut de preguntar; null, «No hi surto», i llavors «roles» és el que hi fa qui
+// s'acaba de donar d'alta com a crew.
+export async function enterGroupAction(link: JoinLink, pick?: JoinPick, roles: string[] = []): Promise<JoinResult> {
+  const res = await joinByLink(link, await requireArtistAction(), pick, roles.map((r) => String(r).trim().slice(0, 60)).filter(Boolean).slice(0, 20));
+  if (res.ok && res.me) appChanged();
+  return res;
 }
 
 // Un músic crea el seu propi grup: hi entra com a membre amb el permís
@@ -119,33 +58,34 @@ export async function createGroupAsMusicianAction(input: CreateGroupInput, myIns
   if (profile.role !== "artist") throw new Error("Només els músics poden crear el seu grup des d'aquí.");
   const name = (input.name || "").trim();
   if (!name) throw new Error("Cal el nom del grup");
-  const pool = db();
-  const wsId = "ws" + Date.now();
-  const logo = input.logo && input.logo.startsWith("data:image/") && input.logo.length < 400_000 ? input.logo : "";
-  // Workspace només per allotjar aquest grup (bands.workspace_id és
-  // obligatori) — no hi ha cap gestor que en depengui, hi mana qui l'ha
-  // creat gràcies al permís d'Admin.
-  await pool.query("insert into workspaces (id, name, logo, trial_ends_at) values ($1, $2, $3, now() + interval '14 days')", [wsId, name, logo]);
-  await pool.query("insert into company_info (workspace_id) values ($1) on conflict do nothing", [wsId]);
-  const instruments = (myInstruments || []).filter(Boolean).length ? myInstruments.filter(Boolean) : profile.instruments;
+  const wsId = "ws" + Date.now(), logo = safeLogo(input.logo);
   const res = await createBandWithPeople({
     workspaceId: wsId,
     creatorName: profile.name,
     input,
-    self: { clerkUserId: profile.clerkUserId, name: profile.name, email: profile.email, phone: profile.phone, instruments },
+    self: { clerkUserId: profile.clerkUserId, name: profile.name, email: profile.email, phone: profile.phone, instruments: (myInstruments || []).filter(Boolean) },
+    // Workspace només per allotjar aquest grup (bands.workspace_id és
+    // obligatori) — no hi ha cap gestor que en depengui, hi mana qui l'ha
+    // creat gràcies al permís d'Admin.
+    before: async (q) => {
+      await q("insert into workspaces (id, name, logo, trial_ends_at) values ($1, $2, $3, now() + interval '14 days')", [wsId, name, logo]);
+      await q("insert into company_info (workspace_id) values ($1) on conflict do nothing", [wsId]);
+    },
   });
   appChanged();
-  return { bandId: res.bandId, invites: res.invites };
+  return { bandId: res.bandId, url: res.url, invites: res.invites };
 }
 
 // Qui ja té compte crea la seva agència: passa a portar-la sense perdre res del
 // que ja té (els grups on és, la biblioteca, les suplències…). Només una per compte.
-export async function createAgencyAction(input: { name: string; role?: string; logo?: string }): Promise<{ ok: true } | { ok: false; error: string }> {
+// «team»: la gent de l'equip, que rep el seu enllaç. Si només fallen les invitacions, l'agència ja hi és: es
+// diu («failed») i es tornen a provar soles (inviteAgencyTeamAction).
+export type AgencyMade = { ok: true; invites: TeamLink[]; failed?: boolean } | { ok: false; error: string };
+export async function createAgencyAction(input: { name: string; role?: string; logo?: string; team?: TeamPerson[] }): Promise<AgencyMade> {
   const profile = await requireArtistAction();
   const name = (input.name || "").trim(), role = (input.role || "").trim() || "Mànager";
   if (!name) return { ok: false, error: "Escriu el nom de l'agència." };
-  const logo = input.logo && input.logo.startsWith("data:image/") && input.logo.length < 400_000 ? input.logo : "";
-  const wsId = "ws" + Date.now();
+  const logo = safeLogo(input.logo), wsId = "ws" + Date.now();
   const client = await db().connect();
   try {
     await client.query("begin");
@@ -169,73 +109,18 @@ export async function createAgencyAction(input: { name: string; role?: string; l
   }
   const token = await linkPersonProfile(wsId, profile.name, profile.clerkUserId);
   await db().query("update person_profiles set role_label=$1 where id=$2", [role, token]);
+  const invites = await inviteTeam(wsId, profile.name, input.team).catch(() => null);
   appChanged();
-  return { ok: true };
+  return { ok: true, invites: invites || [], ...(invites ? {} : { failed: true }) };
 }
 
-// Reclama un perfil de grup des de l'enllaç d'invitació (/invitacio/token): queda
-// vinculat exactament al membre creat pel gestor, sigui músic o crew, i
-// no cal que el correu coincideixi.
-export async function claimBandInvitationAction(token: string) {
-  const profile = await requireArtistAction();
-  const pool = db();
-  const inv = (await pool.query("select id, band_id, name, as_crew, status from invitations where token=$1", [token])).rows[0];
-  if (!inv) return { ok: false as const, error: "Aquest enllaç no és vàlid." };
-  if (inv.status !== "pendent") return { ok: false as const, error: "Aquesta invitació ja s'ha fet servir." };
-  await pool.query("update invitations set status='acceptada' where id=$1", [inv.id]);
-  await addMembership(inv.band_id, profile, { claimName: inv.name || undefined, asCrew: !!inv.as_crew });
+// Les invitacions de l'equip que no es van poder fer en crear l'agència, o una més en acabat de crear-la.
+export async function inviteAgencyTeamAction(team: TeamPerson[]): Promise<TeamLink[]> {
+  const p = await requireManagerAction();
+  if (!p.agencyOwner) throw new Error("Només qui mana a l'agència hi pot convidar gent.");
+  const out = await inviteTeam(p.workspaceId, p.name, team);
   appChanged();
-  return { ok: true as const, bandId: inv.band_id as string };
-}
-
-// "extra": què hi toca en aquest grup (instruments) o quina funció hi fa
-// (crew) — es demana en unir-s'hi amb el codi. "claimName": si és algú que
-// el gestor ja havia creat a mà (vist a previewBandByCodeAction), reclama
-// aquesta identitat en comptes de crear-se'n una de nova.
-export async function joinByCodeAction(code: string, asCrew = false, extra?: { instruments?: string[]; role?: string }, claimName?: string) {
-  const profile = await requireArtistAction();
-  const cleaned = (code || "").trim().toUpperCase();
-  if (!cleaned) return { ok: false as const, error: "Escriu un codi." };
-  const band = (await db().query("select id, name from bands where upper(join_code)=$1 and join_code_active", [cleaned])).rows[0];
-  if (!band) return { ok: false as const, error: "No hi ha cap grup amb aquest codi." };
-  if (claimName && claimName.trim()) {
-    // Repetit de la comprovació que ja fa la llista de previewBandByCodeAction
-    // (perfils ja vinculats no es poden triar) — aquí per si algú l'esquiva
-    // trucant l'action directament amb un nom que ja és d'un altre compte.
-    const already = (await db().query(
-      "select 1 from band_members where band_id=$1 and lower(member_name)=lower($2) and clerk_user_id<>$3",
-      [band.id, claimName.trim(), profile.clerkUserId]
-    )).rows[0];
-    if (already) return { ok: false as const, error: "Aquest perfil ja està vinculat a un altre compte." };
-  }
-  await addMembership(band.id, profile, { asCrew, instruments: extra?.instruments, role: extra?.role, claimName });
-  appChanged();
-  return { ok: true as const, bandName: band.name as string };
-}
-
-export type PreviewPerson = { name: string; kind: "member" | "crew"; instruments: string[]; role: string; claimed: boolean };
-
-// Llista de músics i crew que el gestor ja ha creat a mà en aquest grup, per
-// deixar triar "qui ets" en unir-te amb el codi — els ja reclamats (amb
-// compte vinculat) surten marcats i no es poden triar.
-export async function previewBandByCodeAction(code: string): Promise<{ bandName: string; people: PreviewPerson[] } | null> {
-  await requireArtistAction();
-  const cleaned = (code || "").trim().toUpperCase();
-  if (!cleaned) return null;
-  const band = (await db().query(
-    "select id, name, members, crew from bands where upper(join_code)=$1 and join_code_active",
-    [cleaned]
-  )).rows[0];
-  if (!band) return null;
-  const linkedRows = (await db().query("select member_name from band_members where band_id=$1", [band.id])).rows;
-  const linked = new Set(linkedRows.map((r) => normalize(r.member_name)));
-  const members: Person[] = band.members || [];
-  const crew: Person[] = band.crew || [];
-  const people: PreviewPerson[] = [
-    ...members.map((m) => ({ name: m.name, kind: "member" as const, instruments: m.instruments || [], role: m.role || "", claimed: linked.has(normalize(m.name)) })),
-    ...crew.map((m) => ({ name: m.name, kind: "crew" as const, instruments: [], role: m.role || "", claimed: linked.has(normalize(m.name)) })),
-  ];
-  return { bandName: band.name, people };
+  return out;
 }
 
 // "value" null = treu la resposta (torna a "pendent") — clicar la mateixa

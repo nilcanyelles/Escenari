@@ -247,7 +247,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
           </button>
           {bands.map((b) => (
             <button key={b.id} type="button" className={"access-chip lib-chip" + (filter === b.id ? " active" : "")} onClick={() => setFilter(b.id)}>
-              <BandLogo src={b.logo || bandPhotoDataUri({ id: b.id, name: b.name })} alt="" />{b.name} ({(view === "songs" ? items : setlistItems).filter((it) => it.bandId === b.id).length})
+              <BandLogo src={b.logo || bandPhotoDataUri(b)} alt="" />{b.name} ({(view === "songs" ? items : setlistItems).filter((it) => it.bandId === b.id).length})
             </button>
           ))}
           <button
@@ -480,7 +480,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
                   key={b.id} type="button" className="access-chip lib-chip" style={{ justifyContent: "flex-start" }}
                   disabled={creating} onClick={() => createSong(b.id)}
                 >
-                  <BandLogo src={b.logo || bandPhotoDataUri({ id: b.id, name: b.name })} alt="" />{b.name}
+                  <BandLogo src={b.logo || bandPhotoDataUri(b)} alt="" />{b.name}
                 </button>
               ))}
               <button type="button" className="access-chip" style={{ justifyContent: "flex-start" }} disabled={creating} onClick={() => createSong(null)}>
@@ -504,7 +504,7 @@ export default function SongLibraryView({ items, setlistItems, bands }: { items:
                   key={b.id} type="button" className="access-chip lib-chip" style={{ justifyContent: "flex-start" }}
                   onClick={() => createSetlist(b.id)}
                 >
-                  <BandLogo src={b.logo || bandPhotoDataUri({ id: b.id, name: b.name })} alt="" />{b.name}
+                  <BandLogo src={b.logo || bandPhotoDataUri(b)} alt="" />{b.name}
                 </button>
               ))}
               <button type="button" className="access-chip" style={{ justifyContent: "flex-start" }} onClick={() => createSetlist(null)}>

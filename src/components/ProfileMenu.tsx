@@ -25,7 +25,7 @@ export type ProfileMenuUser = {
 
 type Entry = { href: string; label: string; icon: IconName; help: string };
 
-export default function ProfileMenu({ user, agency, onSwitchGroup }: { user: ProfileMenuUser; agency: boolean; onSwitchGroup?: () => void }) {
+export default function ProfileMenu({ user, agency, newGroup, onSwitchGroup }: { user: ProfileMenuUser; agency: boolean; newGroup: string; onSwitchGroup?: () => void }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -64,7 +64,7 @@ export default function ProfileMenu({ user, agency, onSwitchGroup }: { user: Pro
       { href: paths.availability, label: "La meva disponibilitat", icon: "calendar", help: "perfil-menu-disponibilitat" },
       { href: paths.subJobs, label: "Suplències", icon: "swap", help: "perfil-menu-suplencies" },
     ],
-    [{ href: paths.joinGroup(), label: "Uneix-te a un grup o crea'n un", icon: "plus", help: "perfil-menu-grups" }],
+    newGroup ? [{ href: paths.newGroup, label: newGroup, icon: "plus", help: "perfil-menu-grups" }] : [],
     agency
       ? [
           { href: paths.agency(), label: "La meva agència", icon: "building", help: "perfil-menu-agencia" },

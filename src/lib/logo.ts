@@ -5,6 +5,8 @@ import type { CSSProperties } from "react";
 // d'agència) es respecta; a les miniatures petites es continua retallant a quadrat amb
 // object-fit: cover. De quadrat a tres vegades més ample que alt.
 export const LOGO_ASPECT = /^([1-9]\d{0,3}):([1-9]\d{0,3})$/;
+/** El logo que arriba del navegador; "" si no n'hi ha, no és cap imatge o pesa massa. */
+export const safeLogo = (dataUrl?: string): string => (dataUrl && dataUrl.startsWith("data:image/") && dataUrl.length < 400_000 ? dataUrl : "");
 export function logoRatio(aspect?: string | null): number {
   const m = LOGO_ASPECT.exec(aspect || "");
   return m ? Math.min(3, Math.max(1, +m[1] / +m[2])) : 1;
@@ -165,3 +167,7 @@ function whitenEdges(px: Uint8ClampedArray, W: number, H: number): boolean {
   }
   return true;
 }
+
+/** Com surt un grup o una agència a les pantalles dels enllaços d'invitació: un grup sense colors, amb els d'Escenari. */
+export type Place = { name: string; logo: string; colors?: [string, string] };
+export const placeOf = (g: { name: string; logo: string; color1: string; color2: string }): Place => ({ name: g.name, logo: g.logo, colors: [g.color1 || "#8b7bff", g.color2 || "#e86bd0"] });

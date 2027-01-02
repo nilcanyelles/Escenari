@@ -8,6 +8,7 @@ import type { HelpAccess } from "@/lib/help";
 import { GO_GROUP, chooseBand } from "@/lib/band-cookie";
 import { hrefIn, mainTabs, tabAt, type GroupArea, type MainTab, type MyGroup } from "@/lib/my-groups";
 import EventPreviewLayer from "@/components/EventPreviewLayer";
+import { MeName } from "@/components/MeName";
 import ProfileMenu, { type ProfileMenuUser } from "@/components/ProfileMenu";
 import { HelpButton, HelpDialog, HelpGuide } from "@/components/Help";
 import { SearchButton, SearchDialog } from "@/components/SearchDialog";
@@ -23,13 +24,14 @@ import { eventIn, isIn, paths, sameScreen } from "@/lib/paths";
 import { titleOf, windowTitle } from "@/lib/titles";
 
 // Les pantalles del compte que són de qui toca, encara que el grup obert sigui d'un que porta.
-const OF_MUSICIAN = [paths.library, paths.practice, paths.availability, paths.subJobs, paths.joinGroup(), paths.newAgency];
+const OF_MUSICIAN = [paths.library, paths.practice, paths.availability, paths.subJobs, paths.newGroup, paths.newAgency];
 
 // L'esquelet de l'app, igual per a tothom: a dalt, el logo del grup triat, el
 // d'Escenari i la cerca, l'ajuda i el compte; les pestanyes del grup, a sota de
 // tot al mòbil i sota la capçalera a l'escriptori.
-export default function AppShell({ user, groups, current, all, area: ofGroup, access: ofAccess, children }: {
+export default function AppShell({ user, newGroup, groups, current, all, area: ofGroup, access: ofAccess, children }: {
   user: ProfileMenuUser;
+  newGroup: string;   // com es diu al menú la pantalla de crear un grup; "" = no li surt
   groups: MyGroup[];  // tots els seus, a l'agència i a fora
   current: string;    // el triat; "" = tots
   all: GroupArea;     // amb quines pantalles veu «Tots els grups»
@@ -131,6 +133,7 @@ export default function AppShell({ user, groups, current, all, area: ofGroup, ac
   });
 
   return (
+    <MeName.Provider value={user.name}>
     <div className="app-shell">
       {opening && <GroupSplash name={opening.name} busy={changing} onEnd={() => setOpening(null)} />}
       <div className="main-col">
@@ -144,7 +147,7 @@ export default function AppShell({ user, groups, current, all, area: ofGroup, ac
             <div className="head-tools">
               <SearchButton />
               <HelpButton />
-              <ProfileMenu user={user} agency={all === "manager"} onSwitchGroup={groups.length > 1 ? () => window.dispatchEvent(new Event(OPEN_PICKER)) : undefined} />
+              <ProfileMenu user={user} agency={all === "manager"} newGroup={newGroup} onSwitchGroup={groups.length > 1 ? () => window.dispatchEvent(new Event(OPEN_PICKER)) : undefined} />
             </div>
           </div>
         </header>
@@ -157,10 +160,11 @@ export default function AppShell({ user, groups, current, all, area: ofGroup, ac
       </div>
 
       <Suspense><OwnLayer name={user.name} photoUrl={user.photoUrl} /></Suspense>
-      <SearchDialog access={access} />
+      <SearchDialog access={access} newGroup={!!newGroup} />
       <HelpDialog access={access} />
       <HelpGuide />
       <SoonToast />
     </div>
+    </MeName.Provider>
   );
 }

@@ -1,70 +1,25 @@
-import Link from "next/link";
-import BandLogo from "@/components/BandLogo";
 import { redirect } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
-import { db } from "@/lib/db";
+import JoinGuest from "@/components/steps/JoinGuest";
+import { JoinGroupFlow } from "@/components/steps/JoinFlow";
 import { getProfile } from "@/lib/current-user";
-import { bandPhotoDataUri } from "@/lib/tags";
-import ClaimBandView from "./ClaimBandView";
+import { deadLink, joinGroupAt, joinState } from "@/lib/join-band";
 import { paths } from "@/lib/paths";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Invitació" };
 
-function Screen({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="onboarding-screen">
-      <div className="login-glow"></div>
-      <img className="login-bg-logo" src="/logo-escenari.png" alt="" />
-      <div className="onboarding-card">{children}</div>
-    </div>
-  );
-}
-
-// Enllaç per reclamar el perfil d'un membre d'un grup (/invitacio/token): el músic
-// (o tècnic) entra, crea el perfil si cal, i queda vinculat al membre que
-// el gestor va crear al grup.
-export default async function ClaimBandPage({ params }: { params: Promise<{ token: string }> }) {
-  const { token } = await params;
-  const inv = (await db().query(
-    `select i.id, i.name, i.status, i.as_crew, i.role_label, b.id as band_id, b.name as band_name, b.logo, b.color1
-     from invitations i join bands b on b.id = i.band_id where i.token=$1`,
-    [token]
-  )).rows[0];
-  if (!inv) redirect("/"); // una invitació que ja no hi és
-  const logo = inv.logo || bandPhotoDataUri({ id: inv.band_id, name: inv.band_name });
-  const back = paths.links.groupInvite(token);
-
+// L'enllaç d'una persona d'un grup (/invitacio/token), que ja hi té el seu perfil: amb el compte obert, hi entra
+// sola (JoinFlow). Sense compte o sense perfil, primer això, i torna aquí.
+export default async function InvitationPage({ params }: { params: Promise<{ token: string }> }) {
+  const { token } = await params, back = paths.links.groupInvite(token);
   const { userId } = await auth();
-  if (!userId) {
-    return (
-      <Screen>
-        <div className="join-head">
-          <BandLogo className="join-logo" src={logo} alt="" />
-          <div>
-            <div className="pf-brand" style={{ margin: 0 }}>ESCENARI</div>
-            <h1 className="onboarding-title" style={{ marginTop: 6 }}>{inv.band_name} et convida</h1>
-          </div>
-        </div>
-        <p className="onboarding-sub">
-          {inv.name ? `Hi ha un perfil de "${inv.name}" esperant-te` : "T'han convidat"} a {inv.band_name}{inv.as_crew ? ` (equip tècnic${inv.role_label ? ": " + inv.role_label : ""})` : ""}.
-          Entra o crea un compte de músic i el reclamaràs amb un clic.
-        </p>
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          <Link className="btn-primary" style={{ textDecoration: "none", width: "auto" }} href={paths.signUp(back)}>Crea un compte</Link>
-          <Link className="btn-outline" style={{ textDecoration: "none" }} href={paths.signIn(back)}>Ja tinc compte</Link>
-        </div>
-      </Screen>
-    );
-  }
-
+  if (!userId) return <JoinGuest at={await joinGroupAt({ token })} back={back} />;
   const profile = await getProfile();
-  // Sense perfil: primer l'alta com a artista, i torna aquí.
-  if (!profile) redirect(paths.onboarding(back));
-
-  return (
-    <Screen>
-      <ClaimBandView token={token} bandName={inv.band_name} logo={logo} memberName={inv.name || ""} asCrew={!!inv.as_crew} roleLabel={inv.role_label || ""} used={inv.status !== "pendent"} />
-    </Screen>
-  );
+  if (!profile) {
+    const dead = await deadLink({ token });
+    if (!dead) redirect(paths.onboarding(back));
+    return <JoinGroupFlow link={{ token }} state={dead} me="" />;
+  }
+  return <JoinGroupFlow link={{ token }} state={await joinState({ token }, profile)} me={profile.name} />;
 }
