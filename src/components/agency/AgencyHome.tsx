@@ -6,16 +6,15 @@ import type { CSSProperties } from "react";
 import Icon, { type IconName } from "@/components/Icon";
 import GroupEvents, { type GroupOf } from "@/components/GroupEvents";
 import { GroupHero } from "@/components/GroupHome";
-import { GroupFace, type Agency } from "@/components/shell/GroupPicker";
+import { Coming, GroupFace, type Agency } from "@/components/shell/GroupPicker";
 import { goGroup } from "@/lib/band-cookie";
 import { MONTH_FULL, formatCurrency } from "@/lib/format";
-import { allComing, type MyGroup } from "@/lib/my-groups";
+import type { MyGroup } from "@/lib/my-groups";
 import type { LiveTrips } from "@/lib/now-playing";
 import { paths } from "@/lib/paths";
 import type { Band, Concert, Formation } from "@/lib/types";
 
 const hue = (h: number) => ({ "--hue": h }) as CSSProperties;
-const says = (n: number) => (n ? `${n} ${n === 1 ? "esdeveniment" : "esdeveniments"}` : "Res programat");
 const COLORS = { color1: "#8b7bff", color2: "#3b3358" }; // els de l'app: l'agència no en té de propis
 
 // L'Inici de l'agència, com el d'un grup: el que ve de tots els grups, els grups i quatre fitxes. La de «Grups» és
@@ -45,7 +44,7 @@ export default function AgencyHome({ agency, groups, canCreate, team, day, bands
             <Link href={paths.groups} className="gr-hit" aria-label="Obre Grups" data-help="agencia-grups" />
             <div className="gr-card-head"><span className="gr-ic"><Icon name="grid" size={18} /></span><h2>Grups</h2><span className="gr-grow" /><small>{groups.length}</small><Icon name="next" size={18} /></div>
             <div className="ag-row">
-              {groups.map((g) => <button key={g.id} type="button" onClick={() => goGroup(g.id, paths.home())}><GroupFace group={g} /><span>{g.name}</span><small>{says(allComing(g))}</small></button>)}
+              {groups.map((g) => <button key={g.id} type="button" onClick={() => goGroup(g.id, paths.home())}><GroupFace group={g} /><span>{g.name}</span><Coming of={g.coming || {}} /></button>)}
             </div>
           </section>
         </> : (

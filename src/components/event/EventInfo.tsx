@@ -5,12 +5,14 @@ import { flushSync } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Icon, { type IconName } from "@/components/Icon";
+import DeleteButton from "@/components/DeleteButton";
 import PlaceDot from "@/components/PlaceDot";
 import { editable, useEditAction, type EventCtx } from "@/components/event/EventScreen";
 import EventNotes, { hasNotesDraft } from "@/components/event/EventNotes";
 import { useEventSetlist } from "@/components/event/EventSetlist";
 import { clearShareLinkCodeAction, setShareLinkCodeAction } from "@/app/(app)/concerts/share-actions";
 import { eventInfo, nowAndNext, phoneLinks, untilText, type EventPlace, type PhoneLinks } from "@/lib/event-screen";
+import { bareEvent } from "@/lib/event-kind";
 import { canEditPart, type FormPart } from "@/lib/event-preview";
 import { openMail } from "@/lib/leave-question";
 import { MEALS } from "@/lib/meals";
@@ -198,12 +200,14 @@ export default function EventInfo({ ctx }: { ctx: EventCtx }) {
   const isFill = (b: ReactNode) => (b as { props?: { className?: string } }).props?.className?.startsWith("es-fill");
   const full = blocks.filter((b) => !isFill(b)), empty = blocks.filter(isFill);
   const hours = moments.length ? <Hours ctx={ctx} /> : null;
-  if (!hours && !blocks.length) return <p className="es-note">Encara no hi ha cap informació.</p>;
+  const out = ctx.remove && <DeleteButton className="es-del" onClick={ctx.remove} help="bolo-eliminar">Eliminar {bareEvent(kind)}</DeleteButton>;
+  if (!hours && !blocks.length) return <><p className="es-note">Encara no hi ha cap informació.</p>{out}</>;
   return (<>
     <div className={hours ? "es-cols info" : ""}>
       {hours}
       <div className="es-masonry">{full}{empty.length > 0 && <div className="es-stack">{empty}</div>}</div>
     </div>
+    {out}
     {adding && <adding.View ctx={ctx} what={adding.what} onClose={() => setAdding(null)} />}
     {songs.editor}
   </>);

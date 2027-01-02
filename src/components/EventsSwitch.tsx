@@ -10,14 +10,14 @@ import type { Band, Concert } from "@/lib/types";
 import { paths } from "@/lib/paths";
 
 // A dalt de la pestanya Esdeveniments: la llista o el calendari (que s'obre pel mes), les rutes i gires, i
-// la imatge del mes per compartir. Van dins de «.ev-bar».
+// la imatge del mes per compartir. Al mòbil, tot icones. Van dins de «.ev-bar».
 export default function EventsSwitch({ bands, concerts, today, place, go }: { bands: Band[]; concerts: Concert[]; today: string; place: Place; go: (next: Place) => void }) {
   const [sharing, setSharing] = useState(false), list = place.view === "llista";
   return (
     <>
       <div className="ev-switch" role="group" aria-label="Com es veuen" data-help="calendari-vista">
-        <button type="button" className={"ev-switch-item" + (list ? " on" : "")} aria-pressed={list} onClick={() => !list && go(switchTo(place, "llista"))}><Icon name="list" size={17} />Llista</button>
-        <button type="button" className={"ev-switch-item" + (list ? "" : " on")} aria-pressed={!list} onClick={() => list && go(switchTo(place, "mes"))}><Icon name="calendar" size={17} />Calendari</button>
+        <button type="button" className={"ev-switch-item" + (list ? " on" : "")} aria-pressed={list} aria-label="Llista" title="Llista" onClick={() => !list && go(switchTo(place, "llista"))}><Icon name="list" size={18} /><span>Llista</span></button>
+        <button type="button" className={"ev-switch-item" + (list ? "" : " on")} aria-pressed={!list} aria-label="Calendari" title="Calendari" onClick={() => list && go(switchTo(place, "mes"))}><Icon name="calendar" size={18} /><span>Calendari</span></button>
       </div>
       <div className="ev-tools">
         <Link href={paths.trips} className="ev-top-btn" aria-label="Rutes i gires" title="Rutes i gires" data-help="rutes-obre"><Icon name="road" size={18} /><span>Rutes i gires</span></Link>

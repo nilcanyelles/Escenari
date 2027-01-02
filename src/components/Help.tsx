@@ -8,7 +8,7 @@ import { DOUBLE_TAP } from "@/components/event/useDoubleTapEdit";
 import Icon from "@/components/Icon";
 import { HELP_SECTIONS, OPEN_PROFILE_MENU, searchTasks, taskVisible, type HelpAccess, type HelpSection, type HelpTask } from "@/lib/help";
 import { goTo } from "@/lib/use-url-param";
-import { placeIn, sameScreen, toAgency } from "@/lib/paths";
+import { GUIDE_KEY, placeIn, sameScreen, toAgency } from "@/lib/paths";
 import { goGroup } from "@/lib/band-cookie";
 
 // L'ajuda d'Escenari: el botó «?» de la capçalera (cercar una tasca i llegir-ne
@@ -17,7 +17,7 @@ import { goGroup } from "@/lib/band-cookie";
 // l'ajuda o en començar una guia: no pesa a cap altra pantalla. Res d'això
 // crida el servidor. Portat de l'ajuda d'ACTO (docs/ayuda-guiada.md, LLM Manager).
 
-const KEY = "escenari:guia";
+const KEY = GUIDE_KEY;
 const EVENT = "escenari:guia";
 // La capçalera del mòbil i la de l'escriptori porten cadascuna el seu botó «?»,
 // però hi ha una sola finestra d'ajuda (HelpDialog): els botons l'obren amb aquest avís.

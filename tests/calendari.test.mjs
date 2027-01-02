@@ -58,6 +58,27 @@ test("l'adreça diu què es mira i es torna a llegir igual; la d'abans i les mal
   assert.equal(cal.writePlace("?full=1&vista=mes&dia=2027-01-16", cal.switchTo(read("vista=mes&dia=2027-01-16"), "llista"), TODAY), "?full=1");
 });
 
+test("si l'adreça no diu cap vista, l'última que s'ha mirat, i per avui; un enllaç mana sempre", () => {
+  const then = (q, last) => cal.readPlace(new URLSearchParams(q), TODAY, last);
+  for (const v of ["llista", "mes", "setmana", "any"]) {
+    assert.equal(cal.seenView(`a=1; ${cal.VIEW_COOKIE}=${v}; b=2`), v);
+    assert.deepEqual(then("", v), { view: v, at: TODAY, day: "" });
+    assert.equal(then("full=1", v).view, v);
+    assert.equal(then("vista=setmana", v).view, "setmana"); assert.equal(then("vista=llista", v).view, "llista");
+    assert.equal(then("dia=2027-03-05", v).view, "llista"); assert.equal(then("ajuda=bolo-crear", v).view, "llista");
+  }
+  for (const c of ["", "escenari_events_view=", "escenari_events_view=undefined", "escenari_events_view=x", "no_escenari_events_view=mes"]) assert.equal(cal.seenView(c), "llista", c);
+  // El servidor ja l'envia bona: la pantalla hi surt d'entrada.
+  assert.match(screen("", [], { view: "any" }), /class="cal-month/); assert.match(screen("", [], { view: "setmana" }), /class="cal-week/);
+  assert.doesNotMatch(screen("", [], { view: "llista" }), /cal-month|cal-week/); assert.doesNotMatch(screen("?dia=2027-01-16", [], { view: "any" }), /cal-month/);
+});
+
+test("l'any: com més n'hi ha en un dia, més fort el color; els cancel·lats no hi sumen", () => {
+  const n = (k, off = 0) => [...Array(k).keys()].map((i) => ev("x" + i, "2027-01-16", i < off ? { status: "cancel·lat" } : {}));
+  assert.deepEqual([n(1), n(2), n(3), n(7), n(3, 2), n(1, 1)].map(cal.heat), [1, 2, 3, 3, 1, 1]);
+  assert.match(screen("?vista=any", n(3)), /class="has h3"/); assert.doesNotMatch(screen("?vista=any", n(1)), /"has h[23]"/);
+});
+
 test("canviar de vista no es mou d'on s'és; tocar un dia el tria i, si ja ho era, el deixa", () => {
   const march = read("vista=mes&dia=2027-03-20");
   assert.deepEqual(cal.switchTo(march, "setmana"), { view: "setmana", at: "2027-03-20", day: "2027-03-20" });
@@ -109,8 +130,12 @@ test("amb tots els grups, cada esdeveniment diu de quin és; dins d'un grup, no"
 test("dues seccions, i el període a dins; els dies, amb una rodoneta per tipus i «×» si n'hi ha més d'un", () => {
   const all = [ev("a", "2027-01-16", { exactTime: "22:00" }), ev("b", "2027-01-16", { exactTime: "18:00" }), ev("c", "2027-01-16", { kind: "assaig" }), ev("d", "2027-01-16", { status: "cancel·lat" })];
   assert.deepEqual(cal.marks(all).map((m) => [m.off, m.list.map((c) => c.id).join("")]), [[false, "ab"], [false, "c"], [true, "d"]]);
+  // Els que en són més d'un, cadascun a la seva línia; els altres, tots junts a sota.
+  const mixed = [ev("s", "2027-01-20"), ev("t", "2027-01-20", { kind: "assaig" }), ev("u", "2027-01-20", { kind: "assaig" }), ev("v", "2027-01-20", { kind: "reunio" }), ev("w", "2027-01-20", { status: "cancel·lat" })];
+  assert.deepEqual(cal.dotLines(mixed).map((m) => m.list.length), [2, 1, 1, 1]);
+  assert.equal((screen("?vista=mes", mixed).split('class="cal-dots"')[1].split("</span></span>")[0].match(/class="many"/g) || []).length, 1);
   const month = screen("?vista=mes", all), list = screen("", all);
-  const views = (h) => [...h.matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*>(?:<svg[^]*?<\/svg>)?(Llista|Calendari|Mes|Setmana|Any)</g)].map((m) => m[2] + (m[1] === "true" ? "*" : ""));
+  const views = (h) => [...h.matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*>(?:<svg[^]*?<\/svg>)?(?:<span>)?(Llista|Calendari|Mes|Setmana|Any)</g)].map((m) => m[2] + (m[1] === "true" ? "*" : ""));
   assert.deepEqual([views(month), views(list), views(screen("?vista=any", all))], [["Llista", "Calendari*", "Mes*", "Setmana", "Any"], ["Llista*", "Calendari"], ["Llista", "Calendari*", "Mes", "Setmana", "Any*"]]);
   assert.match(month.split('class="cal-dots"')[1].split("</span></button>")[0], /cal-dot[^]*×2/);
   assert.doesNotMatch(month, /Nou esdeveniment, /);

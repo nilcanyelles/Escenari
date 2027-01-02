@@ -50,7 +50,7 @@ const within = (n: number) => Math.min(3, Math.max(1, n));
 // El logo a punt per ensenyar: sobre quina placa (vegeu logoPlate) i sense el
 // marge buit que porti la imatge, que el faria sortir petit. Només canvia el que
 // es veu, no el fitxer. Fins que no s'ha mirat, res.
-function readLogo(src: string, img: HTMLImageElement, aspect: number): Logo {
+function readLogo(src: string, img: HTMLImageElement): Logo {
   const W = img.naturalWidth, H = img.naturalHeight, k = 256 / Math.max(W, H);
   const draw = (w: number, h: number, ...from: [number, number, number, number]) => {
     const c = document.createElement("canvas");
@@ -61,7 +61,7 @@ function readLogo(src: string, img: HTMLImageElement, aspect: number): Logo {
   };
   const { c, g } = draw(W * k, H * k, 0, 0, W, H), px = g.getImageData(0, 0, c.width, c.height).data;
   const plate = logoPlate(px), b = logoBounds(px, c.width, c.height), w = b.w * W, h = b.h * H;
-  if (plate === "plena") return { src, plate, ratio: aspect }; // amb fons propi, la forma triada a «Dades del grup»
+  if (plate === "plena") return { src, plate, ratio: within(W / H) }; // amb fons propi, la placa és la imatge mateixa
   const out = Math.min(1, 600 / Math.max(w, h)), cut = draw(w * out, h * out, b.x * W, b.y * H, w, h);
   const whole = b.w > 0.96 && b.h > 0.96;
   return { src: whole ? src : cut.c.toDataURL("image/png"), white: fitOf(cut.c, cut.g, true), black: fitOf(cut.c, cut.g, false), plate, ratio: within(whole ? W / H : w / h) };
@@ -73,7 +73,7 @@ export function useLogo(band: Cover): Logo | undefined {
     if (!src || known.has(key)) return;
     const img = new Image();
     const done = (l?: Logo) => { known.set(key, l || { src, plate: "clara", ratio: aspect }); redraw((x) => x + 1); };
-    img.onload = () => { try { done(readLogo(src, img, aspect)); } catch { done(); } }; // si el navegador no el deixa mirar, tal com és
+    img.onload = () => { try { done(readLogo(src, img)); } catch { done(); } }; // si el navegador no el deixa mirar, tal com és
     img.onerror = () => done();
     img.src = src;
     return () => { img.onload = img.onerror = null; };

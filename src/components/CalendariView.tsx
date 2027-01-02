@@ -9,7 +9,7 @@ import { shownHour } from "@/lib/event-hour";
 import { KIND_META, KIND_ORDER, OFF_META } from "@/lib/event-kind";
 import { openEvent } from "@/lib/event-preview";
 import { eventLines, eventPath, KIND_COUNT, kindOfEvent } from "@/lib/event-screen";
-import { byDay, CALENDAR_VIEWS, chief, dayName, isOff, marks, monthDays, openMonth, pick, shortDay, step, switchTo, titleOfPlace, weekDays, wholeDay, type Place } from "@/lib/events-calendar";
+import { byDay, CALENDAR_VIEWS, chief, dayName, dotLines, heat, isOff, monthDays, openMonth, pick, shortDay, step, switchTo, titleOfPlace, weekDays, wholeDay, type Place } from "@/lib/events-calendar";
 import { capitalize, formatConcertTime, MONTH_FULL, pad2, WEEKDAY_SHORT } from "@/lib/format";
 import { bandPhotoDataUri } from "@/lib/tags";
 import type { Band, Concert } from "@/lib/types";
@@ -104,7 +104,7 @@ export default function CalendariView({ place, go, concerts, groups, today, load
             <button key={key} type="button" className={"cal-month" + (today.startsWith(key) ? " now" : "")} aria-label={`${capitalize(name)}: ${many(gigs, KIND_COUNT.bolo)}`} onClick={() => go(openMonth(key, today))}>
               <span className="cal-month-head">{capitalize(name)}{gigs > 0 && <b>{gigs}</b>}</span>
               <span className="cal-mini" aria-hidden="true">
-                {own.map((d, i) => { const top = chief(on(d)); return <i key={d} className={(top ? "has" : "") + (d === today ? " now" : "")} style={{ ...ink(top && lookOf(top)), ...(i ? {} : { gridColumnStart: blank + 1 }) }}>{i + 1}</i>; })}
+                {own.map((d, i) => { const top = chief(on(d)); return <i key={d} className={(top ? "has h" + heat(on(d)) : "") + (d === today ? " now" : "")} style={{ ...ink(top && lookOf(top)), ...(i ? {} : { gridColumnStart: blank + 1 }) }}>{i + 1}</i>; })}
               </span>
             </button>
           ))}
@@ -142,10 +142,7 @@ export default function CalendariView({ place, go, concerts, groups, today, load
           {cells.map((d) => { const evs = on(d), top = chief(evs); return (
             <div key={d} className={cls(d, (top ? " has" : "") + (d.startsWith(month) ? "" : " out"))} style={ink(top && lookOf(top))}>
               {dayBtn(d, <b>{+d.slice(8)}</b>)}
-              {evs.length > 0 && <span className="cal-dots" aria-hidden="true">{marks(evs).map(({ list: [c, more, ...rest] }) => <span key={c.id} style={ink(lookOf(c))}><i className="cal-dot" />{more && "×" + (rest.length + 2)}</span>)}</span>}
-              {marks(evs).map(({ off, list: [c, more, ...rest] }) => more
-                ? <span key={c.id} className="cal-chip many" style={ink(lookOf(c))} aria-hidden="true"><i className="cal-dot" /><b>×{rest.length + 2} {off ? "cancel·lats" : KIND_COUNT[kindOfEvent(c)][1]}</b></span>
-                : <Link key={c.id} {...open(c)} className={"cal-chip" + (off ? " off" : "")}><i className="cal-dot" /><span><b>{eventLines(c).town}</b>{whose(c)}{off && <span className="sr-only">Cancel·lat</span>}</span></Link>)}
+              {evs.length > 0 && <span className="cal-dots" aria-hidden="true">{dotLines(evs).map(({ list: [c, more, ...rest] }) => <span key={c.id} className={more && "many"} style={ink(lookOf(c))}><i className="cal-dot" />{more && "×" + (rest.length + 2)}</span>)}</span>}
             </div>
           ); })}
         </div>

@@ -57,6 +57,8 @@ export function slug(name: string, max = 60): string {
   return all.length <= max ? all : all.slice(0, max + 1).replace(/-[^-]*$/, "").slice(0, max); // per una paraula sencera
 }
 /** Una cosa amb el seu nom i, al final, el codi que la identifica. */
+/** La guia de l'ajuda que hi ha en marxa (components/Help.tsx), a sessionStorage. */
+export const GUIDE_KEY = "escenari:guia";
 const named = (root: string, id: string, name: string) => `${root}/${[slug(name, 120), encodeURIComponent(codeOf(id))].filter(Boolean).join("-")}`;
 
 export const paths = {

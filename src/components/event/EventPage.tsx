@@ -2,8 +2,7 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import Icon from "@/components/Icon";
 import RouteModalShell from "@/components/RouteModalShell";
-import EventScreen from "@/components/event/EventScreen";
-import { ForgetEvents, KeepEvent } from "@/components/event/SavedEvents";
+import OpenedEvent from "@/components/event/OpenedEvent";
 import OpenGroup from "@/components/shell/OpenGroup";
 import { getOwnEvent } from "@/lib/event-data";
 import { findId } from "@/lib/find-id";
@@ -17,7 +16,7 @@ import { TAB_HEADER } from "@/lib/tab-header";
 export default async function EventPage({ code, modal = false }: { code: string; modal?: boolean }) {
   const id = await findId("concerts", code), data = await getOwnEvent(id), asked = (await headers()).get(TAB_HEADER) || "";
   const mine = !modal && data ? await ownGroup(data.concert.bandId) : ""; // un suplent pot no ser-ne
-  const screen = data ? <><EventScreen data={data} modal={modal} asked={asked} /><KeepEvent data={data} /></> : <><Missing /><ForgetEvents id={id} /></>;
+  const screen = <OpenedEvent id={id} data={data} modal={modal} asked={asked} missing={<Missing />} />;
   return modal ? <RouteModalShell at={paths.event(code)}>{screen}</RouteModalShell>
     : <>{mine && <OpenGroup id={mine} keepAll={await seenFromAll(mine)} />}<div className="route-modal-overlay"><div className="route-modal-panel">{screen}</div></div></>;
 }
