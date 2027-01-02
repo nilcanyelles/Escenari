@@ -12,6 +12,7 @@ const { monthBilling } = await load("lib/month-billing.ts");
 const { createAgencyAction } = await load("app/(artist)/actions.ts");
 const { default: MaterialPage } = await load("app/(app)/material/[bandId]/page.tsx");
 const { GroupPlace } = await load("app/(app)/(grup)/place.tsx");
+const { generateMetadata: settingsTitle } = await load("app/(app)/(grup)/configuracio/[[...part]]/page.tsx");
 const { default: PlanPage } = await load("app/(app)/configuracio/pla/page.tsx");
 const { default: GroupsPage } = await load("app/(app)/grups/page.tsx");
 const { getArtistBands } = await load("lib/artist-data.ts");
@@ -285,6 +286,15 @@ test("«Tots els grups» és una sola pantalla: la que toca a cadascú", async (
   actAs("gemma");
   const q = await open();
   assert.deepEqual([q.version, q.selectedBandId, ids(q.bands)], ["ManagerEvents", "", []]);
+});
+
+test("la finestra diu de qui és la configuració: de l'agència o del grup", async () => {
+  await mine("gemma");
+  const title = async (cookie, part) => { globalThis.__testCookie = cookie; try { return (await settingsTitle({ params: Promise.resolve({ part }) })).title; } finally { globalThis.__testCookie = undefined; } };
+  assert.equal(await title(""), "Configuració de l'agència");
+  assert.equal(await title("", ["dades"]), "Nom i logo");
+  assert.equal(await title("toca"), "Configuració del grup");
+  assert.equal(await title("toca", ["dades"]), "Dades del grup");
 });
 
 test("a cada grup, els permisos que hi té: crear, i els bolos només si n'és admin", async () => {

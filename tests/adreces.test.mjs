@@ -189,7 +189,7 @@ test("cap adreça d'abans no es trenca: totes porten a la d'ara, amb el que duie
 test("cada pantalla del menú i del compte diu on ets al títol de la finestra", () => {
   const pages = files.filter((f) => /^app\/\(app\)\/(?!@modal).*page\.tsx$/.test(f) && !/material|\[id\]/.test(f));
   assert.ok(pages.length > 15);
-  for (const f of pages) assert.match(readFileSync("src/" + f, "utf8"), /export const metadata = \{ title: titleOf\(|generateMetadata[^\n]*titleOf\(/, f);
+  for (const f of pages) assert.match(readFileSync("src/" + f, "utf8"), /export const metadata = \{ title: titleOf\(|generateMetadata[\s\S]{0,260}titleOf\(/, f);
   for (const [name, a] of all(paths)) {
     const path = inside(a.split("?")[0]);
     if (pages.some((f) => pattern("/" + f.split("/").slice(1, -1).filter((p) => !/^\(.*\)$/.test(p)).join("/")).test(path))) assert.ok(titleOf(path), name);
