@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { actAs, freshDb, load } from "./support/app.mjs";
 
 const { eventArea, getMyGroups, ownGroup, scopeHere } = await load("lib/my-groups-data.ts");
-const { currentGroup, entryGroup, hrefIn, mainTabs, partIn, tabAt } = await load("lib/my-groups.ts");
+const { allComing, byActivity, currentGroup, entryGroup, hrefIn, mainTabs, partIn, tabAt } = await load("lib/my-groups.ts");
 const { getProfile } = await load("lib/current-user.ts");
 const { getBands } = await load("lib/data.ts");
 const { monthBilling } = await load("lib/month-billing.ts");
@@ -42,8 +42,16 @@ const went = async (run) => { try { await run(); return ""; } catch (e) { return
 test("els grups de l'agència i els de fora, junts, i es distingeix on es toca", async () => {
   const groups = await mine("gemma");
   assert.deepEqual(groups.map((g) => [g.id, g.area, g.mine]), [["toca", "manager", true], ["agencia", "manager", false], ["fora", "artist", true], ["tecnica", "manager", true]]);
-  assert.equal(groups.find((g) => g.id === "toca").role, "Baix");
-  assert.equal(groups.find((g) => g.id === "tecnica").role, "Tècnica de so");
+  assert.deepEqual(["toca", "tecnica", "agencia"].map((id) => groups.find((g) => g.id === id).does), [[{ name: "Baix", crew: false }], [{ name: "Tècnica de so", crew: true }], []]);
+});
+
+test("els grups van pel que tenen per fer: primer els que en tenen més; els cancel·lats i els passats no compten", async () => {
+  const add = (id, band, date, status = "confirmat") => db.query("insert into concerts (id, workspace_id, band_id, band_name, date, status) values ($1, 'ws', $2, 'X', $3, $4)", [id, band, date, status]);
+  await add("n1", "tecnica", "2099-01-01"); await add("n2", "tecnica", "2099-01-02"); await add("n3", "agencia", "2099-01-01");
+  await add("n4", "toca", "2099-01-01", "cancel·lat"); await add("n5", "toca", "2020-01-01");
+  const groups = await mine("gemma");
+  assert.deepEqual(groups.map((g) => [g.id, allComing(g)]), [["tecnica", 2], ["agencia", 1], ["toca", 0], ["fora", 0]]);
+  assert.deepEqual(byActivity([]), []);
 });
 
 test("ningú no veu cap grup que abans no veiés", async () => {
@@ -59,8 +67,8 @@ test("ningú no veu cap grup que abans no veiés", async () => {
 test("ser-hi com a mànager automàtic no és formar-ne part; vinculat, sí", () => {
   const band = { members: [], crew: [{ name: "Gemma Prova", role: "Booking" }] };
   assert.equal(partIn(band, "gemma prova", "", ["Booking"]), null);
-  assert.deepEqual(partIn(band, "Gemma Prova"), { role: "Booking" });
-  assert.deepEqual(partIn(band, "Gemma Prova", "Gemma Prova", ["Booking"]), { role: "Booking" });
+  assert.deepEqual(partIn(band, "Gemma Prova"), [{ name: "Booking", crew: true }]);
+  assert.deepEqual(partIn(band, "Gemma Prova", "Gemma Prova", ["Booking"]), [{ name: "Booking", crew: true }]);
 });
 
 test("les pestanyes són les dels permisos de cada grup", async () => {
@@ -68,8 +76,7 @@ test("les pestanyes són les dels permisos de cada grup", async () => {
   assert.equal(keys("toca"), "inici esdeveniments cancons equip recursos estadistiques");
   assert.equal(keys("fora"), "inici esdeveniments equip recursos estadistiques");
   assert.equal(mainTabs(null).map((t) => t.key).join(" "), "esdeveniments estadistiques");
-  assert.equal(mainTabs("agencia").map((t) => t.key).join(" "), "inici esdeveniments cancons grups equip recursos estadistiques");
-  assert.ok(!mainTabs(groups[0]).some((t) => t.key === "grups"));
+  assert.equal(mainTabs("agencia").map((t) => t.key).join(" "), "inici esdeveniments cancons equip recursos estadistiques");
   assert.deepEqual(mainTabs(groups[0]).map((t) => t.href), ["/inici", "/esdeveniments", "/cancons", "/equip", "/documents", "/estadistiques"]);
 });
 
@@ -79,14 +86,14 @@ test("en canviar de grup es queda a la mateixa pestanya, o va a l'Inici si no hi
   assert.equal(hrefIn(by("fora"), "cancons"), "/inici");
   assert.equal(hrefIn(by("fora"), "esdeveniments"), "/esdeveniments");
   assert.equal(hrefIn(null, "equip"), "/esdeveniments");
-  assert.deepEqual([hrefIn("agencia", "equip"), hrefIn("agencia", null), hrefIn(by("toca"), "grups")], ["/equip", "/inici", "/inici"]);
+  assert.deepEqual([hrefIn("agencia", "equip"), hrefIn("agencia", null)], ["/equip", "/inici"]);
   assert.equal(hrefIn(by("toca"), null), "/inici");
 });
 
 test("quina pestanya hi ha oberta", () => {
   const at = { "/inici": "inici", "/esdeveniments": "esdeveniments", "/rutes": "esdeveniments", "/esdeveniments/x": "esdeveniments", "/xarxes": "inici", "/cancons": "cancons", "/equip": "equip", "/equip/suplents": "equip", "/estadistiques": "estadistiques",
     "/documents": "recursos", "/documents/riders": "recursos", "/documents/vehicles": "recursos", "/documents/contactes": "recursos", "/documents/fotos-11aa22": "recursos", "/documents/contactes/tots": "recursos",
-    "/configuracio": "inici", "/configuracio/permisos": "inici", "/configuracio/pla": "inici", "/grups": "grups", "/perfil": null, "/biblioteca": null };
+    "/configuracio": "inici", "/configuracio/permisos": "inici", "/configuracio/pla": "inici", "/grups": "inici", "/perfil": null, "/biblioteca": null };
   for (const [path, tab] of Object.entries(at)) assert.equal(tabAt(path), tab, path);
 });
 

@@ -7,7 +7,7 @@ import { GroupFace } from "@/components/shell/GroupPicker";
 import { withParams } from "@/lib/paths";
 
 export type OneGroup = { id: string; name: string; logo?: string; color1?: string };
-export const Face = ({ g }: { g: OneGroup }) => <GroupFace group={{ id: g.id, name: g.name, logo: g.logo || "", color1: g.color1 || "", area: "manager", mine: false, role: "", sections: [] }} />;
+export const Face = ({ g }: { g: OneGroup }) => <GroupFace group={{ id: g.id, name: g.name, logo: g.logo || "", color1: g.color1 || "", area: "manager", mine: false, does: [], sections: [] }} />;
 
 /** El filtre per grup viu a l'adreça (?filtre=). «pick» el posa de seguida, sense esperar-la. */
 export function useGroupFilter(groups: { id: string }[]): [string, (id: string) => void] {

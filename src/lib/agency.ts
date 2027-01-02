@@ -31,6 +31,7 @@ export type AgencyInvitation = {
   email: string;
   name: string;
   roleLabel: string;
+  agencyOwner: boolean; // hi entrarà com a admin
   canCreateGroups: boolean;
   viewAllGroups: boolean;
   assignedBandIds: string[];
@@ -39,7 +40,10 @@ export type AgencyInvitation = {
   url: string;
 };
 
-export type AgencyInvitePerms = { canCreateGroups?: boolean; viewAllGroups?: boolean; assignedBandIds?: string[] };
+/** Una invitació d'admin porta això en lloc dels grups (un admin els porta tots, i la taula no té cap columna per
+ * dir-ho). Només l'hi posa createAgencyInvitations: si arriba com si fos un grup, es treu. */
+export const AS_ADMIN = "*admin";
+export type AgencyInvitePerms = { agencyOwner?: boolean; canCreateGroups?: boolean; viewAllGroups?: boolean; assignedBandIds?: string[] };
 export type AgencyInviteInput = { name: string; role: string; email: string } & AgencyInvitePerms;
 
 export function agencyInviteUrl(id: string): string {
@@ -78,22 +82,26 @@ export async function getAgencyMembers(workspaceId: string): Promise<AgencyMembe
   }));
 }
 
-export async function getAgencyInvitations(workspaceId: string): Promise<AgencyInvitation[]> {
+/** «admin»: si qui mira en mana. Si no, d'una invitació d'admin en sap que hi és, però no l'enllaç (ni l'id, que és el
+ * mateix): obrint-lo amb un altre compte, n'hi faria. */
+export async function getAgencyInvitations(workspaceId: string, admin: boolean): Promise<AgencyInvitation[]> {
   const { rows } = await db().query(
     "select * from agency_invitations where workspace_id=$1 and status='pendent' order by created_at desc",
     [workspaceId]
   );
-  return rows.map((r) => ({
-    id: r.id,
+  const asAdmin = (r: { assigned_band_ids?: string[] }) => (r.assigned_band_ids || []).includes(AS_ADMIN);
+  return rows.map((r, n) => ({
+    id: admin || !asAdmin(r) ? r.id : `admin-${n}`,
     email: r.email || "",
     name: r.name || "",
     roleLabel: r.role_label || "",
+    agencyOwner: asAdmin(r),
     canCreateGroups: r.can_create_groups !== false,
     viewAllGroups: r.view_all_groups !== false,
-    assignedBandIds: r.assigned_band_ids || [],
+    assignedBandIds: (r.assigned_band_ids || []).filter((id: string) => id !== AS_ADMIN),
     status: r.status,
     createdAt: iso(r.created_at),
-    url: agencyInviteUrl(r.id),
+    url: admin || !asAdmin(r) ? agencyInviteUrl(r.id) : "",
   }));
 }
 
@@ -136,7 +144,7 @@ export async function createAgencyInvitations(workspaceId: string, invitedBy: st
     for (const x of all) await client.query(
       `insert into agency_invitations (id, workspace_id, email, name, role_label, can_create_groups, view_all_groups, assigned_band_ids, invited_by)
        values ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-      [x.id, workspaceId, x.email, x.name, x.role, x.canCreateGroups !== false, x.viewAllGroups !== false, JSON.stringify(x.assignedBandIds || []), invitedBy]
+      [x.id, workspaceId, x.email, x.name, x.role, x.agencyOwner || x.canCreateGroups !== false, x.agencyOwner || x.viewAllGroups !== false, JSON.stringify(x.agencyOwner ? [AS_ADMIN] : (x.assignedBandIds || []).filter((b) => b !== AS_ADMIN)), invitedBy]
     );
     await client.query("commit");
   } catch (err) {
@@ -166,8 +174,8 @@ export async function createAgencyInvitations(workspaceId: string, invitedBy: st
   return out;
 }
 
-/** L'equip que es convida en crear l'agència, o després des d'Equip: mai com a admin. «perms»: quins grups porten i si
- * en poden crear; sense dir-ho, tots i sí. */
+/** L'equip que es convida en crear l'agència, o després des d'Equip. «perms»: si hi entren com a admin i, si no, quins
+ * grups porten i si en poden crear; sense dir-ho, no, tots i sí. */
 export type TeamPerson = { name: string; role: string };
 export type TeamLink = TeamPerson & { url: string };
 export async function inviteTeam(workspaceId: string, invitedBy: string, team: TeamPerson[] | undefined, perms: AgencyInvitePerms = {}): Promise<TeamLink[]> {

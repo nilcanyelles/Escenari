@@ -4,6 +4,8 @@ import { db } from "@/lib/db";
 import { appChanged } from "@/lib/fresh";
 import { requireManagerAction } from "@/lib/current-user";
 import { requireFeature, groupCap } from "@/lib/billing";
+import { splitInstruments } from "@/lib/tags";
+import { normalize } from "@/lib/text";
 import { createBandWithPeople, type CreateGroupInput, type CreateGroupResult } from "@/lib/group-create";
 import { syncBandPeopleToContacts } from "@/app/(app)/contactes/actions";
 import { spaceProblem, uploadFileBlob } from "@/lib/blob-storage";
@@ -106,17 +108,21 @@ export type { CreateGroupPerson, CreateGroupInput, CreateGroupResult } from "@/l
 // Crea el grup amb els músics i l'equip tècnic ja a dins i una invitació
 // amb enllaç per a cada persona: en entrar-hi reclamen el seu perfil (amb
 // correu també se'ls envia, si el correu està configurat). Amb `self`, el
-// gestor també hi entra com a músic.
-export async function createGroupAction(input: CreateGroupInput, self?: { instruments: string[] } | null): Promise<CreateGroupResult> {
+// gestor també hi entra, amb els instruments i les funcions que hi té; si només
+// hi fa el que ja fa a l'agència, hi surt a la crew sense formar-ne part (com
+// als altres grups que porta: ensureManagerCrew).
+export async function createGroupAction(input: CreateGroupInput, self?: { instruments: string[]; roles?: string[] } | null): Promise<CreateGroupResult> {
   const p = await requireManagerAction();
   if (!p.canCreateGroups) throw new Error("No tens permís per crear grups");
   const cap = await groupCap(p.workspaceId);
   if (cap.reached) throw new Error(`El teu pla permet ${cap.cap} ${cap.cap === 1 ? "grup" : "grups"}. Passa a un pla d'Agència per crear-ne més.`);
+  const instruments = (self?.instruments || []).filter(Boolean), roles = (self?.roles || []).filter(Boolean);
+  const jobs = splitInstruments(p.agencyRole || "Mànager"), linked = instruments.length > 0 || roles.some((r) => !jobs.some((j) => normalize(j) === normalize(r)));
   const res = await createBandWithPeople({
     workspaceId: p.workspaceId,
     creatorName: p.name,
     input,
-    self: self ? { clerkUserId: p.clerkUserId, name: p.name, email: p.email, phone: p.phone, instruments: (self.instruments || []).filter(Boolean) } : null,
+    self: linked || roles.length ? { clerkUserId: p.clerkUserId, name: p.name, email: p.email, phone: p.phone, instruments, roles, linked } : null,
   });
   // Qui només veu els grups assignats ha de veure el que acaba de crear.
   if (!p.viewAllGroups) {

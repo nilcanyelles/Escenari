@@ -54,7 +54,7 @@ export async function enterGroupAction(link: JoinLink, pick?: JoinPick, roles: s
 // compte en gestor de la seva pròpia agència, cosa que el desconnectava de
 // qualsevol altre grup on ja fos membre. Es pot fer servir més d'un cop:
 // cada crida crea un grup (workspace) nou i independent.
-export async function createGroupAsMusicianAction(input: CreateGroupInput, myInstruments: string[]): Promise<CreateGroupResult> {
+export async function createGroupAsMusicianAction(input: CreateGroupInput, myInstruments: string[], myRoles: string[] = []): Promise<CreateGroupResult> {
   const profile = await requireArtistAction();
   if (profile.role !== "artist") throw new Error("Només els músics poden crear el seu grup des d'aquí.");
   const name = (input.name || "").trim();
@@ -64,7 +64,7 @@ export async function createGroupAsMusicianAction(input: CreateGroupInput, myIns
     workspaceId: wsId,
     creatorName: profile.name,
     input,
-    self: { clerkUserId: profile.clerkUserId, name: profile.name, email: profile.email, phone: profile.phone, instruments: (myInstruments || []).filter(Boolean) },
+    self: { clerkUserId: profile.clerkUserId, name: profile.name, email: profile.email, phone: profile.phone, instruments: (myInstruments || []).filter(Boolean), roles: (myRoles || []).filter(Boolean) },
     // Workspace només per allotjar aquest grup (bands.workspace_id és
     // obligatori) — no hi ha cap gestor que en depengui, hi mana qui l'ha
     // creat gràcies al permís d'Admin.
@@ -120,7 +120,7 @@ export async function inviteAgencyTeamAction(team: TeamPerson[], perms?: AgencyI
   const p = await requireManagerAction();
   if (!p.agencyOwner) throw new Error("Només qui mana a l'agència hi pot convidar gent.");
   await requireFeature(p.workspaceId, "agency");
-  const out = await inviteTeam(p.workspaceId, p.name, team, perms && { canCreateGroups: !!perms.canCreateGroups, viewAllGroups: !!perms.viewAllGroups, assignedBandIds: perms.viewAllGroups ? [] : (perms.assignedBandIds || []).map(String) });
+  const out = await inviteTeam(p.workspaceId, p.name, team, perms && { agencyOwner: perms.agencyOwner === true, canCreateGroups: !!perms.canCreateGroups, viewAllGroups: !!perms.viewAllGroups, assignedBandIds: perms.viewAllGroups ? [] : (perms.assignedBandIds || []).map(String) });
   appChanged();
   return out;
 }

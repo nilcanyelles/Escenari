@@ -2,21 +2,22 @@
 
 import type { ReactNode } from "react";
 import type { TeamLink, TeamPerson } from "@/lib/agency";
+import { splitInstruments } from "@/lib/tags";
 import { of } from "@/lib/text";
-import { JobChips } from "./Choices";
+import { Does } from "./Choices";
 import { JobFace } from "./Face";
 import PeopleStep, { PersonRow } from "./PeopleStep";
 import ShareLink from "./ShareLink";
 
 export const NOBODY: TeamPerson = { name: "", role: "" };
 
-/** Qui més treballa a l'agència: el nom i el càrrec de cadascú. */
+/** Qui més treballa a l'agència: el nom i, a sota, les funcions de cadascú (les mateixes de la crew dels grups). */
 export default function TeamStep({ me, mine, people, draft, onPeople, onDraft }: {
   me?: ReactNode; mine: string; people: TeamPerson[]; draft: TeamPerson; onPeople: (next: TeamPerson[]) => void; onDraft: (next: TeamPerson) => void;
 }) {
   return (
     <PeopleStep placeholder="Nom de la persona" people={people} draft={draft} blank={NOBODY} mine={mine} me={me} onPeople={onPeople} onDraft={onDraft} help="agencia-convida-nom"
-      face={(p) => <JobFace job={p.role} />} says={(p) => p.role} choose={(p, set) => <JobChips key={people.length} value={p.role} onChange={(role) => set({ ...p, role })} />} />
+      face={(p) => <JobFace job={p.role} />} says={(p) => p.role} choose={(p, set) => <Does title={p.name.trim() || undefined} roles={splitInstruments(p.role)} onRoles={(roles) => set({ ...p, role: roles.join(", ") })} />} />
   );
 }
 

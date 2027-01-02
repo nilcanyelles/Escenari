@@ -3,7 +3,7 @@ import { normalize } from "./text";
 
 // Els contactes desats que encaixen amb el que hi ha escrit a qualsevol camp del
 // contacte d'un esdeveniment (nom, telèfon, correu, empresa o càrrec), i què en queda
-// en triar-ne un. Tot aquí, sense pantalla: vegeu ContactField.tsx i tests/contactes.test.mjs.
+// en triar-ne un. Tot aquí, sense pantalla: vegeu ContactField.tsx, ContactInput.tsx i tests/contactes.test.mjs.
 
 export type ContactKey = "name" | "role" | "company" | "phone" | "email";
 export type ContactFields = Partial<Record<ContactKey, string>>;
@@ -73,6 +73,11 @@ export function findContacts(contacts: SavedContact[], fields: ContactFields, ty
       return { contact, name: bits("name", contact.name, written("name")), meta: shown.map((k) => bits(k, contact[k], written(k))) };
     });
 }
+
+/** Un contacte que ja ve triat d'una cerca del servidor, per ensenyar-lo com els altres. */
+export const asFound = (contact: SavedContact, written: string): Found => ({
+  contact, name: bits("name", contact.name, written), meta: [contact.role, contact.company, contact.phone].filter(Boolean).map((t) => [{ t, hit: false }]),
+});
 
 // El text partit en trossos, amb els que coincideixen marcats. Compara lletra a lletra, sense
 // accents ni majúscules (o xifra a xifra), i conserva el text tal com està desat.

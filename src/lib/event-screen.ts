@@ -92,6 +92,12 @@ export function eventHead(c: Parameters<typeof eventTitle>[0]): { town: string; 
   return { town, title: normalize(own) === normalize(town) ? "" : own };
 }
 
+// Al Calendari, igual però sense el lloc: si no té títol, a sota diu què és.
+export function eventLines(c: Parameters<typeof eventTitle>[0]): { town: string; title: string } {
+  const own = (c.festaEntitat || "").trim(), kind = kindLabel(kindOfEvent(c)), town = townOf(c.city) || eventTitle(c).title;
+  return { town, title: [own, kind].find((x) => x && normalize(x) !== normalize(town)) || "" };
+}
+
 // El mateix nom en una sola línia: «Vic · Festa Major».
 export const eventName = (c: Parameters<typeof eventTitle>[0]) => { const { town, title } = eventHead(c); return [town, title].filter(Boolean).join(" · "); };
 

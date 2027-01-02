@@ -9,7 +9,8 @@ import Icon from "@/components/Icon";
 import PlanLock from "@/components/PlanLock";
 import SaveButton from "@/components/SaveButton";
 import Sheet from "@/components/Sheet";
-import { JobChips } from "@/components/steps/Choices";
+import { InfoButton, type InfoRow } from "@/components/ShareBits";
+import { Does } from "@/components/steps/Choices";
 import { JobFace } from "@/components/steps/Face";
 import { twiceIn, withDraft } from "@/components/steps/PeopleStep";
 import StepScreen, { StepAsk, StepError, StepGo } from "@/components/steps/StepScreen";
@@ -19,7 +20,7 @@ import type { AgencyInvitation, AgencyMember, TeamLink, TeamPerson } from "@/lib
 import { useGoBack } from "@/lib/leave-question";
 import { paths, withParams } from "@/lib/paths";
 import type { BillingInfo } from "@/lib/plans";
-import { personPhotoDataUri } from "@/lib/tags";
+import { personPhotoDataUri, splitInstruments } from "@/lib/tags";
 import { Face, GroupsFor, type OneGroup } from "./GroupChips";
 
 type Member = AgencyMember & { others?: boolean }; // «others»: també porta grups que qui mira no veu
@@ -35,6 +36,16 @@ function Groups({ all, ids, others, groups }: { all: boolean; ids: string[]; oth
 }
 const Switch = ({ on, label, help, disabled, onChange }: { on: boolean; label: string; help?: string; disabled?: boolean; onChange: (v: boolean) => void }) => (
   <button type="button" role="switch" aria-checked={on} className="ag-switch" data-help={help} disabled={disabled} onClick={() => onChange(!on)}><span>{label}</span><i /></button>
+);
+/** «Admin de l'agència», amb la «i» que diu què pot fer. */
+const ADMIN_CAN: InfoRow[] = [
+  { icon: "grid", title: "Tots els grups", text: "Els veu tots, en crea i en pot eliminar." },
+  { icon: "users", title: "L'equip", text: "Convida gent, la treu i decideix què pot fer cadascú." },
+  { icon: "receipt", title: "L'agència", text: "En canvia el nom, el logo i el pla." },
+];
+const LINK_IS: InfoRow = { icon: "link", title: "L'enllaç és personal", text: "Qui l'obri primer hi entra com a admin: passa'l només a qui toca." };
+const AdminSwitch = ({ many = false, invites = false, ...look }: { many?: boolean; invites?: boolean; on: boolean; help?: string; disabled?: boolean; onChange: (v: boolean) => void }) => (
+  <div className="ag-switch-info"><Switch label={many ? "Admins de l'agència" : "Admin de l'agència"} {...look} /><InfoButton title="Què pot fer un admin" rows={invites ? [...ADMIN_CAN, LINK_IS] : ADMIN_CAN} /></div>
 );
 
 const Part = ({ title, help, children }: { title: string; help?: string; children: ReactNode }) => <section data-help={help}><h4>{title}</h4>{children}</section>;
@@ -61,7 +72,7 @@ export default function AgencyTeam({ agency, me, owner, groups, members, invitat
         {invitations.map((i) => (
           <button key={i.id} type="button" className="off" aria-haspopup="dialog" onClick={() => setWaiting(i.id)}>
             <span className="ag-face"><JobFace job={i.roleLabel} /></span>
-            <span className="ag-who"><b>{i.name || i.email}</b><span>{i.roleLabel && <small>{i.roleLabel}</small>}<em className="wait">Convidat</em></span></span>
+            <span className="ag-who"><b>{i.name || i.email}</b><span>{i.roleLabel && <small>{i.roleLabel}</small>}{i.agencyOwner && <em>Admin</em>}<em className="wait">Convidat</em></span></span>
             <Groups all={i.viewAllGroups} ids={i.assignedBandIds} others={i.others} groups={groups} />
           </button>
         ))}
@@ -99,17 +110,17 @@ function MemberSheet({ m, me, edits, groups, onClose }: { m: Member; me: boolean
     <Sheet alone tall={edits} title={m.name + (me ? " (tu)" : "")} sub={edits ? m.email : m.agencyRole} onClose={() => leave()} action={edits && <SaveButton dirty={dirty} saving={busy} failed={!!error} help="agencia-membre-desa" onSave={() => void save()} />}>
       <div className="me stp-part ag-can">
         {edits ? <>
-          <Part title="Què hi fa"><JobChips value={now.agencyRole} onChange={(agencyRole) => put({ agencyRole })} /></Part>
+          <Part title="Què hi fa"><Does title={m.name} roles={splitInstruments(now.agencyRole)} onRoles={(roles) => put({ agencyRole: roles.join(", ") })} /></Part>
           {!now.agencyOwner && <Part title="Quins grups porta" help="agencia-membre-grups">{groups.length ? <GroupsFor groups={groups} all={now.viewAllGroups} ids={now.assignedBandIds} onChange={(viewAllGroups, assignedBandIds) => put({ viewAllGroups, assignedBandIds })} /> : <p>Encara no hi ha grups.</p>}</Part>}
           <div className="ag-switches">
             {!now.agencyOwner && <Switch on={now.canCreateGroups} label="Pot crear grups" help="agencia-membre-crear-grups" onChange={(canCreateGroups) => put({ canCreateGroups })} />}
-            <Switch on={now.agencyOwner} label="Admin de l'agència" help="agencia-membre-admin" disabled={me} onChange={(agencyOwner) => put({ agencyOwner })} />
+            <AdminSwitch on={now.agencyOwner} help="agencia-membre-admin" disabled={me} onChange={(agencyOwner) => put({ agencyOwner })} />
           </div>
           {error && <StepError>{error}</StepError>}
           {!me && !kept.agencyOwner && <button type="button" className="ag-out" onClick={() => setOut(true)}><Icon name="exit" size={17} />Treu de l&apos;agència</button>}
         </> : <>
           <Part title="Quins grups porta"><div className="ag-has"><Groups all={m.agencyOwner || m.viewAllGroups} ids={m.assignedBandIds} others={m.others} groups={groups} /></div></Part>
-          <ul className="ag-does"><li>{m.agencyOwner ? "Admin de l'agència" : m.canCreateGroups ? "Pot crear grups" : "No pot crear grups"}</li></ul>
+          <p className="ag-may">{m.agencyOwner ? "Admin de l'agència" : m.canCreateGroups ? "Pot crear grups" : "No pot crear grups"}</p>
         </>}
       </div>
       {out && <ConfirmDialog title={`Treure ${m.name}?`} message="Deixarà de veure els grups de l'agència." confirmLabel="Treu" busy={busy} onCancel={() => setOut(false)} onConfirm={() => void remove()} />}
@@ -137,9 +148,10 @@ function PendingSheet({ i, agency, edits, groups, onClose }: { i: Pending; agenc
   );
 }
 
-// Convidar algú: el mateix que en crear l'agència i, a sota, quins grups portarà.
+// Convidar algú: el mateix que en crear l'agència i, a sota, si en serà admin i, si no, quins grups portarà. Un que no ho
+// és no pot crear grups, si no se li dona després des de la seva fitxa.
 function Invite({ agency, groups, here }: { agency: string; groups: OneGroup[]; here: string[] }) {
-  const router = useRouter(), [team, setTeam] = useState<TeamPerson[]>([]), [draft, setDraft] = useState(NOBODY), [all, setAll] = useState(true), [ids, setIds] = useState<string[]>([]), [creates, setCreates] = useState(true);
+  const router = useRouter(), [team, setTeam] = useState<TeamPerson[]>([]), [draft, setDraft] = useState(NOBODY), [all, setAll] = useState(true), [ids, setIds] = useState<string[]>([]), [admin, setAdmin] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [links, setLinks] = useState<TeamLink[] | null>(null), [to, setTo] = useState<number | null>(null);
   const people = withDraft(team, draft), close = useGoBack(paths.home("equip"));
   async function invite(): Promise<boolean> {
@@ -147,7 +159,7 @@ function Invite({ agency, groups, here }: { agency: string; groups: OneGroup[]; 
     if (busy || !people.length) return false;
     if (twice) { setError(`Hi ha dues persones que es diuen ${twice}.`); return false; }
     setBusy(true); setError("");
-    const made = await inviteAgencyTeamAction(people, { canCreateGroups: creates, viewAllGroups: all, assignedBandIds: ids }).catch(() => null);
+    const made = await inviteAgencyTeamAction(people, { agencyOwner: admin, canCreateGroups: admin, viewAllGroups: admin || all, assignedBandIds: ids }).catch(() => null);
     setBusy(false);
     if (!made) { setError("No s'han pogut fer els enllaços."); return false; }
     setLinks(made); setTeam([]); setDraft(NOBODY);
@@ -165,8 +177,8 @@ function Invite({ agency, groups, here }: { agency: string; groups: OneGroup[]; 
       <StepAsk>Qui més hi treballa?</StepAsk>
       <TeamStep mine="" people={team} draft={draft} onPeople={(next) => { setTeam(next); setError(""); }} onDraft={(next) => { setDraft(next); setError(""); }} />
       {people.length > 0 && <div className="stp-part ag-can">
-        {groups.length > 0 && <section><h4>Quins grups {people.length > 1 ? "portaran" : "portarà"}</h4><GroupsFor groups={groups} all={all} ids={ids} onChange={(a, x) => { setAll(a); setIds(x); }} /></section>}
-        <div className="ag-switches"><Switch on={creates} label={people.length > 1 ? "Poden crear grups" : "Pot crear grups"} onChange={setCreates} /></div>
+        <div className="ag-switches"><AdminSwitch invites on={admin} many={people.length > 1} help="agencia-convida-admin" onChange={setAdmin} /></div>
+        {!admin && groups.length > 0 && <section><h4>Quins grups {people.length > 1 ? "portaran" : "portarà"}</h4><GroupsFor groups={groups} all={all} ids={ids} onChange={(a, x) => { setAll(a); setIds(x); }} /></section>}
       </div>}
       {dialog}
     </StepScreen>
