@@ -1717,6 +1717,9 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
   .cal-mini { gap: 3px; } .cal-mini i { height: auto; aspect-ratio: 1; border-radius: 7px; font-size: 11.5px; } /* quadrats, com al mòbil */
 }
 @media (min-width: 1180px) { .cal-year { grid-template-columns: repeat(6, minmax(0, 1fr)); } } /* els dotze mesos, en dues files */
+/* Les fletxes no es mouen mai, per poder-hi anar clicant: a l'ordinador van davant del títol, i el títol ocupa sempre el que el més llarg. */
+@media (min-width: 761px) { .cal-arrows { order: -1; } .cal-head h2 { flex: none; width: 10.6em; } }
+@media (min-width: 900px) and (max-width: 1239px) { .cal-head { flex-wrap: wrap; } .cal-kinds.wide { order: 1; width: 100%; margin-left: 0; } } /* els tipus, a sota: no hi caben */
 /* La fila on porta «per confirmar»: el fons s'encén amb el color del tipus i s'apaga a poc a poc (--lit: on va). */
 .ck-bolo { --ck: 0.6 0.2 290; } .ck-assaig { --ck: 0.62 0.14 155; } .ck-reunio { --ck: 0.72 0.14 80; } .ck-premsa { --ck: 0.58 0.19 12; } .ck-altre { --ck: 0.6 0.13 240; } .ck-off { --ck: 0.6 0.02 290; }
 .t-row.at-day { animation: at-day 2.6s ease-in-out var(--lit, 0ms); }

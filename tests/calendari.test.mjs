@@ -1,6 +1,7 @@
 // El Calendari d'Esdeveniments: les dates, l'adreça, què surt a cada dia i qui hi pot crear (bolos i gent inventats).
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime.js";
@@ -97,6 +98,15 @@ test("l'any: cada calendari té el seu barem, el de l'agència i el de cada grup
   assert.deepEqual([agency[10], agency[20]], [0, 1]); assert.ok(agency[11] > 0 && agency[11] < 0.35, "a l'agència, tres és fluix: " + agency[11]);
   // I el de cada any: el que hi hagi en un altre no el canvia.
   assert.deepEqual(tone(screen("?vista=any", [...small, ...at("20", 15, "g").map((c) => ({ ...c, date: "2028-01-20" }))], two)), [["10", 0], ["11", 1]]);
+});
+
+test("les fletxes no es mouen: a l'ordinador van davant, i el títol té reservat el que ocupa el més llarg", () => {
+  const css = readFileSync(new URL("../style.css", import.meta.url), "utf8");
+  assert.match(css, /@media \(min-width: 761px\) \{ \.cal-arrows \{ order: -1; \} \.cal-head h2 \{ flex: none; width: 10\.6em; \} \}/);
+  // L'amplada és la de «28 des – 3 gen 2026–2027»: cap altre títol no en pot tenir més lletres.
+  const size = (p) => cal.titleOfPlace(p).join(" ").length, most = "28 des – 3 gen 2026–2027".length;
+  let p = read("vista=setmana&dia=2026-01-01"); for (let i = 0; i < 520; i++, p = cal.step(p, 1, TODAY)) assert.ok(size(p) <= most, cal.titleOfPlace(p).join(" "));
+  p = read("vista=mes&dia=2026-01-01"); for (let i = 0; i < 12; i++, p = cal.step(p, 1, TODAY)) assert.ok(size(p) <= 15);
 });
 
 test("canviar de vista no es mou d'on s'és; tocar un dia el tria i, si ja ho era, el deixa", () => {
