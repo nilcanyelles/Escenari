@@ -6,9 +6,11 @@ import EventFilters, { type PaidFilter, STATUS_OPTS } from "@/components/EventFi
 import { useRouter, useSearchParams } from "next/navigation";
 import type { Band, Concert, Contact, Formation } from "@/lib/types";
 import { formatDate, statusColors, isConcertOver, formatCurrency } from "@/lib/format";
-import { showFail, showSoon } from "@/components/Soon";
-import { KIND_META, KIND_ORDER } from "@/components/CalendariView";
-import { bareEvent } from "@/lib/event-kind";
+import { showFail } from "@/components/Soon";
+import CalendariView, { CalendarHead, type NewEvent } from "@/components/CalendariView";
+import { bareEvent, KIND_META, KIND_ORDER } from "@/lib/event-kind";
+import { firstDay } from "@/lib/events-calendar";
+import { useEventsPlace } from "@/lib/use-events-place";
 import { paths, withParams } from "@/lib/paths";
 
 
@@ -91,8 +93,8 @@ import NewEventButton from "@/components/NewEventButton";
 import ImportConcertsModal from "@/components/ImportConcertsModal";
 import DeleteEventDialog from "@/components/DeleteEventDialog";
 import { rsIsComplete } from "@/lib/route-sheet";
-import { deleteConcertAction, setConcertStatusAction, setConcertPaidAction } from "@/app/(app)/concerts/actions";
-import { isCalledTo, waitingFor } from "@/lib/event-screen";
+import { allEventsAction, deleteConcertAction, setConcertStatusAction, setConcertPaidAction } from "@/app/(app)/concerts/actions";
+import { eventPath, isCalledTo, waitingFor } from "@/lib/event-screen";
 import { setMyAttendanceAction } from "@/app/(artist)/actions";
 import EventsSwitch from "@/components/EventsSwitch";
 import ConcertModal from "@/components/ConcertModal";
@@ -222,6 +224,21 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
   const inBand = !!selectedBandId; // dins d'un grup, la columna Grup s'amaga
   const colsClass = "ccols" + (inBand ? " ccols-noband" : "");
   const router = useRouter();
+  // La Llista o el Calendari (lib/events-calendar.ts), amb els mateixos esdeveniments.
+  const [place, go] = useEventsPlace(today), calendar = place.view !== "llista";
+  const [hiddenKinds, setHiddenKinds] = useState<string[]>([]);
+  const kindKeys = { hidden: hiddenKinds, onKind: (k: string) => setHiddenKinds((h) => (h.includes(k) ? h.filter((x) => x !== k) : [...h, k])) };
+  // D'entrada només hi ha els últims 12 mesos. Si el Calendari va més enrere, es demanen tots, i cada cop que n'ha canviat algun.
+  const yearAgo = `${+today.slice(0, 4) - 1}${today.slice(4)}`, past = calendar && !fullHistoryLoaded && firstDay(place) < yearAgo;
+  const [wantsAll, setWantsAll] = useState(false), [every, setEvery] = useState<Concert[] | null>(null);
+  if (past && !wantsAll) setWantsAll(true);
+  useEffect(() => {
+    if (!wantsAll) return;
+    let alive = true;
+    allEventsAction().then((list) => { if (alive) setEvery(list); }).catch(() => { if (!alive) return; setEvery((was) => was || []); showFail("No s'han pogut carregar els de fa més d'un any. Torna-ho a provar més tard."); });
+    return () => { alive = false; };
+  }, [wantsAll, concerts]);
+  const allEvents = useMemo(() => { const have = new Set(concerts.map((c) => c.id)); return every ? [...concerts, ...every.filter((c) => c.date <= yearAgo && !have.has(c.id))] : concerts; }, [concerts, every, yearAgo]);
   const [search, setSearch] = useState("");
   // Qui té el permís "Veure tots els esdeveniments" pot alternar entre
   // veure'ls tots o només aquells als quals estigui convocat — mateix
@@ -315,22 +332,10 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
     return b?.logo || bandPhotoDataUri(b || { id, name });
   };
 
-  // «?dia=» (el calendari petit de l'Inici): la llista, posada en aquella data.
-  // Des del calendari s'encenen tots els d'aquell dia; des de «per confirmar», només els que encara esperen la resposta.
-  const asked = useSearchParams(), [day] = useState(asked.get("dia")), [wantsCalendar] = useState(asked.get("vista") === "calendari");
-  const [calls] = useState(() => new Set(!day ? [] : concerts.filter((c) => (wantsCalendar ? c.date === day : waitingFor([c], bands.find((b) => b.id === c.bandId) || null, myNames?.[c.bandId] || "", formations).length > 0)).map((c) => c.id)));
-  // «?vista=calendari»: quan el Calendari es pugui obrir, s'ha d'ensenyar aquí. De moment, la llista i un avís, un sol cop.
-  useEffect(() => {
-    if (!wantsCalendar) return;
-    const t = window.setTimeout(() => {
-      showSoon("Calendari");
-      const u = new URL(window.location.href);
-      u.searchParams.delete("vista");
-      // Directe al navegador, sense passar per Next: si no, tornaria a pintar la llista i es perdria el dia marcat.
-      History.prototype.replaceState.call(window.history, window.history.state, "", u);
-    }, 300);
-    return () => window.clearTimeout(t);
-  }, [wantsCalendar]);
+  // «?dia=» («per confirmar», a l'Inici): la llista, posada en aquella data.
+  // S'hi encenen els que encara esperen la resposta.
+  const asked = useSearchParams(), [day] = useState(place.view === "llista" ? asked.get("dia") : null);
+  const [calls] = useState(() => new Set(!day ? [] : concerts.filter((c) => waitingFor([c], bands.find((b) => b.id === c.bandId) || null, myNames?.[c.bandId] || "", formations).length > 0).map((c) => c.id)));
   // Quan s'ha encès cada una: les files es poden tornar a muntar mentrestant, i han de seguir on eren.
   const dayRef = useRef(false), lit = useRef(new Map<string, number>()), isLit = (id: string) => Date.now() - (lit.current.get(id) ?? -Infinity) < LIT_MS;
   const keepLit = (id: string, el: HTMLElement | null) => { if (el && isLit(id) && !el.style.getPropertyValue("--lit")) el.style.setProperty("--lit", `${lit.current.get(id)! - Date.now()}ms`); };
@@ -488,7 +493,7 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
       <div
         ref={(el) => { rowRefs.current[c.id] = el; keepLit(c.id, el); }}
         className={"t-row " + (isLit(c.id) ? "at-day " : "") + colsClass + " clickable " + (displayStatus === "cancel·lat" ? "ck-off" : "ck-" + kind) + (isSelected ? " selected" : "") + (notConvoked ? " t-row-not-convoked" : "") + (kind === "assaig" ? (c.festaEntitat ? " by-title" : c.venue ? " by-venue" : "") : "")}
-        onClick={() => openEvent(router, paths.event(c.id), c)}
+        onClick={() => openEvent(router, eventPath(c), c)}
         onClickCapture={guardScroll}
       >
         {/* Les classes cc-c-* i ck-*: al mòbil, la fila es torna una targeta del color del tipus (vegeu style.css). */}
@@ -628,36 +633,44 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
     setDraftConcert(null);
   }
 
+  const here = selectedBandId ? bands.filter((b) => b.id === selectedBandId) : bands;
+  // Crear-ne un. «day»: el dia triat al Calendari. Els bolos i importar-ne, només als grups on és Admin.
+  const newEvent: NewEvent = (trigger, day = "") => canCreate && (
+    <NewEventButton trigger={trigger} onImport={(id) => setImportFor(rightsIn(id).area)} bands={creatable} selectedBandId={selectedBandId}
+      allowBolo={(id) => rightsIn(id).admin} defaultDate={day || today} dayChosen={!!day} />
+  );
+
   return (
     <div className="glow" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <div className="glow-blooms" aria-hidden="true"></div>
-      <EventsSwitch bands={selectedBandId ? bands.filter((b) => b.id === selectedBandId) : bands} concerts={concerts} today={today} />
-      <div className="filter-bar concerts-filterbar">
-        <div className="ev-search-row">
-          <input className="input search" type="search" placeholder="Cerca població, sala, contacte, músic…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Cerca als esdeveniments" data-help="esdeveniments-cerca" />
-          <EventFilters
-            kinds={kindFilter} setKinds={setKindFilter}
-            kindOpts={KIND_ORDER.map((k) => ({ value: k, label: KIND_META[k].label, color: KIND_META[k].color, bg: KIND_META[k].bg }))}
-            statuses={statusFilter} setStatuses={setStatusFilter}
-            paid={paidFilter} setPaid={setPaidFilter}
-            tags={tagFilter} setTags={setTagFilter} tagOpts={tagOpts}
-            showMine={showMineToggle} onlyMine={onlyMine} setOnlyMine={setOnlyMine}
-          />
-        </div>
-        {canCreate && <span ref={newEventBtnRef} className={"ev-new-slot" + (newLine ? " in-line" : "")} />}
+      <div className="ev-bar">
+        <EventsSwitch bands={here} concerts={calendar ? allEvents : concerts} today={today} place={place} go={go} />
+        {calendar ? <CalendarHead place={place} go={go} today={today} {...kindKeys} slot={canCreate && <span ref={newEventBtnRef} className="ev-new-slot in-line" />} /> : (
+          <div className="ev-main filter-bar concerts-filterbar">
+            <div className="ev-search-row">
+              <input className="input search" type="search" placeholder="Cerca població, sala, músic…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Cerca als esdeveniments" data-help="esdeveniments-cerca" />
+              <EventFilters
+                kinds={kindFilter} setKinds={setKindFilter}
+                kindOpts={KIND_ORDER.map((k) => ({ value: k, label: KIND_META[k].label, color: KIND_META[k].color, bg: KIND_META[k].bg }))}
+                statuses={statusFilter} setStatuses={setStatusFilter}
+                paid={paidFilter} setPaid={setPaidFilter}
+                tags={tagFilter} setTags={setTagFilter} tagOpts={tagOpts}
+                showMine={showMineToggle} onlyMine={onlyMine} setOnlyMine={setOnlyMine}
+              />
+            </div>
+            {canCreate && <span ref={newEventBtnRef} className={"ev-new-slot" + (newLine ? " in-line" : "")} />}
+          </div>
+        )}
       </div>
-      {canCreate && (
-        <NewEventButton trigger={(open) => <AddButton slotRef={newEventBtnRef} line={newLine} word="Nou" wordWidth={36} label="Nou esdeveniment" help="esdeveniment-nou" onClick={open} />}
-          // Els bolos i importar-ne, només als grups on és Admin.
-          onImport={(id) => setImportFor(rightsIn(id).area)}
-          bands={creatable} selectedBandId={selectedBandId} allowBolo={(id) => rightsIn(id).admin} defaultDate={today} />
-      )}
+      {newEvent((open) => <AddButton slotRef={newEventBtnRef} line={newLine} word="Nou" wordWidth={36} label="Nou esdeveniment" help="esdeveniment-nou" onClick={open} />, calendar ? place.day : "")}
 
       {importFor && <ImportConcertsModal bands={bands.filter((b) => rightsIn(b.id).area === importFor && (importFor === "manager" || creatable.includes(b) && rightsIn(b.id).admin))} asMember={importFor === "artist"} onClose={() => setImportFor(null)} />}
 
       <AttTooltipPortal />
 
-      {upcomingList.length === 0 && pastList.length === 0 ? (
+      {calendar ? (
+        <CalendariView place={place} go={go} concerts={allEvents} groups={inBand ? undefined : bands} today={today} loading={past && !every} newEvent={canCreate ? newEvent : undefined} setLine={setNewLine} {...kindKeys} />
+      ) : upcomingList.length === 0 && pastList.length === 0 ? (
         concerts.length > 0 && <div className="empty-state">Cap concert coincideix amb els filtres.</div>
       ) : (
         <div className="concerts-list">

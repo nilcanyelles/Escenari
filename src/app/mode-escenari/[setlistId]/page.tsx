@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { permsByBand } from "@/lib/band-access";
-import { getProfile } from "@/lib/current-user";
+import { getProfile, runsBand } from "@/lib/current-user";
 import { getSongs, getPersonalSongs } from "@/lib/songs";
 import { toPerformSong } from "@/lib/perform-song";
 import { stagePlays } from "@/lib/stage-plays";
@@ -33,7 +33,7 @@ export default async function PerformPage({ params, searchParams }: {
   if (!sl.band_id) {
     allowed = sl.owner_clerk_user_id === profile.clerkUserId;
   } else {
-    allowed = profile.role === "manager" && profile.workspaceId === sl.band_ws;
+    allowed = runsBand(profile, sl.band_id, sl.band_ws);
     if (!allowed) {
       const mine = (await permsByBand(profile.clerkUserId))[sl.band_id];
       allowed = !!mine;

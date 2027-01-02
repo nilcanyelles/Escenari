@@ -17,6 +17,7 @@ import Icon from "@/components/Icon";
 import NumberField from "@/components/NumberField";
 import { GROUP_TABS, helpMark, type HomeTab } from "@/components/GroupHome";
 import { GsBtn } from "@/components/GroupParts";
+import { goGroup } from "@/lib/band-cookie";
 import { paths } from "@/lib/paths";
 
 // La configuració del grup, que s'obre amb l'engranatge de l'Inici: una llista de
@@ -160,8 +161,7 @@ export function GroupExits({ band, inTeam, manages, canDelete, photosByName, onI
     setBusy(true);
     const res = await deleteBandAction(band.id, text.trim()).catch(() => ({ ok: false, error: "" }));
     if (!res.ok) { setError(res.error || "No s'ha pogut eliminar."); setBusy(false); return; }
-    router.push(paths.agency());
-    router.refresh();
+    goGroup("", paths.home()); // s'acaba a l'agència
   }
   return (
     <div className="gc-exits">

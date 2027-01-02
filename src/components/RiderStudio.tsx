@@ -14,6 +14,7 @@ import ContactAutocomplete from "@/components/ContactAutocomplete";
 import DeleteButton from "@/components/DeleteButton";
 import NumberField from "@/components/NumberField";
 import { paths } from "@/lib/paths";
+import { useAddress } from "@/lib/use-address";
 
 let idCounter = 0;
 function nextId(): string {
@@ -363,9 +364,10 @@ export default function RiderStudio({
   agencyContacts?: Contact[];
 }) {
   const router = useRouter();
-  const [name, setName] = useState(initialName);
+  const [name, setName] = useState(initialName), [savedName, setSavedName] = useState(initialName);
   const [content, setContent] = useState<RiderContent>(initialContent);
   const [currentId, setCurrentId] = useState<string | null>(riderId);
+  useAddress(paths.rider(currentId || "", savedName));
   const [section, setSection] = useState<SectionId>("escenari");
   const [saving, setSaving] = useState(false);
   const [counterNote, setCounterNote] = useState(counterNoteInit || "");
@@ -399,6 +401,7 @@ export default function RiderStudio({
       setSaving(true);
       const { id } = await saveRiderAction({ id: currentId, bandId, name, content });
       setCurrentId(id);
+      setSavedName(name);
       setSaving(false);
     }, 800);
     return () => { if (saveTimer.current) window.clearTimeout(saveTimer.current); };
@@ -831,10 +834,10 @@ export default function RiderStudio({
                   setSaving(true);
                   const { id, publicToken: tok } = await saveRiderAction({ id: null, bandId, name, content });
                   // Mateixa vista que "Obre" des de la pestanya Documents:
-                  // el document públic del rider (/m/[token]), des d'on es
+                  // el document públic del rider (/pdf/[token]), des d'on es
                   // descarrega en PDF A4 de diverses pàgines.
                   if (tok) window.open(paths.links.pdf(tok), "_blank");
-                  router.replace(paths.rider(id));
+                  router.replace(paths.rider(id, name));
                 }}
               >
                 Previsualitza

@@ -1,506 +1,160 @@
 "use client";
 
-import Icon from "@/components/Icon";
-import { useEffect, useRef, useState } from "react";
+import { useMemo, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { Band, Concert, Contact } from "@/lib/types";
+import BandLogo from "@/components/BandLogo";
+import Icon from "@/components/Icon";
+import { shownHour } from "@/lib/event-hour";
+import { KIND_ICON, KIND_META, KIND_ORDER, OFF_META } from "@/lib/event-kind";
 import { openEvent } from "@/lib/event-preview";
-import { MONTH_ABBR, MONTH_FULL, WEEKDAY_FULL, WEEKDAY_SHORT, pad2, capitalize, formatDateFull, monthWithPrep, timePeriodFor, addDays } from "@/lib/format";
-import { normalize } from "@/lib/text";
-import { rsIsComplete } from "@/lib/route-sheet";
-import RouteSheetModal from "@/components/RouteSheetModal";
-import RouteSheetPreview from "@/components/RouteSheetPreview";
-import NewEventButton from "@/components/NewEventButton";
-import UnavailabilityButton from "@/components/UnavailabilityButton";
-import ConfirmDialog from "@/components/ConfirmDialog";
-import { TimePeriodIcon } from "@/components/TimePeriodBubble";
-import { setDayAvailabilityAction, deleteUnavailabilityAction } from "@/app/(artist)/actions";
-import type { UnavailabilityEvent } from "@/lib/unavailability";
-import { paths } from "@/lib/paths";
+import { eventPath, eventTitle, KIND_COUNT, kindOfEvent } from "@/lib/event-screen";
+import { byDay, chief, dayName, isOff, monthDays, openMonth, pick, shortDay, step, titleOfPlace, weekDays, wholeDay, type Place } from "@/lib/events-calendar";
+import { capitalize, formatConcertTime, MONTH_FULL, pad2, WEEKDAY_SHORT } from "@/lib/format";
+import { bandPhotoDataUri } from "@/lib/tags";
+import type { Band, Concert } from "@/lib/types";
 
-// Tipus d'esdeveniment amb el seu color (la "Legend" del calendari).
-export const KIND_META: Record<string, { label: string; color: string; bg: string }> = {
-  bolo: { label: "Bolo", color: "oklch(var(--tag-l) 0.16 290)", bg: "oklch(0.72 0.16 290 / 0.18)" },
-  assaig: { label: "Assaig", color: "oklch(var(--tag-l) 0.15 155)", bg: "oklch(0.72 0.15 155 / 0.16)" },
-  reunio: { label: "Reunió", color: "oklch(var(--tag-l) 0.14 70)", bg: "oklch(0.78 0.14 70 / 0.16)" },
-  altre: { label: "Altre", color: "oklch(var(--tag-l) 0.12 230)", bg: "oklch(0.72 0.12 230 / 0.16)" },
-  // Accions de premsa: entrevistes, rodes de premsa, sessions de fotos…
-  premsa: { label: "Premsa", color: "oklch(var(--tag-l) 0.16 10)", bg: "oklch(0.74 0.16 10 / 0.16)" },
-};
-export const KIND_ORDER = ["bolo", "assaig", "reunio", "premsa", "altre"];
+// El Calendari d'Esdeveniments: el mes, la setmana o l'any. Ensenya els mateixos esdeveniments que la
+// Llista; què es mira i quin dia hi ha triat ho porta l'adreça (lib/events-calendar.ts).
 
-function kindOf(c: Concert): string {
-  return c.kind && KIND_META[c.kind] ? c.kind : "bolo";
-}
+/** El botó de crear, amb el dia que toca; no n'hi ha si no en pot crear cap. */
+export type NewEvent = (trigger: (open: () => void) => ReactNode, day?: string) => ReactNode;
+type Go = (next: Place) => void;
+type Kinds = { hidden: string[]; onKind: (kind: string) => void };
 
-// Color de l'esdeveniment al calendari: el del seu tipus, tret que estigui
-// cancel·lat — llavors sempre vermell, per destacar-ho per sobre del tipus.
-const CANCELLED_META = { label: "Cancel·lat", color: "var(--red)", bg: "oklch(0.68 0.18 25 / 0.16)" };
-function colorOf(c: Concert): { label: string; color: string; bg: string } {
-  return c.status === "cancel·lat" ? CANCELLED_META : KIND_META[kindOf(c)];
-}
+const lookOf = (c: Concert) => (isOff(c) ? OFF_META : KIND_META[kindOfEvent(c)]);
+const ink = (m?: { color: string; bg: string }) => (m ? { "--k": m.color, "--kb": m.bg } as CSSProperties : undefined);
+const hourOf = (c: Concert) => shownHour(c) || formatConcertTime(c.time || "");
+const many = (n: number, [one, more]: [string, string]) => `${n} ${n === 1 ? one : more}`;
 
-function groupByDate(list: Concert[]) {
-  const byDate: Record<string, Concert[]> = {};
-  const dates: string[] = [];
-  list.forEach((c) => {
-    if (!byDate[c.date]) { byDate[c.date] = []; dates.push(c.date); }
-    byDate[c.date].push(c);
-  });
-  return { byDate, dates };
-}
+const MOVES: Record<string, [string, string]> = { mes: ["Mes anterior", "Mes següent"], setmana: ["Setmana anterior", "Setmana següent"], any: ["Any anterior", "Any següent"] };
 
-// "availability"/"busyDays" (només el calendari del músic): la seva
-// disponibilitat per a suplències es marca aquí mateix, dia a dia — un
-// botonet a cada cel·la que fa cicle lliure → disponible → no disponible.
-// Els dies amb bolo (busyDays) surten sols en vermell.
-export default function CalendariView({ bands, concerts, selectedBandId = "", icsToken = "", canCreate = true, allowBolo = true, contacts = [], availability, busyDays = {}, unavailability, today }: {
-  bands: Band[]; concerts: Concert[]; selectedBandId?: string; icsToken?: string; canCreate?: boolean; allowBolo?: boolean; contacts?: Contact[];
-  availability?: Record<string, boolean>; busyDays?: Record<string, string>;
-  // Esdeveniments personals de "no disponible" (vacances, etc.), només al
-  // calendari del propi perfil; el gestor mai els passa, així que ni el botó "+ No disponible" ni els
-  // blocs vermells surten al calendari de grup.
-  unavailability?: UnavailabilityEvent[];
-  today: string;
-}) {
-  const availabilityEditable = !!availability;
-  const [avail, setAvail] = useState<Record<string, boolean>>(availability || {});
-  async function cycleAvailability(day: string) {
-    const cur = avail[day];
-    const next: boolean | null = cur === undefined ? true : cur === true ? false : null;
-    setAvail((prev) => { const n = { ...prev }; if (next === null) delete n[day]; else n[day] = next; return n; });
-    await setDayAvailabilityAction(day, next);
-  }
-  const canMarkUnavailable = !!unavailability;
-  const [deleteTarget, setDeleteTarget] = useState<UnavailabilityEvent | null>(null);
-  const [deleting, setDeleting] = useState(false);
-  const router = useRouter();
-  async function confirmDeleteUnavailability() {
-    if (!deleteTarget) return;
-    setDeleting(true);
-    await deleteUnavailabilityAction(deleteTarget.id);
-    setDeleting(false);
-    setDeleteTarget(null);
-    router.refresh();
-  }
-  // Un esdeveniment de "no disponible" pot durar més d'un dia: s'indexa
-  // per cada data que toca (com eventsByDate, però per data string).
-  const unavailByDate: Record<string, UnavailabilityEvent[]> = {};
-  (unavailability || []).forEach((u) => {
-    for (let d = u.startDate; d <= u.endDate; d = addDays(d, 1)) {
-      (unavailByDate[d] = unavailByDate[d] || []).push(u);
-      if (d === u.endDate) break;
-    }
-  });
-  const [calMonthIndex, setCalMonthIndex] = useState(() => parseInt(today.slice(5, 7), 10) - 1);
-  const [calViewMode, setCalViewMode] = useState<"month" | "week" | "year">("month");
-  const [calWeekOffset, setCalWeekOffset] = useState(0);
-  const [calSelectedDate, setCalSelectedDate] = useState<string | null>(null);
-  const [calBandFilter, setCalBandFilter] = useState<string[]>([]);
-  const [calBandFilterOpen, setCalBandFilterOpen] = useState(false);
-  const [kindsOn, setKindsOn] = useState<Record<string, boolean>>({ bolo: true, assaig: true, reunio: true, altre: true, premsa: true });
-  const [rsModalConcertId, setRsModalConcertId] = useState<string | null>(null);
-  const [rsPreviewConcertId, setRsPreviewConcertId] = useState<string | null>(null);
-  const dayCardRefs = useRef<Record<string, HTMLDivElement | null>>({});
-
-  useEffect(() => {
-    if (calSelectedDate) {
-      const card = dayCardRefs.current[calSelectedDate];
-      if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  }, [calSelectedDate]);
-
-  const base = new Date(parseInt(today.slice(0, 4), 10), calMonthIndex, 1);
-  const y = base.getFullYear(), mIdx = base.getMonth();
-  const monthLabel = MONTH_FULL[mIdx] + " de " + y;
-  const startOffset = (base.getDay() + 6) % 7;
-  const daysInMonth = new Date(y, mIdx + 1, 0).getDate();
-  const cells: (number | null)[] = [];
-  for (let i = 0; i < startOffset; i++) cells.push(null);
-  for (let d = 1; d <= daysInMonth; d++) cells.push(d);
-  while (cells.length % 7 !== 0) cells.push(null);
-  const weeks: (number | null)[][] = [];
-  for (let wStart = 0; wStart < cells.length; wStart += 7) weeks.push(cells.slice(wStart, wStart + 7));
-
-  const calBandSet: Record<string, boolean> = {};
-  calBandFilter.forEach((id) => { calBandSet[id] = true; });
-  const calConcerts = concerts.filter((c) =>
-    (!calBandFilter.length || calBandSet[c.bandId]) && kindsOn[kindOf(c)]
+/** El que es mira, amb les fletxes; a l'ordinador, també els tipus i el lloc del botó de crear. */
+export function CalendarHead({ place, go, today, slot, ...kinds }: { place: Place; go: Go; today: string; slot?: ReactNode } & Kinds) {
+  const [what, year] = titleOfPlace(place), [before, after] = MOVES[place.view];
+  return (
+    <div className="ev-main cal-head">
+      <h2 aria-live="polite" className={place.view === "setmana" ? "week" : undefined}><span>{what}</span>{year && <> <small>{year}</small></>}</h2>
+      <span className="cal-arrows" data-help="calendari-mou">
+        <button type="button" aria-label={before} title={before} onClick={() => go(step(place, -1, today))}><Icon name="prev" size={19} /></button>
+        <button type="button" aria-label={after} title={after} onClick={() => go(step(place, 1, today))}><Icon name="next" size={19} /></button>
+      </span>
+      <KindKeys wide {...kinds} />
+      {slot}
+    </div>
   );
+}
 
-  const eventsByDate: Record<string, Concert[]> = {};
-  calConcerts.slice().sort((a, b) => a.time.localeCompare(b.time)).forEach((c) => {
-    (eventsByDate[c.date] = eventsByDate[c.date] || []).push(c);
+// Els cinc tipus: diuen de quin color és cadascun i, en tocar-los, s'amaguen o tornen.
+const KindKeys = ({ hidden, onKind, wide = false }: Kinds & { wide?: boolean }) => (
+  <div className={"cal-kinds" + (wide ? " wide" : "")} role="group" aria-label="Tipus que es veuen" data-help="calendari-tipus">
+    {KIND_ORDER.map((k) => <button key={k} type="button" aria-pressed={!hidden.includes(k)} style={ink(KIND_META[k])} onClick={() => onKind(k)}><Icon name={KIND_ICON[k]} size={18} />{KIND_META[k].label}</button>)}
+  </div>
+);
+
+export default function CalendariView({ place, go, concerts, groups, today, loading = false, newEvent, setLine, ...kinds }: {
+  place: Place; go: Go; concerts: Concert[]; today: string;
+  groups?: Band[]; // amb tots els grups: cada esdeveniment diu de quin és
+  loading?: boolean; // encara arriben els de fa més d'un any
+  newEvent?: NewEvent;
+  setLine?: (el: HTMLElement | null) => void; // la línia on va «+ Nou» al mòbil
+} & Kinds) {
+  const router = useRouter(), { hidden } = kinds;
+  const all = useMemo(() => byDay(concerts), [concerts]), days = useMemo(() => byDay(concerts, hidden), [concerts, hidden]);
+  const on = (d: string) => days.get(d) || [], count = (dates: string[]) => dates.reduce((n, d) => n + on(d).length, 0);
+
+  const open = (c: Concert) => ({
+    href: eventPath(c), prefetch: false as const, style: ink(lookOf(c)),
+    onClick: (e: MouseEvent) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); openEvent(router, eventPath(c), c); },
   });
+  const whose = (c: Concert) => {
+    const b = groups?.find((x) => x.id === c.bandId);
+    return groups ? <span className="cal-whose"><BandLogo src={b?.logo || bandPhotoDataUri(b || { id: c.bandId, name: c.bandName })} alt="" />{b?.name || c.bandName}</span> : null;
+  };
+  // Un esdeveniment sencer: el nom, el lloc, de qui és i l'hora. «date»: també el dia.
+  const row = (c: Concert, date = false) => {
+    const { title, where } = eventTitle(c);
+    return (
+      <Link key={c.id} {...open(c)} className={"cal-ev" + (isOff(c) ? " off" : "")}>
+        {date && <time dateTime={c.date}><b>{+c.date.slice(8)}</b>{shortDay(c.date)}</time>}
+        <Icon name={KIND_ICON[kindOfEvent(c)]} size={21} />
+        <span className="cal-ev-in"><strong>{title}</strong>{where && <small>{where}</small>}{whose(c)}{isOff(c) && <span className="sr-only">Cancel·lat</span>}</span>
+        {hourOf(c) && <em>{hourOf(c)}</em>}
+      </Link>
+    );
+  };
+  const add = (d: string) => newEvent?.((start) => <button type="button" className="cal-add" onClick={start} data-help="calendari-nou"><Icon name="plus" size={17} />Nou esdeveniment, {dayName(d).toLowerCase()}</button>, d);
+  const says = (d: string) => { const list = on(d); return wholeDay(d) + (list.length ? ": " + list.map((c) => `${KIND_META[kindOfEvent(c)].label}${isOff(c) ? " cancel·lat" : ""}, ${eventTitle(c).title}`).join("; ") : ""); };
+  // «data-nopress»: la zona que es toca és tot el dia, i si el botó s'encongís en prémer-lo es quedaria en només el número.
+  const dayBtn = (d: string, children: ReactNode) => <button type="button" className="cal-num" data-nopress aria-pressed={place.day === d} aria-current={d === today ? "date" : undefined} aria-label={says(d)} onClick={() => go(pick(place, d))}>{children}</button>;
+  const wait = loading && <p className="cal-wait" role="status">Carregant els d&apos;abans…</p>;
+  const line = newEvent && <i ref={setLine} className="ev-new-line" />;
+  const weekdays = <div className="cal-wd" aria-hidden="true">{WEEKDAY_SHORT.map((w) => <span key={w}>{w}</span>)}</div>;
+  const cls = (d: string, more = "") => "cal-day" + (d === today ? " now" : "") + (d === place.day ? " on" : "") + more;
 
-  // Setmana
-  const todayYear = parseInt(today.slice(0, 4), 10), todayMonth = parseInt(today.slice(5, 7), 10) - 1, todayDay = parseInt(today.slice(8, 10), 10);
-  const todayObj = new Date(todayYear, todayMonth, todayDay);
-  const todayDow = (todayObj.getDay() + 6) % 7;
-  const weekStart = new Date(todayObj);
-  weekStart.setDate(todayObj.getDate() - todayDow + calWeekOffset * 7);
-  const weekEnd = new Date(weekStart);
-  weekEnd.setDate(weekStart.getDate() + 6);
-  const weekDatesArr: string[] = [];
-  for (let i = 0; i < 7; i++) {
-    const d = new Date(weekStart);
-    d.setDate(weekStart.getDate() + i);
-    weekDatesArr.push(d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()));
-  }
-  const weekLabel = weekStart.getMonth() === weekEnd.getMonth()
-    ? `${weekStart.getDate()} - ${weekEnd.getDate()} ${monthWithPrep(MONTH_FULL[weekStart.getMonth()])} de ${weekEnd.getFullYear()}`
-    : `${weekStart.getDate()} ${monthWithPrep(MONTH_FULL[weekStart.getMonth()])} - ${weekEnd.getDate()} ${monthWithPrep(MONTH_FULL[weekEnd.getMonth()])} de ${weekEnd.getFullYear()}`;
-
-  const goPrev = () => { if (calViewMode === "week") setCalWeekOffset((v) => v - 1); else if (calViewMode === "year") setCalMonthIndex((v) => v - 12); else setCalMonthIndex((v) => v - 1); };
-  const goNext = () => { if (calViewMode === "week") setCalWeekOffset((v) => v + 1); else if (calViewMode === "year") setCalMonthIndex((v) => v + 12); else setCalMonthIndex((v) => v + 1); };
-
-  const selDate = calSelectedDate;
-  const shownDates = (selDate
-    ? calConcerts.filter((c) => c.date >= selDate)
-    : calConcerts.filter((c) => c.date >= today && c.status !== "cancel·lat"))
-    .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
-    .reduce<string[]>((acc, c) => { if (acc.indexOf(c.date) === -1) acc.push(c.date); return acc; }, [])
-    .slice(0, 3);
-
-  // Cel·la de dia: entrades "còmodes" fins a 3, compactes amb recompte a partir de 4.
-  function renderDayCell(dateStr: string, dayNum: number, extraClass = "") {
-    const evs = eventsByDate[dateStr] || [];
-    const isSelected = calSelectedDate === dateStr;
-    const isToday = dateStr === today;
-    const compact = evs.length > 3;
-
-    let body: React.ReactNode;
-    if (compact) {
-      const counts: Record<string, number> = {};
-      evs.forEach((c) => { if (c.status !== "cancel·lat") counts[kindOf(c)] = (counts[kindOf(c)] || 0) + 1; });
-      body = (
-        <div className="calx-compact">
-          {KIND_ORDER.filter((k) => counts[k]).map((k) => (
-            <span key={k} className="calx-compact-chip" style={{ background: KIND_META[k].bg, color: KIND_META[k].color }}>
-              <i style={{ background: KIND_META[k].color }}></i>{counts[k]}
-            </span>
+  if (place.view === "any") {
+    const year = place.at.slice(0, 4), months = MONTH_FULL.map((name, i) => {
+      const key = `${year}-${pad2(i + 1)}`, dates = monthDays(key), own = dates.filter((d) => d.startsWith(key));
+      return { name, key, own, blank: dates.indexOf(own[0]), gigs: own.reduce((n, d) => n + on(d).filter((c) => kindOfEvent(c) === "bolo" && !isOff(c)).length, 0) };
+    });
+    return (
+      <div className="cal">
+        <div className="cal-sum">{loading ? wait : <span>{many(months.reduce((n, m) => n + m.gigs, 0), KIND_COUNT.bolo)}</span>}{line}</div>
+        <div className="cal-year">
+          {months.map(({ name, key, own, blank, gigs }) => (
+            <button key={key} type="button" className={"cal-month" + (today.startsWith(key) ? " now" : "")} aria-label={`${capitalize(name)}: ${many(gigs, KIND_COUNT.bolo)}`} onClick={() => go(openMonth(key, today))}>
+              <span className="cal-month-head">{capitalize(name)}{gigs > 0 && <b>{gigs}</b>}</span>
+              <span className="cal-mini" aria-hidden="true">
+                {own.map((d, i) => { const top = chief(on(d)); return <i key={d} className={(top ? "has" : "") + (d === today ? " now" : "")} style={{ ...ink(top && lookOf(top)), ...(i ? {} : { gridColumnStart: blank + 1 }) }}>{i + 1}</i>; })}
+              </span>
+            </button>
           ))}
         </div>
-      );
-    } else {
-      body = (
-        <div className="calx-evs">
-          {evs.map((c) => {
-            const period = c.time ? timePeriodFor(c.time) : null;
-            const ec = colorOf(c);
-            return (
-              <button
-                key={c.id}
-                type="button"
-                className="calx-ev"
-                style={{ background: ec.bg, color: ec.color, ["--calx-bar" as string]: ec.color }}
-                title={`${c.bandName} · ${c.city || c.venue || "—"}${c.time ? ` · ${c.time}h` : ""}`}
-                onClick={(e) => { e.stopPropagation(); openEvent(router, paths.event(c.id), c); }}
-              >
-                <span className="calx-ev-text">
-                  {kindOf(c) === "reunio"
-                    ? (c.festaEntitat || KIND_META.reunio.label)
-                    : kindOf(c) !== "bolo"
-                    ? KIND_META[kindOf(c)].label + (c.festaEntitat && normalize(c.festaEntitat) !== normalize(KIND_META[kindOf(c)].label) ? ` · ${c.festaEntitat}` : "")
-                    : (c.city || c.venue || c.bandName).split(",")[0]}
-                </span>
-                {period && <span className="calx-ev-time"><TimePeriodIcon period={period} /></span>}
-              </button>
-            );
-          })}
-        </div>
-      );
-    }
-
-    const busy = availabilityEditable ? busyDays[dateStr] : "";
-    const availState = !availabilityEditable ? null : busy ? "busy" : avail[dateStr] === true ? "yes" : avail[dateStr] === false ? "no" : null;
-    const unavailToday = unavailByDate[dateStr] || [];
-    return (
-      <div
-        key={dateStr}
-        role="button"
-        tabIndex={0}
-        className={"calx-day" + (extraClass ? " " + extraClass : "") + (isSelected ? " selected" : "") + (isToday ? " today" : "") + (availState ? " avail-" + availState : "")}
-        onClick={() => setCalSelectedDate(dateStr)}
-      >
-        <span className={"calx-num" + (isToday ? " today" : "")}>{dayNum}</span>
-        {unavailToday.map((u) => (
-          <div
-            key={u.id}
-            className={"calx-unavail" + (u.allDay ? " allday" : "")}
-            title={u.allDay ? `${u.title} — toca per eliminar-ho` : `${u.title}${u.startTime ? ` · ${u.startTime}h` : ""} — toca per eliminar-ho`}
-            onClick={(e) => { e.stopPropagation(); setDeleteTarget(u); }}
-          >
-            {u.title}
-          </div>
-        ))}
-        {availabilityEditable && dateStr >= today && (
-          busy ? (
-            <span className="calx-avail-btn busy" title={`Tens bolo: ${busy}`}>●</span>
-          ) : (
-            <button
-              type="button" className={"calx-avail-btn" + (availState ? " " + availState : "")}
-              title={availState === "yes" ? "Disponible per a suplències — toca per marcar no disponible" : availState === "no" ? "No disponible — toca per treure la marca" : "Toca per marcar-te disponible per a suplències"}
-              onClick={(e) => { e.stopPropagation(); cycleAvailability(dateStr); }}
-            >{availState === "yes" ? "✓" : availState === "no" ? "✕" : "·"}</button>
-          )
-        )}
-        {body}
+        <KindKeys {...kinds} />
       </div>
     );
   }
 
-  function dayCards(dates: string[], byDate: Record<string, Concert[]>) {
-    return dates.map((date) => {
-      const dayNum = parseInt(date.slice(8, 10), 10);
-      const mi = parseInt(date.slice(5, 7), 10) - 1;
-      const weekday = WEEKDAY_FULL[new Date(parseInt(date.slice(0, 4), 10), mi, dayNum).getDay()];
-      return (
-        <div key={date} ref={(el) => { dayCardRefs.current[date] = el; }} className={"upcoming-day-card" + (date === calSelectedDate ? " cal-hover-highlight" : "")} data-date={date}>
-          <div className="upcoming-day-card-header">
-            <div className="upcoming-day-card-num">{dayNum}</div>
-            <div className="upcoming-day-card-meta">
-              <div className="upcoming-day-card-weekday">{weekday}</div>
-              <div className="upcoming-day-card-month">{MONTH_ABBR[mi]}</div>
+  if (place.view === "setmana") {
+    const week = weekDays(place.at), n = count(week);
+    return (
+      <div className="cal">
+        <div className="cal-sum">{loading ? wait : <span>{n ? many(n, ["esdeveniment", "esdeveniments"]) : "Cap esdeveniment"}</span>}{line}</div>
+        <div className="cal-week">
+          {week.map((d, i) => { const top = chief(on(d)); return (
+            <div key={d} className={cls(d, top ? " has" : "")} style={ink(top && lookOf(top))}>
+              {dayBtn(d, <>{WEEKDAY_SHORT[i]}<b>{+d.slice(8)}</b></>)}
+              <div className="cal-day-in">{on(d).map((c) => row(c))}{d === place.day && add(d)}</div>
             </div>
-            <div className="spacer"></div>
-            <div className="upcoming-day-card-fdr-label">FDR</div>
-          </div>
-          <div className="upcoming-day-card-concerts">
-            {(byDate[date] || []).map((c) => {
-              return (
-                <div key={c.id} className="upcoming-concert-row clickable" onClick={() => openEvent(router, paths.event(c.id), c)}>
-                  <div className="upcoming-concert-text">
-                    <span className="upcoming-concert-band">
-                      <span className="cal-day-dot" style={{ background: colorOf(c).color, marginRight: 6, display: "inline-block" }}></span>
-                      {c.bandName}
-                    </span>
-                    <div className="upcoming-concert-place">{c.time}h · {c.venue}{c.city ? `, ${c.city}` : ""}</div>
-                  </div>
-                  <div className="upcoming-concert-actions">
-                    <button className={"row-rs-btn" + (rsIsComplete(c) ? " rs-complete" : "")} title="Previsualitza el full de ruta" aria-label="Previsualitza el full de ruta" onClick={(ev) => { ev.stopPropagation(); setRsPreviewConcertId(c.id); }}>
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"></path><circle cx="12" cy="12" r="3"></circle>
-                      </svg>
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          ); })}
         </div>
-      );
-    });
+        <KindKeys {...kinds} />
+      </div>
+    );
   }
 
-  const forward = groupByDate(
-    calConcerts
-      .filter((c) => (selDate ? c.date >= selDate : c.date >= today && c.status !== "cancel·lat"))
-      .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
-  );
-  const sideTitle = selDate ? capitalize(formatDateFull(selDate)) : "Propers bolos";
-
-  const calBandLabel = calBandFilter.length === 0
-    ? "Tots els grups"
-    : calBandFilter.length === 1
-      ? (bands.find((b) => b.id === calBandFilter[0])?.name || "1 grup")
-      : calBandFilter.length + " grups";
-
-  const rsModalConcert = rsModalConcertId ? concerts.find((c) => c.id === rsModalConcertId) || null : null;
-  const rsPreviewConcert = rsPreviewConcertId ? concerts.find((c) => c.id === rsPreviewConcertId) || null : null;
-
+  const month = place.at.slice(0, 7), cells = monthDays(month), own = cells.filter((d) => d.startsWith(month)), shown = place.day ? [place.day] : own;
+  const list = shown.flatMap(on), none = shown.some((d) => all.has(d)) ? "Cap dels tipus triats" : place.day ? "Dia lliure" : "Cap esdeveniment";
   return (
-    <div className="glow" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <div className="glow-blooms" aria-hidden="true"></div>
-
-      {/* Barra superior */}
-      <div className="range-pills cal-view-pills">
-        <div className="cal-view-pills-left">
-          {selectedBandId ? null : (
-          <div className="year-select-wrap" data-help="calendari-grups">
-            <button className="pill active" onClick={() => setCalBandFilterOpen((v) => !v)}>{calBandLabel} ▾</button>
-            {calBandFilterOpen && (
-              <>
-                <div className="year-picker-overlay" onClick={() => setCalBandFilterOpen(false)}></div>
-                <div className="year-dropdown band-dropdown" onClick={(e) => e.stopPropagation()}>
-                  <button className={"year-option" + (calBandFilter.length === 0 ? " active" : "")} onClick={() => setCalBandFilter([])}>
-                    <span className="band-check">{calBandFilter.length === 0 ? "✓" : ""}</span>Tots els grups
-                  </button>
-                  <div className="year-option-divider"></div>
-                  {bands.map((b) => {
-                    const checked = !!calBandSet[b.id];
-                    return (
-                      <button key={b.id} className={"year-option" + (checked ? " active" : "")}
-                        onClick={() => setCalBandFilter((prev) => checked ? prev.filter((id) => id !== b.id) : prev.concat([b.id]))}>
-                        <span className="band-check">{checked ? "✓" : ""}</span>{b.name}
-                      </button>
-                    );
-                  })}
-                </div>
-              </>
-            )}
-          </div>
-          )}
-          {icsToken && (
-            <button
-              type="button" className="gcal-btn" data-help="calendari-google"
-              title="Afegeix tots els concerts (lloc, hora i grup) al teu Google Calendar — s'actualitza sol quan canviïn"
-              onClick={() => {
-                // Google necessita poder llegir el feed: cal el domini públic
-                // (amb localhost no pot). El format webcal:// és el que espera.
-                const feed = `webcal://${window.location.host}/api/ics/${icsToken}`;
-                window.open(`https://calendar.google.com/calendar/render?cid=${encodeURIComponent(feed)}`, "_blank");
-              }}
-            ><Icon name="calendar" /> Afegeix-ho tot a Google Calendar</button>
-          )}
+    <div className="cal mes">
+      <div className="cal-grid">
+        {weekdays}
+        <div className="cal-days" data-help="calendari-dia">
+          {cells.map((d) => { const evs = on(d), top = chief(evs); return (
+            <div key={d} className={cls(d, (top ? " has" : "") + (d.startsWith(month) ? "" : " out"))} style={ink(top && lookOf(top))}>
+              {dayBtn(d, <b>{+d.slice(8)}</b>)}
+              {evs.length > 0 && <span className={"cal-icons" + (evs.length > 2 ? " many" : "")} aria-hidden="true">{evs.map((c) => <i key={c.id} style={ink(lookOf(c))}><Icon name={KIND_ICON[kindOfEvent(c)]} /></i>)}</span>}
+              {evs.map((c) => <Link key={c.id} {...open(c)} className={"cal-chip" + (isOff(c) ? " off" : "")}><Icon name={KIND_ICON[kindOfEvent(c)]} size={14} /><span><b>{eventTitle(c).title}</b>{whose(c)}{isOff(c) && <span className="sr-only">Cancel·lat</span>}</span></Link>)}
+            </div>
+          ); })}
         </div>
-        <div className="stats-tabs" data-help="calendari-vista">
-          <button className={"stats-tab" + (calViewMode === "month" ? " active" : "")} onClick={() => setCalViewMode("month")}>Mes</button>
-          <button className={"stats-tab" + (calViewMode === "week" ? " active" : "")} onClick={() => setCalViewMode("week")}>Setmana</button>
-          <button className={"stats-tab" + (calViewMode === "year" ? " active" : "")} onClick={() => setCalViewMode("year")}>Any</button>
-        </div>
-        <div className="cal-view-pills-right">
-          {canMarkUnavailable && <UnavailabilityButton defaultDate={calSelectedDate || today} />}
-          {canCreate && <NewEventButton bands={bands} selectedBandId={selectedBandId} allowBolo={() => allowBolo} defaultDate={calSelectedDate || today} dayChosen={!!calSelectedDate} />}
-        </div>
+        <KindKeys {...kinds} />
       </div>
-
-      <div className="calx-layout">
-        {/* Llegenda */}
-        <aside className="calx-sidebar">
-          {availabilityEditable && (
-            <div className="calx-avail-legend">
-              <div className="calx-side-title">Disponibilitat per a suplències</div>
-              <div className="t-dim" style={{ fontSize: 12, lineHeight: 1.45 }}>
-                Toca el botonet de cada dia: <span className="calx-avail-dot yes">✓</span> disponible, <span className="calx-avail-dot no">✕</span> no disponible. Els dies amb bolo (<span className="calx-avail-dot busy">●</span>) es marquen sols. Els gestors que busquen suplent veuen els dies en verd.
-              </div>
-            </div>
-          )}
-          <div className="calx-side-title">Llegenda</div>
-          <div className="calx-legend" data-help="calendari-llegenda">
-            {KIND_ORDER.map((k) => (
-              <button
-                key={k}
-                type="button"
-                className={"calx-legend-item" + (kindsOn[k] ? " on" : "")}
-                onClick={() => setKindsOn((p) => ({ ...p, [k]: !p[k] }))}
-              >
-                <span className="calx-legend-check" style={kindsOn[k] ? { background: KIND_META[k].color, borderColor: KIND_META[k].color } : {}}>
-                  {kindsOn[k] ? "✓" : ""}
-                </span>
-                <span className="calx-legend-swatch" style={{ background: KIND_META[k].bg, color: KIND_META[k].color }}>{KIND_META[k].label}</span>
-              </button>
-            ))}
-          </div>
-        </aside>
-
-        {/* Graella principal */}
-        <div className="calx-main">
-          <div className="calx-toolbar">
-            <div className="calx-month-label">{calViewMode === "year" ? String(y) : capitalize(calViewMode === "week" ? weekLabel : monthLabel)}</div>
-            <div className="calx-nav" data-help="calendari-navega">
-              <button className="cal-nav-btn" onClick={goPrev}>‹</button>
-              <button className="cal-nav-btn" onClick={goNext}>›</button>
-            </div>
-          </div>
-          <div className="calx-grid-panel">
-            {calViewMode !== "year" && (<div className="calx-weekdays">
-              {WEEKDAY_SHORT.map((w) => <div key={w} className="calx-weekday">{w}</div>)}
-            </div>)}
-            {calViewMode === "year" ? (
-              <div className="calx-year">
-                {Array.from({ length: 12 }, (_, mi) => {
-                  const first = new Date(y, mi, 1);
-                  const off = (first.getDay() + 6) % 7;
-                  const dim = new Date(y, mi + 1, 0).getDate();
-                  const mCells: (number | null)[] = [];
-                  for (let i = 0; i < off; i++) mCells.push(null);
-                  for (let d = 1; d <= dim; d++) mCells.push(d);
-                  const monthCount = calConcerts.filter((c) => c.date.slice(0, 7) === `${y}-${pad2(mi + 1)}` && c.status !== "cancel·lat").length;
-                  return (
-                    <button
-                      key={mi} type="button" className="calx-year-month"
-                      onClick={() => { setCalMonthIndex(mi + (y - parseInt(today.slice(0, 4), 10)) * 12); setCalViewMode("month"); }}
-                    >
-                      <div className="calx-year-month-head">
-                        <span>{capitalize(MONTH_FULL[mi])}</span>
-                        {monthCount > 0 && <span className="calx-year-count">{monthCount}</span>}
-                      </div>
-                      <div className="calx-mini-grid">
-                        {mCells.map((d, i) => {
-                          if (!d) return <span key={"e" + i}></span>;
-                          const ds = `${y}-${pad2(mi + 1)}-${pad2(d)}`;
-                          const evs = eventsByDate[ds] || [];
-                          const ec = evs.length ? colorOf(evs[0]) : null;
-                          return (
-                            <span key={ds} className={"calx-year-day" + (ds === today ? " today" : "")}
-                              style={ec ? { background: ec.bg, color: ec.color, fontWeight: 700 } : {}}>
-                              {d}
-                            </span>
-                          );
-                        })}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : calViewMode === "week" ? (
-              <div className="calx-week calx-week-solo">
-                {weekDatesArr.map((dateStr) => renderDayCell(dateStr, parseInt(dateStr.slice(8, 10), 10), "week-cell"))}
-              </div>
-            ) : (
-              weeks.map((week, wi) => (
-                <div key={wi} className="calx-week">
-                  {week.map((dd, di) => {
-                    if (!dd) return <div key={di} className="calx-day empty"></div>;
-                    const dateStr = y + "-" + pad2(mIdx + 1) + "-" + pad2(dd);
-                    return renderDayCell(dateStr, dd);
-                  })}
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-
-        {/* Propers bolos */}
-        {calViewMode === "month" && (
-          <div className="cal-right-col">
-            <div className="cal-side-title">{sideTitle}</div>
-            <div className="cal-side-panel">
-              <div className="upcoming-days">
-                {shownDates.length ? dayCards(shownDates, forward.byDate) : <div className="empty-state">Cap actuació propera.</div>}
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {rsModalConcert && (
-        <RouteSheetModal
-          key={rsModalConcert.id}
-          concert={rsModalConcert}
-          onClose={() => setRsModalConcertId(null)}
-          onOpenPreview={() => { setRsModalConcertId(null); setRsPreviewConcertId(rsModalConcert.id); }}
-          contacts={contacts}
-        />
-      )}
-      {rsPreviewConcert && (
-        <RouteSheetPreview
-          concert={rsPreviewConcert}
-          onClose={() => setRsPreviewConcertId(null)}
-          onEdit={() => { setRsPreviewConcertId(null); setRsModalConcertId(rsPreviewConcert.id); }}
-        />
-      )}
-      {deleteTarget && (
-        <ConfirmDialog
-          title="Treure la marca de no disponible?"
-          message={<>Es tornarà a poder convocar-te sense cap avís els dies de &quot;{deleteTarget.title}&quot;.</>}
-          confirmLabel="Treure la marca"
-          busy={deleting}
-          onConfirm={confirmDeleteUnavailability}
-          onCancel={() => setDeleteTarget(null)}
-        />
-      )}
+      <section className="cal-list" aria-label={place.day ? dayName(place.day) : titleOfPlace(place)[0]}>
+        <div className="cal-list-head"><h3>{place.day ? dayName(place.day) : titleOfPlace(place)[0]}</h3>{loading ? wait : !list.length && <span>{none}</span>}{line}</div>
+        {list.map((c) => row(c, !place.day))}
+        {place.day && add(place.day)}
+      </section>
     </div>
   );
 }

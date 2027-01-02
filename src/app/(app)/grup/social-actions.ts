@@ -2,7 +2,7 @@
 
 import { db } from "@/lib/db";
 import { appChanged } from "@/lib/fresh";
-import { requireManagerAction } from "@/lib/current-user";
+import { requireManagerAction, runsBand } from "@/lib/current-user";
 import { requireBandAccess } from "@/lib/band-access";
 import { socialLink } from "@/lib/social-links";
 import type { SocialLinks, SocialPlatform, SocialStats, SocialTracking } from "@/lib/types";
@@ -12,9 +12,9 @@ import { PLATFORM_META, SOCIAL_PLATFORMS, type SocialSnapshot } from "@/lib/soci
 // Accions de la pàgina de xarxes socials del grup (Grup → Inici → Xarxes).
 
 async function ownBand(bandId: string): Promise<string> {
-  const { workspaceId } = await requireManagerAction();
+  const profile = await requireManagerAction(), { workspaceId } = profile;
   const owns = (await db().query("select 1 from bands where id=$1 and workspace_id=$2", [bandId, workspaceId])).rows[0];
-  if (!owns) throw new Error("Grup no trobat");
+  if (!owns || !runsBand(profile, bandId, workspaceId)) throw new Error("Grup no trobat");
   return workspaceId;
 }
 

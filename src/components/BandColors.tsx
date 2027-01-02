@@ -5,8 +5,8 @@ import Icon from "@/components/Icon";
 import { COLOR_PAIRS, logoColors, toHex, toHsl, type Hsl, type Pair } from "@/lib/band-colors";
 
 // Triar els dos colors d'un grup: a dalt, com queden junts; a sota, parelles ja fetes (la
-// primera, treta del logo). Tocant un dels dos colors surten els mandos per afinar-lo.
-export default function BandColors({ colors, logo, onChange }: { colors: Pair; logo?: string; onChange: (to: Pair) => void }) {
+// primera, treta del logo). Tocant un dels dos colors surten els mandos per afinar-lo. «pairsOnly»: només les parelles.
+export default function BandColors({ colors, logo, pairsOnly = false, onChange }: { colors: Pair; logo?: string; pairsOnly?: boolean; onChange: (to: Pair) => void }) {
   const [open, setOpen] = useState<0 | 1 | null>(null), [own, setOwn] = useState<Pair | null>(null);
   // Mentre s'afina, es té el color tal com l'han deixat els mandos: un gris no sap quin color era.
   const [fine, setFine] = useState<Hsl>(toHsl(colors[0]));
@@ -45,12 +45,12 @@ export default function BandColors({ colors, logo, onChange }: { colors: Pair; l
 
   return (
     <div className="bc">
-      <div className="bc-now" style={{ "--a": colors[0], "--b": colors[1] } as CSSProperties}>
+      {!pairsOnly && <div className="bc-now" style={{ "--a": colors[0], "--b": colors[1] } as CSSProperties}>
         {([0, 1] as const).map((i) => (
           <button key={i} type="button" className="bc-dot" aria-expanded={open === i} aria-label={i ? "Afina el color secundari" : "Afina el color principal"} title={i ? "Color secundari" : "Color principal"} style={{ background: colors[i] }} onClick={() => show(i)} />
         ))}
         <button type="button" className="bc-swap" aria-label="Intercanvia els dos colors" title="Intercanvia'ls" onClick={() => take([colors[1], colors[0]])}><Icon name="swap" size={17} /></button>
-      </div>
+      </div>}
       {open !== null && (
         <div className="bc-fine" role="group" aria-label={open ? "Color secundari" : "Color principal"}>
           {bars.map((b) => (

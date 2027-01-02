@@ -72,7 +72,7 @@ test("ningú de fora no hi entra, i un esdeveniment que no es veu a la llista ta
 
 test("un esdeveniment que no es veu ensenya un avís, no una pàgina d'error", async () => {
   actAs("gestor");
-  const page = JSON.stringify(await EventPage({ id: "no-hi-es" }), (k, v) => (typeof v === "function" ? v.name : v));
+  const page = JSON.stringify(await EventPage({ code: "no-hi-es" }), (k, v) => (typeof v === "function" ? v.name : v));
   assert.ok(page.includes("Missing") && !page.includes("EventScreen"));
 });
 
@@ -92,6 +92,22 @@ test("els enllaços antics i el formulari recarregat porten a la pantalla de l'e
   for (const old of ["/concerts/b", "/artista/concerts/b", "/concerts/b/dia", "/artista/concerts/b/dia"]) assert.equal(moved(old), "/esdeveniments/b", old);
 });
 
+test("l'adreça porta a l'esdeveniment pel codi: el nom pot ser qualsevol, i mai no n'obre un altre", async () => {
+  const { findId } = await load("lib/find-id.ts"), { codeOf, eventIn } = await load("lib/paths.ts"), { eventPath } = await load("lib/event-screen.ts");
+  const long = ["cmu499aa12ab34ef5", "cmu499aa1ffff0001", "cmu499bb2ffff0001"], own = "c1798848131088";
+  for (const id of [...long, own]) await db.query("insert into concerts (id, date, time, workspace_id, band_id, band_name, venue, city, festa_entitat) values ($1, '2031-05-10', '22:00', 'ws', 'g', 'Grup de prova', '', 'Vic', 'Festa Major')", [id]);
+  const to = (path) => findId("concerts", eventIn(path)), at = eventPath({ id: long[0], city: "Vic", festaEntitat: "Festa Major", date: "2031-05-10" });
+  assert.equal(at, "/esdeveniments/festa-major-vic-10-maig-2031-2ab34ef5");
+  for (const p of [at, at + "/balanc", "/esdeveniments/un-altre-nom-2ab34ef5", "/concerts/" + long[0], "/esdeveniments/" + long[0], "/artista/concerts/" + long[0] + "/dia"]) assert.equal(await to(p), long[0], p);
+  for (const p of ["/esdeveniments/festa-major-vic-" + codeOf(own), "/concerts/" + own]) assert.equal(await to(p), own, p);
+  assert.equal(await to("/concerts/b"), "b");
+  // Dos amb el mateix final: no s'obre cap dels dos, i no es diu res de cap.
+  assert.ok(!long.includes(await to("/esdeveniments/festa-major-vic-ffff0001")));
+  actAs("gestor2");
+  const page = JSON.stringify(await EventPage({ code: "2ab34ef5" }), (k, v) => (typeof v === "function" ? v.name : v));
+  assert.match(page, /Missing/); assert.doesNotMatch(page, /Festa Major|Grup de prova/);
+});
+
 test("la finestra provisional sap a quina pestanya va, i si es tanca abans d'hora no s'obre res", () => {
   globalThis.window = { location: { pathname: "/esdeveniments/b" } };
   try {
@@ -102,7 +118,7 @@ test("la finestra provisional sap a quina pestanya va, i si es tanca abans d'hor
     assert.deepEqual([getEventPreview().href, getEventPreview().tab], ["/esdeveniments/b/editar", "ruta"]);
     cancelEventPreview();
     assert.equal(takeCancelledEvent("/esdeveniments/b"), false);
-    assert.equal(takeCancelledEvent("/esdeveniments/b/editar"), true);
+    assert.equal(takeCancelledEvent("/esdeveniments/vic-b/editar"), true, "encara que el nom sigui un altre");
   } finally { delete globalThis.window; }
 });
 

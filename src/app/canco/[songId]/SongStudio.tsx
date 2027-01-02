@@ -17,12 +17,14 @@ import StorageManagerModal from "@/components/StorageManagerModal";
 import { useMedia } from "@/components/usePhone";
 import { useVisibleHeight } from "@/components/useVisibleHeight";
 import { useLeaveQuestion } from "@/lib/leave-question";
+import { paths } from "@/lib/paths";
 import { toPerformSong } from "@/lib/perform-song";
 import { ALL_VOICES, BACKING_TRACK, addInstrument, dropInstrument, filesByInstrument, filesToRename, moveFiles, restoreInstrument, strayInstruments, type InstrumentChange } from "@/lib/song-instruments";
 import type { Song, SongFile } from "@/lib/songs";
 import { sings } from "@/lib/stage-voices";
 import { instrumentBaseName, sortInstrumentInstances } from "@/lib/tags";
 import { normalize } from "@/lib/text";
+import { useAddress } from "@/lib/use-address";
 import SongAudios, { type Progress } from "./SongAudios";
 import SongData, { withTag } from "./SongData";
 import SongLyrics from "./SongLyrics";
@@ -45,6 +47,7 @@ export default function SongStudio({ song, bandId, bandName, bandLogo, bandColor
   backHref: string; backLabel: string;
 }) {
   const router = useRouter();
+  useAddress(paths.song(song.id, song.title));
   const page = useVisibleHeight(), body = useRef<HTMLElement>(null);
   const wide = useMedia("(min-width: 900px) and (min-height: 501px)");
   const { say, notice } = useNotice();

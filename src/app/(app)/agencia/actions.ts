@@ -4,7 +4,6 @@ import { db } from "@/lib/db";
 import { appChanged } from "@/lib/fresh";
 import { requireManagerAction } from "@/lib/current-user";
 import { requireFeature, groupCap } from "@/lib/billing";
-import { createAgencyInvitations, type AgencyInviteInput } from "@/lib/agency";
 import { createBandWithPeople, type CreateGroupInput, type CreateGroupResult } from "@/lib/group-create";
 import { syncBandPeopleToContacts } from "@/app/(app)/contactes/actions";
 import { spaceProblem, uploadFileBlob } from "@/lib/blob-storage";
@@ -44,14 +43,6 @@ export async function saveAgencyInfoAction(formData: FormData): Promise<{ ok: bo
   }
   appChanged();
   return { ok: true };
-}
-
-export async function inviteAgencyMembersAction(list: AgencyInviteInput[]): Promise<{ id: string; name: string; email: string; url: string }[]> {
-  const p = await requireOwner();
-  await requireFeature(p.workspaceId, "agency");
-  const out = await createAgencyInvitations(p.workspaceId, p.name, list);
-  appChanged();
-  return out;
 }
 
 export async function revokeAgencyInvitationAction(id: string) {
@@ -136,5 +127,5 @@ export async function createGroupAction(input: CreateGroupInput, self?: { instru
   }
   await syncBandPeopleToContacts(p.workspaceId, res.members.concat(res.crew));
   appChanged();
-  return { bandId: res.bandId, invites: res.invites };
+  return { bandId: res.bandId, url: res.url, invites: res.invites };
 }

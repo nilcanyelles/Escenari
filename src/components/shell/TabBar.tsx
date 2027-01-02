@@ -7,13 +7,13 @@ import Icon from "@/components/Icon";
 import { showSoon } from "@/components/Soon";
 import type { TabSlides } from "@/components/shell/slides";
 import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
-import { mainTabs, rootTab, tabAt, type MainTab, type MyGroup, type TabLink } from "@/lib/my-groups";
+import { mainTabs, rootTab, tabAt, type MainTab, type TabLink, type Where } from "@/lib/my-groups";
 import { SLIDE_MS } from "@/lib/pager";
 import { sameScreen } from "@/lib/paths";
 
 // La marca de l'ajuda «?» de cada pestanya (src/lib/help-tasks.ts).
-const HELP: Partial<Record<MainTab, string>> = { inici: "grup-tab-inici", equip: "grup-tab-equip", cancons: "grup-tab-cancons" };
-const GROW = 0.8; // quant més ampla és l'activa, al mòbil (style.css: .tabbar > a)
+const HELP: Partial<Record<MainTab, string>> = { inici: "grup-tab-inici", equip: "grup-tab-equip", cancons: "grup-tab-cancons", grups: "agencia-tab-grups" };
+const MANY = 6, grow = (tabs: unknown[]) => (tabs.length > MANY ? 1.1 : 0.8); // quant més ampla és l'activa, al mòbil (style.css: .tabbar > a)
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const phone = () => window.matchMedia("(max-width: 899px)").matches;
@@ -21,11 +21,11 @@ const phone = () => window.matchMedia("(max-width: 899px)").matches;
 // Les pestanyes de l'app: a baix al mòbil i a dalt a l'escriptori (vegeu style.css). El fons de
 // l'activa és una sola peça (.tab-pill) que va d'una a l'altra: seguint el dit quan es llisca la
 // pantalla (shell/slides.ts), sola quan es toca, o arrossegant-la des del menú mateix.
-export default function TabBar({ group, slides, onPlace }: {
-  group: MyGroup | null; slides: TabSlides | null;
+export default function TabBar({ where, slides, onPlace }: {
+  where: Where; slides: TabSlides | null;
   onPlace: (here: MainTab | null, within: MainTab | null) => void; // on s'és, tan bon punt hi és
 }) {
-  const path = usePathname(), now = tabAt(path), tabs = mainTabs(group), here = rootTab(tabs, path)?.key ?? null;
+  const path = usePathname(), now = tabAt(path), tabs = mainTabs(where), group = where && where !== "agencia" ? where : null, here = rootTab(tabs, path)?.key ?? null;
   const nav = useRef<HTMLElement>(null), pill = useRef<HTMLSpanElement>(null), at = useRef<number | null>(null);
   const live = useRef<{ tabs: TabLink[]; now: MainTab | null; slides: TabSlides | null }>({ tabs, now, slides });
   live.current = { tabs, now, slides };
@@ -40,6 +40,7 @@ export default function TabBar({ group, slides, onPlace }: {
     items.forEach((t, i) => t.style.setProperty("--a", String(clamp(l === r ? (i === l ? 1 : 0) : i === l ? 1 - f : i === r ? f : 0, 0, 1))));
     if (!a || !b) return;
     let x: number, w: number;
+    const GROW = grow(items);
     if (phone()) { // l'amplada de cada una canvia amb l'activa, però la peça sempre fa el mateix
       const u = a.offsetWidth / (1 + GROW * (l === r ? 1 : 1 - f)), end = b.offsetLeft - (l === r ? 0 : GROW * (1 - f) * u);
       w = u * (1 + GROW);
@@ -86,7 +87,7 @@ export default function TabBar({ group, slides, onPlace }: {
     const down = (e: PointerEvent) => { if (e.button || !phone() || on) return; on = "wait"; id = e.pointerId; x0 = e.clientX; };
     const move = (e: PointerEvent) => {
       if (!on || e.pointerId !== id) return;
-      const css = getComputedStyle(el), left = parseFloat(css.paddingLeft), n = live.current.tabs.length;
+      const css = getComputedStyle(el), left = parseFloat(css.paddingLeft), n = live.current.tabs.length, GROW = grow(live.current.tabs);
       const u = (el.clientWidth - left - parseFloat(css.paddingRight)) / (n + GROW), t = (e.clientX - el.getBoundingClientRect().left - left) / u - (1 + GROW) / 2;
       if (on === "wait") {
         if (Math.abs(e.clientX - x0) < 7) return;
@@ -133,14 +134,14 @@ export default function TabBar({ group, slides, onPlace }: {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
     if (slides?.tap(t.key)) { e.preventDefault(); return; }
     const to = new URL(t.href, location.href);
-    if (!sameScreen(to.pathname, location.pathname)) return;
+    if (!sameScreen(to.pathname, location.pathname, !!group)) return;
     // Dins del grup ja hi és tot carregat: canviar de secció és instantani.
     e.preventDefault();
     if (to.pathname + to.search !== location.pathname + location.search) window.history.pushState(null, "", t.href);
     window.scrollTo(0, 0);
   };
   return (
-    <nav ref={nav} className={"tabbar" + (group ? "" : " few")} aria-label="Seccions">
+    <nav ref={nav} className={"tabbar" + (where ? "" : " few") + (tabs.length > MANY ? " many" : "")} aria-label="Seccions">
       <span ref={pill} className="tab-pill" aria-hidden="true" />
       {tabs.map((t) => {
         const on = t.key === now, inside = <><span className="tabbar-ic"><Icon name={t.icon} size={20} />{t.soon && <i><Icon name="lock" size={9} /></i>}</span><b>{t.label}</b></>;

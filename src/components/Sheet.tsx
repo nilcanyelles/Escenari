@@ -86,7 +86,7 @@ export default function Sheet({ title, sub, step, tall, alone, action, onClose, 
       <div ref={drag} className={"te-sheet" + (tall ? " tall" : "")} role="dialog" aria-modal="true" aria-label={title}>
         <div className="te-grab" aria-hidden="true" />
         {step}
-        <div className="te-sheet-head">
+        <div className={"te-sheet-head" + (action && !sub ? " one" : "")}>
           <div><h3>{title}</h3>{sub && <p className="te-sub">{sub}</p>}</div>
           {action ? <div className="te-sheet-act">{action}<button type="button" className="cf-head-close" aria-label="Tanca" onClick={onClose}>✕</button></div>
             : <button type="button" className="cf-head-close" aria-label="Tanca" onClick={onClose}>✕</button>}

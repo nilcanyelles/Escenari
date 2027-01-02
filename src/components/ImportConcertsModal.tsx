@@ -7,7 +7,7 @@ import * as XLSX from "xlsx";
 import { IMPORT_COLUMNS, parseImportRows, type ParsedImport } from "@/lib/concert-import";
 import { importConcertRowsAction } from "@/app/(app)/concerts/actions";
 import type { Band } from "@/lib/types";
-import CreateGroupModal from "@/components/CreateGroupModal";
+import CreateGroup from "@/components/steps/CreateGroup";
 
 const TEMPLATE_EXAMPLES: (string | number)[][] = [
   ["12/07/2026", "22:00", "Confirmat", "Txarnego", "Festa Major", "Reus", "ES", "Plaça Mercadal", 1800, "Maria Puig", "Ajuntament de Reus", "600 000 000", "cultura@reus.cat"],
@@ -249,7 +249,7 @@ export default function ImportConcertsModal({ bands = [], asMember = false, onCl
         </div>
       </div>
       {createBandName != null && (
-        <CreateGroupModal initialName={createBandName} onClose={() => setCreateBandName(null)} />
+        <CreateGroup agency initialName={createBandName} closeLabel="Continua la importació" onClose={() => setCreateBandName(null)} />
       )}
       {assignBandKey != null && (
         <div className="modal-overlay" onClick={() => setAssignBandKey(null)}>

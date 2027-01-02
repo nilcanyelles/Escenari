@@ -5,7 +5,7 @@ import { validShareLink } from "@/lib/share-link";
 import { searchContacts, createRouteContact, publicContactFields } from "@/lib/contacts-data";
 import type { Contact } from "@/lib/types";
 
-// Contactes des del formulari públic de regidor (/f/token), validat per
+// Contactes des del formulari públic de regidor (/formulari/token), validat per
 // l'enllaç compartit en comptes de la sessió: la cerca només arriba als
 // contactes del full de ruta (kind "ruta" — promotors, tècnics de sala,
 // ajuntaments...), mai als músics de l'agència ni a les empreses de

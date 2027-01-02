@@ -11,6 +11,7 @@ import { eventTabs } from "@/lib/event-screen";
 import { today } from "@/lib/format";
 import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
 import { bandColor } from "@/lib/tags";
+import { samePage } from "@/lib/paths";
 
 // Finestra provisional d'un esdeveniment (o del seu formulari) mentre la de debò
 // ve de camí (vegeu lib/event-preview.ts). Té la mateixa mida i capçalera que
@@ -20,7 +21,7 @@ export default function EventPreviewLayer({ bands, isArtist }: { bands?: { id: s
   const e = useSyncExternalStore(subscribeEventPreview, getEventPreview, () => null);
   // Ja s'ha canviat de pantalla (la fitxa ha arribat, o s'ha anat a un
   // altre lloc): la provisional desapareix en el mateix instant.
-  const visible = !!e && e.from === pathname;
+  const visible = !!e && samePage(e.from, pathname);
 
   useIsomorphicLayoutEffect(() => { if (e && !visible) clearEventPreview(); }, [e, visible]);
   useEffect(() => {

@@ -48,7 +48,7 @@ export const FEATURE_LABELS: Record<Feature, string> = {
   contracts: "Contractes",
   invoices: "Factures i balanç",
   socialHistory: "Historial de xarxes",
-  agency: "Membres de l'agència",
+  agency: "L'equip de l'agència",
   subsBoard: "Borsa de suplents",
 };
 

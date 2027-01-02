@@ -12,13 +12,14 @@ import { hotelRow, hotelThere } from "./hospitality";
 import { dietesIndex, mealOf, shownMeals } from "./meals";
 import { mapsHrefFor } from "./nav-app";
 import { placeLabel, placeQuery } from "./trips";
-import { formatDateFull, isConcertOver, today } from "./format";
+import { MONTH_FULL, formatDateFull, isConcertOver, today } from "./format";
 import {
-  formatPhoneDisplay, gigSpot, isPlaceItem, llocColor, llocIcon, llocItemMapsHref, llocKind, normalizeRouteSheet, venuePointOf, 
+  dayPending, formatPhoneDisplay, gigSpot, isPlaceItem, llocColor, llocIcon, llocItemMapsHref, llocKind, normalizeRouteSheet, venuePointOf, 
   type HospitalitatItem, type LlocColor, type RouteSheet,
 } from "./route-sheet";
 import { normalize } from "./text";
 import { isTime } from "./wheel";
+import { paths, slug } from "./paths";
 import { liveSchedule } from "./event-hour";
 
 // Els estats d'un esdeveniment, en l'ordre en què es trien.
@@ -64,7 +65,7 @@ export function eventTabs(kind = "bolo"): EventTab[] {
     : ["informacio", "ubicacions", "convocatoria"];
 }
 
-// Els mateixos noms i colors que KIND_META (CalendariView), sense carregar aquell component.
+// Els mateixos noms i colors que KIND_META (lib/event-kind.ts), amb el fons una mica més fluix.
 const kindOf = (label: string, chroma: number, hue: number) => ({ label, color: `oklch(var(--tag-l) ${chroma} ${hue})`, soft: `oklch(0.7 ${chroma} ${hue} / 0.16)` });
 export const KINDS: Record<string, { label: string; color: string; soft: string }> = {
   bolo: kindOf("Bolo", 0.16, 290), assaig: kindOf("Assaig", 0.15, 155), reunio: kindOf("Reunió", 0.14, 70), altre: kindOf("Altre", 0.12, 230), premsa: kindOf("Premsa", 0.16, 10),
@@ -93,6 +94,17 @@ export function eventHead(c: Parameters<typeof eventTitle>[0]): { town: string; 
 
 // El mateix nom en una sola línia: «Vic · Festa Major».
 export const eventName = (c: Parameters<typeof eventTitle>[0]) => { const { town, title } = eventHead(c); return [town, title].filter(Boolean).join(" · "); };
+
+/** La seva adreça: el títol, la població i el dia, sense repetir res («/esdeveniments/festa-major-vic-13-febrer-2027-mjx3k9p2»).
+ *  Res més no hi ha de sortir mai: una adreça s'envia, i queda escrita a l'historial. «at»: una pestanya, o el formulari. */
+export function eventPath(c: { id: string; festaEntitat?: string; city?: string; kind?: string; date?: string; dayPending?: boolean; routeSheet?: unknown }, at: EventTab | "editar" = "informacio"): string {
+  const town = townOf(c.city), [y, m, d] = (c.dayPending ?? dayPending(c)) ? [] : (c.date || "").split("-"), month = MONTH_FULL[Number(m) - 1];
+  let name = slug(c.festaEntitat || "") || (kindOfEvent(c) === "bolo" && town ? "" : slug(kindLabel(kindOfEvent(c))));
+  const has = (x: string) => `-${name}-`.includes(`-${slug(x)}-`), add = (x: string) => { if (x && !has(x)) name += "-" + slug(x); };
+  add(town);
+  if (month) { const day = String(Number(d)); if (!has(day) || !has(month)) name += `-${day}-${month}`; add(y); }
+  return paths.event(c.id, name, at === "informacio" ? "" : at);
+}
 
 // Qui no hi està convocat: als bolos, segons la formació i a qui s'ha tret; a la
 // resta, també qui no és dels convidats, si se n'han triat.

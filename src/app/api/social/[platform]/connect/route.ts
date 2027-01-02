@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { randomBytes } from "node:crypto";
 import { db } from "@/lib/db";
-import { getProfile } from "@/lib/current-user";
+import { getProfile, runsBand } from "@/lib/current-user";
 import { OAUTH_COOKIE, appBaseUrl, authorizeUrl, isOAuthPlatform, oauthConfigured } from "@/lib/social-oauth";
 import { paths } from "@/lib/paths";
 
@@ -18,7 +18,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ platform
   if (!me || me.role !== "manager" || !me.workspaceId) return back("error=sessio");
   const bandId = new URL(req.url).searchParams.get("bandId") || "";
   const owns = (await db().query("select 1 from bands where id=$1 and workspace_id=$2", [bandId, me.workspaceId])).rows[0];
-  if (!owns) return back("error=grup");
+  if (!owns || !runsBand(me, bandId, me.workspaceId)) return back("error=grup");
   if (!oauthConfigured(platform)) return back(`error=config&platform=${platform}`);
 
   const nonce = randomBytes(12).toString("base64url");

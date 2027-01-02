@@ -12,7 +12,7 @@ import { bandPhotoDataUri } from "@/lib/tags";
 import { normalize } from "@/lib/text";
 import { markNewEvent, openEvent } from "@/lib/event-preview";
 import { listLinkedMemberNamesAction } from "@/app/(app)/grup/actions";
-import { paths } from "@/lib/paths";
+import { eventPath } from "@/lib/event-screen";
 
 // "+ Nou esdeveniment": si es miren tots els grups, primer es tria
 // de quin és. Després, una sola finestra (QuickEvent) per a tots els tipus, amb el més bàsic.
@@ -72,7 +72,7 @@ export default function NewEventButton({ bands, selectedBandId = "", allowBolo =
     if (!created) throw new Error("No s'ha creat");
     setStep("closed");
     markNewEvent(created.id);
-    openEvent(router, paths.event(created.id), { ...created, dayPending: !b.date });
+    openEvent(router, eventPath({ ...created, dayPending: !b.date }), { ...created, dayPending: !b.date });
   }
 
   const many = !selectedBandId && bands.length > 1;

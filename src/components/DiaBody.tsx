@@ -9,7 +9,7 @@ import { liveSchedule } from "@/lib/event-hour";
 // Cos de la vista "dia de bolo" (bombolles de mapa, horaris, contactes, qui
 // ve i allotjament/hospitalitat) — separat de la pàgina de gestor
 // perquè es pugui incrustar tal qual a sota del pòster de la pàgina
-// pública de confirmació (/conf/[token]): en compartir per WhatsApp des
+// pública de confirmació (/confirma/[token]): en compartir per WhatsApp des
 // del botó de compartir, qui rep l'enllaç veu la mateixa informació del
 // dia, no només un formulari d'assistència. "editable" activa el llapis
 // de "Qui ve" (només a la vista de gestor — mai a la pàgina pública).

@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import ContactesView from "@/components/ContactesView";
 import { getContacts, getBands } from "@/lib/data";
 import { getContactInteractions } from "@/lib/contacts-data";
@@ -5,19 +6,22 @@ import { getHiddenBandsByName, getTeamPhotosAndIg } from "@/lib/person-profile";
 import { requireAccount, requireArtist, requireManager } from "@/lib/current-user";
 import { getArtistBandsFull } from "@/lib/artist-data";
 import { contactsWorkspace, permsByBand } from "@/lib/band-access";
-import { scopeHere } from "@/lib/my-groups-data";
+import { hasAgency, scopeHere } from "@/lib/my-groups-data";
 import { bandFor } from "@/lib/money-for";
 import { memberPerms } from "@/lib/perms";
-import { paths } from "@/lib/paths";
+import { paths, withParams } from "@/lib/paths";
 import { titleOf } from "@/lib/titles";
 import { syncAllBandPeopleToContacts } from "@/app/(app)/contactes/actions";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: titleOf(paths.contacts()) };
 
-// Tots els contactes, no només els del grup obert (aquests són dins de Documents).
-export default async function AllContactsPage() {
-  return (await scopeHere(await requireAccount())).area === "manager" ? <ManagerContacts /> : <MemberContacts />;
+// Tots els contactes, no només els del grup obert (aquests són dins de Documents). Amb l'agència oberta són els de la
+// seva pestanya Documents.
+export default async function AllContactsPage({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  const profile = await requireAccount(), { bandId, area } = await scopeHere(profile);
+  if (!bandId && hasAgency(profile)) redirect(withParams(paths.home("contactes"), await searchParams));
+  return area === "manager" ? <ManagerContacts /> : <MemberContacts />;
 }
 
 const everything = (workspaceId: string) => Promise.all([getContacts(workspaceId), getBands(workspaceId), getContactInteractions(workspaceId), getHiddenBandsByName(workspaceId)]);

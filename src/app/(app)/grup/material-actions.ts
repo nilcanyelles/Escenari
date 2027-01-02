@@ -3,7 +3,7 @@
 import { randomBytes } from "node:crypto";
 import { db } from "@/lib/db";
 import { appChanged } from "@/lib/fresh";
-import { getProfile } from "@/lib/current-user";
+import { getProfile, runsBand } from "@/lib/current-user";
 import { requireBandAccess as requireBandPerm, requireConcertAccess } from "@/lib/band-access";
 import { spaceProblem, uploadFileBlob } from "@/lib/blob-storage";
 import { dropRiderFiles } from "@/lib/file-cleanup";
@@ -17,7 +17,7 @@ async function requireMaterialAccess(bandId: string, kind: "riders" | "setlists"
   if (!profile) throw new Error("Sessió no vàlida");
   const band = (await db().query("select workspace_id from bands where id=$1", [bandId])).rows[0];
   if (!band) throw new Error("Grup no trobat");
-  if (profile.role !== "manager" || profile.workspaceId !== band.workspace_id) {
+  if (!runsBand(profile, bandId, band.workspace_id)) {
     await requireBandPerm(bandId, kind).catch(() => { throw new Error("Sense permís d'edició"); });
   }
   return { workspaceId: band.workspace_id, ownerId: profile.clerkUserId };

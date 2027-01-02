@@ -267,6 +267,11 @@ export function splitKnown(saved: string[] | null | undefined): { instruments: s
   return { instruments: all.filter((x) => !x.startsWith(CREW)), crew: all.filter((x) => x.startsWith(CREW)).map((x) => x.slice(CREW.length)) };
 }
 export const joinKnown = (instruments: string[], crew: string[]) => [...instruments, ...crew.map((x) => CREW + x)];
+/** Les funcions de crew que algú diu que sap fer, de qualsevol de les seves fitxes. */
+export async function crewOf(clerkUserId: string): Promise<string[]> {
+  const { rows } = await db().query("select instruments from person_profiles where clerk_user_id=$1", [clerkUserId]);
+  return [...new Set(rows.flatMap((r) => splitKnown(r.instruments).crew))];
+}
 
 // «viewerId»: el compte de qui mira. Si és la persona mateixa, hi entren els grups de totes
 // les agències on és, units pel compte; per a la resta, només els d'aquesta agència.
@@ -361,7 +366,7 @@ export async function getPersonProfileData(token: string, viewerId?: string | nu
   }
   const busyDays: Record<string, string> = {};
   concerts.forEach((c) => {
-    if (c.answer !== "no" && !busyDays[c.date]) busyDays[c.date] = `${c.bandName} · ${c.city || c.venue || "bolo"}`;
+    if (c.answer !== "no" && !busyDays[c.date]) busyDays[c.date] = busyText(c);
   });
 
   return {
@@ -390,14 +395,23 @@ export function publicProfile(d: PersonProfileData): PersonProfileData {
   };
 }
 
+const busyText = (c: ProfileConcert) => `${c.bandName} · ${c.city || c.venue || "bolo"}`;
+/** Per a qui només porta alguns grups de l'agència: dels altres, ni bolos ni cançons; dels dies ocupats, només que ho són. */
+function onlyIn(d: PersonProfileData, mine: Set<string>): PersonProfileData {
+  const concerts = d.concerts.filter((c) => mine.has(c.bandId)), busyDays = Object.fromEntries(Object.keys(d.busyDays).map((day) => [day, "Ocupat"]));
+  concerts.forEach((c) => { if (c.answer !== "no") busyDays[c.date] = busyText(c); });
+  return { ...d, concerts, songs: d.songs.filter((s) => mine.has(s.bandId)), busyDays };
+}
+
 // El perfil tal com li toca a qui el mira. La persona mateixa i qui porta l'agència ho reben
 // tot; un company de grup, a més del que és públic, el contacte que ja veu a Equip i quants
 // bolos hi ha a la vista als grups on són tots dos (sense dates ni llocs); la resta, el públic.
-export async function profileFor(token: string, me: { clerkUserId: string; role: string; workspaceId: string | null } | null): Promise<{ data: PersonProfileData; isOwner: boolean; isManager: boolean } | null> {
+export async function profileFor(token: string, me: { clerkUserId: string; role: string; workspaceId: string | null; viewAllGroups?: boolean; assignedBandIds?: string[] } | null): Promise<{ data: PersonProfileData; isOwner: boolean; isManager: boolean } | null> {
   const data = await getPersonProfileData(token, me?.clerkUserId);
   if (!data) return null;
   const isOwner = !!me && !!data.clerkUserId && me.clerkUserId === data.clerkUserId;
   const isManager = !!me && me.role === "manager" && me.workspaceId === data.workspaceId;
+  if (isManager && !isOwner && me.viewAllGroups === false) return { data: onlyIn(data, new Set(me.assignedBandIds)), isOwner, isManager };
   if (isOwner || isManager) return { data, isOwner, isManager };
   const out = publicProfile(data);
   if (!me) return { data: out, isOwner, isManager };

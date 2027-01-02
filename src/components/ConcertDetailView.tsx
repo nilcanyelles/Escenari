@@ -61,10 +61,10 @@ import ContractPanel from "@/components/ContractPanel";
 import PlanLock from "@/components/PlanLock";
 import type { BillingInfo } from "@/lib/plans";
 import InlineDatePicker from "@/components/InlineDatePicker";
-import { EVENT_STATUSES, eventName, eventTitle } from "@/lib/event-screen";
+import { EVENT_STATUSES, eventName, eventPath, eventTitle } from "@/lib/event-screen";
 import VenueField from "@/components/VenueField";
 import { resolvePlaceToVenueFields, type VenuePick } from "@/components/VenueSearchField";
-import { KIND_META } from "@/components/CalendariView";
+import { KIND_META } from "@/lib/event-kind";
 import { bareEvent } from "@/lib/event-kind";
 import TimePeriodBubble from "@/components/TimePeriodBubble";
 import { CardFolds } from "@/components/FoldCard";
@@ -314,7 +314,7 @@ export default function ConcertDetailView({
   const rootRef = useRef<HTMLDivElement>(null);
   useIsomorphicLayoutEffect(() => {
     // Els trajectes ja no són al formulari: s'editen a Ubicacions, a la pantalla de l'esdeveniment.
-    if (window.location.hash === "#viatges") { router.replace(paths.event(concert.id) + "#ubicacions"); return; }
+    if (window.location.hash === "#viatges") { router.replace(eventPath(concert, "ubicacions")); return; }
     const at = formPlace(window.location.hash), asked = tabs.find(([k]) => k === at.tab);
     if (asked) { setTab(asked[0]); openedAt.current = asked[0]; }
     if (at.part && asked) setOnly(new Set([at.part]));
@@ -370,7 +370,7 @@ export default function ConcertDetailView({
   const [confirmBackOpen, setConfirmBackOpen] = useState(false);
   const [saveError, setSaveError] = useState("");
   const askToSave = () => { setSaveError(""); setConfirmBackOpen(true); };
-  const leave = useLeaveQuestion(dirty, askToSave, paths.event(concert.id));
+  const leave = useLeaveQuestion(dirty, askToSave, eventPath(concert));
   const handleBack = () => (dirty ? askToSave() : leave());
   // Última versió de "cf", sempre al dia — cal per als llocs que combinen
   // "cf" amb una resolució asíncrona (cerca de recinte/allotjament): si

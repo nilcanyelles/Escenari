@@ -8,7 +8,8 @@ import { DOUBLE_TAP } from "@/components/event/useDoubleTapEdit";
 import Icon from "@/components/Icon";
 import { HELP_SECTIONS, OPEN_PROFILE_MENU, searchTasks, taskVisible, type HelpAccess, type HelpSection, type HelpTask } from "@/lib/help";
 import { goTo } from "@/lib/use-url-param";
-import { placeIn, sameScreen } from "@/lib/paths";
+import { placeIn, sameScreen, toAgency } from "@/lib/paths";
+import { goGroup } from "@/lib/band-cookie";
 
 // L'ajuda d'Escenari: el botó «?» de la capçalera (cercar una tasca i llegir-ne
 // els passos) i la guia que l'ensenya a la pantalla, pas a pas, rodejant el que
@@ -41,8 +42,9 @@ export function startGuide(t: HelpTask, router: ReturnType<typeof useRouter>, gu
   // Amb un paràmetre (?tab=…, una pestanya de la pantalla), cal anar-hi encara que ja siguis a la
   // pantalla; goTo ho diu a la pantalla si ja és a l'adreça exacta.
   if (!menu) {
-    if (t.route.includes("?")) goTo(router, t.route);
-    else if (location.pathname !== t.route) router.push(t.route);
+    if (t.route.includes("?") || toAgency(t.route)) goTo(router, t.route);
+    // Les d'Esdeveniments comencen a la Llista, encara que es miri el Calendari.
+    else if (location.pathname !== t.route || new URLSearchParams(location.search).has("vista")) router.push(t.route);
   }
   if (menu && !guided) window.dispatchEvent(new Event(OPEN_PROFILE_MENU));
   window.dispatchEvent(new Event(EVENT));
@@ -377,16 +379,16 @@ export function HelpGuide() {
   const { task, step } = state;
   const p = task.steps[step];
   const last = step === task.steps.length - 1;
-  const target = p.route ?? task.route.split("?")[0];
+  const agency = toAgency(p.route ?? task.route), target = p.route ?? task.route.split("?")[0], all = document.querySelector<HTMLElement>(".gpick[data-all]");
   // El que marca la capçalera (la cerca, el «?», el menú del compte) és a totes
   // les pantalles que la tenen: no és «una altra pantalla» si la capçalera es veu.
   // Si el que falta és una opció del menú del compte, és que el menú és tancat.
   const headerMark = !!p.help && (p.help.startsWith("perfil-menu") || p.help === "cerca-obrir" || p.help === "ajuda-boto");
   const headerHere = lost && headerMark && [...document.querySelectorAll('[data-help="perfil-menu"]')].some((el) => el.getClientRects().length > 0);
-  // Qui té «Tots els grups» triat no té Inici (porta als esdeveniments):
-  // «Vés-hi» hi tornaria. Primer ha de triar el grup a dalt, i la guia segueix sola.
-  const pickGroup = lost && !headerMark && !!placeIn(target) && !placeIn(path) && !!document.querySelector(".gpick[data-all]");
-  const elsewhere = lost && !pickGroup && (headerMark ? !headerHere : !sameScreen(path, target));
+  // Amb «Tots els grups» triat, el que és d'un grup no hi és: primer s'ha de triar a dalt, i la guia segueix sola. El
+  // que és de l'agència, en canvi, només hi és amb «Tots els grups».
+  const pickGroup = lost && !headerMark && !agency && !!placeIn(target) && !!all?.querySelector("button.gpick-logo");
+  const elsewhere = lost && !pickGroup && (headerMark ? !headerHere : (!!agency && !all) || !sameScreen(path, target, all?.dataset.all !== "agencia"));
   const menuClosed = lost && headerHere && !!p.help?.startsWith("perfil-menu-");
 
   return createPortal(
@@ -408,7 +410,7 @@ export function HelpGuide() {
           </p>
         )}
         <div className="guide-panel-actions">
-          {elsewhere && <button type="button" className="btn-outline" onClick={() => router.push(target)}>Vés-hi</button>}
+          {elsewhere && <button type="button" className="btn-outline" onClick={() => (agency ? goGroup("", agency) : router.push(target))}>Vés-hi</button>}
           {pickGroup && <button type="button" className="btn-outline" onClick={() => window.dispatchEvent(new Event(OPEN_PICKER))}>Tria el grup</button>}
           {menuClosed && <button type="button" className="btn-outline" onClick={() => window.dispatchEvent(new Event(OPEN_PROFILE_MENU))}>Obre el menú</button>}
           <span style={{ marginLeft: "auto" }} />

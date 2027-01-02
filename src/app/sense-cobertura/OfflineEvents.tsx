@@ -6,14 +6,14 @@ import EventScreen from "@/components/event/EventScreen";
 import { eventLine } from "@/components/event/EventTop";
 import { applyTheme } from "@/components/ThemeSync";
 import { savedEvents, type SavedEvent } from "@/lib/event-offline";
-import { eventTitle } from "@/lib/event-screen";
+import { eventPath, eventTitle } from "@/lib/event-screen";
 import { MONTH_ABBR, today } from "@/lib/format";
 import { registerCustomInstruments } from "@/lib/tags";
 import { THEME_COOKIE } from "@/lib/theme";
-import { paths, eventIn } from "@/lib/paths";
+import { codeOf, eventIn, paths } from "@/lib/paths";
 
 // Sense cobertura: l'esdeveniment que s'anava a obrir, tal com estava l'última
-// vegada, o la llista dels que s'han obert en aquest aparell. L'adreça no canvia,
+// vegada, o la llista dels que s'han obert en aquest aparell. L'adreça és la mateixa,
 // i quan torna la cobertura n'hi ha prou de tornar-la a carregar.
 export default function OfflineEvents() {
   const [all, setAll] = useState<SavedEvent[] | null>(null);
@@ -26,15 +26,15 @@ export default function OfflineEvents() {
       const now = today(), late = (e: SavedEvent) => (e.data.concert.date < now ? 1 : 0), date = (e: SavedEvent) => e.data.concert.date;
       // Primer els que vénen, del més proper al més llunyà; després els passats.
       setAll(list.sort((a, b) => late(a) - late(b) || (late(a) ? date(b).localeCompare(date(a)) : date(a).localeCompare(date(b)))));
-      const id = eventIn(location.pathname);
-      if (list.some((e) => e.id === id)) setOpen(id);
+      const code = eventIn(location.pathname), it = list.find((e) => codeOf(e.id) === code);
+      if (it) setOpen(it.id);
     });
   }, []);
 
   if (!all) return null;
   const e = all.find((x) => x.id === open);
   const go = (to: SavedEvent | null) => {
-    window.history.replaceState(window.history.state, "", to ? paths.event(to.id) : paths.events);
+    window.history.replaceState(window.history.state, "", to ? eventPath(to.data.concert) : paths.events);
     setOpen(to?.id || "");
   };
   if (e) return (

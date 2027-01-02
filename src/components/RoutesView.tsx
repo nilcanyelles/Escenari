@@ -20,6 +20,7 @@ import {
   compareConcerts, concertShortName, concertsOfTrips, findConcert, LEVEL_LABELS, levelFor, realDate, routeName, splitIntoRoutes,
   type BandTrips, type Tour, type Trip, type TripInput, type TripPlace, type TripRoute,
 } from "@/lib/trips";
+import { eventPath } from "@/lib/event-screen";
 import { paths } from "@/lib/paths";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -198,8 +199,8 @@ export default function RoutesView({ bands, today, navApp }: {
     const gigs = concertsOfTrips(trips, data.concerts);
     return gigs.length > 0 && (
       <div className="route-stops">
-        {gigs.map((c) => <Link key={c.id} href={paths.event(c.id)} className="route-stop"
-          onClick={previewOnClick(paths.event(c.id), { ...c, bandName: data.bandName, festaEntitat: c.title })}><span className="t-dim">{formatDateShort(c.date)}</span> {concertShortName(c)}</Link>)}
+        {gigs.map((c) => <Link key={c.id} href={eventPath({ ...c, festaEntitat: c.title })} className="route-stop"
+          onClick={previewOnClick(eventPath({ ...c, festaEntitat: c.title }), { ...c, bandName: data.bandName, festaEntitat: c.title })}><span className="t-dim">{formatDateShort(c.date)}</span> {concertShortName(c)}</Link>)}
       </div>
     );
   }

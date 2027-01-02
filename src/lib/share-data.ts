@@ -23,7 +23,7 @@ export type ShareLink = {
   answers: ShareAnswer[]; // quines, i quan
   emailSentAt: string | null;
   createdAt: string;
-  // Codi d'accés de la pantalla d'avís (/f/[token]) — null = enllaç sense
+  // Codi d'accés de la pantalla d'avís (/formulari/[token]) — null = enllaç sense
   // codi, obert amb l'enllaç sol (compatibilitat amb els d'abans).
   accessCode: string | null;
   codeExpiresAt: string | null;

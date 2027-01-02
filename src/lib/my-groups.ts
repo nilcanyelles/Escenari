@@ -54,20 +54,27 @@ export const sectionsFor = (area: GroupArea, perms: MemberPerms) => groupTabs(pe
 
 // ---- Quin grup hi ha obert ----
 
-/** El de la cookie, si encara hi és. Amb un sol grup, sempre aquell. "" = tots. */
-export function currentGroup(groups: MyGroup[], cookie: string): string {
-  if (groups.length === 1) return groups[0].id;
+/** On s'és: a un grup, a l'agència (tots els que porta) o, qui no en té cap, a «Tots els grups» (null). */
+export type Where = MyGroup | "agencia" | null;
+
+/** El de la cookie, si encara hi és. "" = tots. Sense agència i amb un sol grup, sempre aquell. */
+export function currentGroup(groups: MyGroup[], cookie: string, agency = false): string {
+  if (groups.length === 1 && !agency) return groups[0].id;
   return groups.some((g) => g.id === cookie) ? cookie : "";
 }
-/** El grup amb què s'entra a l'app: l'últim que es va fer servir i, si ja no hi és, el primer dels seus. */
-export function entryGroup(groups: MyGroup[], cookie: string, last: string): MyGroup | null {
-  const by = (id: string) => (id ? groups.find((g) => g.id === id) : undefined);
+/** On s'entra a l'app: a l'últim lloc on s'era (un grup o l'agència) i, si ja no hi és, al primer dels seus grups.
+ * «cookie»: undefined si no s'ha triat mai res en aquest aparell; "" si l'últim que es va triar és «Tots els grups». */
+export function entryGroup(groups: MyGroup[], cookie: string | undefined, last: string, agency = false): Where {
+  if (agency && (cookie === "" || !groups.length)) return "agencia";
+  const by = (id?: string) => (id ? groups.find((g) => g.id === id) : undefined);
   return by(cookie) || by(last) || groups.find((g) => g.mine) || groups[0] || null;
 }
+/** Els grups de l'agència. Els altres són de fora: s'hi toca, però els porta algú altre. */
+export const ofAgency = (groups: MyGroup[]) => groups.filter((g) => g.area === "manager");
 
 // ---- La barra de pestanyes ----
 
-export type MainTab = "inici" | "esdeveniments" | "cancons" | "equip" | "recursos" | "estadistiques";
+export type MainTab = "inici" | "esdeveniments" | "cancons" | "grups" | "equip" | "recursos" | "estadistiques";
 export type TabLink = { key: MainTab; label: string; icon: IconName; href: string; soon?: boolean };
 /** De quina pestanya penja cada pantalla del grup: les que no hi són, d'Inici. */
 const TAB_OF: Partial<Record<GroupPlace, MainTab>> = { cancons: "cancons", equip: "equip", recursos: "recursos", documents: "recursos", cotxes: "recursos", contactes: "recursos" };
@@ -76,34 +83,36 @@ export const TAB_SECTIONS: Partial<Record<MainTab, GroupTab[]>> = { cancons: ["c
 
 const section = (group: MyGroup, tab: MainTab) => TAB_SECTIONS[tab]?.find((s) => group.sections.includes(s));
 
-/** Les pestanyes d'un grup, o les de «Tots els grups» (null). Les que no pot veure no hi surten. */
-export function mainTabs(group: MyGroup | null): TabLink[] {
+/** Les pestanyes d'un grup, les de l'agència o les de «Tots els grups» sense agència. Les que no pot veure no hi surten. */
+export function mainTabs(where: Where): TabLink[] {
+  const group = where === "agencia" ? null : where, all = where === "agencia"; // l'agència les té totes
   const out: TabLink[] = [], place = (key: "inici" | "cancons" | "equip" | "recursos", icon: IconName) => out.push({ key, label: PLACE_NAME[key], icon, href: paths.home(key) });
-  if (group) place("inici", "home");
+  if (where) place("inici", "home");
   out.push({ key: "esdeveniments", label: "Esdeveniments", icon: "calendar", href: paths.events });
-  if (group) {
-    if (section(group, "cancons")) place("cancons", "music");
-    if (section(group, "equip")) place("equip", "users");
+  if (where) {
+    if (all || section(group!, "cancons")) place("cancons", "music");
+    if (all) out.push({ key: "grups", label: "Grups", icon: "grid", href: paths.groups });
+    if (all || section(group!, "equip")) place("equip", "users");
     place("recursos", "file"); // Documents, el drive, el veu tothom
   }
   out.push({ key: "estadistiques", label: "Estadístiques", icon: "pie", href: paths.stats, soon: SOON.stats });
   return out;
 }
 
-/** La pestanya on s'és, o null en una pantalla personal (perfil, biblioteca, agència…). */
+/** La pestanya on s'és, o null en una pantalla personal (perfil, biblioteca…). */
 export function tabAt(path: string): MainTab | null {
   const at = (root: string) => isIn(path, root), place = placeIn(path);
   if (at(paths.events) || at(paths.trips)) return "esdeveniments";
   if (at(paths.stats)) return "estadistiques";
   if (place) return TAB_OF[place] || "inici";
-  return at(paths.socials) ? "inici" : at(paths.subs) ? "equip" : at(paths.contacts()) ? "recursos" : null;
+  return at(paths.groups) ? "grups" : at(paths.socials) || at(paths.plan) ? "inici" : at(paths.subs) ? "equip" : at(paths.contacts()) ? "recursos" : null;
 }
 
 /** La pestanya de la qual s'és a la portada (no en una pantalla de dins). */
 export const rootTab = (tabs: TabLink[], path: string): TabLink | undefined => tabs.find((t) => !t.soon && t.href === path);
 
 /** On es va en canviar de grup: a la mateixa pestanya, si hi és; si no, a la primera. */
-export function hrefIn(group: MyGroup | null, tab: MainTab | null): string {
-  const tabs = mainTabs(group);
+export function hrefIn(where: Where, tab: MainTab | null): string {
+  const tabs = mainTabs(where);
   return (tabs.find((t) => t.key === tab && !t.soon) || tabs[0]).href;
 }

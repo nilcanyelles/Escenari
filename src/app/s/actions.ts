@@ -5,7 +5,7 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import { db } from "@/lib/db";
 import { shownSql } from "@/lib/hidden-events";
 
-// El suplent proposat (des de l'enllaç /s/token que li ha enviat el membre
+// El suplent proposat (des de l'enllaç /suplencia/token que li ha enviat el membre
 // que no pot venir) es presenta a la cerca: si el compte és nou, se li crea
 // el perfil d'artista amb el nom i els instruments que ha escrit; i queda
 // com a candidatura pendent perquè el gestor l'accepti o la rebutgi des de

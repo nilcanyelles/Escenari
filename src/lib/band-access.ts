@@ -1,6 +1,6 @@
 import { db } from "./db";
 import { shownSql } from "./hidden-events";
-import { getProfile, type Profile } from "./current-user";
+import { getProfile, type Profile, runsBand } from "./current-user";
 import { permsIn, ALL_PERMS } from "./perms";
 import type { MemberPerms } from "./types";
 
@@ -25,14 +25,7 @@ export async function requireBandAccess(bandId: string, perm?: keyof MemberPerms
   // restringida a certs grups (assignedBandIds) només hi té aquest accés
   // total si el grup hi és — si no, cau a la comprovació de membre de grup
   // de sota (igual que un músic qualsevol, no per ser de l'agència).
-  if (profile.role === "manager" && profile.workspaceId === band.workspace_id) {
-    if (profile.viewAllGroups || profile.assignedBandIds.includes(bandId)) {
-      return {
-        profile, workspaceId: band.workspace_id, isManager: true, memberName: "",
-        perms: { ...ALL_PERMS },
-      };
-    }
-  }
+  if (runsBand(profile, bandId, band.workspace_id)) return { profile, workspaceId: band.workspace_id, isManager: true, memberName: "", perms: { ...ALL_PERMS } };
 
   const link = (await db().query(
     "select member_name from band_members where band_id=$1 and clerk_user_id=$2",

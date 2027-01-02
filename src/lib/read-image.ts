@@ -1,5 +1,5 @@
-/** Llegeix una imatge i la redimensiona (256 px màx.) perquè el dataURL que va a la base de dades sigui petit. */
-export function readImage(file: File | undefined, set: (dataUrl: string) => void, max = 256) {
+/** Llegeix una imatge i la redimensiona (256 px màx.) perquè el dataURL que va a la base de dades sigui petit. «fail»: no s'ha pogut obrir. */
+export function readImage(file: File | undefined, set: (dataUrl: string) => void, max = 256, fail?: () => void) {
   if (!file) return;
   const img = new Image();
   const url = URL.createObjectURL(file);
@@ -12,5 +12,6 @@ export function readImage(file: File | undefined, set: (dataUrl: string) => void
     set(canvas.toDataURL("image/png"));
     URL.revokeObjectURL(url);
   };
+  img.onerror = () => { URL.revokeObjectURL(url); fail?.(); };
   img.src = url;
 }

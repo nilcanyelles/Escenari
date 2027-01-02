@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime.js";
 import { actAs, freshDb, load } from "./support/app.mjs";
 
-const { default: Page } = await load("app/p/[token]/page.tsx");
+const { default: Page } = await load("app/persona/[token]/page.tsx");
 let db;
 const open = async (user) => {
   actAs(user);

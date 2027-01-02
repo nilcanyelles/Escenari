@@ -63,23 +63,23 @@ test("el primer que ve: nom, població i data, sense el lloc ni l'hora", () => {
 test("de costat, els tres primers que venen, per ordre i sense cancel·lats ni passats; cadascun obre el seu", () => {
   const list = [ev("e", "2027-02-01"), ev("b", "2027-01-05", "assaig"), ev("x", "2027-01-03", "bolo", "cancel·lat"), ev("a", "2027-01-02"), ev("p", "2026-01-02"), ev("c", "2027-01-30", "reunio")];
   const opens = (l) => [...html("2026-12-29", l).matchAll(/<a [^>]*class="gr-ev-next"[^>]*>/g)].map((m) => m[0].match(/href="([^"]*)"/)[1]);
-  assert.deepEqual(opens(list), ["/esdeveniments/a", "/esdeveniments/b", "/esdeveniments/c"]);
-  assert.deepEqual(opens(list.slice(0, 1)), ["/esdeveniments/e"]);
+  assert.deepEqual(opens(list), ["/esdeveniments/girona-2-gener-2027-a", "/esdeveniments/assaig-girona-5-gener-2027-b", "/esdeveniments/reunio-girona-30-gener-2027-c"]);
+  assert.deepEqual(opens(list.slice(0, 1)), ["/esdeveniments/girona-1-febrer-2027-e"]);
   assert.deepEqual(opens([]), []);
 });
 
 test("el recompte: una xifra per a cada mena d'esdeveniment que hi hagi", () => {
-  const counts = (l) => html("2026-12-29", l).match(/class="gr-ev-counts">(.*?)<\/p>/)[1].replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-  const list = [ev("a", "2027-01-02"), ev("b", "2027-01-05", "assaig"), ev("c", "2027-01-06", "reunio"), ev("d", "2027-01-07", "premsa")];
-  assert.equal(counts([ev("z", "2027-01-01", "altre"), ...list]), "1 bolo 1 assaig 1 reunió 1 premsa 1 altre");
+  const counts = (l) => html("2100-12-29", l).match(/class="gr-ev-counts">(.*?)<\/p>/)[1].replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  const list = [ev("a", "2101-01-02"), ev("b", "2101-01-05", "assaig"), ev("c", "2101-01-06", "reunio"), ev("d", "2101-01-07", "premsa")];
+  assert.equal(counts([ev("z", "2101-01-01", "altre"), ...list]), "1 bolo 1 assaig 1 reunió 1 premsa 1 altre");
   assert.equal(counts(list.slice(0, 1)), "1 bolo");
 });
 
 test("tocar el calendari obre el Calendari; la resta de la fitxa, la Llista", () => {
   const h = html("2026-12-29", [ev("a", "2027-01-02")]).replace(/&amp;/g, "&"), links = [...h.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
   assert.equal(links[0], "/esdeveniments");
-  assert.equal(links.filter((l) => l === "/esdeveniments?vista=calendari").length, 2); // la setmana del mòbil i les cinc de l'ordinador
-  assert.equal(links.filter((l) => l === "/esdeveniments?vista=calendari&dia=2027-01-02").length, 2);
+  assert.equal(links.filter((l) => l === "/esdeveniments?vista=mes").length, 2); // la setmana del mòbil i les cinc de l'ordinador
+  assert.equal(links.filter((l) => l === "/esdeveniments?vista=mes&dia=2027-01-02").length, 2);
 });
 
 test("al mòbil, els set dies que venen, d'avui endavant, també quan no hi ha res", () => {

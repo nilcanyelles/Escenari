@@ -193,7 +193,7 @@ export async function respondConfAction(
 // ---------- Suplents proposats des de l'enllaç de confirmació ----------
 // Qui diu que no pot venir pot proposar un suplent: si ja té compte
 // d'Escenari, el busca i queda com a candidatura pendent; si no, genera un
-// enllaç (/s/token) perquè s'hi creï el compte i s'hi presenti. Tot va a
+// enllaç (/suplencia/token) perquè s'hi creï el compte i s'hi presenti. Tot va a
 // parar a la mateixa cerca de suplent (backup_requests) que el gestor veu a
 // la fitxa del concert, on l'accepta o la rebutja.
 

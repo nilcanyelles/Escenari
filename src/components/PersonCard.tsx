@@ -9,8 +9,8 @@ import Sheet, { useDragToClose } from "@/components/Sheet";
 import VerifiedTick from "@/components/VerifiedTick";
 import CrewField from "@/components/CrewField";
 import InstrumentPicker, { InstrumentsSheet } from "@/components/InstrumentPicker";
-import ProfileEditor from "@/app/p/[token]/ProfileEditor";
-import ProfileShareModal from "@/app/p/[token]/ProfileShareModal";
+import ProfileEditor from "@/app/persona/[token]/ProfileEditor";
+import ProfileShareModal from "@/app/persona/[token]/ProfileShareModal";
 import { updateBandCrewAction, updateBandInstrumentsAction } from "@/app/p/profile-actions";
 import { goGroup } from "@/lib/band-cookie";
 import { CrewRoleSvg, crewRoleIconKey } from "@/lib/crewRoles";
@@ -21,7 +21,7 @@ import { bandColor, instrumentIconFor } from "@/lib/tags";
 import { paths } from "@/lib/paths";
 
 // La fitxa d'una persona, com un cartell: la foto, el nom, què fa, com contactar-hi, les
-// xifres i els grups, tot d'un cop d'ull. La mateixa al teu perfil, des d'Equip i als enllaços /p/….
+// xifres i els grups, tot d'un cop d'ull. La mateixa al teu perfil, des d'Equip i als enllaços /persona/….
 
 const one = (n: number, un: string, molts: string) => (n === 1 ? un : molts);
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
@@ -153,7 +153,7 @@ export default function PersonCard({ card: c, here, foot, loading, onClose, onCh
           <Figures list={[[c.done, one(c.done, "bolo fet", "bolos fets"), true], [c.rehearsals, one(c.rehearsals, "assaig fet", "assajos fets")], [c.since, "primer bolo"]]} />
         ) : k > 0 && !loading && <p className="per-yet">Encara no {c.mine ? "has" : "ha"} fet cap bolo.</p>}
 
-        {c.mine && !c.groups.length && !loading && <Link className="per-join" href={paths.joinGroup()}><Icon name="users" /><b>Uneix-te a un grup o crea&apos;n un</b><Icon name="next" /></Link>}
+        {c.mine && !c.groups.length && !loading && <Link className="per-join" href={paths.newGroup}><Icon name="users" /><b>Crea un grup<small>Si t&apos;han convidat, obre l&apos;enllaç que t&apos;han passat</small></b><Icon name="next" /></Link>}
         {k > 0 && (
           <div className={"per-groups" + (group ? " mini" : k === 1 ? " one" : k > 3 ? " many" : "")} style={{ "--k": k === 1 ? 1 : k > 3 ? 4 : 3, "--kd": k > 4 ? 4 : k } as CSSProperties}>
             {groups.map((g) => (

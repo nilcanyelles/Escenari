@@ -88,7 +88,8 @@ export function usePanes(o: Options) {
       const { tabs, tab, stay } = now.current, t = tabs[i], p = live.pager!;
       if (t === tab) return;
       const ask = stay();
-      if (ask) { queueMicrotask(() => { p.go(tabs.indexOf(tab)); ask(() => go(t)); }); return; }
+      // Un cop desat hi va directament: l'historial i les dades s'estan movent, i la pestanya del costat podria no ser-hi a temps.
+      if (ask) { queueMicrotask(() => { p.go(tabs.indexOf(tab)); ask(() => now.current.onTab(t)); }); return; }
       need([t]);
       const scroll = page(), y = scroll.scrollTop, to = live.at.get(t)!;
       live.at.set(tab, y); live.left.set(tab, y);

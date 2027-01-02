@@ -8,7 +8,7 @@ import { prerenderToNodeStream } from "react-dom/static";
 import { NextRequest } from "next/server.js";
 import { actAs, freshDb, load } from "./support/app.mjs";
 
-const { default: middleware } = await load("middleware.ts"), { moved } = await load("lib/paths.ts");
+const { default: middleware } = await load("middleware.ts"), { inside, moved } = await load("lib/paths.ts");
 
 const APP = new URL("../src/app/", import.meta.url);
 
@@ -53,7 +53,10 @@ async function follow(address) {
     const chosen = /escenari_band=([^;]*)/.exec(gate?.headers.get("x-middleware-request-cookie") || "")?.[1];
     assert.ok(!gate?.headers.has("set-cookie"), "un enllaç no canvia el grup triat fins que es veu que és seu");
     if (chosen) globalThis.__testCookie = chosen;
-    const route = find(url);
+    // L'adreça amb el nom, el servidor la fa sense.
+    const rewritten = gate?.headers.get("x-middleware-rewrite"), real = rewritten ? new URL(rewritten) : url;
+    assert.equal(real.pathname + real.search, inside(url.pathname) + url.search);
+    const route = find(real);
     assert.ok(route, `${address}: no hi ha cap pantalla`);
     globalThis.__testUrl = url;
     if (/^\/(compte|sign-in|sign-up)/.test(url.pathname)) return { at: address, html: "" }; // són de Clerk
@@ -97,9 +100,11 @@ before(async () => {
   const band = async (id, ws, members, crew = []) => {
     await db.query("insert into bands (id, name, workspace_id, join_code, join_code_active, members, crew, public_token) values ($1, $2, $3, $4, true, $5, $6, $7)", [id, NAMES[id], ws, id.toUpperCase(), JSON.stringify(members), JSON.stringify(crew), "g_" + id]);
     for (const kind of ["bolo", "assaig"]) {
-      await db.query("insert into concerts (id, workspace_id, band_id, band_name, date, kind, status, venue, city, time) values ($1, $2, $3, $4, $5, $6, 'confirmat', 'Sala', 'Olot', '22:00')", [`${id}-${kind}`, ws, id, NAMES[id], kind === "bolo" ? "2099-01-01" : "2099-01-08", kind]);
+      await db.query("insert into concerts (id, workspace_id, band_id, band_name, date, kind, status, venue, city, time) values ($1, $2, $3, $4, $5, $6, 'confirmat', 'Sala', 'Olot', '22:00')", [`${id}_${kind}`, ws, id, NAMES[id], kind === "bolo" ? "2099-01-01" : "2099-01-08", kind]);
     }
-    await db.query("insert into concerts (id, workspace_id, band_id, band_name, date, kind, status, venue, city, time) values ($1, $2, $3, $4, '2020-01-01', 'bolo', 'confirmat', 'Sala', 'Olot', '22:00')", [`${id}-fet`, ws, id, NAMES[id]]);
+    await db.query("insert into concerts (id, workspace_id, band_id, band_name, date, kind, status, venue, city, time) values ($1, $2, $3, $4, '2020-01-01', 'bolo', 'confirmat', 'Sala', 'Olot', '22:00')", [`${id}_fet`, ws, id, NAMES[id]]);
+    await db.query("insert into songs (id, workspace_id, band_id, title) values ($1, $2, $3, $4)", [id + "_canco", ws, id, "Cançó de " + NAMES[id]]);
+    await db.query("insert into riders (id, workspace_id, band_id, name, public_token) values ($1, $2, $3, $4, $1)", [id + "_rider", ws, id, "Rider de " + NAMES[id]]);
   };
   await band("solgrup", "wx", [P("un", "Veu", admin)]);
   await band("tocaA", "wd", [P("dos", "Baix")], []);
@@ -110,7 +115,7 @@ before(async () => {
 });
 after(() => db.close());
 
-const PUBLIC = /^\/(a|ct|conf|f|i|j|m|p|s|u|onboarding|escull-usuari|sign-in|sign-up|compte|\.well-known|sw\.js|ia)(\/|$)/;
+const PUBLIC = /^\/(formulari|confirma|suplencia|contracte|aprova|pdf|persona|invitacio|uneix-te|invitacio-agencia|onboarding|escull-usuari|sign-in|sign-up|compte|\.well-known|sw\.js|ia)(\/|$)/;
 for (const [id, u] of Object.entries(USERS)) {
   test(u.who, async () => {
     actAs(id);
@@ -119,11 +124,11 @@ for (const [id, u] of Object.entries(USERS)) {
     const start = routes.filter((r) => !r.path.some((p) => p.startsWith("["))).map((r) => "/" + r.path.join("/")).filter((p) => !PUBLIC.test(p));
     const tabs = ["", "equip", "recursos", "cancons", "documents", "cotxes", "contactes", "config", "dades", "permisos", "valors", "diners", "perill", "no-existeix"];
     const inside = ["/documents", "/documents/riders", "/documents/vehicles", "/documents/contactes", "/documents/una-carpeta-que-no-hi-es", "/configuracio", "/configuracio/dades", "/configuracio/permisos", "/configuracio/valors", "/configuracio/diners"];
-    const old = ["/artista", "/concerts", "/artista/concerts", "/agenda", "/artista/agenda", "/calendari", "/artista/calendari", "/grups", "/contactes", "/artista/contactes", "/artista/perfil", "/artista/biblioteca", "/artista/rutes", "/artista/estadistiques", "/els-meus-grups"];
+    const old = ["/artista", "/concerts", "/artista/concerts", "/agenda", "/artista/agenda", "/calendari", "/artista/calendari", "/agencia", "/agencia?tab=grups", "/agencia?tab=membres", "/agencia?tab=contactes", "/agencia?billing=ok", "/contactes", "/artista/contactes", "/artista/perfil", "/artista/biblioteca", "/artista/rutes", "/artista/estadistiques", "/els-meus-grups"];
     const todo = [...start, ...inside, ...old, ...["/grup", "/artista/grup"].flatMap((p) => tabs.map((t) => `${p}?tab=${t}`)),
-      ...Object.keys(NAMES).flatMap((b) => [`/inici?grup=${b}`, `/cancons?grup=${b}`, `/grup?grup=${b}`, `/artista/grup?grup=${b}`, `/material/${b}`, `/esdeveniments/${b}-bolo`, `/concerts/${b}-bolo`, `/artista/concerts/${b}-bolo`, `/concerts/${b}-bolo/dia`, `/artista/concerts/${b}-fet/dia`])];
+      ...Object.keys(NAMES).flatMap((b) => [`/inici?grup=${b}`, `/cancons?grup=${b}`, `/grup?grup=${b}`, `/artista/grup?grup=${b}`, `/material/${b}`, `/esdeveniments/${b}_bolo`, `/esdeveniments/un-nom-${b}_bolo/ubicacions`, `/esdeveniments/${b}_bolo/balanc`, `/esdeveniments/${b}_bolo/editar`, `/canco/${b}_canco`, `/cancons/un-nom-${b}_canco`, `/rider/${b}_rider`, `/documents/riders/un-nom-${b}_rider`, `/concerts/${b}_bolo`, `/artista/concerts/${b}_bolo`, `/concerts/${b}_bolo/dia`, `/artista/concerts/${b}_fet/dia`])];
     // Les de qui porta una agència: la resta hi troba que allà no hi ha res, i cap pantalla no els hi porta.
-    const agency = u.ws ? [] : ["/agencia", "/facturacio", "/base-de-dades", "/xarxes", "/equip/suplents"];
+    const agency = u.ws ? [] : ["/inici?grup=tots", "/equip?grup=tots", "/documents/contactes?grup=tots", "/configuracio/pla", "/configuracio/pla?billing=ok", "/facturacio", "/base-de-dades", "/xarxes", "/equip/suplents"];
     const seen = new Set(), bad = [], ends = new Set();
     for (const cookie of [undefined, ...u.sees, "alie"]) {
       globalThis.__testCookie = cookie; seen.clear();
@@ -137,7 +142,7 @@ for (const [id, u] of Object.entries(USERS)) {
         if (now) { queue.push(now); continue; }
         let got;
         try { got = await open(address); } catch (e) {
-          if (/notFound$/.test(e.message) && (address === "/rider/new" || agency.includes(address) || others.some((b) => address.includes(b)))) continue; // el que és d'un altre no hi és
+          if (/notFound$/.test(e.message) && (address === "/documents/riders/nou" || agency.includes(address) || others.some((b) => address.includes(b)) || (id === "music" && /_rider$/.test(address)))) continue; // el que és d'un altre, o sense permís, no hi és
           bad.push(`[${cookie}] ${e.message}`.slice(0, 300)); continue;
         }
         ends.add(got.at.split("?")[0]);

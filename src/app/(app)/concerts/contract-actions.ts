@@ -12,16 +12,16 @@ import type { ContractData } from "@/lib/types";
 import { paths } from "@/lib/paths";
 
 // Contracte d'actuació d'un concert: es desa al concert, té un enllaç
-// públic (/ct/token) i es pot enviar per correu.
+// públic (/contracte/token) i es pot enviar per correu.
 
 async function ownConcert(concertId: string) {
   const p = await requireManagerAction();
   await requireFeature(p.workspaceId, "contracts");
   const c = (await db().query(
-    "select id, band_name, date, city, venue, contract_token from concerts where id=$1 and workspace_id=$2",
+    "select id, band_id, band_name, date, city, venue, contract_token from concerts where id=$1 and workspace_id=$2",
     [concertId, p.workspaceId]
   )).rows[0];
-  if (!c) throw new Error("Concert no trobat");
+  if (!c || (!p.viewAllGroups && !p.assignedBandIds.includes(c.band_id))) throw new Error("Concert no trobat");
   return { p, c };
 }
 

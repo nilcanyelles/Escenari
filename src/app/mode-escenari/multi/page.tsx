@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { getProfile } from "@/lib/current-user";
+import { getProfile, runsBand } from "@/lib/current-user";
 import { getSong, type Song } from "@/lib/songs";
 import { toPerformSong } from "@/lib/perform-song";
 import { stagePlays } from "@/lib/stage-plays";
@@ -35,7 +35,7 @@ export default async function PerformMultiPage({ searchParams }: { searchParams:
         bandWorkspaceCache.set(song.bandId, band);
       }
       if (!band) continue;
-      allowed = profile.role === "manager" && profile.workspaceId === band.workspaceId;
+      allowed = runsBand(profile, song.bandId, band.workspaceId);
       if (!allowed) {
         allowed = !!(await db().query(
           "select 1 from band_members where band_id=$1 and clerk_user_id=$2", [song.bandId, profile.clerkUserId]

@@ -93,7 +93,7 @@ export async function openContactCardAction(who: { name: string } | { token: str
   return { ...card, phone: card.phone || known?.phone || "", email: card.email || known?.email || "" };
 }
 
-/** Una fitxa oberta des del cercador, en tornar a carregar la pàgina: com a l'enllaç /p/…, cadascú hi rep el que li toca. */
+/** Una fitxa oberta des del cercador, en tornar a carregar la pàgina: com a l'enllaç /persona/…, cadascú hi rep el que li toca. */
 export async function openCardAction(token: string): Promise<PersonCardData> {
   const card = await personCard(token, await getProfile());
   if (!card) throw new Error("Aquest perfil ja no existeix");

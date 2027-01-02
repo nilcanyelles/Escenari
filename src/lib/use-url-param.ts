@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import { useSearchParams, type useRouter } from "next/navigation";
+import { goGroup } from "./band-cookie";
+import { toAgency } from "./paths";
 
 // Un paràmetre de l'adreça que obre alguna cosa a la pantalla (?tab=membres,
 // ?contacte=<id>, ?factura=<id>: els enllaços del menú del compte, de la cerca
@@ -19,9 +21,11 @@ export function openHere(href: string): boolean {
   return true;
 }
 
-/** router.push, o l'avís si ja hi ets. */
+/** router.push, o l'avís si ja hi ets. Un enllaç a l'agència hi passa abans d'anar-hi, si hi ha un grup obert. */
 export function goTo(router: ReturnType<typeof useRouter>, href: string): void {
-  if (!openHere(href)) router.push(href);
+  const agency = toAgency(href);
+  if (agency) goGroup("", agency);
+  else if (!openHere(href)) router.push(href);
 }
 
 export function useUrlParam(name: string, apply: (value: string) => void): void {

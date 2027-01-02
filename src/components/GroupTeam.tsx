@@ -344,20 +344,19 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
             <GsHead title="Invitacions">
               {join.code
                 ? <GsBtn icon={join.copied ? "check" : "userplus"} label="Copia la invitació per enviar-la a qui vulguis" text={join.copied ? "Invitació copiada" : "Convida algú"} look="main" data-help="grup-codi" onClick={join.copy} />
-                : <GsBtn icon="userplus" label="Crea el codi per convidar gent" text={join.busy ? "Un moment…" : "Convida algú"} look="main" data-help="grup-codi-genera" disabled={join.busy} onClick={join.generate} />}
+                : <GsBtn icon="userplus" label="Fes l'enllaç per convidar gent" text={join.busy ? "Un moment…" : "Convida algú"} look="main" data-help="grup-codi-genera" disabled={join.busy} onClick={join.generate} />}
             </GsHead>
             {join.code ? (
               <div className="gs-card gs-join">
                 <div className="gs-t">
-                  <strong>{join.code}</strong>
-                  <small>Qui obri l&apos;enllaç s&apos;uneix al grup</small>
+                  <small>Qui obri l&apos;enllaç entrarà al grup</small>
                 </div>
-                <GsBtn icon="refresh" label="Genera un codi nou" disabled={join.busy} onClick={() => setNewCode(true)} />
+                <GsBtn icon="refresh" label="Fes un enllaç nou" disabled={join.busy} onClick={() => setNewCode(true)} />
                 <GsBtn icon="whatsapp" label="Envia-la per WhatsApp" look="wa" onClick={join.whatsapp} />
               </div>
             ) : (
               <div className="gs-card gs-join">
-                <div className="gs-t"><small>Qui obri la invitació s&apos;unirà al grup</small></div>
+                <div className="gs-t"><small>Qui obri l&apos;enllaç entrarà al grup</small></div>
               </div>
             )}
           </section>
@@ -408,7 +407,7 @@ export default function GroupTeam({ band, photosByName, igByName, linkedMembers,
       )}
       {newCode && (
         <ConfirmDialog
-          title="Generar un codi nou?" message="El codi i l'enllaç d'ara deixaran de funcionar." confirmLabel="Genera'n un de nou" busy={join.busy}
+          title="Fer un enllaç nou?" message="El d'ara deixarà de funcionar." confirmLabel="Fes-ne un de nou" busy={join.busy}
           onCancel={() => setNewCode(false)} onConfirm={() => { setNewCode(false); join.generate(); }}
         />
       )}

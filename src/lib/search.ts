@@ -4,6 +4,7 @@ import { getProfile, hasBandMembership } from "./current-user";
 import { getViewMode } from "./view-mode";
 import { permsByBand } from "./band-access";
 import { bareEvent } from "./event-kind";
+import { eventPath } from "./event-screen";
 import { shownSql } from "./hidden-events";
 import { capitalize, formatDate, formatDateWeekdayAbbr } from "./format";
 import { paths } from "./paths";
@@ -278,7 +279,7 @@ function toFound(r: Row): Found {
           r.band_name,
           join([venue, town].filter((p) => p !== title), ", "),
         ]),
-        href: paths.event(id),
+        href: eventPath({ id, festaEntitat: r.title || "", city: r.b || "", kind: r.sub || "", date: r.day || "" }),
         status: r.state ? { text: capitalize(r.state), tone: EVENT_STATUS[r.state] || "plain" } : undefined,
       };
     }
@@ -310,7 +311,7 @@ function toFound(r: Row): Found {
         id,
         title: r.title || "",
         detail: join([r.sub, r.band_id ? r.band_name : "Les meves cançons"]),
-        href: paths.song(id),
+        href: paths.song(id, r.title || ""),
         bandId: r.band_id || undefined,
       };
     case "factura":

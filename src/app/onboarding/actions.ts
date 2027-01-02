@@ -4,7 +4,8 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import { db } from "@/lib/db";
 import { spaceProblem, uploadFileBlob } from "@/lib/blob-storage";
 import { getOrCreatePersonProfile } from "@/lib/person-profile";
-import { createAgencyInvitations } from "@/lib/agency";
+import { inviteTeam, type TeamLink, type TeamPerson } from "@/lib/agency";
+import { safeLogo } from "@/lib/logo";
 import { slugifyUsername, isValidUsername, baseUsernameSuggestions, digitSuffixVariants } from "@/lib/username";
 
 async function requireClerkUser() {
@@ -93,11 +94,6 @@ export async function completeArtistOnboardingAction(data: { name: string; instr
   return { ok: true as const };
 }
 
-// Un dataURL corrupte o desmesurat no ha d'entrar a la base de dades.
-function safeDataUrl(v: string | undefined): string {
-  return v && v.startsWith("data:image/") && v.length < 400_000 ? v : "";
-}
-
 // Guarda una imatge (data URL) com a fitxer del workspace i en torna l'id.
 async function storeDataUrlFile(workspaceId: string, dataUrl: string, name: string, uploadedBy: string): Promise<string | null> {
   const m = /^data:(image\/[a-z0-9.+-]+);base64,(.+)$/i.exec(dataUrl);
@@ -121,11 +117,11 @@ export type AgencyOnboardingInput = {
   managerUsername: string;
   managerPhoto?: string; // data URL o buit
   managerRole: string;
-  invites: { name: string; role: string; email: string }[];
+  team: TeamPerson[];
 };
 
 export type AgencyOnboardingResult =
-  | { ok: true; invites: { name: string; email: string; url: string }[] }
+  | { ok: true; invites: TeamLink[]; failed?: boolean } // «failed»: l'agència hi és, però sense les invitacions
   | { ok: false; error: string };
 
 // Alta d'una agència: el workspace (nom i logotip), el primer gestor (que hi
@@ -140,8 +136,8 @@ export async function completeAgencyOnboardingAction(data: AgencyOnboardingInput
   if (!managerName || !agencyName) return { ok: false, error: "Cal el nom de l'agència i el teu nom." };
   const managerUsername = slugifyUsername(data.managerUsername || "");
   if (!isValidUsername(managerUsername)) return { ok: false, error: "Tria un nom d'usuari vàlid." };
-  const agencyLogo = safeDataUrl(data.agencyLogo);
-  const managerPhoto = safeDataUrl(data.managerPhoto);
+  const agencyLogo = safeLogo(data.agencyLogo);
+  const managerPhoto = safeLogo(data.managerPhoto);
 
   const existing = (await pool.query("select role from profiles where clerk_user_id=$1", [userId])).rows[0];
   if (existing) return { ok: true, invites: [] };
@@ -211,6 +207,6 @@ export async function completeAgencyOnboardingAction(data: AgencyOnboardingInput
     if (fileId) await pool.query("update person_profiles set photo_file_id=$1 where id=$2", [fileId, token]);
   }
 
-  const invites = await createAgencyInvitations(wsId, managerName, data.invites || []);
-  return { ok: true, invites };
+  const invites = await inviteTeam(wsId, managerName, data.team).catch(() => null);
+  return { ok: true, invites: invites || [], ...(invites ? {} : { failed: true }) };
 }

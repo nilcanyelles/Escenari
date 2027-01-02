@@ -24,9 +24,6 @@ const PAGE_SIZE = 6;
 
 export default function SongsPanel({ band, songs, canEdit }: { band: Band; songs: Song[]; canEdit: boolean }) {
   const router = useRouter();
-  // Perquè l'editor de la cançó (Surt) sempre torni exactament a aquesta
-  // pestanya (Cançons), sigui la del gestor o la del músic.
-  const songHref = (id: string) => paths.song(id, paths.home("cancons"), "Cançons");
   const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);
   const [showAll, setShowAll] = useState(false);
@@ -106,7 +103,7 @@ export default function SongsPanel({ band, songs, canEdit }: { band: Band; songs
                 id: null, bandId: band.id, title: "Nova cançó", artist: "", tempo: 0,
                 songKey: "", duration: "", notes: "", lyrics: "", instruments: [],
               });
-              router.push(songHref(id));
+              router.push(paths.song(id, "Nova cançó"));
             }} />
         )}
       </GsHead>
@@ -172,14 +169,14 @@ export default function SongsPanel({ band, songs, canEdit }: { band: Band; songs
                 {canEdit && phone && (
                   <div className="gs-acts">
                     <RowMenu name={s.title} className="gs-ghost" items={[
-                      { icon: "pencil", label: "Edita la cançó", onClick: () => router.push(songHref(s.id)) },
+                      { icon: "pencil", label: "Edita la cançó", onClick: () => router.push(paths.song(s.id, s.title)) },
                       { icon: "trash", label: "Elimina la cançó", danger: true, onClick: () => setDeleteTarget(s) },
                     ]} />
                   </div>
                 )}
                 {canEdit && !phone && (
                   <div className="gs-acts">
-                    <button type="button" className="gs-ghost" title="Edita la cançó" aria-label={`Edita ${s.title}`} onClick={() => router.push(songHref(s.id))}><Icon name="pencil" /></button>
+                    <button type="button" className="gs-ghost" title="Edita la cançó" aria-label={`Edita ${s.title}`} onClick={() => router.push(paths.song(s.id, s.title))}><Icon name="pencil" /></button>
                     <button type="button" className="gs-ghost out" title="Elimina la cançó" aria-label={`Elimina ${s.title}`} onClick={() => setDeleteTarget(s)}><Icon name="trash" /></button>
                   </div>
                 )}
