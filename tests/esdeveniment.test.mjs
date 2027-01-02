@@ -70,6 +70,22 @@ test("ningú de fora no hi entra, i un esdeveniment que no es veu a la llista ta
   assert.equal((await getting("fora")).concert.id, "b", "amb «Veure tots els esdeveniments», sí");
 });
 
+test("a baix d'«Informació» es pot eliminar: només qui també ho pot fer des de la llista, i mai a la còpia sense cobertura", async () => {
+  const { createElement } = await import("react"), { renderToStaticMarkup } = await import("react-dom/server");
+  const { AppRouterContext } = await import("next/dist/shared/lib/app-router-context.shared-runtime.js"), { default: EventScreen } = await load("components/event/EventScreen.tsx");
+  const has = async (who, more = {}, change = (d) => d) => {
+    const data = change(await getting(who));
+    const h = renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: { refresh() {}, push() {}, prefetch() {} } }, createElement(EventScreen, { data, asked: "informacio", ...more })));
+    return /data-help="bolo-eliminar"/.test(h);
+  };
+  const got = {};
+  for (const who of ["gestor", ...Object.keys(PERMS)]) got[who] = await has(who);
+  assert.deepEqual(got, { gestor: true, res: false, admin: true, edita: true, diners: false, fora: false });
+  assert.equal(await has("gestor", { saved: true }), false);
+  // El servidor diu el mateix.
+  for (const who of ["res", "diners", "fora", "gestor2"]) { actAs(who); await assert.rejects(() => deleteConcertAction("b"), who); }
+});
+
 test("un esdeveniment que no es veu ensenya un avís, no una pàgina d'error", async () => {
   actAs("gestor");
   const page = JSON.stringify(await EventPage({ code: "no-hi-es" }), (k, v) => (typeof v === "function" ? v.name : v));

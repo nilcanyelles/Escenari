@@ -66,6 +66,7 @@ import VenueField from "@/components/VenueField";
 import { resolvePlaceToVenueFields, type VenuePick } from "@/components/VenueSearchField";
 import { KIND_META } from "@/lib/event-kind";
 import { bareEvent } from "@/lib/event-kind";
+import { forgetEvent } from "@/lib/event-offline";
 import TimePeriodBubble from "@/components/TimePeriodBubble";
 import { CardFolds } from "@/components/FoldCard";
 import ContactField, { useContactForm } from "@/components/ContactField";
@@ -1697,6 +1698,7 @@ export default function ConcertDetailView({
           onConfirm={async () => {
             setDeleting(true);
             await deleteConcertAction(concert.id);
+            forgetEvent(concert.id).catch(() => {}); // la còpia per mirar sense cobertura
             // "replace" (no "push" + "refresh"): un cop eliminat, el
             // concert ja no existeix — refrescar la ruta vella (p. ex. dins
             // la finestra emergent) hi donava un 404 abans de completar-se

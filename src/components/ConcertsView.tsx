@@ -9,7 +9,7 @@ import { formatDate, statusColors, isConcertOver, formatCurrency } from "@/lib/f
 import { showFail } from "@/components/Soon";
 import CalendariView, { CalendarHead } from "@/components/CalendariView";
 import { bareEvent, KIND_META, KIND_ORDER } from "@/lib/event-kind";
-import { firstDay } from "@/lib/events-calendar";
+import { firstDay, type EventsView } from "@/lib/events-calendar";
 import { useEventsPlace } from "@/lib/use-events-place";
 import { paths, withParams } from "@/lib/paths";
 
@@ -82,6 +82,7 @@ import BandLogo from "@/components/BandLogo";
 import Icon from "@/components/Icon";
 import type { EventRights } from "@/lib/events-list";
 import type { GroupArea } from "@/lib/my-groups";
+import { forgetEvent } from "@/lib/event-offline";
 import { openEvent } from "@/lib/event-preview";
 import { normalize } from "@/lib/text";
 import { currencyOf, rsCompletionPercent } from "@/lib/route-sheet";
@@ -178,6 +179,7 @@ export function DeleteConcertBtn({ id, label, kind, onDeleted }: { id: string; l
           onConfirm={async () => {
             setBusy(true);
             await deleteConcertAction(id);
+            forgetEvent(id).catch(() => {}); // la còpia per mirar sense cobertura
             setBusy(false);
             setOpen(false);
             if (onDeleted) onDeleted(); else router.refresh();
@@ -205,7 +207,7 @@ function RouteSheetBtns({ c, onEdit, onPreview }: { c: Concert; onEdit: () => vo
   );
 }
 
-export default function ConcertsView({ area, bands, concerts, rights, selectedBandId = "", contacts = [], myNames, formations = [], today, fullHistoryLoaded = true, showMineToggle = false }: {
+export default function ConcertsView({ area, bands, concerts, rights, selectedBandId = "", contacts = [], myNames, formations = [], today, view = "llista", fullHistoryLoaded = true, showMineToggle = false }: {
   area: GroupArea; // l'àrea de la pantalla
   bands: Band[];
   concerts: Concert[];
@@ -215,6 +217,7 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
   myNames?: Record<string, string>; // el seu nom als grups on entra com a músic
   formations?: Formation[];
   today: string;
+  view?: EventsView; // l'última que s'ha mirat en aquest aparell
   fullHistoryLoaded?: boolean;
   showMineToggle?: boolean;
 }) {
@@ -225,7 +228,7 @@ export default function ConcertsView({ area, bands, concerts, rights, selectedBa
   const colsClass = "ccols" + (inBand ? " ccols-noband" : "");
   const router = useRouter();
   // La Llista o el Calendari (lib/events-calendar.ts), amb els mateixos esdeveniments.
-  const [place, go] = useEventsPlace(today), calendar = place.view !== "llista";
+  const [place, go] = useEventsPlace(today, view), calendar = place.view !== "llista";
   const [hiddenKinds, setHiddenKinds] = useState<string[]>([]);
   const kindKeys = { hidden: hiddenKinds, onKind: (k: string) => setHiddenKinds((h) => (h.includes(k) ? h.filter((x) => x !== k) : [...h, k])) };
   // D'entrada només hi ha els últims 12 mesos. Si el Calendari va més enrere, es demanen tots, i cada cop que n'ha canviat algun.

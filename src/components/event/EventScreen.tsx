@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type ComponentType, type MouseEvent, type MouseEventHandler } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import DeleteEventDialog from "@/components/DeleteEventDialog";
 import DiaTopActions from "@/components/DiaTopActions";
 import Icon, { type IconName } from "@/components/Icon";
 import SaveChangesDialog from "@/components/SaveChangesDialog";
@@ -15,10 +16,12 @@ import { EventTabs, EventTop } from "@/components/event/EventTop";
 import { ShownPill, StatusPill } from "@/components/event/EventState";
 import { useDoubleTapEdit } from "@/components/event/useDoubleTapEdit";
 import { usePanes } from "@/components/event/usePanes";
-import { setPersonCallupAction } from "@/app/(app)/concerts/actions";
+import { deleteConcertAction, setPersonCallupAction } from "@/app/(app)/concerts/actions";
 import { publishBackupSearchAction, setMyAttendanceAction } from "@/app/(artist)/actions";
 import { canEditPart, isFormPart, openEvent, previewOnClick, takeNewEvent, type FormPart } from "@/lib/event-preview";
 import { forgetLeft, landingOf, leaveEvent, leftFrom, type Landing, type Left } from "@/lib/event-return";
+import { forgiveDeleted, noteDeleted } from "@/lib/event-deleted";
+import { forgetEvent } from "@/lib/event-offline";
 import { useDraftQuestion } from "@/lib/leave-question";
 import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
 import { MONTH_ABBR, daysBetween, formatDateFull, today } from "@/lib/format";
@@ -45,6 +48,7 @@ export type EventCtx = {
   fail: (text: string) => void; done: (text: string, undo?: () => void) => void; // avisos que marxen sols; amb «undo», es pot desfer
   edit: (at: FormPart) => { href: string; onClick: MouseEventHandler }; // l'enllaç al formulari, amb només aquell apartat desplegat
   hint: (mouse?: boolean) => void; // «Toca dos cops per editar»
+  remove?: () => void; // pregunta si s'elimina l'esdeveniment; no hi és si qui mira no pot
   // El que amb dos tocs no obre el formulari (un viatge, la formació, els detalls): qui ho fa.
   editors: Map<string, (id: string) => void>;
   holdDraft: (d: Draft | null) => void; after: (go: () => void) => void; // hi ha un text a mig escriure: abans de marxar, es pregunta
@@ -224,7 +228,16 @@ export default function EventScreen({ data, modal = false, clock, asked, saved }
     const [key, id = ""] = what.split(":"), own = editors.get(key);
     if (own) after(() => own(id)); else if (isFormPart(what)) openForm(what);
   }, hint);
-  const ctx: EventCtx = { data, places, moments, live, now, attendance, answer, busy, called, saved: !!saved, fail, done, edit, hint, editors, holdDraft, after, landing: landing?.to.part || "", away: panes.moving };
+  // Eliminar-lo, qui també ho pot fer des de la llista. En acabat es torna on s'era.
+  const [removing, setRemoving] = useState<"" | "ask" | "busy">("");
+  const remove = async () => {
+    setRemoving("busy");
+    noteDeleted(c.id);
+    try { await deleteConcertAction(c.id); } catch { forgiveDeleted(c.id); setRemoving(""); fail("No s'ha pogut eliminar. Torna-ho a provar."); return; }
+    forgetEvent(c.id).catch(() => {}); // ni a la còpia per mirar sense cobertura
+    if (modal) router.back(); else router.replace(list);
+  };
+  const ctx: EventCtx = { remove: can.events && !saved ? () => after(() => setRemoving("ask")) : undefined, data, places, moments, live, now, attendance, answer, busy, called, saved: !!saved, fail, done, edit, hint, editors, holdDraft, after, landing: landing?.to.part || "", away: panes.moving };
   const mayEdit = can.form && !saved, header = editable(ctx, "info/dades");
   // S'acaba de crear: es diu un sol cop com s'edita.
   useEffect(() => {
@@ -260,6 +273,7 @@ export default function EventScreen({ data, modal = false, clock, asked, saved }
         })}
       </div>
       {note && <div className="es-toast" role={note.bad ? "alert" : "status"}><Icon name={note.icon || (note.bad ? "alert" : "check")} size={18} /><span>{note.text}</span>{note.undo && <button type="button" onClick={() => { setNote(null); note.undo!(); }}><Icon name="undo" size={16} />Desfés</button>}</div>}
+      {removing && <DeleteEventDialog kind={c.kind} name={eventTitle(c).title} busy={removing === "busy"} onConfirm={() => { void remove(); }} onCancel={() => setRemoving("")} />}
       {asking && <SaveChangesDialog busy={saving} onSave={() => { void settle(true); }} onDiscard={() => { void settle(false); }} onStay={() => setAsking(null)} />}
     </div>
   );

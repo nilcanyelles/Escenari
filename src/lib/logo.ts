@@ -1,9 +1,9 @@
 import type { CSSProperties } from "react";
 
 // La forma del logo d'un grup («amplada:alçada», a bands.logo_aspect): es detecta sola en
-// pujar-lo (src/lib/logo-fit.ts). Allà on el logo es mostra gran (capçalera del grup, targetes
-// d'agència) es respecta; a les miniatures petites es continua retallant a quadrat amb
-// object-fit: cover. De quadrat a tres vegades més ample que alt.
+// pujar-lo (src/lib/logo-fit.ts). Allà on el logo es mostra gran (capçalera del grup) la placa
+// en pren la forma; a les miniatures hi surt sencer, amb aire al voltant (BandLogo). Mai es
+// retalla. De quadrat a tres vegades més ample que alt.
 export const LOGO_ASPECT = /^([1-9]\d{0,3}):([1-9]\d{0,3})$/;
 /** El logo que arriba del navegador; "" si no n'hi ha, no és cap imatge o pesa massa. */
 export const safeLogo = (dataUrl?: string): string => (dataUrl && dataUrl.startsWith("data:image/") && dataUrl.length < 400_000 ? dataUrl : "");

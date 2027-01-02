@@ -27,9 +27,15 @@ function dayIn(view: EventsView, key: string, today: string): string {
   return view === "mes" ? key + "-01" : view === "any" ? key + "-01-01" : addDays(key, 3);
 }
 
+/** L'última vista que s'ha mirat en aquest aparell, en una galeta: el servidor ja hi envia la pàgina bona. */
+export const VIEW_COOKIE = "escenari_events_view";
+const viewOf = (v?: string | null): EventsView | "" => (v === "mes" || v === "setmana" || v === "any" || v === "llista" ? v : v === "calendari" ? "mes" : ""); // «calendari»: com es deia abans
+export const seenView = (cookie: string): EventsView => viewOf(new RegExp(`(?:^|;\\s*)${VIEW_COOKIE}=([^;]*)`).exec(cookie)?.[1]) || "llista";
+
 type Query = { get(name: string): string | null };
-export function readPlace(q: Query, today: string): Place {
-  const asked = q.get("vista"), view: EventsView = asked === "mes" || asked === "setmana" || asked === "any" ? asked : asked === "calendari" ? "mes" : "llista"; // «calendari»: com es deia abans
+/** «last»: la que surt si l'adreça no en diu cap. Una guia de l'ajuda i «per confirmar» («?dia=») són de la Llista. */
+export function readPlace(q: Query, today: string, last: EventsView = "llista"): Place {
+  const view = viewOf(q.get("vista")) || (q.get("ajuda") || q.get("dia") ? "llista" : last);
   if (view === "llista") return { view, at: today, day: "" };
   const dia = q.get("dia"), day = view !== "any" && isDay(dia) ? dia : "", when = (q.get("quan") || "").split("-"), full = [when[0], when[1] || "01", when[2] || "01"].join("-");
   return { view, day, at: day || (isDay(full) ? dayIn(view, keyOf(view, full), today) : today) };
@@ -93,10 +99,14 @@ export function byDay(concerts: Concert[], hidden: string[] = []): Map<string, C
   out.forEach((list) => list.sort((a, b) => hour(a).localeCompare(hour(b))));
   return out;
 }
+/** L'any: com de fort és el color d'un dia, d'1 a 3 (tres o més). Els cancel·lats no hi sumen. */
+export const heat = (list: Concert[]) => Math.min(3, Math.max(1, list.filter((c) => !isOff(c)).length));
 /** Els d'un dia, tipus per tipus (els cancel·lats, a part): cada grup és una rodoneta. */
 export function marks(list: Concert[]): { off: boolean; list: Concert[] }[] {
   const of = (off: boolean) => KIND_ORDER.map((k) => ({ off, list: list.filter((c) => kindOfEvent(c) === k && isOff(c) === off) }));
   return [...of(false), ...of(true)].filter((m) => m.list.length);
 }
+/** Les rodonetes d'un dia, al mòbil: primer els tipus amb més d'un, cadascun sol a la seva línia; els altres, junts a sota. */
+export const dotLines = (list: Concert[]) => { const all = marks(list); return [...all.filter((m) => m.list.length > 1), ...all.filter((m) => m.list.length === 1)]; };
 /** El que mana en un dia amb més d'un: un bolo que es fa; si no n'hi ha cap, el primer que es fa. */
 export const chief = (list: Concert[]): Concert | undefined => list.find((c) => kindOfEvent(c) === "bolo" && !isOff(c)) || list.find((c) => !isOff(c)) || list[0];

@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 // Diàleg de confirmació propi (mai el confirm() del navegador), amb el
 // mateix aspecte que els de ConcertModal (.cf-confirm-*). "danger" pinta
 // el botó de confirmar en vermell (eliminar, treure...).
-export default function ConfirmDialog({ title, message, confirmLabel = "Elimina", cancelLabel = "Cancel·la", danger = true, busy = false, blocked = false, also, onConfirm, onCancel }: {
+export default function ConfirmDialog({ title, message, confirmLabel = "Elimina", cancelLabel = "Cancel·la", danger = true, busy = false, blocked = false, stacked = false, also, onConfirm, onCancel }: {
   title?: string;
   message: React.ReactNode;
   confirmLabel?: React.ReactNode;
@@ -14,6 +14,7 @@ export default function ConfirmDialog({ title, message, confirmLabel = "Elimina"
   danger?: boolean;
   busy?: boolean;
   blocked?: boolean; // encara falta triar alguna cosa
+  stacked?: boolean; // el botó sol, al mig, i a sota «Cancel·la», només el text
   also?: { label: string; onClick: () => void }; // una altra manera de fer-ho
   onConfirm: () => void;
   onCancel: () => void;
@@ -35,7 +36,7 @@ export default function ConfirmDialog({ title, message, confirmLabel = "Elimina"
       <div className="modal cf-confirm-modal" role="alertdialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         {title && <div className="cf-confirm-title">{title}</div>}
         <div className="cf-confirm-message">{message}</div>
-        <div className={"modal-actions cf-confirm-actions" + (also ? " three" : "")}>
+        <div className={"modal-actions cf-confirm-actions" + (also ? " three" : "") + (stacked ? " stacked" : "")}>
           <button type="button" className="btn-outline" disabled={busy} onClick={onCancel}>{cancelLabel}</button>
           {also && <button type="button" className="btn-outline" disabled={busy} onClick={also.onClick}>{also.label}</button>}
           {/* Sense autofocus al botó de confirmar: un Enter distret no ha

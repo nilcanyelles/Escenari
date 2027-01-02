@@ -722,7 +722,7 @@ const CONCERTS: HelpTask[] = [
     route: paths.events,
     summary: "Eliminar un esdeveniment l'esborra amb la seva convocatòria, el seu full de ruta i els seus viatges. Si només s'ha anul·lat, millor posa'l «cancel·lat»: així queda a l'historial.",
     steps: [
-      ...EDIT_GIG,
+      OPEN_GIG,
       { text: "A la pestanya «Informació», a baix de tot, prem «Eliminar bolo».", help: "bolo-eliminar" },
       { text: "Prem «Eliminar el bolo» per confirmar-ho.", help: "dialeg-confirma" },
     ],
