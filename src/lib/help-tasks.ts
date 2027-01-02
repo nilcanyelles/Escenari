@@ -825,9 +825,24 @@ const RUTES: HelpTask[] = [
   },
 ];
 
-// ---------------------------------------------------------------- calendari (gestor)
+// ---------------------------------------------------------------- calendari
 
 const AGENDA: HelpTask[] = [
+  {
+    id: "calendari-vista",
+    title: "Calendari: veure el mes, la setmana o l'any",
+    words: ["calendari dels bolos", "calendario", "calendar", "mes", "setmana", "any", "vista mensual", "agenda", "dia lliure", "quins dies", "month", "week", "year"],
+    section: "agenda",
+    who: "all",
+    route: paths.calendar(),
+    summary: "A Esdeveniments, tria «Mes», «Setmana» o «Any». Cada dia té el color del que hi ha. Els que encara no tenen dia són només a la «Llista».",
+    steps: [
+      { text: "Tria «Mes», «Setmana» o «Any». Amb «Llista» tornes a la llista.", help: "calendari-vista" },
+      { text: "Amb les fletxes vas endavant i enrere.", help: "calendari-mou" },
+      { text: "Al mes, toca un dia per veure'n només el que hi ha. Si pots crear esdeveniments, allà mateix en pots fer un amb la data posada.", help: "calendari-dia" },
+      { text: "Toca un tipus per amagar-lo o tornar-lo a veure.", help: "calendari-tipus" },
+    ],
+  },
   {
     id: "calendari-google",
     title: "Posar els bolos al Google Calendar o al calendari del mòbil",

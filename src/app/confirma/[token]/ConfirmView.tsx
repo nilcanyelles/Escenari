@@ -18,7 +18,7 @@ import DiaBody from "@/components/DiaBody";
 import { AttendingRows } from "@/components/DiaQuiVeCard";
 import VerifiedTick from "@/components/VerifiedTick";
 import RouteSheetPreview from "@/components/RouteSheetPreview";
-import { KIND_META } from "@/components/CalendariView";
+import { KIND_META } from "@/lib/event-kind";
 import { TimePeriodIcon } from "@/components/TimePeriodBubble";
 import { SetlistButton } from "@/components/GroupHomeView";
 import { shownHour } from "@/lib/event-hour";

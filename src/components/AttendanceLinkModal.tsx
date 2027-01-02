@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { Concert } from "@/lib/types";
 import { formatDate, formatDateFull, capitalize } from "@/lib/format";
-import { KIND_META } from "@/components/CalendariView";
+import { KIND_META } from "@/lib/event-kind";
 import { createAttendanceLinkAction, type AttendanceLinkConcert } from "@/app/conf/actions";
 import { normalize } from "@/lib/text";
 

@@ -14,6 +14,7 @@ import VerifiedTick from "@/components/VerifiedTick";
 import { TimeField } from "@/components/WheelPicker";
 import type { createEventAction } from "@/app/(app)/concerts/actions";
 import type { SavedContact } from "@/lib/contact-search";
+import { KIND_ICON } from "@/lib/event-kind";
 import { KINDS } from "@/lib/event-screen";
 import { CURRENCIES, formatDate, TIME_PERIOD_REPRESENTATIVE, TIME_PERIODS, timePeriodFor } from "@/lib/format";
 import { mapsLinkIn } from "@/lib/maps-url";
@@ -31,7 +32,6 @@ type GigContact = { name: string; phone: string; email: string; company: string 
 type Kind = "bolo" | QuickKind;
 type Input = Parameters<typeof createEventAction>[0];
 
-export const KIND_ICON: Record<Kind, IconName> = { bolo: "mic", assaig: "drum", reunio: "calendar", premsa: "camera", altre: "sparkles" };
 const ORDER: Kind[] = ["bolo", "assaig", "reunio", "premsa", "altre"];
 // Les marques de l'ajuda guiada (data-help) de cada tipus.
 const helpOf: Record<Kind, string> = { bolo: "esdeveniment-tipus-bolo", assaig: "esdeveniment-tipus-assaig", reunio: "esdeveniment-tipus-reunio", premsa: "esdeveniment-tipus-premsa", altre: "esdeveniment-tipus-altre" };

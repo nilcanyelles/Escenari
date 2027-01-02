@@ -1,0 +1,142 @@
+// El Calendari d'Esdeveniments: les dates, l'adreça, què surt a cada dia i qui hi pot crear (bolos i gent inventats).
+import test, { before, after } from "node:test";
+import assert from "node:assert/strict";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime.js";
+import { actAs, freshDb, load } from "./support/app.mjs";
+
+const cal = await load("lib/events-calendar.ts");
+const { default: ConcertsView } = await load("components/ConcertsView.tsx");
+const { allEventsAction } = await load("app/(app)/concerts/actions.ts");
+const { memberEvents } = await load("lib/events-list.ts");
+const { getProfile } = await load("lib/current-user.ts");
+
+const TODAY = "2027-01-02"; // un dissabte
+const read = (search) => cal.readPlace(new URLSearchParams(search), TODAY);
+const ev = (id, date, more = {}) => ({ id, date, kind: "bolo", status: "confirmat", time: "20:30", exactTime: "", venue: "Sala Inventada", city: "Girona", address: "", bandId: "g", bandName: "Els Trons", festaEntitat: "", amount: 0, attendance: {}, tags: [], ...more });
+const band = (id, name) => ({ id, name, members: [], crew: [], color1: "", logo: "" });
+const RIGHTS = { area: "artist", events: true, admin: true };
+function screen(search, concerts, more = {}) {
+  globalThis.__testUrl = new URL("http://localhost/esdeveniments" + search);
+  const h = renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: { refresh() {}, push() {}, prefetch() {} } },
+    createElement(ConcertsView, { area: "artist", bands: [band("g", "Els Trons")], concerts, rights: { g: RIGHTS }, selectedBandId: "g", today: TODAY, ...more })));
+  return h.replace(/&#x27;/g, "'").replace(/&amp;/g, "&");
+}
+const text = (h) => h.replace(/<[^>]+>/g, "|").replace(/\|+/g, "|");
+const list = (h) => h.split('class="cal-list"')[1]?.split("</section>")[0] || "";
+
+test("el mes, en setmanes senceres; també quan en té sis o canvia l'any", () => {
+  const of = (m) => { const d = cal.monthDays(m); return [d.length, d[0], d.at(-1)]; };
+  assert.deepEqual(of("2027-01"), [35, "2026-12-28", "2027-01-31"]);
+  assert.deepEqual(of("2027-05"), [42, "2027-04-26", "2027-06-06"]); // comença en dissabte
+  assert.deepEqual(of("2027-02"), [28, "2027-02-01", "2027-02-28"]);
+  assert.deepEqual(of("2028-02"), [35, "2028-01-31", "2028-03-05"]);
+});
+
+test("endavant i enrere, també d'any, sense cap dia triat; en tornar al d'ara, avui", () => {
+  const go = (p, ...ns) => ns.reduce((x, n) => cal.step(x, n, TODAY), p), at = (p) => [p.at, p.day];
+  assert.deepEqual(at(go(read("vista=mes&dia=2027-01-31"), 1)), ["2027-02-01", ""]);
+  assert.deepEqual(at(go(read("vista=mes"), -1)), ["2026-12-01", ""]);
+  assert.deepEqual(at(go(read("vista=mes"), -1, 1)), [TODAY, ""]);
+  assert.deepEqual(at(go(read("vista=mes"), ...Array(13).fill(1))), ["2028-02-01", ""]);
+  assert.equal(cal.weekDays(go(read("vista=setmana"), 1).at)[0], "2027-01-04");
+  assert.equal(cal.weekDays(go(read("vista=setmana"), -1).at)[0], "2026-12-21");
+  assert.deepEqual(at(go(read("vista=any"), 2)), ["2029-01-01", ""]);
+  const title = (q) => cal.titleOfPlace(read(q)).join(" ").trim();
+  assert.deepEqual(["vista=mes", "vista=setmana", "vista=setmana&dia=2027-01-13", "vista=setmana&dia=2027-02-01", "vista=any&quan=2028"].map(title), ["Gener 2027", "28 des – 3 gen 2026–2027", "11–17 gen 2027", "1–7 feb 2027", "2028"]);
+});
+
+test("l'adreça diu què es mira i es torna a llegir igual; la d'abans i les mal escrites també obren", () => {
+  for (const q of ["", "?vista=mes", "?vista=mes&dia=2027-01-16", "?vista=mes&quan=2025-11", "?vista=setmana&dia=2026-12-31", "?vista=setmana&quan=2027-03-01", "?vista=any", "?vista=any&quan=2029"]) assert.equal(cal.writePlace(q, read(q), TODAY), q);
+  assert.deepEqual(read("vista=calendari&dia=2027-03-05"), { view: "mes", at: "2027-03-05", day: "2027-03-05" });
+  assert.deepEqual(read("dia=2027-03-05"), { view: "llista", at: TODAY, day: "" }); // «per confirmar» porta a la Llista
+  for (const q of ["vista=mes&dia=2027-02-31", "vista=mes&dia=x", "vista=mes&quan=abril", "vista=mes&quan=2027-13"]) assert.deepEqual(read(q), { view: "mes", at: TODAY, day: "" }, q);
+  assert.equal(read("vista=x").view, "llista");
+  // Els altres paràmetres hi segueixen sent, i la Llista no en porta cap de seu.
+  assert.equal(cal.writePlace("?full=1&vista=mes&dia=2027-01-16", cal.switchTo(read("vista=mes&dia=2027-01-16"), "llista"), TODAY), "?full=1");
+});
+
+test("canviar de vista no es mou d'on s'és; tocar un dia el tria i, si ja ho era, el deixa", () => {
+  const march = read("vista=mes&dia=2027-03-20");
+  assert.deepEqual(cal.switchTo(march, "setmana"), { view: "setmana", at: "2027-03-20", day: "2027-03-20" });
+  assert.deepEqual(cal.switchTo(march, "any"), { view: "any", at: "2027-03-20", day: "" });
+  assert.deepEqual(cal.switchTo(cal.switchTo(march, "any"), "mes"), { view: "mes", at: "2027-03-20", day: "" });
+  assert.equal(cal.pick(march, "2027-03-20").day, "");
+  assert.deepEqual(cal.pick(march, "2027-04-02"), { view: "mes", at: "2027-04-02", day: "2027-04-02" });
+  assert.deepEqual(cal.openMonth("2027-01", TODAY).at, TODAY);
+});
+
+test("un dia amb més d'un: per hora, i mana el bolo que es fa", () => {
+  const day = [ev("nit", "2027-01-16", { exactTime: "01:00" }), ev("b", "2027-01-16", { exactTime: "22:00", status: "cancel·lat" }), ev("a", "2027-01-16", { kind: "assaig", exactTime: "10:00" })];
+  const of = (l, hidden) => cal.byDay(l, hidden).get("2027-01-16") || [];
+  assert.deepEqual(of(day).map((c) => c.id), ["a", "b", "nit"]);
+  assert.equal(cal.chief(of(day)).id, "nit");
+  assert.equal(cal.chief(of(day.slice(1))).id, "a"); // el bolo és cancel·lat
+  assert.deepEqual(of(day, ["bolo"]).map((c) => c.id), ["a"]);
+  assert.deepEqual(of([ev("x", "2027-01-16", { routeSheet: { dayPending: true } })]), []);
+});
+
+test("el mes: tot el que hi ha, o només el del dia triat; els del costat i els de dia per decidir, no", () => {
+  const all = [ev("a", "2027-01-16", { festaEntitat: "Festa Major" }), ev("b", "2027-01-20", { kind: "assaig", city: "Salt" }), ev("c", "2027-02-03", { festaEntitat: "Carnaval" }), ev("d", "2027-01-16", { festaEntitat: "Sense dia", routeSheet: { dayPending: true } }), ev("e", "2027-01-20", { festaEntitat: "Caigut", status: "cancel·lat" })];
+  const month = screen("?vista=mes", all), day = screen("?vista=mes&dia=2027-01-16", all);
+  assert.match(text(list(month)), /\|Gener\|.*Festa Major.*Salt.*Caigut/); assert.doesNotMatch(text(list(month)), /Carnaval|Sense dia/);
+  assert.match(text(list(day)), /\|Dissabte 16\|.*Festa Major.*\|Nou esdeveniment, dissabte 16\|/); assert.doesNotMatch(text(list(day)), /Salt|Caigut/);
+  assert.match(list(month), /cal-ev off[^]*?Caigut/);
+  // L'únic que no surt enlloc del calendari és el que no té dia; a la Llista sí que hi és.
+  assert.doesNotMatch(month, /Sense dia/); assert.match(screen("", all), /Sense dia/);
+  assert.match(text(list(screen("?vista=mes&dia=2027-01-12", all))), /Dimarts 12\|Dia lliure\|.*dimarts 12/);
+  assert.match(text(list(screen("?vista=mes&quan=2027-06", all))), /Juny\|Cap esdeveniment/);
+  assert.doesNotMatch(month, /Ben aviat/);
+});
+
+test("la setmana i l'any: els set dies amb tot, i els bolos de cada mes sense els cancel·lats", () => {
+  const all = [ev("a", "2026-12-31", { festaEntitat: "Cap d'Any" }), ev("b", "2027-01-03", { festaEntitat: "Reis" }), ev("c", "2027-01-09", { status: "cancel·lat" }), ev("d", "2027-01-04", { kind: "assaig" })];
+  const week = screen("?vista=setmana", all), year = screen("?vista=any", all);
+  assert.equal(week.match(/class="cal-day[ "]/g).length, 7);
+  assert.match(text(week), /Cap d'Any.*Reis/);
+  assert.equal((week.match(/class="cal-ev[ "]/g) || []).length, 2);
+  assert.deepEqual([...year.matchAll(/class="cal-month[^"]*" aria-label="([^"]*)"/g)].map((m) => m[1]).slice(0, 2), ["Gener: 1 bolo", "Febrer: 0 bolos"]);
+});
+
+test("amb tots els grups, cada esdeveniment diu de quin és; dins d'un grup, no", () => {
+  const all = [ev("a", "2027-01-16"), ev("b", "2027-01-17", { bandId: "h", bandName: "Banda del Cel" })], more = { selectedBandId: "", bands: [band("g", "Els Trons"), band("h", "Banda del Cel")], rights: { g: RIGHTS, h: RIGHTS } };
+  for (const v of ["mes", "setmana&dia=2027-01-16"]) { const h = screen("?vista=" + v, all, more); assert.match(h, /cal-whose[^]*?Els Trons/); assert.match(h, /cal-whose[^]*?Banda del Cel/); }
+  assert.doesNotMatch(screen("?vista=mes", all), /cal-whose/);
+});
+
+test("qui no pot crear res no hi té cap botó de crear", () => {
+  const no = { rights: { g: { area: "artist", events: false, admin: false } } };
+  for (const q of ["?vista=mes", "?vista=mes&dia=2027-01-12", "?vista=setmana&dia=2027-01-02", "?vista=any"]) {
+    assert.doesNotMatch(screen(q, [], no), /Nou esdeveniment/, q);
+    assert.match(screen(q, []), /Nou esdeveniment/, q);
+  }
+});
+
+// ---- Els de fa més d'un any es demanen a part ----
+let db;
+before(async () => {
+  db = await freshDb();
+  await db.query("insert into workspaces (id, name) values ('ws', 'Agència de prova'), ('wx', 'Una altra')");
+  const people = JSON.stringify([{ name: "Prova res", role: "", instruments: ["Veu"], perms: {} }]);
+  for (const [id, ws] of [["g", "ws"], ["h", "ws"], ["x", "wx"]]) await db.query("insert into bands (id, name, workspace_id, join_code, members, crew) values ($1, 'Grup ' || $1, $2, $1, $3, '[]')", [id, ws, people]);
+  await db.query("insert into profiles (clerk_user_id, role, name, username) values ('res', 'artist', 'Prova res', 'res')");
+  await db.query("insert into band_members (band_id, clerk_user_id, member_name) values ('g', 'res', 'Prova res')");
+  await db.query("insert into profiles (clerk_user_id, role, name, username, workspace_id, agency_owner, view_all_groups, assigned_band_ids) values ('tot', 'manager', 'Gestor', 'tot', 'ws', true, true, '[]'), ('un', 'manager', 'Gestor un', 'un', 'ws', false, false, '[\"g\"]')");
+  for (const g of ["g", "h", "x"]) for (const [k, back] of [["ara", 10], ["vell", 900]]) await db.query("insert into concerts (id, date, time, venue, city, band_id, band_name, status, kind, workspace_id, amount) values ($1, current_date - $2::int, '21:00', 'Sala', 'Vallprova', $3, 'Grup', 'confirmat', 'assaig', $4, 700)", [g + k, back, g, g === "x" ? "wx" : "ws"]);
+  await db.query("update concerts set invited = '[\"Un altre\"]' where id = 'gvell'");
+  await db.query("insert into concerts (id, date, time, venue, city, band_id, band_name, status, kind, workspace_id) values ('gvell2', current_date - 901, '21:00', 'Sala', 'Vallprova', 'g', 'Grup', 'confirmat', 'assaig', 'ws')");
+});
+after(() => db?.close());
+
+test("els de fa més d'un any: els que es veuen a la Llista amb tot l'historial, ni un de més", async () => {
+  const get = async (who, cookie = "") => { actAs(who); globalThis.__testCookie = cookie; try { return (await allEventsAction()).map((c) => c.id).sort().join(" "); } catch (e) { return e.message.split(" ")[0]; } };
+  assert.equal(await get("tot"), "gara gvell gvell2 hara hvell");
+  assert.equal(await get("tot", "h"), "hara hvell");
+  assert.equal(await get("un"), "gara gvell gvell2");
+  assert.equal(await get("un", "h"), "gara gvell gvell2");
+  assert.equal(await get("res"), "gara gvell2"); // a «gvell» no hi està convocat
+  assert.equal((await memberEvents(await getProfile())).concerts.map((c) => c.id).sort().join(" "), "gara gvell2");
+  assert.equal(await get(null), "redirect");
+  globalThis.__testCookie = "";
+});

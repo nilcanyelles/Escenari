@@ -65,7 +65,7 @@ export function eventTabs(kind = "bolo"): EventTab[] {
     : ["informacio", "ubicacions", "convocatoria"];
 }
 
-// Els mateixos noms i colors que KIND_META (CalendariView), sense carregar aquell component.
+// Els mateixos noms i colors que KIND_META (lib/event-kind.ts), amb el fons una mica més fluix.
 const kindOf = (label: string, chroma: number, hue: number) => ({ label, color: `oklch(var(--tag-l) ${chroma} ${hue})`, soft: `oklch(0.7 ${chroma} ${hue} / 0.16)` });
 export const KINDS: Record<string, { label: string; color: string; soft: string }> = {
   bolo: kindOf("Bolo", 0.16, 290), assaig: kindOf("Assaig", 0.15, 155), reunio: kindOf("Reunió", 0.14, 70), altre: kindOf("Altre", 0.12, 230), premsa: kindOf("Premsa", 0.16, 10),

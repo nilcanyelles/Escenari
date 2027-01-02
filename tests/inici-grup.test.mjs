@@ -78,8 +78,8 @@ test("el recompte: una xifra per a cada mena d'esdeveniment que hi hagi", () => 
 test("tocar el calendari obre el Calendari; la resta de la fitxa, la Llista", () => {
   const h = html("2026-12-29", [ev("a", "2027-01-02")]).replace(/&amp;/g, "&"), links = [...h.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
   assert.equal(links[0], "/esdeveniments");
-  assert.equal(links.filter((l) => l === "/esdeveniments?vista=calendari").length, 2); // la setmana del mòbil i les cinc de l'ordinador
-  assert.equal(links.filter((l) => l === "/esdeveniments?vista=calendari&dia=2027-01-02").length, 2);
+  assert.equal(links.filter((l) => l === "/esdeveniments?vista=mes").length, 2); // la setmana del mòbil i les cinc de l'ordinador
+  assert.equal(links.filter((l) => l === "/esdeveniments?vista=mes&dia=2027-01-02").length, 2);
 });
 
 test("al mòbil, els set dies que venen, d'avui endavant, també quan no hi ha res", () => {

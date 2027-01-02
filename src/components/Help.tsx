@@ -43,7 +43,8 @@ export function startGuide(t: HelpTask, router: ReturnType<typeof useRouter>, gu
   // pantalla; goTo ho diu a la pantalla si ja és a l'adreça exacta.
   if (!menu) {
     if (t.route.includes("?") || toAgency(t.route)) goTo(router, t.route);
-    else if (location.pathname !== t.route) router.push(t.route);
+    // Les d'Esdeveniments comencen a la Llista, encara que es miri el Calendari.
+    else if (location.pathname !== t.route || new URLSearchParams(location.search).has("vista")) router.push(t.route);
   }
   if (menu && !guided) window.dispatchEvent(new Event(OPEN_PROFILE_MENU));
   window.dispatchEvent(new Event(EVENT));

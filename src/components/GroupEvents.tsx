@@ -98,11 +98,11 @@ export default function GroupEvents({ concerts, trips, me, navApp, today, sheet,
         <div className="gr-ev-title"><span className="gr-ic"><Icon name="calendar" size={24} /></span><h2>Propers esdeveniments</h2></div>
         {next.length ? (<>
           <div className="gr-ev-line"><p className="gr-ev-counts">{counts.map(([k, n]) => <span key={k} className={k} style={{ color: KINDS[k].color }}><strong>{n}</strong> {KIND_COUNT[k][n === 1 ? 0 : 1]}</span>)}</p>{ask}</div>
-          <OneWeek today={today} days={days} href={list} />
+          <OneWeek today={today} days={days} />
           <div className="gr-ev-row">{next.map((c) => <NextUp key={c.id} of={groups?.[c.bandId]?.band} event={c} today={today} href={eventPath(c)} />)}</div>
-        </>) : <><p className="gr-ev-none">Encara no n'hi ha cap</p><OneWeek today={today} days={days} href={list} /></>}
+        </>) : <><p className="gr-ev-none">Encara no n'hi ha cap</p><OneWeek today={today} days={days} /></>}
       </div>
-      <FiveWeeks today={today} days={days} href={list} />
+      <FiveWeeks today={today} days={days} />
       {/* Al mòbil, damunt la vora de dalt; a l'ordinador, el del costat del recompte. A «Ara», a la fila de baix. */}
       {ask}
     </section>
@@ -187,42 +187,42 @@ function NextUp({ of, event: c, today, href }: { of?: Band; event: Concert; toda
 const nameOf = (c: Concert) => { const { title, where } = eventTitle(c); return title === where || !where ? title : `${title} · ${where}`; };
 
 // Un dia: a sota del número, una rodoneta per cada esdeveniment, amb el color del que és. Porta al Calendari, en aquella data.
-function Day({ date, today, events = [], href, label }: { date: string; today: string; events?: Concert[]; href: string; label?: string }) {
+function Day({ date, today, events = [], label }: { date: string; today: string; events?: Concert[]; label?: string }) {
   const n = Number(date.slice(8)), cls = "gr-day" + (date === today ? " now" : "") + (date < today ? " past" : "");
   const inside = <>{label && <small aria-hidden="true">{label}</small>}<b>{n}</b>{events.length > 0 && <i aria-hidden="true">{events.map((e) => <u key={e.id} style={{ background: KINDS[kindOfEvent(e)].color }} />)}</i>}</>;
   if (!events.length) return <span className={cls} aria-hidden={date !== today}>{inside}</span>;
   const [y, m] = date.split("-").map(Number);
   const says = `${WEEKDAY_FULL[new Date(y, m - 1, n).getDay()]} ${n} de ${MONTH_FULL[m - 1]}: ${events.map(nameOf).join(", ")}`;
-  return <Link href={`${href}?vista=calendari&dia=${date}`} className={cls + " on"} aria-label={says} title={events.map(nameOf).join("\n")}>{inside}</Link>;
+  return <Link href={paths.calendar(date)} className={cls + " on"} aria-label={says} title={events.map(nameOf).join("\n")}>{inside}</Link>;
 }
 
-type CalProps = { today: string; days: Record<string, Concert[]>; href: string };
+type CalProps = { today: string; days: Record<string, Concert[]> };
 
 // Tocar el calendari, allà on sigui, obre Esdeveniments pel Calendari; la resta de la fitxa, per la Llista.
-const ToCalendar = ({ href }: { href: string }) => <Link href={`${href}?vista=calendari`} className="gr-hit" aria-label="Obre el Calendari" />;
+const ToCalendar = () => <Link href={paths.calendar()} className="gr-hit" aria-label="Obre el Calendari" />;
 
 // Al mòbil, només els set dies que venen, començant per avui.
-const OneWeek = ({ today, days, href }: CalProps) => (
+const OneWeek = ({ today, days }: CalProps) => (
   <div className="gr-week" role="group" aria-label="Els propers set dies">
-    <ToCalendar href={href} />
-    {Array.from({ length: 7 }, (_, i) => { const d = addDays(today, i); return <Day key={d} date={d} today={today} events={days[d]} href={href} label={DAYS[weekday(d)]} />; })}
+    <ToCalendar />
+    {Array.from({ length: 7 }, (_, i) => { const d = addDays(today, i); return <Day key={d} date={d} today={today} events={days[d]} label={DAYS[weekday(d)]} />; })}
   </div>
 );
 
 // A l'ordinador, cinc setmanes senceres, de dilluns a diumenge, començant per la d'ara; a sobre, quants
 // bolos hi ha el mes que ve.
-function FiveWeeks({ today, days, href }: CalProps) {
+function FiveWeeks({ today, days }: CalProps) {
   const start = addDays(today, -weekday(today)), [y, m] = today.split("-").map(Number), next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
   const gigs = Object.entries(days).reduce((n, [d, list]) => n + (d.startsWith(next) ? list.filter((c) => kindOfEvent(c) === "bolo").length : 0), 0);
   return (
     <div className="gr-weeks" role="group" aria-label="Les properes setmanes">
-      <ToCalendar href={href} />
+      <ToCalendar />
       <h3><strong>{gigs || "Cap"}</strong> {gigs > 1 ? "bolos" : "bolo"} al proper mes</h3>
       <div className="gr-weeks-days">
         {DAYS.map((d) => <small key={d} aria-hidden="true">{d}</small>)}
         {Array.from({ length: 35 }, (_, i) => {
           const date = addDays(start, i);
-          return <Day key={date} date={date} today={today} events={days[date]} href={href} label={date.endsWith("-01") ? MONTH_ABBR[Number(date.slice(5, 7)) - 1] : undefined} />;
+          return <Day key={date} date={date} today={today} events={days[date]} label={date.endsWith("-01") ? MONTH_ABBR[Number(date.slice(5, 7)) - 1] : undefined} />;
         })}
       </div>
     </div>

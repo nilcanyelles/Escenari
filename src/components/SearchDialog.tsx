@@ -35,6 +35,7 @@ const SCREENS: Record<"manager" | "artist", Screen[]> = {
     { title: "Pla i subscripció", detail: "Agència", href: paths.plan, other: "pla subscripcio pagar targeta rebuts preu", quiet: true },
     { title: "La meva disponibilitat", detail: "El teu compte", href: paths.availability, other: "no disponible vacances google calendar calendari agenda calendario" },
     { title: "Esdeveniments", detail: "Bolos i assajos", href: paths.events, other: "bolos concerts assajos actuacions llista" },
+    { title: "Calendari", detail: "Esdeveniments", href: paths.calendar(), other: "calendari calendario agenda mes setmana any" },
     { title: "Rutes i gires", detail: "Esdeveniments", href: paths.trips, other: "viatges gires rutes trajectes desplaçaments" },
     { title: "Estadístiques", detail: "Números", href: paths.stats, other: "diners ingressos despeses catxets xifres", soon: SOON.stats },
     { title: "Facturació", detail: "Factures", href: paths.invoices(), other: "factures cobraments facturas" },
@@ -50,6 +51,7 @@ const SCREENS: Record<"manager" | "artist", Screen[]> = {
   artist: [
     { title: "La meva disponibilitat", detail: "El teu compte", href: paths.availability, other: "no disponible vacances google calendar calendari agenda calendario" },
     { title: "Esdeveniments", detail: "Bolos i assajos", href: paths.events, other: "bolos concerts assajos actuacions" },
+    { title: "Calendari", detail: "Esdeveniments", href: paths.calendar(), other: "calendari calendario agenda mes setmana any" },
     { title: "Rutes i gires", detail: "Esdeveniments", href: paths.trips, other: "viatges gires rutes" },
     { title: "Estadístiques", detail: "Números", href: paths.stats, other: "diners catxets cobrat xifres", soon: SOON.stats },
     { title: "Contactes", detail: "Contactes", href: paths.contacts(), other: "contactes companys contactos" },

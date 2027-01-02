@@ -156,15 +156,15 @@ function drawRoundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: n
   ctx.closePath();
 }
 
-export default function ShareMonthModal({ bands, concerts, today, onClose }: { bands: Band[]; concerts: Concert[]; today: string; onClose: () => void }) {
+export default function ShareMonthModal({ bands, concerts, today, month = today, onClose }: { bands: Band[]; concerts: Concert[]; today: string; month?: string; onClose: () => void }) {
   // Al perfil d'un sol grup, "bands" ja arriba filtrat a aquell grup: el nom
   // no cal repetir-lo a cada data del cartell (sempre és el mateix), es
   // mostra un sol cop sota el títol.
   const singleBand = bands.length === 1;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [mode, setMode] = useState<"story" | "poster">("story");
-  const [monthIdx, setMonthIdx] = useState(() => parseInt(today.slice(5, 7), 10) - 1);
-  const [year, setYear] = useState(() => parseInt(today.slice(0, 4), 10));
+  const [monthIdx, setMonthIdx] = useState(() => parseInt(month.slice(5, 7), 10) - 1);
+  const [year, setYear] = useState(() => parseInt(month.slice(0, 4), 10));
   const [accent, setAccent] = useState(ACCENTS[0]);
   const [busy, setBusy] = useState(false);
   // Concerts que l'usuari ha tret del cartell, i concerts marcats com a TBA

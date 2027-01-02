@@ -4,10 +4,13 @@ import { repeatDates } from "@/lib/repeat";
 import { db } from "@/lib/db";
 import { appChanged } from "@/lib/fresh";
 import type { Concert } from "@/lib/types";
-import { requireManagerAction, getProfile, runsBand } from "@/lib/current-user";
+import { requireAccount, requireManager, requireManagerAction, getProfile, runsBand } from "@/lib/current-user";
 import { requireBandAccess, requireConcertAccess } from "@/lib/band-access";
 import { syncRouteSheetContactsToContacts } from "@/app/(app)/contactes/actions";
-import { getCompanyInfo } from "@/lib/data";
+import { getCompanyInfo, getConcerts } from "@/lib/data";
+import { scopeConcerts } from "@/lib/band-scope";
+import { memberEvents } from "@/lib/events-list";
+import { scopeHere } from "@/lib/my-groups-data";
 import { googlePlacesAutocomplete, googlePlaceDetails, photonSearch, photonReverseGeocode, resolveVenueFromDetails, geocodePlace } from "@/lib/geo-search";
 import { addressFromMapsLink } from "@/lib/maps-link";
 import { asCurrency } from "@/lib/format";
@@ -83,6 +86,14 @@ function generateJoinCode(): string {
 export async function contactsForNewGigAction(bandId: string): Promise<SavedContact[]> {
   const { workspaceId, perms } = await requireBandAccess(bandId, "admin");
   return perms.contacts ? contactsForForm(workspaceId, bandId, false) : [];
+}
+
+/** Tots els de la Llista, també els de fa més d'un any (la pantalla només porta els últims 12 mesos): el Calendari
+ *  els demana quan s'hi arriba. Els mateixos que a esdeveniments/page.tsx, ni un de més. */
+export async function allEventsAction(): Promise<Concert[]> {
+  const profile = await requireAccount(), { bandId, area } = await scopeHere(profile);
+  if (area === "manager") return scopeConcerts(await getConcerts((await requireManager()).workspaceId), bandId);
+  return (await memberEvents(profile, { only: bandId ? [bandId] : undefined })).concerts;
 }
 
 export async function saveConcertAction(data: SaveConcertInput) {

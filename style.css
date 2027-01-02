@@ -596,9 +596,6 @@ button, a, summary, [role="button"], .clickable { -webkit-tap-highlight-color: t
 .donut-wrap:has(.donut-seg-projected:hover) .donut-tooltip-projected { opacity: 1; }
 
 .range-pills { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.cal-view-pills { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
-.cal-view-pills-left { justify-self: start; }
-.cal-view-pills-right { justify-self: end; }
 .view-mode-switch { position: relative; display: inline-flex; justify-self: center; background: var(--bg-card-2); border: 1px solid var(--border-input); border-radius: 20px; padding: 3px; }
 .view-mode-switch button {
   position: relative; z-index: 1; border: none; background: transparent; cursor: pointer;
@@ -669,8 +666,6 @@ button, a, summary, [role="button"], .clickable { -webkit-tap-highlight-color: t
 .cf-dp-day.selected { background: oklch(0.68 0.19 290 / 0.18); color: var(--accent-strong); font-weight: 600; }
 .cf-dp-day:disabled:not(.empty) { opacity: 0.3; cursor: default; }
 .cf-dp-day:disabled:not(.empty):hover { background: none; color: var(--text-dim); }
-.band-dropdown { max-height: 320px; overflow-y: auto; min-width: 220px; overscroll-behavior: none; }
-.band-check { display: inline-block; width: 16px; flex: none; color: var(--accent-strong); font-weight: 700; }
 
 .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .muni-map-card { grid-column: 1 / -1; }
@@ -754,26 +749,6 @@ button, a, summary, [role="button"], .clickable { -webkit-tap-highlight-color: t
 .hbar-row:hover .hbar-value-wrap .hbar-value { opacity: 0; }
 .hbar-row:hover .hbar-value-exact { opacity: 1; }
 
-.upcoming-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; align-items: start; }
-.cal-side-panel .upcoming-days { grid-template-columns: 1fr; }
-.upcoming-day-card { background: var(--bg-deep); border: 1px solid var(--border); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px; transition: border-color var(--t-tap) ease, box-shadow var(--t-tap) ease; }
-.upcoming-day-card.cal-hover-highlight { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.upcoming-day-card-header { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border-soft); }
-.upcoming-day-card-num { font-size: 24px; font-weight: 700; font-family: 'Space Grotesk', sans-serif; line-height: 1; flex: none; }
-.upcoming-day-card-meta { display: flex; flex-direction: column; min-width: 0; }
-.upcoming-day-card-weekday { font-size: 12.5px; font-weight: 600; text-transform: capitalize; }
-.upcoming-day-card-month { font-size: 10px; color: var(--text-fainter); text-transform: uppercase; }
-.upcoming-day-card-fdr-label { font-size: 10px; font-weight: 600; color: var(--text-fainter); text-transform: uppercase; letter-spacing: 0.04em; flex: none; width: 54px; text-align: center; }
-.upcoming-day-card-concerts { display: flex; flex-direction: column; gap: 10px; }
-.upcoming-concert-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-radius: 8px; padding: 4px 6px; margin: -4px -6px; }
-.upcoming-concert-row.clickable { cursor: pointer; }
-.upcoming-concert-row.clickable:hover { background: oklch(0.26 0.02 258); }
-.upcoming-concert-row.selected { background: oklch(0.68 0.19 290 / 0.16); box-shadow: inset 2px 0 0 var(--accent); }
-.upcoming-concert-row.selected:hover { background: oklch(0.68 0.19 290 / 0.2); }
-.upcoming-concert-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.upcoming-concert-actions { display: flex; align-items: center; gap: 2px; flex: none; }
-.upcoming-concert-band { font-size: 12.5px; font-weight: 600; }
-.upcoming-concert-place { font-size: 11px; color: var(--text-fainter); }
 .badge { font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 20px; flex: none; white-space: nowrap; }
 .badge-btn { all: unset; box-sizing: border-box; font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 20px; flex: none; white-space: nowrap; cursor: pointer; }
 .badge-btn:hover { filter: brightness(1.15); }
@@ -799,59 +774,8 @@ button, a, summary, [role="button"], .clickable { -webkit-tap-highlight-color: t
 }
 .status-cycle-btn:hover { filter: brightness(1.15); }
 
-/* ---------- CALENDAR ---------- */
-.cal-toolbar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+/* Les fletxes de passar de mes (disponibilitat, selector de data, imatge del mes). */
 .cal-nav-btn { width: 32px; height: 32px; border-radius: var(--radius-sm); border: 1px solid var(--border-input); background: var(--bg-card); color: var(--text); cursor: pointer; font-size: 15px; }
-.cal-month-label { font-family: 'Space Grotesk', sans-serif; font-size: 16px; font-weight: 600; min-width: 150px; }
-.cal-cols { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
-.cal-left-col { display: flex; flex-direction: column; gap: 16px; flex: 1; min-width: 280px; }
-.cal-right-col { display: flex; flex-direction: column; gap: 16px; width: 100%; flex: none; }
-.cal-grid-panel { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
-.cal-weekdays, .cal-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
-.cal-weekdays { margin-bottom: 6px; }
-.cal-week { margin-bottom: 4px; }
-.cal-weekday { text-align: center; font-size: 11px; color: var(--text-ghost); font-weight: 600; padding: 4px 0; }
-.cal-day {
-  aspect-ratio: 1; border-radius: var(--radius-sm); border: 1px solid var(--border-soft);
-  background: var(--bg-card-2); color: oklch(0.9 0.004 258); cursor: pointer;
-  font-size: 12.5px; padding: 6px 4px; display: flex; flex-direction: column;
-  align-items: center; gap: 3px; position: relative; min-width: 0;
-}
-.cal-day.empty { visibility: hidden; cursor: default; }
-.cal-week-solo { grid-template-columns: repeat(7, 1fr); }
-.cal-day.week-cell { aspect-ratio: auto; height: calc(100vh - 260px); min-height: 300px; align-items: stretch; padding: 10px 8px; gap: 8px; }
-.cal-day.week-cell .cal-day-num { font-size: 15px; align-self: center; flex: none; }
-.cal-day.week-cell .cal-day-dots { max-width: 90%; }
-.week-day-concerts { display: flex; flex-direction: column; gap: 10px; width: 100%; flex: 1; min-height: 0; overflow-y: auto; text-align: left; }
-.cal-day.selected { border-color: var(--accent); background: oklch(0.68 0.19 290 / 0.12); box-shadow: 0 0 0 1px var(--accent); }
-.cal-day.cal-hover-highlight { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.cal-day:not(.empty):hover { border-color: var(--accent); }
-.cal-day.week-cell:hover { border-color: var(--border-soft); }
-.cal-day.today { background: oklch(1 0 0 / 0.04); }
-.cal-day.today .cal-day-num { color: var(--accent-strong); font-weight: 700; }
-.cal-day-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; max-width: 100%; }
-.cal-day-dot { width: 7px; height: 7px; border-radius: 50%; }
-.cal-day-tooltip {
-  position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%) translateY(4px) scale(0.94);
-  width: max-content; max-width: min(720px, 92vw); box-sizing: border-box;
-  background: oklch(0.24 0.02 258 / 0.78); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-  border: 1px solid var(--border-input); color: var(--text);
-  font-family: Inter, system-ui, sans-serif;
-  display: flex; flex-direction: row; gap: 16px; text-align: left;
-  padding: 9px 11px; border-radius: 10px;
-  opacity: 0; pointer-events: none; transition: opacity var(--t-tap) ease, transform var(--t-tap) ease; z-index: 6;
-  transform-origin: bottom center;
-  box-shadow: 0 8px 20px -6px rgba(0,0,0,0.5);
-}
-.cal-day:hover .cal-day-tooltip { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
-.cal-day-tooltip-col { display: flex; flex-direction: column; gap: 7px; }
-.cal-day-tooltip-row { display: flex; align-items: flex-start; gap: 6px; }
-.cal-day-tooltip-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; margin-top: 4px; }
-.cal-day-tooltip-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.cal-day-tooltip-band { font-size: 11.5px; font-weight: 600; white-space: nowrap; }
-.cal-day-tooltip-city { font-size: 10.5px; color: var(--text-faint); white-space: nowrap; }
-.cal-side-panel { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; box-sizing: border-box; overflow-y: auto; max-height: calc(100vh - 197px); }
-.cal-side-title { height: 32px; display: flex; align-items: center; font-family: 'Space Grotesk', sans-serif; font-size: 16px; font-weight: 600; }
 .cal-empty { font-size: 12.5px; color: var(--text-ghost); text-align: center; padding: 20px 0; }
 
 /* ---------- FILTER BARS ---------- */
@@ -1584,13 +1508,6 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 }
 @media (min-width: 900px) {
   .mobile-only { display: none !important; }
-  .cal-cols { flex-wrap: nowrap; justify-content: center; }
-  .cal-left-col { flex: 1 1 560px; min-width: 320px; max-width: 560px; }
-  .cal-grid-panel { width: 100%; box-sizing: border-box; padding: 18px; }
-  .cal-day { font-size: 13.5px; padding: 8px 5px; }
-  .cal-right-col { flex: 1 1 420px; min-width: 280px; max-width: 520px; }
-  .cal-side-panel { flex: 1; min-height: 0; box-sizing: border-box; overflow-y: auto; }
-  .cal-cols-week .cal-left-col { flex: 1 1 auto; max-width: none; width: 100%; }
 }
 
 /* =========================================================================
@@ -1672,28 +1589,137 @@ a.rs-counter-file-badge:hover { text-decoration: underline; }
 }
 .ev-new svg { flex: none; }
 .ev-new span { display: none; }
-/* Selector «Esdeveniments | Rutes i gires», a dalt de les dues vistes. */
-.ev-switch { display: inline-flex; align-self: flex-start; gap: 2px; padding: 4px; border-radius: 13px; background: var(--bg-panel); border: 1px solid var(--border); }
-.ev-switch-item { padding: 7px 14px; border-radius: 9px; font-size: 13.5px; font-weight: 600; color: var(--text-muted); text-decoration: none; white-space: nowrap; }
+/* A dalt d'Esdeveniments: el selector Llista · Mes · Setmana · Any, les rutes i la imatge del mes, i a sota
+   el cercador o el mes que es mira. Al mòbil el selector va sol i aquells dos, a la segona fila. */
+.ev-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px 10px; }
+.ev-main { grid-column: 1 / -1; min-width: 0; }
+.ev-tools { display: flex; gap: 8px; }
+.ev-switch { justify-self: start; display: flex; gap: 3px; padding: 4px; border: 1px solid var(--border-soft); border-radius: 999px; background: var(--bg-card); }
+.ev-switch-item { min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px; background: none; color: var(--text-muted); font: 600 14.5px 'Inter', sans-serif; white-space: nowrap; cursor: pointer; transition: background var(--t-small), color var(--t-small); }
 .ev-switch-item:hover { color: var(--text); }
-button.ev-switch-item { border: 0; background: none; font-family: inherit; cursor: pointer; }
-.ev-top { display: flex; align-items: center; gap: 8px; }
-.ev-top .ev-switch { align-self: auto; margin-right: auto; }
-.ev-top .ev-switch-item { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; box-sizing: border-box; }
-.ev-switch-item.soon { opacity: 0.6; }
-.ev-lock { position: relative; display: inline-flex; }
-.ev-lock i { position: absolute; right: -6px; bottom: -5px; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--bg-panel); }
+.ev-switch-item.on { background: oklch(0.68 0.19 290 / 0.24); color: var(--text); }
+@media (max-width: 760px) {
+  .ev-bar { gap: 12px 6px; }
+  .ev-switch { grid-column: 1 / -1; justify-self: stretch; }
+  .ev-switch-item { flex: 1; min-height: 42px; padding: 0 4px; }
+  .ev-main { grid-area: 2 / 1; }
+  .ev-tools { grid-area: 2 / 2; gap: 4px; }
+  .glow .ev-bar .concerts-filterbar { margin-bottom: 0; }
+}
 .ev-top-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; height: 44px; padding: 0 16px; border: 1px solid var(--border); border-radius: 999px; background: var(--es-soft); color: var(--text); font-family: inherit; font-size: 13.5px; font-weight: 600; line-height: 1; text-decoration: none; cursor: pointer; }
 .ev-top-btn:hover { background: var(--es-lilac); color: var(--text); }
 .ev-top-btn:focus-visible, .ev-switch-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 760px) { .ev-top-btn { width: 44px; padding: 0; } .ev-top-btn span { display: none; } }
-@media (max-width: 379px) { .ev-top .ev-switch-item { padding-inline: 11px; font-size: 13px; } }
-/* La fila on porta «per confirmar» o un dia del calendari: el fons s'encén amb el color del tipus i s'apaga a poc a poc (--lit: on va). */
+/* ---- El Calendari (CalendariView). «--k», el color del tipus; «--kb», el mateix, suau. ---- */
+.cal { display: flex; flex-direction: column; gap: 12px; }
+.cal-head { display: flex; align-items: center; gap: 8px 12px; }
+.cal-head h2 { min-width: 0; margin: 0; font: 700 23px/1.15 'Space Grotesk', sans-serif; letter-spacing: -0.02em; }
+.cal-head h2 span { white-space: nowrap; }
+.cal-head h2 small { color: var(--text-muted); font-size: 15px; font-weight: 600; letter-spacing: 0; white-space: nowrap; }
+.cal-head .ev-new-slot { margin-left: 0; }
+.cal-arrows { flex: none; display: flex; gap: 4px; }
+.cal-arrows button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--es-soft); color: var(--text); cursor: pointer; }
+.cal-arrows button:hover { background: var(--es-lilac); }
+.cal-kinds { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+.cal-kinds button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 50px; padding: 0; border: 0; border-radius: 14px; background: var(--kb); color: var(--k); font: 600 12px 'Inter', sans-serif; cursor: pointer; transition: background var(--t-small), color var(--t-small), opacity var(--t-small); }
+.cal-kinds button[aria-pressed="false"] { background: var(--es-soft); color: var(--text-muted); opacity: 0.55; }
+.cal-kinds.wide { display: none; }
+.cal :is(a, button):focus-visible, .cal-head button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cal-sum { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 30px; color: var(--text-muted); font-size: 14.5px; }
+.cal .ev-new-line { margin-left: auto; }
+.cal-wait { margin: 0; color: var(--text-muted); font-size: 14.5px; }
+.cal-wd, .cal-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal-wd { margin-bottom: 5px; color: var(--text-muted); font-size: 12.5px; font-weight: 600; text-align: center; }
+.cal-num { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.cal-num::after { content: ""; position: absolute; inset: 0; border-radius: inherit; } /* tot el dia es pot tocar */
+.cal-num b { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font-size: 15px; font-weight: 500; }
+.cal-day { position: relative; box-sizing: border-box; min-width: 0; }
+.cal-day.now .cal-num b { background: var(--accent); color: var(--es-on-accent); font-weight: 700; }
+/* Un esdeveniment sencer: a la llista del mes i a la setmana. */
+.cal-ev { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-height: 58px; padding: 8px 14px 8px 12px; border-radius: 16px; background: var(--kb); color: var(--text); text-decoration: none; }
+.cal-ev:hover { color: var(--text); }
+.cal-ev > time { flex: none; width: 34px; color: var(--text-dim); font-size: 12.5px; text-align: center; }
+.cal-ev > time b { display: block; color: var(--text); font: 700 19px/1.05 'Space Grotesk', sans-serif; }
+.cal-ev > .ico { flex: none; color: var(--k); }
+.cal-ev-in { flex: 1; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.cal-ev strong { font-size: 15.5px; line-height: 1.25; }
+.cal-ev small { color: var(--text-dim); font-size: 13.5px; }
+.cal-ev > em { flex: none; max-width: 76px; color: var(--k); font-size: 13.5px; font-style: normal; font-weight: 600; text-align: right; }
+.cal-ev.off strong, .cal-chip.off b { color: var(--k); text-decoration: line-through; }
+.cal-whose { display: flex; align-items: center; gap: 5px; color: var(--text-dim); font-size: 12.5px; font-weight: 600; line-height: 1.25; }
+.cal-whose img { flex: none; width: 17px; height: 17px; border-radius: 5px; object-fit: contain; }
+.cal-add { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 6px 14px; border: 1.5px dashed var(--border-input); border-radius: 16px; background: none; color: var(--accent-text); font: 600 14.5px/1.25 'Inter', sans-serif; cursor: pointer; }
+.cal-add:hover { background: var(--es-lilac); }
+.cal-add .ico { flex: none; }
+.cal-list { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.cal-list-head { display: flex; align-items: center; gap: 9px; min-height: 34px; color: var(--text-muted); font-size: 14.5px; }
+.cal-list-head h3 { margin: 0; color: var(--text); font: 700 18px/1.15 'Space Grotesk', sans-serif; letter-spacing: -0.02em; }
+/* El mes: al mòbil, el número i les icones; a l'ordinador, els noms sencers. */
+.cal-grid { display: flex; flex-direction: column; min-width: 0; }
+.cal-grid .cal-kinds { margin-top: 12px; }
+.cal-days .cal-day { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; padding: 3px 0; border: 2px solid transparent; border-radius: 14px; }
+.cal-days .cal-day.has { background: var(--kb); }
+.cal-day.out { opacity: 0.4; }
+.cal-days .cal-day.on { border-color: var(--accent); }
+.cal-icons { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; min-height: 16px; }
+.cal-icons i { display: grid; color: var(--k); } .cal-icons svg { width: 16px; height: 16px; }
+.cal-icons.many svg { width: 13px; height: 13px; }
+.cal-chip { display: none; }
+/* La setmana: un dia sota l'altre. */
+.cal-week { display: flex; flex-direction: column; gap: 4px; }
+.cal-week .cal-day { display: flex; gap: 10px; }
+.cal-week .cal-num { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 48px; height: 58px; border: 2px solid transparent; border-radius: 14px; color: var(--text-muted); font-size: 12.5px; }
+.cal-week .cal-num b { width: 28px; height: 28px; color: var(--text); }
+.cal-week .cal-day.on .cal-num { border-color: var(--accent); }
+.cal-week .cal-day.has .cal-num b, .cal-mini i.has { background: color-mix(in oklab, var(--k) 42%, transparent); color: var(--text); font-weight: 700; }
+.cal-week .cal-day.now .cal-num b { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+.cal-week .cal-day.now:not(.has) .cal-num b { background: none; color: var(--text); }
+.cal-day-in { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--border-soft); }
+/* L'any: dotze mesos, amb els dies de color i els bolos que hi ha. */
+.cal-year { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.cal-month { display: flex; flex-direction: column; gap: 7px; min-height: 118px; padding: 9px 8px; border: 1.5px solid var(--border-soft); border-radius: 16px; background: var(--bg-card); color: var(--text); font-family: inherit; text-align: left; cursor: pointer; transition: border-color var(--t-small); }
+.cal-month:hover { border-color: var(--accent); }
+.cal-month-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; font: 700 13.5px/1.3 'Space Grotesk', sans-serif; }
+.cal-month-head b { color: var(--accent-text); }
+.cal-month.now .cal-month-head { color: var(--accent-text); }
+.cal-mini { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.cal-mini i { display: grid; place-items: center; height: 11px; border-radius: 4px; background: var(--es-soft); color: var(--text-muted); font-size: 0; font-style: normal; }
+.cal-mini i.now { box-shadow: 0 0 0 1.5px var(--accent); }
+@media (min-width: 641px) { .cal-sum:not(:has(.cal-wait)) { display: none; } }
+@media (max-width: 760px) { .cal-head h2 { flex: 1; } .cal-head h2.week { font-size: 20px; } .cal-head h2.week small { font-size: 14px; } }
+@media (max-width: 379px) { .cal-head { gap: 4px; } .cal-head h2 { font-size: 20px; } .cal-head h2.week { font-size: 16.5px; } }
+@media (max-width: 345px) { .cal-arrows button, .ev-tools .ev-top-btn { width: 38px; height: 38px; } .cal-head h2 { font-size: 18px; } .cal-head h2.week { font-size: 14px; } }
+@media (min-width: 900px) {
+  .cal-kinds { display: none; }
+  .cal-kinds.wide { display: flex; gap: 6px; margin-left: auto; }
+  .cal-kinds.wide button { flex-direction: row; gap: 7px; min-height: 44px; padding: 0 14px; border-radius: 999px; font-size: 14px; }
+  .cal-days { gap: 5px; }
+  .cal-days .cal-day { align-items: stretch; justify-content: flex-start; gap: 4px; min-height: 98px; padding: 5px; border: 1.5px solid var(--border-soft); background: var(--bg-card) !important; }
+  .cal-num { text-align: left; } .cal-days .cal-num b { font-size: 14px; }
+  .cal-icons { display: none; }
+  .cal-chip { position: relative; z-index: 1; display: flex; gap: 5px; padding: 5px 7px; border-radius: 9px; background: var(--kb); color: var(--k); font-size: 12.5px; line-height: 1.25; text-decoration: none; overflow-wrap: anywhere; }
+  .cal-chip .ico { flex: none; margin-top: 1px; } .cal-chip > span { min-width: 0; display: grid; gap: 3px; } .cal-chip b { font-weight: 600; }
+  .cal-chip .cal-whose { font-size: 11.5px; } .cal-chip img { width: 15px; height: 15px; }
+  .cal-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  .cal-week .cal-day { flex-direction: column; gap: 6px; min-height: 430px; padding: 6px; border: 1.5px solid var(--border-soft); border-radius: 16px; background: var(--bg-card); }
+  .cal-week .cal-day.on { border-color: var(--accent); }
+  .cal-week .cal-day .cal-num { width: auto; border-color: transparent; }
+  .cal-day-in { padding: 0; border: 0; }
+  .cal-week .cal-ev { display: grid; grid-template-columns: auto 1fr; gap: 5px 8px; padding: 9px 10px; border-radius: 13px; }
+  .cal-week .cal-ev > em { max-width: none; } .cal-week .cal-ev-in { grid-column: 1 / -1; grid-row: 2; }
+  .cal-week .cal-ev strong { font-size: 14.5px; } .cal-week .cal-ev small { font-size: 13px; }
+  .cal-week .cal-add { flex-direction: column; gap: 3px; padding: 9px 6px; font-size: 13px; text-align: center; }
+  .cal-year { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+  .cal-month { min-height: 168px; padding: 10px 12px; } .cal-month-head { font-size: 15px; }
+  .cal-mini i { height: 19px; border-radius: 6px; font-size: 11.5px; }
+  .cal-mini i:not(.has) { background: none; }
+}
+@media (min-width: 1180px) { .cal.mes { display: grid; grid-template-columns: minmax(0, 1fr) 318px; align-items: start; gap: 20px; } }
+/* La fila on porta «per confirmar»: el fons s'encén amb el color del tipus i s'apaga a poc a poc (--lit: on va). */
 .ck-bolo { --ck: 0.6 0.2 290; } .ck-assaig { --ck: 0.62 0.14 155; } .ck-reunio { --ck: 0.72 0.14 80; } .ck-premsa { --ck: 0.58 0.19 12; } .ck-altre { --ck: 0.6 0.13 240; } .ck-off { --ck: 0.6 0.02 290; }
 .t-row.at-day { animation: at-day 2.6s ease-in-out var(--lit, 0ms); }
 @keyframes at-day { 6%, 42% { background-color: oklch(var(--ck) / 0.32); } }
 @media (prefers-reduced-motion: reduce) { .t-row.at-day { animation-name: at-day-still; } @keyframes at-day-still { 0%, 100% { background-color: oklch(var(--ck) / 0.32); } } }
-.ev-switch-item.on { color: oklch(0.99 0.01 330); background: linear-gradient(135deg, oklch(0.66 0.25 330), oklch(0.58 0.23 295)); }
 /* «Importa Excel» al menú del «+»: com les altres fitxes, però vora puntejada. */
 .te-mode:disabled { opacity: 0.5; cursor: default; }
 
@@ -1730,12 +1756,6 @@ button.ev-switch-item { border: 0; background: none; font-family: inherit; curso
   color: oklch(0.88 0.1 330);
 }
 
-.glow .cal-grid-panel,
-.glow .cal-side-panel {
-  background: oklch(1 0 0 / 0.035); border: 1px solid oklch(1 0 0 / 0.08);
-  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
-  box-shadow: 0 16px 40px -20px rgba(0, 0, 0, 0.6);
-}
 
 .glow .card {
   background: oklch(1 0 0 / 0.035); border: 1px solid oklch(1 0 0 / 0.08);
@@ -5329,198 +5349,6 @@ body:has(.stp) { overflow: hidden; }
 .ss-audio-name:hover { color: var(--accent-text); }
 .ss-audio-duration { flex: none; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
-/* ============ Calendari redissenyat (llegenda + graella neta) ============ */
-.calx-layout {
-  display: grid;
-  grid-template-columns: 132px minmax(0, 1fr) 300px;
-  gap: 10px;
-  align-items: start;
-}
-@media (max-width: 1200px) { .calx-layout { grid-template-columns: 128px minmax(0, 1fr); } .calx-layout .cal-right-col { display: none; } }
-@media (max-width: 800px) { .calx-layout { grid-template-columns: 1fr; } .calx-sidebar { order: 2; } }
-
-/* Barra lateral: llegenda — enganxada a la graella (poc gap, poc padding),
-   ja que només hi ha 4 xips a mostrar. */
-.calx-sidebar {
-  background: var(--bg-card);
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius);
-  padding: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.calx-side-title {
-  font-size: 10.5px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--text-ghost);
-  font-weight: 700;
-}
-.calx-legend { display: flex; flex-direction: column; gap: 5px; }
-/* Mateixa llegenda, però en fila (per a la barra de filtres de la pestanya
-   d'esdeveniments, en comptes de la columna lateral del calendari). */
-.calx-legend-item {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  padding: 0;
-  font-family: inherit;
-  opacity: 1;
-  transition: opacity var(--t-small);
-}
-.calx-legend-item:not(.on) { opacity: 0.45; }
-.calx-legend-check {
-  width: 16px; height: 16px;
-  border-radius: 5px;
-  border: 1.5px solid var(--border-input);
-  color: #0b0a12;
-  font-size: 10px;
-  font-weight: 800;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-.calx-legend-swatch {
-  font-size: 11.5px;
-  font-weight: 600;
-  border-radius: 7px;
-  padding: 3px 8px;
-}
-.calx-mini-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
-.calx-mini-wd { font-size: 9px; color: var(--text-ghost); text-align: center; text-transform: uppercase; padding-bottom: 3px; }
-.calx-mini-day {
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 10.5px;
-  font-family: inherit;
-  border-radius: 6px;
-  aspect-ratio: 1;
-  cursor: pointer;
-  position: relative;
-}
-.calx-mini-day:hover { background: oklch(1 0 0 / 0.07); }
-.calx-mini-day.has::after {
-  content: "";
-  position: absolute;
-  bottom: 2px; left: 50%;
-  transform: translateX(-50%);
-  width: 4px; height: 4px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-.calx-mini-day.today { background: var(--accent); color: white; font-weight: 700; }
-.calx-mini-day.selected:not(.today) { outline: 1.5px solid var(--accent); }
-
-/* Graella principal */
-.calx-main { min-width: 0; }
-.calx-toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-.calx-month-label { font-family: "Space Grotesk", sans-serif; font-size: 17px; font-weight: 700; }
-.calx-nav { display: flex; gap: 6px; }
-.calx-grid-panel {
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  overflow: hidden;
-}
-.calx-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); border-bottom: 1px solid var(--border); }
-.calx-weekday {
-  padding: 8px 10px;
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-ghost);
-  font-weight: 700;
-  text-align: right;
-}
-.calx-week { display: grid; grid-template-columns: repeat(7, 1fr); border-bottom: 1px solid var(--border-soft); }
-.calx-week:last-child { border-bottom: none; }
-.calx-day {
-  min-height: 96px;
-  border-right: 1px solid var(--border-soft);
-  padding: 6px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  cursor: pointer;
-  transition: background var(--t-tap);
-  overflow: hidden;
-}
-.calx-day:last-child { border-right: none; }
-.calx-day:hover:not(.empty) { background: oklch(1 0 0 / 0.035); }
-.calx-day.selected { background: oklch(0.68 0.19 290 / 0.08); box-shadow: inset 0 0 0 1.5px var(--accent); }
-.calx-day.empty {
-  cursor: default;
-  background: repeating-linear-gradient(45deg, transparent, transparent 6px, oklch(1 0 0 / 0.02) 6px, oklch(1 0 0 / 0.02) 8px);
-}
-.calx-day.week-cell { min-height: 240px; }
-.calx-num {
-  font-size: 11.5px;
-  color: var(--text-faint);
-  font-variant-numeric: tabular-nums;
-  align-self: flex-end;
-}
-.calx-num.today {
-  background: var(--accent);
-  color: white;
-  font-weight: 700;
-  width: 22px; height: 22px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-.calx-evs { display: flex; flex-direction: column; gap: 3px; min-height: 0; }
-.calx-ev {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  border: none;
-  border-left: 3px solid var(--calx-bar);
-  border-radius: 5px;
-  padding: 3px 6px;
-  font-family: inherit;
-  font-size: 10.5px;
-  font-weight: 600;
-  cursor: pointer;
-  text-align: left;
-  min-width: 0;
-}
-.calx-ev:hover { filter: brightness(1.25); }
-.calx-ev-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
-.calx-ev-time { display: flex; opacity: 0.75; flex-shrink: 0; }
-.calx-ev-time svg { display: block; width: 11px; height: 11px; }
-.calx-compact { display: flex; gap: 4px; flex-wrap: wrap; }
-/* Esdeveniment personal de "no disponible" (vacances, etc.) — sempre
-   vermell, sigui quin sigui el tipus de concert. Si és de tot el dia,
-   creix (flex: 1) i ocupa tota la resta de la casella; si té una hora
-   aproximada, és una píndola petita més, com un .calx-ev. */
-.calx-unavail {
-  background: var(--red); color: white; border-radius: 5px; padding: 3px 6px;
-  font-size: 10.5px; font-weight: 700; cursor: pointer; flex: none;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.calx-unavail:hover { filter: brightness(1.15); }
-.calx-unavail.allday {
-  flex: 1; display: flex; align-items: center; justify-content: center; text-align: center;
-  font-size: 12px; padding: 6px 4px; white-space: normal; min-height: 30px;
-}
-.calx-compact-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  border-radius: 6px;
-  padding: 3px 7px;
-  font-size: 10.5px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.calx-compact-chip i { width: 7px; height: 7px; border-radius: 2px; display: inline-block; }
 
 /* Botó Google Calendar */
 .gcal-btn {
@@ -5578,63 +5406,12 @@ body:has(.stp) { overflow: hidden; }
 .qe-foot .es-btn:disabled { opacity: 0.7; }
 .qe :is(button):focus-visible { outline: 2px solid var(--k); outline-offset: 2px; }
 
-/* ============ Vista anual del calendari ============ */
-.calx-year {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
-}
-@media (max-width: 1100px) { .calx-year { grid-template-columns: repeat(3, 1fr); } }
-@media (max-width: 700px) { .calx-year { grid-template-columns: repeat(2, 1fr); } }
-.calx-year-month {
-  background: var(--bg-inset);
-  border: 1px solid var(--border-soft);
-  border-radius: 14px;
-  padding: 12px;
-  cursor: pointer;
-  font-family: inherit;
-  color: var(--text);
-  text-align: left;
-  position: relative;
-  transition: border-color var(--t-small), transform var(--t-small);
-}
-.calx-year-month:hover { border-color: var(--accent); transform: translateY(-1px); }
-.calx-year-month-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; font-weight: 700; text-transform: capitalize; margin-bottom: 8px; }
-
-.calx-year-day {
-  aspect-ratio: 1;
-  border-radius: 4px;
-  font-size: 8.5px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-ghost);
-  min-width: 0;
-}
-
-.calx-year-day.today { outline: 1.5px solid var(--accent); }
-.calx-year-count {
-  flex-shrink: 0;
-  font-size: 10.5px; font-weight: 700;
-  background: oklch(0.68 0.19 290 / 0.18);
-  color: var(--accent-text);
-  border-radius: 999px;
-  padding: 2px 8px;
-}
-
 /* ============ Previsualització de pòster transparent ============ */
 .share-month-preview-wrap.poster-preview {
   background:
     linear-gradient(135deg, oklch(0.45 0.12 300 / 0.9), oklch(0.3 0.09 250 / 0.9)),
     repeating-conic-gradient(oklch(1 0 0 / 0.08) 0% 25%, transparent 0% 50%) 0 0 / 24px 24px;
 }
-
-/* ============ Fix: mini calendari dins la barra lateral ============ */
-.calx-sidebar { min-width: 0; overflow: hidden; }
-.calx-mini-grid { min-width: 0; }
-.calx-mini-day { padding: 0; min-width: 0; }
-.calx-mini-wd { min-width: 0; }
-.calx-legend-swatch { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 
 /* ============ Pòster del concert (capçalera de la fitxa) ============ */
 .cd-poster {
@@ -6712,32 +6489,6 @@ body:has(.stp) { overflow: hidden; }
 .pin-map-boundary { fill: oklch(0.68 0.19 290 / 1); stroke: oklch(0.78 0.16 290 / 0.9); stroke-width: 1.2; transition: fill var(--t-small); }
 .pin-map-boundary:hover { fill: oklch(0.8 0.16 290 / 1); }
 
-/* ============ Calendari del músic: disponibilitat per a suplències ============ */
-.calx-day { position: relative; }
-.calx-day.avail-yes { box-shadow: inset 0 0 0 1.5px oklch(0.72 0.15 155 / 0.55); background: oklch(0.72 0.15 155 / 0.05); }
-.calx-day.avail-no { box-shadow: inset 0 0 0 1.5px oklch(0.62 0.19 25 / 0.45); background: oklch(0.62 0.19 25 / 0.05); }
-.calx-day.avail-busy { background: oklch(0.62 0.19 25 / 0.04); }
-.calx-day.selected.avail-yes, .calx-day.selected.avail-no { box-shadow: inset 0 0 0 1.5px var(--accent); }
-.calx-avail-btn {
-  all: unset; box-sizing: border-box; cursor: pointer; position: absolute; top: 5px; right: 5px;
-  width: 18px; height: 18px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
-  font-size: 11px; font-weight: 800; line-height: 1;
-  border: 1px solid var(--border-input); color: var(--text-ghost); background: var(--bg-card);
-  transition: border-color var(--t-small), color var(--t-small), background var(--t-small);
-}
-.calx-avail-btn:hover { border-color: var(--accent); color: var(--text); }
-.calx-avail-btn.yes { background: oklch(0.72 0.15 155 / 0.2); border-color: oklch(0.72 0.15 155 / 0.7); color: oklch(0.8 0.15 155); }
-.calx-avail-btn.no { background: oklch(0.62 0.19 25 / 0.16); border-color: oklch(0.62 0.19 25 / 0.6); color: oklch(0.74 0.18 25); }
-.calx-avail-btn.busy { cursor: default; color: oklch(0.7 0.18 25); border-color: transparent; background: transparent; font-size: 9px; }
-.calx-avail-legend { margin-bottom: 16px; display: flex; flex-direction: column; gap: 6px; }
-.calx-avail-dot {
-  display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 50%;
-  font-size: 9px; font-weight: 800; vertical-align: -3px; border: 1px solid var(--border-input);
-}
-.calx-avail-dot.yes { background: oklch(0.72 0.15 155 / 0.2); color: oklch(0.8 0.15 155); border-color: oklch(0.72 0.15 155 / 0.7); }
-.calx-avail-dot.no { background: oklch(0.62 0.19 25 / 0.16); color: oklch(0.74 0.18 25); border-color: oklch(0.62 0.19 25 / 0.6); }
-.calx-avail-dot.busy { color: oklch(0.7 0.18 25); border-color: transparent; }
-
 /* ============ Barra lateral: icones SVG dels enllaços fixos ============ */
 .band-chip-icon { display: inline-flex; align-items: center; vertical-align: -3px; margin-right: 2px; }
 
@@ -7625,7 +7376,7 @@ button.te-place:hover b { color: var(--accent-text); }
 
 /* Al mòbil, cada targeta agafa el color del seu tipus, molt suau: una capa
    transparent damunt del fons de l'app, la mateixa en fosc i en clar. Els tons
-   són els de KIND_META (CalendariView). Les cancel·lades no en tenen: així
+   són els de KIND_META (lib/event-kind.ts). Les cancel·lades no en tenen: així
    Premsa no es confon amb un esdeveniment cancel·lat ni amb un error. */
 @media (max-width: 640px) {
   .concerts-list .t-row.ccols:is(.ck-bolo, .ck-assaig, .ck-reunio, .ck-premsa, .ck-altre) { background: oklch(var(--ck) / 0.13); border-color: oklch(var(--ck) / 0.3); }

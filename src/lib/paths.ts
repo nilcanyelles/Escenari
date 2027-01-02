@@ -72,6 +72,8 @@ export const paths = {
   folder: (id: string, name: string) => `${PLACES.recursos}/${[slug(name), id.slice(-CODE)].filter(Boolean).join("-")}`,
   socials: "/xarxes",
   events: EVENTS,
+  /** El Calendari, pel mes d'un dia i amb aquell dia triat (lib/events-calendar.ts). */
+  calendar: (day = "") => withParams(EVENTS, { vista: "mes", dia: day }),
   /** Un esdeveniment, i quina pestanya («ubicacions»…). Amb el seu nom: eventPath (lib/event-screen.ts). */
   event: (id: string, name = "", at = "") => named(EVENTS, id, name) + (at && "/" + at),
   trips: "/rutes",
@@ -125,7 +127,7 @@ export const PUBLIC = [
 // Abans les pantalles de qui toca en un grup començaven per /artista, i les del grup eren /grup?tab=….
 const OLD: [RegExp, string][] = [
   [/^$/, "/resum"],
-  [/^\/(?:concerts|agenda|calendari)$/, EVENTS],
+  [/^\/concerts$/, EVENTS], [/^\/(?:agenda|calendari)$/, EVENTS + "?vista=mes"],
   [/^\/grup\/xarxes$/, "/xarxes"],
   [/^\/contactes$/, PLACES.contactes + "/tots"],
   [/^\/suplents$/, PLACES.equip + "/suplents"],
@@ -151,7 +153,7 @@ export function moved(path: string, search = ""): string | null {
     const thing = THINGS.find(([from]) => from.test(was)), old = OLD.find(([from]) => from.test(was));
     const [, id, more = ""] = thing?.[0].exec(was) || [];
     const to = thing ? `${thing[1]}/${encodeURIComponent(codeOf(plainText(id)))}${more}` : old ? was.replace(...old) : was;
-    return to === path ? null : to + search;
+    return to === path ? null : to + (to.includes("?") ? search.replace("?", "&") : search);
   }
   const q = new URLSearchParams(search), tab = q.get("tab") || "", folder = tab === "recursos" && q.get("carpeta");
   q.delete("tab"); q.delete("carpeta");

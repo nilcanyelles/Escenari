@@ -64,7 +64,7 @@ import InlineDatePicker from "@/components/InlineDatePicker";
 import { EVENT_STATUSES, eventName, eventPath, eventTitle } from "@/lib/event-screen";
 import VenueField from "@/components/VenueField";
 import { resolvePlaceToVenueFields, type VenuePick } from "@/components/VenueSearchField";
-import { KIND_META } from "@/components/CalendariView";
+import { KIND_META } from "@/lib/event-kind";
 import { bareEvent } from "@/lib/event-kind";
 import TimePeriodBubble from "@/components/TimePeriodBubble";
 import { CardFolds } from "@/components/FoldCard";
