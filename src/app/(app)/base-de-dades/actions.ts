@@ -2,18 +2,24 @@
 
 import { db } from "@/lib/db";
 import { appChanged } from "@/lib/fresh";
-import { requireManagerAction } from "@/lib/current-user";
+import { requireManagerAction, runsBand, visibleBandIds } from "@/lib/current-user";
 import { requireConcertAccess } from "@/lib/band-access";
 import { normalize } from "@/lib/text";
 import { syncClientToContacts } from "@/app/(app)/contactes/actions";
 
+/** Els grups que porta qui ho demana; null, tots els de l'agència. */
+async function mine(): Promise<string[] | null> {
+  const only = await visibleBandIds();
+  return only && [...only];
+}
+
 export async function updateConcertFieldAction(id: string, field: "bandName" | "city" | "venue" | "amount" | "date" | "status", value: string | number) {
-  const { workspaceId } = await requireManagerAction();
+  const { workspaceId } = await requireManagerAction(), only = await mine();
   const pool = db();
   const columns: Record<string, string> = { bandName: "band_name", city: "city", venue: "venue", amount: "amount", date: "date", status: "status" };
   const col = columns[field];
   if (!col) return;
-  await pool.query(`update concerts set ${col} = $1 where id = $2 and workspace_id = $3`, [value, id, workspaceId]);
+  await pool.query(`update concerts set ${col} = $1 where id = $2 and workspace_id = $3 and ($4::text[] is null or band_id = any($4))`, [value, id, workspaceId, only]);
   appChanged();
 }
 
@@ -21,7 +27,7 @@ export async function cycleConcertStatusAction(id: string) {
   const { workspaceId } = await requireManagerAction();
   const pool = db();
   const order = ["confirmat", "pendent", "cancel·lat"];
-  const row = (await pool.query("select status from concerts where id=$1 and workspace_id=$2", [id, workspaceId])).rows[0];
+  const row = (await pool.query("select status from concerts where id=$1 and workspace_id=$2 and ($3::text[] is null or band_id = any($3))", [id, workspaceId, await mine()])).rows[0];
   if (!row) return;
   const next = order[(order.indexOf(row.status) + 1) % order.length];
   await pool.query("update concerts set status=$1 where id=$2 and workspace_id=$3", [next, id, workspaceId]);
@@ -29,7 +35,8 @@ export async function cycleConcertStatusAction(id: string) {
 }
 
 export async function updateBandFieldAction(id: string, field: "name" | "rate", value: string | number) {
-  const { workspaceId } = await requireManagerAction();
+  const profile = await requireManagerAction(), { workspaceId } = profile;
+  if (!runsBand(profile, id, workspaceId)) return;
   const pool = db();
   const col = field === "name" ? "name" : "rate";
   await pool.query(`update bands set ${col} = $1 where id = $2 and workspace_id = $3`, [value, id, workspaceId]);

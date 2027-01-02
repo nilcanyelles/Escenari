@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { load } from "./support/app.mjs";
 
-const { paths, PUBLIC, ALWAYS_DARK, codeOf, eventAt, eventIn, folderAt, inside, isIn, isStage, moved, placeIn, readCode, samePage, sameScreen, slug, withParams } = await load("lib/paths.ts");
+const { paths, PUBLIC, ALWAYS_DARK, codeOf, eventAt, eventIn, folderAt, inside, isIn, isStage, moved, onlyAgency, placeIn, readCode, samePage, sameScreen, slug, toAgency, withParams } = await load("lib/paths.ts");
 const { eventPath, eventTabs } = await load("lib/event-screen.ts");
 const { titleOf, windowTitle } = await load("lib/titles.ts");
 const PLACES = ["inici", "cancons", "equip", "recursos", "documents", "cotxes", "contactes", "config", "dades", "permisos", "valors", "diners"];
@@ -20,7 +20,7 @@ function all(o, name = "") {
     const n = name + k;
     if (typeof v === "string") return [[n, v]];
     if (typeof v === "object") return all(v, n + ".");
-    if (k === "home") return PLACES.map((p) => [n + " " + p, v(p)]);
+    if (k === "home" || k === "agency") return PLACES.map((p) => [n + " " + p, v(p)]);
     return [[n, k === "stageSongs" ? v(["x", "y"]) : v("x1", "Nom")]];
   });
 }
@@ -81,6 +81,16 @@ test("les pantalles del grup són una de sola, i cadascuna té la seva adreça",
   for (const p of PLACES) assert.equal(placeIn(paths.home(p)), p);
   for (const p of [paths.subs, paths.contacts(), paths.events, paths.socials, paths.profile, "/documents/a/b", "/configuracio/x", "/inici/x", "/"]) assert.equal(placeIn(p), null, p);
   assert.ok(sameScreen(paths.home(), paths.home("valors")) && sameScreen(paths.events, paths.events) && !sameScreen(paths.home(), paths.events) && !sameScreen(paths.events, paths.trips));
+});
+
+test("un enllaç a l'agència diu que ho és, i dins de l'agència cada pantalla és la seva", () => {
+  for (const p of ["inici", "equip", "recursos", "contactes", "config"]) assert.deepEqual([toAgency(paths.agency(p)), toAgency(paths.home(p))], [paths.home(p), null], p);
+  assert.deepEqual([toAgency(paths.newGroupHere), toAgency(paths.plan), toAgency("/documents/contactes?contacte=k&grup=tots"), toAgency("/inici?grup=g1")], ["/grups?crea=1", "/configuracio/pla", "/documents/contactes?contacte=k", null]);
+  assert.ok(onlyAgency(paths.groups) && onlyAgency(paths.plan) && !onlyAgency(paths.home()) && placeIn(paths.groups) === null && placeIn(paths.plan) === null);
+  // En un grup, tot el grup és una sola pantalla; a l'agència, els documents entre ells i la configuració entre ella.
+  const same = (a, b) => sameScreen(paths.home(a), paths.home(b), false);
+  assert.ok(same("recursos", "documents") && same("documents", "cotxes") && same("config", "dades"));
+  assert.ok(!same("inici", "equip") && !same("recursos", "contactes") && !same("config", "inici") && sameScreen(paths.home(), paths.home("equip")));
 });
 
 test("una carpeta de Documents es diu pel seu nom, i la que mana és la marca del final", () => {
@@ -144,11 +154,13 @@ test("el nom i la pestanya no fan una altra pantalla; el formulari, sí", () => 
 test("cap adreça d'abans no es trenca: totes porten a la d'ara, amb el que duien al darrere", () => {
   const was = {
     "/artista": "/resum", "/artista?ajuda=x": "/resum?ajuda=x",
-    "/grup": "/inici", "/artista/grup": "/inici", "/grups": "/inici", "/grup?grup=g1": "/inici?grup=g1", "/grup?tab=inici": "/inici",
+    "/grup": "/inici", "/artista/grup": "/inici", "/grup?grup=g1": "/inici?grup=g1", "/grup?tab=inici": "/inici",
     "/grup?tab=cancons": "/cancons", "/artista/grup?tab=cancons&grup=g1": "/cancons?grup=g1", "/grup?tab=equip&persona=p1": "/equip?persona=p1",
     "/grup?tab=recursos": "/documents", "/artista/grup?tab=recursos&carpeta=dc_1": "/documents/dc_1", "/grup?tab=documents": "/documents/riders", "/grup?tab=cotxes": "/documents/vehicles", "/grup?tab=contactes": "/documents/contactes",
     "/grup?tab=config": "/configuracio", "/grup?tab=dades": "/configuracio/dades", "/grup?tab=permisos": "/configuracio/permisos", "/grup?tab=valors&ajuda=y": "/configuracio/valors?ajuda=y", "/grup?tab=diners": "/configuracio/diners", "/grup?tab=perill": "/configuracio",
     "/grup?tab=constructor": "/inici", "/grup?tab=res": "/inici",
+    "/agencia": "/inici?grup=tots", "/agencia?tab=inici": "/inici?grup=tots", "/agencia?tab=res&ajuda=x": "/inici?ajuda=x&grup=tots", "/agencia?tab=grups": "/grups", "/agencia?tab=grups&crea=1": "/grups?crea=1", "/agencia?crea=1": "/grups?crea=1",
+    "/agencia?tab=membres&ajuda=x": "/equip?ajuda=x&grup=tots", "/agencia?tab=contactes&contacte=k": "/documents/contactes?contacte=k&grup=tots", "/agencia?billing=ok&session_id=cs_1": "/configuracio/pla?billing=ok&session_id=cs_1", "/agencia?tab=membres&billing=cancel": "/configuracio/pla?billing=cancel",
     "/concerts": "/esdeveniments", "/artista/concerts?vista=calendari&dia=2031-05-10": "/esdeveniments?vista=calendari&dia=2031-05-10", "/concerts?full=1": "/esdeveniments?full=1",
     "/agenda": "/esdeveniments", "/calendari": "/esdeveniments", "/artista/agenda": "/esdeveniments", "/artista/calendari?dia=2031-05-10": "/esdeveniments?dia=2031-05-10",
     "/concerts/c1": "/esdeveniments/c1", "/artista/concerts/c1?ajuda=z": "/esdeveniments/c1?ajuda=z", "/concerts/c1/dia": "/esdeveniments/c1", "/artista/concerts/c1/dia": "/esdeveniments/c1", "/concerts/c1/editar": "/esdeveniments/c1/editar", "/artista/concerts/c%201": "/esdeveniments/c%201",

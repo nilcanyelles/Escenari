@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { getProfile } from "@/lib/current-user";
+import { getProfile, runsBand } from "@/lib/current-user";
 import { requireBandAccess } from "@/lib/band-access";
 import { normalizeRiderContent } from "@/lib/material-types";
 import { getBands, getContacts } from "@/lib/data";
@@ -25,7 +25,7 @@ export default async function RiderStudioPage({ params }: { params: Promise<{ ri
   )).rows[0];
   if (!row) notFound();
 
-  const manager = profile.role === "manager" && profile.workspaceId === row.band_ws;
+  const manager = runsBand(profile, row.band_id, row.band_ws);
   const access = manager ? null : await requireBandAccess(row.band_id, "riders").catch(() => null);
   if (!manager && !access) notFound();
   const backHref = paths.home("documents");

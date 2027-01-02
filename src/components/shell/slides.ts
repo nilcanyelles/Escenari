@@ -2,7 +2,6 @@ import { leaveHeld } from "@/lib/leave-guard";
 import { calm, listenSwipes, OVER, wide } from "@/components/shell/swipe";
 import { Pager, type Seen } from "@/lib/pager";
 import type { MainTab } from "@/lib/my-groups";
-import { sameScreen } from "@/lib/paths";
 
 // Lliscar entre les pestanyes de l'app, amb el dit, amb dos dits al trackpad o tocant el menú.
 //
@@ -22,6 +21,7 @@ type Env = {
   here(): MainTab | null;          // la pestanya que hi ha posada, si s'és a la seva portada
   within(): MainTab | null;        // la pestanya d'on penja la pantalla que hi ha oberta
   push(href: string): void;        // anar a una altra ruta
+  same(a: string, b: string): boolean; // si passar de l'una a l'altra no demana res (lib/paths.ts, sameScreen)
 };
 
 const PINNED = [".gr-photo", ".gr-gear", ".ev-new", ".t-head"]; // el que no segueix la pàgina: es col·loca on es veia
@@ -57,7 +57,7 @@ function shape(key: MainTab, main: HTMLElement): HTMLElement {
   const el = main.cloneNode(false) as HTMLElement, rows = (n: number, cls = "") => `<i class="${cls}"></i>`.repeat(n);
   el.innerHTML = `<div class="shape is-${key}">` + (key === "inici" ? rows(1, "big") + rows(3, "card")
     : key === "esdeveniments" ? rows(1, "bar") + rows(1, "title") + rows(9, "row")
-    : key === "equip" ? rows(1, "title") + `<div>${rows(9, "face")}</div>`
+    : key === "equip" || key === "grups" ? rows(1, "title") + `<div>${rows(9, "face")}</div>`
     : rows(1, "title") + rows(9, "row")) + "</div>";
   return el;
 }
@@ -114,7 +114,7 @@ export class TabSlides {
   wants(): MainTab | null {
     const tabs = this.env.tabs(), at = tabs.findIndex((t) => t.key === this.env.here());
     if (at < 0 || this.busy) return null;
-    return [tabs[at + 1], tabs[at - 1]].find((t) => t && t.key !== "inici" && !this.snaps.has(t.key) && sameScreen(new URL(t.href, location.href).pathname, location.pathname))?.key ?? null;
+    return [tabs[at + 1], tabs[at - 1]].find((t) => t && t.key !== "inici" && !this.snaps.has(t.key) && this.env.same(new URL(t.href, location.href).pathname, location.pathname))?.key ?? null;
   }
   /** Una pestanya del grup que ja té les dades però encara no s'ha obert (GroupHomeView). */
   peek(key: MainTab, node: HTMLElement) {
@@ -203,7 +203,7 @@ export class TabSlides {
       if (url.pathname + url.search !== location.pathname + location.search) window.history.pushState(null, "", to.href);
       else this.env.push(to.href);
       this.arrived();
-    } else if (sameScreen(url.pathname, location.pathname)) {
+    } else if (this.env.same(url.pathname, location.pathname)) {
       // Dins del grup ja hi és tot carregat. Es comença a dalt, i en arribar es torna on s'era.
       window.history.pushState(null, "", to.href);
       window.scrollTo(0, 0);

@@ -15,7 +15,7 @@ const contacts = await load("app/(app)/contactes/actions.ts");
 const { currentSearchWho, searchAll } = await load("lib/search.ts");
 const { default: GrupPage } = await load("app/(app)/(grup)/MemberGroup.tsx");
 const { default: ContactesAll } = await load("app/(app)/documents/contactes/tots/page.tsx");
-const ContactesPage = async () => { const view = await ContactesAll(); return view.type(view.props); }; // la versió que toca a qui mira
+const ContactesPage = async () => { const view = await ContactesAll({ searchParams: Promise.resolve({}) }); return view.type(view.props); }; // la versió que toca a qui mira
 const { default: MaterialPage } = await load("app/(app)/material/[bandId]/page.tsx");
 
 // Cada persona, amb els permisos que té donats i les pestanyes que ha de veure.

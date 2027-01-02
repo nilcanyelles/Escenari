@@ -8,16 +8,14 @@ import UsernameField from "@/components/UsernameField";
 import { useSaveQuestion } from "@/components/useSaveQuestion";
 import type { TeamLink, TeamPerson } from "@/lib/agency";
 import { useGoBack } from "@/lib/leave-question";
-import { paths, withParams } from "@/lib/paths";
+import { paths } from "@/lib/paths";
 import { readImage } from "@/lib/read-image";
-import { of } from "@/lib/text";
 import { JobChips } from "./Choices";
 import { JobFace } from "./Face";
-import PeopleStep, { PersonRow, twiceIn, withDraft } from "./PeopleStep";
-import ShareLink from "./ShareLink";
+import { PersonRow, twiceIn, withDraft } from "./PeopleStep";
 import StepScreen, { PickLogo, StepAsk, StepError, StepGo, StepLogo } from "./StepScreen";
+import TeamStep, { NOBODY, TeamLinks, TeamShare } from "./TeamStep";
 
-const NOBODY: TeamPerson = { name: "", role: "" };
 const HAS: [IconName, string][] = [["users", "Els grups"], ["receipt", "Factures"], ["phone", "Contactes"]];
 const LOST = "No s'ha pogut crear. No has perdut res.";
 
@@ -67,9 +65,8 @@ export default function CreateAgency({ me, signup = false, onBack }: { me: strin
   const back = useGoBack(), out = onBack || back;
   const pick = (file: File, size: number | undefined, set: (url: string) => void) => { setBadLogo(false); readImage(file, set, size, () => setBadLogo(true)); };
   const people = (
-    <PeopleStep placeholder="Nom de la persona" people={team} draft={draft} blank={NOBODY} mine={who} onPeople={(next) => { setTeam(next); setError(""); }} onDraft={setDraft}
-      me={!links && <PersonRow face={<JobFace job={role} />} name={`${who} (tu)`} does={role.trim() || "Mànager"} onClick={() => setAt(1)} tag={<Icon name="pencil" size={17} />} />}
-      face={(p) => <JobFace job={p.role} />} says={(p) => p.role} choose={(p, set) => <JobChips key={team.length} value={p.role} onChange={(next) => set({ ...p, role: next })} />} />
+    <TeamStep people={team} draft={draft} mine={who} onPeople={(next) => { setTeam(next); setError(""); }} onDraft={setDraft}
+      me={!links && <PersonRow face={<JobFace job={role} />} name={`${who} (tu)`} does={role.trim() || "Mànager"} onClick={() => setAt(1)} tag={<Icon name="pencil" size={17} />} />} />
   );
 
   if (links && inviting) return (
@@ -84,15 +81,15 @@ export default function CreateAgency({ me, signup = false, onBack }: { me: strin
       <StepScreen foot={<>
         {left && <StepError>No s&apos;han pogut fer els enllaços de l&apos;equip.</StepError>}
         {left && <StepGo busy={busy} onClick={() => void invite(asked)}>Torna-hi</StepGo>}
-        {one && <ShareLink title={`L'enllaç ${of(one.name.split(" ")[0])}`} url={one.url} text={`Entra a ${agency} a Escenari`} />}
+        {one && <TeamShare agency={agency} name={one.name} url={one.url} />}
         {!left && <StepGo soft icon="userplus" onClick={() => setInviting(true)}>Convida algú de l&apos;equip</StepGo>}
         <div className="stp-two">
-          <StepGo soft={left} icon="plus" onClick={() => window.location.assign(withParams(paths.agency("grups"), { crea: "1" }))}>Crea el primer grup</StepGo>
+          <StepGo soft={left} icon="plus" onClick={() => window.location.assign(paths.newGroupHere)}>Crea el primer grup</StepGo>
           <StepGo soft onClick={() => window.location.assign(paths.agency())}>Obre l&apos;agència</StepGo>
         </div>
       </>}>
         <div className="stp-made"><StepLogo logo={logo} name={name} size={88} /><StepAsk small>{agency} ja és a Escenari</StepAsk></div>
-        <div className="stp-list">{links.map((p, i) => <PersonRow key={p.url} face={<JobFace job={p.role} />} name={p.name} does={p.role} on={to === i} onClick={() => setTo(to === i ? null : i)} tag={<em>{to === i ? "El seu enllaç" : "Convida'l"}</em>} />)}</div>
+        <TeamLinks links={links} to={to} onTo={setTo} />
       </StepScreen>
     );
   }

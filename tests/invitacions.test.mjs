@@ -203,6 +203,16 @@ test("crear una agència amb l'equip: un enllaç per persona, i ningú no hi ent
   await assert.rejects(inviteAgencyTeamAction([{ name: "No", role: "" }]));
 });
 
+test("convidar algú a l'agència amb els grups que portarà: entra amb això i prou", async () => {
+  await me("cap");
+  const [link] = await inviteAgencyTeamAction([{ name: "Lia Font", role: "Booking" }], { canCreateGroups: false, viewAllGroups: false, assignedBandIds: ["G"], agencyOwner: true });
+  await profile("lia", "Lia Font"); await me("lia");
+  assert.equal((await enterAgencyAction(link.url.split("/").pop())).ok, true);
+  const l = await one("select * from profiles where clerk_user_id='lia'");
+  assert.deepEqual([l.role, l.agency_owner, l.can_create_groups, l.view_all_groups, l.assigned_band_ids], ["manager", false, false, false, ["G"]]);
+  await assert.rejects(inviteAgencyTeamAction([{ name: "No", role: "" }], { viewAllGroups: true }), "qui no és admin no convida ningú");
+});
+
 test("si només fallen les invitacions, l'agència ja hi és i es tornen a provar soles", async () => {
   await me("nou");
   const { connect } = globalThis._pgPool;

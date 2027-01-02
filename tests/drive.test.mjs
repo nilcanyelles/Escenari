@@ -4,7 +4,7 @@ import test, { after, before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { actAs, freshDb, load } from "./support/app.mjs";
 
-const act = await load("app/(app)/grup/drive-actions.ts"), { getDrive } = await load("lib/drive-data.ts"), { GET } = await load("app/api/drive/[id]/route.ts");
+const act = await load("app/(app)/grup/drive-actions.ts"), { getDrive, getDrives } = await load("lib/drive-data.ts"), { GET } = await load("app/api/drive/[id]/route.ts");
 const songs = await load("app/(app)/grup/songs-actions.ts"), material = await load("app/(app)/grup/material-actions.ts"), group = await load("app/(app)/grup/actions.ts");
 const { typeOf, uploadProblem, plainName, renamed } = await load("lib/drive.ts"), { uploadQueue } = await load("lib/drive-upload.ts"), { fitSide } = await load("lib/drive-prepare.ts");
 const MB = 1e6;
@@ -228,4 +228,15 @@ test("el que no pot ser es diu de seguida, sense pujar res", async () => {
   const full = fake({ start: async () => ({ ok: false, error: "No hi cap" }) });
   full.q.add("g", null, pics(1)); await tick();
   assert.deepEqual([full.q.jobs()[0].error, full.open.length, full.log.length], ["No hi cap", 0, 0]);
+});
+
+test("les carpetes de tots els grups de l'agència: a cada grup, només el que és seu", async () => {
+  await db.query("insert into bands (id, name, workspace_id, join_code, members, crew) values ('b', 'Buit', 'ws', 'c3', '[]', '[]')");
+  actAs("gestor");
+  await up(); await act.saveDriveFolderAction("g", null, "Fotos del bolo"); await act.saveDriveFolderAction("b", null, "Del buit");
+  const all = await getDrives(["g", "b"], { id: "gestor", admin: true, canAdd: true });
+  assert.deepEqual(Object.keys(all).sort(), ["b", "g"]);
+  assert.deepEqual(all.g, await see("gestor", true), "igual que entrant al grup");
+  assert.deepEqual([all.g.files.length, all.g.folders.map((f) => f.name), all.b.files.length, all.b.folders.map((f) => f.name)], [1, ["Fotos del bolo"], 0, ["Del buit"]]);
+  assert.deepEqual(await getDrives([], { id: "gestor", admin: true, canAdd: true }), {});
 });

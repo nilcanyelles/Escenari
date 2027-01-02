@@ -27,9 +27,12 @@ type Screen = { title: string; detail: string; href: string; other?: string; qui
 const SCREENS: Record<"manager" | "artist", Screen[]> = {
   manager: [
     { title: "Inici", detail: "Resum", href: paths.entry, other: "resum inicio home portada" },
-    { title: "La meva agència", detail: "Pla, grups i membres", href: paths.agency(), other: "pla subscripcio agencia logo nom" },
-    { title: "Grups de l'agència", detail: "Agència", href: paths.agency("grups"), other: "grups bandes crear grup" },
-    { title: "Usuaris i permisos", detail: "Agència", href: paths.agency("membres"), other: "membres usuaris permisos convidar gestors equip", quiet: true },
+    { title: "La meva agència", detail: "Tots els grups", href: paths.agency(), other: "agencia tots els grups inici" },
+    { title: "Grups de l'agència", detail: "Agència", href: paths.groups, other: "grups bandes crear grup" },
+    { title: "Usuaris i permisos", detail: "Agència", href: paths.agency("equip"), other: "membres usuaris permisos convidar gestors equip", quiet: true },
+    { title: "Documents de tots els grups", detail: "Agència", href: paths.agency("recursos"), other: "riders vehicles carpetes fitxers documents", quiet: true },
+    { title: "Configuració de l'agència", detail: "Nom i logo", href: paths.agency("config"), other: "agencia logo nom ajustos configuracio", quiet: true },
+    { title: "Pla i subscripció", detail: "Agència", href: paths.plan, other: "pla subscripcio pagar targeta rebuts preu", quiet: true },
     { title: "La meva disponibilitat", detail: "El teu compte", href: paths.availability, other: "no disponible vacances google calendar calendari agenda calendario" },
     { title: "Esdeveniments", detail: "Bolos i assajos", href: paths.events, other: "bolos concerts assajos actuacions llista" },
     { title: "Rutes i gires", detail: "Esdeveniments", href: paths.trips, other: "viatges gires rutes trajectes desplaçaments" },

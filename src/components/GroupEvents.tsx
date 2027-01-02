@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, type CSSProperties } from "react";
 import Link from "next/link";
 import { dayPending, normalizeRouteSheet, type RouteSheetDefaults } from "@/lib/route-sheet";
 import { useRouter } from "next/navigation";
+import BandLogo from "@/components/BandLogo";
 import Icon from "@/components/Icon";
 import { LiveDot, useNow } from "@/components/event/NowCard";
 import { openEvent } from "@/lib/event-preview";
@@ -12,6 +13,7 @@ import { MONTH_ABBR, MONTH_FULL, WEEKDAY_FULL, addDays, daysBetween, isConcertOv
 import { liveGig, pickLive, type LiveGig, type LiveTrips } from "@/lib/now-playing";
 import { phaseLook } from "@/lib/phase-look";
 import { useIsomorphicLayoutEffect } from "@/lib/layout-effect";
+import { bandPhotoDataUri } from "@/lib/tags";
 import { normalize } from "@/lib/text";
 import type { Band, Concert, Formation } from "@/lib/types";
 import { paths } from "@/lib/paths";
@@ -23,18 +25,21 @@ const COUNTED = ["bolo", "assaig", "reunio", "premsa", "altre"]; // de més a me
 const DAYS = ["dl.", "dt.", "dc.", "dj.", "dv.", "ds.", "dg."];
 const weekday = (date: string) => { const [y, m, d] = date.split("-").map(Number); return (new Date(y, m - 1, d).getDay() + 6) % 7; };
 
+/** Un grup i, si qui mira en forma part, el seu nom allà. */
+export type GroupOf = { band: Band; member: string; formations: Formation[] };
 type Props = {
   concerts: Concert[]; // els del grup que veu qui mira
   trips: Record<string, LiveTrips>; // els esdeveniments d'aquests dies, amb els seus viatges
   me: string; navApp?: string; today: string;
   band?: Band | null; formations?: Formation[]; member?: string; // el seu nom al grup, si en forma part: compta els que li falta respondre
   sheet?: RouteSheetDefaults | null; // els camps per defecte del grup: un bolo sense full de ruta en porta els noms
+  groups?: Record<string, GroupOf>; // a l'agència, els de tots els seus grups: el que és de cadascun
   clock?: number; // una hora fixa, per fer proves
 };
 
-export default function GroupEvents({ concerts, trips, me, navApp, today, sheet, clock, band = null, formations, member = "" }: Props) {
+export default function GroupEvents({ concerts, trips, me, navApp, today, sheet, clock, band = null, formations, member = "", groups }: Props) {
   const router = useRouter(), now = useNow(clock), list = paths.events;
-  const gigs = useMemo(() => concerts.filter((c) => trips[c.id]).map((c) => ({ c, live: liveGig(c, trips[c.id], me) })), [concerts, trips, me]);
+  const gigs = useMemo(() => concerts.filter((c) => trips[c.id]).map((c) => ({ c, live: liveGig(c, trips[c.id], groups ? groups[c.bandId]?.member || "" : me) })), [concerts, trips, me, groups]);
   const on = now === null ? null : pickLive(gigs, now);
 
   // Mentre hi ha un esdeveniment a prop, es torna a mirar si han canviat els horaris o el vehicle.
@@ -49,7 +54,9 @@ export default function GroupEvents({ concerts, trips, me, navApp, today, sheet,
   }, [near, router]);
 
   // On està convocat i encara no ha dit res: porta a Esdeveniments, al primer.
-  const wait = waitingFor(concerts, band, member, formations);
+  const wait = groups
+    ? Object.values(groups).flatMap((g) => waitingFor(concerts.filter((c) => c.bandId === g.band.id), g.band, g.member, g.formations)).sort((a, b) => a.date.localeCompare(b.date))
+    : waitingFor(concerts, band, member, formations);
   const ask = wait.length > 0 && <Link href={`${list}?dia=${wait[0].date}`} className="gr-ev-ask" aria-label={wait.length === 1 ? "Tens 1 esdeveniment per confirmar" : `Tens ${wait.length} esdeveniments per confirmar`}><Icon name="clock" size={16} />{wait.length} per confirmar</Link>;
 
   const live = on ? [on.gig.c, ...on.others.map((o) => o.c)] : [];
@@ -60,12 +67,12 @@ export default function GroupEvents({ concerts, trips, me, navApp, today, sheet,
   const go = (c: Concert) => (e: React.MouseEvent) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); openEvent(router, eventPath(c), c); };
 
   if (on) {
-    const { c } = on.gig;
+    const { c } = on.gig, own = groups ? groups[c.bandId]?.band.defaultRouteSheet : sheet;
     return (
       <section ref={root} className="gr-ev gr-ev-live" aria-label="Ara">
-        <LiveNow gig={on.gig} now={now!} navApp={navApp} href={eventPath(c)} onOpen={go(c)}
-          places={eventPlaces(c.routeSheet ? c : { ...c, routeSheet: normalizeRouteSheet(null, c, sheet) as typeof c.routeSheet }, navApp)} />
-        {on.others.map((o) => <Link key={o.c.id} href={eventPath(o.c)} className="gr-live-too" onClick={go(o.c)}><LiveDot /><span>També en curs: <b>{eventTitle(o.c).title}</b></span><Icon name="next" size={18} /></Link>)}
+        <LiveNow of={groups?.[c.bandId]?.band} gig={on.gig} now={now!} navApp={navApp} href={eventPath(c)} onOpen={go(c)}
+          places={eventPlaces(c.routeSheet ? c : { ...c, routeSheet: normalizeRouteSheet(null, c, own) as typeof c.routeSheet }, navApp)} />
+        {on.others.map((o) => <Link key={o.c.id} href={eventPath(o.c)} className="gr-live-too" onClick={go(o.c)}><LiveDot /><Whose band={groups?.[o.c.bandId]?.band} /><span>També en curs: <b>{eventTitle(o.c).title}</b></span><Icon name="next" size={18} /></Link>)}
         <div className="gr-live-all">
           <Link href={list} className="gr-hit" aria-label="Obre Esdeveniments" data-help="grup-esdeveniments" />
           <Icon name="calendar" size={20} />
@@ -92,7 +99,7 @@ export default function GroupEvents({ concerts, trips, me, navApp, today, sheet,
         {next.length ? (<>
           <div className="gr-ev-line"><p className="gr-ev-counts">{counts.map(([k, n]) => <span key={k} className={k} style={{ color: KINDS[k].color }}><strong>{n}</strong> {KIND_COUNT[k][n === 1 ? 0 : 1]}</span>)}</p>{ask}</div>
           <OneWeek today={today} days={days} href={list} />
-          <div className="gr-ev-row">{next.map((c) => <NextUp key={c.id} event={c} today={today} href={eventPath(c)} />)}</div>
+          <div className="gr-ev-row">{next.map((c) => <NextUp key={c.id} of={groups?.[c.bandId]?.band} event={c} today={today} href={eventPath(c)} />)}</div>
         </>) : <><p className="gr-ev-none">Encara no n'hi ha cap</p><OneWeek today={today} days={days} href={list} /></>}
       </div>
       <FiveWeeks today={today} days={days} href={list} />
@@ -119,19 +126,22 @@ function useSmoothSwap(what: string, ready: boolean) {
   return ref;
 }
 
+/** De quin grup és, quan n'hi ha de diversos. */
+const Whose = ({ band }: { band?: Band }) => band ? <BandLogo className="gr-whose" src={band.logo || bandPhotoDataUri(band)} alt={band.name} title={band.name} /> : null;
+
 // «Ara»: la rodona amb l'anell que s'omple, la fase i el que li queda, i el botó del mapa. A l'ordinador, també la que ve.
-function LiveNow({ gig: { c: event, live }, now, places, navApp, href, onOpen }: { gig: { c: Concert; live: LiveGig | null }; now: number; places: EventPlace[]; navApp?: string; href: string; onOpen: (e: React.MouseEvent) => void }) {
+function LiveNow({ of, gig: { c: event, live }, now, places, navApp, href, onOpen }: { of?: Band; gig: { c: Concert; live: LiveGig | null }; now: number; places: EventPlace[]; navApp?: string; href: string; onOpen: (e: React.MouseEvent) => void }) {
   const c = comingUp(live, now)!, { phase, then } = c, { icon, hue } = phaseLook(phase.name), { town, title } = eventHead(event);
   const [before, time, after] = comingParts(c), place = placeOfPhase(phase, places, navApp), to = `Anar-hi: ${place?.name}`, open = !c.left;
   return (
     <div className={"gr-live" + (c.soon ? " soon" : "")} style={{ "--hue": hue } as CSSProperties}>
-      <Link href={href} className="gr-hit" aria-label={`Ara, ${[town, title].filter(Boolean).join(", ")}: ${phase.name}. ${comingLine(c)}. Obre l'esdeveniment`} onClick={onOpen} />
+      <Link href={href} className="gr-hit" aria-label={`Ara, ${[of?.name, town, title].filter(Boolean).join(", ")}: ${phase.name}. ${comingLine(c)}. Obre l'esdeveniment`} onClick={onOpen} />
       <span className="gr-live-ring" aria-hidden="true">
         <svg viewBox="0 0 88 88"><circle cx="44" cy="44" r="40" /><circle cx="44" cy="44" r="40" pathLength="100" className={open ? "open" : c.pct < 0.5 ? "none" : undefined} style={open ? undefined : { strokeDasharray: `${c.pct.toFixed(1)} 100` }} /></svg>
         <Icon key={icon} name={icon} />
       </span>
       <div className="gr-live-t" aria-hidden="true">
-        <p className="gr-live-at"><LiveDot /><span><b>Ara</b> · {town}</span></p>
+        <p className="gr-live-at"><LiveDot /><Whose band={of} /><span><b>Ara</b> · {town}</span></p>
         <h2 key={phase.name + c.on}>{phase.name}</h2>
         <p className="gr-live-in">{before} {time && <strong>{time}</strong>} {after}</p>
       </div>
@@ -144,7 +154,7 @@ function LiveNow({ gig: { c: event, live }, now, places, navApp, href, onOpen }:
 const nextWord = (date: string, today: string) => { const n = daysBetween(today, date); return n <= 0 ? "Avui" : n === 1 ? "Demà" : `D'aquí a ${n} dies`; };
 
 // Un dels que venen (tres de costat, només a l'ordinador): la data curta i, en gran, com es diu i a quina població. Obre l'esdeveniment.
-function NextUp({ event: c, today, href }: { event: Concert; today: string; href: string }) {
+function NextUp({ of, event: c, today, href }: { of?: Band; event: Concert; today: string; href: string }) {
   const router = useRouter(), lines = useRef<HTMLDivElement>(null);
   // El nom i la població, sencers i en una sola línia cadascun: si són llargs, amb la lletra més petita.
   useIsomorphicLayoutEffect(() => {
@@ -166,7 +176,7 @@ function NextUp({ event: c, today, href }: { event: Concert; today: string; href
   const name = own || (town && kindOfEvent(c) === "bolo" ? "" : k.label);
   return (
     <Link href={href} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); openEvent(router, href, c); }} className="gr-ev-next">
-      {dayPending(c) ? <p><span style={{ color: k.color }}>Dia per decidir</span></p> : <p><time dateTime={c.date} style={{ color: k.color }}>{d} {MONTH_ABBR[m - 1]} {y}</time><small>{nextWord(c.date, today)}</small></p>}
+      {dayPending(c) ? <p><Whose band={of} /><span style={{ color: k.color }}>Dia per decidir</span></p> : <p><Whose band={of} /><time dateTime={c.date} style={{ color: k.color }}>{d} {MONTH_ABBR[m - 1]} {y}</time><small>{nextWord(c.date, today)}</small></p>}
       <div ref={lines}>
         {name && <b>{name}</b>}
         {town && normalize(town) !== normalize(name) && <b className={name ? "town" : undefined}>{town}</b>}

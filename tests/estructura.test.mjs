@@ -12,6 +12,8 @@ const { monthBilling } = await load("lib/month-billing.ts");
 const { createAgencyAction } = await load("app/(artist)/actions.ts");
 const { default: MaterialPage } = await load("app/(app)/material/[bandId]/page.tsx");
 const { GroupPlace } = await load("app/(app)/(grup)/place.tsx");
+const { default: PlanPage } = await load("app/(app)/configuracio/pla/page.tsx");
+const { default: GroupsPage } = await load("app/(app)/grups/page.tsx");
 const { getArtistBands } = await load("lib/artist-data.ts");
 
 let db;
@@ -65,6 +67,8 @@ test("les pestanyes són les dels permisos de cada grup", async () => {
   assert.equal(keys("toca"), "inici esdeveniments cancons equip recursos estadistiques");
   assert.equal(keys("fora"), "inici esdeveniments equip recursos estadistiques");
   assert.equal(mainTabs(null).map((t) => t.key).join(" "), "esdeveniments estadistiques");
+  assert.equal(mainTabs("agencia").map((t) => t.key).join(" "), "inici esdeveniments cancons grups equip recursos estadistiques");
+  assert.ok(!mainTabs(groups[0]).some((t) => t.key === "grups"));
   assert.deepEqual(mainTabs(groups[0]).map((t) => t.href), ["/inici", "/esdeveniments", "/cancons", "/equip", "/documents", "/estadistiques"]);
 });
 
@@ -74,13 +78,14 @@ test("en canviar de grup es queda a la mateixa pestanya, o va a l'Inici si no hi
   assert.equal(hrefIn(by("fora"), "cancons"), "/inici");
   assert.equal(hrefIn(by("fora"), "esdeveniments"), "/esdeveniments");
   assert.equal(hrefIn(null, "equip"), "/esdeveniments");
+  assert.deepEqual([hrefIn("agencia", "equip"), hrefIn("agencia", null), hrefIn(by("toca"), "grups")], ["/equip", "/inici", "/inici"]);
   assert.equal(hrefIn(by("toca"), null), "/inici");
 });
 
 test("quina pestanya hi ha oberta", () => {
   const at = { "/inici": "inici", "/esdeveniments": "esdeveniments", "/rutes": "esdeveniments", "/esdeveniments/x": "esdeveniments", "/xarxes": "inici", "/cancons": "cancons", "/equip": "equip", "/equip/suplents": "equip", "/estadistiques": "estadistiques",
     "/documents": "recursos", "/documents/riders": "recursos", "/documents/vehicles": "recursos", "/documents/contactes": "recursos", "/documents/fotos-11aa22": "recursos", "/documents/contactes/tots": "recursos",
-    "/configuracio": "inici", "/configuracio/permisos": "inici", "/agencia": null, "/perfil": null, "/biblioteca": null };
+    "/configuracio": "inici", "/configuracio/permisos": "inici", "/configuracio/pla": "inici", "/grups": "grups", "/perfil": null, "/biblioteca": null };
   for (const [path, tab] of Object.entries(at)) assert.equal(tabAt(path), tab, path);
 });
 
@@ -92,6 +97,13 @@ test("s'entra a l'últim grup i, si ja no hi és, al primer on es toca", async (
   assert.equal(entryGroup([], "x", "y"), null);
   assert.equal(currentGroup(groups, "alie"), "");
   assert.equal(currentGroup(groups.slice(0, 1), ""), "toca");
+  // Amb agència, «Tots els grups» és un lloc més, encara que només hi hagi un grup o cap.
+  assert.equal(currentGroup(groups.slice(0, 1), "", true), "");
+  assert.equal(currentGroup(groups.slice(0, 1), "toca", true), "toca");
+  assert.equal(entryGroup(groups, "", "toca", true), "agencia");
+  assert.equal(entryGroup(groups, "fora", "toca", true).id, "fora");
+  assert.equal(entryGroup(groups, undefined, "", true).id, "toca", "qui no ha triat mai res hi entra com sempre");
+  assert.equal(entryGroup([], undefined, "", true), "agencia");
 });
 
 test("cada cosa té una sola adreça, i la versió que toca la decideix el grup, mai la de gestor d'un grup d'altri", async () => {
@@ -106,7 +118,7 @@ test("cada cosa té una sola adreça, i la versió que toca la decideix el grup,
   assert.equal(await here(""), "alie artist");
   // Qui només veu alguns grups de l'agència: dels altres, mai la pantalla de gestor.
   actAs("nomes");
-  assert.deepEqual([await area("b1"), await here("toca")], ["artist", "agencia manager"]);
+  assert.deepEqual([await area("b1"), await here("toca"), await here("agencia")], ["artist", " manager", "agencia manager"]);
 });
 
 test("un músic crea la seva agència sense perdre cap grup, i només una", async () => {
@@ -137,9 +149,94 @@ test("els enllaços antics porten a les pestanyes, i mai a un grup d'altri", asy
   assert.equal(await material("toca"), "/cancons?grup=toca");
   assert.equal(await material("fora"), "/inici?grup=fora");
   assert.equal(await material("alie"), "notFound");
-  // Una adreça amb ?grup=: el d'altri no hi és; un de seu, s'obre. Sense cap grup triat, als esdeveniments.
-  const place = (grup) => went(() => GroupPlace({ search: Promise.resolve({ grup }) }));
-  assert.deepEqual([await place("alie"), await place("fora"), await place(undefined)], ["notFound", "", "/esdeveniments"]);
+  // Una adreça amb ?grup=: el d'altri no hi és; un de seu, s'obre. Sense cap grup triat, l'agència.
+  const place = (grup) => went(() => GroupPlace({ search: Promise.resolve({ grup, ajuda: "x" }) }));
+  assert.deepEqual([await place("alie"), await place("fora"), await place(undefined), await place("tots")], ["notFound", "", "", ""]);
+  // Qui no en té no en veu res, ni amb l'adreça: ni «Tots els grups», ni els Grups, ni el pla.
+  await db.query("insert into band_members (band_id, clerk_user_id, member_name) values ('fora', 'music', 'Algú')");
+  actAs("music");
+  assert.deepEqual([await place("tots"), await place(undefined), await place("fora")], ["notFound", "/esdeveniments?ajuda=x", ""]);
+  assert.deepEqual([await went(() => GroupsPage()), await went(() => PlanPage({ searchParams: Promise.resolve({}) }))], ["/inici", "notFound"]);
+});
+
+test("una adreça de l'agència amb un grup triat hi passa, i la tornada de Stripe no es perd", async () => {
+  actAs("gemma");
+  const at = async (cookie, run) => { globalThis.__testCookie = cookie; try { return await run(); } finally { globalThis.__testCookie = undefined; } };
+  const plan = (q) => PlanPage({ searchParams: Promise.resolve(q) }), parts = (el) => [].concat(el.props.children ?? el);
+  const on = parts(await at("toca", () => plan({ billing: "ok" })));
+  assert.deepEqual([on.length, on[0].props], [1, { id: "" }], "amb un grup triat, només el canvi a l'agència");
+  const [, view] = parts(await at(undefined, () => plan({ billing: "ok" })));
+  assert.deepEqual([view.props.notice, view.props.owner, view.props.name], ["ok", true, "Agència de prova"]);
+  const groups = parts(await at("toca", () => GroupsPage()));
+  assert.deepEqual([groups.length, groups[0].props], [1, { id: "" }]);
+  const [, list] = parts(await GroupsPage());
+  assert.deepEqual(list.props.groups.map((g) => g.id), ["toca", "agencia", "tecnica"], "el de fora no és de l'agència");
+});
+
+test("a l'agència, cadascú només hi veu els grups que porta", async () => {
+  const view = async (name) => (await (await load(`app/(app)/agencia/${name}.tsx`)).default()).props;
+  await db.query("insert into contacts (id, workspace_id, name) values ('k1', 'ws', 'Algú de Beta') on conflict do nothing");
+  await db.query("update profiles set assigned_band_ids='[\"agencia\",\"toca\"]' where clerk_user_id='nomes'");
+  await db.query("insert into profiles (clerk_user_id, role, name, username, workspace_id, agency_owner, view_all_groups, assigned_band_ids) values ('dos', 'manager', 'Duna Prova', 'dos', 'ws', false, false, '[\"toca\",\"tecnica\"]')");
+  const ids = (l) => l.map((x) => x.id).sort();
+  actAs("gemma");
+  const home = await view("Home"), docs = await view("Docs"), team = await view("Team");
+  assert.deepEqual([ids(home.groups), ids(home.bands), ids(home.concerts)], [["agencia", "tecnica", "toca"], ["agencia", "tecnica", "toca"], ["b1"]], "res dels grups de fora");
+  assert.deepEqual([ids(docs.bands), Object.keys(docs.drives).sort(), docs.canCreate], [["agencia", "tecnica", "toca"], ["agencia", "tecnica", "toca"], home.canCreate]);
+  assert.deepEqual([team.owner, team.members.map((m) => [m.clerkUserId, m.assignedBandIds, m.others])], [true, [["gemma", [], false], ["nomes", ["agencia", "toca"], false], ["dos", ["toca", "tecnica"], false]]]);
+  actAs("nomes");
+  const h = await view("Home"), d = await view("Docs"), t = await view("Team"), c = await view("Contacts");
+  assert.deepEqual([ids(h.groups), ids(h.bands), ids(h.concerts)], [["agencia", "toca"], ["agencia", "toca"], ["b1"]]);
+  assert.deepEqual([ids(d.bands), Object.keys(d.drives).sort(), Object.keys(d.riders || {}).filter((id) => id === "tecnica")], [["agencia", "toca"], ["agencia", "toca"], []]);
+  assert.deepEqual([ids(c.bands), Object.keys(c.of).sort()], [["agencia", "toca"], ["agencia", "toca"]]);
+  assert.deepEqual(t.members.find((m) => m.clerkUserId === "dos"), { ...t.members.find((m) => m.clerkUserId === "dos"), assignedBandIds: ["toca"], others: true }, "que n'hi ha més, sense dir quins");
+  assert.equal(t.owner, false);
+  // Un músic no hi entra de cap manera.
+  actAs("music");
+  for (const name of ["Home", "Docs", "Team", "Contacts", "Settings"]) assert.match(await went(() => view(name)), /^(\/|notFound)/, name);
+});
+
+test("qui només porta alguns grups de l'agència no arriba als altres ni amb l'adreça, ni a mirar ni a tocar", async () => {
+  const { requireBandAccess } = await load("lib/band-access.ts"), base = await load("app/(app)/base-de-dades/actions.ts"), { profileFor } = await load("lib/person-profile.ts"), { saveConcertAction, importConcertRowsAction } = await load("app/(app)/concerts/actions.ts");
+  const { saveRiderAction } = await load("app/(app)/grup/material-actions.ts"), { GET } = await load("app/api/file/[id]/route.ts");
+  const page = async (path, params, searchParams = {}) => went(async () => { await (await load(`app/${path}/page.tsx`)).default({ params: Promise.resolve(params), searchParams: Promise.resolve(searchParams) }); });
+  for (const t of ["riders", "setlists", "songs", "files", "transactions"]) await db.query("delete from " + t);
+  for (const b of ["toca", "agencia"]) {
+    await db.query("insert into riders (id, workspace_id, band_id, name, public_token) values ($1, 'ws', $2, 'Rider', $1)", [b + "_rider", b]);
+    await db.query("insert into songs (id, workspace_id, band_id, title) values ($1, 'ws', $2, 'Cançó')", [b + "_canco", b]);
+    await db.query("insert into setlists (id, workspace_id, band_id, name, songs, public_token) values ($1, 'ws', $2, 'Setlist', '[]', $1)", ["sl" + b, b]);
+    await db.query("insert into concerts (id, workspace_id, band_id, band_name, date, city) values ($1, 'ws', $2, $2, $3, 'Olot')", ["cc" + b, b, b === "toca" ? "2099-03-01" : "2099-03-02"]);
+    await db.query("insert into files (id, workspace_id, band_id, name, mime, size) values ($1, 'ws', $2, 'f', 'application/pdf', 1), ($3, 'ws', null, 'tiquet', 'application/pdf', 1)", ["fl" + b, b, "rb" + b]);
+    await db.query("insert into transactions (id, workspace_id, kind, category, amount, tdate, concert_id, receipt_file_id) values ($1, 'ws', 'despesa', 'Dietes', 10, '2099-03-01', $2, $3)", ["tx" + b, "cc" + b, "rb" + b]);
+  }
+  const reach = async (b) => ({
+    rider: await page("rider/[riderId]", { riderId: b + "_rider" }), song: await page("canco/[songId]", { songId: b + "_canco" }), set: await page("mode-escenari/[setlistId]", { setlistId: "sl" + b }), stage: await page("mode-escenari/song/[songId]", { songId: b + "_canco" }),
+    files: await Promise.all(["fl", "rb"].map(async (k) => (await GET(new Request("http://x/api/file/" + k + b), { params: Promise.resolve({ id: k + b }) }).catch(() => ({ status: 200 }))).status)), // el fitxer no té res a dins: si hi arriba, peta
+    save: await went(() => saveRiderAction({ id: b + "_rider", bandId: b, name: "Canviat", content: {} })), access: await went(() => requireBandAccess(b)),
+  });
+  const all = { rider: "", song: "", set: "", stage: "", files: [200, 200], save: "", access: "" };
+  actAs("gemma");
+  assert.deepEqual(await reach("toca"), all);
+  actAs("nomes");
+  assert.deepEqual(await reach("agencia"), all);
+  const no = await reach("toca");
+  assert.deepEqual([no.rider, no.song, no.set, no.stage, no.files], ["notFound", "notFound", "notFound", "notFound", [403, 403]]);
+  assert.ok(no.save && no.access, "ni desar-hi");
+  // Les accions que no pregunten pel grup.
+  await base.updateConcertFieldAction("cctoca", "city", "Vic"); await base.updateBandFieldAction("toca", "name", "Un altre nom"); await base.cycleConcertStatusAction("cctoca");
+  await base.updateConcertFieldAction("ccagencia", "city", "Vic");
+  const city = async (id) => (await db.query("select city, status from concerts where id=$1", [id])).rows[0];
+  assert.deepEqual([(await city("cctoca")).city, (await city("ccagencia")).city, (await db.query("select name from bands where id='toca'")).rows[0].name], ["Olot", "Vic", "Alfa"]);
+  const was = (await db.query("select count(*)::int as n from concerts")).rows[0].n;
+  await assert.rejects(saveConcertAction({ bandName: "Alfa", date: "2099-04-01", city: "Olot", venue: "", amount: 0 }));
+  assert.match((await importConcertRowsAction([{ date: "2099-04-01", band: "Alfa", status: "confirmat" }])).errors[0], /no portes cap grup/);
+  assert.equal((await db.query("select count(*)::int as n from concerts")).rows[0].n, was);
+  // El perfil d'algú: els bolos i les cançons dels altres grups no hi surten.
+  await db.query("insert into person_profiles (id, workspace_id, person_name, clerk_user_id) values ('pp', 'ws', 'Gemma Prova', null)");
+  const seen = async (who) => { actAs(who); return (await profileFor("pp", await getProfile())).data; };
+  const full = await seen("gemma"), some = await seen("nomes");
+  assert.ok(full.concerts.some((c) => c.bandId === "toca") && full.songs.length, "qui els porta tots, com sempre");
+  assert.deepEqual([some.concerts.filter((c) => c.bandId === "toca"), some.songs.filter((s) => s.bandId === "toca"), some.busyDays["2099-03-01"]], [[], [], full.busyDays["2099-03-01"] && "Ocupat"]);
 });
 
 test("la facturació del mes: les factures fetes i, dels altres bolos, l'import amb IVA", () => {
@@ -156,36 +253,38 @@ const { default: EventsPage } = await load("app/(app)/esdeveniments/page.tsx");
 const open = async () => { const view = await EventsPage({ searchParams: Promise.resolve({ full: "1" }) }), { props } = await view.type(view.props); return { ...props, version: view.type.name }; };
 const ids = (list) => list.map((x) => x.id).sort();
 
-test("«Tots els grups» d'un gestor porta també els de fora, amb el que hi pot veure i fer com a músic", async () => {
+test("«Tots els grups» d'un gestor són els de l'agència; els de fora es veuen entrant-hi", async () => {
   await db.query("update concerts set amount=900");
   await db.query(`insert into concerts (id, workspace_id, band_id, band_name, date, kind, invited) values ('b4', 'ws2', 'fora', 'Delta', '2027-01-02', 'assaig', '["Un altre"]')`);
   actAs("gemma");
   const p = await open();
   assert.equal(p.selectedBandId, "");
-  assert.deepEqual(ids(p.bands), ["agencia", "fora", "tecnica", "toca"]);
-  assert.deepEqual(ids(p.concerts), ["b1", "b2"]); // ni els d'altri (b3) ni on no està convocada (b4)
-  assert.equal(p.concerts.find((c) => c.id === "b1").amount, 900);
-  assert.ok(!p.concerts.find((c) => c.id === "b2").amount);
+  assert.deepEqual(ids(p.bands), ["agencia", "tecnica", "toca"]);
+  assert.deepEqual(ids(p.concerts), ["b1"]);
+  assert.equal(p.concerts[0].amount, 900);
   assert.deepEqual(p.rights.toca, { area: "manager", events: true, admin: true });
-  assert.deepEqual(p.rights.fora, { area: "artist", events: false, admin: false });
   assert.equal(p.rights.alie, undefined);
-  assert.equal(p.myNames.fora, "Gemma");
+  globalThis.__testCookie = "fora";
+  const o = await open().finally(() => { globalThis.__testCookie = undefined; });
+  assert.deepEqual([o.version, o.selectedBandId, ids(o.concerts)], ["MemberEvents", "fora", ["b2"]], "com a músic, i sense on no està convocada (b4)");
+  assert.ok(!o.concerts[0].amount);
 });
 
 test("«Tots els grups» és una sola pantalla: la que toca a cadascú", async () => {
   actAs("gemma");
   assert.equal((await open()).version, "ManagerEvents");
-  actAs("nomes"); // un sol grup, de l'agència
-  assert.equal((await open()).selectedBandId, "agencia");
+  actAs("nomes"); // un sol grup, de l'agència: «Tots els grups» és l'agència
+  const n = await open();
+  assert.deepEqual([n.version, n.selectedBandId, ids(n.bands)], ["ManagerEvents", "", ["agencia"]]);
   actAs("music");
   const p = await open();
   assert.equal(p.version, "MemberEvents");
   assert.deepEqual([p.selectedBandId, ids(p.concerts)], ["alie", ["b3"]]);
-  // Un gestor d'agència amb un sol grup, i de fora: hi entra com a músic.
+  // Una agència sense cap grup, de qui toca en un de fora: és buida, i el de fora hi és si es tria.
   await db.query("delete from bands where workspace_id='ws'");
   actAs("gemma");
   const q = await open();
-  assert.deepEqual([q.version, q.selectedBandId], ["MemberEvents", "fora"]);
+  assert.deepEqual([q.version, q.selectedBandId, ids(q.bands)], ["ManagerEvents", "", []]);
 });
 
 test("a cada grup, els permisos que hi té: crear, i els bolos només si n'és admin", async () => {

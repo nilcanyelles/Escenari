@@ -76,6 +76,10 @@ export const visibleBandIds = cache(async (): Promise<Set<string> | null> => {
   return new Set(p.assignedBandIds);
 });
 
+/** Si algú porta un grup: és de la seva agència i, a qui només en porta alguns, és un dels seus. */
+export const runsBand = (p: Pick<Profile, "role" | "workspaceId" | "viewAllGroups" | "assignedBandIds"> | null, bandId: string, workspaceId: string | null): boolean =>
+  !!p && p.role === "manager" && !!workspaceId && p.workspaceId === workspaceId && (p.viewAllGroups || p.assignedBandIds.includes(bandId));
+
 // Email principal del compte de Clerk (per casar invitacions).
 export const getClerkEmail = cache(async (): Promise<string> => {
   const acting = actingUserId();

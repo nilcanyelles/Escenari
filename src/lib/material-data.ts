@@ -5,8 +5,10 @@ function iso(v: Date | string): string {
   return typeof v === "string" ? v : v.toISOString();
 }
 
-export async function getRiders(bandId: string): Promise<Rider[]> {
-  const { rows } = await db().query("select * from riders where band_id=$1 order by created_at", [bandId]);
+export const getRiders = (bandId: string) => getRidersOf([bandId]);
+/** Els de diversos grups, tots de cop. */
+export async function getRidersOf(bandIds: string[]): Promise<Rider[]> {
+  const { rows } = await db().query("select * from riders where band_id = any($1) order by created_at", [bandIds]);
   return rows.map((r) => ({
     id: r.id,
     bandId: r.band_id,

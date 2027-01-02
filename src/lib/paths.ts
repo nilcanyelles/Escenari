@@ -45,6 +45,11 @@ const PLACES = {
   config: "/configuracio", dades: "/configuracio/dades", permisos: "/configuracio/permisos", valors: "/configuracio/valors", diners: "/configuracio/diners",
 } as const;
 export type GroupPlace = keyof typeof PLACES;
+// «Tots els grups» és l'agència de qui en té una: les mateixes adreces que un grup (Inici, Cançons, Equip, Documents i
+// Configuració) i aquestes dues, que només són seves.
+const GROUPS = "/grups", PLAN = PLACES.config + "/pla";
+/** El que demana «Tots els grups» en un enllaç, com ?grup=<el grup>. */
+export const ALL = "tots";
 
 /** Un nom per posar-lo dins d'una adreça: «Festa Major '27» → «festa-major-27». */
 export function slug(name: string, max = 60): string {
@@ -83,8 +88,9 @@ export const paths = {
   stageSong: one(STAGE + "/song"),
   stageSongs: (ids: string[]) => `${STAGE}/multi?ids=${ids.join(",")}`,
 
-  // L'agència.
-  agency: (tab = "") => withParams("/agencia", { tab }), newAgency: "/crea-agencia",
+  // L'agència. «agency»: una pantalla seva que també tenen els grups; l'enllaç diu que és la de tots.
+  agency: (place: GroupPlace = "inici") => withParams(PLACES[place], { grup: ALL }), newAgency: "/crea-agencia",
+  groups: GROUPS, newGroupHere: GROUPS + "?crea=1", plan: PLAN,
   invoices: (id = "") => withParams("/facturacio", { factura: id }), people: "/base-de-dades",
 
   // El compte de cadascú.
@@ -120,7 +126,6 @@ export const PUBLIC = [
 const OLD: [RegExp, string][] = [
   [/^$/, "/resum"],
   [/^\/(?:concerts|agenda|calendari)$/, EVENTS],
-  [/^\/grups$/, PLACES.inici],
   [/^\/grup\/xarxes$/, "/xarxes"],
   [/^\/contactes$/, PLACES.contactes + "/tots"],
   [/^\/suplents$/, PLACES.equip + "/suplents"],
@@ -141,6 +146,7 @@ const plainText = (s: string) => { try { return decodeURIComponent(s); } catch {
 /** On és ara el que hi havia en una adreça d'abans, amb tot el que porti al darrere; null si ja és la d'ara. */
 export function moved(path: string, search = ""): string | null {
   const was = path.replace(/^\/artista(?=\/|$)/, "");
+  if (was === "/agencia") return oldAgency(new URLSearchParams(search));
   if (was !== "/grup") {
     const thing = THINGS.find(([from]) => from.test(was)), old = OLD.find(([from]) => from.test(was));
     const [, id, more = ""] = thing?.[0].exec(was) || [];
@@ -153,7 +159,26 @@ export function moved(path: string, search = ""): string | null {
   return PLACES[place] + (folder ? "/" + encodeURIComponent(folder) : "") + (q.size ? "?" + q : "");
 }
 
+// L'agència era una pantalla a part, amb pestanyes (?tab=…), i Stripe hi tornava després de pagar (?billing=…).
+function oldAgency(q: URLSearchParams): string {
+  const tab = q.get("tab") || "";
+  q.delete("tab"); q.delete("grup");
+  const at = q.has("billing") ? PLAN : tab === "grups" || q.has("crea") ? GROUPS : tab === "membres" ? PLACES.equip : tab === "contactes" ? PLACES.contactes : PLACES.inici;
+  if (!onlyAgency(at)) q.set("grup", ALL);
+  return at + (q.size ? "?" + q : "");
+}
+
 // ---- Llegir una adreça ----
+
+/** Les pantalles que només té l'agència: amb un grup triat, s'hi passa. */
+export const onlyAgency = (path: string) => path === GROUPS || path === PLAN;
+/** On porta un enllaç a l'agència, sense el ?grup=tots; null si no n'és cap. Dins de l'app s'hi canvia abans d'anar-hi. */
+export function toAgency(href: string): string | null {
+  const [path, search = ""] = href.split("?"), q = new URLSearchParams(search);
+  if (q.get("grup") !== ALL && !onlyAgency(path)) return null;
+  q.delete("grup");
+  return path + (q.size ? "?" + q : "");
+}
 
 /** El codi del final d'un tros d'adreça, porti el nom que porti; també si hi ha l'identificador sencer. */
 const codeIn = (part: string) => { const all = plainText(part); return codeOf(all.split("-").filter(Boolean).pop() || all); };
@@ -186,8 +211,12 @@ export function folderAt<F extends { id: string }>(path: string, folders: F[]): 
 /** La pantalla del grup que és aquesta adreça, o null. */
 export const placeIn = (path: string): GroupPlace | null =>
   (Object.keys(PLACES) as GroupPlace[]).find((k) => PLACES[k] === path) || (folderPart(path) ? "recursos" : null);
-/** Si es pot passar de l'una a l'altra sense demanar res: són totes dues del grup, o la mateixa. */
-export const sameScreen = (a: string, b: string) => a === b || (!!placeIn(a) && !!placeIn(b));
+/** Si es pot passar de l'una a l'altra sense demanar res: són totes dues del grup obert, o la mateixa. A l'agència
+ * (sense cap grup obert) cada pestanya es demana a part, però no el que té a dins, tret dels contactes. */
+export function sameScreen(a: string, b: string, group = true): boolean {
+  const of = (path: string) => { const at = placeIn(path); return at && (group ? "grup" : at === "contactes" ? at : path.split("/")[1]); };
+  return a === b || (!!of(a) && of(a) === of(b));
+}
 export const isStage = (path: string) => isIn(path, STAGE);
 /** Les pantalles que són sempre fosques: la portada, l'entrada i el mode escenari. */
 export const ALWAYS_DARK = /^\/(?:$|sign-in|sign-up|onboarding|escull-usuari|mode-escenari)/;

@@ -13,7 +13,7 @@ const { default: LlistaPage } = await load("app/(app)/esdeveniments/page.tsx");
 const { default: GrupPage } = await load("app/(app)/(grup)/MemberGroup.tsx");
 const { default: ContactesAll } = await load("app/(app)/documents/contactes/tots/page.tsx");
 // Una pàgina que tria la versió de gestor o de músic: el que torna la que toca.
-const chosen = async (page) => { const view = await page; return view.type(view.props); }, ContactesPage = () => chosen(ContactesAll());
+const chosen = async (page) => { const view = await page; return view.type(view.props); }, ContactesPage = () => chosen(ContactesAll({ searchParams: Promise.resolve({}) }));
 const { eventLine, eventFor } = await load("lib/mcp/access.ts");
 const { getProfile } = await load("lib/current-user.ts");
 const finance = await load("app/(app)/estadistiques/finance-actions.ts");

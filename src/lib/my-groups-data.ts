@@ -39,14 +39,16 @@ export const getMyGroups = cache(async (profile: Profile): Promise<MyGroup[]> =>
   });
 });
 
-/** «Tots els grups»: un gestor hi entra amb les pantalles de gestor. */
+/** «Tots els grups»: un gestor hi entra amb les pantalles de gestor, que són les de la seva agència. */
 export const allArea = (profile: Profile): GroupArea => (profile.role === "manager" && profile.workspaceId ? "manager" : "artist");
+
+export const hasAgency = (profile: Profile) => allArea(profile) === "manager";
 
 /** Quin grup hi ha triat ("" = tots) i amb quines pantalles s'hi entra: les de qui el porta o les de
  * qui hi toca. Cada adreça és una de sola, i la versió que toca es decideix aquí. */
 export async function scopeHere(profile: Profile): Promise<{ groups: MyGroup[]; bandId: string; area: GroupArea }> {
   const [groups, chosen] = await Promise.all([getMyGroups(profile), getSelectedBandId()]);
-  const bandId = currentGroup(groups, chosen);
+  const bandId = currentGroup(groups, chosen, hasAgency(profile));
   return { groups, bandId, area: groups.find((g) => g.id === bandId)?.area || allArea(profile) };
 }
 
@@ -54,6 +56,11 @@ export async function scopeHere(profile: Profile): Promise<{ groups: MyGroup[]; 
 export async function ownGroup(bandId: string): Promise<string> {
   const profile = await getProfile();
   return profile && (await getMyGroups(profile)).some((g) => g.id === bandId) ? bandId : "";
+}
+/** Si des de «Tots els grups» es veu el que és d'aquest grup: a l'agència, només el dels seus. */
+export async function seenFromAll(bandId: string): Promise<boolean> {
+  const profile = await getProfile();
+  return !!profile && (!hasAgency(profile) || (await getMyGroups(profile)).some((g) => g.id === bandId && g.area === "manager"));
 }
 
 /** Amb quines pantalles s'obre un esdeveniment: si és d'un grup que porta, les de gestor; si no, les

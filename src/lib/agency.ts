@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { cache } from "react";
 import { db } from "./db";
 import { normalize } from "./text";
 import { appBaseUrl } from "./social-oauth";
@@ -7,6 +8,11 @@ import { paths } from "./paths";
 
 // L'agència = el workspace: els seus membres (gestors), les invitacions
 // pendents i els enllaços per entrar-hi.
+
+export const getAgency = cache(async (workspaceId: string): Promise<{ name: string; logo: string }> => {
+  const r = (await db().query("select name, logo from workspaces where id=$1", [workspaceId])).rows[0];
+  return { name: r?.name || "", logo: r?.logo || "" };
+});
 
 export type AgencyMember = {
   clerkUserId: string;
@@ -160,10 +166,11 @@ export async function createAgencyInvitations(workspaceId: string, invitedBy: st
   return out;
 }
 
-/** L'equip que es convida en crear l'agència: entra amb els permisos de sempre, mai com a admin. */
+/** L'equip que es convida en crear l'agència, o després des d'Equip: mai com a admin. «perms»: quins grups porten i si
+ * en poden crear; sense dir-ho, tots i sí. */
 export type TeamPerson = { name: string; role: string };
 export type TeamLink = TeamPerson & { url: string };
-export async function inviteTeam(workspaceId: string, invitedBy: string, team: TeamPerson[] | undefined): Promise<TeamLink[]> {
-  const list = (team || []).map((x) => ({ name: (x.name || "").trim(), role: (x.role || "").trim(), email: "" })).filter((x) => x.name);
+export async function inviteTeam(workspaceId: string, invitedBy: string, team: TeamPerson[] | undefined, perms: AgencyInvitePerms = {}): Promise<TeamLink[]> {
+  const list = (team || []).map((x) => ({ ...perms, name: (x.name || "").trim(), role: (x.role || "").trim(), email: "" })).filter((x) => x.name);
   return (await createAgencyInvitations(workspaceId, invitedBy, list)).map((x, i) => ({ name: x.name, role: list[i].role, url: x.url }));
 }

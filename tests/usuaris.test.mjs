@@ -124,11 +124,11 @@ for (const [id, u] of Object.entries(USERS)) {
     const start = routes.filter((r) => !r.path.some((p) => p.startsWith("["))).map((r) => "/" + r.path.join("/")).filter((p) => !PUBLIC.test(p));
     const tabs = ["", "equip", "recursos", "cancons", "documents", "cotxes", "contactes", "config", "dades", "permisos", "valors", "diners", "perill", "no-existeix"];
     const inside = ["/documents", "/documents/riders", "/documents/vehicles", "/documents/contactes", "/documents/una-carpeta-que-no-hi-es", "/configuracio", "/configuracio/dades", "/configuracio/permisos", "/configuracio/valors", "/configuracio/diners"];
-    const old = ["/artista", "/concerts", "/artista/concerts", "/agenda", "/artista/agenda", "/calendari", "/artista/calendari", "/grups", "/contactes", "/artista/contactes", "/artista/perfil", "/artista/biblioteca", "/artista/rutes", "/artista/estadistiques", "/els-meus-grups"];
+    const old = ["/artista", "/concerts", "/artista/concerts", "/agenda", "/artista/agenda", "/calendari", "/artista/calendari", "/agencia", "/agencia?tab=grups", "/agencia?tab=membres", "/agencia?tab=contactes", "/agencia?billing=ok", "/contactes", "/artista/contactes", "/artista/perfil", "/artista/biblioteca", "/artista/rutes", "/artista/estadistiques", "/els-meus-grups"];
     const todo = [...start, ...inside, ...old, ...["/grup", "/artista/grup"].flatMap((p) => tabs.map((t) => `${p}?tab=${t}`)),
       ...Object.keys(NAMES).flatMap((b) => [`/inici?grup=${b}`, `/cancons?grup=${b}`, `/grup?grup=${b}`, `/artista/grup?grup=${b}`, `/material/${b}`, `/esdeveniments/${b}_bolo`, `/esdeveniments/un-nom-${b}_bolo/ubicacions`, `/esdeveniments/${b}_bolo/balanc`, `/esdeveniments/${b}_bolo/editar`, `/canco/${b}_canco`, `/cancons/un-nom-${b}_canco`, `/rider/${b}_rider`, `/documents/riders/un-nom-${b}_rider`, `/concerts/${b}_bolo`, `/artista/concerts/${b}_bolo`, `/concerts/${b}_bolo/dia`, `/artista/concerts/${b}_fet/dia`])];
     // Les de qui porta una agència: la resta hi troba que allà no hi ha res, i cap pantalla no els hi porta.
-    const agency = u.ws ? [] : ["/agencia", "/facturacio", "/base-de-dades", "/xarxes", "/equip/suplents"];
+    const agency = u.ws ? [] : ["/inici?grup=tots", "/equip?grup=tots", "/documents/contactes?grup=tots", "/configuracio/pla", "/configuracio/pla?billing=ok", "/facturacio", "/base-de-dades", "/xarxes", "/equip/suplents"];
     const seen = new Set(), bad = [], ends = new Set();
     for (const cookie of [undefined, ...u.sees, "alie"]) {
       globalThis.__testCookie = cookie; seen.clear();

@@ -3,7 +3,7 @@
 import Icon from "@/components/Icon";
 import { showSoon } from "@/components/Soon";
 import { SOON } from "@/lib/soon";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import type { Band } from "@/lib/types";
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -41,10 +41,11 @@ function ShareBtns({ token, what, bandName }: { token: string; what: string; ban
   );
 }
 
-export function RidersPanel({ band, riders, canEdit }: {
+export function RidersPanel({ band, riders, canEdit, head }: {
   band: Band;
   riders: Rider[];
   canEdit: boolean;
+  head?: ReactNode; // a la llista de tots els grups: el nom del grup, en lloc del títol i els botons d'afegir
 }) {
   const router = useRouter();
   const [creating, setCreating] = useState(false);
@@ -111,7 +112,7 @@ export function RidersPanel({ band, riders, canEdit }: {
         setDragOver(false);
         handleDropFiles(Array.from(e.dataTransfer.files));
       }}>
-      <GsHead title="Riders" n={riders.length}>
+      {head || <GsHead title="Riders" n={riders.length}>
         {canEdit && (
           <>
             <GsBtn icon="upload" label="Puja un rider ja fet (PDF)" data-help="grup-rider-puja" disabled={creating} onClick={() => fileInput.current?.click()} />
@@ -120,7 +121,7 @@ export function RidersPanel({ band, riders, canEdit }: {
             <GsBtn icon="plus" label="Nou rider" data-help="grup-rider-nou" text={creating ? "Creant…" : "Rider"} look="main" aria-disabled={SOON.newRider || undefined} disabled={creating} onClick={handleNewRider} />
           </>
         )}
-      </GsHead>
+      </GsHead>}
       {dragOver && <div className="gs-empty"><Icon name="upload" /><span>Deixa&apos;l anar per crear un rider amb aquest PDF</span></div>}
       {riders.length === 0 ? (
         !dragOver && <GsEmpty icon="sliders">{canEdit ? (SOON.newRider ? "Puja un rider que ja tinguis en PDF" : "Crea un rider o puja'n un que ja tinguis en PDF") : "Encara no hi ha cap rider"}</GsEmpty>

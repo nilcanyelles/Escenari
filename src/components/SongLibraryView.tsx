@@ -42,10 +42,10 @@ function WaveformIcon() {
 // etiquetes i edició/eliminació només on hi ha permís. El botó "Setlists"
 // canvia la mateixa llista a les setlists d'aquells grups, amb els mateixos
 // filtres (grup i cercador).
-export default function SongLibraryView({ items, setlistItems, bands }: { items: LibraryItem[]; setlistItems: SetlistItem[]; bands: BandOpt[] }) {
+export default function SongLibraryView({ at, items, setlistItems, bands }: { at: string; items: LibraryItem[]; setlistItems: SetlistItem[]; bands: BandOpt[] }) {
   const router = useRouter();
   // L'editor d'una cançó d'un grup torna a la pestanya Cançons si no se li diu que és d'aquí que s'hi va.
-  const songHref = (id: string, title: string, bandId?: string | null) => paths.song(id, title, bandId ? paths.library : "", bandId ? "Biblioteca de cançons" : "");
+  const songHref = (id: string, title: string, bandId?: string | null) => paths.song(id, title, bandId ? at : "", bandId ? "Biblioteca de cançons" : "");
   const [view, setView] = useState<"songs" | "setlists">("songs");
   const [expandedSetlistId, setExpandedSetlistId] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());

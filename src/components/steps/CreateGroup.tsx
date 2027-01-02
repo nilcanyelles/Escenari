@@ -60,7 +60,7 @@ export default function CreateGroup({ agency = false, self: known, initialName =
   const dirty = !made && (group !== initialName.trim() || !!logo.url || colors !== COLOR_PAIRS[0].pair || at > 0);
   const stepBack = () => { if (!busy && at > 0) setAt(at - 1); return busy || at > 0; };
   const { leave, dialog } = useSaveQuestion({ dirty, saving: busy, onSave: create, close: onClose, back: stepBack, make: { ask: "Crear el grup?", yes: "Crea'l" } });
-  const back = useGoBack(), out = () => leave(back);
+  const back = useGoBack(agency ? paths.groups : undefined), out = () => leave(back);
 
   function pickLogo(file: File) {
     setBadLogo(false);

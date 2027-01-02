@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import type { Band, Vehicle } from "@/lib/types";
 import { normalize } from "@/lib/text";
@@ -20,7 +20,8 @@ const GROUP = "Del grup", RENT = "De lloguer", OTHER = "*altre"; // «*altre» n
 
 // Vehicles del grup: es trien a «Matrícules autoritzades» del full de ruta
 // en lloc d'escriure-les a mà cada cop, i les places van als viatges.
-export default function GroupVehicles({ band, canEdit, me }: { band: Band; canEdit: boolean; me?: string }) {
+// «head»: a la llista de tots els grups, el nom del grup en lloc del títol.
+export default function GroupVehicles({ band, canEdit, me, head }: { band: Band; canEdit: boolean; me?: string; head?: ReactNode }) {
   const router = useRouter();
   const [vehicles, setVehicles] = useState<Vehicle[]>(() => (band.vehicles || []).map((v) => ({ type: v.type || "", brand: v.brand || "", color: v.color || "", owner: v.owner || "", plate: v.plate || "", seats: cleanSeats(v.seats) })));
   const [draft, setDraft] = useState<{ v: Vehicle; was: Vehicle; i: number | null; other?: boolean } | null>(null);
@@ -66,9 +67,9 @@ export default function GroupVehicles({ band, canEdit, me }: { band: Band; canEd
 
   return (
     <section style={{ "--hue": 230 } as React.CSSProperties}>
-      <GsHead title="Vehicles" n={vehicles.length} busy={saving && !draft}>
+      {head || <GsHead title="Vehicles" n={vehicles.length} busy={saving && !draft}>
         {canEdit && <GsBtn icon="plus" label="Afegeix un vehicle" look="tint" data-help="grup-vehicle-afegeix" onClick={() => begin(EMPTY, null)} />}
-      </GsHead>
+      </GsHead>}
       {vehicles.length ? (
         <div className="gs-vehicles">
           {vehicles.map((v, i) => (

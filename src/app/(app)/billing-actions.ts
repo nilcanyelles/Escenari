@@ -42,8 +42,8 @@ export async function createCheckoutSessionAction(plan: PlanKey, interval: Inter
     client_reference_id: p.workspaceId,
     subscription_data: { metadata: { workspaceId: p.workspaceId, plan } },
     allow_promotion_codes: true,
-    success_url: `${appBaseUrl()}${paths.agency()}?billing=ok&session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${appBaseUrl()}${paths.agency()}?billing=cancel`,
+    success_url: `${appBaseUrl()}${paths.plan}?billing=ok&session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${appBaseUrl()}${paths.plan}?billing=cancel`,
     locale: "es",
   });
   return { url: session.url || undefined };
@@ -63,8 +63,8 @@ export async function createFounderCheckoutAction(): Promise<{ url?: string; err
     client_reference_id: p.workspaceId,
     metadata: { workspaceId: p.workspaceId, founder: "1" },
     allow_promotion_codes: true,
-    success_url: `${appBaseUrl()}${paths.agency()}?billing=ok&session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${appBaseUrl()}${paths.agency()}?billing=cancel`,
+    success_url: `${appBaseUrl()}${paths.plan}?billing=ok&session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${appBaseUrl()}${paths.plan}?billing=cancel`,
     locale: "es",
   });
   return { url: session.url || undefined };
@@ -77,7 +77,7 @@ export async function createPortalSessionAction(): Promise<{ url?: string; error
   if (!ws?.stripe_customer_id) return { error: "Encara no hi ha cap subscripció." };
   const session = await getStripe().billingPortal.sessions.create({
     customer: ws.stripe_customer_id,
-    return_url: appBaseUrl() + paths.agency(),
+    return_url: appBaseUrl() + paths.plan,
   });
   appChanged();
   return { url: session.url };

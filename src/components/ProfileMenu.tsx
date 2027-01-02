@@ -8,9 +8,10 @@ import Icon, { type IconName } from "@/components/Icon";
 import { openOwnProfile } from "@/components/PersonLayer";
 import ThemeSwitch from "@/components/ThemeSwitch";
 import { initialsOf } from "@/lib/nav";
+import { goGroup } from "@/lib/band-cookie";
 import { OPEN_PROFILE_MENU } from "@/lib/help";
 import { openHere } from "@/lib/use-url-param";
-import { paths } from "@/lib/paths";
+import { paths, toAgency } from "@/lib/paths";
 
 // El menú del teu compte, a dalt a la dreta: la teva foto o inicials obren el
 // perfil, la biblioteca, la disponibilitat, les suplències, els grups, l'agència
@@ -68,7 +69,7 @@ export default function ProfileMenu({ user, agency, newGroup, onSwitchGroup }: {
     agency
       ? [
           { href: paths.agency(), label: "La meva agència", icon: "building", help: "perfil-menu-agencia" },
-          { href: paths.agency("membres"), label: "Usuaris i permisos", icon: "users", help: "perfil-menu-usuaris" },
+          { href: paths.agency("equip"), label: "Usuaris i permisos", icon: "users", help: "perfil-menu-usuaris" },
         ]
       : [{ href: paths.newAgency, label: "Crea una agència", icon: "building", help: "perfil-menu-agencia-nova" }],
     [
@@ -105,7 +106,8 @@ export default function ProfileMenu({ user, agency, newGroup, onSwitchGroup }: {
                   <Link key={e.href} href={e.href} prefetch={false} className="pmenu-item" data-help={e.help} onClick={(ev) => {
                     setOpen(false);
                     if (ev.metaKey || ev.ctrlKey || ev.shiftKey) return; // en una altra pestanya del navegador
-                    if (e.help === "perfil-menu-perfil") { ev.preventDefault(); openOwnProfile(); } else if (openHere(e.href)) ev.preventDefault();
+                    const agencyAt = toAgency(e.href);
+                    if (agencyAt) { ev.preventDefault(); goGroup("", agencyAt); } else if (e.help === "perfil-menu-perfil") { ev.preventDefault(); openOwnProfile(); } else if (openHere(e.href)) ev.preventDefault();
                   }}
                     aria-current={path === e.href.split("?")[0] && !e.href.includes("?") ? "page" : undefined}>
                     <Icon name={e.icon} /> {e.label}

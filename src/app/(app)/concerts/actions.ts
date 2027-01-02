@@ -4,7 +4,7 @@ import { repeatDates } from "@/lib/repeat";
 import { db } from "@/lib/db";
 import { appChanged } from "@/lib/fresh";
 import type { Concert } from "@/lib/types";
-import { requireManagerAction, getProfile } from "@/lib/current-user";
+import { requireManagerAction, getProfile, runsBand } from "@/lib/current-user";
 import { requireBandAccess, requireConcertAccess } from "@/lib/band-access";
 import { syncRouteSheetContactsToContacts } from "@/app/(app)/contactes/actions";
 import { getCompanyInfo } from "@/lib/data";
@@ -107,13 +107,16 @@ export async function saveConcertAction(data: SaveConcertInput) {
     bandRow = (await pool.query("select * from bands where id=$1", [data.bandId])).rows[0];
     if (!bandRow) throw new Error("Grup no trobat");
   } else {
-    ({ workspaceId } = await requireManagerAction());
-    bandRow = (await pool.query("select * from bands where lower(name) = $1 and workspace_id=$2", [typedLower, workspaceId])).rows[0];
+    const profile = await requireManagerAction();
+    ({ workspaceId } = profile);
+    // Qui només porta alguns grups de l'agència no toca els altres, ni escrivint-ne el nom.
+    const own = (b: { id: string } | undefined) => { if (b && !runsBand(profile, b.id, workspaceId)) throw new Error("Grup no trobat"); return b; };
+    bandRow = own((await pool.query("select * from bands where lower(name) = $1 and workspace_id=$2", [typedLower, workspaceId])).rows[0]);
 
     if (!bandRow && data.id) {
       const existing = (await pool.query("select * from concerts where id=$1 and workspace_id=$2", [data.id, workspaceId])).rows[0];
       if (existing) {
-        bandRow = (await pool.query("select * from bands where id=$1 and workspace_id=$2", [existing.band_id, workspaceId])).rows[0];
+        bandRow = own((await pool.query("select * from bands where id=$1 and workspace_id=$2", [existing.band_id, workspaceId])).rows[0]);
         if (bandRow && typedName && bandRow.name !== typedName) {
           await pool.query("update bands set name=$1 where id=$2", [typedName, bandRow.id]);
           await pool.query("update concerts set band_name=$1 where band_id=$2", [typedName, bandRow.id]);
@@ -130,7 +133,7 @@ export async function saveConcertAction(data: SaveConcertInput) {
       bandRow = (await pool.query("select * from bands where id=$1", [newId])).rows[0];
     }
     if (!bandRow && !data.skipDefaults) {
-      bandRow = (await pool.query("select * from bands where workspace_id=$1 order by name limit 1", [workspaceId])).rows[0];
+      bandRow = (await pool.query("select * from bands where workspace_id=$1 and ($2 or id = any($3)) order by name limit 1", [workspaceId, profile.viewAllGroups, profile.assignedBandIds])).rows[0];
     }
     if (!bandRow && !data.skipDefaults) return;
   }
@@ -314,7 +317,7 @@ export async function saveRouteSheetAction(concertId: string, routeSheet: unknow
 // Importació ràpida de bolos passats o futurs: una línia per concert,
 // "data; grup; població; ubicació; festa; import; estat".
 export async function importConcertsAction(raw: string): Promise<{ imported: number; errors: number }> {
-  const { workspaceId } = await requireManagerAction();
+  const profile = await requireManagerAction(), { workspaceId } = profile;
   const pool = db();
   let imported = 0, errors = 0;
   const newIds: string[] = [];
@@ -337,7 +340,7 @@ export async function importConcertsAction(raw: string): Promise<{ imported: num
         [newId, bandName, parts[2] || "—", workspaceId, generateJoinCode()]
       );
       bandRow = { id: newId, name: bandName, tags: [] };
-    }
+    } else if (!runsBand(profile, bandRow.id, workspaceId)) { errors++; continue; }
     const status = ["confirmat", "pendent", "reservat", "cancel·lat"].includes(parts[6]) ? parts[6] : "confirmat";
     const newId = "c" + Date.now() + imported;
     newIds.push(newId);
@@ -365,9 +368,9 @@ export async function importConcertsAction(raw: string): Promise<{ imported: num
 // asMember: des de la vista de músic. Només als grups on és Admin (com crear
 // un bolo), trobats pel nom entre els seus grups; mai no se'n crea cap.
 export async function importConcertRowsAction(rows: ImportedConcert[], rowOffset = 0, asMember = false): Promise<{ imported: number; errors: string[] }> {
-  const profile = asMember ? await getProfile() : null;
-  if (asMember && !profile) throw new Error("Sessió no vàlida");
-  const workspaceId = asMember ? "" : (await requireManagerAction()).workspaceId;
+  const profile = asMember ? await getProfile() : await requireManagerAction();
+  if (!profile) throw new Error("Sessió no vàlida");
+  const workspaceId = asMember ? "" : profile.workspaceId!;
   const pool = db();
   const errors: string[] = [];
   let imported = 0;
@@ -390,7 +393,7 @@ export async function importConcertRowsAction(rows: ImportedConcert[], rowOffset
     if (bandRow === undefined && asMember) {
       const mine = (await pool.query(
         "select b.id, b.name, b.tags from bands b join band_members m on m.band_id=b.id where lower(b.name)=$1 and m.clerk_user_id=$2",
-        [key, profile!.clerkUserId])).rows;
+        [key, profile.clerkUserId])).rows;
       bandRow = null;
       for (const b of mine) {
         const access = await requireBandAccess(b.id, "admin").catch(() => null);
@@ -401,6 +404,7 @@ export async function importConcertRowsAction(rows: ImportedConcert[], rowOffset
     if (!bandRow && asMember) { errors.push(`Fila ${i + 1 + rowOffset}: no ets Admin de cap grup que es digui «${bandName}»`); continue; }
     if (!bandRow) {
       bandRow = (await pool.query("select id, name, tags from bands where lower(name)=$1 and workspace_id=$2", [key, workspaceId])).rows[0];
+      if (bandRow && !runsBand(profile, bandRow.id, workspaceId)) { errors.push(`Fila ${i + 1 + rowOffset}: no portes cap grup que es digui «${bandName}»`); continue; }
       if (bandRow) bandRow = { ...bandRow, workspaceId };
       if (!bandRow) {
         const newId = "b" + stamp + (i + rowOffset);

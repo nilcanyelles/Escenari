@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { getProfile } from "@/lib/current-user";
+import { getProfile, runsBand } from "@/lib/current-user";
 import { getSong, getSongs, getPersonalSongs } from "@/lib/songs";
 import { uniqueTags } from "@/lib/tags";
 import SongStudio from "./SongStudio";
@@ -41,7 +41,7 @@ export default async function SongStudioPage({ params, searchParams }: {
     bandName = row.name;
     bandLogo = row.logo || "";
     bandColor = row.color1 || "#8b7bff";
-    allowed = profile.role === "manager" && profile.workspaceId === row.workspace_id;
+    allowed = runsBand(profile, song.bandId, row.workspace_id);
     if (!allowed) {
       const member = (await db().query(
         "select 1 from band_members where band_id=$1 and clerk_user_id=$2", [song.bandId, profile.clerkUserId]

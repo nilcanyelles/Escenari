@@ -13,7 +13,7 @@ import { memberPerms, groupTabs, DEFAULT_PERMS, ALL_PERMS, type GroupTab } from 
 import type { MemberPerms, Vehicle, SocialStats, Formation, Contact } from "@/lib/types";
 import type { ContactInteraction } from "@/lib/contacts-data";
 import ContactesView from "@/components/ContactesView";
-import { normalizeRouteSheet, type RouteSheet } from "@/lib/route-sheet";
+import { contactsIn } from "@/lib/band-contacts";
 import GroupEvents from "@/components/GroupEvents";
 import type { LiveTrips } from "@/lib/now-playing";
 import { GroupBar, GroupCards, GroupHero, type SectionCard, GROUP_TABS, type HomeTab } from "@/components/GroupHome";
@@ -245,16 +245,7 @@ export default function GroupHomeView({ band, allBands, concerts, linkedMembers,
   // Pestanya Contactes: només els relatius a aquest grup concret, no tot el
   // llistat de l'agència — músics i crew del grup, més qui s'hagi afegit al
   // full de ruta d'algun dels seus concerts.
-  const bandContacts = useMemo(() => {
-    const names = new Set<string>();
-    (band.members || []).forEach((p) => names.add(normalize(p.name)));
-    (band.crew || []).forEach((p) => names.add(normalize(p.name)));
-    concerts.forEach((c) => {
-      const rs = normalizeRouteSheet(c.routeSheet as RouteSheet | null, c);
-      rs.contacts.forEach((ct) => { if (ct.name.trim()) names.add(normalize(ct.name)); });
-    });
-    return contacts.filter((ct) => names.has(normalize(ct.name)));
-  }, [band, concerts, contacts]);
+  const bandContacts = useMemo(() => contactsIn(band, concerts, contacts), [band, concerts, contacts]);
   // Un membre amb el permís "Admin" veu i pot editar exactament el mateix
   // que el gestor dins d'aquest grup (equip, aparença, codi d'unió,
   // suplents...) — mai fora d'ell (routing/"base" es queda lligat a

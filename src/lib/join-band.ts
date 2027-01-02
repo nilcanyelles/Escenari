@@ -1,3 +1,4 @@
+import { runsBand } from "./current-user";
 import { db } from "./db";
 import type { Profile } from "./current-user";
 import { crewOf, linkPersonProfile } from "./person-profile";
@@ -83,7 +84,7 @@ async function look(link: JoinLink, me: Profile): Promise<{ state: JoinState; ba
   const is = (state: JoinState) => ({ state, band, inv });
   if (linked.some((l) => l.clerk_user_id === me.clerkUserId)) return is({ at: "in", group });
   // Qui el porta des de l'agència ja el veu: l'enllaç no n'hi fa cap altra persona.
-  const manages = me.role === "manager" && me.workspaceId === band.workspace_id && (me.viewAllGroups || me.assignedBandIds.includes(band.id));
+  const manages = runsBand(me, band.id, band.workspace_id);
   const people = rosterOf(band, linked.map((l) => l.member_name));
   if (!inv) {
     if (manages) return is({ at: "in", group });

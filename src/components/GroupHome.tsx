@@ -66,7 +66,8 @@ function readLogo(src: string, img: HTMLImageElement, aspect: number): Logo {
   const whole = b.w > 0.96 && b.h > 0.96;
   return { src: whole ? src : cut.c.toDataURL("image/png"), white: fitOf(cut.c, cut.g, true), black: fitOf(cut.c, cut.g, false), plate, ratio: within(whole ? W / H : w / h) };
 }
-export function useLogo(band: Band): Logo | undefined {
+type Cover = Pick<Band, "id" | "name" | "logo" | "logoAspect" | "color1" | "color2"> & Partial<Pick<Band, "tags" | "coverUrl" | "coverPos">>;
+export function useLogo(band: Cover): Logo | undefined {
   const src = band.logo, aspect = within(logoRatio(band.logoAspect)), key = src + " " + aspect, [, redraw] = useState(0);
   useEffect(() => {
     if (!src || known.has(key)) return;
@@ -99,7 +100,7 @@ export function GroupPlain({ colors: [c1, c2], logo }: { colors: [string, string
     </div>
   );
 }
-export function GroupHero({ band, onEdit }: { band: Band; onEdit?: () => void }) {
+export function GroupHero({ band, onEdit, edit = "Configuració del grup", help = "grup-edita" }: { band: Cover; onEdit?: () => void; edit?: string; help?: string }) {
   const c1 = band.color1 || "#8b7bff", c2 = band.color2 || "#3b3358", logo = useLogo(band);
   return (
     <header className={"gr-hero" + (band.coverUrl ? " gr-photo-on" : "")}>
@@ -109,21 +110,21 @@ export function GroupHero({ band, onEdit }: { band: Band; onEdit?: () => void })
       <div className="gr-id">
         <GroupLogo logo={logo} />
         <h1 className="gr-name">{band.name}</h1>
-        {(band.tags || []).length > 0 && <div className="gr-tags">{band.tags.map((t) => <span key={t} className="gr-tag">{t}</span>)}</div>}
+        {(band.tags || []).length > 0 && <div className="gr-tags">{band.tags!.map((t) => <span key={t} className="gr-tag">{t}</span>)}</div>}
       </div>
-      {onEdit && <button type="button" className="gr-gear" data-help="grup-edita" onClick={onEdit} aria-label="Configuració del grup" title="Configuració del grup"><Icon name="gear" size={24} /></button>}
+      {onEdit && <button type="button" className="gr-gear" data-help={help} onClick={onEdit} aria-label={edit} title={edit}><Icon name="gear" size={24} /></button>}
     </header>
   );
 }
 
 // El títol d'una secció. Les parts de «Documents» i les de la configuració el porten a la vista, amb el botó per tornar-hi.
-export function GroupBar({ name, tab, back, info, onBack }: { name: string; tab: HomeTab; info?: InfoRow[]; back?: HomeTab; onBack?: () => void }) {
-  if (!onBack) return <h1 className="sr-only">{GROUP_TABS[tab].label} · {name}</h1>;
+export function GroupBar({ name, tab, back, info, onBack, label = GROUP_TABS[tab].label, to = GROUP_TABS[back || "inici"].label }: { name: string; tab: HomeTab; label?: string; to?: string; info?: InfoRow[]; back?: HomeTab; onBack?: () => void }) {
+  if (!onBack) return <h1 className="sr-only">{label} · {name}</h1>;
   if (tab === "dades" || tab === "valors") return ( // sempre a la vista, amb el botó de desar (SaveInBar)
     <div className="gr-back saves">
       <div className="gr-back-l">
-        <BackLink onClick={onBack} className="icon-only"><span className="sr-only">Torna a {GROUP_TABS[back || "inici"].label}</span></BackLink>
-        <h1>{GROUP_TABS[tab].label}<span className="sr-only"> · {name}</span></h1>
+        <BackLink onClick={onBack} className="icon-only"><span className="sr-only">Torna a {to}</span></BackLink>
+        <h1>{label}<span className="sr-only"> · {name}</span></h1>
         {info && <InfoButton title={GROUP_TABS[tab].label} rows={info} />}
       </div>
       <span id={SAVE_SLOT} className="gr-back-r" />
@@ -131,8 +132,8 @@ export function GroupBar({ name, tab, back, info, onBack }: { name: string; tab:
   );
   return (
     <div className="gr-back">
-      <BackLink onClick={onBack} className="icon-only"><span className="sr-only">Torna a {GROUP_TABS[back || "inici"].label}</span></BackLink>
-      <h1 className="routes-title">{GROUP_TABS[tab].label}<span className="sr-only"> · {name}</span></h1>
+      <BackLink onClick={onBack} className="icon-only"><span className="sr-only">Torna a {to}</span></BackLink>
+      <h1 className="routes-title">{label}<span className="sr-only"> · {name}</span></h1>
       {info && <InfoButton title={GROUP_TABS[tab].label} rows={info} />}
     </div>
   );

@@ -6,7 +6,7 @@ import StepScreen, { StepAsk } from "@/components/steps/StepScreen";
 import { requireArtist } from "@/lib/current-user";
 import { getArtistBands, getPendingInvitations } from "@/lib/artist-data";
 import { bandPhotoDataUri } from "@/lib/tags";
-import { paths, withParams } from "@/lib/paths";
+import { paths } from "@/lib/paths";
 import { titleOf } from "@/lib/titles";
 import InvitationCard from "./InvitationCard";
 
@@ -27,7 +27,7 @@ export default async function CreateGroupPage({ searchParams }: { searchParams: 
   if (!profile.workspaceId) return (
     <CreateGroup self={{ name: profile.name, instruments: profile.instruments }} look={bands.length ? undefined : "home"} hint={!bands.length && !pending.length} offerAgency>{invitations}</CreateGroup>
   );
-  const create = withParams(paths.agency("grups"), { crea: "1" });
+  const create = paths.newGroupHere;
   if (profile.canCreateGroups && !pending.length) redirect(create);
   return (
     <StepScreen look="home" foot={profile.canCreateGroups ? <Link className="stp-go" href={create}>Crea un grup</Link> : <Link className="stp-go soft" href={paths.entry}>Torna a l&apos;Inici</Link>}>

@@ -108,8 +108,8 @@ export function useDraftQuestion(dirty: boolean, ask: (go: () => void, back?: bo
   return release;
 }
 
-/** Torna on s'era. Qui hi ha entrat directament, per l'adreça, no té enlloc on tornar: va a l'Inici. */
-export function useGoBack(): () => void {
+/** Torna on s'era. Qui hi ha entrat directament, per l'adreça, no té enlloc on tornar: va a «home». */
+export function useGoBack(home: string = paths.entry): () => void {
   const router = useRouter();
-  return () => { const was = location.href; router.back(); window.setTimeout(() => { if (location.href === was) router.replace(paths.entry); }, 700); };
+  return () => { const was = location.href; router.back(); window.setTimeout(() => { if (location.href === was) router.replace(home); }, 700); };
 }

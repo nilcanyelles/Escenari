@@ -4,9 +4,10 @@ import { appChanged } from "@/lib/fresh";
 import { db } from "@/lib/db";
 import { shownSql } from "@/lib/hidden-events";
 import { permsIn } from "@/lib/perms";
-import { requireArtistAction, requireManagerAction, getProfile } from "@/lib/current-user";
+import { requireArtistAction, requireManagerAction, getProfile, runsBand } from "@/lib/current-user";
 import { createBandWithPeople, type CreateGroupInput, type CreateGroupResult } from "@/lib/group-create";
-import { inviteTeam, type TeamLink, type TeamPerson } from "@/lib/agency";
+import { inviteTeam, type AgencyInvitePerms, type TeamLink, type TeamPerson } from "@/lib/agency";
+import { requireFeature } from "@/lib/billing";
 import { joinBand, joinByLink, type JoinLink, type JoinPick, type JoinResult } from "@/lib/join-band";
 import { safeLogo } from "@/lib/logo";
 import type { Person } from "@/lib/types";
@@ -114,11 +115,12 @@ export async function createAgencyAction(input: { name: string; role?: string; l
   return { ok: true, invites: invites || [], ...(invites ? {} : { failed: true }) };
 }
 
-// Les invitacions de l'equip que no es van poder fer en crear l'agència, o una més en acabat de crear-la.
-export async function inviteAgencyTeamAction(team: TeamPerson[]): Promise<TeamLink[]> {
+// Les invitacions de l'equip que no es van poder fer en crear l'agència, o les que es fan després des d'Equip.
+export async function inviteAgencyTeamAction(team: TeamPerson[], perms?: AgencyInvitePerms): Promise<TeamLink[]> {
   const p = await requireManagerAction();
   if (!p.agencyOwner) throw new Error("Només qui mana a l'agència hi pot convidar gent.");
-  const out = await inviteTeam(p.workspaceId, p.name, team);
+  await requireFeature(p.workspaceId, "agency");
+  const out = await inviteTeam(p.workspaceId, p.name, team, perms && { canCreateGroups: !!perms.canCreateGroups, viewAllGroups: !!perms.viewAllGroups, assignedBandIds: perms.viewAllGroups ? [] : (perms.assignedBandIds || []).map(String) });
   appChanged();
   return out;
 }
@@ -291,7 +293,7 @@ export async function leaveChoicesAction(bandId: string): Promise<LeaveChoices> 
   const links = (await pool.query("select member_name, clerk_user_id from band_members where band_id=$1", [bandId])).rows;
   const mine = links.find((l) => l.clerk_user_id === profile.clerkUserId);
   if (!band || !mine || !permsIn(band, mine.member_name).admin) return none;
-  if (profile.role === "manager" && profile.workspaceId === band.workspace_id && (profile.viewAllGroups || profile.assignedBandIds.includes(bandId))) return none;
+  if (runsBand(profile, bandId, band.workspace_id)) return none;
   // A qui porta l'agència se'l posa sol a l'equip: no cal fer-lo admin, que ja ho mana tot.
   const runs = new Set((await pool.query("select name from profiles where workspace_id=$1 and role='manager'", [band.workspace_id])).rows.map((r) => normalize(r.name || "")));
   const linked = new Set(links.filter((l) => l !== mine).map((l) => normalize(l.member_name)));
@@ -313,7 +315,7 @@ export async function leaveBandAction(bandId: string, successor = ""): Promise<{
     await client.query("begin");
     const band = (await client.query("select id, workspace_id, members, crew from bands where id=$1 for update", [bandId])).rows[0];
     const link = (await client.query("select member_name from band_members where band_id=$1 and clerk_user_id=$2", [bandId, profile.clerkUserId])).rows[0];
-    const manages = !!band && profile.role === "manager" && profile.workspaceId === band.workspace_id && (profile.viewAllGroups || profile.assignedBandIds.includes(bandId));
+    const manages = !!band && runsBand(profile, bandId, band.workspace_id);
     const key = normalize(link?.member_name || (manages ? profile.name : ""));
     const not = (p: { name: string }) => normalize(p.name) !== key;
     let members: Person[] = (band?.members || []).filter(not), crew: Person[] = (band?.crew || []).filter(not);

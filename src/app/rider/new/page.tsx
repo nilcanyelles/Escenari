@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { getProfile } from "@/lib/current-user";
+import { getProfile, runsBand } from "@/lib/current-user";
 import { requireBandAccess } from "@/lib/band-access";
 import { emptyRiderContent } from "@/lib/material-types";
 import { getBands, getContacts } from "@/lib/data";
@@ -24,7 +24,7 @@ export default async function NewRiderPage({ searchParams }: { searchParams: Pro
   const band = (await db().query("select id, name, workspace_id from bands where id=$1", [bandId])).rows[0];
   if (!band) notFound();
 
-  const manager = profile.role === "manager" && profile.workspaceId === band.workspace_id;
+  const manager = runsBand(profile, band.id, band.workspace_id);
   const access = manager ? null : await requireBandAccess(band.id, "riders").catch(() => null);
   if (!manager && !access) notFound();
   const backHref = paths.home("documents");

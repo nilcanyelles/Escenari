@@ -16,7 +16,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   // MB) — abans es feia amb un "select *" i una petició no autoritzada
   // igualment baixava el blob sencer de la base de dades.
   const meta = (await db().query(
-    `select f.workspace_id, f.band_id, f.song_id, f.uploaded_by, f.name, f.mime, f.size, f.blob_url,
+    `select f.workspace_id, f.song_id, f.uploaded_by, coalesce(f.band_id, s.band_id) as band_id, f.name, f.mime, f.size, f.blob_url,
             case when s.band_id is null then s.owner_clerk_user_id end as song_owner
      from files f left join songs s on s.id=f.song_id where f.id=$1`, [id]
   )).rows[0];
@@ -41,6 +41,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const profile = await getProfile();
     if (!profile) return new NextResponse("No autoritzat", { status: 401 });
     let allowed = profile.role === "manager" && !!meta.workspace_id && profile.workspaceId === meta.workspace_id;
+    // Qui només porta alguns grups de l'agència, només el que és seu: un tiquet o una factura no diuen de quin grup són, i es mira pel seu bolo.
+    if (allowed && !profile.viewAllGroups) {
+      const of = meta.band_id ? [meta.band_id] : (await db().query(
+        `select c.band_id from concerts c where c.client_invoice_file_id=$1
+         union select c.band_id from transactions t join concerts c on c.id=t.concert_id where t.receipt_file_id=$1`, [id]
+      )).rows.map((r) => r.band_id);
+      allowed = of.every((b) => profile.assignedBandIds.includes(b));
+    }
     if (!allowed) allowed = !!meta.song_owner && meta.song_owner === profile.clerkUserId;
     // Una portada d'una cançó o setlist pròpia: no és de cap grup ni de cap cançó, i només la veu qui l'ha pujat.
     if (!allowed && !meta.workspace_id && !meta.band_id && !meta.song_id) allowed = meta.uploaded_by === profile.clerkUserId;
